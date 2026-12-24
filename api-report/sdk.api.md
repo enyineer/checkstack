@@ -207,7 +207,7 @@ const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInp
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=30b169bb95a1]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=24401 sha1=712f26282647]
 ```
 
 ### StorageApi

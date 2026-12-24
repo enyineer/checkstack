@@ -745,7 +745,7 @@ export const StatusPageBuilderPage: React.FC = () => {
             }
           />
         </EditorBody>
-        {sidePreview && <aside className="w-96 shrink-0">{preview}</aside>}
+        {sidePreview && <div className="w-96 shrink-0">{preview}</div>}
       </div>
     </PageLayout>
   );

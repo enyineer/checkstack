@@ -3375,6 +3375,11 @@ function configSaveErrors({ schema, error, fallback, }: { schema: JsonSchema; er
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
+### contrastRatio
+```ts
+function contrastRatio({ fg, bg }: { fg: string; bg: string; }): number
+```
+
 ### controlHeight
 ```ts
 const controlHeight: "h-8 [@media(pointer:coarse)]:min-h-11"

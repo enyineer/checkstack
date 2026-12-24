@@ -32,6 +32,7 @@ const PartialOutageGlyph: React.FC<{ size: StatusGlyphSize }> = ({ size }) => (
     height={size}
     viewBox="0 0 12 12"
     data-status="partial_outage"
+    // ui-kit-allow: status-fill-as-text the color of a drawn sign (currentColor), not of text
     className="inline-block shrink-0 text-status-down"
     aria-hidden
   >

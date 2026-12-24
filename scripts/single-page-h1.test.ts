@@ -20,16 +20,14 @@ const OWN_TITLE_LAYOUTS: Record<string, string> = {
   "core/ui/src/components/AccessDenied.tsx":
     "only with `pageTitle`, where it replaces the page and its PageHeader",
   "core/frontend/src/App.tsx": "error boundary screen, no PageHeader",
-  "core/frontend/src/public-app.tsx": "public bundle 'no status page' screen",
   "core/dashboards-frontend/src/components/DashboardView.tsx":
     "kiosk variant only (the shell variant uses PageLayout)",
   "core/dashboards-frontend/src/components/DashboardWallView.tsx": "wall view, no shell",
   "core/triage-frontend/src/components/WallView.tsx": "wall view, no shell",
-  "core/status-page-frontend/src/pages/PublicStatusPage.tsx": "public status page",
-  "core/incident-frontend/src/status-page/IncidentDetailView.tsx":
-    "public incident detail page (contributed to the status page, no shell)",
-  "core/maintenance-frontend/src/status-page/MaintenanceDetailView.tsx":
-    "public maintenance detail page (contributed to the status page, no shell)",
+  "core/status-page-frontend/src/public-kit/PublicShell.tsx":
+    "the frame of every public status page: the name of the page, or of the message in its place",
+  "core/status-page-frontend/src/public-kit/detail.tsx":
+    "public incident and maintenance pages (no shell)",
 };
 
 function listTsx(dir: string, out: string[] = []): string[] {

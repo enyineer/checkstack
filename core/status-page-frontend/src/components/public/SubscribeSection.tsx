@@ -79,7 +79,6 @@ export const SubscribeSection: React.FC<{
       setOutcome("failed");
     }
   };
-  const formProps = errors.formProps({ onSubmit: (event) => void onSubmit(event) });
 
   return (
     <SectionCard title="Get updates by email" headingLevel={2} className="mt-10">
@@ -107,11 +106,10 @@ export const SubscribeSection: React.FC<{
           </div>
         ) : (
           <form
-            {...formProps}
-            onSubmit={(event) => {
-              setAttempted(true);
-              formProps.onSubmit(event);
-            }}
+            {...errors.formProps({ onSubmit: (event) => void onSubmit(event) })}
+            // Also when a field already stopped the submit, so everything that is
+            // wrong shows at once.
+            onSubmitCapture={() => setAttempted(true)}
             className="space-y-5"
           >
             <FormRow

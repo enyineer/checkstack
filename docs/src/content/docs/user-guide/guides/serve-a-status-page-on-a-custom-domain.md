@@ -12,7 +12,7 @@ You need three things: a status page you can publish, control of the domain's DN
 
 ## 1. Add the domain in the builder
 
-Open the status page in the builder and find the **Custom domain** panel. Enter the host (for example `status.example.com`) and click **Save**. Checkstack generates a one-time DNS verification token and shows the exact TXT record to create.
+Open the status page in the builder and open the **Custom domain** section. Enter the host (for example `status.example.com`) and click **Set domain**. Checkstack generates a one-time DNS verification token and shows the exact TXT record to create.
 
 ## 2. Prove ownership with a DNS TXT record
 

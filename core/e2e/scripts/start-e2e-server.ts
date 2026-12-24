@@ -21,6 +21,7 @@
  */
 import { SQL } from "bun";
 import path from "node:path";
+import { unbuiltPublicRemotes } from "../../../scripts/public-remotes.logic";
 
 const E2E_DB_NAME = process.env.CHECKSTACK_E2E_DB_NAME ?? "checkstack_e2e";
 // `CHECKSTACK_E2E_PORT` is the one knob playwright.config.ts reads too.
@@ -64,6 +65,16 @@ async function resetE2eDatabase(dbUrl: URL): Promise<string> {
   const e2eUrl = new URL(dbUrl.toString());
   e2eUrl.pathname = `/${E2E_DB_NAME}`;
   return e2eUrl.toString();
+}
+
+// The blocks of a public status page are drawn by remotes that only a build
+// makes. Without them every public page would open without its content, and a
+// test (or a photo) of one would fail far away from the reason.
+const unbuilt = unbuiltPublicRemotes({ root: repoRoot });
+if (unbuilt.length > 0) {
+  throw new Error(
+    `These public remotes are not built: ${unbuilt.join(", ")}. Run \`bun run scripts/build-public-remotes.ts\` first.`,
+  );
 }
 
 const dbUrl = requireDatabaseUrl();

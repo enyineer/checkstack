@@ -134,13 +134,13 @@ async function expectAllWidgets({ page }: { page: Page }): Promise<void> {
   const health = page.locator("section", { hasText: "Systems health" });
   await expect(health.getByText(HEALTHY)).toBeVisible({ timeout: NAV });
   await expect(health.getByText(FAILING)).toBeVisible();
-  await expect(health.getByText("uptime").first()).toBeVisible();
+  await expect(health.getByText(/% uptime$/).first()).toBeVisible();
   // groupStatus (healthcheck): the public label + members
   const group = page.locator("section", { hasText: "Core services" });
   await expect(group.getByText(HEALTHY)).toBeVisible();
   // uptime (healthcheck): the hero readout and bars
   const uptime = page.locator("section", { hasText: "Uptime history" });
-  await expect(uptime.getByText(/uptime over/i)).toBeVisible();
+  await expect(uptime.getByText(/^Uptime from .+ to /)).toBeVisible();
   await expect(uptime.getByRole("img").first()).toBeVisible();
   // incidents (incident): the active incident with its update, the resolved row
   const incidents = page.locator("section", { hasText: "Incidents" });

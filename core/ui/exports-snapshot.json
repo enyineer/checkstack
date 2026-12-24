@@ -677,6 +677,7 @@
       "computeDelta": "function",
       "configSaveErrors": "function",
       "connectionTestResultSchema": "const",
+      "contrastRatio": "function",
       "controlHeight": "const",
       "createFieldCompletionProvider": "function",
       "createFlowCompletionProvider": "function",

@@ -33,18 +33,39 @@ The builder lists the page's blocks in order. Add a block from **Add a block**, 
 
 Announcements are written in **Settings > Organization > Announcements** (`/settings/announcements`), not in the builder. The announcements block links there with **Manage announcements**.
 
-Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
+The builder has five sections: **Blocks**, **Page** (title, address, visibility, link color, logo and environments), **Custom domain**, **Email updates** and **Access**.
 
-The **Preview** beside the builder shows the saved draft with real data, exactly as the published page would show it. Static blocks follow every keystroke; a data block you added or changed since the last save says so until you click **Save changes**. The page header shows **unsaved changes** only when your edits differ from the saved draft.
+**Save changes** keeps your blocks as a draft that visitors do not see. **Publish** makes them public, and later **Publish changes** does the same for every edit. The state next to the page's title says where you are: **Draft**, **Published** or **Changes not published**. Everything in **Page** applies to a published page as soon as you save it.
 
-The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save changes** or **Publish**.
+To hide a published page again, open the **...** menu at the top and choose **Take offline**. Visitors then see a not found page until you publish it again.
 
-**Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colors the page's links and focus ring only. Buttons and status colors stay the same on every page, so a brand color can never make a down system look healthy.
+You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
+
+The **Preview** beside the builder shows the saved draft with real data, exactly as the published page would show it. Static blocks follow every keystroke; a data block you added or changed since the last save says so until you click **Save changes**. On a small screen, switch between **Edit** and **Preview** at the top. The bar at the bottom says whether you have unsaved changes.
+
+The **Custom domain** and **Email updates** sections are not part of the draft. They take effect as soon as you change them, without **Save changes** or **Publish**.
+
+**Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colors the page's links and focus ring only. Buttons and status colors stay the same on every page, so a brand color can never make a down system look healthy. A color that would be hard to read on the page's background is made lighter or darker until it is readable.
 
 ```text
 /statuspage/view/acme                  the published page
 /statuspage/view/acme/incident/<id>    one published incident
 ```
+
+## What visitors see
+
+Visitors need no account and see only what you published. Every system has one status, with a word and a sign of its own:
+
+| Status | Meaning |
+|--------|---------|
+| **Operational** | It works. |
+| **Degraded performance** | It works, but not as well as it should. |
+| **Partial outage** | Some of the systems are down. |
+| **Major outage** | It is down. |
+| **Maintenance** | Planned work is going on. |
+| **No data** | Nothing has been measured yet. |
+
+A missed SLO never changes a status here: it is your own target, and the system still works. If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
 
 ## Who can see and change a page
 

@@ -35,9 +35,11 @@ export const PagePreview: React.FC<{
       Preview
     </Subheading>
     <Panel padding="lg" className="space-y-4">
-      <p className="text-center text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
-        {title || "Untitled page"}
-      </p>
+      {title && (
+        <p className="text-center text-xl font-bold tracking-tight [overflow-wrap:anywhere]">
+          {title}
+        </p>
+      )}
       {blocks.length === 0 ? (
         <EmptyHint>Add blocks to build your page.</EmptyHint>
       ) : (

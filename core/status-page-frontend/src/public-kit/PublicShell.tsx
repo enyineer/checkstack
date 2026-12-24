@@ -107,6 +107,7 @@ const HomeLink: React.FC<{ identity: PublicPageIdentity; href: string }> = ({
   href,
 }) => (
   <header className="mb-6">
+    {/* ui-kit-allow: raw-link-class the owner's name and logo as the way home, not a text link */}
     <a
       href={href}
       className={cn(
@@ -160,7 +161,7 @@ export const PublicUnavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }
         </Button>
       }
     >
-      This says nothing about the services it reports on. Please try again in a moment.
+      This says nothing about the services it reports on. Try again in a moment.
     </PublicMessage>
   </div>
 );

@@ -40,7 +40,7 @@ function describeSubscriberScope({
       ? "All updates"
       : s.categories.length === 0
         ? "No updates"
-        : s.categories.map((c) => categoryLabels.get(c) ?? c).join(", ");
+        : s.categories.map((c) => categoryLabels.get(c) ?? "Other updates").join(", ");
   const systems =
     s.systemIds && s.systemIds.length > 0
       ? countLabel({ count: s.systemIds.length, singular: "system" })

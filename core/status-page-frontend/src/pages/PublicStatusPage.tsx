@@ -30,8 +30,8 @@ import {
 } from "../public-kit/PublicShell";
 import { usePublicMentions } from "../public-kit/use-public-mentions";
 import { buildInAppDetailHref } from "../public-kit/public-detail-href";
-import { MailLinkNotice, useMailLink } from "../components/MailLinkNotice";
-import { SubscribeSection } from "../components/SubscribeSection";
+import { MailLinkNotice, useMailLink } from "../components/public/MailLinkNotice";
+import { SubscribeSection } from "../components/public/SubscribeSection";
 
 /**
  * How often the public page re-fetches its published snapshot so the

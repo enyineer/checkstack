@@ -51,9 +51,9 @@ test.describe("Status pages", () => {
 
     // The create editor is its own page.
     await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
-    await page.getByLabel("Title", { exact: true }).fill(UNPUBLISHED_TITLE);
+    await page.getByLabel(/^Title/).fill(UNPUBLISHED_TITLE);
     // The slug auto-follows the title; override it to a known value.
-    await page.getByLabel("Address", { exact: true }).fill(UNPUBLISHED_SLUG);
+    await page.getByLabel(/^Address/).fill(UNPUBLISHED_SLUG);
     await page.getByRole("button", { name: "Create status page" }).click();
 
     // Lands on the builder for the new page.
@@ -77,8 +77,8 @@ test.describe("Status pages", () => {
     await page.getByRole("button", { name: "New status page" }).click();
 
     await expect(page).toHaveURL(/\/status-pages\/new$/, { timeout: 30_000 });
-    await page.getByLabel("Title", { exact: true }).fill(PAGE_TITLE);
-    await page.getByLabel("Address", { exact: true }).fill(PAGE_SLUG);
+    await page.getByLabel(/^Title/).fill(PAGE_TITLE);
+    await page.getByLabel(/^Address/).fill(PAGE_SLUG);
     await page.getByRole("button", { name: "Create status page" }).click();
 
     // 2. In the builder, add a Heading content widget and fill its text.
@@ -124,8 +124,8 @@ test.describe("Status pages", () => {
 
     // 3. Publish (saves the draft, then publishes the snapshot).
     await page.getByRole("button", { name: /^Publish$/ }).click();
-    // The list badge / builder subtitle flips to "Published" on success.
-    await expect(page.getByText(/Published/).first()).toBeVisible({
+    // The button now offers later changes, and there are none yet.
+    await expect(page.getByRole("button", { name: "Publish changes" })).toBeDisabled({
       timeout: 30_000,
     });
 
@@ -139,5 +139,21 @@ test.describe("Status pages", () => {
     await expect(page.getByText(HEADING_TEXT)).toBeVisible();
     // The public page is standalone: no admin chrome leaks in.
     await expect(page.getByRole("navigation")).toHaveCount(0);
+  });
+
+  test("taking a page offline asks first and hides it from visitors", async ({ page }) => {
+    await page.goto("/status-pages", { waitUntil: "domcontentloaded" });
+    await page.getByRole("link", { name: PAGE_TITLE }).first().click();
+    await expect(page).toHaveURL(BUILDER_URL, { timeout: 30_000 });
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Take offline" }).click();
+    const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
+    await expect(dialog.getByText("Visitors will see a not found page")).toBeVisible();
+    await dialog.getByRole("button", { name: "Take offline" }).click();
+    await expect(page.getByRole("button", { name: "Publish", exact: true })).toBeEnabled({
+      timeout: 30_000,
+    });
+    await page.goto(`/statuspage/view/${PAGE_SLUG}`, { waitUntil: "domcontentloaded" });
+    await expect(page.getByText("Status page not found")).toBeVisible({ timeout: 30_000 });
   });
 });
