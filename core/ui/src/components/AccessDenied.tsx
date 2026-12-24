@@ -3,7 +3,7 @@ import { useDeclarePageWithoutContent } from "@checkstack/frontend-api";
 import { usePageTitle } from "../hooks/documentTitle";
 import { cn } from "../utils";
 import { Panel } from "./Panel";
-import { PageWayOut } from "./pageWayOut";
+import { ClosedPageWayOut, PageWayOut } from "./pageWayOut";
 
 export interface AccessDeniedProps {
   /**
@@ -28,8 +28,13 @@ export interface AccessDeniedProps {
 export function AccessDeniedPanel({
   reason,
   ask,
+  wayOut = <PageWayOut />,
   className,
-}: Pick<AccessDeniedProps, "ask" | "className"> & { reason: string }): React.ReactElement {
+}: Pick<AccessDeniedProps, "ask" | "className"> & {
+  reason: string;
+  /** The buttons. Default: Home and "Go back". */
+  wayOut?: React.ReactNode;
+}): React.ReactElement {
   return (
     <Panel padding="lg" className={cn("max-w-prose space-y-4", className)}>
       <div className="space-y-1">
@@ -39,7 +44,7 @@ export function AccessDeniedPanel({
         </p>
       </div>
       <div className="flex flex-wrap gap-2 empty:hidden">
-        <PageWayOut />
+        {wayOut}
       </div>
     </Panel>
   );
@@ -47,7 +52,7 @@ export function AccessDeniedPanel({
 
 /**
  * A page the person may not open: which page it is, the one reason, who to ask
- * and two ways on. For ONE object (a system, an incident) render `NotFound`
+ * and the way back to the page above it. For ONE object (a system, an incident) render `NotFound`
  * instead: "Access denied" would say that the object exists.
  */
 export function AccessDenied({
@@ -65,7 +70,7 @@ export function AccessDenied({
           {pageTitle}
         </h1>
       )}
-      <AccessDeniedPanel reason={reason} ask={ask} />
+      <AccessDeniedPanel reason={reason} ask={ask} wayOut={<ClosedPageWayOut />} />
     </div>
   );
 }

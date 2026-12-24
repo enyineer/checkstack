@@ -12,8 +12,8 @@ export interface TabItem<TId extends string = string> {
   label: string;
   icon?: React.ReactNode;
   /**
-   * Count shown after the label via `CountPill` ("1/4" in red when there are
-   * problems). With `problemWord` it says only the problems: "54 errors".
+   * Count shown after the label via `CountPill` ("1 failing" in red when there
+   * are problems). `problemWord` is another word for them: "54 errors".
    * `totalNoun` explains a plain total ("lines").
    */
   count?: { problems?: number; total?: number; problemWord?: string; totalNoun?: string };
@@ -205,7 +205,7 @@ export function Tabs<TId extends string = string>({
   // that arrives later ("Runs" -> "Runs 128") widens the content while the
   // strip itself keeps its size, so the tabs are watched too, not only the strip.
   const contentKey = JSON.stringify(
-    items.map(({ id, label, count }) => [id, label, count?.problems, count?.total]),
+    items.map(({ id, label, count }) => [id, label, count?.problems, count?.total, count?.problemWord]),
   );
   useEffect(() => {
     const list = listRef.current;

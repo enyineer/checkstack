@@ -14,6 +14,8 @@ import {
 } from "./highlight.logic";
 
 const RING_PADDING = 4;
+/** The attributes that change what is shown, and where. */
+const LAYOUT_ATTRIBUTES = ["class", "style", "hidden", "open", "data-state", "aria-expanded"];
 
 /**
  * A ring on the real element a step names (a `data-tour` anchor). The ring is a
@@ -89,8 +91,34 @@ export function TourHighlight({
       if (element && !element.isConnected) {
         element = findAnchorElement({ anchor, root: document });
       }
-      setRect(element?.getBoundingClientRect());
+      const next = element?.getBoundingClientRect();
+      // An unchanged box keeps its object, so looking again costs no render.
+      setRect((shown) =>
+        shown && next && sameBox({ a: shown, b: next }) ? shown : next,
+      );
     };
+    // The page can move the element without a scroll or a resize: a banner
+    // above it goes away, a list above it fills. Whatever changes the page's
+    // content or size, look again once in the next frame.
+    let followFrame: number | undefined;
+    const follow = (): void => {
+      if (followFrame !== undefined) return;
+      followFrame = requestAnimationFrame(() => {
+        followFrame = undefined;
+        measure();
+      });
+    };
+    const contentObserver = new MutationObserver(follow);
+    contentObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: LAYOUT_ATTRIBUTES,
+    });
+    const sizeObserver =
+      typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(follow);
+    sizeObserver?.observe(document.body);
     // A drawer slides in: follow the entry until it stops moving (and for a
     // minimum time, as its animation may start late on a busy machine).
     const settle = (): void => {
@@ -180,7 +208,7 @@ export function TourHighlight({
         childList: true,
         subtree: true,
         attributes: true,
-        attributeFilter: ["class", "style", "hidden", "open", "data-state", "aria-expanded"],
+        attributeFilter: LAYOUT_ATTRIBUTES,
       });
       giveUp = setTimeout(() => {
         observer?.disconnect();
@@ -200,8 +228,14 @@ export function TourHighlight({
     // ring: the entry's final box is measured when the animation ends.
     globalThis.addEventListener("animationend", measure, true);
     globalThis.addEventListener("transitionend", measure, true);
+    // An image that loads above the element pushes it down.
+    globalThis.addEventListener("load", follow, true);
     return () => {
       observer?.disconnect();
+      contentObserver.disconnect();
+      sizeObserver?.disconnect();
+      if (followFrame !== undefined) cancelAnimationFrame(followFrame);
+      globalThis.removeEventListener("load", follow, true);
       if (giveUp) clearTimeout(giveUp);
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (lookFrame !== undefined) cancelAnimationFrame(lookFrame);

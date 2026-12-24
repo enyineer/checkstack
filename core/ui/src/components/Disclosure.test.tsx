@@ -6,6 +6,12 @@ import { Disclosure } from "./Disclosure";
 afterEach(() => cleanup());
 
 describe("Disclosure", () => {
+  it("lets the summary go below a long label instead of squeezing it", () => {
+    // Regression: "1 failing" stood on two lines beside a long label.
+    const view = render(<Disclosure label="A long label" summary="1 failing" />);
+    expect(view.getByText("1 failing").parentElement?.className).toContain("flex-wrap");
+  });
+
   it("is closed by default with a real aria-expanded and resolvable aria-controls", () => {
     const view = render(<Disclosure label="More options">panel</Disclosure>);
     const trigger = view.getByRole("button", { name: /More options/ });

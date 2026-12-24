@@ -10,7 +10,7 @@ export function groupTemplatesByCategory({
   templates,
 }: {
   templates: AutomationTemplateInfo[];
-}): Array<[category: string, templates: AutomationTemplateInfo[]]> {
+}): TemplateCategory[] {
   const byCategory = new Map<string, AutomationTemplateInfo[]>();
   for (const template of templates) {
     const list = byCategory.get(template.category) ?? [];
@@ -18,6 +18,35 @@ export function groupTemplatesByCategory({
     byCategory.set(template.category, list);
   }
   return [...byCategory.entries()];
+}
+
+/** One category of the gallery with its templates. */
+export type TemplateCategory = [category: string, templates: AutomationTemplateInfo[]];
+
+/**
+ * The rows of the gallery. A category with several templates has a grid of its
+ * own. Categories with one template share a grid, each under its own heading:
+ * alone in a row, one card leaves two thirds of it empty. The shared grid takes
+ * the place of the first of them, so ready-to-use templates still lead.
+ */
+export function templateGalleryRows({
+  categories,
+}: {
+  categories: readonly TemplateCategory[];
+}): TemplateCategory[][] {
+  const rows: TemplateCategory[][] = [];
+  let shared: TemplateCategory[] | undefined;
+  for (const category of categories) {
+    if (category[1].length > 1) {
+      rows.push([category]);
+    } else if (shared) {
+      shared.push(category);
+    } else {
+      shared = [category];
+      rows.push(shared);
+    }
+  }
+  return rows;
 }
 
 /** "a Jira connection, an AI connection and a Slack connection" */

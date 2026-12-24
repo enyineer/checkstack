@@ -163,8 +163,9 @@ export function Pagination({
         )}
       </div>
 
-      {/* Right side: Page navigation */}
-      <div className="flex items-center gap-1">
+      {/* Right side: page navigation. Seven 44 px buttons are wider than a
+          phone, so there the position is said in words between the arrows. */}
+      <div className="flex flex-wrap items-center gap-1">
         <Button
           variant="secondary"
           size="icon"
@@ -176,28 +177,33 @@ export function Pagination({
           <ChevronLeft className="h-4 w-4" />
         </Button>
 
-        {getPageNumbers().map((pageNum, idx) =>
-          pageNum === "ellipsis" ? (
-            <span
-              key={`ellipsis-${idx}`}
-              className="px-2 text-muted-foreground"
-            >
-              ...
-            </span>
-          ) : (
-            <Button
-              key={pageNum}
-              variant={pageNum === page ? "primary" : "secondary"}
-              size="sm"
-              className="h-8 w-8 p-0"
-              onClick={() => onPageChange(pageNum)}
-              aria-label={`Page ${pageNum}`}
-              aria-current={pageNum === page ? "page" : undefined}
-            >
-              {pageNum}
-            </Button>
-          )
-        )}
+        <span className="px-2 text-sm tabular-nums text-muted-foreground sm:hidden">
+          Page {page} of {totalPages}
+        </span>
+        <div data-pagination-numbers="" className="hidden items-center gap-1 sm:flex">
+          {getPageNumbers().map((pageNum, idx) =>
+            pageNum === "ellipsis" ? (
+              <span
+                key={`ellipsis-${idx}`}
+                className="px-2 text-muted-foreground"
+              >
+                ...
+              </span>
+            ) : (
+              <Button
+                key={pageNum}
+                variant={pageNum === page ? "primary" : "secondary"}
+                size="sm"
+                className="h-8 w-8 p-0"
+                onClick={() => onPageChange(pageNum)}
+                aria-label={`Page ${pageNum}`}
+                aria-current={pageNum === page ? "page" : undefined}
+              >
+                {pageNum}
+              </Button>
+            )
+          )}
+        </div>
 
         <Button
           variant="secondary"

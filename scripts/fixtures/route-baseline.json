@@ -1112,7 +1112,7 @@
       "chrome": "app",
       "listed": false,
       "placement": {
-        "parent": "settings.personal"
+        "parent": "home"
       }
     },
     {
@@ -1171,8 +1171,10 @@
     },
     {
       "id": "notification.teamChannelEdit",
-      "path": "/notifications/teams/:teamId/channels/:channelId",
-      "legacy": [],
+      "path": "/settings/team-channels/:teamId/:channelId",
+      "legacy": [
+        "/notifications/teams/:teamId/channels/:channelId"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {
@@ -1181,8 +1183,10 @@
     },
     {
       "id": "notification.teamChannelNew",
-      "path": "/notifications/teams/:teamId/channels/new",
-      "legacy": [],
+      "path": "/settings/team-channels/:teamId/new",
+      "legacy": [
+        "/notifications/teams/:teamId/channels/new"
+      ],
       "chrome": "app",
       "listed": false,
       "placement": {

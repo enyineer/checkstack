@@ -269,6 +269,8 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/signals/metrics/streams", "/settings/telemetry/metric-streams"],
   ["/metricstream/m1", "/signals/metrics/streams/m1"],
   ["/notification/", "/notifications"],
+  ["/notifications/teams/t1/channels/new", "/settings/team-channels/t1/new"],
+  ["/notifications/teams/t1/channels/c1", "/settings/team-channels/t1/c1"],
   ["/notification/settings", "/settings/notifications"],
   ["/notification/settings?linked=slack", "/settings/notifications?linked=slack"],
   ["/notification/subscriptions", "/settings/notifications/subscriptions"],

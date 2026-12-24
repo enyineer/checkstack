@@ -241,7 +241,7 @@ test("team page: New channel opens the full-page setup, whose steps wait for eac
   await page.getByRole("button", { name: "New channel" }).click();
 
   await expect(page).toHaveURL(
-    new RegExp(`/notifications/teams/${teamId}/channels/new`),
+    new RegExp(`/settings/team-channels/${teamId}/new`),
     { timeout: NAV },
   );
   await expect(
@@ -274,7 +274,7 @@ test("team page: Edit opens the channel's page with the type fixed and its code 
     .click();
 
   await expect(page).toHaveURL(
-    new RegExp(`/notifications/teams/${teamId}/channels/[0-9a-f-]+`),
+    new RegExp(`/settings/team-channels/${teamId}/[0-9a-f-]+`),
     { timeout: NAV },
   );
   await expect(

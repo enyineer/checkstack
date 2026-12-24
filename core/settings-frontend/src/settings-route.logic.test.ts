@@ -8,7 +8,9 @@ import {
   NO_TEAM_GRANTS,
   settingsRoutes,
 } from "@checkstack/common";
+import type { AppRoute } from "@checkstack/frontend-api";
 import {
+  activeSettingsPageId,
   anchorFromHash,
   deniedOutcome,
   deniedText,
@@ -336,5 +338,32 @@ describe("pageHits (UX critic M14: the search box is also the page picker)", () 
       { ...base, pageId: "b", label: "Theme", breadcrumb: "Settings > You > Theme", path: "/settings/b" },
     ];
     expect(pageHits({ index }).map((hit) => hit.entry.label)).toEqual(["Profile", "Theme"]);
+  });
+});
+
+describe("activeSettingsPageId", () => {
+  const routes = [
+    { id: "auth.teams", fullPath: "/settings/access/teams", path: "/settings/access/teams" },
+    {
+      id: "notification.teamChannelEdit",
+      fullPath: "/settings/team-channels/:teamId/:channelId",
+      path: "/settings/team-channels/:teamId/:channelId",
+      ia: { parentRoute: "auth.teams", label: "Edit team channel" },
+    },
+  ] as unknown as AppRoute[];
+  const active = (pathname: string) =>
+    activeSettingsPageId({ pathname, pageIds: new Set(["access", "profile"]), routes });
+
+  it("is the page in the address", () => {
+    expect(active("/settings/profile/language")).toBe("profile");
+    expect(active("/settings")).toBeUndefined();
+  });
+
+  it("is the page above another plugin's page", () => {
+    expect(active("/settings/team-channels/t1/c1")).toBe("access");
+  });
+
+  it("stays the unknown segment when nothing above is a settings page", () => {
+    expect(active("/settings/gone")).toBe("gone");
   });
 });

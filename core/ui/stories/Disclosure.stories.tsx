@@ -20,6 +20,20 @@ export const Uncontrolled: Story = {
   ),
 };
 
+/** On a phone a summary goes below a long label in one piece. */
+export const LongLabel: Story = {
+  render: () => (
+    <div className="max-w-xs rounded-lg border border-border bg-card p-3">
+      <Disclosure
+        label={'Reported by automation "Watch the nightly export"'}
+        summary="1 affected, 1 recovered"
+      >
+        <p className="mt-2 text-sm text-muted-foreground">Rows exported: 0</p>
+      </Disclosure>
+    </div>
+  ),
+};
+
 export const OpenByDefault: Story = {
   render: () => (
     <Disclosure label="Details" defaultOpen>

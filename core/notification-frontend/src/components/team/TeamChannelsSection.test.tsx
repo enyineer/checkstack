@@ -92,11 +92,11 @@ describe("TeamChannelsSection", () => {
     });
     fireEvent.click(await view.findByRole("button", { name: /new channel/i }));
     expect((await view.findByTestId("where")).textContent).toBe(
-      `/notifications/teams/${TEAM}/channels/new`,
+      `/settings/team-channels/${TEAM}/new`,
     );
     fireEvent.click(view.getByRole("button", { name: "Edit #ops" }));
     expect((await view.findByTestId("where")).textContent).toBe(
-      `/notifications/teams/${TEAM}/channels/c2`,
+      `/settings/team-channels/${TEAM}/c2`,
     );
   });
 

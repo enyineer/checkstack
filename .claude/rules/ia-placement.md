@@ -32,7 +32,9 @@ group, a second nav entry, or a hard-coded path.
    are synthesized from it: `/settings/<id>`, `/settings/<id>/:section`, a route
    per `section.route` and per `subRoutes[]` entry. The IA node comes from
    `group`; label, order, keywords and icon from the descriptor. NEVER hand-write
-   a settings `RouteSpec`. Export the routes with
+   a settings `RouteSpec`; the one exception is another plugin's page below a
+   settings page (`parentRoute` to it, never listed), such as
+   `/settings/team-channels/:teamId/new`. Export the routes with
    `settingsRouteMap(page)` (combine with `mergeRoutes` when the plugin also has
    other routes). Route ids are persisted, so a page that already shipped keeps
    its keys through `routes: { page, section, legacy }`, `section.route: { key,
@@ -72,6 +74,10 @@ group, a second nav entry, or a hard-coded path.
    (starred pages, findability counters); `scripts/route-stability.test.ts`
    compares every id, path, legacy path, chrome and listing against
    `scripts/fixtures/route-baseline.json`.
+8a. **Breadcrumb and sidebar name the same area.** The breadcrumb follows `ia`,
+   the sidebar follows the address (`/settings/...` shows the settings sidebar).
+   A route whose placement leads to Settings lives under `/settings`, and no
+   other route does. `check:ia` reports `sidebar-area-mismatch`.
 9. **Keep RLAC gates.** Moving a route never loosens its gate (see `rlac.md`);
    `scripts/gate-visibility-matrix.test.ts` evaluates every route and settings
    section gate for each kind of caller against the recorded verdicts.

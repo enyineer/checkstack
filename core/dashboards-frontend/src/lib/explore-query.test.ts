@@ -3,6 +3,7 @@ import {
   isSavablePanel,
   panelSystemId,
   pickVisualization,
+  saveBlocker,
   seedPanel,
   withDefaultSystem,
 } from "./explore-query";
@@ -99,6 +100,28 @@ describe("seedPanel", () => {
     });
     expect(panel.queries[0]?.query).toEqual({ mode: "volume", streamId: "" });
     expect(isSavablePanel({ panel })).toBe(false);
+  });
+});
+
+describe("saveBlocker", () => {
+  const panelFor = (systemId?: string) =>
+    seedPanel({
+      seed: { dataSourceId: "logstream.logs", query: {}, systemId },
+      dataSource: logsSource,
+      visualizations,
+    });
+
+  it("says what to do before the chart can be saved", () => {
+    expect(saveBlocker({ panel: panelFor(), systems: ["a"] })).toBe(
+      "Pick a system to save this chart.",
+    );
+    expect(saveBlocker({ panel: panelFor(), systems: [] })).toBe(
+      "Add a system first. A chart needs one.",
+    );
+    expect(saveBlocker({ panel: panelFor(), systems: undefined, loadFailed: true })).toBe(
+      "Could not load the systems. Reload the page.",
+    );
+    expect(saveBlocker({ panel: panelFor("a"), systems: undefined })).toBeUndefined();
   });
 });
 

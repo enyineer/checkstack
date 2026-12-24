@@ -11,6 +11,7 @@ import {
   SearchInput,
   Skeleton,
   FormError,
+  useMediaQuery,
 } from "@checkstack/ui";
 import type { Target } from "@checkstack/healthcheck-browser-common";
 import { Crosshair, RefreshCw } from "lucide-react";
@@ -57,6 +58,8 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
 }) => {
   const [hover, setHover] = React.useState<SnapshotElement>();
   const [query, setQuery] = React.useState("");
+  // A finger cannot hover: the first touch picks.
+  const noHover = useMediaQuery({ query: "(hover: none)", fallback: false });
   const overlayRef = React.useRef<HTMLDivElement>(null);
   const elements = React.useMemo(() => snapshot?.elements ?? [], [snapshot]);
   const visible = React.useMemo(() => filterElements({ elements, query }), [elements, query]);
@@ -96,7 +99,7 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
             Pick an element
           </DialogTitle>
           <DialogDescription>
-            The page {afterLabel}. {snapshot ? "Click an element on the screenshot, or choose it from the list." : ""}
+            The page {afterLabel}. {snapshot ? "Choose an element on the screenshot or in the list." : ""}
           </DialogDescription>
         </DialogHeader>
         {loading && (
@@ -140,7 +143,7 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
                 />
               </OutlinedScreenshot>
               <p className="min-h-5 text-xs text-muted-foreground" role="status" aria-live="polite">
-                {hover ? `${elementTitle({ element: hover })}${pickWarning({ element: hover }) ? ` (${hover.matches} matches)` : ""}` : "Move over the page to see what you would pick."}
+                {hover ? `${elementTitle({ element: hover })}${pickWarning({ element: hover }) ? ` (${hover.matches} matches)` : ""}` : noHover ? "Tap an element to pick it." : "Move over the page to see what you would pick."}
               </p>
               {snapshot.dropped ? (
                 <p className="text-xs text-muted-foreground">{snapshot.dropped} more elements were left out to keep the list short.</p>

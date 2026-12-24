@@ -198,6 +198,7 @@ export {
   type PageContextValue,
   type PageCrumb,
   type PageSubject,
+  type ParentPage,
   useBreadcrumbInsert,
   useBreadcrumbLabel,
   useCrossAreaLink,

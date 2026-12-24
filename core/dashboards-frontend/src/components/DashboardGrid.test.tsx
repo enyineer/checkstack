@@ -15,6 +15,7 @@ import { StatViz } from "../visualizations/StatViz";
 import { StatusViz } from "../visualizations/StatusViz";
 import { TextViz } from "../visualizations/TextViz";
 import { DashboardGrid, panelPixelHeight } from "./DashboardGrid";
+import { PanelViewDialog } from "./PanelViewDialog";
 
 /** A phone: every element is 390 px wide. */
 const PHONE = 390;
@@ -190,5 +191,39 @@ describe("a panel that is not complete says so", () => {
     cleanup();
     const empty = await show({ panel: panel({ type: "stat", queries: [{ frames: "none" }] }) });
     expect(await empty.view.findByText("No data")).toBeTruthy();
+  });
+});
+
+describe("PanelViewDialog", () => {
+  const open = (type: string, frames: string) =>
+    renderPlugin({
+      ui: (
+        <PanelViewDialog
+          panel={panel({ type, queries: [{ frames }] })}
+          onClose={() => {}}
+          systemId="s1"
+          timeRange={{ from: new Date(0), to: new Date(1) }}
+          dataSources={dataSources}
+          visualizations={visualizations}
+        />
+      ),
+    });
+
+  it("is the panel's card: no second border inside the dialog", async () => {
+    const view = await open("status", "checks");
+    const dialog = await view.findByRole("dialog");
+    expect(await view.findByText("api")).toBeTruthy();
+    // The panel's own box, not the tile of one check inside it.
+    const cards = [...dialog.querySelectorAll("*")]
+      .map((el) => (el.getAttribute("class") ?? "").split(" "))
+      .filter((classes) => classes.includes("border") && classes.includes("bg-card"));
+    expect(cards).toEqual([]);
+  });
+
+  it("is as tall as a status panel's rows, and fills the screen for a chart", async () => {
+    // Regression: one row stood in a dialog as tall as the screen.
+    expect((await (await open("status", "checks")).findByRole("dialog")).className.split(" ")).not.toContain("h-[85dvh]");
+    cleanup();
+    expect((await (await open("timeseries", "number")).findByRole("dialog")).className.split(" ")).toContain("h-[85dvh]");
   });
 });

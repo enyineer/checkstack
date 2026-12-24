@@ -41,6 +41,16 @@ describe("RowAction", () => {
 });
 
 describe("RowActionCluster", () => {
+  it("is as wide as its buttons in a table and may wrap on a card", () => {
+    // Regression: "Acknowledge" and "Resolve" stood on two lines beside room.
+    const cluster = (labeled: boolean) =>
+      render(<RowActionCluster set={{ controls: <button type="button">Go</button> }} name="Row" labeled={labeled} />)
+        .container.firstElementChild?.className;
+    expect(cluster(false)).toContain("w-max");
+    expect(cluster(true)).toContain("flex-wrap");
+    expect(cluster(true)).not.toContain("w-max");
+  });
+
   it("shows the first action and puts the rest into the menu, off with a reason", async () => {
     const view = render(
       <MemoryRouter>

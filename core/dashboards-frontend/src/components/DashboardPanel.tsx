@@ -78,6 +78,10 @@ interface DashboardPanelProps extends PanelActions {
    * column). Only for a visualization that declares its `contentHeight`.
    */
   fitContent?: boolean;
+  /** The tallest a panel with `fitContent` gets before it scrolls. */
+  fitMaxPx?: number;
+  /** The panel fills a dialog, which already is its card: no border of its own. */
+  inDialog?: boolean;
   className?: string;
 }
 
@@ -264,6 +268,8 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
   editing,
   eager,
   fitContent = false,
+  fitMaxPx = FIT_MAX_PX,
+  inDialog = false,
   className,
   ...actions
 }) => {
@@ -313,15 +319,17 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
           ? editing &&
               `rounded-lg border border-dashed border-primary/40 bg-card px-1 ${PANEL_DRAG_HANDLE} cursor-move`
           : cn(
-              "rounded-lg border border-border bg-card",
-              !isLowPower && "transition-colors",
-              "hover:border-border-strong",
+              "bg-card",
+              !inDialog && [
+                "rounded-lg border border-border hover:border-border-strong",
+                !isLowPower && "transition-colors",
+              ],
             ),
         className,
       )}
       style={
         fitContent && visualization?.metadata.contentHeight === "auto"
-          ? { maxHeight: FIT_MAX_PX }
+          ? { maxHeight: fitMaxPx }
           : undefined
       }
     >
@@ -337,7 +345,7 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
           const partial = partialResultNote({ results });
           const height = Math.max(
             0,
-            (fitContent ? FIT_MAX_PX : cardHeight) -
+            (fitContent ? fitMaxPx : cardHeight) -
               chromeHeight -
               (partial === undefined ? 0 : PANEL_NOTE_PX),
           );
@@ -347,6 +355,8 @@ export const DashboardPanel: React.FC<DashboardPanelProps> = ({
                 className={cn(
                   "flex shrink-0 items-center gap-1",
                   headerless ? "absolute right-1 top-1 z-10" : "h-8 px-2",
+                  // The dialog's close button sits in this corner.
+                  inDialog && !headerless && "pr-8",
                   editing && !chromeless && `${PANEL_DRAG_HANDLE} cursor-move`,
                 )}
               >

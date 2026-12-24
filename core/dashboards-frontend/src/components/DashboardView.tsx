@@ -25,9 +25,6 @@ import {
   Badge,
   Button,
   useConfirm,
-  Dialog,
-  DialogContent,
-  DialogTitle,
   EmptyState,
   PageLayout,
   Tooltip,
@@ -51,7 +48,7 @@ import {
   suggestVisualization,
 } from "../visualizations/builtins";
 import { DashboardGrid } from "./DashboardGrid";
-import { DashboardPanel } from "./DashboardPanel";
+import { PanelViewDialog } from "./PanelViewDialog";
 import { PanelEditor } from "./PanelEditor";
 import { RefreshPicker, TimeRangePicker } from "./TimeControls";
 import {
@@ -444,33 +441,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       )}
 
       {/* Full-screen panel viewer (?viewPanel=<id>, shareable). */}
-      <Dialog
-        open={viewPanel !== null}
-        onOpenChange={(open) => !open && openViewer(null)}
-      >
-        <DialogContent
-          size="full"
-          className="flex h-[85dvh] max-h-[85dvh] w-[94vw] max-w-[94vw] flex-col overflow-hidden p-3"
-        >
-          <DialogTitle className="sr-only">
-            {viewPanel?.title ?? "Panel"}
-          </DialogTitle>
-          {viewPanel && (
-            // The panel measures its own box: give it the dialog's full height.
-            <div className="min-h-0 flex-1">
-              <DashboardPanel
-                panel={viewPanel}
-                systemId={dashboard.systemId}
-                timeRange={time.resolved}
-                onTimeRangeChange={time.setRange}
-                dataSources={dataSources}
-                visualizations={visualizations}
-                eager
-              />
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PanelViewDialog
+        panel={viewPanel}
+        onClose={() => openViewer(null)}
+        systemId={dashboard.systemId}
+        timeRange={time.resolved}
+        onTimeRangeChange={time.setRange}
+        dataSources={dataSources}
+        visualizations={visualizations}
+      />
 
       {canEdit && (
         <>

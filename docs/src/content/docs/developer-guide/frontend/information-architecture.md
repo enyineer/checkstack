@@ -99,4 +99,6 @@ The host resolves a `Text` with the English default in 1.0, so a translation pro
 
 The user-facing names are collected in the [Glossary](/checkstack/user-guide/reference/glossary/), and the old-to-new URL map users see is [Navigation changes](/checkstack/user-guide/reference/navigation-changes/). When you add a `legacy` entry, add the row to `scripts/ia-redirect-table.test.ts` and, for a user-visible page, to that map. Pages read the shared environment and time range through [Global scope](/checkstack/developer-guide/frontend/global-scope/).
 
+The breadcrumb follows `ia`, the sidebar follows the address: everything under `/settings` shows the settings sidebar. Both must name the same area, so a route placed below a settings page has an address under `/settings`, and no other route has one.
+
 `bun run check:ia` audits all of this on every PR.

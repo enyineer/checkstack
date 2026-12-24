@@ -33,6 +33,18 @@ export interface ShellCrumb {
   more?: Array<{ label: string; to: string }>;
 }
 
+/** The page a reader goes back to: the last linked crumb above the page. Pure. */
+export function parentCrumb({
+  crumbs,
+}: {
+  crumbs: readonly ShellCrumb[];
+}): { label: string; to: string } | undefined {
+  for (const { label, to } of crumbs.slice(0, -1).toReversed()) {
+    if (to !== undefined) return { label, to };
+  }
+  return undefined;
+}
+
 const NO_TABS: ReadonlySet<string> = new Set();
 
 /**

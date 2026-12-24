@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { AutomationTemplateInfo } from "@checkstack/automation-common";
-import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
+import { groupTemplatesByCategory, needsLabel, templateGalleryRows } from "./templates.logic";
 
 function info(over: Partial<AutomationTemplateInfo> & { id: string }): AutomationTemplateInfo {
   return {
@@ -64,5 +64,24 @@ describe("needsLabel", () => {
 
   it("is undefined when nothing is needed", () => {
     expect(needsLabel({ template: { requirements: [] } })).toBeUndefined();
+  });
+});
+
+describe("templateGalleryRows", () => {
+  it("puts the categories with one template into one grid", () => {
+    // Regression: each of them had a row of its own that was two thirds empty.
+    const categories = groupTemplatesByCategory({
+      templates: [
+        info({ id: "a", category: "Catalog" }),
+        info({ id: "b", category: "Incidents" }),
+        info({ id: "c", category: "Incidents" }),
+        info({ id: "d", category: "Health" }),
+      ],
+    });
+    const rows = templateGalleryRows({ categories });
+    expect(rows.map((row) => row.map(([category]) => category))).toEqual([
+      ["Catalog", "Health"],
+      ["Incidents"],
+    ]);
   });
 });

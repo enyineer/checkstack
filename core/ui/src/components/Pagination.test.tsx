@@ -42,4 +42,22 @@ describe("Pagination", () => {
     );
     expect(view.getByText("8,959 runs")).toBeDefined();
   });
+
+  it("says the page in words on a phone, where the numbers do not fit", () => {
+    // Regression: 1 ... 8 9 10 ... 24 is 392 px wide with 44 px buttons, so a
+    // 390 px phone scrolled sideways.
+    const view = render(
+      <Pagination
+        page={9}
+        totalPages={24}
+        onPageChange={() => {}}
+        noun={{ singular: "run", plural: "runs" }}
+      />,
+    );
+    const numbers = view.container.querySelector("[data-pagination-numbers]")!;
+    expect(numbers.className.split(" ")).toEqual(expect.arrayContaining(["hidden", "sm:flex"]));
+    expect(numbers.contains(view.getByRole("button", { name: "Page 9" }))).toBe(true);
+    expect(numbers.contains(view.getByRole("button", { name: "Next page" }))).toBe(false);
+    expect(view.getByText("Page 9 of 24").className.split(" ")).toContain("sm:hidden");
+  });
 });

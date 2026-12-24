@@ -722,7 +722,7 @@ const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWith
 
 ### notificationRoutes
 ```ts
-const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; readonly teamChannelNew: RouteDefinition<"teamId">; readonly teamChannelEdit: RouteDefinition<"channelId" | "teamId">; } & { settings: RouteDefinition<never>; } & { settingsSection: RouteDefinition<"section">; } & { subscriptions: RouteDefinition<never>; } & Record<never, never> & { routing: RouteDefinition<never>; } & { routingSection: RouteDefinition<"section">; } & { deliveryAttempts: RouteDefinition<never>; } & { channelSetup: RouteDefinition<"strategyId">; }>
+const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; } & { readonly teamChannelNew: RouteDefinition<"teamId">; readonly teamChannelEdit: RouteDefinition<"channelId" | "teamId">; } & { settings: RouteDefinition<never>; } & { settingsSection: RouteDefinition<"section">; } & { subscriptions: RouteDefinition<never>; } & Record<never, never> & { routing: RouteDefinition<never>; } & { routingSection: RouteDefinition<"section">; } & { deliveryAttempts: RouteDefinition<never>; } & { channelSetup: RouteDefinition<"strategyId">; }>
 ```
 
 ### notificationRoutingSettingsPage

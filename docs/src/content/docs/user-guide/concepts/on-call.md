@@ -71,7 +71,7 @@ When you attach a schedule you may also attach a policy. Without a policy there 
 - **System page:** the right rail shows who is on call now and who is next, and where the answer is inherited from.
 - **Groups table** (Systems > Groups): an **On call** column.
 - **Team page** (Settings > Teams and access): an **On call** card.
-- **Home > My tasks:** a task for every system you are on call for right now.
+- **My tasks** on Home: a task for every system you are on call for right now.
 
 If a read fails, the card says it could not be loaded; it never shows an empty "nobody" for a failure. If you may not read on-call data at all, the cards are hidden.
 

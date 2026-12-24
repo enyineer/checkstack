@@ -122,6 +122,29 @@ describe("TourHighlight", () => {
     expect(ring()).toBeNull();
   });
 
+  it("follows the element when the page moves it without a scroll or a resize", async () => {
+    // Regression: a banner above the top bar went away after the ring was
+    // drawn, and the ring stayed 34 px below the bell.
+    lowPower = true;
+    const banner = document.createElement("div");
+    document.body.append(banner);
+    const bell = addAnchor({ anchor: "shell:bell" });
+    bell.getBoundingClientRect = () => new DOMRect(10, banner.isConnected ? 54 : 20, 100, 30);
+    await act(async () => {
+      render(
+        <MemoryRouter>
+          <TourHighlight anchor="shell:bell" />
+        </MemoryRouter>,
+      );
+    });
+    expect((ring() as HTMLElement).style.top).toBe("50px");
+    await act(async () => {
+      banner.remove();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect((ring() as HTMLElement).style.top).toBe("16px");
+  });
+
   it("never blocks the page it rings", async () => {
     addAnchor({ anchor: "nav:node:incidents" });
     await act(async () => {

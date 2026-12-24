@@ -56,16 +56,16 @@ export const StepPanelBody: React.FC<{
   );
   const [tab, setTab] = React.useState<StepTab>(firstWithProblem ?? "request");
   const items: TabItem[] = [
-    { id: "request", label: "Request", ...(byTab.request.length > 0 ? { count: { problems: byTab.request.length } } : {}) },
+    { id: "request", label: "Request", ...(byTab.request.length > 0 ? { count: { problems: byTab.request.length, problemWord: "to fix" } } : {}) },
     {
       id: "extract",
       label: "Extract",
-      count: { total: step.extract?.length ?? 0, problems: byTab.extract.length },
+      count: { total: step.extract?.length ?? 0, problems: byTab.extract.length, problemWord: "to fix" },
     },
     {
       id: "assertions",
       label: "Assertions",
-      count: { total: step.assertions?.length ?? 0, problems: byTab.assertions.length },
+      count: { total: step.assertions?.length ?? 0, problems: byTab.assertions.length, problemWord: "to fix" },
     },
   ];
   return (

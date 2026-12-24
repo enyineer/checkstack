@@ -26,7 +26,7 @@ Open a system from **Systems** to land on its page at `/systems/<id>`. The page 
 - **What is going on right now?** When the system is down, degraded or in maintenance, a **status banner** at the top says so in one line ("Down for 34 min, since 13:48 in production"), names what is failing and from how many locations, the incident that is handling it, and how far the problem reaches (dependent systems and status page components). The banner's main button is the next step: **Open INC-208** while an incident is open, **Declare incident** when nobody has declared one yet, **Open maintenance** during a maintenance window. From the banner you can also acknowledge the problem, the same acknowledgement the Triage view uses.
 - **What changed recently?** The right rail shows who is on call now and who is next (see [On-call](/checkstack/user-guide/concepts/on-call/)), the owners and contacts, the systems that depend on this one, the systems it depends on, and the newest changes: status changes, incidents, maintenance, health-check configuration changes, automation runs and GitOps syncs.
 
-Below the header, **tabs** split the system's data. Each tab shows a count, with problems in red ("1/4" means one of four checks is failing):
+Below the header, **tabs** split the system's data. Each tab shows a count, with problems in red ("1 failing"):
 
 | Tab | What it shows |
 |-----|---------------|

@@ -108,6 +108,29 @@ export function isSavablePanel({ panel }: { panel: Panel }): boolean {
 }
 
 /**
+ * What the reader has to do before the panel can go to a new dashboard, or
+ * undefined when it can. Shown next to the button: a grayed-out button alone
+ * does not say why.
+ */
+export function saveBlocker({
+  panel,
+  systems,
+  loadFailed = false,
+}: {
+  panel: Panel;
+  /** The systems to pick from, once they are known. */
+  systems: readonly unknown[] | undefined;
+  /** The systems could not be read, so there is nothing to pick from. */
+  loadFailed?: boolean;
+}): string | undefined {
+  if (isSavablePanel({ panel })) return undefined;
+  if (loadFailed) return "Could not load the systems. Reload the page.";
+  return systems?.length === 0
+    ? "Add a system first. A chart needs one."
+    : "Pick a system to save this chart.";
+}
+
+/**
  * The system a new dashboard holding this panel belongs to: the queries'
  * common system when there is exactly one, else none (a global dashboard).
  */

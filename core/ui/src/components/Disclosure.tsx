@@ -137,14 +137,21 @@ export const Disclosure: React.FC<DisclosureProps> = ({
       )}
     />
   );
+  const hasSummary = summary !== undefined && summary !== null;
   const labelContent = (
     <>
       {chevron}
-      {label}
-      {summary !== undefined && summary !== null && (
-        <span className="text-xs font-normal text-muted-foreground">
-          {summary}
+      {hasSummary ? (
+        // The summary stays in one piece: it goes below a long label rather
+        // than being squeezed beside it ("1" over "failing").
+        <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1.5">
+          {label}
+          <span className="text-xs font-normal text-muted-foreground">
+            {summary}
+          </span>
         </span>
+      ) : (
+        label
       )}
     </>
   );
