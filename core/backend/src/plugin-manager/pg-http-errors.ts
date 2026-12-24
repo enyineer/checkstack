@@ -118,9 +118,10 @@ const DRIVER_UNAVAILABLE =
   /^(timeout exceeded when trying to connect|Connection terminated|Query read timeout|Client has encountered a connection error)/;
 
 const errorLinkSchema = z.object({
-  code: z.string().optional().catch(undefined),
-  message: z.string().optional().catch(undefined),
-  cause: z.unknown().optional(),
+  /** A driver's code may be a number or missing: then only the message counts. */
+  code: z.unknown().transform((code) => (typeof code === "string" ? code : "")),
+  message: z.unknown().transform((message) => (typeof message === "string" ? message : "")),
+  cause: z.unknown(),
 });
 
 /** Longest chain of causes to follow: a cycle must end. */
@@ -140,7 +141,7 @@ export function mapDatabaseUnavailable(error: unknown): ORPCError<string, unknow
     const parsed = errorLinkSchema.safeParse(link);
     if (!parsed.success) return undefined;
     const { code, message, cause } = parsed.data;
-    if ((code && PG_UNAVAILABLE.test(code)) || (message && DRIVER_UNAVAILABLE.test(message))) {
+    if (PG_UNAVAILABLE.test(code) || DRIVER_UNAVAILABLE.test(message)) {
       return new ORPCError("SERVICE_UNAVAILABLE", {
         message: "The database does not answer right now. Try again in a moment.",
         cause: error,

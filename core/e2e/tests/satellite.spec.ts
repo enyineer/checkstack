@@ -139,9 +139,8 @@ test.describe("satellites", () => {
     // A new satellite has no container to remove.
     await expect(command).not.toContainText("docker rm");
     // The image has the version of this server, never just "latest".
-    const { releaseVersion: version }: { releaseVersion: string } = await (
-      await page.request.get("/api/about")
-    ).json();
+    const about = await page.request.get("/api/about");
+    const { releaseVersion: version }: { releaseVersion: string } = await about.json();
     expect(version).toMatch(/^\d+\.\d+\.\d+/);
     await expect(command).toContainText(`checkstack-satellite:${version}`);
     await expect(command).not.toContainText("checkstack-satellite-browser");

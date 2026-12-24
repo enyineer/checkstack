@@ -143,7 +143,7 @@ export function renderGuidanceIndex({
   return (
     "## Task guides\n" +
     `Before one of these tasks, read its guide with ${GET_GUIDANCE_TOOL_NAME} ` +
-    "(the id is the topic): it names the tools and the mistakes to avoid.\n" +
+    "(topic = id): it names the tools and the mistakes to avoid.\n" +
     lines.join("\n")
   );
 }

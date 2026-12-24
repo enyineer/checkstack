@@ -3234,7 +3234,7 @@ export interface CheckstackClient {
      */
     startMove: InferClient<typeof StorageApi>["startMove"];
     /**
-     * Test a storage option: write, read back, compare and delete a small file. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are..
+     * Test a storage option: write, read back, compare and delete a small file.
      * Side effects: Writes data.
      */
     testAdapter: InferClient<typeof StorageApi>["testAdapter"];
