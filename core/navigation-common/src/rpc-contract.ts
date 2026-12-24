@@ -161,12 +161,12 @@ export const navigationContract = {
 
   getFindabilityStatus: proc({
     docs: {
-      summary: "Tell the app shell whether to collect findability counters",
-      description: "Lets the shell skip counting when findability telemetry is off. Agents read the full settings with `navigation.getFindabilitySettings`.",
+      summary: "Tell the app shell whether to count searches and page visits",
+      description: "Lets the shell skip counting when the search and navigation statistics are off. Agents read the full settings with `navigation.getFindabilitySettings`.",
     },
     ai: {
       exclude:
-        "Tells the app shell whether to collect findability counters; agents read the full settings with navigation.getFindabilitySettings.",
+        "Tells the app shell whether to count searches and page visits; agents read the full settings with navigation.getFindabilitySettings.",
     },
     operationType: "query",
     userType: "user",
@@ -175,9 +175,9 @@ export const navigationContract = {
 
   recordFindability: proc({
     docs: {
-      summary: "Record a batch of findability counters from the app shell",
+      summary: "Record a batch of search and navigation counts from the app shell",
       sideEffects: [
-        "Adds the batched counters while findability telemetry is on.",
+        "Adds the counts while the search and navigation statistics are on.",
       ],
       notes: [
         "Returns `accepted` to say whether the batch was taken.",
@@ -186,7 +186,7 @@ export const navigationContract = {
     },
     ai: {
       exclude:
-        "UI telemetry the app shell sends in batches while findability telemetry is on; it is not a user action an agent should take.",
+        "Counts the app shell sends in batches while the search and navigation statistics are on; it is not a user action an agent should take.",
     },
     operationType: "mutation",
     userType: "user",
@@ -199,10 +199,10 @@ export const navigationContract = {
 
   getFindabilityReport: proc({
     ai: {
-      label: "Get findability report",
+      label: "Get search and navigation statistics",
       effect: "read",
       description:
-        "Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
+        "Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
     },
     userType: "user",
     access: [navigationAccess.findability],
@@ -213,10 +213,10 @@ export const navigationContract = {
 
   clearFindabilityData: proc({
     ai: {
-      label: "Clear findability data",
+      label: "Delete search and navigation statistics",
       effect: "destructive",
       description:
-        "Delete every stored findability telemetry counter. The settings stay as they are. Cannot be undone.",
+        "Delete every stored count of the search and navigation statistics. The settings stay as they are. Cannot be undone.",
     },
     userType: "user",
     access: [navigationAccess.findability],

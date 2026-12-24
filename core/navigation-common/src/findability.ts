@@ -4,7 +4,7 @@ import { field } from "@checkstack/common";
 /**
  * Findability telemetry (PLAN.md M4 / M22): aggregate, on-instance counters
  * that show whether people find their way around the app. Off by default; an
- * admin opts in under Settings > Platform > Findability.
+ * admin opts in under Settings > Platform > Search and navigation statistics.
  *
  * Only COUNTERS are ever stored, per UTC day and per (metric, route, bucket).
  * No user id, session id, timestamp of an individual action, raw URL or raw
@@ -97,7 +97,7 @@ export const FINDABILITY_RETENTION_MIN_DAYS = 7;
 export const FINDABILITY_RETENTION_MAX_DAYS = 365;
 
 /**
- * The findability settings, rendered by the Settings > Platform > Findability
+ * The findability settings, rendered by the Settings > Platform > Search and navigation statistics
  * form (`SettingsForm`) and validated by `setFindabilitySettings` from this
  * one schema.
  */
@@ -119,8 +119,8 @@ export const FindabilitySettingsSchema = z.object({
   }),
   /** Days of daily counters kept; older days are deleted hourly. */
   retentionDays: field.duration({
-    label: "Retention",
-    description: "Daily counters older than this are deleted.",
+    label: "Keep counts for",
+    description: "Older counts are deleted.",
     storedAs: "d",
     integer: true,
     presets: ["7d", "30d", "90d", "180d", "365d"],

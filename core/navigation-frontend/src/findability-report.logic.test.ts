@@ -13,18 +13,18 @@ describe("routeLabel", () => {
         label: "From IA",
         icon: "Compass",
       } },
-    { id: "a.bare" },
+    { id: "a.runDetail" },
   ];
 
-  it("prefers the IA label, then the id", () => {
+  it("prefers the menu label, and never shows a raw id", () => {
     expect(routeLabel({ routeId: "a.ia", routes })).toBe("From IA");
-    expect(routeLabel({ routeId: "a.bare", routes })).toBe("a.bare");
-    expect(routeLabel({ routeId: "gone.plugin", routes })).toBe("gone.plugin");
+    expect(routeLabel({ routeId: "a.runDetail", routes })).toBe("Run detail");
+    expect(routeLabel({ routeId: "gone.plugin", routes })).toBe("Plugin (removed page)");
   });
 
   it("names Home and unmatched paths", () => {
     expect(routeLabel({ routeId: "home", routes })).toBe("Home");
-    expect(routeLabel({ routeId: "", routes })).toBe("No matching page");
+    expect(routeLabel({ routeId: "", routes })).toBe("Unknown page");
   });
 });
 

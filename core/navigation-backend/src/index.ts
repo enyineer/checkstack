@@ -68,7 +68,7 @@ export default createBackendPlugin({
         });
         rpc.registerRouter({ router, contract: navigationContract });
 
-        // Settings > Platform > Findability (palette, findSettings).
+        // Settings > Platform > Search and navigation statistics (palette, findSettings).
         env.getExtensionPoint(searchProviderExtensionPoint).register({
           settings: { pages: [findabilitySettingsPage] },
         });
