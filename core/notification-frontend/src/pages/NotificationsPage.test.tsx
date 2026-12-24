@@ -90,7 +90,7 @@ describe("the count and 'Mark all read'", () => {
 
   it("work once something unread is known", async () => {
     const view = await open(async () => page([thread]));
-    expect(await view.findByText("notifications, 1 unread")).toBeTruthy();
+    expect(await view.findByText("notification, 1 unread")).toBeTruthy();
     expect(markAllDisabled(view)).toBe(false);
   });
 });

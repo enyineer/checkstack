@@ -81,6 +81,7 @@ export const NotificationsPage = () => {
     unreadOnly: true,
   });
   const unreadTotal = readyData(unreadQuery)?.total;
+  const noun = total === 1 ? "notification" : "notifications";
 
   // Deleting or reading the last card of a page can leave it empty while
   // earlier pages still exist: step back instead of showing an empty state.
@@ -155,8 +156,8 @@ export const NotificationsPage = () => {
                 {filter === "unread"
                   ? "unread"
                   : unreadTotal === undefined
-                    ? "notifications"
-                    : `notifications, ${unreadTotal} unread`}
+                    ? noun
+                    : `${noun}, ${unreadTotal} unread`}
               </span>
             </p>
           )}

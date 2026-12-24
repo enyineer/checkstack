@@ -98,7 +98,12 @@ export const DeliveryAttemptsSection = () => {
       nameOf: "Notification",
       text: (attempt) => attempt.notificationTitle ?? "Deleted notification",
       // Why it failed, in full: this is what the reader came for.
-      description: (attempt) => attempt.errorMessage ?? undefined,
+      description: (attempt) =>
+        attempt.errorMessage && (
+          <span className="block whitespace-normal [overflow-wrap:anywhere]">
+            {attempt.errorMessage}
+          </span>
+        ),
     },
     facts: [
       {
