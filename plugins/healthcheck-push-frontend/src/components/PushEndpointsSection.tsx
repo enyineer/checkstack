@@ -8,6 +8,7 @@ import {
   CopyableValue,
   QueryErrorState,
   SectionHeader,
+  ShownOnceDialog,
   StatusBadge,
   TabPanel,
   Tabs,
@@ -36,16 +37,10 @@ import {
   sliceLabel,
 } from "../endpoint-view.logic";
 
-/** A token that was just created or rotated: shown once, then gone. */
-interface Revealed {
-  environmentId: string | null;
-  token: string;
-}
-
 /**
  * "Ping URL" in the health check editor's per-system sheet. Shown only for a
  * push check. The URL is created here (one per environment of the assignment),
- * revealed ONCE with copy buttons and setup snippets, and rotated or removed
+ * shown ONCE in the shared dialog with setup snippets, and rotated or removed
  * here; afterwards the section shows when the last call arrived and when the
  * next is due.
  */
@@ -76,15 +71,15 @@ function PushEndpoints({
   const client = usePluginClient(PushApi);
   const confirm = useConfirm();
   const { baseUrl } = useRuntimeConfig();
-  const [revealed, setRevealed] = React.useState<Revealed | undefined>();
+  // The token that was just created or replaced: shown once, then gone.
+  const [token, setToken] = React.useState<string | undefined>();
 
   const list = client.listEndpoints.useGatedQuery(
     { configId: configurationId, systemId },
     { gcTime: 0, refetchInterval: 30_000 },
   );
 
-  const reveal = (environmentId: string | null) => (result: { token: string }) =>
-    setRevealed({ environmentId, token: result.token });
+  const reveal = (result: { token: string }) => setToken(result.token);
 
   const create = client.createEndpoint.useGatedMutation({
     toast: { fail: "Could not create the URL" },
@@ -106,7 +101,7 @@ function PushEndpoints({
   });
 
   const onCreate = (endpoint: PushEndpoint) =>
-    create.mutate(slice(endpoint), { onSuccess: reveal(endpoint.environmentId) });
+    create.mutate(slice(endpoint), { onSuccess: reveal });
 
   const onRotate = async (endpoint: PushEndpoint) => {
     const confirmed = await confirm.confirmAction({
@@ -116,7 +111,7 @@ function PushEndpoints({
       effect:
         "The current URL stops working at once. Update the job with the new URL, or its calls are refused and the check goes down.",
     });
-    if (confirmed) rotate.mutate(slice(endpoint), { onSuccess: reveal(endpoint.environmentId) });
+    if (confirmed) rotate.mutate(slice(endpoint), { onSuccess: reveal });
   };
 
   const onRevoke = async (endpoint: PushEndpoint) => {
@@ -128,7 +123,6 @@ function PushEndpoints({
         "It stops working, and Checkstack stops expecting calls for this part of the system.",
     });
     if (!confirmed) return;
-    if (revealed?.environmentId === endpoint.environmentId) setRevealed(undefined);
     revoke.mutate(slice(endpoint));
   };
 
@@ -140,7 +134,7 @@ function PushEndpoints({
       <SectionHeader
         className="mb-0"
         title="Ping URL"
-        description="Your job calls this URL when it runs. A missed call turns the check unhealthy."
+        description="Your job calls this URL when it runs. When a call does not arrive in time, the check goes down."
       />
       {list.state === "error" ? (
         <QueryErrorState
@@ -155,21 +149,23 @@ function PushEndpoints({
               key={endpoint.environmentId ?? "system"}
               endpoint={endpoint}
               readOnly={readOnly}
-              origin={baseUrl}
-              expectStartPing={list.data.expectStartPing}
-              revealedToken={
-                revealed?.environmentId === endpoint.environmentId ? revealed.token : undefined
-              }
               busy={create.isPending || rotate.isPending || revoke.isPending}
               onCreate={() => onCreate(endpoint)}
               onRotate={() => void onRotate(endpoint)}
               onRevoke={() => void onRevoke(endpoint)}
-              onDismiss={() => setRevealed(undefined)}
             />
           ))}
         </ul>
       ) : (
         <Spinner label="Loading the ping URL..." />
+      )}
+      {token !== undefined && (
+        <PingUrlDialog
+          origin={baseUrl}
+          token={token}
+          expectStartPing={list.state === "ready" && list.data.expectStartPing}
+          onClose={() => setToken(undefined)}
+        />
       )}
     </Panel>
   );
@@ -178,25 +174,17 @@ function PushEndpoints({
 function EndpointCard({
   endpoint,
   readOnly,
-  origin,
-  expectStartPing,
-  revealedToken,
   busy,
   onCreate,
   onRotate,
   onRevoke,
-  onDismiss,
 }: {
   endpoint: PushEndpoint;
   readOnly: boolean;
-  origin: string;
-  expectStartPing: boolean;
-  revealedToken: string | undefined;
   busy: boolean;
   onCreate: () => void;
   onRotate: () => void;
   onRevoke: () => void;
-  onDismiss: () => void;
 }) {
   const now = new Date();
   const state = describeEndpointState({ state: endpoint.state });
@@ -238,14 +226,7 @@ function EndpointCard({
         </div>
       )}
 
-      {revealedToken ? (
-        <Revealed
-          origin={origin}
-          token={revealedToken}
-          expectStartPing={expectStartPing}
-          onDismiss={onDismiss}
-        />
-      ) : endpoint.hasToken ? (
+      {endpoint.hasToken ? (
         <p className="text-xs text-muted-foreground">
           The URL is shown once, when it is created. Lost it? Replace the URL to get a new one.
         </p>
@@ -260,47 +241,56 @@ function EndpointCard({
   );
 }
 
-function Revealed({
+/** The new URL, shown once, with ready-made commands for the job that calls it. */
+function PingUrlDialog({
   origin,
   token,
   expectStartPing,
-  onDismiss,
+  onClose,
 }: {
   origin: string;
   token: string;
   expectStartPing: boolean;
-  onDismiss: () => void;
+  onClose: () => void;
 }) {
   const [tab, setTab] = React.useState<PushSnippetId>("curl");
   const snippets = buildPushSnippets({ origin, token, expectStartPing });
   return (
-    <div className="space-y-3">
-      <CopyableValue
-        noun="Ping URL"
-        value={buildPushUrl({ origin, token })}
-        shownOnce
-        warningMessage="Copy this URL now. It contains the secret token and is not shown again. To get a new one, replace the URL."
-      />
-      <Tabs
-        items={snippets.map((snippet) => ({ id: snippet.id, label: snippet.label }))}
-        value={tab}
-        onValueChange={(id) => setTab(id as PushSnippetId)}
-      />
-      {snippets.map((snippet) => (
-        <TabPanel key={snippet.id} id={snippet.id} activeTab={tab} className="space-y-2">
-          <p className="text-xs text-muted-foreground">{snippet.description}</p>
-          <CopyableValue noun={`${snippet.label} snippet`} value={snippet.code} multiline />
-        </TabPanel>
-      ))}
-      <Alert tone="info">
-        <AlertDescription>
-          Prefer a header? Send <code>Authorization: Bearer &lt;token&gt;</code> to{" "}
-          <code>{trimTrailingSlashes(origin)}/api/push</code> instead of putting the token in the path.
-        </AlertDescription>
-      </Alert>
-      <Button size="sm" variant="secondary" onClick={onDismiss}>
-        I have copied it
-      </Button>
-    </div>
+    <ShownOnceDialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      noun="ping URL"
+      value={buildPushUrl({ origin, token })}
+      hint="Add it to your job. Lost it? Replace the URL to get a new one."
+    >
+      {({ markCopied }) => (
+        <>
+          <Tabs
+            items={snippets.map((snippet) => ({ id: snippet.id, label: snippet.label }))}
+            value={tab}
+            onValueChange={(id) => setTab(id as PushSnippetId)}
+          />
+          {snippets.map((snippet) => (
+            <TabPanel key={snippet.id} id={snippet.id} activeTab={tab} className="space-y-2">
+              <p className="text-xs text-muted-foreground">{snippet.description}</p>
+              <CopyableValue
+                noun={`${snippet.label} snippet`}
+                value={snippet.code}
+                multiline
+                onCopied={markCopied}
+              />
+            </TabPanel>
+          ))}
+          <Alert tone="info">
+            <AlertDescription>
+              Prefer a header? Send <code>Authorization: Bearer &lt;token&gt;</code> to{" "}
+              <code>{trimTrailingSlashes(origin)}/api/push</code> instead of putting the token in the path.
+            </AlertDescription>
+          </Alert>
+        </>
+      )}
+    </ShownOnceDialog>
   );
 }

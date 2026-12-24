@@ -172,6 +172,9 @@
     ]
   },
   "dashboards": {
+    "catalog.system-actions-menu": [
+      "dashboards.system-action.add-dashboard"
+    ],
     "catalog.system-tabs": [
       "dashboards.system-tab.dashboards"
     ],

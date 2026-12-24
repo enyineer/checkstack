@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import {
   isObjectMissing,
   accessApiRef,
@@ -15,7 +15,7 @@ import {
   readyData,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { PUBLIC_GATE, resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
+import { PUBLIC_GATE, STATUS_WORD, resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -74,7 +74,7 @@ import { SystemSettingsTab } from "./SystemSettingsTab";
 /** The Assistant panel id the shell keeps in `?panel=` (ai-frontend). */
 const ASSISTANT_PANEL_ID = "assistant";
 
-/** "Looked after by Payments (Editor) · production ◆ down · staging ■ up". */
+/** "Looked after by Payments (Editor) · production ◆ Down · staging ■ Up". */
 const MetaLine: React.FC<{
   system: System;
   situation: SystemSituation | undefined;
@@ -97,14 +97,14 @@ const MetaLine: React.FC<{
         <span key={environment.environmentId} className="inline-flex items-center gap-1.5">
           {environment.name}
           <StatusGlyph status={environment.status} size={8} />
-          <span>{environment.status === "nodata" ? "no data" : environment.status}</span>
+          <span>{STATUS_WORD[environment.status]}</span>
         </span>
       ))}
     </span>
   );
 };
 
-/** "Ask about this system": opens the Assistant panel on this page. */
+/** Opens the Assistant panel on this page. On a phone it is an icon, so the header stays one row. */
 const AskAssistantButton: React.FC = () => {
   const panels = useSlotExtensions(ShellRightPanelSlot);
   const [, setSearchParams] = useSearchParams();
@@ -115,6 +115,8 @@ const AskAssistantButton: React.FC = () => {
   return (
     <Button
       variant="secondary"
+      aria-label="Ask the assistant"
+      className="max-sm:w-11 max-sm:px-0"
       onClick={() =>
         setSearchParams((prev) => {
           const next = new URLSearchParams(prev);
@@ -123,7 +125,8 @@ const AskAssistantButton: React.FC = () => {
         })
       }
     >
-      Ask about this system
+      <Sparkles className="size-4 sm:mr-1.5" aria-hidden />
+      <span className="max-sm:hidden">Ask the assistant</span>
     </Button>
   );
 };
@@ -203,7 +206,12 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     triageStatus,
     situationStatus: situation?.status,
   });
-  const banner = buildOutageBanner({ status, situation, now });
+  const banner = buildOutageBanner({
+    status,
+    situation,
+    issues: triageGroup?.issues,
+    now,
+  });
 
   // The Assistant panel and Recent read what this page is about, with a short
   // line on the situation (a hint the Assistant confirms with its tools).
@@ -230,7 +238,11 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     }),
     [system.id, environmentId, canManageSystem],
   );
-  const hubTabs = useSystemHubTabs({ input, systemKey: system.id });
+  const hubTabs = useSystemHubTabs({
+    input,
+    systemKey: system.id,
+    requested: requestedTab,
+  });
   const availableTabIds = useMemo(
     () => new Set(hubTabs.items.map((item) => item.id)),
     [hubTabs.items],
@@ -252,7 +264,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
         });
   const redirectTo = active.kind === "redirect" ? tabHref(active.tabId) : null;
   useEffect(() => {
-    // Unknown or hidden tab: back to Overview without a history entry.
+    // A tab that is unknown or not for this caller: back to Overview without a history entry.
     if (redirectTo) void navigate(redirectTo, { replace: true });
   }, [redirectTo, navigate]);
 
@@ -286,7 +298,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
       meta={<MetaLine system={system} situation={situation} />}
       maxWidth="full"
       actions={
-        <div className="flex items-center gap-2">
+        <>
           {/* Server-backed state: a follow inherited from a group reads
               "Following via <group>". Hidden for guests. */}
           <FollowButton
@@ -296,13 +308,15 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
             environments={followEnvironments}
           />
           <AskAssistantButton />
-          <SystemActionsMenu
-            systemName={system.name}
-            actions={hubActions.actions}
-            builtIn={builtInMenu}
-            onSelectAction={hubActions.select}
-          />
-        </div>
+        </>
+      }
+      moreActions={
+        <SystemActionsMenu
+          systemName={system.name}
+          actions={hubActions.actions}
+          builtIn={builtInMenu}
+          onSelectAction={hubActions.select}
+        />
       }
     >
       {hubTabs.probes}
@@ -356,6 +370,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
             environmentId={environmentId}
             canManageSystem={canManageSystem}
             availableTabs={availableTabIds}
+            status={status}
             rail={
               <SystemRail
                 system={system}
@@ -437,19 +452,11 @@ const ContributedTab: React.FC<{
   // The link reuses its target route's gate (team-aware); an ungated link
   // is open to everyone who can see this page.
   const linkAccess = accessApi.useGateAccess(link?.gate ?? PUBLIC_GATE);
-  // A manager opening an empty configurable tab gets the shared
-  // "add the first X" state instead of a blank body.
+  // An empty tab says so, the same way for every tab. A link with an intent
+  // (`?action=add`) gets the body, which opens the form it names.
   const emptyState = owner?.metadata?.emptyState;
   const tabIntent = tabIntentFromSearch({ searchParams });
-  if (emptyState && !tabIntent && hubTabs.isTabEmpty(tabId)) {
-    return (
-      <SystemTabEmptyState
-        emptyState={emptyState}
-        action={findEmptyStateAction({ emptyState, actions })}
-        onSelectAction={onSelectAction}
-      />
-    );
-  }
+  const emptiness = tabIntent ? undefined : hubTabs.emptinessOf(tabId);
 
   const ownerBody =
     owner && owner.metadata?.kind !== "container" ? (
@@ -473,7 +480,16 @@ const ContributedTab: React.FC<{
           )}
         </p>
       )}
-      {ownerBody}
+      {emptyState && emptiness ? (
+        <SystemTabEmptyState
+          emptyState={emptyState}
+          emptiness={emptiness}
+          action={findEmptyStateAction({ emptyState, actions })}
+          onSelectAction={onSelectAction}
+        />
+      ) : (
+        ownerBody
+      )}
       {sections.map((section) => (
         <section
           key={section.id}

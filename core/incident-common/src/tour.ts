@@ -46,7 +46,7 @@ export const incidentTourContribution = defineTourContribution({
       {
         id: "declare",
         title: "Declare an incident",
-        text: "Incidents are opened by people, not automatically. Give it a title, a severity and the systems it affects.",
+        text: "Open one yourself, or let an automation do it. Give it a title, a severity and the systems it affects.",
         anchor: navAnchor(IaNodes.incidents),
         route: incidentRoutes.routes.overview,
         action: { label: "Open incidents", gate: incidentContract.createIncident, href: resolveRoute(incidentRoutes.routes.overview) },

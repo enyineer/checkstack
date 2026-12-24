@@ -65,16 +65,19 @@ export interface HealthCheckSystemOption {
  * Strategy options, from the strategy registry - so a newly installed strategy
  * shows up without a second list to maintain. Declared rather than derived
  * because the row carries an opaque id and the reader needs the display name.
+ * Sorted by name: the registry order means nothing to the reader.
  */
 export function strategyFilterOptions({
   strategies,
 }: {
   strategies: HealthCheckStrategyDto[];
 }): DataTableFacetOption[] {
-  return strategies.map((strategy) => ({
-    value: strategy.id,
-    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? "Unknown check type",
-  }));
+  return strategies
+    .map((strategy) => ({
+      value: strategy.id,
+      label: checkTypeLabel({ strategy, collectorIds: [] }) ?? "Unknown check type",
+    }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Active vs paused, derived from `config.paused`. */

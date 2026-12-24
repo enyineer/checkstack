@@ -24,7 +24,7 @@ export type BrowserAvailability =
   | { available: true; executablePath: string }
   | {
       available: false;
-      /** What a user sees: one short sentence, no deployment internals. */
+      /** For the failed run: one short sentence, no deployment internals. */
       reason: string;
       /** What an operator needs (images, env vars, kernel features): logs and docs. */
       detail: string;
@@ -81,7 +81,7 @@ export function assessBrowserAvailability({
     return {
       available: false,
       code: "no-browser",
-      reason: "This server can't run browser checks.",
+      reason: "No browser is installed here.",
       detail:
         "This node has no browser. Run Checkstack from the checkstack-browser image (or the satellite from checkstack-satellite-browser), or set CHECKSTACK_BROWSER_EXECUTABLE to a Chromium binary.",
     };
@@ -91,7 +91,7 @@ export function assessBrowserAvailability({
     return {
       available: false,
       code: "no-sandbox",
-      reason: "This server can't run browser checks safely yet.",
+      reason: "The browser cannot run safely here yet.",
       detail: `The browser only runs inside the kernel sandbox, and this node lacks ${missing.join(", ")}. Browser checks never run unsandboxed and Chromium's own sandbox is never turned off. See the script sandbox documentation for the container settings.`,
     };
   }

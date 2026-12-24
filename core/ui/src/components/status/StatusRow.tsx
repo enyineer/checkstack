@@ -17,7 +17,7 @@ export interface StatusRowProps {
 
 /**
  * A compact list row: status glyph, truncating label and a right-aligned mono
- * meta. Used by the system hub's rail (Depends on, Affected downstream, Recent
+ * meta. Used by the system hub's rail (Depends on, Used by, Recent
  * changes). Render inside a `<ul>` / `<ol>`. The glyph slot keeps its width
  * when a row has no status, so labels of mixed rows still line up.
  */

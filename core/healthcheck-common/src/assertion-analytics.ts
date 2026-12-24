@@ -65,6 +65,8 @@ export const AssertionOutcomeSchema = z.object({
   actualPath: z.string().optional(),
   /** Severity a failure of this (top-level) rule sets. */
   severity: z.enum(["unhealthy", "degraded"]).optional(),
+  /** The rule comes from the item's own settings (a step's checks), not from the rules somebody wrote. */
+  derived: z.boolean().optional(),
 });
 
 export type AssertionOutcome = z.infer<typeof AssertionOutcomeSchema>;
@@ -93,6 +95,8 @@ export const CollectorVerdictRecordSchema = z.object({
       severity: z.enum(["unhealthy", "degraded"]),
       state: z.enum(["pass", "fail", "skipped", "error"]),
       message: z.string().optional(),
+      /** See the rule outcome's `derived`. */
+      derived: z.boolean().optional(),
     }),
   ),
 });

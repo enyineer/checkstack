@@ -66,9 +66,9 @@ export function typeChoices({
       label: template.label,
       ...((template.description ?? strategy.description) ? { description: template.description ?? strategy.description } : {}),
       ...((template.icon ?? strategy.icon) ? { icon: template.icon ?? strategy.icon } : {}),
-      category: strategy.category,
-      categoryLabel: strategy.categoryLabel,
-      categoryOrder: strategy.categoryOrder,
+      category: template.category ?? strategy.category,
+      categoryLabel: template.categoryLabel ?? strategy.categoryLabel,
+      categoryOrder: template.categoryOrder ?? strategy.categoryOrder,
       ...(template.featured === undefined ? {} : { featured: template.featured }),
     }));
   });

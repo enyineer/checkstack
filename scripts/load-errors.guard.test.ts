@@ -33,17 +33,8 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-A": [
     "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",
   ],
-  "W2-C": [
-    "core/catalog-frontend/src/components/ContactsEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyMapPage.tsx",
-  ],
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
-  ],
-  "W2-E": [
-    "core/healthcheck-frontend/src/components/RunDetailPanel.tsx",
-    "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx",
   ],
   "W2-G": [
     "core/logstream-frontend/src/components/CreateStreamDialog.tsx",

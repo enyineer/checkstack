@@ -159,3 +159,23 @@ export function resolveSystemStatuses({
     ]),
   );
 }
+
+/** Group chips a row shows before the rest moves behind "+N more". */
+const GROUP_CHIPS = 3;
+
+/**
+ * The groups a row shows as chips and how many it folds away. One group more
+ * than the limit is shown too: "+1 more" would take the same room. PURE.
+ */
+export function splitGroupChips<T extends { name: string }>({
+  groups,
+}: {
+  groups: readonly T[];
+}): { shown: T[]; moreCount: number } {
+  const sorted = groups.toSorted((a, b) => a.name.localeCompare(b.name));
+  if (sorted.length <= GROUP_CHIPS + 1) return { shown: sorted, moreCount: 0 };
+  return {
+    shown: sorted.slice(0, GROUP_CHIPS),
+    moreCount: sorted.length - GROUP_CHIPS,
+  };
+}

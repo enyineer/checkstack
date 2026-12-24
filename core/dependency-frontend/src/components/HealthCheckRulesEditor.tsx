@@ -123,7 +123,7 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
           <span className="flex items-center gap-2">
             <Filter className="h-3.5 w-3.5 text-muted-foreground" />
             <span className={compact ? "text-xs" : "text-sm"}>
-              Scope (check / environment)
+              Only some checks count
             </span>
             {rules.length > 0 && (
               <Badge variant="outline" className="text-xs h-5">
@@ -135,9 +135,8 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
       >
         <div className="mt-2 space-y-2">
           <p className="text-xs text-muted-foreground">
-            Narrow this dependency to a specific check and/or environment of the
-            upstream system, each with its own severity. With no rows, it
-            watches any check in any environment.
+            Every check of the other system counts, in every environment. Add a
+            rule to count only the checks you name.
           </p>
 
           {rules.map((cell, index) => (
@@ -156,18 +155,12 @@ export const HealthCheckRulesEditor: React.FC<Props> = ({
             type="button"
             variant="secondary"
             size="sm"
-            className="h-7 text-xs"
-            onClick={addCell}
+                        onClick={addCell}
           >
             <Plus className="h-3.5 w-3.5 mr-1" />
-            Add scope
+            Add rule
           </Button>
 
-          {rules.length === 0 && (
-            <p className="text-xs text-muted-foreground italic">
-              No scopes - this dependency watches any check in any environment.
-            </p>
-          )}
         </div>
       </Disclosure>
     </Panel>
@@ -226,7 +219,7 @@ function ScopeCellRow({
             if (parsed.success) onChange({ overrideImpactType: parsed.data });
           }}
         >
-          <SelectTrigger controlSize="sm" aria-label="Severity" className="w-auto min-w-24 text-xs">
+          <SelectTrigger controlSize="sm" aria-label="How bad is it when this fails?" className="w-auto min-w-24 text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -239,7 +232,7 @@ function ScopeCellRow({
         </Select>
         <DeleteIconButton
           size="sm"
-          label="Remove scope row"
+          label="Remove rule"
           onClick={onRemove}
         />
       </div>

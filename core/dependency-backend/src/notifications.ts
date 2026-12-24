@@ -68,13 +68,13 @@ export function buildNotificationTitle({
 
   switch (derivedState) {
     case "info": {
-      return `${prefix}Upstream dependency issue (informational)`;
+      return `${prefix}A dependency has a problem (for information)`;
     }
     case "degraded": {
-      return `${prefix}Availability impacted by upstream dependency`;
+      return `${prefix}Works worse because a dependency has a problem`;
     }
     case "down": {
-      return `${prefix}Availability critically impacted by upstream dependency`;
+      return `${prefix}Down because a dependency is down`;
     }
     default: {
       return `${prefix}Dependency impact changed`;
@@ -97,24 +97,26 @@ export function buildNotificationBody({
   systemName?: string;
 }): string {
   const upstreamList = upstreamNames.join(", ");
-  const systemRef = systemName ? `**${systemName}**` : "This system";
+  const systemRef = systemName ? `**${systemName}**` : "this system";
+  // For the start of a sentence.
+  const systemSubject = systemName ? systemRef : "This system";
 
   if (isRecovery) {
-    return `All upstream dependencies have recovered. ${systemRef} is no longer affected by dependency failures.`;
+    return `All dependencies have recovered. ${systemSubject} is no longer affected by dependency failures.`;
   }
 
   switch (derivedState) {
     case "info": {
-      return `An upstream dependency (${upstreamList}) is experiencing issues. ${systemRef} — this is informational, no direct impact expected.`;
+      return `A dependency (${upstreamList}) has a problem. This does not change the status of ${systemRef}.`;
     }
     case "degraded": {
-      return `An upstream dependency (${upstreamList}) is experiencing issues. ${systemRef}'s availability may be degraded.`;
+      return `A dependency (${upstreamList}) has a problem. ${systemSubject} may work worse.`;
     }
     case "down": {
-      return `A critical upstream dependency (${upstreamList}) is down. ${systemRef} is expected to be unavailable.`;
+      return `A dependency (${upstreamList}) is down. ${systemSubject} counts as down too.`;
     }
     default: {
-      return `Upstream dependency status has changed (${upstreamList}).`;
+      return `The status of a dependency has changed (${upstreamList}).`;
     }
   }
 }

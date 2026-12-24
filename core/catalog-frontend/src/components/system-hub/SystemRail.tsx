@@ -130,14 +130,14 @@ const DownstreamSection: React.FC<{
   }
   if (situationRead.state === "error") {
     return (
-      <RailSection title="Affected downstream">
-        <Muted>{loadErrorText({ thing: "the downstream systems" })}</Muted>
+      <RailSection title="Used by">
+        <Muted>{loadErrorText({ thing: "the systems that use this one" })}</Muted>
       </RailSection>
     );
   }
   if (situationRead.state === "loading") {
     return (
-      <RailSection title="Affected downstream">
+      <RailSection title="Used by">
         <Skeleton className="h-4 w-2/3" />
       </RailSection>
     );
@@ -150,7 +150,7 @@ const DownstreamSection: React.FC<{
     hiddenDownstreamCount === 0 &&
     statusPageComponents.length === 0;
   return (
-    <RailSection title="Affected downstream">
+    <RailSection title="Used by">
       {empty && <Muted>Nothing depends on this system</Muted>}
       {downstream.length > 0 && (
         <ul className="space-y-1.5">

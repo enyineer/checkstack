@@ -14,7 +14,8 @@ import {
 import { ActionProbe, HubStateProbe } from "./HubProbes";
 import {
   buildHubTabBar,
-  shouldShowTabEmptyState,
+  tabEmptiness,
+  type TabEmptiness,
   type HubSectionReport,
   type HubTabBarItem,
   type HubTabDescriptor,
@@ -29,7 +30,9 @@ const sameTabState = (a: SystemTabState | undefined, b: SystemTabState) =>
   a.visible === b.visible &&
   a.count === b.count &&
   a.problemCount === b.problemCount &&
-  a.loading === b.loading;
+  a.loading === b.loading &&
+  a.denied === b.denied &&
+  a.partial === b.partial;
 
 /** Keyed probe reports that only re-render the page when a value changed. */
 function useTabReports() {
@@ -49,8 +52,11 @@ function useTabReports() {
 export function useSystemHubTabs({
   input,
   systemKey,
+  requested,
 }: {
   input: SystemTabStateInput;
+  /** The tab the URL asks for: shown even when it has nothing in it. */
+  requested?: string;
   /** Reset the reports when the system changes. */
   systemKey: string;
 }) {
@@ -152,6 +158,7 @@ export function useSystemHubTabs({
       ownStates,
       sections: sectionReports,
       canManageSystem: input.canManageSystem,
+      requested,
     });
     if (built.settled || !graceElapsed) return built;
     // After the grace period, show what reported so far and stop waiting.
@@ -168,10 +175,11 @@ export function useSystemHubTabs({
           state: section.state ?? { visible: false, loading: false },
         })),
         canManageSystem: input.canManageSystem,
+        requested,
       }),
       settled: true,
     };
-  }, [descriptors, ownStates, sectionReports, input.canManageSystem, graceElapsed]);
+  }, [descriptors, ownStates, sectionReports, input.canManageSystem, requested, graceElapsed]);
 
   /** Whether a section reported content (its body is rendered only then). */
   const isSectionVisible = useCallback(
@@ -180,23 +188,18 @@ export function useSystemHubTabs({
     [reports, keyOf],
   );
 
-  /** Whether a manager opening this tab should see its shared empty state. */
-  const isTabEmpty = useCallback(
-    (tabId: string) => {
-      const descriptor = descriptors.find((tab) => tab.id === tabId);
-      const extension = tabExtensions.find(
-        (candidate) => candidate.metadata?.id === tabId,
-      );
-      if (!descriptor || !extension?.metadata) return false;
-      return shouldShowTabEmptyState({
-        tab: descriptor,
-        hasEmptyState: extension.metadata.emptyState !== undefined,
+  /** What the open tab says when it has no content; undefined = its body. */
+  const emptinessOf = useCallback(
+    (tabId: string): TabEmptiness | undefined => {
+      const tab = descriptors.find((candidate) => candidate.id === tabId);
+      if (!tab) return undefined;
+      return tabEmptiness({
+        tab,
         ownState: ownStates[tabId],
         sections: sectionReports,
-        canManageSystem: input.canManageSystem,
       });
     },
-    [descriptors, tabExtensions, ownStates, sectionReports, input.canManageSystem],
+    [descriptors, ownStates, sectionReports],
   );
 
   return {
@@ -206,7 +209,7 @@ export function useSystemHubTabs({
     tabExtensions,
     sectionExtensions,
     isSectionVisible,
-    isTabEmpty,
+    emptinessOf,
   };
 }
 

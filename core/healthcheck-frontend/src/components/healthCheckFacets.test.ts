@@ -67,6 +67,15 @@ describe("healthCheckFacets", () => {
     ).toContain("grpc");
   });
 
+  test("strategy options are sorted by name (BC-54)", () => {
+    const labels = strategyFilterOptions({
+      strategies: ["TCP", "DNS", "gRPC"].map(
+        (displayName) => ({ id: displayName, displayName }) as HealthCheckStrategyDto,
+      ),
+    }).map((option) => option.label);
+    expect(labels).toEqual(["DNS", "gRPC", "TCP"]);
+  });
+
   test("status offers active and paused", () => {
     expect(HEALTHCHECK_STATUS_OPTIONS.map((option) => option.value)).toEqual([
       "active",

@@ -176,7 +176,7 @@ describe("ExecuteCollector", () => {
       });
 
       expect(result.result.timedOut).toBe(true);
-      expect(result.error).toContain("timed out");
+      expect(result.error).toBe("The script took too long");
     });
 
     it("should handle timeout", async () => {

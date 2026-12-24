@@ -16,7 +16,8 @@
   "dependencies": {
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
-    "@checkstack/healthcheck-backend-api": "workspace:*"
+    "@checkstack/healthcheck-backend-api": "workspace:*",
+    "@checkstack/healthcheck-common": "workspace:*"
   },
   "devDependencies": {
     "@checkstack/scripts": "workspace:*",

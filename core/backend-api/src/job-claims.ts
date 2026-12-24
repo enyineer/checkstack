@@ -1,6 +1,6 @@
 import { extractErrorMessage } from "@checkstack/common";
 import { pluginError } from "@checkstack/common/host";
-import parser from "cron-parser";
+import { parseCron } from "@checkstack/queue-api";
 import {
   resolveJobNames,
   type JobDefinition,
@@ -57,7 +57,7 @@ export function createJobClaims({ pluginId }: { pluginId: string }): JobClaims {
       claimId({ kind: "job", id });
       if (definition.cron !== undefined) {
         try {
-          parser.parseExpression(definition.cron);
+          parseCron({ cronPattern: definition.cron });
         } catch (error) {
           throw pluginError({
             code: "CSP503",

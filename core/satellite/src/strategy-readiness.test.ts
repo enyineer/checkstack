@@ -24,7 +24,7 @@ describe("collectStrategyReadiness", () => {
           qualifiedId: "healthcheck-browser.browser",
           strategy: {
             label: "Browser",
-            readiness: async () => ({ ready: false, reason: "no browser here" }),
+            readiness: async () => ({ ready: false, code: "missing", needs: "browser", reason: "no browser here" }),
           },
         },
       ],
@@ -32,6 +32,8 @@ describe("collectStrategyReadiness", () => {
     expect(map["healthcheck-browser.browser"]).toEqual({
       ready: false,
       reason: "no browser here",
+      code: "missing",
+      needs: "browser",
       label: "Browser",
     });
   });
@@ -52,6 +54,7 @@ describe("collectStrategyReadiness", () => {
     expect(map["x.y"]).toEqual({
       ready: false,
       reason: "probe exploded",
+      code: "failed",
       label: "x.y",
     });
   });
@@ -61,7 +64,7 @@ describe("collectStrategyReadiness", () => {
       strategies: [
         {
           qualifiedId: "x.y",
-          strategy: { readiness: () => ({ ready: false, reason: "a".repeat(5000) }) },
+          strategy: { readiness: () => ({ ready: false, code: "missing", needs: "browser", reason: "a".repeat(5000) }) },
         },
       ],
     });

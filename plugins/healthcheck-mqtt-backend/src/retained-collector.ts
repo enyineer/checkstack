@@ -86,7 +86,7 @@ const retainedResultSchema = healthResultSchema({
   }).optional(),
   payload: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Payload",
+    "x-chart-label": "Message",
     "x-anomaly-enabled": false,
   }).optional(),
   value: healthResultNumber({
@@ -133,7 +133,7 @@ export const retainedResultContract = defineCollectorResult({
     received: { label: "Message received", symptom: "received no message", kind: "boolean" },
     subscribed: { label: "Subscription granted", symptom: "was not granted a subscription", kind: "boolean" },
     retained: { label: "Retained message", symptom: "has no retained message", kind: "boolean" },
-    payload: { label: "Payload", symptom: "received an unexpected payload", kind: "string" },
+    payload: { label: "Message", symptom: "received an unexpected payload", kind: "string" },
     value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
     waitedMs: { label: "Time to message", symptom: "waited too long for a message", kind: "duration", unit: "ms" },
   },

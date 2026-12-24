@@ -123,7 +123,7 @@ export class NodesCollector implements CollectorStrategy<
   typeof nodesAggregatedFields
 > {
   id = "nodes";
-  label = "Node readiness";
+  label = "Kubernetes nodes";
   instanceNoun = { singular: "node", plural: "nodes" };
   description = "Check cluster nodes are ready and under no pressure";
 

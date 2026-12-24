@@ -63,7 +63,7 @@ const RecordGroup: React.FC<{
         to={automationArtifactsHref({ automationId: group.automationId, systemId })}
         className={cn(linkClass, "ml-auto text-xs")}
       >
-        View in Artifacts
+        Show all
       </Link>
     </header>
     <ul className="divide-y divide-border">
@@ -148,8 +148,8 @@ export const SystemAutomationRecordsSection: React.FC<Props> = ({ system }) => {
           ))}
           {data.nextCursor && (
             <p className="text-xs text-muted-foreground">
-              Showing the newest {countLabel({ count: data.items.length, singular: "record" })}. Open an
-              automation&apos;s Artifacts tab to see all of its records.
+              Showing the newest {countLabel({ count: data.items.length, singular: "record" })}. Choose
+              "Show all" of an automation for the rest.
             </p>
           )}
         </div>

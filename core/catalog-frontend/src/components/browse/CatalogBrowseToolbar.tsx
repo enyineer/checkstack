@@ -1,18 +1,19 @@
 import React, { useMemo } from "react";
 import {
   DataTableFilterBar,
-  Tabs,
+  SegmentedControl,
   type DataTableFilterState,
   type ListNoun,
+  type SegmentedControlOption,
 } from "@checkstack/ui";
 import { Rows3, Rows2 } from "lucide-react";
 import type { Group } from "@checkstack/catalog-common";
-import { DensitySchema, type Density } from "./browseState.logic";
+import type { Density } from "./browseState.logic";
 import { buildCatalogFacets } from "./catalogFacets.logic";
 
-const DENSITY_TABS = [
-  { id: "comfortable", label: "Comfortable", icon: <Rows3 className="h-4 w-4" /> },
-  { id: "compact", label: "Compact", icon: <Rows2 className="h-4 w-4" /> },
+const DENSITY_OPTIONS: readonly SegmentedControlOption<Density>[] = [
+  { value: "comfortable", label: "Comfortable", icon: <Rows3 className="h-4 w-4" aria-hidden /> },
+  { value: "compact", label: "Compact", icon: <Rows2 className="h-4 w-4" aria-hidden /> },
 ];
 
 /** What the search field of each subject looks through. */
@@ -58,6 +59,8 @@ export interface CatalogBrowseToolbarProps {
   subject?: "systems" | "groups" | "environments";
   /** How many entries of `subject` the filters leave, of how many. */
   count?: { shown: number; total: number };
+  /** Further controls of the list's look, after the row height. */
+  children?: React.ReactNode;
 }
 
 /**
@@ -86,6 +89,7 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
   onDensityChange,
   subject = "systems",
   count,
+  children,
 }) => {
   const facets = useMemo(
     () => buildCatalogFacets({ groups, tagOptions, healthEnabled }),
@@ -102,13 +106,14 @@ export const CatalogBrowseToolbar: React.FC<CatalogBrowseToolbarProps> = ({
       count={count && { ...count, noun: COUNT_NOUN[subject] }}
     >
       {density !== undefined && onDensityChange && (
-        <Tabs
-          items={DENSITY_TABS}
+        <SegmentedControl
+          ariaLabel="Row height"
+          options={DENSITY_OPTIONS}
           value={density}
-          onValueChange={(id) => onDensityChange(DensitySchema.parse(id))}
-          className="md:w-auto"
+          onValueChange={onDensityChange}
         />
       )}
+      {children}
     </DataTableFilterBar>
   );
 };

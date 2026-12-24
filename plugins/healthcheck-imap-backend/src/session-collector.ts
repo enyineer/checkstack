@@ -65,7 +65,7 @@ const sessionResultSchema = healthResultSchema({
   }),
   authResponse: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Server's login answer",
+    "x-chart-label": "Answer to the sign-in",
     "x-anomaly-enabled": false,
   }).optional(),
   authSkippedReason: healthResultString({
@@ -80,7 +80,7 @@ const sessionResultSchema = healthResultSchema({
   }).optional(),
   capabilities: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Capabilities",
+    "x-chart-label": "Server features",
     "x-anomaly-enabled": false,
   }).optional(),
   supportsStarttls: healthResultBoolean({
@@ -166,10 +166,10 @@ export const sessionResultContract = defineCollectorResult({
     ready: { label: "Ready", symptom: "is not ready", kind: "boolean" },
     authenticated: { label: "Signed in", symptom: "could not sign in", kind: "boolean" },
     authAttempted: { label: "Credentials sent", symptom: "did not send credentials", kind: "boolean" },
-    authResponse: { label: "Server's login answer", symptom: "got an unexpected login answer", kind: "string" },
+    authResponse: { label: "Answer to the sign-in", symptom: "got an unexpected answer to the sign-in", kind: "string" },
     authSkippedReason: { label: "Why nothing was sent", symptom: "skipped signing in", kind: "string" },
     greeting: { label: "Greeting", symptom: "sent an unexpected greeting", kind: "string" },
-    capabilities: { label: "Capabilities", symptom: "offers unexpected capabilities", kind: "list" },
+    capabilities: { label: "Server features", symptom: "offers unexpected capabilities", kind: "list" },
     supportsStarttls: { label: "Offers STARTTLS", symptom: "does not offer STARTTLS", kind: "boolean" },
     connectMs: { label: "Connect time", symptom: "took too long to connect", kind: "duration", unit: "ms" },
     loginMs: { label: "Sign-in time", symptom: "took too long to sign in", kind: "duration", unit: "ms" },

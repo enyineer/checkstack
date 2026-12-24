@@ -2,13 +2,11 @@ import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import { manageRowActions } from "./manage-row-actions";
 import {
-  ActionIcon,
   Button,
   DataTable,
   type ListColumns,
-  CreateActionOwnerContext,
   EmptyState,
-  useCreateActionScope,
+  usePageCreateAction,
   RowAction,
   type RowActionSet,
   NoValue,
@@ -33,6 +31,7 @@ import {
 import { Plus, Boxes, Eye } from "lucide-react";
 import type { Environment, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
+import { BulkBar } from "./BulkBar";
 import { MembershipChips } from "./MembershipChips";
 import { EnvironmentFieldsDialog } from "../EnvironmentFieldsDialog";
 import { resolveEnvironmentFieldsAccess } from "../environment-access.logic";
@@ -137,8 +136,6 @@ export function EnvironmentsTab(
     [allSystems, canManageSystem],
   );
 
-  const createScope = useCreateActionScope();
-
   const columns: ListColumns<Environment> = {
     name: {
       text: (environment) => environment.name,
@@ -223,9 +220,17 @@ export function EnvironmentsTab(
       }),
   };
 
+  usePageCreateAction(
+    canCreate && (
+      <Button onClick={onAddEnvironment}>
+        <Plus className="mr-2 h-4 w-4" />
+        New environment
+      </Button>
+    ),
+  );
+
   if (totalCount === 0) {
     return (
-      <CreateActionOwnerContext.Provider value={createScope.value}>
         <EmptyState
           ownsCreateAction
           icon={<Boxes className="size-10" />}
@@ -240,15 +245,14 @@ export function EnvironmentsTab(
             ) : undefined
           }
         />
-      </CreateActionOwnerContext.Provider>
     );
   }
 
   return (
-    <CreateActionOwnerContext.Provider value={createScope.value}>
+    <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Everyone can see environments and attach their systems to them. Only the
-        owning team or an administrator can edit or delete one.
+        Visible to everyone who can see the catalog, unless set to private. Only
+        the owning team or an administrator can edit or delete an environment.
       </p>
       <EnvironmentFieldsDialog
         environment={viewingEnvironment}
@@ -256,10 +260,11 @@ export function EnvironmentsTab(
       />
 
       {selectedVisible.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
-          <span className="text-sm font-medium">
-            {selectedVisible.length} selected
-          </span>
+        <BulkBar
+          selectedCount={selectedVisible.length}
+          // The rows that go leave the selection; the ones that stay keep it.
+          onDelete={() => props.onBulkDeleteEnvironments(selectedVisible)}
+        >
           <AssignMenu
             triggerLabel="Attach a system to the selected environments"
             trigger={<span>Add system</span>}
@@ -278,18 +283,7 @@ export function EnvironmentsTab(
             }))}
             onDone={clearSelection}
           />
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              props.onBulkDeleteEnvironments(selectedVisible);
-              clearSelection();
-            }}
-          >
-            <ActionIcon kind="delete" className="mr-1.5 h-4 w-4" />
-            Delete
-          </Button>
-        </div>
+        </BulkBar>
       )}
 
       <DataTable
@@ -307,16 +301,8 @@ export function EnvironmentsTab(
           onSelectedChange: setSelected,
           canSelect: (environment) => canManageEnvironment(environment.id),
         }}
-        toolbar={
-          canCreate && createScope.visible ? (
-            <Button size="sm" onClick={onAddEnvironment}>
-              <Plus className="mr-2 h-4 w-4" />
-              New environment
-            </Button>
-          ) : undefined
-        }
       />
-    </CreateActionOwnerContext.Provider>
+    </>
   );
 }
 

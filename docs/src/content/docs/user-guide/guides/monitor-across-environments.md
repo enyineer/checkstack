@@ -38,7 +38,7 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ## 2. Attach the system to both environments
 
-1. Open **Systems** and click **Configure** in the page header (`/systems?configure=1`).
+1. Open **Systems** and click **Edit list** in the page header (`/systems?configure=1`).
 2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from **Systems > Environments** and attach systems to an environment there.
 
 Membership saves immediately as you toggle it. The system now belongs to both environments; on the next health check run the executor reads this membership from the catalog and fans out accordingly.
@@ -56,7 +56,7 @@ Membership saves immediately as you toggle it. The system now belongs to both en
 
 ### Add the HTTP request check item
 
-1. If there is no check item yet, select **Also check** and choose **HTTP request**.
+1. If there is no check item yet, select **Add check item** and choose **HTTP request**.
 2. In the item's **URL** field, enter:
 
    ```text
@@ -77,7 +77,7 @@ Templating is not limited to HTTP. Most connection and target fields across the 
 ### Assign to the system
 
 1. Under **Where it runs**, click **Add system** and pick the `Payments API` system.
-2. Click **Save and start**.
+2. Click **Create health check**.
 
 ---
 

@@ -246,7 +246,7 @@ const executeResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Run time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -344,7 +344,7 @@ export const executeResultContract = defineCollectorResult({
     exitCode: { label: "Exit code", symptom: "exited with a failure code", kind: "number" },
     stdout: { label: "Standard output", symptom: "printed unexpected output", kind: "string" },
     stderr: { label: "Standard error", symptom: "printed errors", kind: "string" },
-    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    executionTimeMs: { label: "Run time", symptom: "ran too long", kind: "duration", unit: "ms" },
     success: { label: "Success", symptom: "reported a failure", kind: "boolean" },
     timedOut: { label: "Timed out", symptom: "ran into its time limit", kind: "boolean" },
   },
@@ -499,7 +499,7 @@ export class ExecuteCollector implements CollectorStrategy<
     // the collector `error`.
     const success = response.exitCode === 0 && !response.timedOut;
     const transportError = response.timedOut
-      ? (masked.error ?? "Script execution timed out")
+      ? (masked.error ?? "The script took too long")
       : masked.error;
 
     return {

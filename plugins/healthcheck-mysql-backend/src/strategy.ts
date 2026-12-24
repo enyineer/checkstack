@@ -61,17 +61,15 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable - see
   // assertNoSecretTemplatableConflict).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "db.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "MySQL server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(3306)
-    .describe("MySQL port"),
+    .describe("Usually 3306."),
   database: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
@@ -80,11 +78,11 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   user: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Database user.",
+      "The user the check signs in as. Reading rights are enough.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
-    .describe("Database password"),
+    .describe("The password of this user."),
   ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection")
     .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
@@ -93,6 +91,12 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default; turn it on to reject self-signed / untrusted certificates.",
     )
     .meta({ title: "Verify the server certificate" }),
+  allowPublicKeyRetrieval: configBoolean({})
+    .default(true)
+    .describe(
+      "Only applies when SSL is off. MySQL 8 then sends the key that protects the password over the open connection, so someone in the same network could read the password. Turn this off if your database only accepts SSL.",
+    )
+    .meta({ title: "Allow password sign-in without SSL" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
     .max(MAX_PEM_CHARS)
     .optional()
@@ -272,6 +276,8 @@ export interface DbClient {
     /** Per-query timeout (ms); the query is aborted when it elapses. */
     queryTimeout?: number;
     ssl?: MysqlSslOptions;
+    /** Accept the server's password key over a connection without SSL. */
+    allowPublicKeyRetrieval: boolean;
   }): Promise<DbConnection>;
 }
 
@@ -285,6 +291,7 @@ const defaultDbClient: DbClient = {
       user: config.user,
       password: config.password,
       connectTimeout: config.connectTimeout,
+      allowPublicKeyRetrieval: config.allowPublicKeyRetrieval,
       ...(config.ssl ? { ssl: config.ssl } : {}),
     });
 
@@ -320,6 +327,8 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "MySQL";
   description = "Connect to a MySQL database and run a query";
   category = StrategyCategory.DATABASE;
+  connectionIsTheCheck = true;
+  example = "a query to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
@@ -446,6 +455,7 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
       // Bound each query by the check timeout so a slow query cannot outlive
       // the run.
       queryTimeout: validatedConfig.timeout,
+      allowPublicKeyRetrieval: validatedConfig.allowPublicKeyRetrieval,
       ...(ssl ? { ssl } : {}),
     });
 

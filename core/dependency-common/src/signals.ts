@@ -24,8 +24,8 @@ const stateToTone: Record<DerivedState, SystemSignal["tone"]> = {
  * Maps a derived dependency warning state to a {@link SystemSignal} label.
  */
 const stateToLabel: Record<DerivedState, string> = {
-  down: "Upstream down",
-  degraded: "Upstream degraded",
+  down: "Dependency down",
+  degraded: "Dependency degraded",
   info: "Dependency info",
 };
 
@@ -58,7 +58,7 @@ export function deriveDependencySignals({
       label: stateToLabel[warning.derivedState],
       detail:
         upstreamCount > 0
-          ? `${upstreamCount} upstream ${upstreamCount === 1 ? "system" : "systems"} affected`
+          ? `${upstreamCount} ${upstreamCount === 1 ? "dependency has" : "dependencies have"} a problem`
           : undefined,
       href: resolveRoute(dependencyRoutes.routes.map),
       // The map needs the same rule as the warning (dependency.read), so the

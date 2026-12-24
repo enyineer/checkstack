@@ -223,4 +223,33 @@ describe("runToResultEnvelope with image captures", () => {
     const ids = envelope.sections.map((section) => section.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
+
+  it("gives two equal check items titles of their own, and says what they are called (LATE-16)", () => {
+    const info = (entryId: string, order: number) => ({
+      entryId,
+      order,
+      label: "HTTP request",
+      instanceLabel: "GET https://example.com/health",
+      instanceNoun: { singular: "request", plural: "requests" },
+    });
+    const envelope = runToResultEnvelope({
+      run: {
+        status: "unhealthy",
+        metadata: {
+          connected: true,
+          collectors: {
+            a: { _collectorId: "http.request", _collectorError: "connection refused" },
+            b: { _collectorId: "http.request", _collectorError: "connection refused" },
+          },
+        },
+      },
+      collectors: [info("a", 0), info("b", 1)],
+    });
+    expect(envelope.itemErrors?.map(({ itemLabel }) => itemLabel)).toEqual([
+      "GET https://example.com/health #1",
+      "GET https://example.com/health #2",
+    ]);
+    expect(envelope.itemErrors?.map(({ itemNoun }) => itemNoun)).toEqual(["requests", "requests"]);
+    expect(envelope.itemCount).toBe(2);
+  });
 });

@@ -94,7 +94,7 @@ export function issueFoldText({
 
 /** "Also affects 2 downstream systems", or empty. */
 export function downstreamText({ group }: { group: TriageGroup }): string {
-  const count = group.downstreamSystemIds.length;
+  const count = group.downstream.length;
   if (count === 0) return "";
   return `Also affects ${countWithUnit({ count, unit: "downstream systems" })}`;
 }

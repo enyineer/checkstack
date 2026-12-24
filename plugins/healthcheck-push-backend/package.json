@@ -23,15 +23,15 @@
   },
   "dependencies": {
     "@checkstack/auth-backend-api": "workspace:*",
-    "@checkstack/backend-api": "workspace:*",
     "@checkstack/automation-backend-api": "workspace:*",
+    "@checkstack/backend-api": "workspace:*",
     "@checkstack/catalog-backend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "@checkstack/healthcheck-backend-api": "workspace:*",
     "@checkstack/healthcheck-common": "workspace:*",
     "@checkstack/healthcheck-push-common": "workspace:*",
+    "@checkstack/queue-api": "workspace:*",
     "@orpc/server": "1.15.0",
-    "cron-parser": "^4.9.0",
     "drizzle-orm": "^0.45.0",
     "zod": "^4.2.1"
   },

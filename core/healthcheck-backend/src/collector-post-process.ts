@@ -1,9 +1,11 @@
 import type { RegisteredCollector } from "@checkstack/healthcheck-backend-api";
 import {
+  decidingRules,
   stripEphemeralFields,
   type AssertionOutcome,
   type CollectorVerdictRecord,
 } from "@checkstack/healthcheck-common";
+import { readAssertionSet } from "@checkstack/common";
 import { maskSecretsDeep } from "@checkstack/secrets-common";
 import { evaluateCollectorAssertionOutcomes } from "./collector-assertions";
 import { buildCollectorCapture, type CollectorCapture } from "./run-capture";
@@ -25,32 +27,21 @@ export interface PostProcessedCollector {
   capture?: CollectorCapture;
 }
 
-/**
- * The entry's stored rules, preceded by the rules its collector derives from
- * its own config (`compileAssertions`, e.g. an HTTP flow's per-step checks).
- */
-export function withCompiledAssertions({
+/** The rules a collector derives from the entry's own config (`compileAssertions`, e.g. an HTTP flow's per-step checks). */
+function derivedRules({
   entry,
   registered,
   result,
 }: {
-  entry: { assertions?: unknown; config?: unknown };
+  entry: { config?: unknown };
   registered: RegisteredCollector | undefined;
   result: Record<string, unknown>;
-}): unknown {
+}): ReadonlyArray<unknown> {
   const compile = registered?.collector.compileAssertions;
-  if (!compile || entry.config === undefined) return entry.assertions;
+  if (!compile || entry.config === undefined) return [];
   // The config goes through as stored: the collector reads what it needs (a
   // config saved under an older version is its to understand), not the core.
-  const derived = compile.call(registered.collector, {
-    config: entry.config,
-    result,
-  });
-  if (derived.length === 0) return entry.assertions;
-  return [
-    ...derived,
-    ...(Array.isArray(entry.assertions) ? entry.assertions : []),
-  ];
+  return compile.call(registered.collector, { config: entry.config, result });
 }
 
 /**
@@ -90,13 +81,15 @@ export function postProcessCollectorResult({
   /** Every secret value resolved for this run (an empty set: none). */
   secretValues: ReadonlySet<string>;
 }): PostProcessedCollector {
-  const unruled =
-    !Array.isArray(entry.assertions) || entry.assertions.length === 0;
+  const deciding = decidingRules<unknown>({
+    written: Array.isArray(entry.assertions) ? entry.assertions : [],
+    derived: readAssertionSet(derivedRules({ entry, registered, result })),
+    defaults: registered?.collector.resultContract.defaults ?? [],
+    defaultRulesWhenUnruled: registered?.collector.defaultRulesWhenUnruled ?? false,
+  });
   const evaluation = evaluateCollectorAssertionOutcomes({
-    assertions:
-      unruled && registered?.collector.defaultRulesWhenUnruled
-        ? registered.collector.resultContract.defaults
-        : withCompiledAssertions({ entry, registered, result }),
+    assertions: deciding.rules,
+    derivedCount: deciding.derivedCount,
     result,
     contract: registered?.collector.resultContract,
   });

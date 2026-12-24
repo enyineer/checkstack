@@ -3426,6 +3426,9 @@
               },
               "type": "object"
             },
+            "defaultRulesWhenUnruled": {
+              "type": "boolean"
+            },
             "deprecated": {
               "additionalProperties": false,
               "properties": {
@@ -6684,6 +6687,9 @@
               },
               "type": "object"
             },
+            "connectionIsTheCheck": {
+              "type": "boolean"
+            },
             "deprecated": {
               "additionalProperties": false,
               "properties": {
@@ -6713,6 +6719,9 @@
             },
             "docsUrl": {
               "maxLength": 500,
+              "type": "string"
+            },
+            "example": {
               "type": "string"
             },
             "icon": {
@@ -6789,6 +6798,15 @@
               "items": {
                 "additionalProperties": false,
                 "properties": {
+                  "category": {
+                    "type": "string"
+                  },
+                  "categoryLabel": {
+                    "type": "string"
+                  },
+                  "categoryOrder": {
+                    "type": "number"
+                  },
                   "collectors": {
                     "items": {
                       "additionalProperties": false,
@@ -7144,6 +7162,8 @@
             "category",
             "categoryLabel",
             "categoryOrder",
+            "connectionIsTheCheck",
+            "example",
             "configSchema"
           ],
           "type": "object"
@@ -9292,6 +9312,9 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "derived": {
+                  "type": "boolean"
+                },
                 "groupId": {
                   "type": "string"
                 },
@@ -9340,6 +9363,11 @@
             "maxItems": 200,
             "type": "array"
           },
+          "itemCount": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
           "itemErrors": {
             "items": {
               "additionalProperties": false,
@@ -9348,6 +9376,9 @@
                   "type": "string"
                 },
                 "itemLabel": {
+                  "type": "string"
+                },
+                "itemNoun": {
                   "type": "string"
                 },
                 "message": {
@@ -9396,6 +9427,9 @@
                     "object"
                   ],
                   "type": "string"
+                },
+                "derived": {
+                  "type": "boolean"
                 },
                 "field": {
                   "type": "string"

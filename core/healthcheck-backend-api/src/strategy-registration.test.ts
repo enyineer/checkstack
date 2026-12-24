@@ -41,6 +41,8 @@ class FeedStrategy extends HealthCheckStrategyBase<Config, Client, unknown, type
   id = "feed";
   label = "Feed";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "an entry of the feed";
   transport = defineTransportPlugin<Client>({ pluginMetadata });
   config = new Versioned<Config>({ version: 1, schema: configSchema });
   aggregatedResult = new VersionedAggregated({ version: 1, fields });

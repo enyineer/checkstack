@@ -42,7 +42,7 @@ export function assertStrategyRegistered({
     .map((s) => s.qualifiedId)
     .join(", ");
   throw badRequest({
-    message: `Unknown health-check strategy "${strategyId}". Available: ${known || "(none)"}.`,
+    message: `Unknown check type "${strategyId}". Available: ${known || "(none)"}.`,
   });
 }
 
@@ -62,7 +62,7 @@ export function assertCollectorsRegistered({
       .map((c) => c.qualifiedId)
       .join(", ");
     throw badRequest({
-      message: `Unknown collector "${collectorId}". Available: ${known || "(none)"}.`,
+      message: `Unknown check item "${collectorId}". Available: ${known || "(none)"}.`,
     });
   }
 }

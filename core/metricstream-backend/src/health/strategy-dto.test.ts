@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import {
@@ -38,6 +39,8 @@ describe("MetricStreamHealthStrategy DTO conformance", () => {
       displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
+      connectionIsTheCheck: strategy.connectionIsTheCheck,
+      example: resolveText(strategy.example),
       categoryLabel: describeStrategyCategory({ category: strategy.category })
         .label,
       categoryOrder: describeStrategyCategory({ category: strategy.category })

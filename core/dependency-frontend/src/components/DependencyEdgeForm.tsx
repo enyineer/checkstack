@@ -38,7 +38,7 @@ interface Props {
 /**
  * Shared form fields for editing a dependency edge.
  * Used by both the list editor (DependencyEditor) and the map edge editor panel.
- * Renders: impact type select, multi-hop toggle, and health check rules editor.
+ * Renders: how bad a failure is, whether indirect failures count, and which checks count.
  */
 export const DependencyEdgeForm: React.FC<Props> = ({
   impactType,
@@ -58,7 +58,7 @@ export const DependencyEdgeForm: React.FC<Props> = ({
     <>
       <div className="space-y-2">
         <Label id={impactId} required>
-          Impact
+          How bad is it when this fails?
         </Label>
         <Select
           value={impactType}
@@ -82,19 +82,17 @@ export const DependencyEdgeForm: React.FC<Props> = ({
           {IMPACT_TYPE_LABELS[impactType].description}
         </p>
       </div>
-      <Panel className="flex items-center justify-between">
+      <Panel className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label>{compact ? "Multi-hop" : "Multi-hop propagation"}</Label>
+          <Label>Indirect failures count too</Label>
           <p className="text-xs text-muted-foreground">
-            {compact
-              ? "Cascade failures transitively."
-              : "Propagate status warnings through transitive dependency chains."}
+            Also warn when something the other system depends on fails.
           </p>
         </div>
         <Toggle
           checked={transitive}
           onCheckedChange={onTransitiveChange}
-          ariaLabel="Enable multi-hop propagation"
+          ariaLabel="Indirect failures count too"
         />
       </Panel>
       <HealthCheckRulesEditor

@@ -178,7 +178,7 @@ export const httpHealthCheckConfigSchema = baseStrategyConfigSchema
       .meta({ title: "Bearer token" }),
     // Templatable so a proxy can vary per environment (a staging proxy vs a
     // production one) from a single check configuration.
-    proxyUrl: configString({ "x-templatable": true, "x-destination": true })
+    proxyUrl: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "http://proxy.internal:3128" })
       .max(MAX_URL_CHARS)
       .optional()
       .describe(
@@ -413,6 +413,8 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "HTTP or HTTPS";
   description = "Request a URL and check the response";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a web address";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
@@ -422,6 +424,14 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
       icon: "Globe",
       featuredOrder: 1,
       collectors: [{ collectorId: "healthcheck-http.request" }],
+    },
+    {
+      id: "flow",
+      label: "Multi-step HTTP request",
+      description: "Several requests in order, for example sign in and then load a page.",
+      icon: "ListOrdered",
+      featuredOrder: 2,
+      collectors: [{ collectorId: "healthcheck-http.flow" }],
     },
   ];
 

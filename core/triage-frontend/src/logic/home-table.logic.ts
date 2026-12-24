@@ -44,7 +44,7 @@ export function issueChips({
   max = MAX_ISSUE_CHIPS,
   environmentNames,
 }: {
-  group: Pick<TriageGroup, "issues" | "downstreamSystemIds">;
+  group: Pick<TriageGroup, "issues" | "downstream">;
   max?: number;
   /** Environment id -> name; a chip adds the name of its issue's environment. */
   environmentNames?: ReadonlyMap<string, string>;
@@ -59,7 +59,7 @@ export function issueChips({
       label: environment ? `${base} (${environment})` : base,
     };
   });
-  const downstream = group.downstreamSystemIds.length;
+  const downstream = group.downstream.length;
   return {
     chips,
     moreCount: Math.max(0, group.issues.length - max),

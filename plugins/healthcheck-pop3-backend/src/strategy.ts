@@ -50,11 +50,9 @@ import {
 // ============================================================================
 
 export const pop3ConfigSchema = baseStrategyConfigSchema.extend({
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "pop3.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "POP3 server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -197,6 +195,8 @@ export class Pop3HealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to a mailbox server over POP3: TLS, sign-in and the message count";
   category = StrategyCategory.EMAIL;
+  connectionIsTheCheck = true;
+  example = "the messages in a mailbox";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "pop3",

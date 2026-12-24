@@ -21,7 +21,7 @@ import {
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import { User, Mail, Plus } from "lucide-react";
-import { extractErrorMessage, doneText } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import {
   contactFormErrors,
   pageOfUsers,
@@ -88,7 +88,10 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
   const userError = attempted === "user" ? formErrors.user : undefined;
   const emailError = attempted === "mailbox" ? formErrors.email : undefined;
   const addError = addContactMutation.error
-    ? extractErrorMessage(addContactMutation.error, "Could not add the contact.")
+    ? userFacingErrorText({
+        error: addContactMutation.error,
+        fallback: "Could not add the contact.",
+      })
     : undefined;
 
   const handleAddUserContact = () => {

@@ -1016,7 +1016,7 @@ export interface CheckstackClient {
      */
     updateConfiguration: InferClient<typeof CacheApi>["updateConfiguration"];
   };
-  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "createEnvironment" | "createGroup" | "createSystem" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
+  catalog: Omit<InferClient<typeof CatalogApi>, "addSystemContact" | "addSystemLink" | "addSystemToGroup" | "bulkDeleteEnvironments" | "bulkDeleteGroups" | "bulkDeleteSystems" | "createEnvironment" | "createGroup" | "createSystem" | "deleteEnvironment" | "deleteGroup" | "deleteSystem" | "getEntities" | "getEnvironment" | "getSystem" | "getSystemActivity" | "getSystemSituation" | "listEnvironments" | "listGroups" | "listSystemContacts" | "listSystemEnvironments" | "listSystemGroups" | "listSystemLinks" | "listSystems" | "removeSystemContact" | "removeSystemFromGroup" | "removeSystemLink" | "reorderGroups" | "resolveEnvironments" | "resolveSystemEnvironments" | "setDefaultEnvironment" | "setSystemEnvironments" | "updateEnvironment" | "updateGroup" | "updateSystem" | "updateSystemLink"> & {
     /**
      * Add a user or mailbox contact to a system.
      * Side effects: Stores the contact and invalidates the system's cached contacts.
@@ -1032,6 +1032,21 @@ export interface CheckstackClient {
      * Side effects: Adds the membership; the group's followers now hear about the system. Invalidates the catalog topology cache and broadcasts a realtime `catalog.changed` signal.
      */
     addSystemToGroup: InferClient<typeof CatalogApi>["addSystemToGroup"];
+    /**
+     * Delete several environments at once.
+     * Side effects: Each deleted environment has the same effects as `deleteEnvironment`.
+     */
+    bulkDeleteEnvironments: InferClient<typeof CatalogApi>["bulkDeleteEnvironments"];
+    /**
+     * Delete several groups at once.
+     * Side effects: Each deleted group has the same effects as `deleteGroup`.
+     */
+    bulkDeleteGroups: InferClient<typeof CatalogApi>["bulkDeleteGroups"];
+    /**
+     * Delete several systems at once.
+     * Side effects: Each deleted system has the same effects as `deleteSystem`.
+     */
+    bulkDeleteSystems: InferClient<typeof CatalogApi>["bulkDeleteSystems"];
     /**
      * Create an environment such as production or staging.
      * Side effects: Creates the environment and writes an owning-team grant for the creator's team. Broadcasts a realtime `catalog.changed` signal.

@@ -306,7 +306,7 @@ export function ResultViewer({
         <div className={cn("flex flex-col", pad)}>
           {result.stage && <StageStepper stage={result.stage} />}
           {diff && <DiffPanel diff={diff} compareLabel={compareLabel} />}
-          {result.itemErrors && result.itemErrors.length > 0 && <ItemErrorsPanel itemErrors={result.itemErrors} />}
+          {result.itemErrors && result.itemErrors.length > 0 && <ItemErrorsPanel result={result} />}
           <RulesPanel result={result} viewerId={viewerId} onJump={onJumpRule} />
           {result.timings && result.timings.phases.length > 0 && <TimingPanel timings={result.timings} />}
           {result.sections.length > 0 && (

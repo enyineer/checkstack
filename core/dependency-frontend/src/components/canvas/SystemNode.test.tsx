@@ -18,13 +18,15 @@ import {
 
 const buildNodeProps = ({
   canManage,
+  status = "up",
 }: {
   canManage: boolean;
+  status?: SystemNodeData["status"];
 }): NodeProps<SystemNode> => {
   const data: SystemNodeData = {
     label: "Checkout",
     systemId: "sys-1",
-    status: "operational",
+    status,
     upstreamCount: 1,
     downstreamCount: 1,
     canManage,
@@ -97,5 +99,19 @@ describe("SystemNodeComponent handles", () => {
       expect(html).toContain("react-flow__handle-left");
       expect(html).toMatch(/<div[^>]*class="[^"]*\btarget\b[^"]*"[^>]*>/);
     }
+  });
+});
+
+describe("SystemNodeComponent status", () => {
+  it("says the status of the system in the words every page uses", () => {
+    const text = (status: SystemNodeData["status"]) =>
+      renderToStaticMarkup(
+        <ReactFlowProvider>
+          <SystemNodeComponent {...buildNodeProps({ canManage: true, status })} />
+        </ReactFlowProvider>,
+      );
+    expect(text("maintenance")).toContain("Maintenance");
+    expect(text("nodata")).toContain("No data");
+    expect(text("down")).toContain("Down");
   });
 });

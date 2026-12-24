@@ -4,6 +4,7 @@ import {
   Checkbox,
   DeleteIconButton,
   Disclosure,
+  FormGrid,
   Input,
   Label,
   Select,
@@ -56,7 +57,7 @@ const LocatorForm: React.FC<{
   const requiredEmpty = strategy !== "role" && value.length === 0;
   return (
     <div className="space-y-2">
-      <div className="grid gap-2 sm:grid-cols-[11rem_1fr]">
+      <FormGrid columns={strategy === "role" ? 3 : 2}>
         <Field label="Find by" htmlFor={`${idPrefix}-by`}>
           <Select
             value={strategy}
@@ -81,7 +82,7 @@ const LocatorForm: React.FC<{
           </Select>
         </Field>
         {strategy === "role" ? (
-          <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+          <>
             <Field label="Role" htmlFor={`${idPrefix}-role`}>
               <Select
                 value={locator.role ?? "button"}
@@ -109,7 +110,7 @@ const LocatorForm: React.FC<{
                 onChange={(event) => onChange(setStrategyValue({ locator, strategy, value: event.target.value }))}
               />
             </Field>
-          </div>
+          </>
         ) : (
           <Field
             label={FIND_BY_OPTIONS.find((option) => option.value === strategy)?.label ?? "Value"}
@@ -126,7 +127,7 @@ const LocatorForm: React.FC<{
             />
           </Field>
         )}
-      </div>
+      </FormGrid>
       {supportsExact({ strategy }) && (
         <Label className="flex items-center gap-2 text-sm font-normal">
           <Checkbox
@@ -139,7 +140,7 @@ const LocatorForm: React.FC<{
       )}
       {!compact && (
         <Disclosure label="Narrow the match" summary={locator.nth !== undefined || locator.hasText ? "set" : undefined}>
-          <div className="grid gap-2 pt-2 sm:grid-cols-2">
+          <FormGrid className="pt-2">
             <Field label="Pick the nth match" htmlFor={`${idPrefix}-nth`} hint="Counted from 1. Leave empty to use the only match. Use -1 for the last.">
               <Input
                 id={`${idPrefix}-nth`}
@@ -167,7 +168,7 @@ const LocatorForm: React.FC<{
                 onChange={(event) => onChange(setNarrowing({ locator, field: "hasText", value: event.target.value }))}
               />
             </Field>
-          </div>
+          </FormGrid>
         </Disclosure>
       )}
     </div>

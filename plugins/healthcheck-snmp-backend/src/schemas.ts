@@ -54,21 +54,21 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   // env-less run legitimately renders the template to "" - so emptiness is
   // enforced POST-RENDER in `createClient` (see {@link renderedHostSchema}),
   // matching the other strategy connection fields (TCP/MySQL host).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "switch.example.com" })
     .max(MAX_HOSTNAME_CHARS)
     .describe(
-      "Hostname or IP address of the SNMP agent.",
+      "The name or IP address of the device.",
     ),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(161)
-    .describe("SNMP UDP port"),
+    .describe("Usually 161 (UDP)."),
   version: field
     .enum(SNMP_VERSIONS, {
       label: "Version",
-      description: "SNMP protocol version",
+      description: "The version the device is set up for. Only SNMPv3 is encrypted.",
       labels: { "1": "SNMPv1", "2c": "SNMPv2c", "3": "SNMPv3" },
     })
     .default("2c"),
@@ -88,7 +88,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3SecurityLevel: field
     .enum(SNMP_SECURITY_LEVELS, {
       label: "Security level",
-      description: "SNMPv3 security level",
+      description: "Whether the device asks for a password and encrypts its answers.",
       hiddenWhen: { version: ["1", "2c"] },
       labels: {
         noAuthNoPriv: { label: "No authentication, no privacy", description: "User name only" },
@@ -100,7 +100,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3AuthProtocol: field
     .enum(SNMP_AUTH_PROTOCOLS, {
       label: "Authentication protocol",
-      description: "SNMPv3 authentication protocol",
+      description: "Must match the setting on the device.",
       hiddenWhen: { version: ["1", "2c"], v3SecurityLevel: ["noAuthNoPriv"] },
       labels: {
         md5: "MD5",
@@ -125,7 +125,7 @@ export const snmpConfigSchema = baseStrategyConfigSchema.extend({
   v3PrivProtocol: field
     .enum(SNMP_PRIV_PROTOCOLS, {
       label: "Privacy protocol",
-      description: "SNMPv3 privacy protocol",
+      description: "How answers are encrypted. Must match the setting on the device.",
       hiddenWhen: {
         version: ["1", "2c"],
         v3SecurityLevel: ["noAuthNoPriv", "authNoPriv"],

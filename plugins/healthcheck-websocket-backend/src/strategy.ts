@@ -52,11 +52,9 @@ import {
 // ============================================================================
 
 export const webSocketConfigSchema = baseStrategyConfigSchema.extend({
-  url: configString({ "x-templatable": true, "x-destination": true })
+  url: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "wss://example.com/socket" })
     .max(MAX_URL_CHARS)
-    .describe(
-      "WebSocket URL, ws://host:port/path or wss://host/path.",
-    )
+    .describe("The address, starting with wss:// (or ws:// without encryption).")
     .meta({ title: "URL" }),
   subprotocols: z
     .array(configString({}).max(MAX_KEY_CHARS).describe("Subprotocol name"))
@@ -69,7 +67,7 @@ export const webSocketConfigSchema = baseStrategyConfigSchema.extend({
         name: z.string().min(1).max(MAX_KEY_CHARS).describe("Header name, e.g. Origin"),
         value: configString({ "x-templatable": true })
           .max(MAX_VALUE_CHARS)
-          .describe("Header value."),
+          .describe("What is sent for this name."),
       }),
     )
     .max(MAX_LIST_ENTRIES)
@@ -182,6 +180,8 @@ export class WebSocketHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Open a WebSocket connection, optionally send a message and check the reply";
   category = StrategyCategory.APPLICATION;
+  connectionIsTheCheck = true;
+  example = "the answer to a message";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "websocket",

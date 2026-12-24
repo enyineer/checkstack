@@ -106,7 +106,7 @@ check, every system you added, changed or removed, and every plugin section
 
 | Section | What you set there |
 |---------|--------------------|
-| **What to check** | The type (pick a chip, or **More types** for the full list), the name (it follows the target until you type one), then only the fields you must fill (for a website, the URL) and the check items. Every optional setting of the type and of each check item is under one **More options**, grouped by **Check settings** and check item. Collapsed, it names what you changed, and it opens by itself when a value differs from its default. **Also check** adds another check item. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
+| **What to check** | The type (pick a chip, or **More types** for the full list), then only the fields you must fill (for a website, the URL), the check items and the name (it follows the target until you type one). Every optional setting of the type and of each check item is under one **More options**, grouped by **Check settings** and check item. Collapsed, it names what you changed, and it opens by itself when a value differs from its default. **Add another check item** looks at one more thing. A type whose connection is the check (a port, a TLS certificate, a database) works without a check item; any other type asks for one before you can create it. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
 | **Rules** | When a run is healthy, per check item. See [Rules](#rules-when-is-a-run-healthy). |
 | **Where it runs** | The systems the check runs on, the locations and environments **For all systems**, and how often it runs, with the runs a day that adds up to. Select a system to override a setting for it alone (**Use check default** or **Override**). |
 | **Alerting** | How many failed runs change the state, the recovery time and who is notified. Notifications follow the **Platform defaults** until you override them. |
@@ -124,8 +124,9 @@ system's environments and locations and what each added or changed system sets
 for itself. Save is never grayed out for a problem in the draft: pressing it
 lists every problem, each a link to the field to fix. A rule you just added
 counts as a problem only once you leave it or press Save or Test. On a new
-check Save reads **Save without running** until you add a system, and **Save
-and start** after. On an existing check with nothing changed it reads **No
+check Save reads **Create health check**. A check without a system is saved but
+does not run: once the rest is filled in, the footer says so and leads you to
+the system picker. On an existing check with nothing changed it reads **No
 changes**. When a part fails (for example one system's
 settings), the others are saved, the footer shows which part failed and
 **Retry** saves only what is left. Retrying never creates a second check.
@@ -133,9 +134,9 @@ settings), the others are saved, the footer shows which part failed and
 close the tab or follow a link in the app, on a new check as soon as you pick
 a type.
 
-**Pause** and **Resume** in the header apply right away, not with Save. Pausing
-asks first; resuming does not, and a paused check also offers **Resume** in its
-banner.
+**Pause** and **Resume** in the header apply right away, not with Save, and
+neither asks first: the other button undoes it. A paused check also offers
+**Resume** in its banner.
 
 The page is read-only where you cannot change it: a check managed in Git shows
 a banner and reads as-is, a system managed in Git reads as-is in its row, and a
@@ -342,11 +343,11 @@ assertion over time so you can see how a specific check has been behaving.
 
 ## Test a draft before saving
 
-**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page without covering the editor, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximize it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **New group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
+**Test now** in the editor's test panel runs the draft once, against the system and environment you pick under **Test as**, from the location you pick (the core or an online satellite), and shows the result in the result viewer. The panel sits next to the sections from 1536 px wide and steps aside while you edit code. Narrower, **Test** in the footer opens it along the bottom of the page and runs the test at once. The panel stays below the footer, so you see a picked rule land. It starts at 40% of the window, taller on a short screen so the result always has room to read: drag its top edge (or focus the edge and use the arrow keys) to resize it, or maximize it to read a long result. The **Add rule** popover of a value near the bottom opens above the value. `Ctrl`/`Cmd` + `Enter` runs it. It is the one place to try a check, scripts included. Nothing is stored: no run, no capture, no state change, no notification. Use it to see the exact response a rule will be checked against before you save. A rule you have not finished yet (for example the empty rule **New group** starts with) does not block the test: the test runs without it and says which rule it skipped, so you can finish it by picking a value from the result.
 
 - The draft is validated first, with every issue listed at once.
 - Editing an existing check reuses its stored secrets, so masked fields still work. Every secret value is masked in the result.
-- The panel grades the sample with your rules as they are now, with the same grading a real run uses (`gradeCheckItem` in `@checkstack/healthcheck-common`), so the verdict, the rule list and the footer's **Last test** line always agree with what a run would record. What the check itself did is shown apart: **Check completed**, **`<check item>` failed** with its message when a check item failed on its own (an inline script that returned `success: false`, a script that does not compile), or **Could not run** with the transport stage it stopped at. Rules do not apply to a check item that failed.
+- The panel grades the sample with your rules as they are now, with the same grading a real run uses (`gradeCheckItem` in `@checkstack/healthcheck-common`), so the verdict, the rule list and the footer's **Last test** line always agree with what a run would record. What the check itself did is shown apart: **Check completed**, **`<check item>` failed** with its message when a check item failed on its own (a TypeScript script that returned `success: false`, a script that does not compile), or **Could not run** with the transport stage it stopped at. Rules do not apply to a check item that failed.
 - Picking a number from a response body or a script's output (a counter such as `uptime`) adds an equality rule with a note that such numbers rarely stay the same between runs; change it to a range if the value changes.
 - You need permission to change the check you edit and to read the system you test against.
 - Each user can test 10 times per minute, counted across every server of the instance. Past that the editor tells you how long to wait.
@@ -356,7 +357,7 @@ The assistant uses the same tool (`healthcheck.testNow`) to try a draft before i
 
 ## Run history and run detail
 
-A saved check's page opens with a **Status** panel: the status on each system it runs on (per environment) with its last run and a link to that system's runs, the latest runs, and **All runs** (`/health-checks/<check>/runs`, every run of the check across its systems). It updates live, so the first run after **Save and start** appears without a reload.
+A saved check's page opens with a **Status** panel: the status on each system it runs on (per environment) with its last run and a link to that system's runs, the latest runs, and **All runs** (`/health-checks/<check>/runs`, every run of the check across its systems). It updates live, so the first run after you create it appears without a reload.
 
 A check's run history (open a check on a system, **Runs** in its Status panel, or the **Runs** tab) lists every run newest first, named by check and system (never by id). Each row shows its verdict (Passed, Degraded, Failed, Could not complete or Rule error) and, for a run that did not pass, one plain sentence saying why, for example `“Player <*> was kicked from the game” pattern: occurrences 1, expected less than 1`. A run without an environment shows no environment chip.
 
@@ -486,7 +487,7 @@ Each check item has its own rules, edited in the health check editor's **Rules**
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.
 - **Reorder** with the arrow buttons or Alt+Up / Alt+Down; a rule moves into a group from **More**, and out of one by moving it past the group's first or last rule. A deleted rule can be restored with **Undo**.
 
-After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`got 503`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are grayed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Execution time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
+After you run **Test now**, every rule shows its verdict against that sample, with what the sample held: **Passes**, **Fails** (`Got 503.`), **Skipped** (an optional rule whose field is missing) or **Rule error** (the rule itself is broken, for example an invalid pattern). Verdicts update as you edit the rules. When you change what the check does, or where you test from, the verdicts are grayed and marked stale until you test again. In the test result, click a value to see the suggested rule and add it, or Shift+click to add it directly. A measurement (a duration, a size, a percentage or any number with a unit) is suggested as a bound with headroom, for example `Run time is less than 60 ms` for a 22 ms reading, because equality with one reading would fail the next run. Status codes, text, true / false and lists are suggested as they are.
 
 Mistakes are shown without getting in your way: nothing turns red while you type, a format problem (an invalid JSONPath, pattern or number) shows once you leave the field, and after the first Save or Test every issue shows and updates live. A rule or group you add after that stays neutral (not counted in the section and Save issues) until you leave its fields or try to save or test again. The server checks the same rules on save.
 

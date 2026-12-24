@@ -1,3 +1,4 @@
+import type { StatusKind } from "@checkstack/common";
 import { SystemTabIds } from "@checkstack/catalog-common";
 
 export interface SetupShortcut {
@@ -34,4 +35,23 @@ export function setupShortcuts({
 }): SetupShortcut[] {
   if (!canManageSystem) return [];
   return SHORTCUTS.filter((shortcut) => availableTabs.has(shortcut.tabId));
+}
+
+/**
+ * The text of an Overview with no cards. A system without a check can still
+ * have a status (a dependency is down, an incident is open), so it says "no
+ * status" only when the page header shows none.
+ */
+export function setupText({
+  status,
+  canManageSystem,
+}: {
+  status: StatusKind | undefined;
+  canManageSystem: boolean;
+}): string {
+  const text =
+    status === undefined || status === "nodata"
+      ? "Nothing is monitored on this system yet, so there is no status to show."
+      : "This system has no health checks of its own yet.";
+  return canManageSystem ? `${text} Start with one of these.` : text;
 }

@@ -19,7 +19,7 @@ import type {
   AggregatedResultShape,
   InferAggregatedResult,
 } from "./aggregated-result";
-import type { StrategyCategoryId } from "@checkstack/healthcheck-common";
+import type { StrategyCategory, StrategyCategoryId } from "@checkstack/healthcheck-common";
 import type { BaseStrategyConfig } from "./base-strategy-config";
 import type { CollectorRegistry } from "./collector-registry";
 import type { HealthCheckExecution, PushRunRecorder } from "./push-execution";
@@ -152,7 +152,19 @@ export type HealthCheckStrategyCapabilities = RegistryCapabilities & {
  */
 export type StrategyReadiness =
   | { ready: true }
-  | { ready: false; reason: string };
+  | {
+      ready: false;
+      /** The thing it needs is not there, or is there but cannot run safely. */
+      code: "missing" | "unsafe";
+      /**
+       * What it needs, as a noun without an article: "browser". Screens build
+       * the sentence from it and the name of the location ("EU West has no
+       * browser installed.").
+       */
+      needs: string;
+      /** For logs and the failed run, seen from the node itself: "No browser is installed here." */
+      reason: string;
+    };
 
 /**
  * A link a strategy or collector adds to the problem story of a failing check:
@@ -207,6 +219,21 @@ export interface HealthCheckStrategy<
   category: StrategyCategoryId;
   /** The name of your own group; required with one, ignored otherwise. */
   categoryLabel?: Text;
+  /**
+   * REQUIRED: does connecting already test something? `true` when a run
+   * without any check item is a useful check because `connect` reaches the
+   * target (a TCP port, a TLS handshake, a database login). `false` when
+   * `connect` makes no request (a DNS lookup or an HTTP request happens in the
+   * check item): such a check would always be healthy, so the editor asks for a
+   * check item before it saves a new one. Stored checks keep running.
+   */
+  connectionIsTheCheck: boolean;
+  /**
+   * REQUIRED: one thing a check of this kind looks at, as words that fit after
+   * "for example": lower case, with its article, no full stop ("a DNS record",
+   * "a command to run"). The editor shows it where a check has no check item.
+   */
+  example: Text;
   /**
    * Optional operator setup guide, in Markdown. Rendered as a collapsible
    * "Setup guide" callout above the strategy config fields in the health-check
@@ -322,6 +349,12 @@ export interface StrategyTemplate {
   label: Text;
   description?: Text;
   icon?: PluginIcon;
+  /**
+   * The platform group the template is listed under, when it is not the
+   * strategy's own: a RabbitMQ template of the HTTP strategy belongs to
+   * messaging.
+   */
+  category?: StrategyCategory;
   /**
    * Position among the editor's featured type chips (lower first, unique
    * across every strategy). Absent: the template is listed only under "More
@@ -477,6 +510,8 @@ export const healthcheckServices = {
  *   id = "my";
  *   label = "My check";
  *   category = StrategyCategory.NETWORKING;
+ *   connectionIsTheCheck = false; // `connect` makes no request
+ *   example = "a page to load";
  *   transport = defineTransportPlugin<MyClient>({ pluginMetadata });
  *   config = new Versioned({ version: 1, schema: configSchema });
  *   aggregatedResult = new VersionedAggregated({ version: 1, fields: aggregatedFields });
@@ -502,6 +537,10 @@ export abstract class HealthCheckStrategyBase<
   abstract label: Text;
   /** REQUIRED: the strategy picker group (see {@link HealthCheckStrategy.category}). */
   abstract category: StrategyCategoryId;
+  /** REQUIRED (see {@link HealthCheckStrategy.connectionIsTheCheck}). */
+  abstract connectionIsTheCheck: boolean;
+  /** REQUIRED (see {@link HealthCheckStrategy.example}). */
+  abstract example: Text;
   categoryLabel?: Text;
   // `declare`: typed for subclasses, never emitted, so the base defines no own
   // `undefined` properties that would shadow nothing but still show up on the

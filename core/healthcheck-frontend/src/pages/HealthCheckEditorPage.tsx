@@ -10,7 +10,7 @@ import {
   useBreadcrumbLabel,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, formatDuration, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { formatDuration, userFacingErrorText, resolveRoute, type ResultEnvelope, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   checkTypeLabel,
   describeHealthCheckDraft,
@@ -50,6 +50,7 @@ import {
   Button,
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   Disclosure,
@@ -57,6 +58,7 @@ import {
   EditorSaveBar,
   EditorSection,
   EditorSectionIndex,
+  EditorSectionJump,
   FormHostProvider,
   MarkdownBlock,
   PageLayout,
@@ -70,6 +72,7 @@ import {
   SheetTitle,
   Spinner,
   Subheading,
+  cn,
   createReferenceCompletionProvider,
   isDeepEqual,
   listSecretFieldKeys,
@@ -80,6 +83,7 @@ import {
   useSaveShortcut,
   useToast,
   useUnsavedChangesGuard,
+  type FieldProblem,
   type FormPart,
   type JsonSchema,
   type ResultPick,
@@ -128,14 +132,17 @@ import {
   type EditorDraft,
 } from "../components/editor/editor-draft.logic";
 import {
+  CHECK_ITEMS_ANCHOR,
   EDITOR_SECTIONS,
   SECTION_TITLES,
-  createSaveLabel,
+  checkItemsNote,
   editorIssues,
   initialExpandedSections,
   isTestShortcut,
   issuesBySection,
   resolveEditorDeepLink,
+  rulesSummary,
+  saveBarWarning,
   sectionAnchor,
   type EditorSectionId,
 } from "../components/editor/editor-sections.logic";
@@ -193,6 +200,8 @@ interface TestRun {
   testedAt: number;
   fingerprint: string;
   context: TestContext;
+  /** The rules of each check item when the test ran. */
+  testedRules: Readonly<Record<string, ReadonlyArray<AssertionItemInput>>>;
   /** Set when the run was cut after one step of a multi-step item ("Run up to this step"). */
   upToStep?: { collectorEntryId: string; stepId: string };
 }
@@ -359,9 +368,13 @@ const HealthCheckEditorPageContent = () => {
   const [expanded, setExpanded] = React.useState<EditorSectionId[]>(() => handoff?.expanded ?? ["what"]);
   const [strategyConfigValid, setStrategyConfigValid] = React.useState(true);
   const [itemConfigValid, setItemConfigValid] = React.useState<Record<string, boolean>>({});
+  /** What each form reports, in the order of its fields: the save bar names them. */
+  const [strategyProblems, setStrategyProblems] = React.useState<readonly FieldProblem[]>([]);
+  const [itemProblems, setItemProblems] = React.useState<Record<string, readonly FieldProblem[]>>({});
   const [itemRulesValid, setItemRulesValid] = React.useState<Record<string, boolean>>({});
   /** Per item: no rule issue is SHOWN right now (a just-added rule stays neutral until blur or the next attempt). */
   const [itemRulesShownValid, setItemRulesShownValid] = React.useState<Record<string, boolean>>({});
+  const [saveAttempted, setSaveAttempted] = React.useState(false);
   /** Save / Test attempts so far: a rule added after the latest one stays neutral. */
   const [attempts, setAttempts] = React.useState(0);
   const [testRun, setTestRun] = React.useState<TestRun | undefined>(handoff?.test);
@@ -608,6 +621,7 @@ const HealthCheckEditorPageContent = () => {
                 testedAt: Date.now(),
                 fingerprint: runFingerprint,
                 context,
+                testedRules: Object.fromEntries(draft.collectors.map((entry) => [entry.id, entry.assertions ?? []])),
                 ...(upToStep ? { upToStep } : {}),
               });
               // The server ran without the rules the user has not finished yet
@@ -625,7 +639,7 @@ const HealthCheckEditorPageContent = () => {
               resolve(result);
             },
             onError: (error) => {
-              setTestError(error.message);
+              setTestError(userFacingErrorText({ error, fallback: "The test could not run." }));
               resolve(NO_RESULT);
             },
           },
@@ -713,6 +727,12 @@ const HealthCheckEditorPageContent = () => {
           .filter((entry) => !availableCollectors.some((def) => def.id === entry.collectorId))
           .map((entry) => entry.id)
       : [];
+  const itemsNote = checkItemsNote({
+    mode: configurationId ? "edit" : "create",
+    strategy,
+    itemCount: draft.collectors.length,
+    offeredCount: collectorsLoaded ? availableCollectors.length : 0,
+  });
   const issueArgs = {
     mode,
     draft,
@@ -725,6 +745,9 @@ const HealthCheckEditorPageContent = () => {
     strategyMissing,
     missingItemIds,
     needsManagedSystem,
+    strategyProblems,
+    itemProblems,
+    ...(itemsNote?.blocksSave ? { missingItems: itemsNote.text } : {}),
   };
   /** Every issue: what blocks Save. */
   const issues = editorIssues({ ...issueArgs, itemRulesValid });
@@ -741,10 +764,15 @@ const HealthCheckEditorPageContent = () => {
     editorParts.dirty.length > 0;
   const guard = useUnsavedChangesGuard({ dirty });
 
+  const issuesRef = React.useRef(displayIssues);
+  issuesRef.current = displayIssues;
   /** Expand the anchor's section first, then scroll once that is committed. */
   const jumpTo = React.useCallback(
     (anchor: string) => {
-      const section = EDITOR_SECTIONS.find((candidate) => anchor === sectionAnchor(candidate));
+      const section =
+        EDITOR_SECTIONS.find((candidate) => anchor === sectionAnchor(candidate)) ??
+        issuesRef.current.find((issue) => issue.anchor === anchor)?.section ??
+        resolveEditorDeepLink({ hash: anchor, node: null })?.section;
       if (section) {
         setExpanded((current) => (current.includes(section) ? current : [...current, section]));
       }
@@ -828,6 +856,7 @@ const HealthCheckEditorPageContent = () => {
   const save = async () => {
     if (saving) return;
     setShowAllIssues(true);
+    setSaveAttempted(true);
     setAttempts((count) => count + 1);
     setOwnerTeamError(null);
     if (issues.length > 0) {
@@ -893,7 +922,7 @@ const HealthCheckEditorPageContent = () => {
         }
       }
     } catch (error) {
-      setResults([{ key: "config", label: "Check", ok: false, message: extractErrorMessage(error, "Could not save") }]);
+      setResults([{ key: "config", label: "Check", ok: false, message: userFacingErrorText({ error, fallback: "Could not save the check." }) }]);
     } finally {
       setSaving(false);
     }
@@ -928,20 +957,14 @@ const HealthCheckEditorPageContent = () => {
   }, []);
 
   // --- Pause / resume (applies now, not part of Save) --------------------------------
-  /** Resuming restores the normal state, so only pausing asks first. */
-  const togglePaused = async () => {
+  /** Neither asks first: the same button undoes it. */
+  const togglePaused = () => {
     if (!routeConfigId || !savedConfig) return;
     if (savedConfig.paused) {
       resumeConfiguration.mutate({ id: routeConfigId });
       return;
     }
-    const ok = await confirm.confirmAction({
-      action: "pause",
-      type: "health check",
-      name: savedConfig?.name ?? "this health check",
-      effect: "It stops running on every system right away. Unsaved changes on this page stay unsaved.",
-    });
-    if (ok) pauseConfiguration.mutate({ id: routeConfigId });
+    pauseConfiguration.mutate({ id: routeConfigId });
   };
 
   useBreadcrumbLabel({
@@ -1013,6 +1036,11 @@ const HealthCheckEditorPageContent = () => {
     : undefined;
   const itemLabel = (entry: CollectorConfigEntry) =>
     availableCollectors.find((def) => def.id === entry.collectorId)?.displayName ?? "Unknown check item";
+  /** The type's default rules, when an item of it without rules is graded by them. */
+  const defaultRulesOf = (entry: CollectorConfigEntry): ReadonlyArray<AssertionItemInput> | undefined => {
+    const def = availableCollectors.find((candidate) => candidate.id === entry.collectorId);
+    return def?.defaultRulesWhenUnruled ? def.result.defaults : undefined;
+  };
   const ruleCount = draft.collectors.reduce((sum, entry) => sum + (entry.assertions?.length ?? 0), 0);
   const assignedNames = rowViews.map((view) => view.row.systemName);
   const liveTest = testRun
@@ -1023,6 +1051,8 @@ const HealthCheckEditorPageContent = () => {
           label: itemLabel(entry),
           assertions: (entry.assertions ?? []) satisfies ReadonlyArray<AssertionItemInput>,
           assertable: assertableOf(entry.id),
+          ...(testRun.testedRules[entry.id] ? { tested: testRun.testedRules[entry.id] } : {}),
+          ...(defaultRulesOf(entry) ? { defaultRules: defaultRulesOf(entry) } : {}),
         })),
       })
     : undefined;
@@ -1060,18 +1090,20 @@ const HealthCheckEditorPageContent = () => {
   const systemManagerOnly = mode === "edit" && !configAccessLoading && !configPlaneReader;
   const enabledSystemCount = rowViews.filter((view) => view.row.enabled).length;
 
-  // Warnings above the save button: a check nothing runs, or one that only
-  // tests the connection while its type offers things to look at.
-  const saveBarWarning = [
-    mode === "create" && enabledSystemCount === 0
-      ? "This check will not run until you assign a system."
-      : undefined,
-    typePicked && draft.collectors.length === 0 && availableCollectors.length > 0 && !collectorsLoading
-      ? "This check has no check items, so it only tests the connection."
-      : undefined,
-  ]
-    .filter((line): line is string => line !== undefined)
-    .join(" ");
+  const barWarning = saveBarWarning({
+    mode,
+    systemCount: enabledSystemCount,
+    attempted: saveAttempted,
+    complete: typePicked && issues.length === 0,
+    itemsNote,
+  });
+  /** Open the test drawer, and run at once when nothing is left to fill in. */
+  const toggleTestDrawer = () => {
+    setDrawerOpen(!drawerOpen);
+    if (!drawerOpen && canTest && !issues.some((issue) => issue.section === "what" || issue.section === "rules")) {
+      void runTest();
+    }
+  };
   const footerReadOnly =
     mode === "create" && createBlocked && !configPlaneReader
       ? "You cannot create health checks."
@@ -1112,7 +1144,9 @@ const HealthCheckEditorPageContent = () => {
           )
         }
         onValueChange={(strategyConfig) => updateDraft((previous) => ({ ...previous, strategyConfig }))}
-        {...(part === "essential" ? { onValidChange: setStrategyConfigValid } : {})}
+        {...(part === "essential"
+          ? { onValidChange: setStrategyConfigValid, onProblemsChange: setStrategyProblems }
+          : {})}
         templatePreviewContext={schemaHasTemplatableFields(strategy.configSchema) ? templatePreviewContext : undefined}
         templateCompletionProvider={templateCompletionProvider}
         templatableFieldsOnly
@@ -1167,12 +1201,14 @@ const HealthCheckEditorPageContent = () => {
       onValidChange={(valid) =>
         setItemConfigValid((current) => (current[entry.id] === valid ? current : { ...current, [entry.id]: valid }))
       }
+      onProblemsChange={(problems) => setItemProblems((current) => ({ ...current, [entry.id]: problems }))}
       onRemove={() => {
         updateDraft((previous) => ({
           ...previous,
           collectors: previous.collectors.filter((candidate) => candidate.id !== entry.id),
         }));
         setItemConfigValid(({ [entry.id]: _config, ...rest }) => rest);
+        setItemProblems(({ [entry.id]: _problems, ...rest }) => rest);
         setItemRulesValid(({ [entry.id]: _rules, ...rest }) => rest);
         setItemRulesShownValid(({ [entry.id]: _shown, ...rest }) => rest);
       }}
@@ -1203,7 +1239,7 @@ const HealthCheckEditorPageContent = () => {
       result={liveTest?.envelope}
       {...(liveTest ? { serverOutcome: liveTest.serverOutcome } : {})}
       testedAt={testRun?.testedAt}
-      stale={sampleStale}
+      stale={sampleStale || (liveTest?.unchecked ?? 0) > 0}
       running={testNow.isPending}
       error={testError}
       canRun={canTest}
@@ -1229,7 +1265,7 @@ const HealthCheckEditorPageContent = () => {
             <FollowButton target={healthCheckTarget} resourceKey={routeConfigId} label={draft.name || "Unnamed check"} />
           )}
           {routeConfigId && savedConfig && canManageConfigInstance && configPlaneReader && !isLocked && (
-            <Button variant="secondary" onClick={() => void togglePaused()} title="Applies now, not with Save">
+            <Button variant="secondary" onClick={togglePaused} title="Applies now, not with Save">
               {savedConfig.paused ? (
                 <Play className="h-4 w-4" aria-hidden />
               ) : (
@@ -1304,7 +1340,7 @@ const HealthCheckEditorPageContent = () => {
               <AlertDescription>It does not run on any system until you resume it.</AlertDescription>
             </AlertContent>
             {canManageConfigInstance && configPlaneReader && !isLocked && (
-              <Button variant="secondary" size="sm" className="shrink-0" onClick={() => void togglePaused()}>
+              <Button variant="secondary" size="sm" className="shrink-0" onClick={togglePaused}>
                 <Play className="h-4 w-4" aria-hidden />
                 Resume
               </Button>
@@ -1330,6 +1366,7 @@ const HealthCheckEditorPageContent = () => {
             />
           )}
           <div className="min-w-0 flex-1 space-y-4">
+            {typePicked && <EditorSectionJump sections={indexSections} issues={issueCounts} onJump={jumpTo} />}
             <FormHostProvider value={formHost}>
               {/* 1. What to check */}
               <EditorSection
@@ -1395,6 +1432,39 @@ const HealthCheckEditorPageContent = () => {
                         </Disclosure>
                       </Panel>
                     )}
+                    {/* Required fields first; everything optional is under ONE "More options". */}
+                    {strategy?.configSchema && (
+                      <fieldset id="hc-strategy-config" disabled={checkReadOnly} className="min-w-0 scroll-mt-20 empty:hidden">
+                        {renderStrategyForm("essential")}
+                      </fieldset>
+                    )}
+                    <div id={CHECK_ITEMS_ANCHOR} className="scroll-mt-20 space-y-3">
+                      <Subheading>Check items</Subheading>
+                      {collectorsLoading && <Spinner label="Loading check items..." />}
+                      {itemsNote && (
+                        <p
+                          className={cn(
+                            "rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm",
+                            itemsNote.tone === "warning" && (mode === "edit" || showAllIssues)
+                              ? "text-warning"
+                              : "text-muted-foreground",
+                          )}
+                          data-testid="hc-no-items"
+                        >
+                          {itemsNote.text}
+                        </p>
+                      )}
+                      {draft.collectors.map((entry) => renderItem({ entry, part: "essential" }))}
+                      {!checkReadOnly && strategy && (
+                        <Button
+                          variant={itemsNote?.tone === "warning" ? "primary" : "secondary"}
+                          onClick={() => setAddItemOpen(true)}
+                        >
+                          <Plus aria-hidden />
+                          {draft.collectors.length === 0 ? "Add check item" : "Add another check item"}
+                        </Button>
+                      )}
+                    </div>
                     <fieldset disabled={checkReadOnly} className="min-w-0 max-w-xl">
                       <DynamicForm
                         schema={nameSchema}
@@ -1411,34 +1481,8 @@ const HealthCheckEditorPageContent = () => {
                         <p className="mt-1 text-xs text-muted-foreground">Named after the target until you type a name.</p>
                       )}
                     </fieldset>
-                    {/* Required fields first; everything optional is under ONE "More options". */}
-                    {strategy?.configSchema && (
-                      <fieldset id="hc-strategy-config" disabled={checkReadOnly} className="min-w-0 scroll-mt-20 empty:hidden">
-                        {renderStrategyForm("essential")}
-                      </fieldset>
-                    )}
-                    <div className="space-y-3">
-                      <Subheading>Check items</Subheading>
-                      {collectorsLoading && <Spinner label="Loading check items..." />}
-                      {draft.collectors.length === 0 && !collectorsLoading && (
-                        <p className="rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground" data-testid="hc-no-items">
-                          Nothing else is checked yet. Add what this check should look at, for example a DNS record or a
-                          value in the response.
-                        </p>
-                      )}
-                      {draft.collectors.map((entry) => renderItem({ entry, part: "essential" }))}
-                      {!checkReadOnly && strategy && (
-                        <Button
-                          variant={draft.collectors.length === 0 ? "primary" : "secondary"}
-                          onClick={() => setAddItemOpen(true)}
-                        >
-                          <Plus aria-hidden />
-                          {draft.collectors.length === 0 ? "Add check item" : "Add another check item"}
-                        </Button>
-                      )}
-                    </div>
                     {moreOptions.visible && (
-                      <MoreOptionsDisclosure key={`more-${discardKey}`} id="hc-more-options" changed={moreOptions.changed}>
+                      <MoreOptionsDisclosure key={`more-${discardKey}`} id="hc-more-options" changed={moreOptions.changed} {...(pendingJump ? { jump: pendingJump } : {})}>
                         {strategy?.configSchema && (
                           <fieldset disabled={checkReadOnly} className="min-w-0 space-y-3 empty:hidden">
                             <Subheading headingLevel={4}>Check settings</Subheading>
@@ -1463,7 +1507,7 @@ const HealthCheckEditorPageContent = () => {
                   expanded={isExpanded("rules")}
                   onExpandedChange={setSectionExpanded("rules")}
                   issueCount={issueCounts.rules}
-                  summary={`${ruleCount} rule${ruleCount === 1 ? "" : "s"} across ${draft.collectors.length} check item${draft.collectors.length === 1 ? "" : "s"}`}
+                  summary={rulesSummary({ ruleCount, itemCount: draft.collectors.length })}
                 >
                   {draft.collectors.length === 0 && (
                     <p className="text-sm text-muted-foreground">Add a check item to write rules for it.</p>
@@ -1531,6 +1575,7 @@ const HealthCheckEditorPageContent = () => {
                     platformNotificationPolicy={platformNotificationPolicy}
                     checkReadOnly={checkReadOnly}
                     canAddSystems
+                    highlightPicker={mode === "create" && rowViews.length === 0}
                     readOnlyReason={systemReadOnlyReason}
                     configurationId={configurationId}
                     registerPart={editorParts.registerPart}
@@ -1569,7 +1614,7 @@ const HealthCheckEditorPageContent = () => {
                   expanded={isExpanded("more")}
                   onExpandedChange={setSectionExpanded("more")}
                   issueCount={issueCounts.more}
-                  summary={defaults.retentionConfig ? "Custom data retention" : "Built-in data retention"}
+                  summary={defaults.retentionConfig ? "Kept for a time of its own" : "Kept for the default time"}
                 >
                   <RetentionDefault
                     defaults={defaults}
@@ -1618,8 +1663,8 @@ const HealthCheckEditorPageContent = () => {
                 mode={mode}
                 summary={summary}
                 {...(verdictLine ? { detail: verdictLine } : {})}
-                {...(saveBarWarning ? { warning: saveBarWarning } : {})}
-                createLabel={createSaveLabel({ systemCount: enabledSystemCount })}
+                {...(barWarning ? { warning: barWarning.message, warningAnchor: barWarning.anchor } : {})}
+                createLabel="Create health check"
                 issues={showAllIssues ? displayIssues : []}
                 dirty={dirty}
                 pending={saving}
@@ -1636,7 +1681,7 @@ const HealthCheckEditorPageContent = () => {
                         <Button
                           variant="secondary"
                           aria-expanded={drawerOpen}
-                          onClick={() => setDrawerOpen((open) => !open)}
+                          onClick={toggleTestDrawer}
                         >
                           <FlaskConical className="h-4 w-4" aria-hidden />
                           {drawerOpen ? "Hide test" : "Test"}
@@ -1659,7 +1704,8 @@ const HealthCheckEditorPageContent = () => {
       <Dialog open={addItemOpen} onOpenChange={setAddItemOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Also check</DialogTitle>
+            <DialogTitle>Add check item</DialogTitle>
+            <DialogDescription>Choose what else to look at.</DialogDescription>
           </DialogHeader>
           <div className="max-h-[65dvh] overflow-y-auto">
             <CollectorPicker

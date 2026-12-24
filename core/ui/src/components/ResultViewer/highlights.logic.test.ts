@@ -6,6 +6,7 @@ import {
   highlightsFromRules,
   indexHighlights,
   orderRuleBlocks,
+  groupItemErrors,
   outcomePresentation,
   outcomeSentence,
   pickLabel,
@@ -189,7 +190,11 @@ describe("outcomePresentation", () => {
 
   it("says what was seen in one sentence, without repeating the rule", () => {
     const shown = outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch", actual: "200", actualType: "number", message: "Status code should be 500, but was 200" } });
-    expect(shown).toEqual({ label: "Failed", state: "fail", flagged: true, detail: "Got 200 (number)." });
+    expect(shown).toEqual({ label: "Failed", state: "fail", flagged: true, detail: "Got 200." });
+    // The type is said only when it is the reason.
+    expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "wrongType", actual: "200", actualType: "string" } }).detail).toBe(
+      "Got 200 (text), a different type than the rule compares.",
+    );
     expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" } }).detail).toBe("Field not present in the result.");
   });
 
@@ -202,7 +207,7 @@ describe("outcomePresentation", () => {
     });
     expect(
       outcomePresentation({ rule: { ...rule, state: "pass", actual: "500", actualType: "number" }, group: { mode: "none", state: "fail" } }),
-    ).toEqual({ label: "Matched (counts against)", state: "neutral", flagged: false, detail: "Got 500 (number)." });
+    ).toEqual({ label: "Matched (counts against)", state: "neutral", flagged: false, detail: "Got 500." });
     // A missing field still fails the group.
     expect(outcomePresentation({ rule: { ...rule, state: "fail", reason: "notFound" }, group }).flagged).toBe(true);
   });
@@ -211,6 +216,24 @@ describe("outcomePresentation", () => {
     expect(
       outcomePresentation({ rule: { ...rule, state: "fail", reason: "mismatch" }, group: { mode: "any", state: "pass" } }),
     ).toMatchObject({ label: "Did not hold", flagged: false });
+  });
+});
+
+describe("groupItemErrors (LATE-16)", () => {
+  const refused = (id: string) => ({ itemId: id, itemLabel: `GET /${id}`, itemNoun: "requests", message: "connection refused" });
+
+  it("says one reason once, for all items", () => {
+    expect(groupItemErrors({ itemErrors: ["a", "b", "c"].map(refused), itemCount: 3 })).toEqual([
+      { title: "All 3 requests failed", message: "connection refused", names: ["GET /a", "GET /b", "GET /c"] },
+    ]);
+  });
+
+  it("does not say all when others ran, and keeps different reasons apart", () => {
+    const groups = groupItemErrors({
+      itemErrors: [refused("a"), refused("b"), { itemId: "s", itemLabel: "Shell script", message: "took too long" }],
+      itemCount: 4,
+    });
+    expect(groups.map(({ title }) => title)).toEqual(["2 requests failed", "Shell script failed"]);
   });
 });
 

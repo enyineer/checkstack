@@ -684,7 +684,7 @@ describe("Healthcheck GitOps Kind: Healthcheck", () => {
         },
         context: mockContext,
       }),
-    ).rejects.toThrow(/Unknown collector "unknown-collector"/);
+    ).rejects.toThrow(/Unknown check item "unknown-collector"/);
   });
 
   it("accepts valid collector configs", async () => {

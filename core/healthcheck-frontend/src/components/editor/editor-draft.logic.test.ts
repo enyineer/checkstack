@@ -35,6 +35,8 @@ const http: HealthCheckStrategyDto = {
   displayName: "HTTP",
   category: "networking",
   categoryLabel: "Networking",
+  connectionIsTheCheck: false,
+  example: "a web address",
   categoryOrder: 0,
   configSchema: {},
   templates: [
@@ -52,6 +54,8 @@ const tcp: HealthCheckStrategyDto = {
   displayName: "Port",
   category: "networking",
   categoryLabel: "Networking",
+  connectionIsTheCheck: false,
+  example: "a web address",
   categoryOrder: 0,
   configSchema: {},
   templates: [{ id: "port", label: "Port", collectors: [{ collectorId: "healthcheck-tcp.connect" }] }],

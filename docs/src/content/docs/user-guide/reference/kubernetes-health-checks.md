@@ -56,10 +56,10 @@ With the setting off, a check that asks for it fails before any request with a m
 
 | Item | Reads | Main result fields |
 | --- | --- | --- |
-| Workload readiness | A Deployment, StatefulSet or DaemonSet | `found`, `desiredReplicas`, `readyReplicas`, `availableReplicas`, `updatedReplicas`, `rolloutComplete`, `rolloutStatus` |
-| Pod health | Pods matching a label selector | `podCount`, `readyCount`, `notReadyCount`, `notReadyPods`, `totalRestarts`, `maxRestarts`, `recentRestarts`, `crashLoopingCount`, `oomKilledRecentCount` |
-| CronJob runs | One CronJob and its Jobs | `found`, `suspended`, `lastSuccessAgeSeconds`, `lastScheduleAgeSeconds`, `activeJobs`, `lastJobStatus` |
-| Node readiness | Nodes, optionally by label | `nodeCount`, `readyCount`, `notReadyCount`, `notReadyNodes`, `unschedulableCount`, `pressureCount` |
+| Kubernetes workload | A Deployment, StatefulSet or DaemonSet | `found`, `desiredReplicas`, `readyReplicas`, `availableReplicas`, `updatedReplicas`, `rolloutComplete`, `rolloutStatus` |
+| Kubernetes pods | Pods matching a label selector | `podCount`, `readyCount`, `notReadyCount`, `notReadyPods`, `totalRestarts`, `maxRestarts`, `recentRestarts`, `crashLoopingCount`, `oomKilledRecentCount` |
+| Kubernetes CronJob | One CronJob and its Jobs | `found`, `suspended`, `lastSuccessAgeSeconds`, `lastScheduleAgeSeconds`, `activeJobs`, `lastJobStatus` |
+| Kubernetes nodes | Nodes, optionally by label | `nodeCount`, `readyCount`, `notReadyCount`, `notReadyNodes`, `unschedulableCount`, `pressureCount` |
 
 `rolloutStatus` follows `kubectl rollout status`: `complete`, `progressing`, `stalled` (a Deployment past its progress deadline), `paused` or `missing`.
 

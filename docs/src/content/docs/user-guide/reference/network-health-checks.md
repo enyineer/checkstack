@@ -78,10 +78,10 @@ The **SNMP** type now has four items:
 
 | Item | Use it for |
 | --- | --- |
-| SNMP GET | One OID. |
+| SNMP value | One OID. |
 | SNMP multiple OIDs | Several OIDs in one request. Each answer is a row of the OID map. |
 | SNMP walk | A subtree, capped at 1000 rows (default 100). `truncated` tells you the cap was hit. |
-| SNMP interfaces | Interface status, traffic and errors from IF-MIB. |
+| Interface traffic and errors | Interface status, traffic and errors from IF-MIB. |
 
 Multi-OID and walk results expose `entryCount`, `missingCount`, `numericCount`, `sum`, `min`, `max`, `avg` and an `entries` map. Grade one OID with a JSONPath rule on `entries`:
 

@@ -5,6 +5,7 @@ import {
   LOGSTREAM_STORY_NAMESPACE,
   LOGSTREAM_STORY_STREAM_KIND,
   logstreamResource,
+  logstreamStreamStoryLink,
   pluginMetadata,
 } from "@checkstack/logstream-common";
 
@@ -18,7 +19,6 @@ const messages = defineMessages({
     inStream: "in {stream}",
     factCount: "In the spiking minute",
     factUsual: "Usual per minute",
-    openStream: "Open stream",
     logStream: "Log stream",
     linkedSystem: "Linked system",
   },
@@ -90,7 +90,7 @@ export function logSpikeProblemStory({
     ],
     links: [
       { ...link, label: toStoredText({ ref: messages.logStream }), role: "subject" },
-      { ...link, label: toStoredText({ ref: messages.openStream }), role: "primary" },
+      logstreamStreamStoryLink({ streamId, role: "primary" }),
       ...linkedSystemIds.slice(0, MAX_LINKED_SYSTEMS).map((systemId) =>
         catalogSystemStoryLink({
           systemId,

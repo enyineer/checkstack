@@ -36,6 +36,9 @@ import type { SystemSituation } from "./system-situation";
  *   no extra request on a warm cache and never fans out per item.
  * - A tab is visible when it has content OR (the caller can manage the system
  *   AND the tab is configurable). Overview and Settings are always visible.
+ * - A link to a tab that has nothing in it opens the tab with its
+ *   `emptyState`; only a tab the caller may not read, or an unknown one, leads
+ *   back to Overview.
  * - Counts: `count` is the gray total, `problemCount` the red numerator.
  */
 
@@ -87,6 +90,13 @@ export interface SystemTabState {
   problemCount?: number;
   /** Initial load only (TanStack `isLoading`), never background refetches. */
   loading: boolean;
+  /** The caller may not read it: a link to the tab must not say "nothing here". */
+  denied?: boolean;
+  /**
+   * The answer leaves out what the caller may not see, so an empty tab says
+   * "No incidents you can see".
+   */
+  partial?: boolean;
 }
 
 /** "View all in <global index>" link of a tab, pre-filtered to the system. */
@@ -118,8 +128,8 @@ export interface SystemTabContext {
 }
 
 /**
- * What the hub shows INSTEAD of the tab body when a manager opens a
- * configurable tab that has no content, so no tab renders blank. The call to
+ * What the hub shows INSTEAD of the tab body when someone opens a tab that has
+ * no content, so no tab renders blank and no link ends elsewhere. The call to
  * action is borrowed from a {@link SystemActionsSlot} contribution, named by
  * the extension itself (not by an id string), so its label, target and access
  * gate come from the one place that already knows who may create the thing
@@ -127,8 +137,10 @@ export interface SystemTabContext {
  * text renders alone.
  */
 export interface SystemTabEmptyState {
-  /** "No health checks yet". */
+  /** "No health checks yet", or "No open problems" for a list of what is wrong. */
   title: Text;
+  /** Plural noun for "No {things} you can see", e.g. "health checks". */
+  things: Text;
   /** One sentence on what the tab will show once there is something. */
   description: Text;
   /**
@@ -150,17 +162,15 @@ export interface SystemTabMetadataBase extends SlotOrdering {
   /** Coarse read gate; the tab is hidden for a caller who fails it. */
   gate?: Gate;
   /**
-   * Shown to a manager of the system even when empty (with an empty-state
-   * call to action). Read-only viewers never see an empty tab.
+   * In the tab bar of a manager of the system even when empty (with an
+   * empty-state call to action). Others get an empty tab only from a link.
    */
   configurable?: boolean;
   /**
-   * Shared "add the first X" empty state the hub renders for a manager when
-   * the tab (and every section added to it) has no content. Declare it when
-   * the tab body renders nothing or blank while empty; a body with its own
-   * empty state may omit it.
+   * What the hub renders when the tab (and every section added to it) has no
+   * content. Every tab has one: a link can open any tab of any system.
    */
-  emptyState?: SystemTabEmptyState;
+  emptyState: SystemTabEmptyState;
   /** Pure function (no hooks) building the "View all in ..." link. */
   globalLink?: (input: {
     systemId: string;
@@ -515,7 +525,9 @@ export function systemTabStateOfRead({
   mapper: (args: SystemTabStateArgs<unknown>) => SystemTabStateReport;
 }): SystemTabState {
   switch (read.state) {
-    case "denied":
+    case "denied": {
+      return { visible: false, loading: false, denied: true };
+    }
     case "idle": {
       return { visible: false, loading: false };
     }
@@ -529,10 +541,11 @@ export function systemTabStateOfRead({
       });
     }
     case "ready": {
-      return resolveSystemTabState({
+      const state = resolveSystemTabState({
         report: mapper({ data: read.data, loading: false }),
         loading: false,
       });
+      return read.scope === "visible" ? { ...state, partial: true } : state;
     }
   }
 }
@@ -565,6 +578,11 @@ type SectionBody = NonNullable<Extension<typeof SystemTabSectionsSlot>["load"]>;
  *   id: SystemTabIds.anomalies,
  *   label: "Anomalies",
  *   order: 50,
+ *   emptyState: {
+ *     title: "No open anomalies",
+ *     things: "anomalies",
+ *     description: "Nothing on this system is outside its usual range right now.",
+ *   },
  *   source: {
  *     api: AnomalyApi,
  *     procedure: "getAnomalies",

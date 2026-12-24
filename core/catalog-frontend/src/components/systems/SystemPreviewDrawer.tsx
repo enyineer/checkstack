@@ -17,6 +17,7 @@ import {
   type System,
   type SystemTabStateInput,
 } from "@checkstack/catalog-common";
+import { TriageApi } from "@checkstack/triage-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
   Button,
@@ -38,9 +39,15 @@ import {
 import {
   bannerFactLine,
   buildOutageBanner,
+  resolveBannerStatus,
 } from "../system-hub/outageBanner.logic";
-import { failingKindLabel, tabCountTitle } from "./systemPreview.logic";
-import { useSystemHubTabs } from "../system-hub/useSystemHubTabs";
+import { SystemResponseActions } from "../system-hub/SystemOutageBanner";
+import { pickPrimaryAction } from "../system-hub/systemActions.logic";
+import { failingKindLabel, previewFacts, tabCountTitle } from "./systemPreview.logic";
+import {
+  useSystemHubActions,
+  useSystemHubTabs,
+} from "../system-hub/useSystemHubTabs";
 
 const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   const client = usePluginClient(CatalogApi);
@@ -82,7 +89,31 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   );
   // Tab shortcuts with counts: the same probes as the hub, for this system only.
   const tabs = useSystemHubTabs({ input, systemKey: system.id });
-  const banner = buildOutageBanner({ status: situation?.status, situation, now });
+  // The same status and the same next step as the banner on the system page.
+  const triageRead = usePluginClient(TriageApi).getIssues.useGatedQuery({
+    systemId: system.id,
+    environmentId,
+    includeAcknowledged: true,
+    includeSnoozed: true,
+  });
+  const triageData = readyData(triageRead);
+  const triageGroup = triageData?.groups.find(
+    (group) => group.systemId === system.id,
+  );
+  const status = resolveBannerStatus({
+    triageStatus: triageData ? (triageGroup?.status ?? null) : undefined,
+    situationStatus: situation?.status,
+  });
+  const banner = buildOutageBanner({
+    status,
+    situation,
+    issues: triageGroup?.issues,
+    now,
+  });
+  const failing = situation?.failing.slice(0, 3) ?? [];
+  const facts = previewFacts({ facts: banner?.facts ?? [], failing });
+  const hubActions = useSystemHubActions({ system, situation });
+  const primary = banner ? pickPrimaryAction(hubActions.actions) : undefined;
   const tabHref = (tabId: string) =>
     tabId === SystemTabIds.overview
       ? resolveRoute(catalogRoutes.routes.systemDetail, { systemId: system.id })
@@ -94,6 +125,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
   return (
     <div className="space-y-5">
       {tabs.probes}
+      {hubActions.probes}
       {situationRead.state === "error" && (
         <p className="text-sm text-muted-foreground">
           {loadErrorText({ thing: "the system status" })}
@@ -104,7 +136,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       ) : (
         situation && (
           <div className="space-y-1">
-            <StatusBadge status={situation.status} />
+            <StatusBadge status={status ?? situation.status} />
             {situation.environments.length > 0 && (
               <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                 {situation.environments.map((environment) => (
@@ -126,9 +158,9 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
         )
       )}
 
-      {banner && (
+      {facts.length > 0 && (
         <Panel surface="inset" className="space-y-1 text-sm">
-          {banner.facts.map((fact) => (
+          {facts.map((fact) => (
             <p
               key={fact.id}
               className={
@@ -143,11 +175,11 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
         </Panel>
       )}
 
-      {situation && situation.failing.length > 0 && (
+      {failing.length > 0 && (
         <section className="space-y-1.5" aria-label="Failing">
           <Subheading headingLevel={3}>Failing</Subheading>
           <ul className="space-y-1">
-            {situation.failing.slice(0, 3).map((item) => (
+            {failing.map((item) => (
               <li
                 key={`${item.sourceId}:${item.id}`}
                 className="flex items-start gap-2 text-sm"
@@ -207,9 +239,20 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
           ))}
       </nav>
 
-      <Button asChild>
-        <Link to={tabHref(SystemTabIds.overview)}>Open system</Link>
-      </Button>
+      <div className="flex flex-wrap items-center gap-2">
+        {banner && (
+          <SystemResponseActions
+            systemId={system.id}
+            acknowledgement={triageGroup?.acknowledgement}
+            triageAvailable={triageRead.allowed}
+            primary={primary}
+            onSelectAction={hubActions.select}
+          />
+        )}
+        <Button asChild size="sm" variant={primary ? "secondary" : "primary"}>
+          <Link to={tabHref(SystemTabIds.overview)}>Open system</Link>
+        </Button>
+      </div>
     </div>
   );
 };

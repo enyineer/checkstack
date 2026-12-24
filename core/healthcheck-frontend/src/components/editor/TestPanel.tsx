@@ -230,7 +230,7 @@ export function TestPanel({
           ) : hintDismissed ? undefined : (
             <>
               <Info className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 truncate" title="Rules are graded live against this sample. It is a hint, not a schema: later runs can return other values.">
+              <span className="min-w-0 truncate" title="Rules are graded live against this sample. Later runs can return other values.">
                 Pick a value to add a rule. Rules are graded live against this sample.
               </span>
               <IconButton
@@ -258,7 +258,6 @@ export function TestPanel({
             result={result}
             mode="pick"
             onPick={onPick}
-            onRunAgain={canRun ? onRun : undefined}
             pending={running}
             density="compact"
             describePick={describePick}

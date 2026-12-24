@@ -166,19 +166,30 @@ describe("saveSummaryLine", () => {
       name: "  ",
       fields: [],
     });
-    expect(line).toBe("Creates a new system with no custom fields.");
+    expect(line).toBe("Creates a new system.");
     expect(line.toLowerCase()).not.toContain("untitled");
   });
 
   test("quotes the typed name", () => {
     expect(
       saveSummaryLine({ mode: "update", noun: "environment", name: "Canary", fields: [] }),
-    ).toBe('Updates "Canary" with no custom fields.');
+    ).toBe('Updates "Canary".');
+  });
+
+  test("names the custom fields only when there are some", () => {
+    expect(
+      saveSummaryLine({
+        mode: "create",
+        noun: "system",
+        name: "Shop",
+        fields: [{ key: "region", value: "eu" }],
+      }),
+    ).toBe('Creates "Shop" with 1 custom field.');
   });
 
   test("an empty name on update speaks of this item", () => {
     expect(
       saveSummaryLine({ mode: "update", noun: "environment", name: "", fields: [] }),
-    ).toBe("Updates this environment with no custom fields.");
+    ).toBe("Updates this environment.");
   });
 });
