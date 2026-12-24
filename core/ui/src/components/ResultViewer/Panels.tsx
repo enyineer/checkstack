@@ -125,37 +125,40 @@ export function VerdictHeader({
       )}
       {result.location && <Chip>{result.location.label}</Chip>}
       {result.environment && <Chip>{result.environment.label}</Chip>}
-      {onRunAgain && (
-        <Button size="sm" variant="secondary" onClick={onRunAgain} disabled={running}>
-          <RotateCw className="size-3.5" aria-hidden />
-          {running ? "Running…" : "Run again"}
-        </Button>
-      )}
-      <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            size="sm"
-            variant="ghost"
-            className="h-8 w-8 p-0 sm:h-7 sm:w-7"
-            aria-label="More actions"
-            title="More actions"
-          >
-            <MoreVertical className="size-4" aria-hidden />
+      {/* One group: the menu never wraps onto a line of its own. */}
+      <div className="flex items-center gap-2">
+        {onRunAgain && (
+          <Button size="sm" variant="secondary" onClick={onRunAgain} disabled={running}>
+            <RotateCw className="size-3.5" aria-hidden />
+            {running ? "Running…" : "Run again"}
           </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-48 p-1">
-          <MenuList ariaLabel="Result actions" onClose={() => setMenuOpen(false)}>
-            <DropdownMenuItem
-              icon={<Copy className="size-4" aria-hidden />}
-              onClick={() => {
-                void copyText(JSON.stringify(result, null, 2)).then(() => setCopied(true));
-              }}
+        )}
+        <Popover open={menuOpen} onOpenChange={setMenuOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 w-8 p-0 sm:h-7 sm:w-7"
+              aria-label="More actions"
+              title="More actions"
             >
-              {copied ? "Copied" : "Copy JSON"}
-            </DropdownMenuItem>
-          </MenuList>
-        </PopoverContent>
-      </Popover>
+              <MoreVertical className="size-4" aria-hidden />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-48 p-1">
+            <MenuList ariaLabel="Result actions" onClose={() => setMenuOpen(false)}>
+              <DropdownMenuItem
+                icon={<Copy className="size-4" aria-hidden />}
+                onClick={() => {
+                  void copyText(JSON.stringify(result, null, 2)).then(() => setCopied(true));
+                }}
+              >
+                {copied ? "Copied" : "Copy JSON"}
+              </DropdownMenuItem>
+            </MenuList>
+          </PopoverContent>
+        </Popover>
+      </div>
     </div>
   );
 }
