@@ -68,7 +68,7 @@ export default createApp({ features: [catalogPlugin, checkstackPlugin] });
 
 The Backstage backend signs people in with Checkstack's OAuth server (authorization code with PKCE and a per-person consent), so turn on the MCP OAuth server and dynamic client registration once:
 
-1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab.
+1. Open **Settings > Organization > AI tools**.
 2. Turn on the MCP server and **Allow dynamic client registration**.
 
 The Backstage backend registers itself once as a confidential client named "Backstage" on its first start, stores the client encrypted in Backstage's database and reuses it on every restart. If you would rather not allow dynamic registration, register a client by hand and give Backstage its `clientId` and `clientSecret` (see the config below).

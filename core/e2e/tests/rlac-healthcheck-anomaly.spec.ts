@@ -126,15 +126,16 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // health-check config type is humanized from its access-rule resource
     // "healthcheck"), then search + pick the check. A new grant defaults to
     // Manage (relation "editor").
-    await page.getByRole("combobox", { name: "Resource type" }).click();
+    await page.getByRole("combobox", { name: "What kind of thing" }).click();
     await page.getByRole("option", { name: "Health check", exact: true }).click();
-    const resourceSearch = page.getByPlaceholder("Search for a resource");
+    const resourceSearch = page.getByPlaceholder("Search for a health check");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(CHECK, { delay: 30 });
     const grantResult = page.getByRole("option", { name: CHECK, exact: true });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
-    await expect(page.getByText("Access granted")).toBeVisible({
+    await page.getByRole("button", { name: "Add to team", exact: true }).click();
+    await expect(page.getByText("Added to the team.")).toBeVisible({
       timeout: NAV,
     });
 

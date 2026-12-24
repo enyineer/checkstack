@@ -153,7 +153,7 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      page.getByRole("tab", { name: "Sign-in strategies" }),
+      page.getByRole("tab", { name: "Sign-in methods" }),
     ).toHaveAttribute("aria-selected", "true");
 
     // The built-in credential method ("Email and password") is listed as a row
@@ -161,7 +161,7 @@ test.describe("auth profile, password & strategies", () => {
     const row = page.getByTestId("sign-in-method-credential");
     await expect(row).toBeVisible();
     await expect(row.getByText("Email and password", { exact: true })).toBeVisible();
-    await expect(row.getByText("Enabled")).toBeVisible();
+    await expect(row.getByText("On", { exact: true })).toBeVisible();
     await expect(row.getByRole("switch")).toHaveCount(0);
 
     await row.getByRole("link", { name: "Edit Email and password" }).click();

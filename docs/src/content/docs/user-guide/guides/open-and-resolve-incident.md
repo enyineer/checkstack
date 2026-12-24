@@ -99,12 +99,12 @@ Posting an update with status `resolved` closes the incident:
 By default, anyone with the global `incident.incident.read` rule (the **View incidents** capability) can see this incident, except one that is linked only to private systems they cannot read. Declaring, updating and resolving an incident needs the **Respond to incidents** capability (`incident.incident.operate`); scheduling nothing here changes, editing or deleting an incident needs **Manage incidents** (`incident.incident.manage`). Internal updates are visible to holders of **View internal incident updates** (`incident-internal.read`) and to managers. If the incident contains sensitive context (security disclosures, customer-identifying details), restrict it:
 
 1. Open the incident's page.
-2. Scroll to the **Who can change this** editor.
+2. Scroll to the **Who can manage this** editor.
 3. Use **Add a team that can change this** to pick the team and its role, and turn on **Private** to hide the incident from everyone outside its teams.
 4. With **Private** on, the incident is invisible to users who lack both a global role and a team grant.
 
 > [!TIP]
-> The same "Who can change this" editor is on every resource's page. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
+> The same "Who can manage this" editor is on the page of everything a team can own. See [Create your first team](/checkstack/user-guide/guides/create-a-team/) for the team management workflow.
 
 ## See also
 

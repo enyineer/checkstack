@@ -26,8 +26,8 @@ Save the dialog. The team appears in the list with zero members.
 
 1. Find the team in the list and click the **Open team** action (the people icon) in its row. The team's page opens.
 2. In the **Members and managers** card, use the search box to find a user or application by name or email. Only users who have signed in at least once can be found, and current members are hidden from the results.
-3. Click a result to add them to the team immediately - there is no separate confirm step.
-4. Optionally promote a member to **Manager** with the crown button next to them. Managers can edit the team itself (add/remove members, promote managers) without holding a global team-management role.
+3. Pick the person, then click **Add member**.
+4. Optionally promote a member to **Manager** with the crown button next to them; Checkstack asks first. Managers can edit the team itself (add/remove members, promote managers) without holding a global team-management role.
 
 Repeat for each user you want in the team. The member count updates immediately.
 
@@ -40,27 +40,27 @@ Team membership alone does not grant access. You have to attach the team to spec
 
 ### From the page of one system, check or dashboard
 
-Most resources expose a **Who can change this** editor on their page:
+Most resources expose a **Who can manage this** editor on their page:
 
 1. Open **Systems**, open the system, and switch to its **Settings** tab (`/systems/<id>/settings`).
 2. Find the **Access** section. (About, contacts, links, groups, notifications and team access all live on this tab; the **Edit system** action in the header menu opens this tab.)
-3. In **Add a team that can change this**, pick the team and the role it gets, then click the **+** button. The default role is **Editor**: its members can view and change the resource, even members who do not hold the global permission, and anyone who could already read it still can. Pick **Viewer** or **Responder** for a team that should only see or act on it, or **Owner** to let the team share it with other teams.
+3. Under **Add a team**, pick the team and the role it gets, then click **Add**. The default role is **Editor**: its members can view and change the resource, even members whose own role does not allow it, and anyone who could already read it still can. Pick **Viewer** or **Responder** for a team that should only see or act on it, or **Owner** to let the team share it with other teams.
 4. Use the **Private** toggle to hide the resource from everyone outside its teams.
-5. The change saves immediately.
+5. Changing a role, removing a team and the **Private** toggle each ask first and say who gains or loses access. The change applies when you confirm.
 
 Only an Owner of the resource or an administrator can change this editor; everyone else sees the grants read-only. The same editor appears on health-check configurations, incidents and maintenances. Every editable resource that supports team-scoped access exposes it the same way.
 
 ### From the team's page (per-team)
 
-Open **Settings > Organization > Teams and access > Teams** and open a team. Its page leads with **Systems this team looks after** (with the team's role on each, and **Add a system**), then **Also covers** (what is attached to those systems), **Members and managers**, and **Direct access and creation rights**. Use **Grant access to a resource** in the last card to pick a resource type and search for a resource that is not attached to a system, and change or revoke any grant there. This is the best place for review, offboarding, or wiring one team across many resources.
+Open **Settings > Organization > Teams and access > Teams** and open a team. Its page leads with **Systems this team looks after** (with the team's role on each, and **Add a system**), then **Also covers** (what is attached to those systems), **Members and managers**, and **Beyond its systems**. Use **Give this team access to something else** in the last card to search for something that is not attached to a system, and change a role or remove it there. Every change asks first and says how many members lose access. This is the best place for review, offboarding, or wiring one team across many resources.
 
 ### Choose an owning team when you create something
 
-Create forms (systems, health-check configurations, incidents, maintenances, SLO objectives, automations) show an **Owning team** picker. Choosing a team makes that team own the new resource (the team gets manage on it automatically); leaving it on **No team (access by role)** keeps the resource out of team grants: everyone whose role can view that type sees it, and only people whose role can manage that type can edit it. A user who is not a global administrator can create a resource only for a team they belong to that has been granted creation rights for that resource type (see below). The new resource is **managed by the team, and its read access is unchanged** - team grants restrict who can change an object, not who can see it, so whoever could already read that resource type still can (read still requires the normal read permission for the type; it is not made world-readable). Turn on **Private** in the "Who can change this" editor only if you need to hide it from everyone else.
+Create forms (systems, health-check configurations, incidents, maintenances, SLO objectives, automations) show an **Owning team** picker. Choosing a team makes that team own the new resource (the team gets manage on it automatically); leaving it on **No owning team** keeps the resource out of team grants: everyone whose role can view that type sees it, and only people whose role can manage that type can edit it. A user who is not a global administrator can create a resource only for a team they belong to that has been granted creation rights for that resource type (see below). The new resource is **managed by the team, and its read access is unchanged** - team grants restrict who can change an object, not who can see it, so whoever could already read that resource type still can (read still requires the normal read permission for the type; it is not made world-readable). Turn on **Private** in the "Who can manage this" editor only if you need to hide it from everyone else.
 
 ### Let a team create things
 
-Open the team's page and use the **Resource creation** toggles under **Direct access and creation rights** to allow that team's members to create specific resource types (e.g. health-check configurations, automations). This is the authority to create - distinct from membership - so a team used purely for grouping never gains create rights by accident.
+Open the team's page and turn on what its members may create under **What members may create** (for example health checks or automations), then click **Save changes**. This is the authority to create - distinct from membership - so a team used purely for grouping never gains create rights by accident.
 
 For incidents and maintenances there is no separate toggle: **anyone who can manage a system may create incidents and maintenances for that system**. Give a team the **Editor** role on a system and that team can open incidents/maintenances for it, while everyone keeps seeing them.
 
@@ -82,13 +82,13 @@ What the user should NOT see:
 - The **Organization** and **Platform** settings pages (no `auth.*.manage` or other admin rules from any role they hold). **Settings** itself stays in the sidebar, because everyone has the **Personal** pages.
 
 > [!IMPORTANT]
-> A user cannot self-elevate. The UI hides their own role checkboxes from edit, and the backend enforces the same rule. To add or remove a member's role assignments, an admin must do it from the Users tab.
+> A user cannot self-elevate. Their own row on the **Users** page offers no role change and no **Delete**, and the backend enforces the same rule. To add or remove a member's role assignments, an admin must do it from the Users tab.
 
 ## 6. Iterate
 
 From here you can:
 
-- Grant the team access to many systems at once: on **Systems**, click **Edit list**, select the rows and use **Scope to team** in the bulk bar (or wire one team across many resources from the team's page under **Settings > Organization > Teams and access > Teams**).
+- Grant the team access to many systems at once: on **Systems**, click **Edit list**, select the rows and use **Give a team access** in the bulk bar (or wire one team across many resources from the team's page under **Settings > Organization > Teams and access > Teams**).
 - Demote a manager back to regular member if their workflow changes.
 - Delete the team to revoke every grant attached to it. Members retain any roles they hold from other sources.
 

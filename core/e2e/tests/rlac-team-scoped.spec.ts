@@ -127,6 +127,7 @@ test("a team member manages only the systems their team is granted", async ({
     });
     await expect(grantResult).toBeVisible({ timeout: 15_000 });
     await grantResult.click();
+    await page.getByRole("button", { name: "Add system", exact: true }).click();
     await expect(page.getByText("System added to the team")).toBeVisible({
       timeout: NAV,
     });

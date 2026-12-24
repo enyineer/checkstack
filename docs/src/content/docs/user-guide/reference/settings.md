@@ -17,7 +17,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Profile | `/settings/profile` | Your name, email and password, sessions and connected apps, how to connect an AI agent, and the teams you belong to |
+| Profile | `/settings/profile` | Your name, email and password, sessions and connected apps, how to connect an AI tool, and the teams you belong to |
 | Notification settings | `/settings/notifications` | Your delivery channels, delivery schedule, linked chat accounts and everything you follow (the **Following** section) |
 | Appearance | `/settings/appearance` | Theme (light, dark, system), density, time zone, Reduce motion, and restoring dismissed tips |
 | API tokens | `/settings/api-tokens` | [Personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/) that act as you |
@@ -27,8 +27,9 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Teams and access | `/settings/access` | Teams, users, roles, guest access, applications (API keys) and an access checker |
-| Sign-in | `/settings/sign-in` | Sign-in strategies, registration and the MCP server |
+| Teams and access | `/settings/access` | Teams, users, roles, what visitors who are not signed in see, applications (API keys) and an access checker |
+| Sign-in | `/settings/sign-in` | Sign-in methods and registration |
+| AI tools | `/settings/ai-tools` | Whether tools like Claude Code may connect, the most they may change, and the connected clients |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user. **New announcement** (`/settings/announcements/new`) and each row's edit action (`/settings/announcements/<id>/edit`) open the announcement editor: the message and severity, where it shows and for whom, the schedule, and a live preview of the banner and the Home card |
 | Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status that links to the storage backend setup page |
 | Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |

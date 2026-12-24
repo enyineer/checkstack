@@ -8,10 +8,8 @@ import type { Page } from "@playwright/test";
  * Settings > Teams and access: an admin meets them in a role's capability
  * matrix, under the group heading for the triage feature. The labels must read
  * with the Problems glossary ("problems"), never the old "issues", while the
- * persisted ids (capability keys, rule ids) stay put. The GROUP HEADING itself
- * must read the feature name ("Triage"), not "Issues": a separate "Problems"
- * group already sits beside it, so an "Issues" heading reintroduces the very
- * word the glossary replaced. This spec pins the labels a reader sees and
+ * persisted ids (capability keys, rule ids) stay put. The GROUP HEADING is
+ * "Problems", shared with the permissions of the problems list. This spec pins the labels a reader sees and
  * captures the screen.
  *
  * Data isolation: reads only the built-in role presets, creates nothing.
@@ -63,7 +61,7 @@ test.describe("triage capability wording", () => {
     // A built-in preset is read-only, so duplicate it to open the full
     // capability matrix (the same role editor page an admin edits a custom
     // role on).
-    await page.getByRole("button", { name: "Duplicate as custom Viewer" }).click();
+    await page.getByRole("button", { name: "Duplicate Viewer" }).click();
     await expect(page).toHaveURL(/\/settings\/access\/role\/new\?from=viewer$/, {
       timeout: NAV_TIMEOUT,
     });
@@ -74,12 +72,12 @@ test.describe("triage capability wording", () => {
     // The capability section is opaque before anything is read or captured.
     await expectOpaqueSection(page, "role-section-capabilities");
 
-    const search = page.getByRole("searchbox", { name: "Search capabilities" });
+    const search = page.getByRole("searchbox", { name: "Search permissions" });
     await expect(search).toBeVisible({ timeout: NAV_TIMEOUT });
     await search.fill("problem");
 
     await expect(
-      page.getByText("View problems", { exact: true }),
+      page.getByText("View what needs attention", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByText("Acknowledge problems", { exact: true }),
@@ -87,12 +85,9 @@ test.describe("triage capability wording", () => {
     await expect(page.getByText("View issues", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Acknowledge issues", { exact: true })).toHaveCount(0);
 
-    // The capability group heading reads the feature name, never "Issues". A
-    // separate "Problems" group is right beside it (the problems plugin).
-    await expect(page.getByRole("region", { name: "Triage" })).toBeVisible({
-      timeout: NAV_TIMEOUT,
-    });
-    await expect(page.getByRole("region", { name: "Issues" })).toHaveCount(0);
+    // One group, named like the list it is about.
+    await expect(page.getByRole("button", { name: /^Problems/ })).toHaveCount(1);
+    await expect(page.getByRole("button", { name: /^(Issues|Triage)/ })).toHaveCount(0);
 
     await page.screenshot({
       path: process.env.SHOTS_DIR
