@@ -176,7 +176,7 @@ const RefusedInstall: React.FC<{ preview: InstallPreview }> = ({ preview }) => {
     ...new Set(compatibilityIssues.map((issue) => compatibilityReason({ issue, titles }))),
   ];
   return (
-    <Alert tone="danger" className="mt-2">
+    <Alert tone="danger" className="mt-4">
       <AlertContent className="min-w-0 text-sm">
         <strong>{titleOf(preview)} cannot be installed</strong>
         {reasons.map((reason) => (

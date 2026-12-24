@@ -16,6 +16,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   linkClass,
+  formatNumber,
   StatTile,
   Subheading,
   Table,
@@ -238,7 +239,7 @@ function Total({
   label: string;
   value: number;
 }): React.ReactElement {
-  return <StatTile label={label} value={value.toLocaleString("en-US")} />;
+  return <StatTile label={label} value={formatNumber(value)} />;
 }
 
 function ReportTable({
