@@ -20,7 +20,6 @@ const GLOBS = ["core/*-frontend/src/**/*.{ts,tsx}", "plugins/*-frontend/src/**/*
 /** The helpers themselves, and texts that only look like the sentence. */
 const ALLOWED: ReadonlyArray<{ file: string; rule: SentenceRule; text: string; why: string }> = [
   { file: "core/ui/src/components/ConfirmProvider.tsx", rule: "confirm-question", text: "Discard changes", why: "confirmDiscard itself" },
-  { file: "core/ui/src/components/EditorPage/EditorPage.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/SettingsSaveBar.tsx", rule: "confirm-question", text: "Discard changes", why: "the button of the save bar, which confirmDiscard answers" },
   { file: "core/ui/src/components/NoValue.tsx", rule: "missing-value", text: "-", why: "NoValue itself" },
   { file: "core/healthcheck-frontend/src/components/RunHistoryList.tsx", rule: "missing-value", text: "-", why: "between the two ends of a time range" },
