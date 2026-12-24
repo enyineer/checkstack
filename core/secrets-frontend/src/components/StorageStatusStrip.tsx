@@ -65,18 +65,20 @@ export const StorageStatusStrip: React.FC<{
   });
   return (
     <section id="section-storage" aria-label="Where secrets are kept" className={STRIP_CLASS}>
-      <StatusGlyph status={line.status} size={10} />
-      <DynamicIcon
-        name={backendIcon({ backend: activeBackendInfo(config) })}
-        className="h-4 w-4 text-muted-foreground"
-      />
-      <span>
-        <strong>Kept in:</strong> {line.backendLabel} · {line.state}
-        {line.checked ? ` · ${line.checked}` : ""}
-      </span>
+      <div className="flex min-w-0 items-center gap-3">
+        <StatusGlyph status={line.status} size={10} />
+        <DynamicIcon
+          name={backendIcon({ backend: activeBackendInfo(config) })}
+          className="h-4 w-4 shrink-0 text-muted-foreground"
+        />
+        <span className="min-w-0">
+          <strong>Kept in:</strong> {line.backendLabel} · {line.state}
+          {line.checked ? ` · ${line.checked}` : ""}
+        </span>
+      </div>
       <div className="flex-1" />
       {config && change.allowed && (
-        <Button asChild variant="link" size="sm">
+        <Button asChild variant="link" size="sm" className="px-0">
           <Link to={resolveRoute(secretsRoutes.routes.backendSetup)}>
             {storageStripAction({ config })}
           </Link>
