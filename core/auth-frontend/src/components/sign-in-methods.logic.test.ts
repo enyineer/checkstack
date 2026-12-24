@@ -98,10 +98,13 @@ describe("describeAuthError", () => {
     expect(view.suggestConnect).toBe(true);
   });
 
-  it("keeps the older messages", () => {
-    expect(describeAuthError({ error: undefined }).message).toContain("unexpected");
-    expect(describeAuthError({ error: "access_denied" }).message).toContain("canceled");
-    expect(describeAuthError({ error: "Something_odd" }).message).toBe("Something odd");
+  it("shows a sentence of a sign-in method, and never a code of the library", () => {
+    const shown = (error: string | undefined) => describeAuthError({ error }).message;
+    expect(shown("access_denied")).toContain("canceled");
+    expect(shown("SAML_authentication_is_not_enabled")).toBe("SAML authentication is not enabled");
+    for (const code of [undefined, "state_mismatch", "unable_to_get_user_info", "UNKNOWN", "oauth_provider_not_found"]) {
+      expect(shown(code)).toBe("Something went wrong while signing you in. Try again.");
+    }
   });
 });
 

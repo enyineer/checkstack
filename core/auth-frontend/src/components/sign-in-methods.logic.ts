@@ -10,6 +10,7 @@ import {
   LINK_REQUEST_PENDING_MESSAGE,
   pluginMetadata as authPluginMetadata,
 } from "@checkstack/auth-common";
+import { SIGN_IN_FAILED } from "./auth-failure.logic";
 
 /** The client flow of an enabled strategy, as `getEnabledStrategies` serves it. */
 export type ClientFlow = AuthClientFlow;
@@ -151,7 +152,7 @@ export function describeAuthError({
   if (!error) {
     return {
       title: failed,
-      message: "An unexpected error occurred during authentication.",
+      message: SIGN_IN_FAILED,
       suggestConnect: false,
       linkPending: false,
     };
@@ -199,7 +200,7 @@ export function describeAuthError({
     return {
       title: failed,
       message:
-        "Registration is currently disabled. Please contact an administrator if you need access.",
+        "Only an administrator can create accounts here. Ask one if you need access.",
       suggestConnect: false,
       linkPending: false,
     };
@@ -208,16 +209,17 @@ export function describeAuthError({
     return {
       title: failed,
       message:
-        "Authorization was canceled. Please try again if you wish to sign in.",
+        "The sign-in was canceled. Try again if you want to sign in.",
       suggestConnect: false,
       linkPending: false,
     };
   }
-  if (code.includes("unknown")) {
+  // A strategy writes a sentence for people. Everything else is a code of the
+  // sign-in library ("state_mismatch"): it helps nobody who wants to get in.
+  if (!/^[A-Z].* /.test(decoded)) {
     return {
       title: failed,
-      message:
-        "An unexpected error occurred. Please try again or contact support if the problem persists.",
+      message: SIGN_IN_FAILED,
       suggestConnect: false,
       linkPending: false,
     };

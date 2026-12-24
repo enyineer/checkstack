@@ -27,7 +27,7 @@ rpc.registerHttpHandler({
 
       if (!(await verifyPassword(username, password))) {
         await authClient.recordLoginFailure({ subject: username });
-        return redirectToAuthError({ message: "Invalid username or password" });
+        return redirectToAuthError({ message: "Username or password is not right." });
       }
 
       return await signIn({ username, req });
@@ -58,8 +58,8 @@ Creates an HTTP redirect response to the auth error page.
 
 **Example:**
 ```typescript
-return redirectToAuthError({ message: "Invalid credentials" });
-// Redirects to: http://localhost:5173/auth/error?error=Invalid_credentials
+return redirectToAuthError({ message: "Username or password is not right." });
+// Redirects to: http://localhost:5173/auth/error?error=Username_or_password_is_not_right.
 ```
 
 ### `buildAuthErrorUrl({ message, frontendUrl? })`
@@ -89,19 +89,21 @@ Encodes error messages for URL transmission (replaces spaces with underscores, f
 
 **Example:**
 ```typescript
-const encoded = encodeAuthError({ message: "User not found" });
-// Returns: "User_not_found"
+const encoded = encodeAuthError({ message: "Your session has ended." });
+// Returns: "Your_session_has_ended."
 ```
 
 ## Best practices
 
 ### 1. Use messages a user can act on
 
-Always provide clear, actionable error messages:
+Write a sentence that starts with a capital letter. The error page shows it as it is, with a **Back to sign in** button. A value that looks like a code (`state_mismatch`) helps nobody, so the page shows "Something went wrong while signing you in. Try again." instead.
+
+Never say whether an account exists: use one message for an unknown user and a wrong password.
 
 ```typescript
 // ✅ Good - clear and actionable
-redirectToAuthError({ message: "Invalid credentials. Please try again." });
+redirectToAuthError({ message: "Username or password is not right." });
 
 // ❌ Bad - technical jargon
 redirectToAuthError({ message: "LDAP bind failed: ERR_INVALID_DN" });

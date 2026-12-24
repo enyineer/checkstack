@@ -1,4 +1,5 @@
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
+import { resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -17,14 +18,14 @@ export function OnboardingCheck() {
   const data = readyData(authApi.getOnboardingStatus.useGatedQuery());
 
   useEffect(() => {
-
+    const onboarding = resolveRoute(authRoutes.routes.onboarding);
     // Skip check if already on onboarding page
-    if (location.pathname === "/auth/onboarding") {
+    if (location.pathname === onboarding) {
       return;
     }
 
     if (data?.needsOnboarding) {
-      navigate("/auth/onboarding", { replace: true });
+      navigate(onboarding, { replace: true });
     }
   }, [data, location.pathname, navigate]);
 

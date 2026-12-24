@@ -22,9 +22,9 @@ The very first time you load the UI, you land on the onboarding screen at `/auth
 
 - A **display name** (for the first user).
 - An **email address**.
-- A **password** (must satisfy the configured password policy).
+- A **password** with at least 8 characters, one uppercase letter, one lowercase letter and one number. The rules tick while you type.
 
-Submit the form. Checkstack creates the user, grants them the built-in `admin` role, and logs you in automatically. From now on the onboarding route is gone; subsequent loads of `BASE_URL` go to the regular login page.
+Submit the form. Checkstack creates the user, grants them the built-in `admin` role, signs you in and opens Home. If only the automatic sign-in fails, the page says "Your account is ready" and has a **Sign in** button. From now on the onboarding route is gone; subsequent loads of `BASE_URL` go to the regular sign-in page.
 
 > [!IMPORTANT]
 > The first user always becomes the platform admin. There is no separate `ADMIN_EMAIL` environment variable to seed; the admin is whoever fills the onboarding form. Make sure the person filling it in is the right person.
@@ -33,7 +33,7 @@ If the onboarding page never appears, see the troubleshooting note below.
 
 ## Troubleshooting: onboarding never loads
 
-The single most common first-run failure is a mismatched `BASE_URL`. If the page loads blank, looks stuck on a spinner, or shows the login form instead of the onboarding form, check this first.
+The single most common first-run failure is a mismatched `BASE_URL`. If the page loads blank, looks stuck on a spinner, or shows the sign-in form instead of the onboarding form, check this first.
 
 ### What `BASE_URL` must equal
 
@@ -75,7 +75,7 @@ Walk through the following short list before your first real health check.
 
 ### 1. Check the sign-in methods
 
-Out of the box, the credential auth plugin is the only login method. If your organization uses SSO, configure SAML, OIDC, or LDAP before inviting other users:
+Out of the box, email and password is the only sign-in method. If your organization uses SSO, configure SAML, OIDC, or LDAP before inviting other users:
 
 - [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/)
 - [Configure SAML SSO](/checkstack/user-guide/guides/configure-saml-sso/)
@@ -108,7 +108,7 @@ Within one interval you should see the first run on the system page's **Checks**
 
 ### 4. Invite the rest of the team
 
-Add other users from **Settings > Organization > Teams and access > Users** (`/settings/access/users`). Or, if you configured SSO, let them log in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
+Add other users from **Settings > Organization > Teams and access > Users** (`/settings/access/users`). Or, if you configured SSO, let them sign in through that path and assign them roles via the SSO group mapping covered in [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/).
 
 > [!TIP]
 > Hold off on creating teams until you have at least one or two real systems in the catalog. Team grants make more sense when there is something to grant access to.

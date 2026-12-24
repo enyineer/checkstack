@@ -5,7 +5,6 @@ import { resolveRoute } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
-  Card,
   CardContent,
   CardFooter,
   Alert,
@@ -25,6 +24,7 @@ import {
   pendingLinkPollInterval,
 } from "./link-by-code.logic";
 import { AuthCardHeader } from "./AuthCardHeader";
+import { AuthLandingCard } from "./AuthLandingCard";
 
 export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
@@ -41,7 +41,7 @@ export const AuthErrorPage = () => {
     refetchInterval: (pending) => pendingLinkPollInterval({ pending }),
   });
   // No pending sign-in to offer (failed or not yet read) shows no link panel:
-  // the page still explains the error and offers "Try again".
+  // the page still explains the error and offers the way back to sign in.
   const pending = readyData(pendingRead);
   const pendingLoading = pendingRead.state === "loading";
   const { view, chrome } = linkWaitingPage({
@@ -51,8 +51,7 @@ export const AuthErrorPage = () => {
   });
 
   return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
+      <AuthLandingCard>
         <AuthCardHeader
           title={chrome.heading}
           {...(chrome.description ? { description: chrome.description } : {})}
@@ -81,21 +80,20 @@ export const AuthErrorPage = () => {
             </p>
           )}
         </CardContent>
-        <CardFooter className="flex gap-2 justify-center">
+        <CardFooter className="flex flex-wrap justify-center gap-2">
           <Button variant="primary" asChild>
             <Link to={resolveRoute(authRoutes.routes.login)}>
               <LogIn className="mr-2 h-4 w-4" />
-              {view.suggestConnect ? "Sign in" : "Try again"}
+              {view.suggestConnect ? "Sign in" : "Back to sign in"}
             </Link>
           </Button>
           <Button variant="secondary" asChild>
             <Link to="/">
               <Home className="mr-2 h-4 w-4" />
-              Go home
+              Go to Home
             </Link>
           </Button>
         </CardFooter>
-      </Card>
-    </div>
+      </AuthLandingCard>
   );
 };
