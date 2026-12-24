@@ -761,12 +761,6 @@
                   },
                   "type": "array"
                 },
-                "downstreamSystemIds": {
-                  "items": {
-                    "type": "string"
-                  },
-                  "type": "array"
-                },
                 "fingerprint": {
                   "type": "string"
                 },
@@ -1044,7 +1038,6 @@
                 "since",
                 "issues",
                 "foldedTotal",
-                "downstreamSystemIds",
                 "downstream",
                 "acknowledgement",
                 "snoozedUntil",

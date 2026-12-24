@@ -233,10 +233,9 @@ export const TriageGroupSchema = z.object({
   issues: z.array(TriageIssueSchema),
   /** Sum of `foldedCount` across the issues. */
   foldedTotal: z.number().int(),
-  /** Systems folded under this one because their ONLY problem is this upstream. */
-  downstreamSystemIds: z.array(z.string()),
   /**
-   * The same systems, each with its own status. They have no group of their own,
+   * Systems folded under this one because their ONLY problem is that they
+   * depend on it, each with its own status. They have no group of their own,
    * but a list that shows them on their own row needs one: read it through `verdictsFromGroups`, never from the groups alone.
    */
   downstream: z.array(TriageDownstreamSystemSchema),

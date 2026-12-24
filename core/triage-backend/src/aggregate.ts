@@ -595,7 +595,6 @@ export function buildGroups({
       since: summary.since,
       issues,
       foldedTotal: summary.foldedTotal,
-      downstreamSystemIds: downstream.map((system) => system.systemId),
       downstream,
       acknowledgement,
       snoozedUntil,

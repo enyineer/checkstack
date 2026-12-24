@@ -54,7 +54,6 @@ const group = (overrides: Partial<TriageGroup> = {}): TriageGroup => ({
   since: minutesAgo(34),
   issues: [issue()],
   foldedTotal: 1,
-  downstreamSystemIds: [],
       downstream: [],
   acknowledgement: null,
   snoozedUntil: null,
@@ -206,7 +205,7 @@ describe("summary and footer", () => {
   it("counts downstream systems", () => {
     expect(downstreamText({ group: group() })).toBe("");
     expect(
-      downstreamText({ group: group({ downstreamSystemIds: ["a", "b"] }) }),
+      downstreamText({ group: group({ downstream: [{ systemId: "a", status: "down", since: null }, { systemId: "b", status: "down", since: null }] }) }),
     ).toBe("Also affects 2 downstream systems");
   });
 

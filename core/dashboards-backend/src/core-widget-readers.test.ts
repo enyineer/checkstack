@@ -23,7 +23,6 @@ function group(overrides: Partial<TriageGroup>): TriageGroup {
       } as unknown as TriageGroup["issues"][number],
     ],
     foldedTotal: 1,
-    downstreamSystemIds: [],
       downstream: [],
     acknowledgement: null,
     snoozedUntil: null,

@@ -113,7 +113,7 @@ describe("issueChips", () => {
   });
 
   it("adds a downstream chip when other systems fold under this one", () => {
-    const group = makeGroup({ downstreamSystemIds: ["x", "y"] });
+    const group = makeGroup({ downstream: [{ systemId: "x", status: "down", since: null }, { systemId: "y", status: "down", since: null }] });
     expect(issueChips({ group }).downstreamLabel).toBe("+2 downstream");
   });
 });
