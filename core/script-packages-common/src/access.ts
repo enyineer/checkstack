@@ -21,7 +21,7 @@ export const scriptPackagesAccess = {
    * and for editor IntelliSense + runtime reconcilers the desired manifest,
    * blob download and package `.d.ts`.
    */
-  read: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "read", description: "Read installed script packages, manifest, and types" }),
+  read: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "read", description: "See the allowed packages and whether they are installed" }),
 
   /**
    * Management access: edit the allowlist, registry config,
@@ -29,7 +29,7 @@ export const scriptPackagesAccess = {
    * permission because installing packages can execute code at install
    * time.
    */
-  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "manage", description: "Manage script packages (allowlist, registry, installs)" }),
+  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-packages", label: "Script package", labelPlural: "Script packages", level: "manage", description: "Choose the allowed packages, install them and change the npm registry" }),
 };
 
 /**
@@ -54,5 +54,5 @@ export const scriptSandboxAccess = {
    * View AND edit the global script-sandbox policy. Admin-only; not granted to
    * regular authenticated users by default.
    */
-  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-sandbox", label: "Script sandbox", labelPlural: "Script sandboxes", level: "manage", description: "View and edit the global script-sandbox policy (resource caps, filesystem, network egress, privilege)" }),
+  manage: defineAccessRule({ plugin: pluginMetadata, resource: "script-sandbox", label: "Script safety", labelPlural: "Script safety", level: "manage", description: "See and change what scripts may do on the servers: network, files, rights and limits" }),
 };

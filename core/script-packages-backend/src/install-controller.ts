@@ -65,7 +65,7 @@ export async function runInstallNow(
   if (!lock) {
     return {
       started: false,
-      reason: "Another instance is currently installing.",
+      reason: "Another server is installing right now.",
     };
   }
 
