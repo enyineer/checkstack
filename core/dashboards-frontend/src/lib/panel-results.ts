@@ -12,6 +12,8 @@ export interface PanelQueryRead {
    * neutral "pick a system" state, never the error state.
    */
   needsInput?: string;
+  /** The data source is not installed: an error that trying again cannot fix. */
+  notInstalled?: boolean;
 }
 
 /** A query of the panel that failed. */
@@ -31,6 +33,7 @@ export type PanelBodyState =
   | { kind: "denied" }
   /** Nothing to draw until the reader picks something (a neutral prompt). */
   | { kind: "needs-input"; message: string }
+  | { kind: "not-installed" }
   | { kind: "error"; problems: PanelQueryProblem[] }
   | { kind: "data"; frames: DataFrame[] };
 
@@ -76,7 +79,8 @@ export function panelQueryStatus({
  *   the neutral "needs input" prompt, never an error.
  * - Otherwise a query still loading (or not started yet): loading.
  * - Otherwise a failed query: the error state, never "no data".
- * - Otherwise every query is denied: "no access".
+ * - Otherwise a denied query: "no access".
+ * - Otherwise no data source is installed: that, without "Try again".
  * - No queries at all: data with no frames (text panels, dividers).
  */
 export function panelBodyState({
@@ -100,9 +104,13 @@ export function panelBodyState({
   ) {
     return { kind: "loading" };
   }
-  const problems = panelQueryStatus({ results }).errors;
+  const problems = panelQueryStatus({
+    results: results.filter(({ notInstalled }) => !notInstalled),
+  }).errors;
   if (problems.length > 0) return { kind: "error", problems };
-  return { kind: "denied" };
+  return results.every(({ notInstalled }) => notInstalled)
+    ? { kind: "not-installed" }
+    : { kind: "denied" };
 }
 
 function queryNames(refIds: string[]): string {

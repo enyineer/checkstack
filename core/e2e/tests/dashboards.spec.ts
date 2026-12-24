@@ -47,6 +47,24 @@ test.describe("dashboards", () => {
     const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
       name: `Shop ${ns}`,
     });
+    // A check on a closed port fails within seconds, so the chart has data.
+    await orpc(request, "healthcheck", "createAndAssign", {
+      configuration: {
+        name: `Shop check ${ns}`,
+        strategyId: "healthcheck-tcp.tcp",
+        config: { host: "127.0.0.1", port: 1, timeout: 1000 },
+        intervalSeconds: 10,
+        collectors: [],
+      },
+      systemId: system.id,
+      enabled: true,
+      stateThresholds: {
+        mode: "consecutive",
+        healthy: { minSuccessCount: 1 },
+        degraded: { minFailureCount: 1 },
+        unhealthy: { minFailureCount: 1 },
+      },
+    });
     const dashboard = await orpc<{ id: string }>(request, "dashboards", "createDashboard", {
       systemId: system.id,
       visibility: "public",
@@ -73,8 +91,16 @@ test.describe("dashboards", () => {
           type: "dashboards.timeseries",
           title: "Latency",
           gridPos: { x: 0, y: 8, w: 24, h: 8 },
-          queries: [query("latencyAvg"), query("latencyP95", "B")],
-          options: { unit: "ms" },
+          queries: [query("failures"), query("latencyP95", "B")],
+          options: {},
+        },
+        {
+          id: "health",
+          type: "dashboards.widget",
+          title: "System health",
+          gridPos: { x: 0, y: 16, w: 24, h: 8 },
+          queries: [],
+          options: { widgetId: "dashboard.system-health", height: "auto" },
         },
       ],
     });
@@ -128,6 +154,26 @@ test.describe("dashboards", () => {
     await expect(page).toHaveURL(new RegExp(dashboardId));
   });
 
+  test("a chart on a TV wall is as wide as its panel", async ({ browser }) => {
+    const context = await browser.newContext({
+      storageState: { cookies: [], origins: [] },
+      viewport: { width: 1920, height: 1080 },
+    });
+    try {
+      const page = await context.newPage();
+      await page.goto(`/triage/wall#${token}`, { timeout: NAV });
+      const panel = page.locator("[data-panel-id=chart]");
+      const plot = panel.locator("svg[viewBox]").first();
+      await expect(plot).toBeVisible({ timeout: NAV });
+      const [outer, inner] = [await panel.boundingBox(), await plot.boundingBox()];
+      expect((inner?.x ?? 0) + (inner?.width ?? 0)).toBeLessThanOrEqual(
+        (outer?.x ?? 0) + (outer?.width ?? 0) + 1,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
   test("the wall and the public page work on a phone without signing in", async ({ browser }) => {
     const context = await browser.newContext({
       storageState: { cookies: [], origins: [] },
@@ -146,6 +192,7 @@ test.describe("dashboards", () => {
       await expect(page.getByText(runbook)).toBeVisible({ timeout: NAV });
       await expect(page.getByText("No access").first()).toBeVisible();
       await expect(page.getByText("No data")).toHaveCount(0);
+      await expect(page.getByText(/not installed/)).toHaveCount(0);
     } finally {
       await context.close();
     }

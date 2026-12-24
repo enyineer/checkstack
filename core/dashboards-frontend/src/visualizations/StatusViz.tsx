@@ -112,7 +112,7 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
   return (
     <div
       className="grid h-full min-h-0 w-full auto-rows-fr gap-2 overflow-auto"
-      style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${minTile}px, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(auto-fit, minmax(${minTile}px, 1fr))` }}
     >
       {items.map((item) => (
         <Panel

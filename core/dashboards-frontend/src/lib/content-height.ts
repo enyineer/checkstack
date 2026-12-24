@@ -13,7 +13,7 @@ import { StatOptionsSchema, parseOptions } from "./viz-options";
  */
 
 /** Height of a `PanelNote`, for panels that lay out in px. */
-export const PANEL_NOTE_PX = 18;
+export const PANEL_NOTE_PX = 22;
 /** The label under a gauge, or above one of several numbers. */
 const LABEL_PX = 18;
 /** Room for "No data" with its icon and its line. */

@@ -9,6 +9,7 @@ import {
   Maximize2,
   MoreVertical,
   MousePointerClick,
+  PackageX,
 } from "lucide-react";
 import {
   ActionIcon,
@@ -178,6 +179,15 @@ const PanelBody: React.FC<{
         icon={<Lock className="h-6 w-6" />}
         title="No access"
         description="You do not have access to the data of this panel."
+      />
+    );
+  }
+  if (body.kind === "not-installed") {
+    return (
+      <PanelMessage
+        icon={<PackageX className="h-6 w-6" />}
+        title="Data source not installed"
+        description="The plugin that provides the data of this panel is not installed."
       />
     );
   }

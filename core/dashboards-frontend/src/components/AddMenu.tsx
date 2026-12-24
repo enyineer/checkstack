@@ -55,7 +55,7 @@ export const AddMenu: React.FC<{
             onClick={run(onAddPanel)}
           >
             Panel
-            <span className="block text-xs text-muted-foreground">
+            <span className="block whitespace-normal text-xs text-muted-foreground">
               A chart, number, table or logs of your choice
             </span>
           </DropdownMenuItem>
@@ -65,7 +65,7 @@ export const AddMenu: React.FC<{
               onClick={run(onAddWidget)}
             >
               Ready-made panel
-              <span className="block text-xs text-muted-foreground">
+              <span className="block whitespace-normal text-xs text-muted-foreground">
                 Filled in for you, no query to set up
               </span>
             </DropdownMenuItem>
@@ -76,7 +76,7 @@ export const AddMenu: React.FC<{
             onClick={run(onAddSection)}
           >
             Section header
-            <span className="block text-xs text-muted-foreground">
+            <span className="block whitespace-normal text-xs text-muted-foreground">
               Label the row below
             </span>
           </DropdownMenuItem>
@@ -85,7 +85,7 @@ export const AddMenu: React.FC<{
             onClick={run(onAddDivider)}
           >
             Divider
-            <span className="block text-xs text-muted-foreground">
+            <span className="block whitespace-normal text-xs text-muted-foreground">
               Separate groups of panels
             </span>
           </DropdownMenuItem>

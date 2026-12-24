@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { staticRead } from "@checkstack/frontend-api";
 import type { DataFrame } from "@checkstack/dashboards-common";
-import { panelBodyState, panelQueryStatus, partialResultNote } from "./panel-results";
+import {
+  panelBodyState,
+  panelQueryStatus,
+  partialResultNote,
+  type PanelQueryRead,
+} from "./panel-results";
 
 const frame: DataFrame = { kind: "table", columns: [], rows: [] };
 const ready = (frames: DataFrame[]) => staticRead({ state: "ready", data: frames });
@@ -31,6 +36,20 @@ describe("panelBodyState", () => {
     expect(
       panelBodyState({
         results: [{ refId: "A", read: staticRead({ state: "denied" }) }],
+      }),
+    ).toEqual({ kind: "denied" });
+  });
+
+  it("says that a data source is not installed only when that is all there is", () => {
+    const missing: PanelQueryRead = {
+      refId: "B",
+      notInstalled: true,
+      read: staticRead({ state: "error", error: new Error("gone") }),
+    };
+    expect(panelBodyState({ results: [missing] })).toEqual({ kind: "not-installed" });
+    expect(
+      panelBodyState({
+        results: [{ refId: "A", read: staticRead({ state: "denied" }) }, missing],
       }),
     ).toEqual({ kind: "denied" });
   });

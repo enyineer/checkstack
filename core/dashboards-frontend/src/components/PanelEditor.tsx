@@ -394,8 +394,8 @@ const PanelEditorBody: React.FC<
 
           {acceptsQueries ? (
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <Subheading>Queries</Subheading>
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <Subheading className="shrink-0">Queries</Subheading>
                 <span className="text-xs text-muted-foreground">
                   Range: {formatDateTime(timeRange.from)} →{" "}
                   {formatDateTime(timeRange.to)}

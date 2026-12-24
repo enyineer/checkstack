@@ -6,7 +6,7 @@ import {
   MoveVertical,
   PackageX,
 } from "lucide-react";
-import { ExtensionComponent } from "@checkstack/frontend-api";
+import { DashboardSlot, ExtensionComponent, pluginRegistry } from "@checkstack/frontend-api";
 import {
   WidgetPanelOptionsSchema,
   type Panel,
@@ -31,6 +31,17 @@ export function widgetForPanel({
 }): DashboardWidget | undefined {
   const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
   return widgets.get(widgetId);
+}
+
+/**
+ * Whether a plugin contributes the panel at all. The `widgets` map leaves out
+ * what the viewer may not read, which is no reason to say "not installed".
+ */
+function isInstalled({ panel }: { panel: Panel }): boolean {
+  const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
+  return pluginRegistry
+    .getExtensions(DashboardSlot.id)
+    .some(({ id }) => id === widgetId);
 }
 
 interface WidgetPanelProps extends PanelActions {
@@ -90,8 +101,16 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
 
   const body = widget ? (
     <ExtensionComponent extension={widget.extension} />
+  ) : isInstalled({ panel }) ? (
+    <div className="h-40 rounded-lg border border-border bg-card">
+      <PanelMessage
+        icon={<Lock className="h-6 w-6" />}
+        title="No access"
+        description="You do not have access to the data of this panel."
+      />
+    </div>
   ) : (
-    <div className="h-40">
+    <div className="h-40 rounded-lg border border-border bg-card">
       <PanelMessage
         icon={<PackageX className="h-6 w-6" />}
         title="Panel not installed"
