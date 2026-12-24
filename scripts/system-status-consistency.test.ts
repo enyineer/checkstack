@@ -52,7 +52,7 @@ import {
   statusKindToPublic,
   type PublicStatus,
 } from "../core/status-page-common/src/index.ts";
-import { resolvePublicSystemStatus } from "../core/healthcheck-backend/src/status-page/rollup.ts";
+import { resolvePublicSystemStatus, visitorIssues } from "../core/healthcheck-backend/src/status-page/rollup.ts";
 import { SLO_TRIAGE_KIND, deriveSloTriageDrafts } from "../core/slo-backend/src/triage-source.ts";
 import { SloObjectiveSchema, SloStatusSchema } from "../core/slo-common/src/index.ts";
 import { incidentPublicImpact } from "../core/incident-backend/src/status-page-widget.ts";
@@ -69,6 +69,8 @@ interface Scenario {
   health: "healthy" | "degraded" | "unhealthy";
   sources: SourceDrafts[];
   expected: StatusKind;
+  /** What visitors of a status page see, when an internal problem is left out. */
+  expectedForVisitors?: StatusKind;
 }
 
 const DOWN_CHECK: SourceDrafts = {
@@ -137,6 +139,8 @@ const SCENARIOS: Scenario[] = [
     health: "healthy",
     sources: [MISSED_SLO],
     expected: "degraded",
+    // An SLO is an internal target: visitors see that the service works.
+    expectedForVisitors: "up",
   },
   {
     name: "down check + missed SLO",
@@ -265,7 +269,8 @@ function surfaces(scenario: Scenario): Record<string, StatusKind | undefined> {
 /**
  * The public status page: the health widgets resolve each system from the
  * same triage issues and measured health (`resolvePublicSystemStatus`), so the
- * public word must be the app's status on the public vocabulary.
+ * public word must be the app's status on the public vocabulary. Only an
+ * internal problem (a missed SLO) is left out, and only when nothing else is wrong.
  */
 function statusPageSurface(scenario: Scenario): PublicStatus {
   const issues = computeSystemIssues({ sources: scenario.sources }).get(SYSTEM) ?? [];
@@ -282,10 +287,7 @@ function statusPageSurface(scenario: Scenario): PublicStatus {
   const group = groups.find((g) => g.systemId === SYSTEM);
   return resolvePublicSystemStatus({
     health: HEALTH_KIND[scenario.health],
-    issues: (group?.issues ?? []).map((issue) => ({
-      environmentId: issue.environmentId,
-      status: issue.status,
-    })),
+    issues: visitorIssues({ issues: group?.issues ?? [] }),
   });
 }
 
@@ -299,7 +301,7 @@ describe("one system status on every surface", () => {
       // The public status page says the same thing in its own words.
       expect({ surface: "statusPage", status: statusPageSurface(scenario) }).toEqual({
         surface: "statusPage",
-        status: statusKindToPublic({ kind: scenario.expected }),
+        status: statusKindToPublic({ kind: scenario.expectedForVisitors ?? scenario.expected }),
       });
     });
   }
@@ -416,6 +418,27 @@ describe("one system status on every surface", () => {
     }
     expect(scanned).toBeGreaterThan(5);
     expect(offenders).toEqual([]);
+  });
+
+  it("only checks, incidents, maintenances and dependencies change what visitors see", () => {
+    // Every other problem kind is internal. A plugin that wants its kind on
+    // public pages changes this list on purpose.
+    const declared: string[] = [];
+    let kinds = 0;
+    for (const file of new Bun.Glob("{core,plugins}/*/src/**/*.ts").scanSync({ cwd: REPO_ROOT })) {
+      if (/\.test(-utils)?\.ts$/.test(file) || file.startsWith("core/triage-common/")) continue;
+      const source = readFileSync(join(REPO_ROOT, file), "utf8");
+      if (!source.includes("defineTriageIssueKind(")) continue;
+      kinds++;
+      if (/^\s*countsForVisitors: true/m.test(source)) declared.push(file.split("/")[1] ?? "");
+    }
+    expect(kinds).toBeGreaterThan(5);
+    expect(declared.toSorted()).toEqual([
+      "dependency-backend",
+      "healthcheck-backend",
+      "incident-backend",
+      "maintenance-backend",
+    ]);
   });
 
   it("keeps the failing check listed next to a major incident on Home", () => {

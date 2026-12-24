@@ -37,6 +37,7 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
   // healthcheck's kind: ignored when health checks are not installed.
   absorbs: ["healthcheck.check"],
   canReportDown: true,
+  countsForVisitors: true,
   spansSystems: true,
 });
 

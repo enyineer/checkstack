@@ -39,7 +39,7 @@ An SLO is always in one of these states. All but the first show on its system an
 | **Losing time now** | The system is not healthy right now, and that time counts against this SLO. |
 | **SLO missed** | The system was healthy for less of the period than the target asks. |
 
-A missed SLO makes its system **Degraded**, never **Down**: it looks back over days, so the system can be fine right now. The system says why in one sentence, for example "Up 99.5% of the last 30 days, target 99.9%, measured by Checkout API health". **Down** always means that something is broken now, such as a failing health check or an open incident.
+A missed SLO makes its system **Degraded**, never **Down**: it looks back over days, so the system can be fine right now. The system says why in one sentence, for example "Up 99.5% of the last 30 days, target 99.9%, measured by Checkout API health". **Down** always means that something is broken now, such as a failing health check or an open incident. Visitors of a public [status page](/checkstack/user-guide/concepts/status-pages/#what-visitors-see) do not see a missed SLO at all: it is your own target.
 
 ## Dependency-aware attribution
 

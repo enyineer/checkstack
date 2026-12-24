@@ -157,6 +157,11 @@ export const TriageIssueSchema = z.object({
   tone: TriageToneSchema,
   /** Porcelain status kind; `null` for a neutral issue (no glyph). */
   status: statusKindSchema.nullable(),
+  /**
+   * The issue changes the status visitors see on a public status page. Absent
+   * for an internal problem, such as a missed SLO.
+   */
+  countsForVisitors: z.boolean().optional(),
   title: z.string(),
   detail: z.string().optional(),
   since: z.string().nullable(),
@@ -206,6 +211,8 @@ export const TriageDownstreamSystemSchema = z.object({
   status: statusKindSchema.nullable(),
   /** Oldest known `since` across its issues. */
   since: z.string().nullable(),
+  /** Worst status across only the issues that count for visitors; absent when there is none. */
+  visitorStatus: statusKindSchema.optional(),
 });
 export type TriageDownstreamSystem = z.infer<typeof TriageDownstreamSystemSchema>;
 

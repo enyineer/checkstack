@@ -63,6 +63,15 @@ export interface TriageIssueKindDefinition {
    */
   canReportDown?: boolean;
   /**
+   * Issues of this kind change the status VISITORS see on a public status page.
+   * Set it only for a kind that says whether the service works right now: a
+   * failing check, an incident, a maintenance window, or a problem of another
+   * system this one needs. Without it the kind stays internal: signed-in pages
+   * show it, a status page ignores it. A missed SLO is the typical internal
+   * kind: the month's target can be missed while the service works fine.
+   */
+  countsForVisitors?: boolean;
+  /**
    * One underlying object (same `dedupeKey`) can be on several systems (an
    * incident). Home then lists it ONCE, as its own row, instead of repeating it
    * on every system.
