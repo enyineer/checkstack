@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   actionKey,
   conditionKey,
-  describeBlockersSummary,
   FIELD_KEYS,
   isErrorVisible,
   triggerKey,
@@ -38,32 +37,5 @@ describe("card keys", () => {
     expect(triggerKey({ id: "t1", index: 0 })).toBe("trigger:t1");
     expect(triggerKey({ id: "", index: 2 })).toBe("trigger:2");
     expect(triggerKey({ index: 1 })).toBe("trigger:1");
-  });
-});
-
-describe("describeBlockersSummary", () => {
-  it("is empty without blockers", () => {
-    expect(describeBlockersSummary({ count: 0, submitted: false }).label).toBe(
-      "",
-    );
-  });
-
-  it("words an untouched draft neutrally", () => {
-    expect(describeBlockersSummary({ count: 3, submitted: false })).toEqual({
-      label: "3 things to finish before saving",
-      heading: "Finish these to save",
-      tone: "neutral",
-    });
-    expect(describeBlockersSummary({ count: 1, submitted: false }).label).toBe(
-      "1 thing to finish before saving",
-    );
-  });
-
-  it("turns into a warning after a save attempt", () => {
-    expect(describeBlockersSummary({ count: 2, submitted: true })).toEqual({
-      label: "2 issues to fix",
-      heading: "Fix these to save",
-      tone: "warning",
-    });
   });
 });

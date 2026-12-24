@@ -6,6 +6,8 @@ import type { ActionPath, ActionPathStep } from "@checkstack/automation-common";
 export interface DefinitionIssue {
   path: Array<string | number>;
   message: string;
+  /** What the form calls the field, when the plugin named it. */
+  field?: string;
 }
 
 /**
@@ -43,7 +45,7 @@ function stepToDefSegments(step: ActionPathStep): Array<string | number> {
   }
 }
 
-export function defPathKey(path: Array<string | number>): string {
+export function defPathKey(path: ReadonlyArray<string | number>): string {
   return path.join("\u0000");
 }
 
@@ -60,8 +62,8 @@ export function defPathKey(path: Array<string | number>): string {
  *
  * Returns null for non-action issues (triggers / conditions / top-level).
  */
-function resolveActionOwner(
-  path: Array<string | number>,
+export function resolveActionOwner(
+  path: ReadonlyArray<string | number>,
 ): { owner: Array<string | number>; tail: Array<string | number> } | null {
   if (path[0] !== "actions" || typeof path[1] !== "number") return null;
   const owner: Array<string | number> = ["actions", path[1]];
@@ -109,10 +111,9 @@ function resolveActionOwner(
 
 function formatIssue(
   tail: Array<string | number>,
-  message: string,
-  path: Array<string | number> = tail,
+  issue: DefinitionIssue,
 ): string {
-  return describeIssue({ tail, path, message });
+  return describeIssue({ ...issue, tail });
 }
 
 export interface PartitionedIssues {
@@ -144,22 +145,22 @@ export function partitionIssues(issues: DefinitionIssue[]): PartitionedIssues {
 
   for (const issue of issues) {
     if (issue.path[0] === "triggers" && typeof issue.path[1] === "number") {
-      pushTo(triggers, issue.path[1], formatIssue(issue.path.slice(2), issue.message, issue.path));
+      pushTo(triggers, issue.path[1], formatIssue(issue.path.slice(2), issue));
       continue;
     }
     if (issue.path[0] === "conditions" && typeof issue.path[1] === "number") {
       pushTo(
         conditions,
         issue.path[1],
-        formatIssue(issue.path.slice(2), issue.message, issue.path),
+        formatIssue(issue.path.slice(2), issue),
       );
       continue;
     }
     const owner = resolveActionOwner(issue.path);
     if (owner) {
-      pushTo(actions, defPathKey(owner.owner), formatIssue(owner.tail, issue.message, issue.path));
+      pushTo(actions, defPathKey(owner.owner), formatIssue(owner.tail, issue));
     } else {
-      other.push(formatIssue(issue.path, issue.message));
+      other.push(formatIssue(issue.path, issue));
     }
   }
 
@@ -194,6 +195,20 @@ export function useActionIssues(path: ActionPath): string[] {
   const partition = usePartition();
   const key = defPathKey(actionPathToDefPath(path));
   return partition?.actions.get(key) ?? [];
+}
+
+/**
+ * How many problems sit in the steps inside this one. Its own card is the only
+ * one that names a problem; the closed step around it says where to look.
+ */
+export function useNestedIssueCount(path: ActionPath): number {
+  const partition = usePartition();
+  const prefix = `${defPathKey(actionPathToDefPath(path))}\u0000`;
+  let count = 0;
+  for (const [key, messages] of partition?.actions ?? []) {
+    if (key.startsWith(prefix)) count += messages.length;
+  }
+  return count;
 }
 
 /** Issues attached to the trigger at the given index. */

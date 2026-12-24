@@ -102,7 +102,8 @@ const CollapsedSummaryDemo = () => {
         icon="GitBranch"
         summary="2 branches + else"
         onOpenSheet={() => alert("Open config sheet")}
-        errors={["choose.0.when: condition is required"]}
+        defaultExpanded={false}
+        errors={["Path 1: write its condition"]}
         actions={[
           { label: "Duplicate", icon: "Copy", onClick: () => alert("Duplicate") },
           {

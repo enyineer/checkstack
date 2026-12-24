@@ -1,17 +1,17 @@
 import { resolveRoute } from "@checkstack/common";
 import React from "react";
-import { describeRunSubject, describeStepKind, describeStepPath } from "./run-labels";
+import { describeStepPath, stepNote } from "./run-labels";
 import { useAutomationCrumbLabel } from "./automation-crumb";
 import { useRunNames } from "./use-run-names";
 import { Link, useParams } from "react-router";
 import {
-  Bug,
   CheckCircle2,
   CircleDot,
   XCircle,
   Clock,
   Hourglass,
   StopCircle,
+  Unlink,
 } from "lucide-react";
 import {
   isObjectMissing,
@@ -24,35 +24,34 @@ import {
 import {
   automationRoutes,
   AutomationApi,
+  CONDITION_GATE_MESSAGE,
+  describeStepKind,
 } from "@checkstack/automation-common";
-import type { StepStatus, RunStatus } from "@checkstack/automation-common";
+import type { AutomationRunStep, StepStatus } from "@checkstack/automation-common";
 import {
   NotFound,
   PageLayout,
+  ActionIcon,
+  EmptyState,
   Card,
-  StatTile,
   CardContent,
   CardHeader,
   CardTitle,
-  Badge,
   Button,
-  LoadingSpinner,
   ResultValue,
-  Alert,
-  AlertTitle,
-  AlertDescription,
   cn,
   QueryBoundary,
   DefinitionName,
-  IdText,
   DateTimeText,
   Disclosure,
   FormError,
+  formatDate,
   Panel,
 } from "@checkstack/ui";
 import { runPageStatus } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
 import { RunExplanationCard } from "../components/RunExplanationCard";
+import { ArtifactDataView } from "../components/ArtifactDataView";
 import { debugInEditorHref } from "../editor/example-data.logic";
 
 /**
@@ -96,17 +95,10 @@ const STEP_STATUS_ACCENT: Record<StepStatus, string> = {
 };
 
 /**
- * Drill into a single automation run. Layout:
- *
- *   - Header (status, trigger event, started/finished).
- *   - If the run failed, surface the `errorMessage` as an Alert at the top.
- *   - Step timeline — one row per `AutomationRunStep` with status icon,
- *     action kind, attempts, and the action's `errorMessage` inline when
- *     it failed. The result payload (typically the artifact data) is shown
- *     as a collapsible value tree beneath the row when present.
- *   - Trigger payload as a value tree (`ResultValue`).
- *   - Artifacts panel listing every `AutomationArtifact` the run produced,
- *     keyed by `artifactType`.
+ * One run of an automation: its result and when it ran in the header, what
+ * happened in plain words, then every step, the results it created and, closed,
+ * the data it started with. A raw error is written once, under "Details" of the
+ * explanation.
  */
 const RunDetailContent: React.FC = () => {
   const { automationId, runId } = useParams<{
@@ -182,28 +174,40 @@ const RunDetailContent: React.FC = () => {
     />
   );
   if (!automationId || !runId) {
-    return notFound;
+    return (
+      <PageLayout title="Run">
+        <EmptyState
+          icon={<Unlink className="h-8 w-8 text-muted-foreground" />}
+          title="This link is not complete"
+          description="Open the run from the list."
+          actions={
+            <Button asChild variant="secondary">
+              <Link to={resolveRoute(automationRoutes.routes.list)}>Open automations</Link>
+            </Button>
+          }
+        />
+      </PageLayout>
+    );
   }
 
   if (isObjectMissing(query)) return notFound;
 
   return (
     <PageLayout
-      title={automation?.name ? `Run of ${automation.name}` : "Run"}
-      status={loaded ? runPageStatus({ status: loaded.run.status }) : undefined}
-      subtitle={
-        loaded
-          ? describeRunHeadline({
-              triggerName: loaded.run.triggerEventId
-                ? names.triggerName(loaded.run.triggerEventId)
-                : undefined,
-              subject: describeRunSubject({
-                payload: loaded.run.triggerPayload,
-                contextKey: loaded.run.contextKey,
-              }),
-            })
-          : undefined
+      title={runTitle({ automation: automation?.name, startedAt: loaded?.run.startedAt })}
+      status={loaded ? runPageStatus({ run: loaded.run }) : undefined}
+      meta={
+        loaded && (
+          <>
+            Started <DateTimeText value={loaded.run.startedAt} mode="datetime" />, took{" "}
+            {runElapsed({
+              startedAt: loaded.run.startedAt,
+              finishedAt: loaded.run.finishedAt,
+            })}
+          </>
+        )
       }
+      loadingKind="detail"
       loading={accessLoading}
       allowed={allowed}
       actions={
@@ -218,10 +222,10 @@ const RunDetailContent: React.FC = () => {
             <Button asChild variant="secondary" size="sm">
               <Link
                 to={debugInEditorHref({ automationId, runId })}
-                title="Open the editor with this run's data in every test tool"
+                title="Opens the editor with the data of this run"
               >
-                <Bug className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-                Debug in editor
+                <ActionIcon kind="edit" className="mr-1.5 h-3.5 w-3.5" />
+                Edit automation
               </Link>
             </Button>
           )}
@@ -240,23 +244,9 @@ const RunDetailContent: React.FC = () => {
         </div>
       }
     >
-      <QueryBoundary query={query} resource="this run" loading={<LoadingSpinner />}>
+      <QueryBoundary query={query} resource="this run" kind="detail">
         {(data) => (
         <div className="flex flex-col gap-4">
-          <RunHeader run={data.run} />
-
-          {data.run.errorMessage && (
-            <Alert tone="danger">
-              <AlertTitle>Run failed</AlertTitle>
-              <AlertDescription
-                className="line-clamp-3 whitespace-pre-wrap font-mono text-xs"
-                title={data.run.errorMessage}
-              >
-                {data.run.errorMessage}
-              </AlertDescription>
-            </Alert>
-          )}
-
           <RunExplanationCard
             automationId={automationId}
             runId={runId}
@@ -270,7 +260,7 @@ const RunDetailContent: React.FC = () => {
             <CardContent className="space-y-2 p-3">
               {data.steps.length === 0 ? (
                 <p className="text-sm text-muted-foreground italic">
-                  No steps recorded.
+                  This run did nothing.
                 </p>
               ) : (
                 data.steps.map((step) => (
@@ -280,59 +270,41 @@ const RunDetailContent: React.FC = () => {
             </CardContent>
           </Card>
 
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          {data.artifacts.length > 0 && (
             <Card>
               <CardHeader className="border-b">
-                <CardTitle className="text-base">Event data</CardTitle>
-              </CardHeader>
-              <CardContent className="min-w-0 overflow-x-auto p-3">
-                <ResultValue value={data.run.triggerPayload} label="Event data" hideLabel />
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="border-b">
-                <CardTitle className="text-base">
-                  Artifacts ({data.artifacts.length})
-                </CardTitle>
+                <CardTitle className="text-base">Results: things this run created</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 p-3">
-                {data.artifacts.length === 0 ? (
-                  <p className="text-sm text-muted-foreground italic">
-                    This run produced no artifacts.
-                  </p>
-                ) : (
-                  data.artifacts.map((artifact) => (
-                    <Panel key={artifact.id} surface="inset" padding="none">
-                      <Disclosure
-                        variant="row"
-                        label={
-                          <Badge variant="outline">
-                            <DefinitionName
-                              namespace="artifactType"
-                              id={artifact.artifactType}
-                            />
-                          </Badge>
-                        }
-                        trailing={
-                          artifact.actionId ? (
-                            // id-display: the author-chosen step id (user-authored), not a plugin definition id
-                            <IdText value={artifact.actionId} className="text-muted-foreground" />
-                          ) : undefined
-                        }
-                      >
-                        <ResultValue
-                          value={artifact.data}
-                          label={artifact.artifactType}
-                          hideLabel
-                          className="m-2"
-                        />
-                      </Disclosure>
-                    </Panel>
-                  ))
-                )}
+                {data.artifacts.map((artifact) => (
+                  <Panel key={artifact.id} surface="inset" padding="none">
+                    <Disclosure
+                      variant="row"
+                      label={
+                        <DefinitionName namespace="artifactType" id={artifact.artifactType} />
+                      }
+                    >
+                      <div className="m-2">
+                        <ArtifactDataView data={artifact.data} />
+                      </div>
+                    </Disclosure>
+                  </Panel>
+                ))}
               </CardContent>
             </Card>
-          </div>
+          )}
+
+          <Panel padding="none">
+            <Disclosure variant="row" label="Details: the data this run started with">
+              <div className="min-w-0 overflow-x-auto p-3">
+                <ResultValue
+                  value={data.run.triggerPayload}
+                  label="The data this run started with"
+                  hideLabel
+                />
+              </div>
+            </Disclosure>
+          </Panel>
         </div>
         )}
       </QueryBoundary>
@@ -340,49 +312,17 @@ const RunDetailContent: React.FC = () => {
   );
 };
 
-const RunHeader: React.FC<{
-  run: { status: RunStatus; startedAt: Date; finishedAt?: Date };
-}> = ({ run }) => {
-  const duration = runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt });
-
-  return (
-    <Card className="relative overflow-hidden p-4">
-      <div className="flex items-start justify-between gap-4">
-        <StatTile variant="plain" label="Duration" value={duration} />
-      </div>
-      <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
-        <span>
-          Started{" "}
-          <DateTimeText value={run.startedAt} />
-        </span>
-        {run.finishedAt && (
-          <span>
-            Finished{" "}
-            <DateTimeText value={run.finishedAt} />
-          </span>
-        )}
-      </div>
-    </Card>
-  );
-};
-
 const StepRow: React.FC<{
   actionName: (actionId: string) => string;
-  step: {
-    id: string;
-    actionPath: string;
-    actionKind: string;
-    providerActionId: string | null;
-    actionId: string | null;
-    status: StepStatus;
-    attempts: number;
-    errorMessage?: string;
-    resultPayload?: Record<string, unknown>;
-  };
+  step: AutomationRunStep;
 }> = ({ step, actionName }) => {
-  const Icon = STEP_STATUS_ICON[step.status];
-  const colorClass = STEP_STATUS_COLOR[step.status];
-  const accentClass = STEP_STATUS_ACCENT[step.status];
+  // A condition that ended the run did its job: it is shown like a pause, not
+  // like a failure.
+  const shown: StepStatus = step.errorMessage === CONDITION_GATE_MESSAGE ? "waiting" : step.status;
+  const Icon = shown === step.status ? STEP_STATUS_ICON[shown] : StopCircle;
+  const colorClass = STEP_STATUS_COLOR[shown];
+  const accentClass = STEP_STATUS_ACCENT[shown];
+  const note = stepNote({ step });
 
   return (
     <div className="relative overflow-hidden rounded-md border border-border bg-surface">
@@ -405,23 +345,26 @@ const StepRow: React.FC<{
             </span>
             {step.attempts > 1 && (
               <span className="text-xs text-muted-foreground">
-                {step.attempts} attempts
+                {step.attempts} tries
               </span>
             )}
           </div>
-          {step.errorMessage && (
-            <FormError className="mt-1 whitespace-pre-wrap font-mono text-xs">
-              {step.errorMessage}
+          {note?.tone === "danger" && (
+            <FormError live={false} className="mt-1 text-xs">
+              {note.text}
             </FormError>
+          )}
+          {note && note.tone !== "danger" && (
+            <p className="mt-1 text-xs text-muted-foreground">{note.text}</p>
           )}
         </div>
       </div>
       {step.resultPayload && Object.keys(step.resultPayload).length > 0 && (
         <Disclosure
-          label="Result payload"
+          label="Details"
           className="border-t border-border/70 px-2 py-1 pl-4 text-muted-foreground"
         >
-          <ResultValue value={step.resultPayload} label="Result payload" hideLabel className="m-2" />
+          <ResultValue value={step.resultPayload} label="What the step returned" hideLabel className="m-2" />
         </Disclosure>
       )}
     </div>
@@ -430,14 +373,14 @@ const StepRow: React.FC<{
 
 export const RunDetailPage = wrapInSuspense(RunDetailContent);
 
-/** "Triggered by Jira Issue Lifecycle · OPS-1 · closed" (or "Manual run"). */
-function describeRunHeadline({
-  triggerName,
-  subject,
+/** "Jira issue for open incident, run on Dec 22". */
+function runTitle({
+  automation,
+  startedAt,
 }: {
-  triggerName: string | undefined;
-  subject: string | undefined;
+  automation: string | undefined;
+  startedAt: Date | undefined;
 }): string {
-  const head = triggerName ? `Triggered by ${triggerName}` : "Manual run";
-  return subject ? `${head} · ${subject}` : head;
+  const run = startedAt ? `on ${formatDate(startedAt)}` : "";
+  return automation ? `${automation}, run ${run}`.trim() : `Run ${run}`.trim();
 }

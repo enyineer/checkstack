@@ -13,7 +13,7 @@ export function parseEventPayloadText({
   try {
     const value: unknown = JSON.parse(text);
     if (value === null || typeof value !== "object" || Array.isArray(value)) {
-      return { ok: false, error: "The payload must be a JSON object." };
+      return { ok: false, error: "This must be a JSON object, in curly brackets." };
     }
     return { ok: true, payload: value as Record<string, unknown> };
   } catch {
@@ -21,69 +21,7 @@ export function parseEventPayloadText({
   }
 }
 
-/** One step of an outcome trigger's gate, as the event check lists it. */
-export interface OutcomeCheckStep {
-  label: string;
-  passed: boolean | undefined;
-  detail: string;
-}
-
-/** The shape of `EventCheckTrigger.outcome` this view reads (all optional). */
-export interface OutcomeCheckLike {
-  behavior: "each" | "first" | "all";
-  member?: { name?: string; instanceId: string; inTarget: boolean; reason: string };
-  edge?: {
-    before?: boolean;
-    after?: boolean;
-    verdict: "rising" | "falling" | "unchanged" | "matched" | "not-matched" | "unknown";
-  };
-  aggregate?: { holding: number; total: number; met: boolean; latched: boolean };
-}
-
-const EDGE_TEXT: Record<NonNullable<OutcomeCheckLike["edge"]>["verdict"], { text: string; passed: boolean | undefined }> = {
-  rising: { text: "Starts to hold with this change.", passed: true },
-  matched: { text: "The event matches the outcome.", passed: true },
-  falling: { text: "Stops holding with this change.", passed: false },
-  unchanged: { text: "Did not change with this event.", passed: false },
-  "not-matched": { text: "The event does not match the outcome.", passed: false },
-  unknown: { text: "Could not tell from this event.", passed: undefined },
-};
-
-/**
- * The outcome gate as ordered steps: Target -> Outcome edge -> Behavior.
- * Filter and conditions follow in the generic explanation items.
- */
-export function outcomeCheckSteps(check: OutcomeCheckLike): OutcomeCheckStep[] {
-  const steps: OutcomeCheckStep[] = [];
-  if (check.member) {
-    const who = check.member.name ?? check.member.instanceId;
-    steps.push({
-      label: "Target",
-      passed: check.member.inTarget,
-      detail: `${who}: ${check.member.reason}`,
-    });
-  }
-  if (check.edge) {
-    const edge = EDGE_TEXT[check.edge.verdict];
-    steps.push({ label: "Outcome", passed: edge.passed, detail: edge.text });
-  }
-  if (check.behavior === "each") {
-    steps.push({ label: "Trigger when", passed: undefined, detail: "Each: fires per member." });
-  } else if (check.aggregate) {
-    const { holding, total, met, latched } = check.aggregate;
-    const rule = check.behavior === "first" ? "at least 1" : `all ${total}`;
-    let detail = `${holding} of ${total} hold; needs ${rule}.`;
-    if (met && latched) detail += " Already fired; re-arms when no longer met.";
-    steps.push({
-      label: `Trigger when: ${check.behavior === "first" ? "First" : "All"}`,
-      passed: met && !latched,
-      detail,
-    });
-  }
-  return steps;
-}
-
-/** An outcome trigger "check as member" can start from. */
+/** A trigger that can be checked for one of its systems. */
 export interface MemberCheckTrigger {
   triggerId: string;
   event: string;
@@ -91,8 +29,8 @@ export interface MemberCheckTrigger {
 }
 
 /**
- * The triggers that can be checked as a member: outcome triggers (they carry
- * a target) with an id the check can name.
+ * The triggers that can be checked for one system: those that name their
+ * systems, with an id the check can use.
  */
 export function memberCheckTriggers(triggers: readonly Trigger[]): MemberCheckTrigger[] {
   return triggers.flatMap((trigger) =>

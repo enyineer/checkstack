@@ -194,7 +194,7 @@ describe("TriggerFilterEditor sample event preview", () => {
     );
     fireEvent.click(getByText("Test with a sample event"));
     typeInto(
-      getByLabelText("Example event payload (JSON)"),
+      getByLabelText("Example event (JSON)"),
       JSON.stringify({ severity: "low" }),
     );
     expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
@@ -209,7 +209,7 @@ describe("TriggerFilterEditor sample event preview", () => {
       "empty",
     );
     // An empty filter is "empty" even before the payload is checked.
-    typeInto(getByLabelText("Example event payload (JSON)"), "{oops");
+    typeInto(getByLabelText("Example event (JSON)"), "{oops");
     expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
       "empty",
     );
@@ -220,7 +220,7 @@ describe("TriggerFilterEditor sample event preview", () => {
       'trigger.payload.severity == "high"',
     );
     fireEvent.click(getByText("Test with a sample event"));
-    typeInto(getByLabelText("Example event payload (JSON)"), "{oops");
+    typeInto(getByLabelText("Example event (JSON)"), "{oops");
     expect(getByTestId("filter-sample-result").getAttribute("data-result")).toBe(
       "bad-payload",
     );

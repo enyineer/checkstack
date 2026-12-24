@@ -428,156 +428,7 @@
       "instance": 1
     }
   },
-  "W2-J": {
-    "core/automation-backend/src/ai/automation-capabilities.ts": {
-      "suppress": 1,
-      "artifact": 2,
-      "capabilities": 1,
-      "capability": 1,
-      "schema": 1
-    },
-    "core/automation-backend/src/ai/automation-propose-validate.ts": {
-      "access rule": 1
-    },
-    "core/automation-backend/src/ai/automation-script-tools.ts": {
-      "payload": 1
-    },
-    "core/automation-backend/src/dispatch/outcome-gate.ts": {
-      "instance": 1
-    },
-    "core/automation-backend/src/explain/explain-run.ts": {
-      "artifact": 1,
-      "instance": 1
-    },
-    "core/automation-backend/src/explain/outcome-explain.ts": {
-      "instance": 1
-    },
-    "core/automation-backend/src/index.ts": {
-      "payload": 1
-    },
-    "core/automation-backend/src/outcomes/outcome-condition-validation.ts": {
-      "instance": 1
-    },
-    "core/automation-backend/src/outcomes/outcome-conditions.ts": {
-      "instance": 1
-    },
-    "core/automation-backend/src/outcomes/outcome-trigger-validation.ts": {
-      "instance": 1
-    },
-    "core/automation-backend/src/outcomes/router-outcomes.ts": {
-      "instance": 2
-    },
-    "core/automation-backend/src/outcomes/target-preview.ts": {
-      "instance": 2
-    },
-    "core/automation-backend/src/outcomes/target-save-checks.ts": {
-      "instance": 3
-    },
-    "core/automation-backend/src/problems.ts": {
-      "artifact": 3
-    },
-    "core/automation-backend/src/router.ts": {
-      "instance": 2
-    },
-    "core/automation-backend/src/validate-definition.ts": {
-      "artifact": 7
-    },
-    "core/automation-common/src/capabilities.ts": {
-      "artifact": 1
-    },
-    "core/automation-common/src/field-help.ts": {
-      "concurrency mode": 1,
-      "artifact": 1,
-      "login": 1
-    },
-    "core/automation-common/src/retention-settings.ts": {
-      "artifact": 2
-    },
-    "core/automation-common/src/routes.ts": {
-      "artifact": 1
-    },
-    "core/automation-common/src/rpc-contract.ts": {
-      "artifact": 1
-    },
-    "core/automation-common/src/schemas.ts": {
-      "artifact": 1
-    },
-    "core/automation-common/src/settings.ts": {
-      "artifact": 2
-    },
-    "core/automation-common/src/variable-scope.ts": {
-      "payload": 3,
-      "schema": 1,
-      "artifact": 2
-    },
-    "core/automation-frontend/src/components/ArtifactDataView.tsx": {
-      "artifact": 1
-    },
-    "core/automation-frontend/src/components/ArtifactsTable.tsx": {
-      "artifact": 1
-    },
-    "core/automation-frontend/src/components/EventCheckDialog.tsx": {
-      "payload": 2
-    },
-    "core/automation-frontend/src/components/RunNowDialog.tsx": {
-      "payload": 2
-    },
-    "core/automation-frontend/src/editor/action-helpers.ts": {
-      "artifact": 3
-    },
-    "core/automation-frontend/src/editor/action-leaf-cards.tsx": {
-      "artifact": 2
-    },
-    "core/automation-frontend/src/editor/ConditionEditor.tsx": {
-      "entity": 1
-    },
-    "core/automation-frontend/src/editor/filter-preview.logic.ts": {
-      "schema": 1
-    },
-    "core/automation-frontend/src/editor/OutcomeConditionCard.tsx": {
-      "instance": 1
-    },
-    "core/automation-frontend/src/editor/OutcomeTriggerCard.tsx": {
-      "payload": 1
-    },
-    "core/automation-frontend/src/editor/RunReplayPicker.tsx": {
-      "schema": 1
-    },
-    "core/automation-frontend/src/editor/step-test.logic.ts": {
-      "artifact": 1
-    },
-    "core/automation-frontend/src/editor/target/TargetPicker.tsx": {
-      "instance": 1
-    },
-    "core/automation-frontend/src/editor/template-helpers.ts": {
-      "object": 1
-    },
-    "core/automation-frontend/src/editor/TriggerFilterField.tsx": {
-      "payload": 1
-    },
-    "core/automation-frontend/src/pages/ArtifactsPage.tsx": {
-      "artifact": 9
-    },
-    "core/automation-frontend/src/pages/AutomationEditPage.tsx": {
-      "artifact": 1,
-      "execution": 1,
-      "concurrency mode": 1
-    },
-    "core/automation-frontend/src/pages/AutomationSettingsPage.tsx": {
-      "artifact": 1
-    },
-    "core/automation-frontend/src/pages/RunDetailPage.tsx": {
-      "artifact": 2,
-      "payload": 2
-    },
-    "core/automation-frontend/src/pages/RunsPage.tsx": {
-      "execution": 1
-    }
-  },
   "W2-K": {
-    "core/notification-backend/src/automations.ts": {
-      "strategies": 2
-    },
     "core/notification-common/src/capabilities.ts": {
       "strategies": 1
     },
@@ -601,9 +452,6 @@
     "plugins/integration-jira-backend/src/automation-templates.ts": {
       "payload": 1
     },
-    "plugins/integration-jira-backend/src/automations.ts": {
-      "login": 1
-    },
     "plugins/integration-jira-backend/src/index.ts": {
       "baseline": 1
     },
@@ -621,7 +469,7 @@
     },
     "plugins/integration-webhook-backend/src/automations.ts": {
       "resource": 2,
-      "payload": 2
+      "payload": 1
     },
     "plugins/notification-backstage-backend/src/catalog.ts": {
       "entity": 2

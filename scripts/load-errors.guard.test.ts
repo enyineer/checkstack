@@ -64,11 +64,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
   ],
-  "W2-J": [
-    "core/automation-frontend/src/editor/ScriptTestRenderer.tsx",
-    "core/automation-frontend/src/editor/target/TargetPicker.tsx",
-    "core/automation-frontend/src/pages/PlaygroundPanel.tsx",
-  ],
   "W2-K": [
     "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
     "core/notification-frontend/src/components/team/TeamChannelSetupForm.tsx",
@@ -144,15 +139,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",
     "core/status-page-frontend/src/pages/StatusPagesListPage.tsx",
-  ],
-  "W2-J": [
-    "core/automation-frontend/src/pages/AllRunsPanel.tsx",
-    "core/automation-frontend/src/pages/ArtifactsPage.tsx",
-    "core/automation-frontend/src/pages/AutomationEditPage.tsx",
-    "core/automation-frontend/src/pages/AutomationsListPanel.tsx",
-    "core/automation-frontend/src/pages/RunDetailPage.tsx",
-    "core/automation-frontend/src/pages/RunsPage.tsx",
-    "core/automation-frontend/src/pages/TemplatesPanel.tsx",
   ],
   "W2-K": [
     "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",

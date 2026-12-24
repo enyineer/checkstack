@@ -8,7 +8,6 @@ import {
   type ScriptTestRunArgs,
 } from "@checkstack/ui";
 import { AutomationApi } from "@checkstack/automation-common";
-import { extractErrorMessage } from "@checkstack/common";
 import { useAutomationRegistry, useExampleScope } from "./registry-context";
 import { RunReplayPicker } from "./RunReplayPicker";
 import {
@@ -106,13 +105,13 @@ const AutomationScriptTestPanel: React.FC<AutomationScriptTestPanelProps> = ({
       if (sampleContext.trim().length > 0) {
         try {
           context = JSON.parse(sampleContext) as Record<string, unknown>;
-        } catch (error) {
+        } catch {
           return {
             stdout: "",
             stderr: "",
             durationMs: 0,
             timedOut: false,
-            error: `Sample context is not valid JSON: ${extractErrorMessage(error)}`,
+            error: "The example data is not valid JSON. Check for a missing comma, quote or bracket.",
           };
         }
       }

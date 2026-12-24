@@ -9,8 +9,8 @@
  *   - a field's error is visible once the field was TOUCHED (edited, then left)
  *   - or once the user attempted to save (`submitted`), which reveals them all
  *
- * The header summary is always counted, but worded neutrally until a save was
- * attempted. Pure and DOM-free so the rule is unit-tested in isolation.
+ * A saved automation is not new: its cards show their problems right away.
+ * Pure and DOM-free so the rule is unit-tested in isolation.
  */
 
 export interface VisibilityState {
@@ -47,32 +47,4 @@ export function isErrorVisible({
   key: string;
 }): boolean {
   return state.submitted || state.touched.has(key);
-}
-
-export type SummaryTone = "neutral" | "warning";
-
-/**
- * Label + tone for the save-blockers button. Neutral wording for an untouched
- * draft; a warning style only after a save attempt.
- */
-export function describeBlockersSummary({
-  count,
-  submitted,
-}: {
-  count: number;
-  submitted: boolean;
-}): { label: string; heading: string; tone: SummaryTone } {
-  if (count === 0) return { label: "", heading: "", tone: "neutral" };
-  if (submitted) {
-    return {
-      label: `${count} ${count === 1 ? "issue" : "issues"} to fix`,
-      heading: "Fix these to save",
-      tone: "warning",
-    };
-  }
-  return {
-    label: `${count} ${count === 1 ? "thing" : "things"} to finish before saving`,
-    heading: "Finish these to save",
-    tone: "neutral",
-  };
 }

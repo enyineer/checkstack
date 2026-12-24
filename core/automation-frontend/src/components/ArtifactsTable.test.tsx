@@ -36,7 +36,7 @@ describe("ArtifactsTable", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
-    expect(headers).toEqual(["Details", "Status", "Type", "Key", "Created", "Actions"]);
+    expect(headers).toEqual(["Details", "Status", "What", "About", "Created", "Actions"]);
     expect(
       within(table).getByRole("link", { name: "checkout-api" }).getAttribute("href"),
     ).toBe("/systems/sys-1");
@@ -62,30 +62,30 @@ describe("ArtifactsTable", () => {
   it("expands a row to its data and collapses it again", () => {
     const { getByRole } = renderTable([row()]);
     const table = getByRole("table");
-    const toggle = within(table).getByRole("button", { name: "Show data of Incident" });
+    const toggle = within(table).getByRole("button", { name: "Show details of Incident" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(within(table).queryByText("inc-42")).toBeNull();
 
     fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(within(table).getByText("Incident id")).toBeTruthy();
+    expect(within(table).getByRole("term").textContent).toBe("Incident");
     expect(within(table).getByText("inc-42")).toBeTruthy();
 
-    fireEvent.click(within(table).getByRole("button", { name: "Hide data of Incident" }));
+    fireEvent.click(within(table).getByRole("button", { name: "Hide details of Incident" }));
     expect(within(table).queryByText("inc-42")).toBeNull();
   });
 
   it("offers a card list for small screens", () => {
     const { getByRole } = renderTable([row()]);
-    const list = getByRole("list", { name: "Artifacts" });
+    const list = getByRole("list", { name: "Results" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(1);
     expect(within(list).getByRole("link", { name: "checkout-api" })).toBeTruthy();
   });
 });
 
 describe("ArtifactDataView", () => {
-  it("says when an artifact has no data", () => {
+  it("says when a result has no details", () => {
     const { getByText } = render(<ArtifactDataView data={{}} />);
-    expect(getByText("This artifact has no data.")).toBeTruthy();
+    expect(getByText("This result has no details.")).toBeTruthy();
   });
 });

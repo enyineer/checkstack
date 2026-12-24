@@ -30,17 +30,17 @@ export function optionsOf<K extends string>(
 export const CONCURRENCY_MODE_LABELS: Readonly<
   Record<AutomationDefinition["mode"], SelectOptionLabel>
 > = {
-  single: { label: "Single", description: "Skip new events while a run is going" },
-  parallel: { label: "Parallel", description: "Run every event at the same time" },
-  queued: { label: "Queued", description: "Wait for the current run, then start" },
-  restart: { label: "Restart", description: "Cancel the current run and start again" },
+  single: { label: "Skip the new event", description: "Nothing new starts until the run is done." },
+  parallel: { label: "Run both", description: "Each event gets its own run right away." },
+  queued: { label: "Wait, then run", description: "The new event starts when the run is done." },
+  restart: { label: "Stop the old run", description: "The run is canceled and starts again with the new event." },
 };
 
 export const CONCURRENCY_SCOPE_LABELS: Readonly<
   Record<AutomationDefinition["concurrency_scope"], SelectOptionLabel>
 > = {
-  automation: { label: "Whole automation" },
-  context_key: { label: "Per system or incident" },
+  automation: { label: "Any run of this automation", description: "One run at a time, whatever it is about." },
+  context_key: { label: "A run about the same thing", description: "Runs about another system or incident do not count." },
 };
 
 /** `max_runs` only applies to these modes (see `AutomationDefinitionSchema.max_runs`). */
@@ -60,8 +60,8 @@ export const REPEAT_MODE_LABELS: Readonly<Record<RepeatModeKind, SelectOptionLab
 export type DelayMode = "fixed" | "template";
 
 export const DELAY_MODE_LABELS: Readonly<Record<DelayMode, SelectOptionLabel>> = {
-  fixed: { label: "Fixed duration" },
-  template: { label: "Template" },
+  fixed: { label: "A set time" },
+  template: { label: "Work it out in the run" },
 };
 
 export type NumericOperator = "above" | "below" | "between";
@@ -83,6 +83,6 @@ export const HEALTH_STATUS_LABELS: Readonly<
 };
 
 export const WINDOW_REFIRE_LABELS: Readonly<Record<Window["refire"], SelectOptionLabel>> = {
-  every: { label: "Every occurrence", description: "Fire on each event at or over the count" },
-  once: { label: "Once", description: "Fire when the count is first reached" },
+  every: { label: "Every time from then on", description: "One run for each event once the number is reached." },
+  once: { label: "Once", description: "One run when the number is reached for the first time." },
 };

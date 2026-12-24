@@ -73,11 +73,10 @@ function useIdNames({
  *
  * Query inputs are keyed by the sorted id list, so editing anything else in
  * the definition never refetches.
+ *
+ * For a place outside the editor; inside it, read `useTargetNames`.
  */
-export const TargetNamesProvider: React.FC<{
-  definition: unknown;
-  children: React.ReactNode;
-}> = ({ definition, children }) => {
+export function useTargetNamesOf(definition: unknown): TargetNameLookup {
   const ids = collectTargetIds(definition);
   const systems = useIdNames({ dimension: "systems", idsKey: ids.systems.join("\n") });
   const groups = useIdNames({ dimension: "groups", idsKey: ids.groups.join("\n") });
@@ -87,7 +86,7 @@ export const TargetNamesProvider: React.FC<{
   });
   const teams = useIdNames({ dimension: "teams", idsKey: ids.teams.join("\n") });
 
-  const lookup = React.useMemo<TargetNameLookup>(() => {
+  return React.useMemo<TargetNameLookup>(() => {
     const byDimension = new Map<TargetDimension, Map<string, string>>();
     const add = (dimension: TargetDimension, options: readonly TargetOption[] | undefined) =>
       byDimension.set(dimension, new Map((options ?? []).map((o) => [o.id, o.name])));
@@ -97,6 +96,14 @@ export const TargetNamesProvider: React.FC<{
     add("teams", teams);
     return ({ dimension, id }) => byDimension.get(dimension)?.get(id);
   }, [systems, groups, environments, teams]);
+}
 
-  return <TargetNamesContext.Provider value={lookup}>{children}</TargetNamesContext.Provider>;
-};
+/** The names of the edited definition, for every card in it. */
+export const TargetNamesProvider: React.FC<{
+  definition: unknown;
+  children: React.ReactNode;
+}> = ({ definition, children }) => (
+  <TargetNamesContext.Provider value={useTargetNamesOf(definition)}>
+    {children}
+  </TargetNamesContext.Provider>
+);

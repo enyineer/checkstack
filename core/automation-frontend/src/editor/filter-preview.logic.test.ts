@@ -174,6 +174,6 @@ describe("filterSampleFor", () => {
       schemaPayload: { severity: "low" },
     });
     expect(sample.payload).toEqual({ severity: "low" });
-    expect(sample.label).toContain("schema");
+    expect(sample.label).toContain("not real data");
   });
 });

@@ -679,6 +679,7 @@ export {
   ResourcePicker,
   type ResourcePickerProps,
   type SelectedResource,
+  resolveLocalResources,
   searchLocalResources,
   useLocalResourceSource,
 } from "./components/ResourcePicker";

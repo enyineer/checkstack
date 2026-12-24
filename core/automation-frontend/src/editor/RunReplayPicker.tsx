@@ -26,7 +26,7 @@ const RECENT_RUNS = 25;
 
 /**
  * The editor-level "Example data" picker: latest run, one of the recent runs,
- * or the schema example. Bound to the shared choice in the registry context,
+ * or a made-up example. Bound to the shared choice in the registry context,
  * so the editor bar and the script test panel's "Load from run" slot show and
  * change the SAME choice; every test tool re-seeds from it.
  *
@@ -42,7 +42,7 @@ export const ExampleDataPicker: React.FC<{
   const { automationId, exampleChoice, setExampleChoice, exampleScope } =
     useAutomationRegistry();
 
-  // Picker options: without readable runs only "Latest" and "Schema" remain.
+  // Picker options: without readable runs only "Latest" and the made-up example remain.
   const runsQuery = client.listRuns.useGatedQuery(
     { automationId: automationId ?? "", limit: RECENT_RUNS },
     { enabled: Boolean(automationId) },
@@ -71,7 +71,7 @@ export const ExampleDataPicker: React.FC<{
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="latest">Latest run</SelectItem>
-        <SelectItem value="schema">Schema example</SelectItem>
+        <SelectItem value="schema">Made-up example</SelectItem>
         {runOptions.length > 0 && (
           <>
             <SelectSeparator />
@@ -117,7 +117,7 @@ export const ExampleDataBar: React.FC = () => {
       <p
         role="status"
         className={cn(
-          "min-w-0 basis-full flex-1 text-xs sm:basis-auto",
+          "min-w-0 basis-full text-xs sm:flex-1 sm:basis-0",
           source.tone === "warning" ? "text-status-degraded-text" : "text-muted-foreground",
         )}
       >

@@ -3,12 +3,13 @@ import { useAutomationCrumbLabel } from "./automation-crumb";
 import {
   RUN_STATUS_FACET_ID,
   RUN_STATUS_OPTIONS,
+  RunProblemLine,
   RunTriggerCell,
 } from "./run-cells";
 import { describeRunSubject } from "./run-labels";
 import { useRunNames } from "./use-run-names";
-import { Link, useParams } from "react-router";
-import { History, ChevronLeft } from "lucide-react";
+import { useParams } from "react-router";
+import { History } from "lucide-react";
 import {
   isObjectMissing,
   usePluginClient,
@@ -20,18 +21,17 @@ import {
 import {
   AutomationApi,
   automationRoutes,
-  RunStatusSchema,
+  runResult,
+  RunResultSchema,
 } from "@checkstack/automation-common";
 import type { AutomationRun } from "@checkstack/automation-common";
 import {
   NotFound,
   PageLayout,
-  Button,
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
   type ListColumns,
-  LoadingSpinner,
   EmptyState,
   QueryBoundary,
   timeColumn,
@@ -39,12 +39,11 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
 import { runElapsed } from "./run-duration";
+import { AutomationTabs } from "../components/AutomationTabs";
 
 /**
- * Run history for a single automation. Status filter pinned to the top;
- * rows link to the run detail page. We also surface a `← Back to
- * automation` link in the header — the most common navigation from this
- * page is back to the parent edit page, not back to the list.
+ * The Runs tab of one automation: its runs, newest first, with the reason
+ * under each one that went wrong. The automation's name is in the path.
  */
 const RunsPageContent: React.FC = () => {
   const { automationId } = useParams<{ automationId: string }>();
@@ -64,7 +63,7 @@ const RunsPageContent: React.FC = () => {
   const statusFilter = parsedFacetValue({
     filters: filters.state,
     facetId: RUN_STATUS_FACET_ID,
-    schema: RunStatusSchema,
+    schema: RunResultSchema,
   });
 
   // Title and crumb only (never the runs' empty state).
@@ -95,17 +94,15 @@ const RunsPageContent: React.FC = () => {
 
   const columns: ListColumns<AutomationRun> = {
     status: {
-      sortValue: (run) => run.status,
-      filterValue: (run) => run.status,
+      sortValue: (run) => runResult(run),
+      filterValue: (run) => runResult(run),
       filterOptions: RUN_STATUS_OPTIONS,
-      // Pills: the whole point of this page is scanning for the runs that went
-      // wrong, so every outcome stays one click away.
-      filterKind: "pills",
-      cell: (run) => <RunStatusPill status={run.status} />,
+      cell: (run) => <RunStatusPill run={run} />,
     },
     name: {
       nameOf: "Automation",
       text: () => automation?.name ?? "Automation",
+      description: (run) => <RunProblemLine problem={run.problem} />,
     },
     facts: [
       {
@@ -117,7 +114,6 @@ const RunsPageContent: React.FC = () => {
         sortValue: (run) =>
           describeRunSubject({
             payload: run.triggerPayload,
-            contextKey: run.contextKey,
           }) ?? run.triggerEventId,
         cell: (run) => (
           <RunTriggerCell run={run} triggerName={names.triggerName} />
@@ -162,35 +158,16 @@ const RunsPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={
-        automation
-          ? `${automation.name} - runs`
-          : "Run history"
-      }
-      subtitle="Past executions of this automation."
+      title="Runs"
+      subtitle="Each time this automation ran, newest first."
       loading={accessLoading}
       allowed={allowed}
-      actions={
-        automationId && (
-          <Link
-            to={resolveRoute(automationRoutes.routes.edit, { automationId })}
-          >
-            <Button variant="secondary" size="sm">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              Back to automation
-            </Button>
-          </Link>
-        )
-      }
     >
+      {automationId && <AutomationTabs automationId={automationId} value="runs" />}
       <QueryBoundary
         query={runsQuery}
         resource="runs"
-        loading={
-          <div className="p-6">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
         // No automation id: the query is disabled, so there is nothing to show.
         idle={<></>}
       >
@@ -218,7 +195,7 @@ const RunsPageContent: React.FC = () => {
                   embedded
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title="No runs yet"
-                  description="Manually trigger the automation from the edit page to generate a run."
+                  description="This automation has not run yet. It runs when its trigger starts it, or when you press Run now."
                 />
               )
             }

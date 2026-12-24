@@ -31,9 +31,9 @@ const DIALOG_TITLE: Record<AddPoint, string> = {
 
 const DIALOG_DESCRIPTION: Record<AddPoint, string> = {
   triggers:
-    "Pick what starts this automation. Outcomes are about your systems; Advanced: events lists every raw event.",
-  conditions: "Pick a check that must hold before the actions run.",
-  actions: "Pick an action, a building block, or a condition step.",
+    "Outcomes: something happened to a system. Events: everything Checkstack records, for special cases.",
+  conditions: "Pick what must be true before the steps run.",
+  actions: "Pick what happens next.",
 };
 
 export interface AddItemDialogProps {
@@ -78,9 +78,15 @@ const defaultRenderTargetPicker: NonNullable<AddItemDialogProps["renderTargetPic
  * catalog and the optional target-first narrowing of the Outcomes tab.
  */
 export const AddItemDialog: React.FC<AddItemDialogProps> = (props) => {
-  const { triggers, actions, outcomes } = useAutomationRegistry();
+  const { triggers, actions, outcomes, artifactTypes } = useAutomationRegistry();
   return (
-    <AddItemDialogView {...props} triggers={triggers} actions={actions} outcomes={outcomes} />
+    <AddItemDialogView
+      {...props}
+      triggers={triggers}
+      actions={actions}
+      outcomes={outcomes}
+      results={artifactTypes}
+    />
   );
 };
 
@@ -96,11 +102,12 @@ export const AddItemDialogView: React.FC<
   triggers,
   actions,
   outcomes,
+  results,
   renderTargetPicker = defaultRenderTargetPicker,
 }) => {
   const context = React.useMemo(
-    () => ({ triggers, actions, outcomes, addPoint }),
-    [triggers, actions, outcomes, addPoint],
+    () => ({ triggers, actions, outcomes, results, addPoint }),
+    [triggers, actions, outcomes, results, addPoint],
   );
   const specs = React.useMemo(
     () => tabsForAddPoint({ addPoint, context }),
@@ -162,7 +169,7 @@ export const AddItemDialogView: React.FC<
           <StepTypePickerDisclosure
             label={
               hasInclude(target)
-                ? "Only outcomes for the picked target"
+                ? "Only what fits the systems you picked"
                 : "Pick the systems first, if you like"
             }
             open={targetOpen}

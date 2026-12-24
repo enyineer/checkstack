@@ -5,7 +5,8 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
   automationRoutes,
-  RunStatusSchema,
+  runResult,
+  RunResultSchema,
   type AutomationRun,
 } from "@checkstack/automation-common";
 import {
@@ -14,7 +15,6 @@ import {
   useDataTableFilters,
   parsedFacetValue,
   type ListColumns,
-  LoadingSpinner,
   EmptyState,
   QueryBoundary,
   timeColumn,
@@ -26,6 +26,7 @@ import { useRunNames } from "./use-run-names";
 import {
   RUN_STATUS_FACET_ID,
   RUN_STATUS_OPTIONS,
+  RunProblemLine,
   RunTriggerCell,
 } from "./run-cells";
 import { nextRunsLimit, RUNS_PAGE_SIZE } from "./all-runs.logic";
@@ -44,7 +45,7 @@ export const AllRunsPanel: React.FC = () => {
   const statusFilter = parsedFacetValue({
     filters: filters.state,
     facetId: RUN_STATUS_FACET_ID,
-    schema: RunStatusSchema,
+    schema: RunResultSchema,
   });
   const [limit, setLimit] = React.useState(RUNS_PAGE_SIZE);
 
@@ -55,8 +56,8 @@ export const AllRunsPanel: React.FC = () => {
   });
   // Same input as the Automations tab's unfiltered list, so the two share one
   // cache entry. Names only: a run of a deleted automation (or one past the
-  // first 100), or every run when the list cannot be read, shows its short id
-  // instead. Labels only: never the runs' empty state.
+  // first 100), or every run when the list cannot be read, says "Another
+  // automation" instead. Labels only: never the runs' empty state.
   const automationsData = readyData(
     client.listAutomations.useGatedQuery({ limit: 100, offset: 0 }),
   );
@@ -66,7 +67,7 @@ export const AllRunsPanel: React.FC = () => {
     [automationsData],
   );
   const automationName = (id: string) =>
-    automationNames.get(id) ?? `Automation ${id.slice(0, 8)}`;
+    automationNames.get(id) ?? "Another automation";
 
   // Paging footer only; the table renders inside the QueryBoundary below.
   const runsData = readyData(runsQuery);
@@ -82,16 +83,16 @@ export const AllRunsPanel: React.FC = () => {
 
   const columns: ListColumns<AutomationRun> = {
     status: {
-      sortValue: (run) => run.status,
-      filterValue: (run) => run.status,
+      sortValue: (run) => runResult(run),
+      filterValue: (run) => runResult(run),
       filterOptions: RUN_STATUS_OPTIONS,
-      filterKind: "pills",
-      cell: (run) => <RunStatusPill status={run.status} />,
+      cell: (run) => <RunStatusPill run={run} />,
     },
     name: {
       id: "automation",
       nameOf: "Automation",
       text: (run) => automationName(run.automationId),
+      description: (run) => <RunProblemLine problem={run.problem} />,
     },
     facts: [
       {
@@ -136,11 +137,7 @@ export const AllRunsPanel: React.FC = () => {
       <QueryBoundary
         query={runsQuery}
         resource="runs"
-        loading={
-          <div className="p-6">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {(data) => (
           <DataTable
@@ -163,7 +160,7 @@ export const AllRunsPanel: React.FC = () => {
                       ? "No runs you can see"
                       : "No runs yet"
                   }
-                  description="Runs appear here when an automation's trigger fires or someone runs it manually."
+                  description="Runs appear here when something starts an automation, or when somebody runs one by hand."
                 />
               )
             }

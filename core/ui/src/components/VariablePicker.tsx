@@ -131,7 +131,7 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         )}
       </PopoverTrigger>
       <PopoverContent
-        className={`w-80 p-0 ${contentClassName ?? ""}`.trim()}
+        className={`w-96 max-w-[calc(100vw-1rem)] p-0 ${contentClassName ?? ""}`.trim()}
         align="start"
       >
         <div className="border-b border-border px-2 py-2">
@@ -223,17 +223,17 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
           className={cn("flex min-w-0 flex-1 items-center gap-2 py-1 pr-2 text-left hover:bg-accent hover:text-accent-foreground", touchTargetHeight)}
           title={`Insert {{${node.templateRef ?? node.path}}}`}
         >
-          <code className="flex-1 truncate font-mono">{leafName(node.path)}</code>
+          <code className="min-w-0 shrink-0 max-w-full truncate font-mono">{leafName(node.path)}</code>
           {node.example !== undefined && (
             <span
-              className="max-w-[40%] truncate font-mono text-xs text-muted-foreground"
+              className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground"
               title={`${node.exampleLabel ?? "Example"}: ${node.example}`}
               data-testid="variable-example"
             >
               {node.example}
             </span>
           )}
-          <span className="shrink-0 font-mono text-xs text-muted-foreground">
+          <span className="ml-auto shrink-0 font-mono text-xs text-muted-foreground">
             {node.type}
           </span>
         </button>

@@ -749,6 +749,7 @@
       "prepareConfigSubmit": "function",
       "resolveEffectiveStatuses": "function",
       "resolveIntlZone": "function",
+      "resolveLocalResources": "function",
       "resolveSystemLabel": "function",
       "schemaSectionIssues": "function",
       "schemaSectionSummary": "function",

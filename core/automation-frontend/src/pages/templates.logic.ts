@@ -20,12 +20,30 @@ export function groupTemplatesByCategory({
   return [...byCategory.entries()];
 }
 
-/** "Needs: Jira connection, AI connection", or undefined when nothing is needed. */
+/** "a Jira connection, an AI connection and a Slack connection" */
+function listed(labels: readonly string[]): string {
+  return new Intl.ListFormat("en", { style: "long", type: "conjunction" }).format(labels);
+}
+
+/** "a" or "an" before a label, by its first letter. */
+function withArticle(label: string): string {
+  return `${/^[aeiou]/i.test(label) ? "an" : "a"} ${label}`;
+}
+
+/**
+ * What a template relies on here, in the words of its state: "Uses your Jira
+ * connection" when all of it is set up, "Needs a Jira connection" for what is
+ * still missing. Undefined when the template relies on nothing.
+ */
 export function needsLabel({
   template,
 }: {
   template: Pick<AutomationTemplateInfo, "requirements">;
 }): string | undefined {
+  const missing = template.requirements.filter((r) => !r.satisfied);
+  if (missing.length > 0) {
+    return `Needs ${listed(missing.map((r) => withArticle(r.label)))}`;
+  }
   if (template.requirements.length === 0) return undefined;
-  return `Needs: ${template.requirements.map((r) => r.label).join(", ")}`;
+  return `Uses your ${listed(template.requirements.map((r) => r.label))}`;
 }

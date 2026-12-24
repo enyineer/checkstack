@@ -13,7 +13,6 @@ import {
   DurationInput,
   TemplateValueInput,
   Toggle,
-  Badge,
   Select,
   SelectContent,
   SelectItem,
@@ -22,7 +21,6 @@ import {
   VariablePicker,
   type TemplateCompletionProvider,
   type VariableNode,
-  DefinitionName,
   StepPanelPortal,
   STEP_SELECTED_CLASS,
   useStepPanelItem,
@@ -100,9 +98,9 @@ export const TriggersEditor: React.FC<TriggersEditorProps> = ({
       </CardHeader>
       <CardContent className="space-y-2 p-3">
         {value.length === 0 && (
-          <p className="text-xs italic text-muted-foreground">
-            Step 1, "When": add what should start this automation, such as an
-            incident being created or a schedule. It needs at least one trigger.
+          <p className="text-sm text-muted-foreground">
+            Add what starts this automation, such as an incident that is opened
+            or a schedule. It needs at least one trigger.
           </p>
         )}
         {value.map((trigger, index) => (
@@ -197,6 +195,8 @@ const TriggerCard: React.FC<{
   });
   const { visible: showErrors, touch } = useCardErrorVisibility({
     key: triggerKey({ id: value.id, index }),
+    path: ["triggers", index],
+    open: panel.open,
   });
   // Leaving the editor counts as touching the card.
   const wasSelected = React.useRef(false);
@@ -250,7 +250,7 @@ const TriggerCard: React.FC<{
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <HelpLabel helpId="trigger.id" htmlFor={`trigger-id-${index}`}>
-            ID
+            Name in conditions
           </HelpLabel>
           <Input
             id={`trigger-id-${index}`}
@@ -271,7 +271,7 @@ const TriggerCard: React.FC<{
                 id: defaultTriggerId(value, siblingIds),
               });
             }}
-            placeholder="Generated on blur"
+            placeholder="Filled in for you"
             disabled={disabled}
             className="font-mono text-xs"
           />
@@ -287,7 +287,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
-            ariaLabel="Dwell: fire only if the matched state still holds"
+            ariaLabel="Only if it lasts for a while"
             checked={value.for !== undefined}
             onCheckedChange={(checked) =>
               onChange({
@@ -297,8 +297,8 @@ const TriggerCard: React.FC<{
             }
             disabled={disabled}
           />
-          <HelpLabel helpId="trigger.dwell" subject="Dwell">
-            Dwell: fire only if the matched state still holds after
+          <HelpLabel helpId="trigger.dwell" subject="Only if it lasts">
+            Only if it lasts for
           </HelpLabel>
         </div>
         {value.for !== undefined && (
@@ -312,7 +312,7 @@ const TriggerCard: React.FC<{
       <div className="space-y-1">
         <div className="flex items-center gap-2">
           <Toggle
-            ariaLabel="Rate: fire only after N occurrences within a window"
+            ariaLabel="Only after it happened several times"
             checked={value.window !== undefined}
             onCheckedChange={(checked) =>
               onChange({
@@ -324,8 +324,8 @@ const TriggerCard: React.FC<{
             }
             disabled={disabled}
           />
-          <HelpLabel helpId="trigger.window" subject="Rate">
-            Rate: fire only after N occurrences within a window
+          <HelpLabel helpId="trigger.window" subject="Several times">
+            Only after it happened several times
           </HelpLabel>
         </div>
         {value.window !== undefined && (
@@ -348,7 +348,7 @@ const TriggerCard: React.FC<{
         id={`trigger-${stableKey}`}
         title={title}
         summary={summary}
-        category={outcome ? "Outcome" : "Trigger"}
+        category="Trigger"
         icon={outcome ? "Target" : "Zap"}
         onOpenSheet={panel.open}
         actions={menuItems}
@@ -358,7 +358,7 @@ const TriggerCard: React.FC<{
       <StepPanelPortal
         item={panel}
         title={title}
-        description={outcome ? "Outcome trigger" : "Trigger"}
+        description="Trigger"
       >
         {selected && outcome ? (
           <OutcomeTriggerCard
@@ -375,17 +375,14 @@ const TriggerCard: React.FC<{
             {selected && (
               // Read-only context for the configured trigger — the event/kind is
               // chosen up front in the Add dialog, so it isn't editable here.
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Badge variant="outline" className="text-xs">
-                  <DefinitionName namespace="plugin" id={selected.ownerPluginId} />
-                </Badge>
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <span className="min-w-0">{selected.description}</span>
                 <HelpButton helpId="trigger.event" subject="Triggers" />
               </div>
             )}
             {selected?.configSchema && (
               <div className="space-y-1">
-                <Label className="text-xs">Trigger configuration</Label>
+                <Label className="text-xs">Settings</Label>
                 <DynamicForm
                   schema={selected.configSchema}
                   optionsResolvers={optionsResolvers}
@@ -454,7 +451,7 @@ const WindowInput: React.FC<{
         />
       </div>
       <FormGrid>
-        <FormRow label="Occurrences" htmlFor={`${baseId}-count`} size="sm">
+        <FormRow label="How many times" htmlFor={`${baseId}-count`} size="sm">
           <Input
             id={`${baseId}-count`}
             type="number"
@@ -469,7 +466,7 @@ const WindowInput: React.FC<{
             className="text-xs"
           />
         </FormRow>
-        <FormRow label="Fire" htmlFor={`${baseId}-refire`} size="sm" hint={WINDOW_REFIRE_LABELS[value.refire].description}>
+        <FormRow label="Then start a run" htmlFor={`${baseId}-refire`} size="sm" hint={WINDOW_REFIRE_LABELS[value.refire].description}>
           <Select
             value={value.refire}
             onValueChange={(next) =>
@@ -492,7 +489,7 @@ const WindowInput: React.FC<{
       </FormGrid>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
-          <HelpLabel helpId="trigger.partitionBy">Partition by</HelpLabel>
+          <HelpLabel helpId="trigger.partitionBy">Count separately for each</HelpLabel>
           {!disabled && (
             <VariablePicker
               scope={variableNodes}
@@ -519,14 +516,14 @@ const WindowInput: React.FC<{
               partitionBy: next.trim() === "" ? undefined : next,
             })
           }
-          placeholder={`Leave blank to count ${defaultPartition}`}
+          placeholder={`Empty: ${defaultPartition}`}
           mode="expression"
           completionProvider={completionProvider}
           disabled={disabled}
         />
         <p className="text-muted-foreground text-xs">
-          Bare expression (no <code>{"{{ }}"}</code>) for the key the count is
-          bucketed by. Blank counts {defaultPartition}.
+          A field of the event, without curly brackets. Leave it empty to
+          count {defaultPartition}.
         </p>
       </div>
     </div>

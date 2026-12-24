@@ -17,13 +17,14 @@
  */
 import type {
   ActionInfo,
+  ArtifactTypeInfo,
   Target,
   TargetDimension,
   TriggerInfo,
   OutcomeInfo,
   TriggerOutcomeInfo,
 } from "@checkstack/automation-common";
-import { matchesStepTypeQuery } from "@checkstack/ui";
+import { humanizeKey, matchesStepTypeQuery } from "@checkstack/ui";
 import { type LucideIconName } from "@checkstack/common";
 import { ACTION_KIND_META, type ActionKind } from "./action-helpers";
 import {
@@ -107,7 +108,7 @@ export const ADD_TABS: readonly AddTabSpec[] = [
   },
   {
     id: "triggers",
-    label: "Advanced: events",
+    label: "Events",
     addPoints: ["triggers"],
     searchFor: "events",
     emptyText: "No matching events.",
@@ -231,7 +232,7 @@ export function schemaFields(schema: unknown): AddItemField[] {
   return Object.entries(properties)
     .filter(([, prop]) => prop && prop["x-hidden"] !== true)
     .map(([key, prop]) => ({
-      name: typeof prop.title === "string" ? prop.title : key,
+      name: typeof prop.title === "string" ? prop.title : humanizeKey(key),
       description: typeof prop.description === "string" ? prop.description : undefined,
       required: requiredSet.has(key),
     }));
@@ -247,6 +248,8 @@ export interface AddItemSourceContext {
    */
   outcomes?: readonly OutcomeInfo[];
   actions: readonly ActionInfo[];
+  /** What steps can create, for the name of an action's result. */
+  results?: ReadonlyArray<Pick<ArtifactTypeInfo, "qualifiedId" | "displayName">>;
   /**
    * Where the dialog was opened. The Outcomes tab lists trigger labels at
    * the triggers add point and condition labels everywhere else.
@@ -256,6 +259,18 @@ export interface AddItemSourceContext {
 
 const byCategoryThenLabel = (a: AddItem, b: AddItem): number =>
   a.category.localeCompare(b.category) || a.label.localeCompare(b.label);
+
+/** What an action creates, by name; nothing when its plugin does not say. */
+function resultFact({
+  action,
+  results = [],
+}: {
+  action: ActionInfo;
+  results: AddItemSourceContext["results"];
+}): Array<{ label: string; value: string }> {
+  const name = results.find((type) => type.qualifiedId === action.produces)?.displayName;
+  return name ? [{ label: "Creates", value: name }] : [];
+}
 
 /** Where each tab's items come from. */
 export const ADD_ITEM_SOURCES: Record<
@@ -322,7 +337,7 @@ export const ADD_ITEM_SOURCES: Record<
           }),
         ),
     ),
-  actions: ({ actions }) =>
+  actions: ({ actions, results }) =>
     actions
       .map((action): AddItem => ({
         id: action.qualifiedId,
@@ -332,10 +347,7 @@ export const ADD_ITEM_SOURCES: Record<
         category: action.category,
         icon: "Zap",
         keywords: [action.qualifiedId, action.ownerPluginId, action.category],
-        facts: [
-          { label: "Plugin", value: action.ownerPluginId },
-          ...(action.produces ? [{ label: "Produces", value: action.produces }] : []),
-        ],
+        facts: resultFact({ action, results }),
         fields: schemaFields(action.configSchema),
         payload: { type: "provider-action", qualifiedId: action.qualifiedId },
       }))
@@ -384,10 +396,9 @@ function eventItem({ trigger, tab }: { trigger: TriggerInfo; tab: AddTabId }): A
     category: trigger.category,
     icon: tab === "outcomes" ? "Target" : "Zap",
     keywords: [trigger.qualifiedId, trigger.ownerPluginId, trigger.category],
-    facts: [
-      { label: "Plugin", value: trigger.ownerPluginId },
-      ...(trigger.contextKeyLabel ? [{ label: "Runs per", value: trigger.contextKeyLabel }] : []),
-    ],
+    facts: trigger.contextKeyLabel
+      ? [{ label: "One run for each", value: trigger.contextKeyLabel }]
+      : [],
     fields: schemaFields(trigger.configSchema),
     payload: { type: "trigger", event: trigger.qualifiedId },
     ...(tab === "outcomes" ? { targetDimensions: [] } : {}),
@@ -429,11 +440,7 @@ function outcomeConditionItem(outcome: OutcomeInfo): AddItem {
       outcome.label,
       ...(outcome.conditionLabel ? [outcome.conditionLabel] : []),
     ],
-    facts: [
-      { label: "Plugin", value: outcome.ownerPluginId },
-      { label: "Targets", value: outcome.targetDimensions.join(", ") },
-      ...(outcome.conditionOnly ? [{ label: "Kind", value: "condition only" }] : []),
-    ],
+    facts: [],
     fields: schemaFields(outcome.paramsSchema),
     payload: { type: "outcome-condition", outcomeId: outcome.qualifiedId },
     targetDimensions: outcome.targetDimensions,
@@ -465,11 +472,7 @@ function outcomeItem({
       trigger.displayName,
       ...(outcome.conditionLabel ? [outcome.conditionLabel] : []),
     ],
-    facts: [
-      { label: "Plugin", value: trigger.ownerPluginId },
-      { label: "Targets", value: outcome.targetDimensions.join(", ") },
-      ...(asCondition ? [] : [{ label: "Kind", value: outcome.shape === "state" ? "state change" : "event" }]),
-    ],
+    facts: [],
     fields: schemaFields(trigger.configSchema),
     payload: asCondition
       ? { type: "outcome-condition", outcomeId: trigger.qualifiedId }

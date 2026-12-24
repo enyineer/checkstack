@@ -77,16 +77,16 @@ export const SystemAutomationsTab: React.FC<Props> = ({ system }) => {
                   })}
                   className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2 text-sm hover:bg-hover"
                 >
-                  <RunStatusPill status={run.status} />
+                  <RunStatusPill run={run} />
                   <span className="text-muted-foreground numeric">
                     <DateTimeText value={run.startedAt} />
                   </span>
                   <span className="text-muted-foreground numeric">
                     {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
                   </span>
-                  {run.errorMessage && (
+                  {run.problem && (
                     <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                      {run.errorMessage}
+                      {run.problem}
                     </span>
                   )}
                 </Link>

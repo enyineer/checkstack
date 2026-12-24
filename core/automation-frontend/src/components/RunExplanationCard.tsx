@@ -50,7 +50,7 @@ export const RunExplanationCard: React.FC<{
         <CardTitle className="text-base">What happened</CardTitle>
         <div className="flex flex-wrap gap-2">
           <Button variant="secondary" size="sm" onClick={() => setCheckOpen(true)}>
-            Check this event
+            Check the event again
           </Button>
           <Button
             variant="secondary"
@@ -79,14 +79,14 @@ export const RunExplanationCard: React.FC<{
           />
         ) : explanation ? (
           <>
-            <p className="text-sm font-medium" data-testid="explanation-headline">
+            <p className="text-lg font-semibold" data-testid="explanation-headline">
               {explanation.headline}
             </p>
             <ExplanationItems items={explanation.items} />
           </>
         ) : (
           <p className="text-sm text-muted-foreground italic">
-            No explanation available for this run.
+            There is no explanation for this run.
           </p>
         )}
       </CardContent>

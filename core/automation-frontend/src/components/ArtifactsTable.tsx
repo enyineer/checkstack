@@ -32,7 +32,7 @@ const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
     );
   }
   if (display.kind === "text") {
-    return <span className="[overflow-wrap:anywhere] font-mono text-xs">{display.text}</span>;
+    return <span className="[overflow-wrap:anywhere]">{display.text}</span>;
   }
   return <NoValue />;
 };
@@ -60,16 +60,16 @@ const ExpandButton: React.FC<{
       onClick={onToggle}
       aria-expanded={expanded}
       aria-controls={controls}
-      label={`${expanded ? "Hide" : "Show"} data of ${row.typeLabel}`}
+      label={`${expanded ? "Hide" : "Show"} details of ${row.typeLabel}`}
       icon={<Icon aria-hidden="true" />}
     />
   );
 };
 
 /**
- * The Artifacts tab's list: status with closed time, type, key (a system key
- * links to the system), created time and the producing run. A row expands
- * to the artifact's data. A table from `sm` up, stacked cards below, so it
+ * The list of results: status with closed time, what it is, what it is about
+ * (a system links to its page), created time and the run. A row expands to its
+ * details. A table from `sm` up, stacked cards below, so it
  * stays usable on a phone.
  */
 export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
@@ -97,8 +97,8 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
                 <span className="sr-only">Details</span>
               </TableHead>
               <TableHead>Status</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Key</TableHead>
+              <TableHead>What</TableHead>
+              <TableHead>About</TableHead>
               <TableHead>Created</TableHead>
               <TableHead>
                 <span className="sr-only">Actions</span>
@@ -150,7 +150,7 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
         </Table>
       </div>
 
-      <ul className="flex flex-col gap-2 sm:hidden" aria-label="Artifacts">
+      <ul className="flex flex-col gap-2 sm:hidden" aria-label="Results">
         {rows.map((row) => {
           const isExpanded = expanded.has(row.id);
           const detailId = `artifact-data-mobile-${row.id}`;

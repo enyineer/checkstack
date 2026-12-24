@@ -112,8 +112,8 @@ export interface ActionCardProps {
   /**
    * Validation messages attached to this card. When non-empty the card
    * is marked with a destructive border + warning icon and the messages
-   * are listed in the header, so the operator sees *which* card (and
-   * field) is wrong without a separate panel.
+   * are listed in the header while the card is collapsed. Pass finished
+   * sentences that name fields by their label, never by their key.
    */
   errors?: string[];
 }
@@ -252,7 +252,11 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" />
           )}
           {hasErrors ? (
-            <AlertTriangle className="w-4 h-4 shrink-0 text-destructive" />
+            <AlertTriangle
+              className="w-4 h-4 shrink-0 text-destructive"
+              aria-label="Needs attention"
+              role="img"
+            />
           ) : (
             icon && <DynamicIcon name={icon} className="w-4 h-4 shrink-0" />
           )}
@@ -283,12 +287,13 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 {summary ?? description}
               </p>
             )}
-            {hasErrors && (
+            {/* Expanded, the form below names each problem at its field. */}
+            {hasErrors && !isExpanded && (
               <ul className="mt-0.5 space-y-0.5">
                 {errors!.map((error, index) => (
                   <li
                     key={index}
-                    className="text-xs font-mono text-destructive"
+                    className="text-xs text-destructive"
                   >
                     {error}
                   </li>
@@ -332,7 +337,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               <Toggle
                 checked={isEnabled}
                 onCheckedChange={onEnabledChange}
-                ariaLabel={isEnabled ? "Disable action" : "Enable action"}
+                ariaLabel={`${title}: on or off`}
               />
             )}
             {actions && actions.length > 0 && (
