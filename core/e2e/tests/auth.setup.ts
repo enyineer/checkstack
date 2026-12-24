@@ -67,5 +67,14 @@ setup("authenticate (onboard first admin)", async ({ page }) => {
   await expectNoErrorBoundary({ page });
   expect(shellErrors).toEqual([]);
 
+  // A new installation starts with sign-up closed. The other actors of the
+  // suite sign up themselves, so the administrator opens it.
+  const status = await page.request.post("/api/auth/getRegistrationStatus", { data: { json: {} } });
+  expect((await status.json()).json).toEqual({ allowRegistration: false });
+  const opened = await page.request.post("/api/auth/setRegistrationStatus", {
+    data: { json: { allowRegistration: true } },
+  });
+  expect(opened.ok(), await opened.text()).toBe(true);
+
   await page.context().storageState({ path: ADMIN_STORAGE_STATE });
 });

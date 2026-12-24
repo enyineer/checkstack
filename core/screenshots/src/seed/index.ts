@@ -93,6 +93,8 @@ export async function seed({
     // On-call last: its schedules, policies and pages refer to the systems,
     // teams and AI connection created above.
     console.log("  seeding on-call: people, schedules, policies, pages...");
+    // The demo people sign up themselves, which a new installation does not allow.
+    await client.auth.setRegistrationStatus({ allowRegistration: true });
     await seedOncall({
       client,
       adminUserId: result.adminUserId,

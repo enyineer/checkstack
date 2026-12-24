@@ -86,6 +86,14 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
   (**Settings > Organization > Sign-in > Registration**,
   `/settings/sign-in/registration`) to give every address the same answer.
 
+### Who may create an account
+
+In a new installation only administrators create accounts, under **Settings > Organization > Teams and access > Users**. To let people create one themselves, turn on **Allow registration** under **Settings > Organization > Sign-in > Registration** (`/settings/sign-in/registration`). Everybody who can open Checkstack can then sign up and gets the Viewer role.
+
+The setting also decides about the first sign-in through a method such as GitHub, LDAP or SAML. While it is off, somebody without an account is refused there too. Turn it on when your directory should create the accounts.
+
+An installation from before 1.0 keeps the choice it had. If you never changed it, registration stays on.
+
 ### Turning sign-in methods on and off
 
 The **Status** switch on a sign-in method's setup page (open it from **Settings > Organization > Sign-in > Sign-in methods**, `/settings/sign-in/strategy/<id>`) is enforced

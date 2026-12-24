@@ -512,6 +512,13 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
   const candidate = await stack.startPod({ image: options["candidate-browser"], label: "fresh", port, browser: true });
   timed({ what: "release candidate first start, until ready", ms: await candidate.ready() });
   await createClient({ baseUrl: candidate.baseUrl, headers: {} }).call({ path: "auth/v1/completeOnboarding", input: ADMIN });
+  // Nobody saves this setting here, so an upgrade must keep what applied unsaved.
+  const signUpOpen = async (baseUrl: string): Promise<boolean> =>
+    z
+      .object({ allowRegistration: z.boolean() })
+      .loose()
+      .parse(await createClient({ baseUrl, headers: {} }).call({ path: "auth/v1/getRegistrationStatus" })).allowRegistration;
+  const signUpWasOpen = await signUpOpen(candidate.baseUrl);
   const { pod, seeded } = await upgradeCandidate({
     stack,
     upstream,
@@ -523,6 +530,10 @@ async function runFreshCandidate({ stack, upstream, port, checks }: Scenario): P
     image: browserTarget,
     candidateImage: options["candidate-browser"],
     browser: true,
+  });
+  await checks.check("whether people may sign up themselves is unchanged", async () => {
+    const isOpen = await signUpOpen(pod.baseUrl);
+    if (isOpen !== signUpWasOpen) throw new Error(`was ${signUpWasOpen}, is now ${isOpen}`);
   });
   await checks.check("the admin is not told that 0.x behavior changed here", async () => {
     const { entries } = z

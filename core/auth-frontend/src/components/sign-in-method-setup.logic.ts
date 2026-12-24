@@ -78,10 +78,16 @@ export function noMethodEnabled({
 /** What the Status section's switch does, in words an admin acts on. */
 export function strategyStatusDescription({
   displayName,
+  newcomersRefused = false,
 }: {
   displayName: string;
+  /** Registration is off, so this method lets in only people with an account. */
+  newcomersRefused?: boolean;
 }): string {
-  return `Turn it on to let people sign in with ${displayName}. While it is off, people who use it cannot sign in, and nobody can start a new sign-in with it. Their accounts and data are kept.`;
+  const text = `Turn it on to let people sign in with ${displayName}. While it is off, people who use it cannot sign in, and nobody can start a new sign-in with it. Their accounts and data are kept.`;
+  return newcomersRefused
+    ? `${text} Registration is off, so only people who already have an account can use it. To let new people in, turn on "Allow registration" under Sign-in > Registration.`
+    : text;
 }
 
 const isBlank = (entry: unknown): boolean => entry === undefined || entry === "";

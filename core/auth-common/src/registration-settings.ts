@@ -8,6 +8,10 @@ import { authAccess } from "./access";
  * The platform serves the get / update procedures and reloads authentication
  * when a change is saved; the (anonymous) `getRegistrationStatus` stays a
  * hand-written read for the sign-in page.
+ *
+ * Off for a new installation. One from before 1.0 that never saved the setting
+ * had it on; the auth backend stores that at its first start
+ * (`settleRegistration`), so an upgrade changes nothing.
  */
 export const registrationSettings = defineSettings({
   id: "platform.registration",
@@ -15,12 +19,12 @@ export const registrationSettings = defineSettings({
   schema: z.object({
     allowRegistration: z
       .boolean()
-      .default(true)
+      .default(false)
       .describe(
-        "When enabled, new users can create accounts. When disabled, only existing users can sign in.",
+        "When on, anyone who can open Checkstack can create an account and gets the Viewer role. This also covers the first sign-in through a method such as GitHub, LDAP or SAML. When off, only people who already have an account can sign in.",
       ),
   }),
-  default: { allowRegistration: true },
+  default: { allowRegistration: false },
   access: authAccess.registration,
   names: { get: "getRegistrationSettings", update: "setRegistrationStatus" },
   ai: {

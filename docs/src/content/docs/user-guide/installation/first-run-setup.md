@@ -128,6 +128,7 @@ Before pointing real production systems at Checkstack:
 
 - **Back up the database.** Even on day one. Postgres dumps plus your `.env` (or the equivalent Kubernetes Secret backup) are the minimum.
 - **Pin your image tag.** Never `:latest`. See [Upgrading](/checkstack/user-guide/installation/upgrading/).
+- **Let your team in.** Only you can create accounts at first, under **Settings > Organization > Teams and access > Users**. If people should sign up themselves, or come in through GitHub, LDAP or SAML, turn on [registration](/checkstack/user-guide/reference/authentication-strategies/#who-may-create-an-account).
 - **Lock down access.** New accounts get the Viewer role, which can see most things. If that is too permissive, create a custom role with a narrower base preset and assign it before more accounts exist.
 - **Verify TLS.** If `BASE_URL` is `https://...`, confirm the certificate is valid and the proxy forwards the WebSocket upgrade headers.
 

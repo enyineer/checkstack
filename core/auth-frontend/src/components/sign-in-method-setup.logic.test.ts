@@ -105,6 +105,13 @@ describe("strategyStatusDescription / strategySaveSummary / testResetKey", () =>
     expect(strategyStatusDescription({ displayName: "LDAP" })).toContain("cannot sign in");
   });
 
+  it("says that new people are refused while registration is off", () => {
+    expect(strategyStatusDescription({ displayName: "LDAP" })).not.toContain("Registration");
+    expect(strategyStatusDescription({ displayName: "LDAP", newcomersRefused: true })).toContain(
+      "Registration is off, so only people who already have an account can use it.",
+    );
+  });
+
   it("summarizes the save by what changes", () => {
     expect(strategySaveSummary({ displayName: "LDAP", enabled: true, wasEnabled: false })).toContain("turns it on");
     expect(strategySaveSummary({ displayName: "LDAP", enabled: false, wasEnabled: true })).toContain("can no longer sign in");

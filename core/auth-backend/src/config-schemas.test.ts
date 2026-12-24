@@ -67,16 +67,16 @@ describe("mcpOAuthSettings", () => {
 });
 
 describe("registrationSettings", () => {
-  test("registration is allowed by default", () => {
+  test("registration is off by default", () => {
     expect(registrationSettings.schema.parse({})).toEqual({
-      allowRegistration: true,
+      allowRegistration: false,
     });
   });
 
-  test("registration can be explicitly disabled", () => {
+  test("registration can be turned on", () => {
     expect(
-      registrationSettings.schema.parse({ allowRegistration: false }),
-    ).toEqual({ allowRegistration: false });
+      registrationSettings.schema.parse({ allowRegistration: true }),
+    ).toEqual({ allowRegistration: true });
   });
 
   test("rejects a non-boolean allowRegistration", () => {

@@ -312,6 +312,7 @@ export async function seedQa({ databaseUrl }: { databaseUrl: string }): Promise<
   await seedProblems({ databaseUrl, adminUserId: profile.id });
   await seedMisc({ client, adminUserId: profile.id });
   await seedConnections({ client });
+  await client.auth.setRegistrationStatus({ allowRegistration: true });
   await seedPeople({ client });
   await seedAutomations({ client });
   await mkdir(path.join(REPO_ROOT, ".screenshots"), { recursive: true });

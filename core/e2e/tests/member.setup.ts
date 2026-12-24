@@ -7,8 +7,8 @@ import { MEMBER_USER, MEMBER_STORAGE_STATE } from "./support/auth";
  * produces a plain, NON-admin member). Persists the member's better-auth session
  * to `MEMBER_STORAGE_STATE` for the permissions spec to reuse via `storageState`.
  *
- * Registration goes through the PUBLIC `/auth/register` credential flow, which a
- * fresh instance allows by default (`allowRegistration` defaults to true). On
+ * Registration goes through the PUBLIC `/auth/register` credential flow, which
+ * `auth.setup.ts` opened (a new installation starts with it closed). On
  * success the page does a full navigation to "/", landing logged in.
  */
 setup("register a non-admin member", async ({ page }) => {

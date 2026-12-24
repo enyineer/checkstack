@@ -481,12 +481,12 @@ describe("Auth Router", () => {
     });
   });
 
-  it("getRegistrationStatus returns default true", async () => {
+  it("getRegistrationStatus is off by default", async () => {
     const context = createMockRpcContext({ user: undefined }); // Public endpoint
     const result = await call(router.getRegistrationStatus, undefined, {
       context,
     });
-    expect(result.allowRegistration).toBe(true);
+    expect(result.allowRegistration).toBe(false);
   });
 
   // ==========================================================================

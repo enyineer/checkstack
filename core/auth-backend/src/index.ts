@@ -53,6 +53,7 @@ import {
   readEnrichedUser,
 } from "./utils/user";
 import { createAuthRouter } from "./router";
+import { settleRegistration } from "./settle-registration";
 import { SESSION_COOKIE_CACHE_MAX_AGE_SECONDS } from "./account-sessions";
 import { resolveLiveBrowserSession } from "./browser-session-guard";
 import { createAuthStrategyRegistry } from "./strategy-registry";
@@ -553,6 +554,14 @@ export default createBackendPlugin({
         // mutable module-level `authCache`.
         const resolvedAuthCache = createAuthCache({ cacheManager, logger });
         authCache = resolvedAuthCache;
+
+        await settleRegistration({
+          settings,
+          hasUsers: async () => {
+            const first = await database.select({ id: schema.user.id }).from(schema.user).limit(1);
+            return first.length > 0;
+          },
+        });
 
         // Dev-auth seed: with CHECKSTACK_DEV_AUTH, every request authenticates
         // as a stable synthetic "dev-user" (see core/backend `dev-auth.ts`) that

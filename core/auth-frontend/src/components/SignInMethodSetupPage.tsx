@@ -136,6 +136,9 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
   );
   const optionsResolvers = useMemo(() => ({ roleOptions }), [roleOptions]);
 
+  // Says nothing until it is read: never claim registration is off by mistake.
+  const registration = readyData(client.getRegistrationStatus.useGatedQuery({}));
+
   const hasBefore = strategy.setupUrls.length > 0 || Boolean(strategy.adminInstructions);
   const leadSections = useMemo(
     () => (hasBefore ? [{ id: BEFORE_YOU_START_SECTION, title: "Before you start" }] : undefined),
@@ -290,7 +293,11 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
         enabled,
         onEnabledChange: setEnabled,
         label: `Let people sign in with ${strategy.label}`,
-        description: strategyStatusDescription({ displayName: strategy.label }),
+        description: strategyStatusDescription({
+          displayName: strategy.label,
+          newcomersRefused:
+            !strategy.requiresManualRegistration && registration?.allowRegistration === false,
+        }),
         disabled: !allowed,
       }}
       {...(formError ? { formError } : {})}
