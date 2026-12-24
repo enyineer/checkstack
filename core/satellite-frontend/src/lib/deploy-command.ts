@@ -31,7 +31,8 @@ function parseUrl({ url }: { url: string }): URL | undefined {
 
 /** An address as the satellite needs it: no spaces around it, no slash at the end. */
 export function normalizeCoreUrl({ url }: { url: string }): string {
-  return url.trim().replace(/\/+$/, "");
+  const text = url.trim();
+  return text.endsWith("/") ? text.slice(0, -1) : text;
 }
 
 /** Why the satellite cannot use this address, or `undefined` when it can. */
