@@ -313,11 +313,13 @@ function DesktopEditor({
                 key={item.key}
                 variant="secondary"
                 size="sm"
+                // Tight padding, so all steps fit on one line of the editor.
+                className="px-2"
                 title={item.help}
                 aria-label={`Add step: ${item.label}`}
                 onClick={() => addFromPalette({ item: item.key })}
               >
-                <span className="mr-1" aria-hidden>
+                <span aria-hidden>
                   <DynamicIcon
                     name={item.icon as never}
                     className="h-3.5 w-3.5"

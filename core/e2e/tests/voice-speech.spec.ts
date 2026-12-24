@@ -38,7 +38,7 @@ test("the whisper card is a library card with a model picker", async ({
   await expect(
     section
       .getByText(
-        "The voices calls speak with, and how calls understand spoken answers.",
+        "How calls speak, and how they understand spoken answers.",
       )
       .first(),
   ).toBeVisible({ timeout: NAV });
@@ -81,6 +81,7 @@ test("the assistant section says no AI connection is chosen and offers no pick t
   await expect(section.getByText("AI wording is off")).toBeVisible();
   // The test instance has no AI connection: say so, and where to add one.
   await expect(section.getByText(/No AI connection exists yet/)).toBeVisible();
+  await expect(section.getByRole("link", { name: "Integrations" })).toBeVisible();
   await section.scrollIntoViewIfNeeded();
   await shot({ page, name: "voice-settings-assistant" });
 });

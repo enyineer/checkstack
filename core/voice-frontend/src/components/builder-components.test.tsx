@@ -256,6 +256,25 @@ describe("AssistantView", () => {
     expect(getByText(/No connection is chosen/)).toBeTruthy();
   });
 
+  it("links to the page where an AI connection is added when none exists", async () => {
+    const { findByRole } = await renderPlugin({
+      ui: (
+        <AssistantView
+          settings={settings({
+            connections: [],
+            reason: "No AI connection exists yet.",
+          })}
+          onChange={() => {}}
+          saving={false}
+          canChange
+        />
+      ),
+      persona: adminPersona,
+    });
+    const link = await findByRole("link", { name: "Integrations" });
+    expect(link.getAttribute("href")).toContain("/settings/integrations");
+  });
+
   it("shows the assistant on for a usable connection", () => {
     const { getByText } = render(
       <AssistantView

@@ -89,6 +89,18 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await expect(
     page.getByRole("heading", { name: "New call flow", level: 1 }),
   ).toBeVisible({ timeout: NAV });
+  // On a common laptop width the "Add a step" buttons stay on one line (GH-83).
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await expect(async () => {
+    const tops = await page
+      .getByRole("button", { name: /^Add step: / })
+      .evaluateAll((buttons) =>
+        buttons.map((button) => Math.round(button.getBoundingClientRect().top)),
+      );
+    expect(tops.length).toBeGreaterThan(1);
+    expect(new Set(tops).size).toBe(1);
+  }).toPass({ timeout: NAV });
+  await page.setViewportSize(DESKTOP);
   const name = `E2E branching flow ${NS}`;
   await page.locator("#vc-name").fill(name);
 
