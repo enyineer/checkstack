@@ -185,7 +185,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                   className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-inset p-2"
                 >
                   <span
-                    className="min-w-0 flex-1 truncate text-sm font-medium"
+                    // Beside the role, a phone cut the name after a few letters.
+                    className="min-w-0 flex-1 basis-full text-sm font-medium [overflow-wrap:anywhere] sm:basis-0 sm:truncate"
                     title={row.name}
                   >
                     {row.name}

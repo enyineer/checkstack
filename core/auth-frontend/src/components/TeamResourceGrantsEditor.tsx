@@ -134,9 +134,9 @@ const GrantTypeGroup: React.FC<{
           .map((g) => (
             <div
               key={g.resourceId}
-              className="flex items-center justify-between gap-2 rounded-md bg-surface-inset p-2 text-sm"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-surface-inset p-2 text-sm"
             >
-              <span className="min-w-0 flex-1 truncate" title={nameFor(g.resourceId)}>
+              <span className="min-w-0 flex-1 basis-full [overflow-wrap:anywhere] sm:basis-0 sm:truncate" title={nameFor(g.resourceId)}>
                 {nameFor(g.resourceId)}
               </span>
               {canManage ? (
