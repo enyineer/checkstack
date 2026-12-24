@@ -317,6 +317,31 @@ test.describe("backstage setup", () => {
       },
     });
 
+    // Creating the provider syncs it at once. Wait for that, then change the
+    // catalog: the preview must show exactly these two changes.
+    const imported = async (): Promise<string[]> => {
+      const { systems } = await orpc<{ systems: Array<{ name: string }> }>({
+        page,
+        plugin: "catalog",
+        proc: "listSystems",
+        input: {},
+      });
+      return systems.map((system) => system.name);
+    };
+    await expect.poll(imported, { timeout: 60_000 }).toContain("Payments API");
+    await expect.poll(imported, { timeout: 60_000 }).toContain("search-indexer");
+    CATALOG.items[1]!.metadata.title = "Search indexer";
+    CATALOG.items.push({
+      apiVersion: "backstage.io/v1alpha1",
+      kind: "Component",
+      metadata: {
+        name: "ledger-api",
+        namespace: "default",
+        title: "Ledger API",
+        annotations: { "checkstack.dev/import": "true" },
+      },
+    });
+
     await page.goto("/settings/backstage/setup", { timeout: NAV });
     await expect(
       page.getByRole("heading", { name: "Backstage", level: 1 }),
@@ -335,11 +360,16 @@ test.describe("backstage setup", () => {
       page.getByRole("combobox", { name: "Backstage provider" }).first(),
     ).toContainText(PROVIDER_NAME);
 
-    // Import preview: the two annotated components are planned by their DISPLAY
-    // name; the generated folded key is plumbing and is never shown.
-    await expect(main.getByRole("link", { name: "payments-api" })).toBeVisible();
-    await expect(main.getByRole("link", { name: "search-indexer" })).toBeVisible();
-    await expect(main.getByText("Payments API", { exact: true })).toBeVisible();
+    // Import preview: only what really changes, by DISPLAY name; the generated
+    // folded key is plumbing and is never shown.
+    const preview = main.getByRole("region", { name: "Import preview" });
+    await expect(preview.getByRole("row", { name: /New.*Ledger API/ })).toBeVisible({
+      timeout: NAV,
+    });
+    await expect(preview.getByRole("row", { name: /Changed.*Search indexer/ })).toBeVisible();
+    await expect(preview.getByRole("link", { name: "ledger-api" })).toBeVisible();
+    await expect(preview.getByText("Payments API", { exact: true })).toHaveCount(0);
+    await expect(preview.getByText(/1 unchanged/)).toBeVisible();
     await expect(main.getByText(/backstage-backstage-default-component-payments-api/)).toHaveCount(0);
     await shot({ page, name: "bs-setup-import" });
 
@@ -347,7 +377,7 @@ test.describe("backstage setup", () => {
     await shot({ page, name: "bs-setup-import-dark" });
     // The entity and system cells must be readable in dark (regression guard for
     // the light-mode-text-on-dark bug the screenshot used to show).
-    for (const text of ["payments-api", "Payments API"]) {
+    for (const text of ["ledger-api", "Ledger API"]) {
       const ratio = await contrastRatioOfCell({ page, text });
       expect(ratio, `contrast for "${text}" in dark`).toBeGreaterThanOrEqual(4.5);
     }
@@ -467,17 +497,8 @@ test.describe("backstage setup", () => {
     // A real sync names the created systems by their DISPLAY name (the entity
     // title), never the folded provenance key.
     await orpc({ page, plugin: "gitops", proc: "triggerSync", input: { providerId: created.id } });
-    const systemNames = async (): Promise<string[]> => {
-      const systems = await orpc<{ systems: Array<{ name: string }> }>({
-        page,
-        plugin: "catalog",
-        proc: "listSystems",
-        input: {},
-      });
-      return systems.systems.map((system) => system.name);
-    };
-    await expect.poll(systemNames, { timeout: 60_000 }).toContain("Payments API");
-    const names = await systemNames();
+    await expect.poll(imported, { timeout: 60_000 }).toContain("Ledger API");
+    const names = await imported();
     expect(names.some((name) => name.startsWith("backstage-backstage-"))).toBe(false);
 
     // GitOps: the provider is listed by its name with one create button, and
