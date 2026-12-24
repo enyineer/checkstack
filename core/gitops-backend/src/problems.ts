@@ -186,7 +186,7 @@ export function buildGitopsSyncProblemDispatch({
   const title = recovered
     ? `GitOps sync recovered: ${label}`
     : message === "flapping"
-      ? `GitOps sync flapping: ${label}`
+      ? `GitOps sync keeps failing: ${label}`
       : message === "still-open"
         ? `GitOps sync still failing: ${label}`
         : problem.title;

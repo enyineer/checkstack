@@ -167,6 +167,7 @@ async function checkTrigger({
       filter: trigger.filter,
       scope: scopeFor({ trigger, args }),
       filters: args.filters,
+      names: args.names,
     });
     if (result.passed === true) {
       items.push({ kind: "filter", tone: "ok", title: "The filter matches", clauses: result.clauses });

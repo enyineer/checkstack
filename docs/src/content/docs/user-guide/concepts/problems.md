@@ -69,8 +69,8 @@ Five automation triggers follow every problem, whatever plugin opened it. In the
 | --- | --- |
 | **Problem opened** (`automation.problem_opened`) | A new problem opens. |
 | **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
-| **Problem flapping** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
-| **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; passes while it is flapping do not fire it. |
+| **Problem keeps coming back** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
+| **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; it does not fire for each pass of a problem that goes on and off. |
 | **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |
 
 They fire even while the problem's notifications are muted (a maintenance window, a suppressing incident). `trigger.payload` carries the problem: `problemId`, `kindId`, `kindLabel`, `title`, `summary`, `severity`, `state`, `systemId` (empty for platform problems), `environmentId`, `href` (the problem page), `openedAt`, `closedAt`, `flapCount`, `occurrence` and `note`. A run is about the problem's system, so a system target narrows the trigger to the systems you pick. Use a filter for the rest:

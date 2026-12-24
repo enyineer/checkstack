@@ -110,7 +110,7 @@ export const AUTOMATION_FIELD_HELP = {
   "trigger.dwell": {
     summary: "Start a run only if it is still so after a while.",
     details:
-      "Checkstack re-checks at the end of the period, so a short blip does not start a run. Use it to avoid reacting to flapping.",
+      "Checkstack re-checks at the end of the period, so a short blip does not start a run. Use it when something often fails and recovers by itself.",
     example: "30 minutes",
   },
   "trigger.window": {

@@ -7,6 +7,7 @@ import {
   overlayVerdicts,
   parseSystemsView,
   resolveSystemStatuses,
+  sortSystemsWorstFirst,
 } from "./systemsTable.logic";
 
 const at = new Date("2026-01-01T00:00:00Z");
@@ -189,5 +190,33 @@ describe("splitGroupChips", () => {
 
   it("folds 14 groups into three and '+11 more'", () => {
     expect(splitGroupChips({ groups: groups(14) }).moreCount).toBe(11);
+  });
+});
+
+describe("sortSystemsWorstFirst", () => {
+  const systems = [system("a", "Zeta"), system("b", "Mail"), system("c", "Api"), system("d", "Alpha")];
+
+  it("orders a group like the table: worst first, then by name", () => {
+    const statusBySystemId = new Map([
+      ["a", "up"],
+      ["b", "down"],
+      ["c", "up"],
+      ["d", "degraded"],
+    ] as const);
+    expect(sortSystemsWorstFirst({ systems, statusBySystemId }).map((s) => s.name)).toEqual([
+      "Mail",
+      "Alpha",
+      "Api",
+      "Zeta",
+    ]);
+  });
+
+  it("orders by name while no status is known", () => {
+    expect(sortSystemsWorstFirst({ systems, statusBySystemId: undefined }).map((s) => s.name)).toEqual([
+      "Alpha",
+      "Api",
+      "Mail",
+      "Zeta",
+    ]);
   });
 });
