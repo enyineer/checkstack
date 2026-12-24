@@ -21,7 +21,7 @@ export const credentialStrategy: AuthStrategy<z.infer<typeof credentialConfigV1>
   id: "credential",
   kind: "local-credential",
   label: "Email and password",
-  description: "Traditional email and password authentication",
+  description: "People sign in with their email and a password.",
   icon: "Mail",
   category: "password",
   order: 0,
