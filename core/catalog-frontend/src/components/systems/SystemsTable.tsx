@@ -25,6 +25,7 @@ import {
   useIsMobile,
   NoValue,
 } from "@checkstack/ui";
+import { GroupList } from "./GroupList";
 import type { SystemsTableRow } from "./systemsTable.logic";
 
 /**
@@ -33,9 +34,8 @@ import type { SystemsTableRow } from "./systemsTable.logic";
  * bulk providers of `CatalogBrowseDataBoundarySlot`, so rows issue no
  * per-row request). "Preview" opens the drawer without leaving the list.
  * Signed-in users get the same compact Follow button per system as the grouped
- * view, and one per group chip in the Groups column, so systems and groups can
- * be followed from either layout. The page wraps the table in a
- * `FollowStatesProvider`, so the buttons share one request.
+ * view. The page wraps the table in a `FollowStatesProvider`, so the buttons
+ * share one request.
  */
 export const SystemsTable: React.FC<{
   rows: readonly SystemsTableRow[];
@@ -60,7 +60,7 @@ export const SystemsTable: React.FC<{
   const isMobile = useIsMobile();
 
   // Phone: one card per system (a table with six columns clips its actions off
-  // screen). Name and status lead; groups, team and signals wrap below.
+  // screen). Name and status lead; groups, team and what needs attention wrap below.
   if (isMobile) {
     return (
       <ul className="space-y-2" data-testid="systems-cards">
@@ -99,18 +99,7 @@ export const SystemsTable: React.FC<{
                   compact
                 />
               </div>
-              {groups.length > 0 && (
-                <ul className="flex flex-wrap items-center gap-1">
-                  {groups.map((group) => (
-                    <li
-                      key={group.id}
-                      className="inline-flex h-6 items-center whitespace-nowrap rounded border border-border bg-card px-2 text-xs"
-                    >
-                      <span className="max-w-40 truncate">{group.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
+              {groups.length > 0 && <GroupList groups={groups} />}
               {team && (
                 <p className="text-xs text-muted-foreground">Owning team: {team}</p>
               )}
@@ -148,7 +137,7 @@ export const SystemsTable: React.FC<{
             <TableHead>Name</TableHead>
             <TableHead>Groups</TableHead>
             {ownership.canReadTeams && <TableHead>Owning team</TableHead>}
-            <TableHead>Signals</TableHead>
+            <TableHead>Needs attention</TableHead>
             <TableHead className="w-36">
               <span className="sr-only">Actions</span>
             </TableHead>
@@ -179,16 +168,7 @@ export const SystemsTable: React.FC<{
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 {groups.length > 0 ? (
-                  <ul className="flex flex-wrap items-center gap-1">
-                    {groups.map((group) => (
-                      <li
-                        key={group.id}
-                        className="inline-flex h-6 items-center whitespace-nowrap rounded border border-border bg-card px-2 text-xs"
-                      >
-                        <span className="max-w-32 truncate">{group.name}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <GroupList groups={groups} />
                 ) : (
                   <NoValue />
                 )}

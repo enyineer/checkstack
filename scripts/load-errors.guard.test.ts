@@ -38,11 +38,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/maintenance-frontend/src/components/MaintenanceUpdateForm.tsx",
     "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx",
   ],
-  "W2-C": [
-    "core/catalog-frontend/src/components/ContactsEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyMapPage.tsx",
-  ],
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
   ],

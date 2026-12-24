@@ -19,6 +19,8 @@ export const logstreamSystemHubExtensions = [
       input: ({ systemId }) => ({ systemId }),
       state: ({ data }) => ({ count: data?.streams.length ?? 0 }),
     },
+    // What stood out lately: without it the card shows only the number.
+    optionalReads: [LogstreamApi.contract.listLinkedStreamStatuses],
     load: () =>
       import("./components/LogsSystemCard").then((m) => ({
         default: m.LogsSystemCard,

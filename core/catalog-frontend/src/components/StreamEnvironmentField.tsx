@@ -29,7 +29,7 @@ export interface StreamEnvironmentFieldProps {
  * Environment field of the log, metric and trace stream editors. One shared
  * component so the three editors cannot drift: the catalog owns environments,
  * the stream plugins already depend on it. A stream with an environment shows
- * under that environment in Signals; a stream without one shows under every
+ * under that environment in the log, metric and trace lists; a stream without one shows under every
  * environment. Renders nothing while the instance has no environments and the
  * stream has none either.
  */
@@ -71,8 +71,8 @@ export const StreamEnvironmentField: React.FC<StreamEnvironmentFieldProps> = ({
         </SelectContent>
       </Select>
       <p className="text-xs text-muted-foreground">
-        Signals shows this stream under the selected environment. A stream with
-        no environment is shown under every environment.
+        With an environment, this stream is shown only there. Without one, it is
+        shown for every environment.
       </p>
     </div>
   );

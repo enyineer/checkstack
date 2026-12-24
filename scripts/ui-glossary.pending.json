@@ -56,29 +56,6 @@
       "entity": 1
     }
   },
-  "W2-C": {
-    "core/catalog-backend/src/automations.ts": {
-      "object": 2
-    },
-    "core/catalog-backend/src/catalog-gitops-kinds.ts": {
-      "namespace": 2
-    },
-    "core/catalog-frontend/src/automation-hub/SystemAutomationRecordsSection.tsx": {
-      "artifact": 2
-    },
-    "core/catalog-frontend/src/components/StreamEnvironmentField.tsx": {
-      "signal": 1
-    },
-    "core/catalog-frontend/src/components/systems/SystemsTable.tsx": {
-      "signal": 1
-    },
-    "core/catalog-frontend/src/index.tsx": {
-      "signal": 3
-    },
-    "core/dependency-backend/src/index.ts": {
-      "entity": 1
-    }
-  },
   "W2-D": {
     "core/anomaly-backend/src/anomaly-triggers.ts": {
       "signal": 2

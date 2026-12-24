@@ -38,7 +38,7 @@ Open **Systems > Environments** in the sidebar (`/systems/environments`).
 
 ## 2. Attach the system to both environments
 
-1. Open **Systems** and click **Configure** in the page header (`/systems?configure=1`).
+1. Open **Systems** and click **Edit list** in the page header (`/systems?configure=1`).
 2. Find the system you want to monitor (for example `Payments API`) and use its **environment chips** (the attach menu on the row) to add both `staging` and `production`. You can also work the other way round from **Systems > Environments** and attach systems to an environment there.
 
 Membership saves immediately as you toggle it. The system now belongs to both environments; on the next health check run the executor reads this membership from the catalog and fans out accordingly.

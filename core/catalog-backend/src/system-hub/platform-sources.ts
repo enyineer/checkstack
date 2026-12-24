@@ -131,16 +131,15 @@ export function gitopsSourceLabel({
   return `${filePath} (${repository})`;
 }
 
-/** One-line title of a GitOps sync event. */
+/** One-line title of a GitOps sync event. The commit is on the GitOps page. */
 export function gitopsEventTitle(event: ProvenanceEvent): string {
   const source = gitopsSourceLabel(event);
-  const hash = event.hash ? ` @${event.hash.slice(0, 7)}` : "";
   switch (event.outcome) {
     case "created": {
-      return `Created from ${source}${hash}`;
+      return `Created from ${source}`;
     }
     case "updated": {
-      return `Synced from ${source}${hash}`;
+      return `Synced from ${source}`;
     }
     case "deleted": {
       return `Deleted: removed from ${source}`;

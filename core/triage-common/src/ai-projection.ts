@@ -42,8 +42,8 @@ export function projectIssuesForModel(output: unknown): unknown {
             acknowledgedAt: group.acknowledgement.at,
           }
         : {}),
-      ...(group.downstreamSystemIds.length > 0
-        ? { affectedDownstream: group.downstreamSystemIds }
+      ...(group.downstream.length > 0
+        ? { affectedDownstream: group.downstream.map((system) => system.systemId) }
         : {}),
       issues: group.issues.map((issue): LeanIssue => {
         const lean: LeanIssue = {

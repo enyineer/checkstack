@@ -95,16 +95,21 @@ export function resolveEnvironmentStatus({
 
 /**
  * Per-system issue verdicts from a `triage.getIssues` answer: the group's worst
- * status (`null` = only neutral issues, such as a minor incident). A system
+ * status (`null` = only neutral issues, such as a minor incident). A system that
+ * is folded under the one that causes its problem has its own entry too. A system
  * absent from the map has no issue. Feed it to {@link resolveSystemStatus} as
  * `issueStatus`.
  */
 export function verdictsFromGroups({
   groups,
 }: {
-  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>;
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status" | "downstream">>;
 }): Map<string, StatusKind | null> {
-  return new Map(groups.map((group) => [group.systemId, group.status]));
+  return new Map(
+    groups
+      .flatMap((group) => [group, ...group.downstream])
+      .map((system) => [system.systemId, system.status]),
+  );
 }
 
 /**
@@ -151,16 +156,18 @@ export function verdictReason({
 export function sinceFromGroups({
   groups,
 }: {
-  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "since">>;
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "since" | "downstream">>;
 }): Map<string, Date | null> {
   return new Map(
-    groups.map((group) => {
-      const parsed = group.since ? new Date(group.since) : null;
-      return [
-        group.systemId,
-        parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
-      ];
-    }),
+    groups
+      .flatMap((group) => [group, ...group.downstream])
+      .map(({ systemId, since }) => {
+        const parsed = since ? new Date(since) : null;
+        return [
+          systemId,
+          parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+        ];
+      }),
   );
 }
 

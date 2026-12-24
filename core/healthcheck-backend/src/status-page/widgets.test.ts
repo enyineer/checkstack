@@ -45,6 +45,11 @@ interface MockData {
     string,
     Array<{ environmentId: string | null; status: StatusKind | null }>
   >;
+  /** systemId -> the systems triage folds under it (affected by it, no group). */
+  downstream?: Record<
+    string,
+    Array<{ systemId: string; status: StatusKind; since: null }>
+  >;
   /** systemIds with an in-progress maintenance (the no-triage fallback). */
   maintenance?: string[];
 }
@@ -104,7 +109,9 @@ function makeCtx(args: {
           getIssues: async ({ systemIds }: { systemIds: string[] }) => ({
             groups: systemIds.flatMap((systemId) => {
               const issues = data.issues?.[systemId];
-              return issues ? [{ systemId, issues }] : [];
+              return issues
+                ? [{ systemId, issues, downstream: data.downstream?.[systemId] ?? [] }]
+                : [];
             }),
           }),
         }
@@ -461,6 +468,24 @@ describe("health widgets — the app's one status rule", () => {
       { label: "Stage System", status: "major_outage" },
       { label: "Both System", status: "operational" },
     ]);
+  });
+
+  test("shows a system that is only affected by another one, never as operational", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const ctx = makeCtx({
+      data: {
+        ...ISSUE_DATA,
+        issues: { "stage-sys": [{ environmentId: null, status: "down" }] },
+        downstream: {
+          "stage-sys": [{ systemId: "prod-sys", status: "down", since: null }],
+        },
+      },
+    });
+    const both = (await widget.resolvePublic({
+      config: { items: [{ systemId: "prod-sys" }, { systemId: "stage-sys" }] },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(both.systems.map((s) => s.status)).toEqual(["major_outage", "major_outage"]);
   });
 
   test("the banner never reads operational during an open major incident", async () => {

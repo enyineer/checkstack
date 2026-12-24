@@ -19,6 +19,8 @@ export const metricstreamSystemHubExtensions = [
       input: ({ systemId }) => ({ systemId }),
       state: ({ data }) => ({ count: data?.streams.length ?? 0 }),
     },
+    // What stood out lately: without it the card shows only the number.
+    optionalReads: [MetricstreamApi.contract.listLinkedStreamStatuses],
     load: () =>
       import("./components/MetricsSystemCard").then((m) => ({
         default: m.MetricsSystemCard,

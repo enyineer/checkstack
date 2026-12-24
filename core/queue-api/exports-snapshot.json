@@ -39,6 +39,7 @@
       "assertRecurringOptions": "function",
       "isUnrecoverableJobError": "function",
       "nextCronRun": "function",
+      "parseCron": "function",
       "reconcileRecurringJobs": "function",
       "retryDelaySeconds": "function"
     },

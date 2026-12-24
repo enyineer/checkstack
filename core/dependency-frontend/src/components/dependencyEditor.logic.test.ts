@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  cycleSystemIds,
+  usedForText,
   ANY_SCOPE,
   createErrorForDraft,
   newDependencyErrors,
@@ -86,5 +88,28 @@ describe("createErrorForDraft", () => {
     expect(
       createErrorForDraft({ error: null, submittedTargetId: "b", currentTargetId: "b" }),
     ).toBeUndefined();
+  });
+});
+
+describe("cycleSystemIds", () => {
+  const a = "11111111-1111-4111-8111-111111111111";
+  const b = "22222222-2222-4222-8222-222222222222";
+
+  it("reads the circle out of the server's answer, in order", () => {
+    expect(
+      cycleSystemIds({ error: new Error(`Not possible, circular chain: ${a} -> ${b} -> ${a}`) }),
+    ).toEqual([a, b, a]);
+  });
+
+  it("is empty for any other error", () => {
+    expect(cycleSystemIds({ error: new Error(`No system ${a}`) })).toEqual([]);
+  });
+});
+
+describe("usedForText", () => {
+  it("labels the note, so it is never a bare word in brackets", () => {
+    expect(usedForText({ label: "charges" })).toBe("Used for: charges");
+    expect(usedForText({ label: " " })).toBeUndefined();
+    expect(usedForText({ label: null })).toBeUndefined();
   });
 });

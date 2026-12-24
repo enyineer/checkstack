@@ -29,6 +29,11 @@ export const problemsSystemHubExtensions = [
     label: "Problems",
     // Right after Overview: what is failing now comes first.
     order: 5,
+    emptyState: {
+      title: "No open problems",
+      things: "open problems",
+      description: "Nothing is failing on this system right now.",
+    },
     // The body lists the problems the badge counts.
     reads: [problemsContract.listProblems],
     source: {

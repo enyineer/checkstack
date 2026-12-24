@@ -131,6 +131,32 @@ describe("buildOutageBanner", () => {
     });
   });
 
+  it("names the dependency that took the system down, the worst first", () => {
+    const facts = buildOutageBanner({
+      status: "down",
+      situation: situation({
+        since: null,
+        failing: [],
+        response: { incidents: [], maintenances: [] },
+        reach: { downstream: [], hiddenDownstreamCount: 0, statusPageComponents: [] },
+      }),
+      issues: [
+        { title: "orders-db is degraded", status: "degraded", causedBySystemId: "db" },
+        { title: "payments-service is down", status: "down", causedBySystemId: "pay" },
+        { title: "Slow answers", status: "degraded" },
+      ],
+      now,
+      formatTime,
+    })?.facts;
+    expect(facts).toEqual([
+      {
+        id: "dependency",
+        label: "Reason",
+        text: "payments-service is down · 1 more dependency",
+      },
+    ]);
+  });
+
   it("omits facts it has nothing to say about", () => {
     const bare = situation({
       since: null,

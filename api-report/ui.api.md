@@ -3757,7 +3757,7 @@ function scrollShellTo({ top, behavior, doc, }: { top: number; behavior?: Scroll
 
 ### scrollToEditorAnchor
 ```ts
-function scrollToEditorAnchor({ anchor, isSection, }: { anchor: string; isSection: boolean; }): void
+function scrollToEditorAnchor({ anchor, isSection, }: { anchor: string; isSection: boolean; }): boolean
 ```
 
 ### searchLocalResources

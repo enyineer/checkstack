@@ -9,7 +9,7 @@ import { CatalogManagement } from "../manage/CatalogManagement";
  * gated per group (global rule or a team grant).
  */
 const GroupsPageContent: React.FC = () => (
-  <PageLayout title="Groups" subtitle="Bundle systems by team, product area or domain.">
+  <PageLayout title="Groups" subtitle="Keep the systems of one team or product together.">
     <CatalogManagement section="groups" />
   </PageLayout>
 );

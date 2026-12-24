@@ -28,7 +28,7 @@ export function NoSystemsEmptyState({
       steps={[
         "Create your first system.",
         "Attach a health check so its status reflects reality.",
-        "Group related systems by team, product area or environment.",
+        "Group related systems by team or product.",
       ]}
       ownsCreateAction
       actions={actions}

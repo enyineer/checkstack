@@ -58,7 +58,7 @@ Opens when you click any system (`/systems/<id>`). A status banner at the top sa
 - **SLOs** - the system's objectives and error budgets.
 - **Incidents** - incidents and maintenance windows touching the system.
 - **Anomalies** - active spikes and drift on the system's metrics.
-- **Signals** - the log, metric and trace streams linked to the system.
+- **Logs and metrics** - the log, metric and trace streams linked to the system.
 - **Dependencies** - what the system depends on and what depends on it.
 - **Dashboards** - dashboards built for this system.
 - **Settings** - about, contacts, links, groups, ownership and access, notifications, assistant memory, and delete.
@@ -67,11 +67,11 @@ The header's **...** menu collects actions such as **New health check**, **New S
 
 ### Dependency map
 
-The visual graph of every dependency between systems (`/systems/map`). Click a system to connect it to another; each edge's color shows its impact type.
+How your systems depend on each other (`/systems/map`), as a map or a list. It opens on failing systems. Drag from the dot on the right of a system to another one to connect them; the color of a line shows what a failure does.
 
 ### Groups and Environments
 
-**Groups** (`/systems/groups`) bundles systems by team, product area or domain. **Environments** (`/systems/environments`) defines where systems run, with custom fields that health checks can template. See [Environments](/checkstack/user-guide/concepts/environments/).
+**Groups** (`/systems/groups`) keeps the systems of one team or product together. **Environments** (`/systems/environments`) defines where systems run, with custom fields that health checks can template. See [Environments](/checkstack/user-guide/concepts/environments/).
 
 ## Monitors
 

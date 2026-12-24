@@ -127,8 +127,8 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
             </DialogTitle>
             <DialogDescription>
               Give a team access to these resources. The team&apos;s members can
-              reach them even without the global permission; this never removes
-              anyone&apos;s existing access.
+              reach them even when their own role would not let them. Nobody
+              loses access.
             </DialogDescription>
           </DialogHeader>
 
@@ -182,8 +182,8 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
               <p className="text-sm text-muted-foreground">
                 <strong>{teamName}</strong>&apos;s members will hold the{" "}
                 <strong>{teamRoleLabel({ role })}</strong> role on {count}{" "}
-                {count === 1 ? "resource" : "resources"}, even members who
-                don&apos;t have the global permission. On a system, everything
+                {count === 1 ? "resource" : "resources"}, even members whose
+                own role would not let them see them. On a system, everything
                 attached to it follows that role. Anyone who can already read
                 them still can. To hide a resource from everyone outside its
                 teams, open it and use the Access section.

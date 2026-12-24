@@ -5,62 +5,11 @@ import {
   layoutSaveStatusText,
   autoLayout,
   centerLayout,
-  combineStatus,
   getBadgeLabel,
   getBadgeStatus,
-  nodeStatusKind,
-  nodeStatusFromKind,
   type SavedNodePosition,
   sugiyamaLayout,
 } from "./dependencyDisplay.logic";
-
-describe("nodeStatusKind", () => {
-  test("maps the combined node status onto a Porcelain status kind", () => {
-    expect(nodeStatusKind({ status: "operational" })).toBe("up");
-    expect(nodeStatusKind({ status: "degraded" })).toBe("degraded");
-    expect(nodeStatusKind({ status: "down" })).toBe("down");
-    expect(nodeStatusKind({ status: "nodata" })).toBe("nodata");
-  });
-});
-
-describe("combineStatus", () => {
-  test("defaults to nodata (never operational) when nothing is provided", () => {
-    expect(combineStatus({})).toBe("nodata");
-    expect(combineStatus({ derivedState: "info" })).toBe("nodata");
-  });
-
-  test("info ranks as operational (non-degrading signal)", () => {
-    expect(combineStatus({ status: "info", derivedState: "info" })).toBe(
-      "operational",
-    );
-  });
-
-  test("takes the worse of own status and derived state", () => {
-    expect(
-      combineStatus({ status: "operational", derivedState: "degraded" }),
-    ).toBe("degraded");
-    expect(combineStatus({ status: "down", derivedState: "info" })).toBe("down");
-  });
-
-  test("down dominates degraded regardless of which side it is on", () => {
-    expect(combineStatus({ status: "degraded", derivedState: "down" })).toBe(
-      "down",
-    );
-    expect(combineStatus({ status: "down", derivedState: "degraded" })).toBe(
-      "down",
-    );
-  });
-
-  test("unknown status strings are treated as nodata, never operational", () => {
-    expect(combineStatus({ status: "bogus", derivedState: "bogus" })).toBe(
-      "nodata",
-    );
-  });
-
-  test("a derived warning still worsens an unknown own status", () => {
-    expect(combineStatus({ derivedState: "down" })).toBe("down");
-  });
-});
 
 describe("getBadgeStatus", () => {
   test("maps each derived state to a tone", () => {
@@ -72,8 +21,8 @@ describe("getBadgeStatus", () => {
 
 describe("getBadgeLabel", () => {
   test("maps each derived state to a label", () => {
-    expect(getBadgeLabel({ state: "down" })).toBe("Upstream down");
-    expect(getBadgeLabel({ state: "degraded" })).toBe("Upstream degraded");
+    expect(getBadgeLabel({ state: "down" })).toBe("Dependency down");
+    expect(getBadgeLabel({ state: "degraded" })).toBe("Dependency degraded");
     expect(getBadgeLabel({ state: "info" })).toBe("Dependency info");
   });
 });
@@ -258,14 +207,5 @@ describe("layoutSaveStatusText (UX critic M7)", () => {
     expect(layoutSaveStatusText({ saving: false, unsaved: false })).toBe(
       "Layout saves automatically",
     );
-  });
-});
-
-describe("nodeStatusFromKind", () => {
-  test("an unmeasured system is nodata, never operational", () => {
-    expect(nodeStatusFromKind({ kind: "nodata" })).toBe("nodata");
-    expect(nodeStatusFromKind({ kind: "paused" })).toBe("nodata");
-    expect(nodeStatusFromKind({ kind: "down" })).toBe("down");
-    expect(nodeStatusFromKind({ kind: "up" })).toBe("operational");
   });
 });

@@ -12,7 +12,8 @@ import { defineSystemTab, defineSystemTabSection } from "./system-tabs";
  */
 const scope = extensionScope({ plugin: { pluginId: "catalog" } });
 const load = () => Promise.resolve({ default: () => null });
-const base = { scope, extensionId: "system-tab.env", id: "env", label: "Env", order: 1, load };
+const emptyState = { title: "No envs yet", things: "envs", description: "Envs show here." };
+const base = { scope, extensionId: "system-tab.env", id: "env", label: "Env", order: 1, load, emptyState };
 
 /** Never called: the declarations only need to type-check (or fail to). */
 function declarations() {
@@ -58,6 +59,17 @@ function declarations() {
       state: () => ({}),
     },
   });
+
+  const { emptyState: _emptyState, ...withoutEmptyState } = base;
+  const source = {
+    access: CatalogApi.contract.getEnvironment,
+    useData: () => {
+      throw new Error("never called");
+    },
+    state: () => ({}),
+  };
+  // @ts-expect-error - every tab says what it shows while it is empty
+  defineSystemTab({ ...withoutEmptyState, source });
 
   defineSystemTabSection({
     ...base,

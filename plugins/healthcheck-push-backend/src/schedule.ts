@@ -1,4 +1,4 @@
-import parser from "cron-parser";
+import { parseCron } from "@checkstack/queue-api";
 import { extractErrorMessage } from "@checkstack/common";
 
 /**
@@ -33,7 +33,7 @@ export function cronParseProblem({
     return "Use five fields: minute, hour, day of month, month, day of week.";
   }
   try {
-    parser.parseExpression(expression.trim(), { tz: "UTC" });
+    parseCron({ cronPattern: expression.trim(), timezone: "UTC" });
     return undefined;
   } catch (error) {
     return `Not a valid cron expression: ${extractErrorMessage(error)}`;
@@ -64,11 +64,7 @@ export function nextCronOccurrence({
   timezone: string;
   after: Date;
 }): Date {
-  const iterator = parser.parseExpression(expression.trim(), {
-    currentDate: after,
-    tz: timezone,
-  });
-  return iterator.next().toDate();
+  return parseCron({ cronPattern: expression.trim(), after, timezone }).next();
 }
 
 function graceMs(config: ScheduleConfig): number {

@@ -75,11 +75,11 @@ describe("deriveDependencySignals", () => {
 
     expect(result["down"][0]).toMatchObject({
       tone: "error",
-      label: "Upstream down",
+      label: "Dependency down",
     });
     expect(result["degraded"][0]).toMatchObject({
       tone: "warn",
-      label: "Upstream degraded",
+      label: "Dependency degraded",
     });
     expect(result["info"][0]).toMatchObject({
       tone: "info",
@@ -150,8 +150,8 @@ describe("deriveDependencySignals", () => {
       },
     });
 
-    expect(result["one"][0].detail).toBe("1 upstream system affected");
-    expect(result["many"][0].detail).toBe("2 upstream systems affected");
+    expect(result["one"][0].detail).toBe("1 dependency has a problem");
+    expect(result["many"][0].detail).toBe("2 dependencies have a problem");
     expect(result["none"][0].detail).toBeUndefined();
   });
 });

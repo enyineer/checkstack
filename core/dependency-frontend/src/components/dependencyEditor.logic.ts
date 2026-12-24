@@ -41,7 +41,7 @@ export function scopeCellErrors({
   return new Map(
     duplicateScopeCellIndexes(cells).map((index) => [
       index,
-      "Another row already watches this check and environment. Remove one or change it.",
+      "Another rule already covers this check and environment. Remove one or change it.",
     ]),
   );
 }
@@ -59,7 +59,7 @@ export function newDependencyErrors({
       ? {}
       : { target: requiredMessage({ field: "the system this one depends on", verb: "choose" }) }),
     ...(scopeCellErrors({ cells }).size > 0
-      ? { scope: "Fix the duplicate scope rows." }
+      ? { scope: "Two rules cover the same check. Change or remove one." }
       : {}),
   };
 }
@@ -81,4 +81,30 @@ export function createErrorForDraft<E>({
 }): E | undefined {
   if (!error) return undefined;
   return submittedTargetId === currentTargetId ? error : undefined;
+}
+
+/** What a dependency is used for, as its author noted it. */
+export function usedForText({
+  label,
+}: {
+  label: string | null | undefined;
+}): string | undefined {
+  const note = label?.trim();
+  return note ? `Used for: ${note}` : undefined;
+}
+
+/** Whether a dependency watches every check of the other system. */
+export function whichChecksText({ count }: { count: number }): string | undefined {
+  return count === 0 ? undefined : "Only some checks count";
+}
+
+const UUID_REGEX = /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
+
+/**
+ * The systems of the circle a rejected dependency would close, in order and
+ * with the first one repeated at the end. Empty for any other error.
+ */
+export function cycleSystemIds({ error }: { error: Error }): string[] {
+  const chain = /circular chain: (.+)$/.exec(error.message)?.[1];
+  return chain?.match(UUID_REGEX) ?? [];
 }

@@ -334,6 +334,9 @@ describe("RPC contract instanceAccess conformance (whole repo)", () => {
     for (const { plugin, proc, type } of [
       { plugin: "incident", proc: "bulkDeleteIncidents", type: "incident.incident" },
       { plugin: "maintenance", proc: "bulkDeleteMaintenances", type: "maintenance.maintenance" },
+      { plugin: "catalog", proc: "bulkDeleteSystems", type: "catalog.system" },
+      { plugin: "catalog", proc: "bulkDeleteGroups", type: "catalog.group" },
+      { plugin: "catalog", proc: "bulkDeleteEnvironments", type: "catalog.environment" },
     ]) {
       const meta = metaOf({ plugin, proc });
       expect(meta?.deletes?.resourceType).toBe(type);
