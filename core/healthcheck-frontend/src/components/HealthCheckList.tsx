@@ -158,7 +158,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       description: (config) => {
         const reason = config.paused ? undefined : reasons?.get(config.id);
         return reason ? (
-          <span className="line-clamp-2 whitespace-normal text-foreground [overflow-wrap:anywhere]" title={reason}>
+          <span className="line-clamp-4 whitespace-normal text-foreground [overflow-wrap:anywhere]" title={reason}>
             {reason}
           </span>
         ) : undefined;
