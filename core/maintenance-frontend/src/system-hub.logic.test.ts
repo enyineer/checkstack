@@ -16,16 +16,16 @@ function situationWith(
 }
 
 describe("maintenanceSectionState", () => {
-  it("counts windows and never reports them as problems", () => {
+  it("reports its content but adds no number to the badge of the Incidents tab", () => {
     expect(
       maintenanceSectionState({ maintenances: [{}, {}], loading: false }),
-    ).toEqual({ visible: true, count: 2, loading: false });
+    ).toEqual({ visible: true, loading: false });
   });
 
   it("is hidden without windows", () => {
     expect(
       maintenanceSectionState({ maintenances: undefined, loading: true }),
-    ).toEqual({ visible: false, count: 0, loading: true });
+    ).toEqual({ visible: false, loading: true });
   });
 });
 

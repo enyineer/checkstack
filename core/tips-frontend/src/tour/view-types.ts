@@ -29,17 +29,15 @@ export interface StepViewData {
   id: string;
   title: string;
   text: string;
-  /** "Open it" target exists. */
-  canOpen: boolean;
+  /** The one button that leads somewhere; absent when the step opens nothing. */
+  open?: { label: string };
   /** The step names a real element ("Show me where"). */
   hasAnchor: boolean;
   /**
-   * "Show me where" looked for the element and it is neither on this page nor
-   * in the navigation: the step says so instead of showing nothing.
+   * "Show me where" found nothing: the element belongs to another page, or the
+   * person's menu has no such entry. The step says which.
    */
-  anchorMissing?: boolean;
-  /** The step's action, present only when the person may do it. */
-  action?: { label: string };
+  anchorMissing?: "page" | "menu";
   /** True / false when done detection exists, undefined otherwise. */
   done?: boolean;
 }

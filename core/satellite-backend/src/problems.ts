@@ -39,21 +39,20 @@ export function buildSatelliteStory({
   observedAt: Date;
 }): ProblemStoryInput {
   const m = satelliteProblemMessages;
-  const quoted = `'${name}'`;
   const silentMs = lastHeartbeatAt ? Math.max(0, observedAt.getTime() - lastHeartbeatAt.getTime()) : null;
   const silence = silentMs === null ? null : formatDuration({ ms: silentMs, smallest: "min", maxParts: 2 });
   const failing = condition === "bad";
-  let headline = toStoredText({ ref: m.backOnlineHeadline, params: { name: quoted } });
+  let headline = toStoredText({ ref: m.backOnlineHeadline, params: { name } });
   if (failing) {
     headline =
       silence === null
-        ? toStoredText({ ref: m.offlineHeadlineNever, params: { name: quoted } })
-        : toStoredText({ ref: m.offlineHeadline, params: { name: quoted, silence } });
+        ? toStoredText({ ref: m.offlineHeadlineNever, params: { name } })
+        : toStoredText({ ref: m.offlineHeadline, params: { name, silence } });
   }
   const link = (role: "subject" | "primary", ref: typeof m.linkSatellite) => ({
     namespace: "satellite",
     kindId: "satellite",
-    label: toStoredText({ ref, params: { name: quoted } }),
+    label: toStoredText({ ref, params: { name } }),
     resourceType: "satellite.satellite",
     resourceId: satelliteId,
     role,
@@ -68,18 +67,24 @@ export function buildSatelliteStory({
           {
             id: SATELLITE_STORY_IDS.item,
             label: toStoredText({ ref: m.itemName, params: { name } }),
-            context: toStoredText({ ref: m.context }),
+            context: toStoredText({ ref: failing ? m.context : m.contextBack }),
             state: failing ? "failing" : "ok",
             facts: [
               {
                 field: toStoredText({ ref: m.factLastHeartbeat }),
                 value: lastHeartbeatAt
-                  ? `${lastHeartbeatAt.toISOString().slice(0, 16).replace("T", " ")} UTC`
-                  : "Never",
+                  ? { type: "time", at: lastHeartbeatAt.toISOString() }
+                  : m.never.default,
               },
-              ...(silence === null
+              // No `worseWhen`: silence always grows while the satellite is away.
+              ...(silentMs === null || !failing
                 ? []
-                : [{ field: toStoredText({ ref: m.factSilentFor }), value: silence }]),
+                : [
+                    {
+                      field: toStoredText({ ref: m.factSilentFor }),
+                      value: { type: "duration" as const, ms: silentMs },
+                    },
+                  ]),
               { field: toStoredText({ ref: m.factRegion }), value: region },
             ],
           },
@@ -117,9 +122,8 @@ export function satelliteProblemReport({
     severity: "error",
     title: `Satellite offline: ${name}`,
     summary:
-      `Satellite **${name} (${region})** stopped sending heartbeats. ` +
-      "Health checks assigned to it are not running, so the systems it probes " +
-      "keep showing their last known status until it reconnects.",
+      `Satellite **${name}** stopped reporting. The checks assigned to it do not run ` +
+      "until it is back, so their systems keep their last known status.",
     evidence: {
       satelliteName: name,
       region,
@@ -141,24 +145,23 @@ export function buildSatelliteProblemDispatch({
   context: ProblemNotifyContext<Key, Evidence>;
 }) {
   const { message, problem, idempotencyKey, flapSummary, defaultFollowerUserIds } = context;
-  const { satelliteName, region } = problem.evidenceLatest;
-  const where = `${satelliteName} (${region})`;
+  const { satelliteName } = problem.evidenceLatest;
   const recovered = message === "recovered";
   const title =
     message === "recovered"
-      ? `Satellite online: ${satelliteName}`
+      ? `Satellite ${satelliteName} is back online`
       : message === "flapping"
-        ? `Satellite flapping: ${satelliteName}`
+        ? `Satellite ${satelliteName} keeps going offline`
         : message === "still-open"
-          ? `Still offline: ${satelliteName}`
+          ? `Satellite ${satelliteName} is still offline`
           : problem.title;
   const body = recovered
-    ? `Satellite **${where}** reconnected and is executing checks again.` +
+    ? `Satellite **${satelliteName}** is back online. The checks assigned to it run again.` +
       (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
-      ? `Satellite **${where}** went offline again shortly after reconnecting. ` +
-        "You will hear once it stayed connected."
-      : (problem.summary ?? `Satellite **${where}** is offline.`);
+      ? `Satellite **${satelliteName}** went offline again shortly after it came back. ` +
+        "You get one more message when it stays online."
+      : (problem.summary ?? `Satellite **${satelliteName}** is offline.`);
   return {
     alertTypeId: satelliteAlertType.id,
     about: [satelliteAlertType.about(satelliteTarget, problem.key.satelliteId)],

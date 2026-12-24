@@ -1,9 +1,8 @@
 import React from "react";
 import {
   Input,
-  FormError,
+  FormRow,
 } from "@checkstack/ui";
-import { HelpLabel } from "../editor/HelpLabel";
 
 export interface AutomationNameFieldProps {
   value: string;
@@ -35,10 +34,7 @@ export const AutomationNameField: React.FC<AutomationNameFieldProps> = ({
   const editedRef = React.useRef(false);
   const visibleError = showError ? error : undefined;
   return (
-    <div className="space-y-1">
-      <HelpLabel helpId="automation.name" htmlFor="name" className="text-sm">
-        Name
-      </HelpLabel>
+    <FormRow label="Name" htmlFor="name" error={visibleError}>
       <Input
         id="name"
         // Land focus in the first field when opening a fresh editor so
@@ -54,13 +50,10 @@ export const AutomationNameField: React.FC<AutomationNameFieldProps> = ({
           if (editedRef.current) onTouched();
         }}
         disabled={disabled}
-        placeholder="e.g. Open Jira issue when incident fires"
+        placeholder="e.g. Open a Jira issue for each incident"
         aria-invalid={visibleError ? true : undefined}
         className={visibleError ? "border-destructive" : undefined}
       />
-      {visibleError && (
-        <FormError className="text-xs">{visibleError}</FormError>
-      )}
-    </div>
+    </FormRow>
   );
 };

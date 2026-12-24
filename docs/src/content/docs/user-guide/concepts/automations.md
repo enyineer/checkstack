@@ -42,7 +42,7 @@ What happens:
 
 1. The **Payments API** system becomes degraded. The `degraded` trigger matches, and because of `for: { minutes: 10 }` it waits 10 minutes, then checks the system is *still* degraded. A short blip never gets this far.
 2. A **run** starts. The run knows which trigger fired (`trigger.id` is `degraded`) and what the event said (`trigger.payload.systemName` is `Payments API`).
-3. The `choose` step takes the first branch. The step with id `open_incident` creates the incident and **produces an artifact**: the incident it created, readable as `artifacts.open_incident.incident`.
+3. The `choose` step takes the first branch. The step with id `open_incident` creates the incident and **has a result**: the incident it created, readable as `artifacts.open_incident.incident`.
 4. Later the system recovers. The `recovered` trigger starts a **second run** for the same system.
 5. This run takes the second branch. `artifacts.open_incident.incident.incidentId` still points to the incident from the first run, because both runs are about the same system (see [Context](#context-what-a-run-is-about)). The incident is resolved.
 
@@ -108,37 +108,37 @@ A template produces text. An expression produces yes or no. In both, start typin
 
 ## How steps use each other's results
 
-A step that creates something, such as an incident or a Jira ticket, **produces an artifact**: a typed record of what it created. You read it as `artifacts.<step id>.<artifact name>.<field>`:
+A step that creates something, such as an incident or a Jira ticket, **has a result**: a record of what it created. You read it as `artifacts.<step id>.<result name>.<field>`:
 
-- `<step id>` is the step's **Id** (under **Advanced** in the step's panel). Name it after what it creates: `open_incident`, `file_ticket`.
-- `<artifact name>` is the kind of artifact (`incident`, `issue`, `analysis`).
+- `<step id>` is the step's **Name in templates** (under **Advanced** in the step's panel). Name it after what it creates: `open_incident`, `file_ticket`.
+- `<result name>` is the kind of result (`incident`, `issue`, `analysis`).
 - `<field>` is one of its fields (`incidentId`, `issueKey`, `issueUrl`).
 
-The editor shows this on the step's card. A producing step reads, for example, **Create incident · create → artifacts.open_incident**, so you can see what to type elsewhere.
+Type `{{` in a field and the editor suggests the results you can use there. When another step uses a result, the card of the step that creates it says *later steps use its result*.
 
 Fields that hold a system, incident, maintenance, user, health check or dependency show a **picker** of the ones you can see. Each picker has a **Use a template** switch for values that come from the run, such as `{{ trigger.payload.systemId }}` or `{{ artifacts.open_incident.incident.incidentId }}`. A field whose stored value is a template, or an ID that no longer exists, opens in template mode, so you always see what is saved.
 
-Some actions also pick up the matching artifact on their own. **Resolve incident** without an incident id resolves the incident an earlier step created. Writing the reference explicitly is clearer, and it works in any step, for example a notification or a Jira comment that mentions the incident.
+Some actions also pick up the matching result on their own. **Resolve incident** without an incident id resolves the incident an earlier step created. Writing the reference explicitly is clearer, and it works in any step, for example a notification or a Jira comment that mentions the incident.
 
 ## Context: what a run is about
 
 Most triggers are about one thing: a system, an incident, a Jira issue. That thing is the run's **context** (internally, its *context key*). Context matters in three places:
 
-- **Artifacts from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create incident" in an earlier run for the same issue*.
+- **Results from earlier runs.** When a run starts, `artifacts.<step id>` already holds what that step produced *for the same context* in an earlier run of the same automation. That is how the "recovered" run in the first example finds the incident the "degraded" run created. Runs about other systems or issues never see it. In the editor these references are marked *From step "Create incident" in an earlier run for the same issue*.
 - **Concurrency.** With `concurrency_scope: context_key`, the mode applies per system or per issue instead of to the whole automation.
 - **Waiting.** A **Wait for trigger** step waits for the next event about the same context by default.
 
-Schedules and other triggers that are not about one thing have no context. Their runs start with no artifacts, and a step that picks up an artifact on its own (such as **Resolve incident** without an id) only sees what an earlier step of the same run produced.
+Schedules and other triggers that are not about one thing have no context. Their runs start with no results, and a step that picks up a result on its own (such as **Resolve incident** without an id) only sees what an earlier step of the same run produced.
 
-Finished runs and their artifacts are deleted after the run retention (90 days by default, see [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention)). The newest artifact for each context, the newest open artifact for each key, and every open incident or maintenance window artifact are kept regardless, so a later run still finds them.
+Finished runs and their results are deleted after the run retention (90 days by default, see [retention and limits](/checkstack/user-guide/reference/retention-and-limits/#automation-run-retention)). The newest result for each context, the newest open result for each key, and every open incident or maintenance window are kept regardless, so a later run still finds them.
 
 Separately from the context, a run has a **subject**: the set of systems it is about. An outcome trigger or a trigger whose event names a system sets it when the run starts, and a **Set this run's system** step (`set_subject`) can set it later, for example from the incident an earlier step opened. Conditions on **This run's system** (`target: { subject: true }`) read it, and **Explain run** shows it. Runs from before subjects existed have none.
 
 ### Continue work across runs
 
-Each artifact also gets a **key**: what it is about. By default it is the run's system when the run is about exactly one system, otherwise the run's context, otherwise none. An artifact is **open** until it is closed. Incident artifacts close on their own when the incident is resolved or deleted, and maintenance window artifacts when the window ends or is canceled. Other artifacts stay open until a **Close artifact** step closes them.
+Each result also gets a **key**: what it is about. By default it is the run's system when the run is about exactly one system, otherwise the run's context, otherwise none. A result is **open** until it is closed. An incident closes on its own when it is resolved or deleted, and a maintenance window when it ends or is canceled. Other results stay open until a **Close a result** step closes them.
 
-To continue work an earlier run started, add a **Find artifact** step (`find_artifact`). It looks up the newest artifact of a type and binds it as `artifacts.<step id>.<name>`, exactly like a step that produced it:
+To continue work an earlier run started, add a **Find a result** step (`find_artifact`). It looks up the newest result of a type and binds it as `artifacts.<step id>.<name>`, exactly like a step that produced it:
 
 ```yaml
 actions:
@@ -162,28 +162,28 @@ actions:
 ```
 
 - **Nothing found** is not an error: the reference is empty, so branch on it with a `choose` as above.
-- **`from: any_automation`** or an automation id reads other automations' artifacts. The automation's service account needs read access to them; otherwise the step finds nothing, or fails for a named automation it cannot read.
+- **`from: any_automation`** or an automation id reads other automations' results. The automation's service account needs read access to them; otherwise the step finds nothing, or fails for a named automation it cannot read.
 - **`key: subject`** needs a run about a system: an outcome trigger, a trigger about a system, or a **Set this run's system** step before it. Validation warns otherwise.
-- **Close artifact** (`close_artifact`) closes an artifact of this automation, named like any reference. It does nothing when the reference is empty or the artifact is already closed.
+- **Close a result** (`close_artifact`) closes a result of this automation, named like any reference. It does nothing when the reference is empty or the result is already closed.
 - A found incident can feed **Set this run's system** (`set_subject: { from: "{{ artifacts.<id>.incident }}" }`).
 - **Explain run** shows what each find searched (type, automations, keys, state) and what it matched.
 
-Unlike the artifacts from earlier runs for the same context, a find works across contexts and automations and respects whether the work is still open. Use it when the later run is about the same system but not the same context, or when another automation did the earlier work.
+Unlike the results from earlier runs for the same context, a find works across contexts and automations and respects whether the work is still open. Use it when the later run is about the same system but not the same context, or when another automation did the earlier work.
 
 ### Where to see the results
 
-Open an automation and click **Artifacts** to see the records its steps produced, newest first:
+Open an automation and click **Results** to see what its steps created, newest first:
 
-- **Type**: what kind of record it is (Incident, Jira issue, ...).
-- **Key**: what it is about. A key that is a system shows the system's name and links to its page.
+- **What**: what kind of result it is (Incident, Jira issue, ...).
+- **About**: what it is about. A system shows its name and links to its page.
 - **State**: **Open**, or **Closed** with the time it closed.
 - **Created** and **Run**: when it was produced and a link to the run that produced it.
 
-The list shows open artifacts by default. Use the **State** filter for closed ones (or all), the **Type** filter to narrow it to one kind, and **Load more** for older ones. Expand a row to read the artifact's data as fields; **Raw JSON** shows the exact shape, which is what a template such as `{{ artifacts.open_issue.issue.issueKey }}` reads. The page needs the same access as the automation itself.
+The list shows open results by default. Use the **State** filter for closed ones (or all), the **Type** filter to narrow it to one kind, and **Load more** for older ones. Expand a row to read the data as fields; **All data** shows the exact shape, which is what a template such as `{{ artifacts.open_issue.issue.issueKey }}` reads. The page needs the same access as the automation itself.
 
-A system's page shows the other side: its **Automations** tab has an **Automation records** section with every open artifact whose key is that system, grouped by automation (for example the Jira issue a triage automation filed). Each group links to that automation's Artifacts tab, filtered to the system. The section only lists automations you can read, and it is hidden when there are none.
+A system's page shows the other side: its **Automations** tab has an **Automation records** section with every open result whose key is that system, grouped by automation (for example the Jira issue a triage automation filed). Each group links to that automation's Results tab, filtered to the system. The section only lists automations you can read, and it is hidden when there are none.
 
-Because a system trigger's context is the system id, Checkstack can list every run **for a system**: `automation.listRunsForSystem` returns the runs whose context is that system, newest first and grouped by automation, and the system page shows them. You only see automations you can read.
+Checkstack also lists every run **about a system**: `automation.listRunsForSystem` returns them newest first and grouped by automation, and the system page shows them. A run is about a system when its trigger names the system, directly or through what happened (an incident of that system), or when a **Set this run's system** step made it so. You only see automations you can read.
 
 ## Actions
 
@@ -195,7 +195,7 @@ Actions are the work. Depending on the plugins you have installed, an action can
 - Run a shell or TypeScript script for anything not covered by a built-in action.
 - Run a bounded AI agent (see [The AI analyze action](#the-ai-analyze-action)).
 
-Actions run in order. If one fails, the run stops there, unless the step's **On failure** setting (under **Advanced**) is **Continue on error**.
+Actions run in order. If one fails, the run stops there, unless the step's **If this step fails** setting (under **Advanced**) is **Go on with the next step**. A run that went on after a failed step ends as **Finished with errors**, never as succeeded, and names the step.
 
 > [!TIP]
 > For a system Checkstack already integrates with, use that integration's action with a real connection rather than hand-rolling an HTTP request from a script. The integration handles auth, retries, and credentials for you.
@@ -209,9 +209,9 @@ Steps are composed with blocks (the **Building blocks** tab of **Add step**):
 - **Repeat**: loop over a list, a count, or until a condition holds.
 - **Delay**: pause for a fixed time; the run suspends durably and resumes later.
 - **Wait for trigger / Wait until**: suspend until a matching event arrives or a condition becomes true, then continue.
-- **Condition (guard)**: stop the run here unless a condition holds.
+- **Condition**: stop the run here unless a condition holds.
 - **Set this run's system**: make the run about the systems of an earlier step's output or a list of ids, for conditions on this run's system.
-- **Find artifact / Close artifact**: look up what an earlier run produced and mark it done (see [Continue work across runs](#continue-work-across-runs)). Both are under **Data**.
+- **Find a result / Close a result**: look up what an earlier run created and mark it done (see [Continue work across runs](#continue-work-across-runs)). Both are under **Data**.
 - **Stop**: end the run early, optionally as an error.
 
 A run that is waiting survives restarts: Checkstack stores where it stopped and resumes it later.
@@ -237,7 +237,7 @@ An outcome is a purpose-built trigger over a target of systems, such as "System 
 | `incident.incident_resolved` | Incident resolved | - | - | systems, groups, teams |
 | `maintenance.maintenance_starts` | Maintenance starts | System is in maintenance | - | systems, groups, teams |
 | `maintenance.maintenance_ends` | Maintenance ends | - | - | systems, groups, teams |
-| `slo.error_budget_below` | Error budget drops below X% | Error budget is below X% | `percent` 0-100 (default `25`) | systems, groups, teams |
+| `slo.error_budget_below` | SLO has less than X% downtime left | SLO has less than X% downtime left | `percent` 0-100 (default `25`) | systems, groups, teams |
 | `anomaly.anomaly_detected` | Anomaly detected | System has an active anomaly | `minSeverity`: `suspicious` or `confirmed` (default `confirmed`) | systems, groups, environments, teams |
 
 ```yaml
@@ -251,10 +251,10 @@ triggers:
 ```
 
 - With an environment in the target, health and anomaly outcomes match only that environment's slice of a system, not the system as a whole.
-- A condition `for:` (held for at least a duration) works for every condition above except "Error budget is below X%", which changes continuously and has no "held since" time.
+- A condition `for:` (held for at least a duration) works for every condition above except "SLO has less than X% downtime left", which changes continuously and has no "held since" time.
 - The SLO outcome is evaluated whenever the budget is recalculated: when downtime starts, ends or is reattributed, at the daily snapshot, and every 5 minutes for every objective with ongoing downtime. During a long outage the crossing is therefore reported within 5 minutes of the budget falling below the threshold. The first evaluation of a new objective only records its starting budget.
 - `incident.incident_open` is a condition only. To react when an incident is opened, use the `incident.incident_opened` trigger.
-- A suppressed anomaly does not count as active.
+- An ignored anomaly does not count as active.
 - In a condition, prefer the target **This run's system** (`subject: true`) over a fixed list, so a condition such as "not in maintenance" is about the system the run is about. See [this run's system](/checkstack/user-guide/guides/targets-and-outcomes/#check-this-runs-system).
 
 ## Who an automation runs as
@@ -276,20 +276,20 @@ An automation is not attached to a system, so it does not follow a team's role o
 
 ## The AI analyze action
 
-The `ai_analyze` action runs a bounded AI agent on the automation's context (the trigger payload and any artifacts from earlier steps). It investigates and acts through the same tools the chat assistant uses, but as the automation's service account, so it can never exceed that identity's permissions. It can emit a structured field (for example a `severity`) that a following `choose` branches on, keeping the decision visible in the automation rather than hidden in a prompt.
+The `ai_analyze` action runs a bounded AI agent on the automation's context (the event and the results of earlier steps). It investigates and acts through the same tools the chat assistant uses, but as the automation's service account, so it can never exceed that identity's permissions. It can emit a structured field (for example a `severity`) that a following `choose` branches on, keeping the decision visible in the automation rather than hidden in a prompt.
 
 ## Modes
 
 When an automation fires again while an earlier run is still going, the **mode** decides what happens:
 
 - `single`: ignore the new event while a run is in progress.
-- `parallel`: start another run, up to **Max concurrent runs**.
-- `queued`: accept the new run up to **Max concurrent runs** (today it behaves like `parallel`).
+- `parallel`: start another run, up to the most runs at the same time (`max_runs`).
+- `queued`: accept the new run up to the most runs at the same time (`max_runs`) (today it behaves like `parallel`).
 - `restart`: cancel the in-flight run and start fresh.
 
 With `concurrency_scope: context_key` the mode applies per context (per system, per issue) instead of to the whole automation.
 
-In the editor, the **Concurrency mode** picker names each mode (**Single**, **Parallel**, **Queued**, **Restart**) with a one-line explanation, **Concurrency scope** offers **Whole automation** or **Per system or incident**, and **Max concurrent runs** appears only for the parallel and queued modes, which are the ones that use it.
+In the editor these are under **Advanced**. **If it is already running** offers **Skip the new event** (`single`), **Run both** (`parallel`), **Wait, then run** (`queued`) and **Stop the old run** (`restart`). **What counts as already running** is **Any run of this automation** or **A run about the same thing**. **Most runs at the same time** appears only for `parallel` and `queued`, which are the ones that use it.
 
 ## Durations in the editor
 
@@ -297,7 +297,7 @@ Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate w
 
 ## Build, test, and debug
 
-**Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Open an incident when a system stays down*). Picking one opens it in the editor with placeholders to fill in, including the systems an outcome trigger watches (its target). Nothing is saved until you click **Save**. Templates cover what Checkstack does not do on its own; to be told about health changes, incidents or maintenance, subscribe to [notifications](/checkstack/user-guide/concepts/notifications/) instead. **Start blank** opens an empty editor.
+**Start from a template.** **New automation** on the Automations page opens the **Templates** tab (`/automations/templates`), a gallery of ready-made automations (for example *Mirror Jira issues as incidents* or *Open an incident when a system stays down*). Picking one opens it in the editor with placeholders to fill in, including the systems an outcome trigger watches (its target). Nothing is saved until you click **Create automation**. Templates cover what Checkstack does not do on its own; to be told about health changes, incidents or maintenance, subscribe to [notifications](/checkstack/user-guide/concepts/notifications/) instead. **Start blank** opens an empty editor.
 
 **Start from the empty state.** With no automations yet, the list offers three ways in: **Start from a template**, **Describe it to the assistant** (for example *When a critical incident is created, open a Jira issue and notify the on-call channel*), or **Start blank**. The editor reads top to bottom as the sentence it builds: **Triggers (when)**, **Conditions (if)**, **Actions (then)**.
 
@@ -305,13 +305,13 @@ Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate w
 
 **Pick fields instead of typing paths.** In a trigger filter, press the field box to open the list of fields the event really carries. Each field shows its type and an **Example** value, so `trigger.payload.status` reads as `"open"` rather than a bare path. In a free-form condition, the **fx** button opens the same variables as a tree.
 
-**Choose the example data.** Above the triggers of a saved automation, **Example data** sets the data every test tool in the editor starts from: the filter test, **Test this step**, the script test panel, and the example values in the **fx** picker and `{{` completion. Pick **Latest run** (the default), one of the automation's recent runs (listed by time and status), or **Schema example** for values built from the trigger's fields. A sentence next to the picker says where the values come from. Only this automation's own runs are offered, and fields that look like secrets are shown as `[redacted]`. If the run you picked is no longer stored, the editor says so and the tools use the schema example instead.
+**Choose the example data.** Above the triggers of a saved automation, **Example data** sets the data every test tool in the editor starts from: the filter test, **Test this step**, the script test panel, and the example values in the **fx** picker and `{{` completion. Pick **Latest run** (the default), one of the automation's recent runs (listed by time and status), or **Made-up example** for values built from the trigger's fields. A sentence next to the picker says where the values come from. Only this automation's own runs are offered, and fields that look like secrets are shown as `[redacted]`. If the run you picked is no longer stored, the editor says so and the tools use the made-up example instead.
 
 **Check a filter before you save.** Under a trigger filter, **Test with a sample event** shows an example payload: the payload of the example run when that run was started by this trigger, otherwise one built from the event's fields. A line above the payload says which. Edit it and the editor tells you at once whether the trigger would fire. Nothing runs and nothing is sent. Conditions are bare expressions, so if you paste `{{ }}` into one the field says so and offers **Remove them for me**.
 
-**Add triggers, conditions and steps.** Every **Add** button opens the same dialog, on the tab that fits where you clicked. Under Triggers and Conditions it opens on **Outcomes**: the [outcomes](#outcome-triggers-and-conditions) of this instance grouped by domain and worded as what happens ("System becomes unhealthy") or, for a condition, as what is true ("System is in maintenance"). The problem triggers ("Problem opened", "Problem resolved" and the rest of the lifecycle) are listed there too, under **Problems**. Every other raw event is under **Advanced: events** next to it, and the generic checks under **Conditions**. Under Actions it offers **Actions**, **Building blocks**, **Conditions** and **Outcomes** (a condition added there becomes a condition step that stops the run unless it holds). On the Outcomes tab you can pick systems, groups, environments or teams first in **About (optional)**: the list then shows only the outcomes that can target them, and the one you add starts with that target. The list on the left is grouped and searchable; the right side describes the highlighted item, what it asks you to set, and has an **Add** button. Start typing anywhere in the dialog to search, use the Up and Down arrow keys to move through the list, and press Enter to add. The new item opens in the editor panel straight away.
+**Add triggers, conditions and steps.** Every **Add** button opens the same dialog, on the tab that fits where you clicked. Under Triggers and Conditions it opens on **Outcomes**: the [outcomes](#outcome-triggers-and-conditions) of this instance grouped by domain and worded as what happens ("System becomes unhealthy") or, for a condition, as what is true ("System is in maintenance"). The problem triggers ("Problem opened", "Problem resolved" and the rest of the lifecycle) are listed there too, under **Problems**. Every other event is under **Events** next to it, and the generic checks under **Conditions**. Under Actions it offers **Actions**, **Building blocks**, **Conditions** and **Outcomes** (a condition added there becomes a condition step that stops the run unless it holds). On the Outcomes tab you can pick systems, groups, environments or teams first in **About (optional)**: the list then shows only the outcomes that can target them, and the one you add starts with that target. The list on the left is grouped and searchable; the right side describes the highlighted item, what it asks you to set, and has an **Add** button. Start typing anywhere in the dialog to search, use the Up and Down arrow keys to move through the list, and press Enter to add. The new item opens in the editor panel straight away.
 
-**Set up an outcome.** An outcome trigger reads as a sentence: **When** [the systems you pick] → *System becomes unhealthy*, **Trigger when** **Each** (every system that changes starts its own run), **First** (once, when the first targeted system starts to hold) or **All** (once, when every targeted system holds). First and All are offered only for outcomes that hold over time. Below come the outcome's own settings, and **More options** holds the id, filter, dwell and rate. An outcome condition has the same target, its settings, **Passes if** **Any** or **All** of the targeted systems, and an optional minimum time the outcome must have held.
+**Set up an outcome.** An outcome trigger reads as a sentence: **When** [the systems you pick] → *System becomes unhealthy*, **Start a run for** **Each** (every system it happens to gets its own run), **First** (one run, for the first system it happens to) or **All** (one run, when it is true for every system). First and All are offered only for outcomes that hold over time. Below come the outcome's own settings, and **More options** holds the name, the filter, how long it must last and how often it must happen. An outcome condition has the same target, its settings, **Passes if** **Any** or **All** of the targeted systems, and an optional minimum time the outcome must have held.
 
 **Pick a target.** The target picker shows what you picked as chips, grouped by kind. Switch between **Systems**, **Groups**, **Environments** and **Teams** (only the kinds the outcome supports), search, and click a result or press Enter to add or remove it; Up and Down move through the results. Environments are a scope, shown as **Limit to environments**: alone they select every system linked to them, with another kind they narrow it. **Exclude...** opens a second set of chips for what to leave out. A chip next to the picker updates as you edit, for example *Matches 14 systems · 2 hidden*: hidden systems exist but you cannot see them, and they never count for a run. Problems that would block saving are listed under the chips. The picker only offers what you can see.
 
@@ -319,19 +319,23 @@ Every time span in the editor (a delay, a wait step's timeout, a dwell, a rate w
 
 **Undo and redo.** Use the arrow buttons next to **Visual** and **YAML**, or press Ctrl+Z (Cmd+Z on a Mac) to undo and Ctrl+Y or Ctrl+Shift+Z (Cmd+Shift+Z) to redo. The editor keeps the last 75 steps. A burst of typing in one field counts as one step, and switching between **Visual** and **YAML** is a step too. While you type in a text field or the YAML editor, the shortcuts undo your typing in that field instead, as usual; the buttons always undo the whole editor. Saving or reloading the automation starts a fresh history.
 
-**Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition. A new draft starts calm: next to **Save** a neutral "things to finish before saving" list shows what is still missing, and fields only turn red after you edit and leave them. Press **Save** to reveal every problem at once (the list switches to "issues to fix", the affected cards get a red badge, and focus jumps to the first one).
+**Edit visually or as YAML.** The editor has a **Visual** builder and a **YAML** tab that edit the same definition.
+
+**Turn it on or off.** The switch next to the name is part of the draft: it takes effect when you save, and the bar at the bottom says whether the automation will be on.
+
+**Save.** The bar at the bottom of the page has the one **Save changes** button (**Create automation** for a new one); Ctrl+S or Cmd+S does the same. A new draft starts calm: fields and cards only turn red after you edit and leave them. Saving with something missing names each problem in the bar, for example *Trigger 1: Pick the systems this is about*. Click one to open the card it belongs to. A saved automation that has a problem shows it on the card right away. **Discard changes** goes back to what is saved.
 
 **Ask the assistant.** The chat [assistant](/checkstack/user-guide/) can propose an automation for you. It looks up real service accounts, connections, and integration fields before drafting, and validates the result, so you review a working automation on a confirm card. **Describe it to the assistant** on the empty state, and **Ask the assistant to change this** in the editor, open the Assistant panel with the prompt already typed (and, in the editor, your current draft attached as YAML). Nothing is sent until you press send.
 
-**See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for the latest run, *from run at ...* for a run you picked as example data (secret-looking values are shown as `[redacted]`), or *built from the trigger's schema (not real data)* for a new automation or the **Schema example** choice.
+**See example values.** The **fx** picker and `{{` completion show an example next to each variable, and the picker names where they come from: *from last run at ...* for the latest run, *from run at ...* for a run you picked as example data (secret-looking values are shown as `[redacted]`), or *made-up values, not real data* for a new automation or the **Made-up example** choice.
 
-**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the example data). Picking other example data replaces your edits with the new values. **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. When a step that produces an artifact returns output that does not match the artifact's type, the panel shows the output and every issue: a real run would fail the step with the same error. The test never records the artifact. Save the automation first: the test needs its service account.
+**Test one step.** Open a step and use **Test this step** below its settings. It runs as the automation's service account against fake data you can edit (the trigger payload and earlier step outputs, pre-filled from the example data). Picking other example data replaces your edits with the new values. **Preview inputs** shows exactly what the step would receive and runs nothing. **Dry run** simulates the step: it checks the target exists and that the service account may act on it, then shows a summary and the exact request, payload or before/after change the step would use. Nothing is written or sent, no external service is contacted, and secrets are hidden. Every step supports it except the script steps (**Run shell command** and **Run script**), which have their own test panel; the button is disabled for a step that cannot be simulated. **Run for real...** first shows the rendered inputs and asks you to confirm, because the step has real side effects. When a step returns something else than its plugin promises, the panel shows the output and every issue: a real run would fail the step with the same error. The test never records a result. Save the automation first: the test needs its service account.
 
 Steps with a dry run: Log message, Notify user, AI analysis (the model is not called), Update system metadata, Create / Resolve / Update status / Add update on an incident, Schedule / Update / Add update / Set system / Clear system maintenance, Send notification, Add / Remove dependency, Run now / Enable / Disable a health-check assignment, Send webhook, Post to Teams or Webex, and the Jira steps (create issue, transition, comment, search). Jira dry runs cannot check what only Jira knows (for example whether a transition is available on an issue), and the dry run says so.
 
 **Test.**
 
-- **Run now** on a saved automation opens a dialog: choose which trigger to simulate and edit the event payload. It is pre-filled from that trigger's most recent run (a real example), or with the trigger's fields if it has never fired. You can also test by causing the real event, for example a test ticket in Jira.
+- **Run now** on a saved automation starts a real run as if something had just happened. Choose what happened when there are several triggers, then **Which system is this about?** and the other values of the event. They start with the values of the trigger's most recent run. **Advanced: write the whole event** shows the same event as JSON. You can also test by causing the real event, for example a test ticket in Jira.
 - The **Playground** tab of the Automations page evaluates a template or condition against sample JSON, so you can try `{{ }}` templates and filters without running anything.
 
 **Debug.** The **Automations** list shows each automation's **Last run** (status and when), so a failing one stands out. **Runs** on an automation lists its runs, each labeled with its trigger and what it was about (*Jira issue lifecycle · OPS-42 · closed*). The **Runs** tab of the Automations page (`/automations/runs`) lists every automation's runs in one place, filterable by outcome, so you can find all failed runs at once. It needs the global automation read permission; team members use each automation's own **Runs**. A run's page shows:
@@ -339,9 +343,9 @@ Steps with a dry run: Log message, Notify user, AI analysis (the model is not ca
 - a **What happened** panel: the run in plain words, with the trigger that fired, whether its filter matched (with the actual values), which condition stopped the run (part by part for structured conditions), and for each failed step the reason and a suggested fix. **Explain with the assistant** opens the assistant with the run as context, and **Check this event** re-checks the run's event against the automation's triggers,
 - the trigger payload it started with,
 - every step by name and position (*Resolve incident · Step 1 › branch 3 › step 1*) with its status, attempts, and error message,
-- the artifacts it produced.
+- the results it created.
 
-**Debug from a past run.** On a run's page, **Debug in editor** opens the automation's editor with that run selected as **Example data**, so the filter test, **Test this step**, the script test panel and the example values all use the data that run saw. Change a step, test it against the run, and save when it works. The button is shown only if you may edit the automation. The address carries the example data (`/automations/<automationId>?exampleRun=<runId>`, or `?exampleRun=schema` for the schema example, and nothing for the latest run). It follows the picker as you change it, so you can share or reload the editor and keep the same example data.
+**Debug from a past run.** On a run's page, **Edit automation** opens the automation's editor with that run selected as **Example data**, so the filter test, **Test this step**, the script test panel and the example values all use the data that run saw. Change a step, test it against the run, and save when it works. The button is shown only if you may edit the automation. The address carries the example data (`/automations/<automationId>?exampleRun=<runId>`, or `?exampleRun=schema` for the schema example, and nothing for the latest run). It follows the picker as you change it, so you can share or reload the editor and keep the same example data.
 
 **It did not fire.** On an automation, **Check an event** tests an event against its triggers and conditions without running anything. It uses the automation's most recent real event (or an example built from the trigger's schema if it never ran), and you can paste another payload. It says which trigger accepts or rejects the event, and for a filter or condition that does not match, which part fails and the value the event actually had. Dwell (`for`) and count windows depend on history, so they are named but not simulated. For an outcome trigger it lists the outcome steps first: whether the system is in the target and why, whether the outcome started to hold with the event, and for **First** / **All** how many targeted systems hold, with a row per system. **Check as a member** picks one system the trigger's target matches and checks the event the outcome would see for it, built from that system's current state and its last change.
 
@@ -360,7 +364,7 @@ conditions:
 
 For this condition, an event with `count: 4` at 15:30 Berlin time shows *At least one of these must hold* failing with *0 of 2 hold*, the numeric part with actual `4` and expected *above 10*, and the time part with actual *Tue 15:30 (Europe/Berlin)*.
 
-A template's placeholders (`REPLACE_...`) and other problems are listed next to **Save** as plain sentences, for example *Trigger 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*
+A template's placeholders (`REPLACE_...`) and other problems are listed in the save bar as plain sentences, for example *Step 1: Project key: Replace the template placeholder REPLACE_PROJECT with a real value.*
 
 When a step failed, its error is shown inline. A missing permission names the access rule the service account needs.
 

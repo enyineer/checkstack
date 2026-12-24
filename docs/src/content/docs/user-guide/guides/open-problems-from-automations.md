@@ -3,7 +3,7 @@ title: Open problems from automations
 description: Use the Open problem and Close problem steps to track trouble an automation detects as a problem with a lifecycle, a permalink and notifications.
 ---
 
-Checkstack already raises problems for failing health checks, anomalies, breached SLOs and more. When an automation detects trouble nothing else reports (a slow response that still passes its check, a business metric, the result of a script), the **Open problem** and **Close problem** steps turn it into a [problem](/checkstack/user-guide/concepts/problems/) with the same lifecycle: one thread from start to end, a permalink page, flap handling and notifications to the people who follow it.
+Checkstack already raises problems for failing health checks, anomalies, missed SLOs and more. When an automation detects trouble nothing else reports (a slow response that still passes its check, a business metric, the result of a script), the **Open problem** and **Close problem** steps turn it into a [problem](/checkstack/user-guide/concepts/problems/) with the same lifecycle: one thread from start to end, a permalink page, flap handling and notifications to the people who follow it.
 
 ## Before you start
 
@@ -88,4 +88,4 @@ A failing automation raises a problem too: **Automation failing** opens when a r
 
 ## Start from a template
 
-The **Open a problem while an SLO has little downtime left** template (Automations > Templates) opens a warning problem when an objective drops below 25% of its error budget and closes it once the budget recovers. It shows the open, wait and close pattern in one run.
+The **Open a problem while an SLO has little downtime left** template (Automations > Templates) opens a warning problem when an SLO has less than 25% of its allowed downtime left and closes it once it recovers. It shows the open, wait and close pattern in one run.

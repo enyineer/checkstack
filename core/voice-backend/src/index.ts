@@ -47,6 +47,8 @@ import {
   voiceContract,
 } from "@checkstack/voice-common";
 import { createAssistantSettingsService } from "./assistant-settings";
+import { createVoiceConnectionUsage } from "./connection-usage";
+import { connectionUsageExtensionPoint } from "@checkstack/integration-backend-api";
 import { createCallService } from "./call-service";
 import { resolveVoiceDir } from "./data-dir";
 import { createEngineRegistry } from "./engine-registry";
@@ -573,6 +575,9 @@ export default createBackendPlugin({
           config,
           engine: () => conversationEngine(),
         });
+        env
+          .getExtensionPoint(connectionUsageExtensionPoint)
+          .register(createVoiceConnectionUsage({ settings: assistantSettings }));
 
         const placeCall = env.registerWorker({
           ...placeCallWorker,

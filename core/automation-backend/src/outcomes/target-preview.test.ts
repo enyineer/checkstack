@@ -99,7 +99,7 @@ describe("previewTarget", () => {
     });
     expect(result.available).toBe(false);
     expect(result.systemCount).toBe(0);
-    expect(result.message).toContain("No plugin");
+    expect(result.message).toContain("No installed plugin");
   });
 
   it("lists matching systems by name, hidden count and part summaries", async () => {
@@ -122,8 +122,8 @@ describe("previewTarget", () => {
     expect(result.hiddenCount).toBe(0);
     expect(result.truncated).toBe(false);
     expect(result.dimensions.map((d) => d.summary)).toEqual([
-      "Include group Payments: 3 systems.",
-      "Limit to environment Production: 4 systems linked.",
+      "Group Payments: 3 systems.",
+      "Only in environment Production: 4 systems.",
     ]);
     expect(result.instanceCount).toBeUndefined();
     expect(result.issues).toEqual([]);
@@ -180,7 +180,7 @@ describe("previewTarget", () => {
     });
     expect(result.issues.map((i) => i.path)).toEqual([["target", "teams"]]);
     expect(result.instanceCount).toBeUndefined();
-    expect(result.dimensions[0]?.summary).toContain("not applied");
+    expect(result.dimensions[0]?.summary).toContain("not used");
   });
 
   it("reports an unknown outcome id", async () => {

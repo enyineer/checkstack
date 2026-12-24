@@ -1,4 +1,4 @@
-import type { ConnectionTestOutcome, RegistryDefinition } from "@checkstack/common";
+import type { ConnectionTestOutcome, RegistryDefinition, Text } from "@checkstack/common";
 import type { ProviderConnection } from "@checkstack/integration-common";
 import type {
   ConnectionOption,
@@ -30,6 +30,8 @@ export interface ErasedGetConnectionOptionsParams
 export interface ErasedIntegrationProvider
   extends RegistryDefinition<unknown> {
   documentation?: ProviderDocumentation;
+  /** What uses its connections: "On-call schedules". */
+  usedBy?: Text;
   /** The typed definition this was erased from (identity lookups). */
   definition: object;
   testConnection?(params: { config: unknown }): Promise<ConnectionTestOutcome>;

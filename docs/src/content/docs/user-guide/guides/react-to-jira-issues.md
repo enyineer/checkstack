@@ -75,7 +75,7 @@ All triggers (named **Jira issue created**, **Jira issue lifecycle** and so on) 
 
 ## Find the incident an earlier run created
 
-Every Jira trigger runs in the context of its issue (`<connectionId>:<issueKey>`), and the incident artifact the `opened` run records is keyed by it. Each later run starts with a **Find artifact** step that looks up the open incident for THIS issue:
+Every Jira trigger runs in the context of its issue (`<connectionId>:<issueKey>`), and the incident artifact the `opened` run records is keyed by it. Each later run starts with a **Find a result** step that looks up the open incident for THIS issue:
 
 ```yaml
 - id: mirrored
@@ -112,7 +112,7 @@ Any step can use the reference: post a Jira comment linking the incident, notify
 The guard also covers issues that already matched before the automation existed: they have no incident, so their updates and closing are skipped instead of failing.
 
 > [!NOTE]
-> Automations written before **Find artifact** existed reference `artifacts.open_incident.incident.incidentId` directly: a run still starts with what each step produced for the same issue in an earlier run. That keeps working; the find is clearer and skips incidents that are already resolved.
+> Automations written before **Find a result** existed reference `artifacts.open_incident.incident.incidentId` directly: a run still starts with what each step produced for the same issue in an earlier run. That keeps working; the find is clearer and skips incidents that are already resolved.
 
 ## The full automation
 

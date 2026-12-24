@@ -107,7 +107,7 @@ export const jiraIssueSearchArtifactType = defineArtifactType({
 type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
 
 const JIRA_CONNECTION_HELP: FieldHelp = {
-  summary: "The saved Jira login this step uses.",
+  summary: "The saved Jira connection this step uses.",
   details:
     "Connections are set up once under Settings, so the API token never lives in the automation. The other pickers load their lists through this connection.",
   docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
@@ -159,7 +159,7 @@ export const jiraCreateIssueConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Jira connection"),
+    .describe("Jira connection").meta({ title: "Jira connection" }),
   projectKey: configString({
     "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
     "x-depends-on": ["connectionId"],
@@ -173,7 +173,7 @@ export const jiraCreateIssueConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Issue type"),
+    .describe("Issue type").meta({ title: "Issue type" }),
   summary: configString({
     "x-editor-types": ["raw"],
     "x-help": {
@@ -202,7 +202,7 @@ export const jiraCreateIssueConfigSchema = z.object({
   })
     .max(128)
     .optional()
-    .describe("Priority"),
+    .describe("Priority").meta({ title: "Priority" }),
   /**
    * Optional additional field mappings. The operator
    * picks a Jira field from the cascading dropdown and provides a
@@ -229,7 +229,7 @@ const jiraTransitionIssueConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Jira connection"),
+    .describe("Jira connection").meta({ title: "Jira connection" }),
   /**
    * Explicit issue key. When omitted, the dispatch engine resolves it
    * from the upstream `jira.issue` artifact in the current run scope.
@@ -240,7 +240,7 @@ const jiraTransitionIssueConfigSchema = z.object({
   })
     .max(255)
     .optional()
-    .describe("Jira issue key (defaults to upstream jira.issue)"),
+    .describe("The issue to change. Leave empty for the issue an earlier step created."),
   transitionId: configString({
     "x-options-resolver": JIRA_RESOLVERS.TRANSITION_OPTIONS,
     "x-depends-on": ["connectionId", "issueKey"],
@@ -253,7 +253,7 @@ const jiraTransitionIssueConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Transition to apply"),
+    .describe("Transition to apply").meta({ title: "Transition" }),
   comment: configString({
     "x-editor-types": ["raw"],
     "x-help": {
@@ -274,14 +274,14 @@ const jiraAddCommentConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Jira connection"),
+    .describe("Jira connection").meta({ title: "Jira connection" }),
   issueKey: configString({
     "x-editor-types": ["raw"],
     "x-help": JIRA_ISSUE_KEY_HELP,
   })
     .max(255)
     .optional()
-    .describe("Jira issue key (defaults to upstream jira.issue)"),
+    .describe("The issue to change. Leave empty for the issue an earlier step created."),
   body: configString({
     "x-editor-types": ["raw"],
     "x-help": {
@@ -307,7 +307,7 @@ export const jiraSearchIssuesConfigSchema = z
     })
       .min(1)
       .max(128)
-      .describe("Jira connection"),
+      .describe("Jira connection").meta({ title: "Jira connection" }),
     projectKey: configString({
       "x-options-resolver": JIRA_RESOLVERS.PROJECT_OPTIONS,
       "x-depends-on": ["connectionId"],

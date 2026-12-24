@@ -52,7 +52,7 @@ export const webexPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.CONNECTION_OPTIONS,
     "x-help": {
-      summary: "The saved Webex bot login this step posts with.",
+      summary: "The saved Webex connection this step posts with.",
       details:
         "Connections are set up once under Settings. The space list loads through it, so choose it first.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
@@ -60,7 +60,7 @@ export const webexPostMessageConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Webex connection"),
+    .describe("Webex connection").meta({ title: "Webex connection" }),
   roomId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.ROOM_OPTIONS,
     "x-depends-on": ["connectionId"],
@@ -72,7 +72,7 @@ export const webexPostMessageConfigSchema = z.object({
   })
     .min(1)
     .max(512)
-    .describe("Target Webex space"),
+    .describe("Target Webex space").meta({ title: "Webex space" }),
   markdown: configString({
     "x-editor-types": ["raw"],
     "x-help": {

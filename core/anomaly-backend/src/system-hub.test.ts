@@ -24,11 +24,11 @@ describe("buildAnomalyFailing", () => {
         sourceId: "anomaly",
         kind: "anomaly",
         id: "an-1",
-        name: "Unusual latencyMs",
+        name: "Response time is unusual",
         status: "degraded",
         since: new Date("2026-01-01T00:05:00.000Z"),
         locations: null,
-        lastResult: "Observed 950, usually 120.46",
+        lastResult: "950 ms, usually about 120 ms",
         lastResultAt: null,
         href: "/health-checks/cfg-1/systems/sys-1",
       },
@@ -40,7 +40,14 @@ describe("buildAnomalyFailing", () => {
       rows: [{ ...row, confirmedAt: null, baselineValue: null }],
     });
     expect(item?.since).toEqual(new Date("2026-01-01T00:00:00.000Z"));
-    expect(item?.lastResult).toBe("Observed 950");
+    expect(item?.lastResult).toBe("950 ms");
+  });
+
+  it("never shows the raw name of a field", () => {
+    for (const fieldPath of ["latencyMs", "collectors.healthcheck-http.request.bodySizeBytes", "errorRate"]) {
+      const [item] = buildAnomalyFailing({ rows: [{ ...row, fieldPath }] });
+      expect(`${item?.name} ${item?.lastResult}`).not.toMatch(/[a-z][A-Z]|\.\w+\./);
+    }
   });
 });
 

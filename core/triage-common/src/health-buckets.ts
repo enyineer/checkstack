@@ -93,19 +93,10 @@ export function countTones({
   return counts;
 }
 
-/** Count the groups of a `triage.getIssues` answer by their status tone. */
-export function countGroupsByTone({
-  groups,
-}: {
-  groups: ReadonlyArray<Pick<TriageGroup, "status" | "worstSeverity">>;
-}): TriageToneCounts {
-  return countTones({ tones: groups.map((group) => groupTone({ group })) });
-}
-
 /**
  * The ONE count of the systems that need attention, for every number Home
  * shows about them: the summary line, the tone legend (same groups through
- * {@link countGroupsByTone}), the sidebar badge (`unacknowledged`) and the
+ * {@link groupTone}), the sidebar badge (`unacknowledged`) and the
  * favicon (`worstStatus`). The backend's `getIssueCount` returns exactly this
  * for the same groups (UX re-check M11: "7 open problems", "3 critical", a
  * badge of 3 and 4 listed problems on one screen).

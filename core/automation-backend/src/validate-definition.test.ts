@@ -360,7 +360,7 @@ describe("collectDefinitionIssues", () => {
     });
     const issues = await collectDefinitionIssues(def, deps);
     const idIssue = issues.find((i) => i.path.join(".") === "actions.0.id");
-    expect(idIssue?.message).toMatch(/must have an id/);
+    expect(idIssue?.message).toMatch(/needs a name/);
   });
 
   it("accepts a producing action that has an id", async () => {
@@ -412,7 +412,7 @@ describe("collectDefinitionIssues", () => {
       ],
     });
     const issues = await collectDefinitionIssues(def, makeDeps());
-    const wiring = issues.find((i) => i.message.includes("artifacts.ghost"));
+    const wiring = issues.find((i) => i.message.includes('step "ghost"'));
     expect(wiring).toBeDefined();
     expect(wiring?.path.join(".")).toBe("actions.0.config.message");
   });
@@ -489,7 +489,7 @@ describe("collectDefinitionIssues", () => {
       issues.some(
         (i) =>
           i.path.join(".") === "actions.0.choose.0.when" &&
-          i.message.includes("artifacts.ghost"),
+          i.message.includes('step "ghost"'),
       ),
     ).toBe(true);
   });
@@ -544,11 +544,11 @@ describe("collectDefinitionIssues", () => {
     });
     const issues = await collectDefinitionIssues(def, deps);
     const wiring = issues.find((i) =>
-      i.message.includes("artifacts.make_thing.ok"),
+      i.message.includes("make_thing.ok"),
     );
     expect(wiring).toBeDefined();
-    expect(wiring?.message).toContain('produces "thing"');
-    expect(wiring?.message).toContain("artifacts.make_thing.thing.<field>");
+    expect(wiring?.message).toContain('is "thing"');
+    expect(wiring?.message).toContain("make_thing.thing.<field>");
     expect(wiring?.path.join(".")).toBe("actions.1.choose.0.when");
   });
 

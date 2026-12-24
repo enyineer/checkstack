@@ -17,7 +17,10 @@ import {
   maintenanceFollowSubject,
   maintenanceTarget,
 } from "@checkstack/maintenance-common";
-import { buildMaintenanceNotificationBody } from "./notification-body";
+import {
+  buildMaintenanceNotificationBody,
+  maintenanceNotificationDetails,
+} from "./notification-body";
 
 /**
  * The `about` subjects of a maintenance notification: the maintenance itself,
@@ -55,9 +58,9 @@ export async function notifyAffectedSystems(props: {
    * open the app. User-supplied markdown, sanitized before it reaches the body.
    */
   description?: string | null;
-  /** Scheduled window start, rendered in the body as UTC. */
+  /** Scheduled window start. Sent as data: each reader sees it in their own time zone. */
   startAt?: Date | string | null;
-  /** Scheduled window end, rendered in the body as UTC. */
+  /** Scheduled window end, sent as data like the start. */
   endAt?: Date | string | null;
   /**
    * The latest maintenance update's free-text message. When present it is
@@ -117,10 +120,9 @@ export async function notifyAffectedSystems(props: {
         maintenanceTitle,
         actionText,
         description,
-        startAt,
-        endAt,
         updateMessageSuffix: messageSuffix,
       }),
+      details: maintenanceNotificationDetails({ startAt, endAt }),
       importance: "info",
       action: { label: "View maintenance", url: maintenanceDetailPath },
       collapseKey: maintenanceCollapseKey(maintenanceId),

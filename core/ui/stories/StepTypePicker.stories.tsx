@@ -39,7 +39,7 @@ const tabs: StepTypePickerTab[] = [
         icon: "Globe",
         description: "Send an HTTP request",
         keywords: ["curl", "fetch"],
-        facts: [{ label: "Produces", value: "statusCode, body" }],
+        facts: [{ label: "Creates", value: "Response" }],
         fields: [
           { name: "url", required: true, description: "Where to send it" },
           { name: "method" },

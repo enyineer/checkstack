@@ -442,7 +442,7 @@ function ConnectionTestPanel({ onTest, disabled, disabledReason, idleHint, reset
 
 ### ConnectionTestPanelProps
 ```ts
-interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: string; resetKey?: string | number; className?: string; }
+interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: React.ReactNode; resetKey?: string | number; className?: string; }
 ```
 
 ### ConnectionTestResult
@@ -1000,6 +1000,16 @@ const EmptyState: React.FC<EmptyStateProps>
 function ErrorDetailsProvider({ show, children, }: { show: boolean; children: React.ReactNode; }): React.ReactElement
 ```
 
+### EventDetailLayout
+```ts
+function EventDetailLayout({ notice, figure, badge, facts, description, updates, related, links, systems, access, }: EventDetailLayoutProps): React.ReactElement
+```
+
+### EventDetailLayoutProps
+```ts
+interface EventDetailLayoutProps { notice?: React.ReactNode; figure: { label: string; value: string; }; badge?: React.ReactNode; facts: ReadonlyArray<Fact | null | undefined | false>; description?: React.ReactNode; updates: React.ReactNode; related?: React.ReactNode; links?: React.ReactNode; systems: ReadonlyArray<{ id: string; label: string; to: string; }>; access?: React.ReactNode; }
+```
+
 ### Fact
 ```ts
 interface Fact { label: ReactNode; value: ReactNode; key?: string; }
@@ -1487,7 +1497,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps>
 
 ### MarkdownEditorProps
 ```ts
-interface MarkdownEditorProps { value: string; onValueChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
+interface MarkdownEditorProps { value: string; onValueChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; invalid?: boolean; ariaDescribedBy?: string; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
 ```
 
 ### MarkdownMentionOption
@@ -1513,6 +1523,16 @@ function MenuList({ ariaLabel, onClose, className, children }: MenuListProps): R
 ### MenuListProps
 ```ts
 interface MenuListProps { ariaLabel: string; onClose?: () => void; className?: string; children: React.ReactNode; }
+```
+
+### MetaLine
+```ts
+function MetaLine({ facts, className }: MetaLineProps): React.ReactElement | null
+```
+
+### MetaLineProps
+```ts
+interface MetaLineProps { facts: ReadonlyArray<React.ReactNode>; className?: string; }
 ```
 
 ### MinWidthColumn
@@ -2095,11 +2115,6 @@ interface RuleFlip { ruleId: string; label: string; before: string; after: strin
 const SEARCH_TRIGGER_LABEL: "Search..."
 ```
 
-### SHELL_STICKY_TOP_CLASS
-```ts
-const SHELL_STICKY_TOP_CLASS: "top-[var(--shell-top-offset,0px)]"
-```
-
 ### STEP_SELECTED_CLASS
 ```ts
 const STEP_SELECTED_CLASS: "border-primary ring-2 ring-primary/40"
@@ -2513,6 +2528,11 @@ interface ShellScrollDocument { querySelector: (selector: string) => Element | n
 ### ShellScrollMetrics
 ```ts
 interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHeight: number; viewportTop: number; }
+```
+
+### ShowMoreRow
+```ts
+const ShowMoreRow: React.FC<{ hidden: number; } & ({ to: string; expanded?: undefined; onToggle?: undefined; } | { to?: undefined; expanded: boolean; onToggle: () => void; })>
 ```
 
 ### ShownOnceDialog
@@ -3730,6 +3750,11 @@ function resolveEffectiveStatuses<TStatus extends string>(statusChanges: Readonl
 function resolveIntlZone({ preference, }: { preference: TimeZonePreference; }): string | undefined
 ```
 
+### resolveLocalResources
+```ts
+function resolveLocalResources({ items, ids, }: { items: readonly PickableResource[]; ids: readonly string[]; }): SelectedResource[]
+```
+
 ### resolveSystemLabel
 ```ts
 function resolveSystemLabel({ systems, systemId, }: { systems: ReadonlyArray<{ id: string; name: string; }>; systemId: string; }): string
@@ -3795,6 +3820,11 @@ function setTimeZonePreference({ preference, }: { preference: TimeZonePreference
 function settleHighlight({ ids, current, }: { ids: readonly string[]; current: string | undefined; }): string | undefined
 ```
 
+### shortSystemNames
+```ts
+function shortSystemNames({ names }: { names: readonly string[]; }): string
+```
+
 ### splitSchemaSections
 ```ts
 function splitSchemaSections({ schema }: { schema: JsonSchema; }): SchemaFormSection[]
@@ -3838,6 +3868,11 @@ function stripMarkdown(markdown: string): string
 ### subscribeShellScroll
 ```ts
 function subscribeShellScroll({ onScroll, doc, }: { onScroll: () => void; doc?: Document | undefined; }): () => void
+```
+
+### systemsColumn
+```ts
+function systemsColumn<TData>({ names, ...overrides }: { names: (row: TData) => readonly string[]; } & FactOverrides<TData>): ListFactColumn<TData>
 ```
 
 ### tableMinWidth

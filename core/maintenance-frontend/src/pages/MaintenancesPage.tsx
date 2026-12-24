@@ -14,7 +14,6 @@ import {
   maintenanceAccess,
   maintenanceResourceTypes,
   maintenanceRoutes,
-  maintenanceStatusToKind,
   MaintenanceStatusEnum,
   pluginMetadata as maintenancePluginMetadata,
   maintenanceAlertType,
@@ -25,7 +24,7 @@ import {
   FollowButton,
   FollowStatesProvider,
 } from "@checkstack/notification-frontend";
-import { Tip } from "@checkstack/tips-frontend";
+import { TipBanner } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   readSystemFilter,
@@ -36,7 +35,6 @@ import {
 } from "@checkstack/common";
 import {
   Button,
-  LoadingSpinner,
   EmptyState,
   DataTable,
   useDataTableFilters,
@@ -47,25 +45,28 @@ import {
   Checkbox,
   useConfirm,
   PageLayout,
+  systemsColumn,
   resolveSystemLabel,
   QueryBoundary,
   Label,
   Panel,
+  stripMarkdown,
 } from "@checkstack/ui";
 import { CheckCircle2, Plus, Wrench } from "lucide-react";
 import {
   maintenanceStatusRank,
   presentMaintenanceStatus,
 } from "../utils/badges";
+import { MAINTENANCE_EXPLAINED } from "../maintenanceTexts";
 import { formatWindowDuration, windowLengthMs } from "../utils/duration";
 import {
-  summarizeSystemNames,
   selectableMaintenanceIds,
   completableMaintenanceIds,
   pruneSelection,
   summarizeBulkOutcome,
 } from "./maintenanceConfig.logic";
 import {
+  byNextUp,
   filterBySystem,
   formatWindowRange,
 } from "./maintenancesIndex.logic";
@@ -162,9 +163,11 @@ const MaintenancesPageContent: React.FC = () => {
 
   const maintenances = useMemo(
     () =>
-      filterBySystem({
-        items: maintenancesData?.items ?? [],
-        systemId: systemFilter,
+      byNextUp({
+        items: filterBySystem({
+          items: maintenancesData?.items ?? [],
+          systemId: systemFilter,
+        }),
       }),
     [maintenancesData, systemFilter],
   );
@@ -349,7 +352,7 @@ const MaintenancesPageContent: React.FC = () => {
     status: {
       id: "status",
       value: (maintenance) => ({
-        status: maintenanceStatusToKind({ status: maintenance.status }),
+        status: presentMaintenanceStatus(maintenance.status).status,
         word: presentMaintenanceStatus(maintenance.status).label,
       }),
       sortValue: (maintenance) => maintenanceStatusRank[maintenance.status],
@@ -362,24 +365,13 @@ const MaintenancesPageContent: React.FC = () => {
       text: (maintenance) => maintenance.title,
       searchValue: (maintenance) => maintenance.description,
       to: detailHref,
-      description: (maintenance) => maintenance.description,
+      description: (maintenance) => maintenance.description && stripMarkdown(maintenance.description),
     },
     facts: [
-      {
-        id: "systems",
-        header: "Systems",
-        priority: "medium",
-        card: true,
-        width: "10rem",
-        // The description is searchable too.
-        searchValue: (maintenance) =>
-          summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
-        cell: (maintenance) => (
-          <span className="text-muted-foreground">
-            {summarizeSystemNames({ systemIds: maintenance.systemIds, systems })}
-          </span>
-        ),
-      },
+      systemsColumn<MaintenanceWithSystems>({
+        names: (maintenance) =>
+          maintenance.systemIds.map((systemId) => resolveSystemLabel({ systems, systemId })),
+      }),
       {
         id: "window",
         header: "Window",
@@ -434,23 +426,24 @@ const MaintenancesPageContent: React.FC = () => {
       actions={<FollowButton everything alertType={maintenanceAlertType} />}
       createAction={
         canCreate ? (
-          <Tip
-            plugin={maintenancePluginMetadata}
-            id="windows.create"
-            gate={{ procedure: maintenanceContract.createMaintenance }}
-            title="Tell Checkstack about expected downtime"
-            description="A maintenance window marks a period where you expect a system to be partly or fully unavailable. Checkstack shows the system as under maintenance on the status page, holds back notifications and can exclude the window from SLO error budgets."
-            side="bottom"
-            align="end"
-          >
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Schedule maintenance
-            </Button>
-          </Tip>
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Schedule maintenance
+          </Button>
         ) : undefined
       }
     >
+      {/* While nothing is listed the empty state is the explanation. */}
+      {canCreate && (maintenances.length > 0 || filters.active || showCompleted) && (
+        <TipBanner
+          plugin={maintenancePluginMetadata}
+          id="windows.create"
+          gate={{ procedure: maintenanceContract.createMaintenance }}
+          title="What a maintenance window is"
+          description={MAINTENANCE_EXPLAINED}
+        />
+      )}
+
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground">System</span>
@@ -470,11 +463,7 @@ const MaintenancesPageContent: React.FC = () => {
       <QueryBoundary
         query={maintenancesQuery}
         resource="maintenance windows"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {() => (
         <>
@@ -557,7 +546,7 @@ const MaintenancesPageContent: React.FC = () => {
                   }
                   description={
                     canCreate
-                      ? "A maintenance window marks a system as expected to be down or degraded for a set period. Checks keep running, the status page shows it as under maintenance, and its alerts are held back."
+                      ? MAINTENANCE_EXPLAINED
                       : listScope === "visible"
                         ? "No maintenance you can see is planned right now."
                         : "No maintenance is planned right now."

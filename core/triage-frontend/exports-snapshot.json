@@ -6,8 +6,8 @@
       "AcknowledgeButton": "const",
       "WallClock": "const",
       "WallFreshness": "const",
-      "acknowledgementText": "function",
       "default": "const",
+      "handlingText": "function",
       "triagePlugin": "const"
     }
   },

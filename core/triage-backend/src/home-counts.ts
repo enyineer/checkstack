@@ -66,8 +66,11 @@ export function earlySignalsResult({
  */
 export function countOutsideScope({
   groups,
+  isExplained = () => false,
 }: {
-  groups: readonly Pick<TriageGroup, "status" | "downstream">[];
+  groups: readonly Pick<TriageGroup, "systemId" | "status" | "downstream">[];
+  /** The system's problems are listed another way (a spanning issue): not counted twice. */
+  isExplained?: (systemId: string) => boolean;
 }): { down: number; degraded: number } {
   const tally = { down: 0, degraded: 0 };
   const count = (status: StatusKind | null): void => {
@@ -75,8 +78,10 @@ export function countOutsideScope({
     else if (status === "degraded") tally.degraded++;
   };
   for (const group of groups) {
-    count(group.status);
-    for (const system of group.downstream) count(system.status);
+    if (!isExplained(group.systemId)) count(group.status);
+    for (const system of group.downstream) {
+      if (!isExplained(system.systemId)) count(system.status);
+    }
   }
   return tally;
 }

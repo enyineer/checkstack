@@ -69,7 +69,8 @@ export function ListCard<TData>({
         </dl>
       )}
       {hasRowActions(actions) && (
-        <div className="mt-auto border-t border-border pt-2">
+        // Controls decide themselves whether they show: no strip around nothing.
+        <div className="mt-auto border-t border-border pt-2 [&:has(>:empty)]:hidden">
           <RowActionCluster set={actions} name={name} labeled />
         </div>
       )}

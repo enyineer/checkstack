@@ -61,7 +61,7 @@ import {
 // editor introspection / forward compatibility.
 const incidentCreatedPayloadSchema = z.object({
   incidentId: z.string(),
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   title: z.string().optional(),
   description: z.string().optional(),
   severity: IncidentSeverityEnum,
@@ -71,7 +71,7 @@ const incidentCreatedPayloadSchema = z.object({
 
 const incidentUpdatedPayloadSchema = z.object({
   incidentId: z.string(),
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   title: z.string().optional(),
   description: z.string().optional(),
   severity: IncidentSeverityEnum,
@@ -81,7 +81,7 @@ const incidentUpdatedPayloadSchema = z.object({
 
 const incidentResolvedPayloadSchema = z.object({
   incidentId: z.string(),
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   title: z.string().optional(),
   severity: IncidentSeverityEnum,
   resolvedAt: z.string().optional(),

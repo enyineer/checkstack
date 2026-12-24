@@ -19,8 +19,14 @@ export interface GetStartedStep {
   title: string;
   /** Deep link; undefined for a step with nothing to open. */
   href: string | undefined;
-  /** Detected done state; undefined when the step cannot be detected (or is still loading). */
+  /** Detected done state; undefined when the step cannot be detected. */
   done: boolean | undefined;
+  /**
+   * The step can be detected, but the answer is not there: loading, or the read
+   * failed. The list stays away until it is, so nobody is told to do again what
+   * they did long ago.
+   */
+  unknown?: boolean;
 }
 
 export interface GetStartedView {
@@ -94,6 +100,7 @@ export function getStartedView({
   const canAddSystems = steps.some((step) => step.id === ADD_SYSTEM_STEP_ID);
   const askAdmin = teamCount === 0 && !canAddSystems;
   const shown = steps.slice(0, max);
+  if (shown.some((step) => step.unknown)) return HIDDEN;
   const doneCount = shown.filter((step) => step.done === true).length;
   const allDone = shown.length > 0 && doneCount === shown.length;
   const hasOpenStep = shown.some((step) => step.done === false);

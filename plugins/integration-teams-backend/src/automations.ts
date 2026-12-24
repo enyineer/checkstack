@@ -57,7 +57,7 @@ export const teamsPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CONNECTION_OPTIONS,
     "x-help": {
-      summary: "The saved Microsoft Teams login this step posts with.",
+      summary: "The saved Microsoft Teams connection this step posts with.",
       details:
         "Connections are set up once under Settings. The team and channel lists load through it, so choose it first.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
@@ -65,21 +65,21 @@ export const teamsPostMessageConfigSchema = z.object({
   })
     .min(1)
     .max(128)
-    .describe("Teams connection"),
+    .describe("Teams connection").meta({ title: "Teams connection" }),
   teamId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.TEAM_OPTIONS,
     "x-depends-on": ["connectionId"],
   })
     .min(1)
     .max(512)
-    .describe("Target team"),
+    .describe("Target team").meta({ title: "Team" }),
   channelId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CHANNEL_OPTIONS,
     "x-depends-on": ["connectionId", "teamId"],
   })
     .min(1)
     .max(512)
-    .describe("Target channel"),
+    .describe("Target channel").meta({ title: "Channel" }),
   title: configString({
     "x-editor-types": ["raw"],
     "x-help": {

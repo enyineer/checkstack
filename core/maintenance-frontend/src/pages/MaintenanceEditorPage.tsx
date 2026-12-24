@@ -17,7 +17,7 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
-  extractErrorMessage,
+  userFacingErrorText,
   readSystemFilter,
   resolveRoute,
   countLabel,
@@ -142,7 +142,7 @@ const MaintenanceEditorPageContent: React.FC = () => {
   if (isObjectMissing(maintenanceRead)) return notFound;
   if (maintenanceRead.state === "loading") {
     return (
-      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })} loading>
+      <PageLayout title={editorTitle({ kind: "maintenance", mode: "edit" })} maxWidth="full" loading loadingKind="form">
         <div />
       </PageLayout>
     );
@@ -343,7 +343,7 @@ function MaintenanceEditorForm({
   const saveFailure = createMutation.error ?? updateMutation.error;
   const saveError =
     saveFailure && submitAttempted && !ownerTeamError
-      ? extractErrorMessage(saveFailure, "Could not save.")
+      ? userFacingErrorText({ error: saveFailure })
       : undefined;
 
   const titleError = showError("title");
@@ -359,6 +359,7 @@ function MaintenanceEditorForm({
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
+      loadingKind="form"
     >
       <EditorBody index={editor.indexProps}>
         {maintenance && (
@@ -430,6 +431,7 @@ function MaintenanceEditorForm({
                 className="flex flex-wrap items-center gap-2"
                 role="group"
                 aria-labelledby={startLabelId}
+                aria-invalid={startError ? true : undefined}
                 aria-describedby={startError ? "mt-start-error" : undefined}
               >
                 <DateTimePicker
@@ -477,6 +479,7 @@ function MaintenanceEditorForm({
                 id={maintenanceFieldAnchors.endAt}
                 role="group"
                 aria-labelledby={endLabelId}
+                aria-invalid={endError ? true : undefined}
                 aria-describedby={endError ? "mt-end-error" : undefined}
               >
                 <DateTimePicker
@@ -489,7 +492,7 @@ function MaintenanceEditorForm({
                 />
               </div>
             </FormRow>
-            <FormRow label="Duration" htmlFor={durationId}>
+            <FormRow label="Duration" htmlFor={durationId} className="sm:col-span-2">
               <DurationInput
                 id={durationId}
                 storedAs="ms"
@@ -569,8 +572,8 @@ function MaintenanceEditorForm({
           description="Checks keep running during the window. Choose whether their alerts still go out."
           summary={
             draft.suppressNotifications
-              ? "Health notifications held back"
-              : "Notifications sent as usual"
+              ? "Alerts held back while it runs"
+              : "Alerts sent as usual"
           }
         >
           <div className="flex items-start gap-3">
@@ -583,7 +586,7 @@ function MaintenanceEditorForm({
             />
             <div>
               <Label htmlFor="mt-suppress-notifications">
-                Suppress notifications
+                Hold back alerts
               </Label>
               <p className="mt-1 text-xs text-muted-foreground">
                 Don&apos;t send alerts about these systems while the window runs

@@ -29,6 +29,8 @@ import {
   type WallSnapshot,
 } from "@checkstack/triage-common";
 import {
+  activeAcknowledgement,
+  activeSnooze,
   buildGroups,
   computeSystemIssues,
   countGroups,
@@ -36,6 +38,8 @@ import {
   fingerprintOf,
   isEscalation,
   type SourceDrafts,
+  type StoredAck,
+  type StoredSnooze,
   type SystemDescription,
 } from "./aggregate";
 import type { TriageAckStore } from "./ack-store";
@@ -63,6 +67,11 @@ import {
   earlySignalSystemIds,
   earlySignalsResult,
 } from "./home-counts";
+import {
+  buildSpanningIssues,
+  isExplainedBySpanning,
+  spanningDetailsOf,
+} from "./spanning-issues";
 
 /** Each listed system's verdict (folded ones included) keyed by system id (the `parentRecord` key). */
 export function systemStatusesOf({
@@ -435,7 +444,7 @@ export function createTriageService({
         id: TRIAGE_ALL_SCOPE,
         label: "All",
         summary: "Showing all systems",
-        emptyText: "No systems yet. Create a system to start monitoring it.",
+        emptyText: "No systems yet. Add the first system you want to watch.",
       };
     }
     let summary = resolveText(provider.summary);
@@ -769,19 +778,54 @@ export function createTriageService({
       inScope.set(systemId, issues);
     }
 
+    // Everything the caller can read, whatever the scope: what the incidents
+    // and the "outside this scope" count are built from.
+    const readableIssues = new Map(
+      [...gatedIssues].filter(([systemId]) => !readable || readable.has(systemId)),
+    );
+    const spanningSystemIds = filterIds
+      ? []
+      : [...readableIssues]
+          .filter(([, issues]) => issues.some((issue) => issue.spanningId !== undefined))
+          .map(([systemId]) => systemId);
+
     const [described, acks, snoozes] = await Promise.all([
-      describe([...inScope.keys()]),
+      describe([...new Set([...inScope.keys(), ...spanningSystemIds])]),
       // Who acknowledged what is internal: a guest sees neither the
       // acknowledgements nor the snoozes (both are per-person state).
-      guest ? Promise.resolve(new Map()) : store.listAcks(),
+      guest ? Promise.resolve(new Map<string, StoredAck>()) : store.listAcks(),
       principal.type === "user" && !guest
         ? store.listSnoozes({ userId: principal.id })
-        : Promise.resolve(new Map()),
+        : Promise.resolve(new Map<string, StoredSnooze>()),
     ]);
+    const globalFingerprints = fingerprintsOf(globalIssues);
+    const descriptorOf = (systemId: string): string =>
+      globalFingerprints.get(systemId) ?? "";
+    const spanningIssues = filterIds
+      ? []
+      : buildSpanningIssues({
+          issuesBySystem: readableIssues,
+          details: spanningDetailsOf({ sources: collected.gatedSources }),
+          scopeSystemIds: scoped.systemIds,
+          environmentId: input.environmentId,
+          nameOf: (systemId) => described.get(systemId)?.name ?? systemId,
+          acknowledgementOf: (systemId) =>
+            activeAcknowledgement({
+              ack: acks.get(systemId),
+              descriptor: descriptorOf(systemId),
+            }),
+          isSnoozed: (systemId) =>
+            input.includeSnoozed !== true &&
+            activeSnooze({
+              snooze: snoozes.get(systemId),
+              descriptor: descriptorOf(systemId),
+              now: at,
+            }) !== null,
+        });
 
     const built = buildGroups({
       issuesBySystem: inScope,
-      globalFingerprints: fingerprintsOf(globalIssues),
+      globalFingerprints,
       describe: described,
       acks,
       snoozes,
@@ -872,14 +916,12 @@ export function createTriageService({
     let outsideScope: GetIssuesOutput["outsideScope"] = null;
     if (!guest && !filterIds && scoped.scope !== TRIAGE_ALL_SCOPE && scoped.systemIds) {
       const outside = new Map<string, TriageIssue[]>();
-      for (const [systemId, issues] of gatedIssues) {
-        if (scoped.systemIds.has(systemId)) continue;
-        if (readable && !readable.has(systemId)) continue;
-        outside.set(systemId, issues);
+      for (const [systemId, issues] of readableIssues) {
+        if (!scoped.systemIds.has(systemId)) outside.set(systemId, issues);
       }
       const outsideBuilt = buildGroups({
         issuesBySystem: outside,
-        globalFingerprints: fingerprintsOf(globalIssues),
+        globalFingerprints,
         describe: new Map(),
         acks,
         snoozes,
@@ -888,8 +930,17 @@ export function createTriageService({
         includeSnoozed: input.includeSnoozed ?? false,
         includeAcknowledged: true,
       });
+      const listedIds = new Set(spanningIssues.map((issue) => issue.id));
       outsideScope = countOutsideScope({
         groups: outsideBuilt.groups,
+        isExplained: (systemId) =>
+          isExplainedBySpanning({
+            issues: filterByEnvironment({
+              issues: outside.get(systemId) ?? [],
+              environmentId: input.environmentId,
+            }),
+            listedIds,
+          }),
       });
     }
 
@@ -907,6 +958,7 @@ export function createTriageService({
       : built.groups;
     return {
       groups,
+      spanningIssues,
       healthy: { count: healthyCount, noData },
       totals: {
         issues: groups.reduce((sum, g) => sum + g.issues.length, 0),

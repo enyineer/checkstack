@@ -310,6 +310,11 @@ function dayLabel({ date, now }: { date: Date; now: Date }): string {
   });
 }
 
+/** "Today" as it reads in the middle of a sentence; weekdays and months stay capital. */
+function inSentence(text: string): string {
+  return text.replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase());
+}
+
 /**
  * The window in words, e.g. "Today 4:21 AM to 5:21 AM (1 hour)" or
  * "Today 10:00 PM to tomorrow 2:00 AM (4 hours)". `undefined` while a date is
@@ -329,7 +334,7 @@ export function describeMaintenanceWindow({
   const start = `${dayLabel({ date: startAt, now })} ${formatClockTime({ value: startAt })}`;
   const endDay = isSameDisplayDay({ a: startAt, b: endAt })
     ? ""
-    : `${dayLabel({ date: endAt, now }).replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase())} `;
+    : `${inSentence(dayLabel({ date: endAt, now }))} `;
   const length = formatDuration({ ms: durationMs, style: "words", smallest: "min" });
   return `${start} to ${endDay}${formatClockTime({ value: endAt })} (${length})`;
 }
@@ -377,10 +382,10 @@ export function maintenanceSaveSummary({
   const systems = countLabel({ count, singular: "system" });
   const verb = mode === "create" ? "Schedules" : "Saves";
   return [
-    `${verb} ${subject}${window ? ` for ${window}` : ""} on ${systems}.`,
+    `${verb} ${subject}${window ? ` for ${inSentence(window)}` : ""}${count > 0 ? ` on ${systems}` : ""}.`,
     draft.suppressNotifications
-      ? "Health notifications for these systems are held back while it runs."
-      : "Health notifications are sent as usual while it runs.",
+      ? "Alerts about these systems are held back while it runs."
+      : "Alerts are sent as usual while it runs.",
     mode === "create"
       ? "Followers are notified when you save."
       : "Followers are not notified of an edit: post a status update to tell them.",

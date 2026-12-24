@@ -1,29 +1,33 @@
-import { defineMessages, toStoredText, type StoredText } from "@checkstack/common";
+import { defineMessages, toStoredText } from "@checkstack/common";
 import { catalogSystemStoryLink } from "@checkstack/catalog-common";
 import {
   ANOMALY_STORY_NAMESPACE,
   ANOMALY_STORY_RESOURCE_TYPE,
   ANOMALY_STORY_SYSTEM_FEED_KIND,
   anomalyDirectionWord,
+  fieldUnitOf,
   formatAnomalyValue,
   parseFieldPath,
   pluginMetadata,
+  roundAnomalyValue,
 } from "@checkstack/anomaly-common";
-import type { ProblemStoryInput } from "@checkstack/problems-common";
+import type { FactValue, ProblemStoryInput, StoryFactInput } from "@checkstack/problems-common";
 
 const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    spikeAbove: "{metric} on {system} is above normal ({observed}, usually {baseline})",
-    spikeBelow: "{metric} on {system} is below normal ({observed}, usually {baseline})",
+    spikeAbove: "{metric} on {system} is above normal ({observed}, usually {usual})",
+    spikeBelow: "{metric} on {system} is below normal ({observed}, usually {usual})",
     spikeUnusual: "{metric} on {system} is unusual (now {observed})",
-    driftUp: "{metric} on {system} is drifting up (now {observed}, usually {baseline})",
-    driftDown: "{metric} on {system} is drifting down (now {observed}, usually {baseline})",
+    driftUp: "{metric} on {system} is drifting up (now {observed}, usually {usual})",
+    driftDown: "{metric} on {system} is drifting down (now {observed}, usually {usual})",
     driftUnusual: "{metric} on {system} is drifting away from normal (now {observed})",
     recovered: "{metric} on {system} is back to normal",
     accepted: "The new level of {metric} on {system} was accepted as normal",
     symptomSpike: "Outside its normal range",
     symptomDrift: "Trending away from normal",
+    symptomRecovered: "Back in its normal range",
+    symptomAccepted: "New level accepted as normal",
     metric: "{metric}",
     onSystem: "on {system}",
     factNow: "Now",
@@ -46,6 +50,21 @@ export interface AnomalyStoryInput {
   outcome: "bad" | "recovered" | "accepted";
 }
 
+/** An anomaly's value with its unit; a value that is no number stays text. */
+function anomalyValue({
+  fieldPath,
+  value,
+}: {
+  fieldPath: string;
+  value: string | boolean | number;
+}): FactValue {
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return formatAnomalyValue({ fieldPath, value });
+  }
+  const unit = fieldUnitOf({ fieldPath });
+  return { type: "number", value: roundAnomalyValue({ value }), ...(unit ? { unit } : {}) };
+}
+
 /** The plain-language story of one anomaly edge. Pure. */
 export function anomalyProblemStory({
   anomalyKind,
@@ -62,7 +81,8 @@ export function anomalyProblemStory({
   const baseline = formatAnomalyValue({ fieldPath, value: baselineMean });
   const direction = anomalyDirectionWord({ observed: observedValue, baseline: baselineMean });
   const drift = anomalyKind === "drift";
-  const params = { metric, system: systemName, observed, baseline };
+  const unit = fieldUnitOf({ fieldPath });
+  const params = { metric, system: systemName, observed, usual: baseline };
   const headlineRef =
     outcome === "recovered"
       ? messages.recovered
@@ -79,14 +99,29 @@ export function anomalyProblemStory({
             : direction === "below"
               ? messages.spikeBelow
               : messages.spikeUnusual;
-  const facts: Array<{ field: StoredText; value: string; expected?: string }> = [
-    { field: toStoredText({ ref: messages.factNow }), value: observed },
-    { field: toStoredText({ ref: messages.factNormal }), value: baseline },
+  // Farther from normal is worse, on whichever side it is.
+  const worseWhen = direction === "above" ? "higher" : direction === "below" ? "lower" : undefined;
+  const symptomRef =
+    outcome === "recovered"
+      ? messages.symptomRecovered
+      : outcome === "accepted"
+        ? messages.symptomAccepted
+        : drift
+          ? messages.symptomDrift
+          : messages.symptomSpike;
+  const facts: StoryFactInput[] = [
+    { field: toStoredText({ ref: messages.factNow }), value: anomalyValue({ fieldPath, value: observedValue }), ...(worseWhen && { worseWhen }) },
+    { field: toStoredText({ ref: messages.factNormal }), value: anomalyValue({ fieldPath, value: baselineMean }) },
   ];
   if (drift && projectedChange !== null) {
     facts.push({
       field: toStoredText({ ref: messages.factProjected }),
-      value: `${projectedChange >= 0 ? "+" : ""}${Number(projectedChange.toFixed(2))}`,
+      value: {
+        type: "number",
+        value: Number(projectedChange.toFixed(2)),
+        signed: true,
+        ...(unit ? { unit } : {}),
+      },
     });
   }
   return {
@@ -95,7 +130,7 @@ export function anomalyProblemStory({
       {
         // One group per anomaly kind, one item per metric: the same on every report.
         id: anomalyKind,
-        symptom: toStoredText({ ref: drift ? messages.symptomDrift : messages.symptomSpike }),
+        symptom: toStoredText({ ref: symptomRef }),
         items: [
           {
             id: fieldPath,

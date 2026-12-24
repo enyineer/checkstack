@@ -43,10 +43,12 @@ import {
   collectActionIds,
   defaultActionId,
 } from "./action-helpers";
-import { summarizeAction, withArtifactReference } from "./item-summary";
+import { isResultUsed, summarizeAction, withResultNote } from "./item-summary";
+import { useTargetNames } from "./target/TargetNamesContext";
 import { viaLabelFor } from "./via-label";
 import { useAutomationRegistry, useVariableScope } from "./registry-context";
-import { useActionIssues } from "./editor-validation";
+import { actionPathToDefPath, useActionIssues, useNestedIssueCount } from "./editor-validation";
+import { countLabel } from "@checkstack/common";
 import { actionKey } from "./validation-visibility";
 import { useCardErrorVisibility } from "./validation-visibility-context";
 import {
@@ -130,7 +132,8 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
   stableId,
   disabled,
 }) => {
-  const { actions } = useAutomationRegistry();
+  const { actions, triggers, outcomes, artifactTypes } = useAutomationRegistry();
+  const targetNames = useTargetNames();
   const kind = actionKindOf(value);
   const meta = ACTION_KIND_META[kind];
   const panel = useStepPanelItem({
@@ -153,25 +156,39 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     actions.find((a) => a.qualifiedId === qualified)?.displayName,
   );
 
-  // Collapsed-row summary derived from the config; falls back to the
-  // operator's description/id note when there's no derivable summary.
+  // The author's own note wins; else the card says what the step does.
   const producedBy =
     "action" in value && typeof value.action === "string"
       ? actions.find((a) => a.qualifiedId === value.action)?.produces
       : undefined;
-  const summary = withArtifactReference({
+  const summary = withResultNote({
     summary:
-      summarizeAction(value) ??
       value.description ??
-      (value.id && !producedBy ? `id: ${value.id}` : undefined),
-    id: value.id,
-    produces: producedBy,
+      summarizeAction(value, {
+        targets: targetNames,
+        action: (id) => actions.find((a) => a.qualifiedId === id)?.description,
+        trigger: (id) => triggers.find((t) => t.qualifiedId === id)?.displayName,
+        result: (id) => artifactTypes.find((t) => t.qualifiedId === id)?.displayName,
+        outcome: (id) => outcomes.find((o) => o.qualifiedId === id)?.conditionLabel,
+      }),
+    used:
+      producedBy !== undefined &&
+      value.id !== undefined &&
+      isResultUsed({ definition, id: value.id }),
   });
 
   const enabledValue = value.enabled !== false;
-  const issues = useActionIssues(path);
+  const ownIssues = useActionIssues(path);
+  const nested = useNestedIssueCount(path);
+  // While its editor is open the steps inside show their own problems.
+  const issues =
+    nested > 0 && !panel.selected
+      ? [...ownIssues, `${countLabel({ count: nested, singular: "problem" })} in the steps inside`]
+      : ownIssues;
   const { visible: showErrors, touch } = useCardErrorVisibility({
     key: actionKey({ id: stableId }),
+    path: actionPathToDefPath(path),
+    open: panel.open,
   });
   // Leaving the editor counts as touching the card.
   const wasSelected = React.useRef(false);
@@ -199,7 +216,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
     ? []
     : [
         {
-          label: enabledValue ? "Disable" : "Enable",
+          label: enabledValue ? "Turn off" : "Turn on",
           icon: enabledValue ? "PowerOff" : "Power",
           onClick: () => onChange({ ...value, enabled: !enabledValue }),
         },
@@ -280,7 +297,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
             <AccordionContent className="pb-0">
               <div className="rounded-lg border border-border/60 bg-muted/20 p-3 space-y-3">
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                  <MetaField label="Id" htmlFor={`${stableId}-id`} helpId="action.id">
+                  <MetaField label="Name in templates" htmlFor={`${stableId}-id`} helpId="action.id">
                     <Input
                       id={`${stableId}-id`}
                       value={value.id ?? ""}
@@ -302,7 +319,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                           id: defaultActionId(value, taken),
                         });
                       }}
-                      placeholder="Generated on blur"
+                      placeholder="Filled in for you"
                       disabled={disabled}
                       className="text-xs"
                     />
@@ -325,7 +342,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                   </MetaField>
                 </div>
 
-                <MetaField label="On failure" helpId="action.continueOnError">
+                <MetaField label="If this step fails" helpId="action.continueOnError">
                   <Label
                     className={cn(
 "font-normal leading-normal",
@@ -341,7 +358,7 @@ export const ActionEditor: React.FC<ActionEditorProps> = ({
                       }
                     />
                     <span className="text-xs font-normal text-muted-foreground">
-                      Continue on error
+                      Go on with the next step
                     </span>
                   </Label>
                 </MetaField>

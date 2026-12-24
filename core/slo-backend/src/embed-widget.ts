@@ -3,7 +3,18 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { SLO_TIER_WORD, SloApi, sloRoutes, pluginMetadata } from "@checkstack/slo-common";
+import {
+  SLO_AT_RISK_BUDGET_PERCENT,
+  SLO_TIER_WORD,
+  SloApi,
+  classifySloStatus,
+  describeSloPace,
+  describeSloTarget,
+  pluginMetadata,
+  sloRoutes,
+  sloTooFastText,
+  type SloStatusTier,
+} from "@checkstack/slo-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -11,12 +22,27 @@ import {
 } from "@checkstack/embed-backend-api";
 
 /**
- * The SLO-owned embed widget: the tightest error budget across an entity's
+ * The SLO-owned embed widget: the least downtime left across an entity's
  * systems, as a number and a gauge (distinct from the list/table widgets).
- * Reads only the derived budget numbers, never the objective's internal config,
- * and renders the budget state as a human label ("Missed" / "On target")
- * with a tone, never a raw boolean or a bare percentage.
+ * Reads only the derived numbers, never the objective's internal config, and
+ * says the state in the words and tiers of every other SLO surface.
  */
+
+/** The tone of a tier inside an SLO widget. */
+const TIER_TONE: Readonly<Record<SloStatusTier, "success" | "warning" | "danger">> = {
+  healthy: "success",
+  "at-risk": "warning",
+  degraded: "warning",
+  breaching: "danger",
+};
+
+/** The tiers, worst first. */
+const TIERS_WORST_FIRST: readonly SloStatusTier[] = [
+  "breaching",
+  "degraded",
+  "at-risk",
+  "healthy",
+];
 
 const budgetSchema = z.object({
   /** Null when the linked systems define no objective (renders the empty state). */
@@ -45,25 +71,20 @@ async function resolveBudget(
     .forPlugin(SloApi)
     .getBulkObjectivesForSystems({ systemIds: [...systemIds] });
   let remaining = 100;
-  let breaching = false;
-  let hasObjective = false;
+  const tiers = new Set<SloStatusTier>();
   for (const objectives of Object.values(systems)) {
     for (const { status } of objectives) {
-      hasObjective = true;
       remaining = Math.min(remaining, status.errorBudgetRemainingPercent);
-      if (status.isBreaching) breaching = true;
+      tiers.add(classifySloStatus(status));
     }
   }
-  if (!hasObjective) {
+  const worst = TIERS_WORST_FIRST.find((tier) => tiers.has(tier));
+  if (!worst) {
     return noObjective();
   }
   return {
     remainingPercent: Math.round(remaining * 10) / 10,
-    items: [
-      breaching
-        ? { title: SLO_TIER_WORD.breaching, tone: "danger" }
-        : { title: SLO_TIER_WORD.healthy, tone: "success" },
-    ],
+    items: [{ title: SLO_TIER_WORD[worst], tone: TIER_TONE[worst] }],
   };
 }
 
@@ -71,8 +92,8 @@ const sloBudgetWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "budget",
   surface: "entity-section",
-  label: "SLO budget",
-  description: "The tightest error budget across the systems this entity links to.",
+  label: "SLO downtime left",
+  description: "The least downtime left across the linked systems.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
     procedure: "slo.getBulkObjectivesForSystems",
@@ -85,10 +106,10 @@ const sloBudgetWidget = defineEmbedWidget({
       children: [
         {
           type: "bigNumber",
-          label: "Error budget remaining",
+          label: "Downtime left",
           value: { path: "remainingPercent", format: "percent" },
           thresholds: [
-            { op: "lt", value: 20, tone: "danger" },
+            { op: "lt", value: SLO_AT_RISK_BUDGET_PERCENT, tone: "danger" },
             { op: "lt", value: 50, tone: "warning" },
           ],
         },
@@ -99,7 +120,7 @@ const sloBudgetWidget = defineEmbedWidget({
         { type: "list", items: { path: "items" }, maxItems: 1 },
       ],
     },
-    empty: { title: "No SLO", text: "No objective is defined for the linked systems." },
+    empty: { title: "No SLO", text: "The linked systems have no SLO." },
   },
   dtoSchema: budgetSchema,
   async resolve({ context }) {
@@ -111,8 +132,8 @@ const sloBudgetHome = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "budgetHome",
   surface: "home",
-  label: "SLO budget",
-  description: "The tightest error budget across the systems you can read.",
+  label: "SLO downtime left",
+  description: "The least downtime left across the systems you can see.",
   appliesTo: {},
   dataSource: {
     procedure: "slo.getBulkObjectivesForSystems",
@@ -125,10 +146,10 @@ const sloBudgetHome = defineEmbedWidget({
       children: [
         {
           type: "bigNumber",
-          label: "Error budget remaining",
+          label: "Downtime left",
           value: { path: "remainingPercent", format: "percent" },
           thresholds: [
-            { op: "lt", value: 20, tone: "danger" },
+            { op: "lt", value: SLO_AT_RISK_BUDGET_PERCENT, tone: "danger" },
             { op: "lt", value: 50, tone: "warning" },
           ],
         },
@@ -139,7 +160,7 @@ const sloBudgetHome = defineEmbedWidget({
         { type: "list", items: { path: "items" }, maxItems: 1 },
       ],
     },
-    empty: { title: "No SLO", text: "No objective is defined for your systems." },
+    empty: { title: "No SLO", text: "Your systems have no SLO." },
   },
   dtoSchema: budgetSchema,
   async resolve({ context }) {
@@ -151,8 +172,6 @@ const sloBudgetHome = defineEmbedWidget({
 export const SLO_SYSTEM_ID_CHUNK = 1000;
 /** The most objectives the overview lists. */
 export const SLO_OVERVIEW_CAP = 50;
-/** An objective with less than this error budget left reads as at risk. */
-const AT_RISK_BELOW_PERCENT = 20;
 
 const overviewSchema = z.object({
   total: z.number().int().min(0),
@@ -172,7 +191,7 @@ const overviewSchema = z.object({
 });
 
 /**
- * The objectives of `systemIds` with their error budget, tightest first. One
+ * The objectives of `systemIds` with their downtime left, least first. One
  * bulk read per chunk of 1000 ids plus one catalog read for system names.
  */
 export async function resolveBudgetOverview({
@@ -189,7 +208,9 @@ export async function resolveBudgetOverview({
     objective: { id: string; systemId: string; target: number; windowDays: number };
     status: {
       isBreaching: boolean;
+      hasOpenDowntime: boolean;
       errorBudgetRemainingPercent: number;
+      healthCheckConfigurationId: string | null;
       healthCheckConfigurationName: string | null;
     };
   }> = [];
@@ -209,27 +230,20 @@ export async function resolveBudgetOverview({
   const rows = all
     .map(({ objective, status }) => {
       const remaining = Math.min(100, Math.max(0, Math.round(status.errorBudgetRemainingPercent * 10) / 10));
-      const tier = status.isBreaching
-        ? "breaching"
-        : remaining < AT_RISK_BELOW_PERCENT
-          ? "at-risk"
-          : "healthy";
+      const tier = classifySloStatus(status);
       const system = names.get(objective.systemId);
       return {
         rank: status.errorBudgetRemainingPercent,
         value: {
-          title: `${objective.target}% over ${objective.windowDays} days${
-            status.healthCheckConfigurationName ? ` (${status.healthCheckConfigurationName})` : ""
-          }`,
+          title: describeSloTarget({
+            ...objective,
+            healthCheckConfigurationId: status.healthCheckConfigurationId,
+            healthCheckConfigurationName: status.healthCheckConfigurationName,
+          }).slice(0, 200),
           ...(system ? { system } : {}),
           remainingPercent: remaining,
           badge: SLO_TIER_WORD[tier],
-          tone:
-            tier === "breaching"
-              ? ("danger" as const)
-              : tier === "at-risk"
-                ? ("warning" as const)
-                : ("success" as const),
+          tone: TIER_TONE[tier],
           href: resolveRoute(sloRoutes.routes.detail, { sloId: objective.id }),
         },
       };
@@ -247,8 +261,8 @@ const sloBudgetOverview = defineEmbedWidget({
   id: "budgetOverview",
   surface: "home",
   scope: "instance",
-  label: "SLO budgets",
-  description: "The error budget of every objective on the systems you can read, tightest first.",
+  label: "SLOs",
+  description: "Every SLO of the systems you can see and how much downtime it still allows, least first.",
   appliesTo: {},
   dataSource: {
     procedure: "slo.getBulkObjectivesForSystems",
@@ -258,13 +272,13 @@ const sloBudgetOverview = defineEmbedWidget({
     version: 1,
     root: {
       type: "section",
-      title: "SLO budgets",
+      title: "SLOs",
       children: [
         { type: "stat", label: SLO_TIER_WORD.breaching, value: { path: "breaching", format: "number" } },
         { type: "list", items: { path: "objectives" }, maxItems: 10 },
       ],
     },
-    empty: { title: "No SLOs", text: "No objective is defined on the systems you can read." },
+    empty: { title: "No SLOs", text: "The systems you can see have no SLO." },
   },
   dtoSchema: overviewSchema,
   async resolve({ context }) {
@@ -297,33 +311,20 @@ const burnSchema = z.object({
     .max(SLO_BURN_CAP),
 });
 
-/**
- * The burn rate is the SLO engine's own `status.burnRate`: the error budget
- * consumed so far divided by the budget the window would have consumed by now
- * if it burned evenly. 1 is exactly on pace (the budget lasts exactly the
- * window); 2.1 burns the budget 2.1 times faster than sustainable and would run
- * out in about half the window. `null` while there is not enough data.
- */
-export function burnLabel({ burnRate }: { burnRate: number | null }): string {
-  if (burnRate === null) return "Not enough data yet";
-  const rounded = Math.round(burnRate * 10) / 10;
-  if (rounded === 0) return "No error budget burned";
-  if (burnRate <= 1) return `Within pace (${rounded}x the sustainable rate)`;
-  return `Burning ${rounded}x the sustainable rate`;
-}
-
-/** Tone of a burn: the objective's breach wins, else by how far over pace it runs. */
+/** Tone of a burn: a missed SLO wins, else the SLO's own "used too fast at" decides. */
 export function burnTone({
   burnRate,
   isBreaching,
+  fastBurnMultiplier,
 }: {
   burnRate: number | null;
   isBreaching: boolean;
+  fastBurnMultiplier: number;
 }): "success" | "warning" | "danger" | "neutral" {
   if (isBreaching) return "danger";
   if (burnRate === null) return "neutral";
-  if (burnRate >= 2) return "danger";
-  if (burnRate > 1) return "warning";
+  if (burnRate >= fastBurnMultiplier) return "danger";
+  if (sloTooFastText({ burnRate })) return "warning";
   return "success";
 }
 
@@ -379,17 +380,23 @@ export async function resolveBudgetBurn({
         (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
       );
       return {
-        title: `${objective.target}% over ${objective.windowDays} days${
-          status.healthCheckConfigurationName ? ` (${status.healthCheckConfigurationName})` : ""
-        }`,
+        title: describeSloTarget({
+          ...objective,
+          healthCheckConfigurationId: status.healthCheckConfigurationId,
+          healthCheckConfigurationName: status.healthCheckConfigurationName,
+        }).slice(0, 200),
         remainingPercent: Math.min(
           100,
           Math.max(0, Math.round(status.errorBudgetRemainingPercent * 10) / 10),
         ),
         burnRate: status.burnRate === null ? null : Math.round(status.burnRate * 100) / 100,
         trend: burnTrend({ burnRates: ordered.map((snapshot) => snapshot.burnRate) }),
-        label: burnLabel({ burnRate: status.burnRate }),
-        tone: burnTone({ burnRate: status.burnRate, isBreaching: status.isBreaching }),
+        label: describeSloPace({ burnRate: status.burnRate }),
+        tone: burnTone({
+          burnRate: status.burnRate,
+          isBreaching: status.isBreaching,
+          fastBurnMultiplier: objective.burnRateThresholds.fastBurnMultiplier,
+        }),
       };
     }),
   );
@@ -400,8 +407,8 @@ const sloBurnWidget = defineEmbedWidget({
   plugin: pluginMetadata,
   id: "burn",
   surface: "entity-section",
-  label: "SLO burn",
-  description: "How fast the objectives on the systems this entity links to burn their error budget.",
+  label: "SLO pace",
+  description: "How fast the SLOs of the linked systems use up their allowed downtime.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
     procedure: "slo.getBulkObjectivesForSystems",
@@ -410,7 +417,7 @@ const sloBurnWidget = defineEmbedWidget({
   layout: {
     version: 1,
     root: { type: "list", items: { path: "objectives" }, maxItems: 5 },
-    empty: { title: "No SLO", text: "No objective is defined for the linked systems." },
+    empty: { title: "No SLO", text: "The linked systems have no SLO." },
   },
   dtoSchema: burnSchema,
   async resolve({ context }) {

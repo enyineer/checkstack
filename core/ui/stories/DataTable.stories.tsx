@@ -8,6 +8,7 @@ import {
   EMPTY_TABLE_FILTERS,
   isFacetConstrained,
   selectedFacetValue,
+  systemsColumn,
   teamColumn,
   timeColumn,
   type DataTableFacetControl,
@@ -449,4 +450,26 @@ export const SearchableFilter: Story = {
       />
     );
   },
+};
+
+/** An incident on many systems: two by name, the rest as a number. */
+export const AffectedSystems: Story = {
+  render: () => (
+    <DataTable
+      noun={{ singular: "incident", plural: "incidents" }}
+      data={[
+        { id: "1", title: "Checkout is slow", systems: ["Checkout API"] },
+        {
+          id: "2",
+          title: "Network outage in one region",
+          systems: ["Checkout API", "Payments", "Search", "Mail", "Reports"],
+        },
+      ]}
+      getRowId={(row) => row.id}
+      columns={{
+        name: { text: (row) => row.title },
+        facts: [systemsColumn({ names: (row: { systems: string[] }) => row.systems })],
+      }}
+    />
+  ),
 };

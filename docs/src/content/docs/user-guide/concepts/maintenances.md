@@ -15,7 +15,7 @@ Each maintenance carries:
 - A list of **affected systems**.
 - A timeline of **status updates** for human-readable progress notes.
 - Optional **links** (change ticket, runbook, chat thread).
-- A **suppress notifications** toggle.
+- A **Hold back alerts** switch.
 
 Maintenances live under **Incidents > Maintenance** in the sidebar (`/maintenance`).
 
@@ -46,11 +46,11 @@ Status transitions are automated. A background job evaluates every minute and fl
 
 ## Who is notified
 
-People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance windows** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
 ## Send no notifications
 
-Like incidents, maintenances have a **suppress notifications** toggle. The behavior is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
+Like incidents, maintenances have a **Hold back alerts** switch. The behavior is intentionally similar, with one important difference: the toggle is only active while the maintenance is `in_progress`. A scheduled maintenance does not pre-arm suppression; the silencing kicks in only when the window opens, and lifts the moment it closes.
 
 When `in_progress` and `suppressNotifications = true`:
 

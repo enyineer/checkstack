@@ -133,8 +133,18 @@ describe("incidentSaveSummary", () => {
     expect(incidentSaveSummary({ mode: "create", draft, fromProblemCount: 1 })).toEqual([
       "Reports a critical incident affecting 2 systems.",
       "Shows the systems as degraded until it is resolved.",
-      "Health change notifications for the systems are paused while it is open.",
+      "Alerts about the systems are held back while it is open.",
       "Links the problem it was opened from.",
+    ]);
+  });
+
+  it("says nothing about systems until one is chosen", () => {
+    const draft = { ...empty, severity: "minor" as const, systemIds: [] };
+    expect(incidentSaveSummary({ mode: "create", draft, fromProblemCount: 0 })).toEqual([
+      "Reports an informational incident.",
+    ]);
+    expect(incidentSaveSummary({ mode: "edit", draft, fromProblemCount: 0 })).toEqual([
+      "Saves the incident as informational.",
     ]);
   });
 

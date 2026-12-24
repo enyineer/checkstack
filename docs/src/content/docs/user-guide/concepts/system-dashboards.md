@@ -29,7 +29,7 @@ The **Text** visualization needs no query and renders markdown, which is handy f
 |-------------|-----------------|
 | Health check metrics | Latency (avg, p95, min, max), success rate, run count or failures per check over time. |
 | Health check status | One row per check with its current status, last run and failing slices. |
-| SLOs | Objective status, availability over time, or remaining error budget. |
+| SLOs | Status of each SLO, availability over time, or downtime left. |
 | Metric streams | A metric series with label filters, an aggregation (avg, sum, min, max, last, count, rate) and an optional group-by label. |
 | Log streams | Recent log events, log volume by severity, or pattern counts. |
 | Trace streams | Throughput, errors, error rate, latency (avg, p95, max) or recent traces. |

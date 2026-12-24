@@ -142,7 +142,7 @@ describe("PinnedDashboardsSection", () => {
     const view = await renderSection({ list: [api, db] });
     expect(await view.findByText("Add a dashboard to your home")).toBeTruthy();
     expect(view.getByText("Your dashboards")).toBeTruthy();
-    fireEvent.click(await view.findByRole("button", { name: "Add dashboard" }));
+    fireEvent.click(await view.findByRole("button", { name: "Add a dashboard" }));
     await pickDashboard("Database");
     await pickDashboard("API");
     fireEvent.click(view.getByRole("button", { name: "Pin 2 dashboards" }));
@@ -155,14 +155,14 @@ describe("PinnedDashboardsSection", () => {
 
   it("with no dashboard at all, points to Dashboards instead of Pin for everyone", async () => {
     // Regression (UX critic M2): a fresh install offered "Pin for everyone..."
-    // and "Add dashboard" with nothing to pin.
+    // and "Add a dashboard" with nothing to pin.
     const view = await renderSection({
       as: userPersona({ rules: [READ, HOME] }),
       list: [],
     });
     expect(await view.findByText("No dashboards yet")).toBeTruthy();
     expect(view.queryByRole("button", { name: "Pin for everyone…" })).toBeNull();
-    expect(view.queryByRole("button", { name: "Add dashboard" })).toBeNull();
+    expect(view.queryByRole("button", { name: "Add a dashboard" })).toBeNull();
   });
 
   it("offers no empty state to a user who can open no dashboards", async () => {

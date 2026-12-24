@@ -73,7 +73,7 @@ export function summaryToReasons({ summary }: { summary: string | null }): strin
   return (summary ?? "").split("\n").filter((line) => line.length > 0);
 }
 
-export function buildStory({
+export function buildDefinitionAttentionStory({
   automationId,
   automationName,
   reasons,
@@ -86,7 +86,7 @@ export function buildStory({
   return {
     headline: toStoredText({
       ref: m.brokenHeadline,
-      params: { automation: `'${automationName}'` },
+      params: { automation: automationName },
     }),
     findings: [
       {
@@ -157,7 +157,7 @@ export async function reportDefinitionAttention({
           evidence: { automationName: row.name, reasons },
           observedAt,
           sourceEventId: `definition:${row.id}:${reasons.join("|")}`,
-          story: buildStory({ automationId: row.id, automationName: row.name, reasons }),
+          story: buildDefinitionAttentionStory({ automationId: row.id, automationName: row.name, reasons }),
         });
       } else if (open.has(handle.dedupeKeyOf({ key }))) {
         cleared += 1;

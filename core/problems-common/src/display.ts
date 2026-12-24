@@ -9,12 +9,34 @@ import type { ProblemSeverity, ProblemState, ProblemSummary } from "./schemas";
 const STATE_LABELS: Record<ProblemState, string> = {
   open: "Open",
   recovering: "Recovering",
-  flapping: "Flapping",
+  flapping: "On and off",
   closed: "Closed",
 };
 
 export function problemStateLabel({ state }: { state: ProblemState }): string {
   return STATE_LABELS[state];
+}
+
+/**
+ * One severity scale across problems and notifications: Critical / Warning /
+ * Info. A problem's "error" is a failure that needs a person, which reads
+ * "Critical" everywhere else in the product.
+ */
+const SEVERITY_LABELS: Record<ProblemSeverity, string> = {
+  info: "Info",
+  warning: "Warning",
+  error: "Critical",
+  critical: "Critical",
+};
+
+export function problemSeverityLabel({ severity }: { severity: ProblemSeverity }): string {
+  return SEVERITY_LABELS[severity];
+}
+
+/** The color of a severity (red stays reserved for what needs a person). */
+export function problemSeverityStatus({ severity }: { severity: ProblemSeverity }): StatusOrNeutral {
+  if (severity === "info") return "neutral";
+  return severity === "warning" ? "degraded" : "down";
 }
 
 /**

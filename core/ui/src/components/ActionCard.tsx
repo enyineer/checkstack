@@ -39,7 +39,7 @@ export interface ActionCardProps {
   title: string;
   /** Operator-supplied description (the action's `id`/`description` field). */
   description?: string;
-  /** Plugin/category label rendered as a subdued badge. */
+  /** Kind label, a subdued badge. Not shown when it only repeats the title. */
   category?: string;
   /** Icon (PascalCase) shown to the left of the title - lucide or brand. */
   icon?: PluginIcon;
@@ -114,8 +114,8 @@ export interface ActionCardProps {
   /**
    * Validation messages attached to this card. When non-empty the card
    * is marked with a destructive border + warning icon and the messages
-   * are listed in the header, so the operator sees *which* card (and
-   * field) is wrong without a separate panel.
+   * are listed in the header. Pass finished sentences that name fields by
+   * their label, never by their key.
    */
   errors?: string[];
 }
@@ -265,7 +265,11 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             <ChevronRight className="w-4 h-4 shrink-0 text-muted-foreground" />
           )}
           {hasErrors ? (
-            <AlertTriangle className="w-4 h-4 shrink-0 text-destructive" />
+            <AlertTriangle
+              className="w-4 h-4 shrink-0 text-destructive"
+              aria-label="Needs attention"
+              role="img"
+            />
           ) : (
             icon && <DynamicIcon name={icon} className="w-4 h-4 shrink-0" />
           )}
@@ -276,7 +280,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               <span className="min-w-0 max-w-full text-sm font-semibold truncate">
                 {title}
               </span>
-              {category && (
+              {category && category !== title && (
                 <Badge variant="outline" className="shrink-0 text-xs">
                   {category}
                 </Badge>
@@ -292,7 +296,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               ))}
             </div>
             {(summary ?? description) && (
-              <p className="text-xs truncate text-muted-foreground">
+              <p className="line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
                 {summary ?? description}
               </p>
             )}
@@ -301,7 +305,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 {errors!.map((error, index) => (
                   <li
                     key={index}
-                    className="text-xs font-mono text-destructive"
+                    className="text-xs text-destructive"
                   >
                     {error}
                   </li>
@@ -348,7 +352,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               <Toggle
                 checked={isEnabled}
                 onCheckedChange={onEnabledChange}
-                ariaLabel={isEnabled ? "Disable action" : "Enable action"}
+                ariaLabel={`${title}: on or off`}
               />
             )}
             {menuItems.length > 0 && (

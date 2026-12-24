@@ -115,13 +115,13 @@ describe("exampleScopeQueryInput", () => {
 
 describe("buildRunOptions", () => {
   const runs = [
-    { id: "run-new", startedAt: new Date("2026-12-01T10:00:00Z"), status: "success" },
+    { id: "run-new", startedAt: new Date("2026-12-01T10:00:00Z"), status: "success" as const, failedSteps: 1 },
   ];
 
   it("lists the recent runs", () => {
     const options = buildRunOptions({ runs, choice: { kind: "latest" }, result: undefined });
     expect(options.map((o) => o.key)).toEqual(["run:run-new"]);
-    expect(options[0]?.label).toContain("success");
+    expect(options[0]?.label).toContain("Finished with errors");
   });
 
   it("adds a picked run that is older than the listed ones", () => {
@@ -131,7 +131,7 @@ describe("buildRunOptions", () => {
       result: runResult,
     });
     expect(options.map((o) => o.key)).toEqual(["run:run-old", "run:run-new"]);
-    expect(options[0]?.label).toContain("failed");
+    expect(options[0]?.label).not.toContain("Finished");
   });
 
   it("names a picked run that is not loaded yet by its id", () => {
@@ -158,10 +158,11 @@ describe("describeExampleSource", () => {
     });
     expect(source.tone).toBe("warning");
     expect(source.text).toContain("no longer stored");
-    expect(source.text).toContain("schema");
+    expect(source.text).toContain("made-up example");
+    expect(source.text).not.toContain("schema");
   });
 
-  it("describes a picked run with its time and status", () => {
+  it("describes a picked run with its time", () => {
     const source = describeExampleSource({
       choice: { kind: "run", runId: "run-old" },
       result: runResult,
@@ -169,7 +170,6 @@ describe("describeExampleSource", () => {
     });
     expect(source.tone).toBe("info");
     expect(source.text).toContain("the run at");
-    expect(source.text).toContain("failed");
   });
 
   it("describes the schema choice and a never-run automation", () => {

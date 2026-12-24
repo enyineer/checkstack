@@ -276,7 +276,7 @@ export const anomalyContract = {
 
   getAnomalyBaselines: proc({
     ai: {
-      label: "Get anomaly baselines",
+      label: "Get the usual values of a check",
       effect: "read",
       callAssistant: true,
       description:
@@ -453,7 +453,7 @@ export const anomalyContract = {
    */
   suppressAnomaly: proc({
     ai: {
-      label: "Suppress anomaly",
+      label: "Ignore anomaly",
       effect: "mutate",
       description:
         "Suppress an anomaly for everyone so it leaves the active feed until the metric changes again. Get the anomaly id and its system id from {{tool:anomaly.list}}.",

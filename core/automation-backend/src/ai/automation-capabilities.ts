@@ -8,6 +8,7 @@ import {
   automationAiTools,
   sampleEventPayload,
   type OutcomeInfo,
+  ACTION_KIND_LABELS,
 } from "@checkstack/automation-common";
 import {
   type GetCapabilitySchemaOutput,
@@ -129,7 +130,7 @@ export function outcomeCatalogEntries(outcome: OutcomeInfo): AutomationCatalogEn
     rows.push({
       id: outcome.qualifiedId,
       displayName: outcome.conditionLabel,
-      description: `Outcome condition: true when "${outcome.conditionLabel}" holds for any (default) or all of the targeted systems${outcome.supportsHeldSince ? "; may take a for" : ""}. Wrap it in not to suppress noise.${outcome.targetDimensions.includes("systems") ? " Prefer target { subject: true } (this run's system) over hard-coded systems; set ifNoSubject for runs about no system." : ""}`,
+      description: `Outcome condition: true when "${outcome.conditionLabel}" holds for any (default) or all of the targeted systems${outcome.supportsHeldSince ? "; may take a for" : ""}. Wrap it in not to stay quiet while it holds.${outcome.targetDimensions.includes("systems") ? " Prefer target { subject: true } (this run's system) over hard-coded systems; set ifNoSubject for runs about no system." : ""}`,
       role: "outcome_condition",
       category: outcome.domain,
       configSchema,
@@ -157,9 +158,9 @@ export function builtinStepCatalogEntries(): AutomationCatalogEntry[] {
   return [
     {
       id: "find_artifact",
-      displayName: "Find artifact",
+      displayName: ACTION_KIND_LABELS.find_artifact,
       description:
-        "Step that continues work an earlier run started: finds the newest artifact of a type (from this_automation, any_automation the runAs can read, or one automation id), by key subject (this run's system), a key template, or any key, in state open (default), closed or any. Binds the match to artifacts.<step id>.<local type name>; empty when nothing matched. Needs an id. Its output can feed set_subject and close_artifact. Artifact types are the artifact-type rows of this catalog.",
+        "Step that continues work an earlier run started: finds the newest result of a type (from this_automation, any_automation the runAs can read, or one automation id), by key subject (this run's system), a key template, or any key, in state open (default), closed or any. Later steps read the match like the result of an action: this step's id, then the local type name (the example of close_artifact shows it); empty when nothing matched. Needs an id. Its output can feed set_subject and close_artifact.",
       role: "step",
       configSchema: findSchema,
       configSummary: summarizeConfigSchema({ configSchema: findSchema }),
@@ -175,9 +176,9 @@ export function builtinStepCatalogEntries(): AutomationCatalogEntry[] {
     },
     {
       id: "close_artifact",
-      displayName: "Close artifact",
+      displayName: ACTION_KIND_LABELS.close_artifact,
       description:
-        "Step that marks an artifact of THIS automation closed, so later find_artifact steps for open artifacts no longer match it (for example after resolving the Jira issue a recovery run found). Names the artifact like any reference: {{ artifacts.<step id>.<name> }} of a producing or find_artifact step. Nothing happens when it is empty or already closed. Artifact types with closesWhen close on their own.",
+        "Step that marks a result of THIS automation closed, so later find_artifact steps for open results no longer match it (for example after resolving the Jira issue a recovery run found). Names the result like any reference, by the id of a producing or find_artifact step and the local type name, as in the example. Nothing happens when it is empty or already closed. Result types with closesWhen close on their own.",
       role: "step",
       configSchema: closeSchema,
       configSummary: summarizeConfigSchema({ configSchema: closeSchema }),
@@ -295,7 +296,7 @@ export function createAutomationListCapabilitiesTool(): RegisteredAiTool<
 > {
   return {
     id: automationAiTools.listCapabilities.id,
-    label: "List automation capabilities",
+    label: "List what automations can use",
     description:
       "List the available automation capability kinds: outcome triggers and outcome conditions (purpose-specific, over a target of systems; prefer these), triggers, actions, artifact types and the built-in find_artifact / close_artifact steps (role step, each with an example). These are automation capabilities, not health-check ones ({{tool:healthcheck.listCapabilities}} lists those). Returns each kind's id, name, short description, and a compact config summary (field names + types + required). The summary is omitted for large catalogs (truncated=true) - pull one kind's full schema with {{tool:automation.getCapabilitySchema}} before configuring it.",
     effect: "read",
@@ -331,7 +332,7 @@ export function createAutomationGetCapabilitySchemaTool(): RegisteredAiTool<
 > {
   return {
     id: "automation.getCapabilitySchema",
-    label: "Get an automation capability schema",
+    label: "Look up the settings of a trigger or action",
     description:
       "Return the full config JSON Schema for one automation capability kind (a trigger, action or artifact type), identified by the id from {{tool:automation.listCapabilities}}. For a health-check strategy or collector use {{tool:healthcheck.getCapabilitySchema}} instead. Use this to get exact field shapes, types, required fields, and enums before drafting a config.",
     effect: "read",

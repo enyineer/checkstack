@@ -1,19 +1,19 @@
 import { extensionScope } from "@checkstack/frontend-api";
-import { pluginMetadata } from "@checkstack/slo-common";
+import { countLabel } from "@checkstack/common";
+import {
+  formatAvailability,
+  pluginMetadata,
+  sloDowntimeLeftPercent,
+} from "@checkstack/slo-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { sloBreachProblem } from "@checkstack/slo-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
 const scope = extensionScope({ plugin: pluginMetadata });
 
-/** A percentage with at most 3 decimals ("99.823%"). */
-function percent(value: number): string {
-  return `${Number(value.toFixed(3))}%`;
-}
-
 /**
- * "SLO breached" evidence: the objective, the availability it measured and
- * how much error budget is left.
+ * "SLO missed" evidence: what was measured, how often it was healthy and how
+ * much of the allowed downtime is left.
  */
 export const sloBreachEvidence = defineProblemEvidenceRenderer({
   scope,
@@ -22,17 +22,26 @@ export const sloBreachEvidence = defineProblemEvidenceRenderer({
     <FactList
       facts={[
         { label: "System", value: evidence.systemName },
+        ...(evidence.checkName === undefined
+          ? []
+          : [{ label: "Measured by", value: evidence.checkName }]),
         ...(evidence.availability === undefined
           ? []
-          : [{ label: "Availability", value: percent(evidence.availability) }]),
+          : [{
+                label: "Up",
+                value: `${formatAvailability({ value: evidence.availability, target: evidence.target })}%`,
+              }]),
         { label: "Target", value: `${evidence.target}%` },
-        { label: "Window", value: `${evidence.windowDays} days` },
         {
-          label: "Error budget left",
-          value: `${Number(evidence.budgetRemainingPercent.toFixed(2))}%`,
+          label: "Period",
+          value: countLabel({ count: evidence.windowDays, singular: "day" }),
         },
         {
-          label: "Evaluated",
+          label: "Downtime left",
+          value: `${sloDowntimeLeftPercent({ remainingPercent: evidence.budgetRemainingPercent })}%`,
+        },
+        {
+          label: "Measured at",
           value: formatDateTime(new Date(evidence.evaluatedAt)),
         },
       ]}

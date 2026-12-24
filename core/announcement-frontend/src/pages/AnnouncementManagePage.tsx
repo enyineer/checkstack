@@ -19,14 +19,16 @@ import {
   type AnnouncementVisibility,
   type AnnouncementDisplayMode,
 } from "@checkstack/announcement-common";
-import { Tip } from "@checkstack/tips-frontend";
+import { TipBanner } from "@checkstack/tips-frontend";
 import { AnnouncementStatSummary } from "../components/AnnouncementStatSummary";
 import {
+  announcementStatusLabel,
   getAnnouncementStatus,
   announcementSeverityRank,
   announcementStatusRank,
 } from "../components/announcementStatus.logic";
 import {
+  ANNOUNCEMENT_FIELD_LABELS,
   announcementFacetIds,
   DISPLAY_MODE_LABELS,
   SEVERITY_FILTER_OPTIONS,
@@ -40,7 +42,6 @@ import {
   StatusBadge,
   timeColumn,
   Button,
-  LoadingSpinner,
   EmptyState,
   DataTable,
   type ListColumns,
@@ -55,7 +56,7 @@ import {
   Eye,
   EyeOff,
   Monitor,
-  LayoutDashboard,
+  House,
   Columns,
   ArrowUp,
   ArrowDown,
@@ -65,16 +66,6 @@ import { announcementContract } from "@checkstack/announcement-common";
 // ---------------------------------------------------------------------------
 // Status / severity badges
 // ---------------------------------------------------------------------------
-
-const STATUS_LABELS: Record<
-  ReturnType<typeof getAnnouncementStatus>,
-  string
-> = {
-  active: "Active",
-  scheduled: "Scheduled",
-  expired: "Expired",
-  inactive: "Inactive",
-};
 
 /** Severity as glyph + word (critical down, warning degraded, info neutral). */
 function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
@@ -105,7 +96,7 @@ function IconWithLabel({
 
 const DISPLAY_MODE_ICONS = {
   banner: Monitor,
-  dashboard: LayoutDashboard,
+  dashboard: House,
   both: Columns,
 } as const;
 
@@ -287,7 +278,7 @@ const AnnouncementManageContent: React.FC = () => {
       // word: the severity beside the name owns the colored scale.
       value: (a) => ({
         status: "neutral",
-        word: STATUS_LABELS[getAnnouncementStatus(a)],
+        word: announcementStatusLabel({ status: getAnnouncementStatus(a) }),
       }),
       // By lifecycle (active -> inactive), matching the stat strip's order,
       // then by impact (critical -> info).
@@ -306,7 +297,7 @@ const AnnouncementManageContent: React.FC = () => {
     facts: [
       {
         id: "display",
-        header: "Display",
+        header: ANNOUNCEMENT_FIELD_LABELS.displayMode,
         priority: "low",
         card: true,
         width: "11rem",
@@ -317,12 +308,14 @@ const AnnouncementManageContent: React.FC = () => {
       },
       {
         id: "visibility",
-        header: "Visibility",
+        header: ANNOUNCEMENT_FIELD_LABELS.visibility,
         priority: "medium",
         card: true,
         width: "10rem",
         sortValue: (a) => VISIBILITY_LABELS[a.visibility],
         searchValue: (a) => VISIBILITY_LABELS[a.visibility],
+        // "Any audience" reads right where "Any who sees it" does not.
+        filterLabel: "Audience",
         filterValue: (a) => a.visibility,
         filterOptions: VISIBILITY_FILTER_OPTIONS,
         cell: (a) => <VisibilityIcon visibility={a.visibility} />,
@@ -359,24 +352,13 @@ const AnnouncementManageContent: React.FC = () => {
     value: (a) => a.severity,
   };
 
-  // The header carries "New announcement" as the structural `createAction`;
-  // while the list is empty the empty state (`ownsCreateAction`) replaces it,
-  // so a create button shows once.
+  // While the list is empty the empty state (`ownsCreateAction`) replaces the
+  // header's button, so it shows once.
   const createAction = (
-    <Tip
-      plugin={announcementPluginMetadata}
-      id="create"
-      gate={{ procedure: announcementContract.createAnnouncement }}
-      title="Broadcast portal-wide"
-      description="An announcement is a banner everyone sees, unlike an incident (about one system) or a notification (sent to followers). Use it for planned downtime, new features, or policy changes."
-      side="bottom"
-      align="end"
-    >
-      <Button onClick={handleCreate}>
-        <Plus className="h-4 w-4 mr-2" />
-        New announcement
-      </Button>
-    </Tip>
+    <Button onClick={handleCreate}>
+      <Plus className="h-4 w-4 mr-2" />
+      New announcement
+    </Button>
   );
 
   return (
@@ -388,6 +370,16 @@ const AnnouncementManageContent: React.FC = () => {
       allowed={canManage}
       createAction={createAction}
     >
+      {announcements.length > 0 && (
+        <TipBanner
+          plugin={announcementPluginMetadata}
+          id="create"
+          gate={{ procedure: announcementContract.createAnnouncement }}
+          title="Tell everyone at once"
+          description="Everyone who uses Checkstack sees an announcement. An incident is about the systems it affects, and a notification goes only to people who follow something. Use an announcement for planned downtime, new features or new rules."
+        />
+      )}
+
       {announcementsQuery.state === "ready" && announcements.length > 0 ? (
         <AnnouncementStatSummary announcements={announcements} />
       ) : null}
@@ -395,11 +387,7 @@ const AnnouncementManageContent: React.FC = () => {
       <QueryBoundary
         query={announcementsQuery}
         resource="announcements"
-        loading={
-          <div className="p-12 flex justify-center">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
         empty={
           <EmptyState
             icon={<Megaphone className="size-10" />}
@@ -407,8 +395,8 @@ const AnnouncementManageContent: React.FC = () => {
             description="Announcements show a message to everyone who uses Checkstack, such as planned downtime, new features, or news that is not about one system."
             steps={[
               "Click “New announcement” and write a short, clear title.",
-              "Pick a severity (info, warning, critical). This controls color and prominence.",
-              "Choose visibility (everyone, or signed-in users only) and where it shows (banner, dashboard or both).",
+              "Pick how urgent it is: info, warning or critical.",
+              "Choose where it is shown (the banner, Home or both) and who sees it.",
             ]}
             actions={createAction}
             ownsCreateAction
@@ -419,7 +407,7 @@ const AnnouncementManageContent: React.FC = () => {
         {() => (
           <div className="space-y-3">
             <p className="text-sm text-muted-foreground">
-              The order here is the order users see.
+              People see them in this order.
             </p>
             <DataTable
               noun={{ singular: "announcement", plural: "announcements" }}

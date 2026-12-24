@@ -24,15 +24,15 @@ export interface OutcomeTriggerCardProps {
   outcome: TriggerOutcomeInfo;
   disabled?: boolean;
   optionsResolvers?: Record<string, OptionsResolver>;
-  /** Id, filter, dwell and rate, shown under "More options". */
+  /** Name, condition, duration and rate, shown under "More options". */
   moreOptions: React.ReactNode;
 }
 
 /**
  * The editor of an outcome trigger, read as a sentence:
- * "When [target] -> System becomes unhealthy · Trigger when: Each / First /
- * All", then the outcome's own settings, then "More options" (id, filter,
- * dwell, rate) collapsed unless one of them is set.
+ * "When [target] -> System becomes unhealthy · Start a run for: Each / First /
+ * All", then the outcome's own settings, then "More options" (name, condition,
+ * duration, rate) collapsed unless one of them is set.
  */
 export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
   value,
@@ -52,7 +52,7 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
     ? offered
     : [
         ...offered,
-        { value: behavior, label: behavior === "first" ? "First" : "All", description: "Not supported by this outcome." },
+        { value: behavior, label: behavior === "first" ? "First" : "All", description: "This trigger cannot do that anymore." },
       ];
   const current = choices.find((option) => option.value === behavior);
   const fillStepDefaults = useFillStepDefaults({ typeKey: "event", type: value.event, config: value.config ?? {} });
@@ -94,14 +94,14 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Label className="text-xs" id={`${baseId}-behavior`}>
-            Trigger when
+            Start a run for
           </Label>
           {disabled ? (
             <span className="text-xs">{current?.label ?? behavior}</span>
           ) : (
             <SegmentedControl
               size="sm"
-              ariaLabel="Trigger when"
+              ariaLabel="Start a run for"
               value={behavior}
               onValueChange={(next) => {
                 const { behavior: _previous, ...rest } = value;
@@ -140,9 +140,8 @@ export const OutcomeTriggerCard: React.FC<OutcomeTriggerCardProps> = ({
         >
           <div className="space-y-3 border-t border-border p-3">
             <p className="text-xs text-muted-foreground">
-              The filter runs after the target and outcome checks, on the
-              event of the member that changed. Its sample test and Check an
-              event use that payload.
+              Limits when this trigger starts a run. The condition below reads
+              the event of the system that changed.
             </p>
             {moreOptions}
           </div>

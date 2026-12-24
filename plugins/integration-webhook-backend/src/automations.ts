@@ -68,8 +68,8 @@ export const webhookSendConfigSchema = z.object({
     .enum(["POST", "PUT", "PATCH"], {
       labels: {
         POST: { label: "POST", description: "Send new data. What most receivers expect." },
-        PUT: { label: "PUT", description: "Replace the resource at the URL." },
-        PATCH: { label: "PATCH", description: "Change part of the resource at the URL." },
+        PUT: { label: "PUT", description: "Replace what is stored at the URL." },
+        PATCH: { label: "PATCH", description: "Change part of what is stored at the URL." },
       },
     })
     .default("POST")
@@ -163,7 +163,7 @@ export const webhookSendConfigSchema = z.object({
   body: configString({
     "x-editor-types": ["raw", "json", "yaml", "xml", "formdata"],
     "x-help": {
-      summary: "The request payload. {{ }} templates are filled in before sending.",
+      summary: "The content of the request. {{ }} templates are filled in before sending.",
       details:
         "In JSON, insert text with the json filter so quotes and line breaks are escaped: {{ value | json }} adds the surrounding quotes for you. Leave the body empty to send none.",
       example: '{ "title": {{ trigger.payload.title | json }}, "severity": "{{ trigger.payload.severity }}" }',
@@ -293,7 +293,7 @@ export function createWebhookSendAction({
   return defineAction({
     id: "send",
     label: "Send webhook",
-    description: "Deliver a payload to an HTTP endpoint",
+    description: "Sends data to a web address",
     category: "Webhook",
     icon: "Webhook",
     config: new Versioned({

@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/common";
 import { createMockLogger, stubRpcClient } from "@checkstack/test-utils-backend";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { resolveStoredText, toStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText, toStoredText } from "@checkstack/common";
 import { canReadProblemOfKind, normalizeStory, staticGateFacts } from "@checkstack/problems-common";
 import {
   automationAccess,
@@ -246,7 +246,7 @@ describe("Automation failing story", () => {
   it("names the automation, how often it failed in a row and the failed step", () => {
     const story = normalizeStory({ story: buildRunFailingStory({ ...base, failure }) });
     expect(resolveStoredText(story.headline)).toBe(
-      "Automation 'Page on-call for checkout' failed 3 times in a row at step 'Send Slack message'",
+      "Automation “Page on-call for checkout” failed 3 times in a row at step “Send Slack message”",
     );
     const group = story.findings[0]!;
     expect(resolveStoredText(group.symptom)).toBe("A step failed");
@@ -254,7 +254,7 @@ describe("Automation failing story", () => {
     expect(item.id).toBe("actions[2]");
     expect(resolveStoredText(item.label)).toBe("Send Slack message");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Error", "HTTP 500: boom"],
       ["Failed runs in a row", "3"],
     ]);
@@ -262,9 +262,9 @@ describe("Automation failing story", () => {
 
   it("covers a single failure and an unknown step", () => {
     const once = buildRunFailingStory({ ...base, failure: { ...failure, consecutiveFailures: 1 } });
-    expect(resolveStoredText(once.headline)).toBe("Automation 'Page on-call for checkout' failed at step 'Send Slack message'");
+    expect(resolveStoredText(once.headline)).toBe("Automation “Page on-call for checkout” failed at step “Send Slack message”");
     const noStep = buildRunFailingStory({ ...base, failure: null });
-    expect(resolveStoredText(noStep.headline)).toBe("Automation 'Page on-call for checkout' failed");
+    expect(resolveStoredText(noStep.headline)).toBe("Automation “Page on-call for checkout” failed");
     expect(noStep.findings[0]!.items[0]!.id).toBe("run");
   });
 
@@ -294,7 +294,7 @@ describe("Automation failing story", () => {
       now: () => sim.date(),
     });
     await report({ runId: "r1", automationId: "auto-1", status: "failed", errorMessage: "x", triggerEventId: null });
-    const failingHeadline = "Automation 'Watch payments' failed 3 times in a row at step 'Send Slack message'";
+    const failingHeadline = "Automation “Watch payments” failed 3 times in a row at step “Send Slack message”";
     expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(failingHeadline);
     await report({ runId: "r2", automationId: "auto-1", status: "success", errorMessage: null, triggerEventId: null });
     await sim.advance(60 * 60_000);
@@ -331,12 +331,12 @@ describe("Automation problem story", () => {
     const story = normalizeStory({ story: buildAutomationProblemStory({ ...base, condition: "bad" }) });
     expect(resolveStoredText(story.headline)).toBe("Payments database is slow");
     const item = story.findings[0]!.items[0]!;
-    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Reported by automation 'Watch payments'");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Reported by automation “Watch payments”");
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["latency ms", "840"],
       ["region", "eu"],
-      ["healthy", "false"],
-      ["note", "-"],
+      ["healthy", "No"],
+      ["note", "None"],
     ]);
     // Each fact name has its own key, so before/now match by name.
     expect(new Set(item.facts.map((f) => f.field.key)).size).toBe(4);

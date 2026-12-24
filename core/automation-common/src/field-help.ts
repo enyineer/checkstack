@@ -63,14 +63,14 @@ export const AUTOMATION_FIELD_HELP = {
     docsPath: AUTOMATIONS_DOCS,
   },
   "automation.mode": {
-    summary: "What happens when a trigger fires while a run is still going.",
+    summary: "What happens when something new starts it while a run is still going.",
     details:
       "single skips the new event (safest), parallel runs both side by side, queued waits for the current run to finish, restart cancels the current run and starts over.",
     example: "single",
     docsPath: AUTOMATIONS_DOCS,
   },
   "automation.concurrencyScope": {
-    summary: "Whether the concurrency mode counts the whole automation or each system separately.",
+    summary: "Whether any run counts as already running, or only one about the same system or incident.",
     details:
       "With 'automation' one run blocks every other. With 'context_key' each system (or incident) gets its own slot, so a run for system A does not block system B.",
     example: "context_key",
@@ -78,7 +78,7 @@ export const AUTOMATION_FIELD_HELP = {
   "automation.maxRuns": {
     summary: "The most runs allowed at once.",
     details:
-      "Only used by the parallel and queued modes. Extra triggers over the limit are dropped (parallel) or kept waiting (queued).",
+      "Only used when runs may overlap (parallel) or wait (queued). Above the limit, new events are dropped (parallel) or keep waiting (queued).",
     example: "10",
   },
   "automation.group": {
@@ -95,7 +95,7 @@ export const AUTOMATION_FIELD_HELP = {
     docsPath: AUTOMATIONS_DOCS,
   },
   "trigger.id": {
-    summary: "A name for this trigger so actions can tell triggers apart.",
+    summary: "A name for this trigger, so conditions can tell triggers apart.",
     details:
       "Use it in a condition such as trigger.id == \"night-shift\" when one automation has several triggers. A unique id is generated if you leave it blank.",
     example: "night-shift",
@@ -103,26 +103,26 @@ export const AUTOMATION_FIELD_HELP = {
   "trigger.filter": {
     summary: "Only start a run when the event matches. Leave empty to react to every event.",
     details:
-      "Pick a field, an operator and a value. The builder writes a bare expression for you (no {{ }}); switch to Expression to write your own. The filter sees only this trigger's payload.",
+      "Pick a field, an operator and a value. The builder writes a bare expression for you (no {{ }}); switch to Expression to write your own. It sees only the event of this trigger.",
     example: 'trigger.payload.severity == "critical"',
     docsPath: AUTOMATIONS_DOCS,
   },
   "trigger.dwell": {
-    summary: "Fire only if the matching state still holds after a waiting period.",
+    summary: "Start a run only if it is still so after a while.",
     details:
-      "Checkstack re-checks at the end of the period, so a short blip does not start a run. Use it to avoid reacting to flapping.",
+      "Checkstack re-checks at the end of the period, so a short blip does not start a run. Use it when something often fails and recovers by itself.",
     example: "30 minutes",
   },
   "trigger.window": {
-    summary: "Fire only after N matching events within a time window.",
+    summary: "Start a run only after it happened several times within a time.",
     details:
-      "Counts events that passed the filter, per system unless you partition differently. 'every occurrence' fires on each event past the threshold; 'once' fires only when the count first reaches it.",
+      "Counts the events that met the condition, for each system unless you choose something else to count by. 'Every time from then on' starts a run for each event once the number is reached; 'Once' only for the first.",
     example: "3 events within 60 minutes",
   },
   "trigger.partitionBy": {
-    summary: "The key the count is bucketed by.",
+    summary: "What is counted separately, for example each system.",
     details:
-      "A bare expression (no {{ }}). Leave blank to count per system or per automation, depending on the trigger.",
+      "A field of the event, without {{ }}. Leave it empty to count per system or per automation, depending on the trigger.",
     example: "trigger.payload.systemId",
   },
 
@@ -252,15 +252,15 @@ export const AUTOMATION_FIELD_HELP = {
     example: "{{ artifacts.open_incident.incident }}",
   },
   "action.findArtifact": {
-    summary: "Look up what an earlier run produced, to continue its work.",
+    summary: "Look up what an earlier run created, to continue its work.",
     details:
-      "Finds the newest artifact of a type: from this automation, any automation the run-as account can read, or one automation by id. Key subject matches artifacts about this run's system; a key template matches that value; no key matches any. The match is read as artifacts.<id>.<name> and is empty when nothing matches.",
+      "Finds the newest result of a kind: from this automation, any automation the run-as account can read, or one automation by id. Key subject matches results about this run's system; a key template matches that value; no key matches any. The match is read as artifacts.<id>.<name> and is empty when nothing matches.",
     example: "type integration-jira.issue, key subject, state open",
   },
   "action.closeArtifact": {
-    summary: "Mark an artifact of this automation as done.",
+    summary: "Mark a result of this automation as done.",
     details:
-      "Later find_artifact steps looking for open artifacts no longer match it, and run retention may delete its run. Nothing happens when the reference is empty or already closed.",
+      "Later find_artifact steps looking for open results no longer match it, and run retention may delete its run. Nothing happens when the reference is empty or already closed.",
     example: "{{ artifacts.open_issue.issue }}",
   },
   "action.waitForTrigger": {
@@ -280,7 +280,7 @@ export const AUTOMATION_FIELD_HELP = {
       "The script gets the run's context and may return a value that later steps read as artifacts.<id>.script_result.result. Use Test script to try it with a sample context first.",
   },
   "action.connection": {
-    summary: "The saved login for an external system, such as Jira or Slack.",
+    summary: "The connection to another tool, such as Jira or Slack.",
     details:
       "Connections are set up once under Settings, then picked here, so secrets never live inside the automation.",
     docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
@@ -288,9 +288,9 @@ export const AUTOMATION_FIELD_HELP = {
 
   // ─── Testing ───────────────────────────────────────────────────────────
   "test.runNow": {
-    summary: "Start a real run right now with an event you edit.",
+    summary: "Start a real run right now, as if something had happened.",
     details:
-      "The payload is pre-filled from the trigger's last run or from its field list. Actions really execute, so use a disabled or low-risk automation while testing.",
+      "The fields start with the values of the trigger's last run. Steps do what they always do, so try it with an automation that does no harm.",
     docsPath: AUTOMATIONS_DOCS,
   },
   "test.sampleEvent": {

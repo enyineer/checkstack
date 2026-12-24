@@ -357,7 +357,7 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
       closedAt: null,
       occurrence: 1,
     });
-    expect(escalated!.payload.note).toBe("error -> critical");
+    expect(escalated!.payload.note).toBe("From error to critical");
     expect(closed!.payload.closedAt).not.toBeNull();
     // A redrain sends nothing twice.
     await env.drain();
@@ -588,6 +588,19 @@ describe.skipIf(!isIntegrationEnabled())("problems engine (Postgres)", () => {
         sawOther: caller.isService === true || caller.rules.some((r) => r.qualifiedId.endsWith("system.read")),
       });
     }
+
+    // The search reads titles, ignores case, and takes "%" as the character.
+    const service = leakMatrixCallers.find(({ caller }) => caller.isService)!.caller;
+    const titlesFor = async (search: string) =>
+      (
+        await env.service.listProblems({
+          user: callerToUser({ caller: service }),
+          auth: fakeAuth,
+          input: { search, limit: 50, offset: 0 },
+        })
+      ).problems.map((p) => p.title);
+    expect(await titlesFor("SAT")).toEqual(["sat"]);
+    expect(await titlesFor("%")).toEqual([]);
     // A permalink the caller cannot read is NOT_FOUND, not FORBIDDEN.
     const anomalyRow = await pool.query(
       `SELECT id FROM problems WHERE kind_id = $1`,

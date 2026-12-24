@@ -7,7 +7,7 @@ This page walks you from "I didn't get a notification" to a concrete fix. Notifi
 
 ## Step 1: confirm a notification was attempted
 
-The platform records every dispatch attempt on the **Delivery attempts** page (**Settings > Organization > Notification routing > Delivery attempts**, `/settings/notification-routing/attempts`). Integration actions run from automations, so their results are on the automation's run (**Automations > Runs**, `/automations/runs`).
+The platform records every dispatch attempt on the **Deliveries** page (**Settings > Organization > Notification routing > Deliveries**, `/settings/notification-routing/attempts`). Integration actions run from automations, so their results are on the automation's run (**Automations > Runs**, `/automations/runs`).
 
 What to look for:
 
@@ -18,14 +18,14 @@ What to look for:
 | Row with status **Failure** | The strategy returned an error. | Inspect the **Error** column and go to step 3 (integration health). |
 
 > [!TIP]
-> The notifications inbox (the bell, `/notifications`) shows only what was *delivered to you*. The Delivery attempts page shows what the platform *tried* across all targets - reach for that one when diagnosing missing messages.
+> The notifications inbox (the bell, `/notifications`) shows only what was *delivered to you*. The Deliveries page shows what the platform *tried* across all targets - reach for that one when diagnosing missing messages.
 
 ## Step 2: check what you follow
 
 You only receive a notification about something you follow, directly or through a parent, and can read.
 
-1. Open the page of the affected thing (the system, incident, health check, ...) and look at its **Follow** button. It shows **Following**, **Following via `<name>`** when a parent you follow covers it, or **Muted**.
-2. Open the chevron menu and check that the alert type you expect (Health status, Incidents, ...) is on, and that the minimum importance (**Everything**, **Warnings+**, **Critical**) is not above the alert's importance.
+1. Open the page of the affected thing (the system, incident, health check, ...) and look at its **Follow** button. It shows **Follow**, **Following** or **Muted**; its menu says why, for example when a parent you follow covers it.
+2. Open the chevron menu and check that the alert type you expect (Health status, Incidents, ...) is on, and that the minimum importance (**All**, **Warnings and critical**, **Critical**) is not above the alert's importance.
 3. Check for a mute. A mute on the thing itself, or on its system or group, blocks the alert even when you follow something else that covers it. **Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted.
 4. Confirm you can read the thing. You only hear about what you have access to.
 5. For external channels, open **Settings > Personal > Notification settings** (`/settings/notifications`) and confirm the channel (email, Slack, ...) is linked and the address is correct.
@@ -36,11 +36,11 @@ For the concept overview see [Notifications](/checkstack/user-guide/concepts/not
 
 ## Step 3: check integration health
 
-If Delivery attempts shows **Failure**, the target strategy could not deliver. Most of the time this is a credential or connectivity problem at the destination.
+If Deliveries shows **Failed**, the channel could not deliver. Most of the time this is a credential or connectivity problem at the destination.
 
 1. Go to **Settings > Organization > Integrations** (`/settings/integrations`) and open the affected provider (Slack, Teams, webhook, ...).
 2. Use the **Test connection** action. If the test fails, the credentials or URL are wrong.
-3. Open **Delivery attempts** (**Settings > Organization > Notification routing**) and read the **Error** column for the failing rows. Common patterns:
+3. Open **Deliveries** (**Settings > Organization > Notification routing**) and read the reason under the name of each failed one. Common patterns:
    - `401 Unauthorized` - token expired or revoked at the destination. Regenerate at the destination, update in Checkstack.
    - `connection refused` / `ETIMEDOUT` - target URL is unreachable from the Checkstack container.
    - `429 Too Many Requests` - the destination is rate-limiting you. Reduce how many alerts you follow or put the channel on a digest.
@@ -54,20 +54,20 @@ Two distinct mechanisms can silence a notification *deliberately*:
 
 ### Active maintenance window
 
-A maintenance window with **Suppress notifications** switched on silences problems that start on the systems it covers while it is in progress, for their whole life (with one "still open" message if they outlast the window).
+A maintenance window with **Hold back alerts** switched on silences problems that start on the systems it covers while it is in progress, for their whole life (with one "still open" message if they outlast the window).
 
 1. Open **Incidents > Maintenance** (`/maintenance`) and look for a window that overlaps the dispatch time *and* covers the affected system.
 2. The window must be in progress. Windows that are scheduled, completed or canceled do not silence.
 
-If you find an unexpectedly active window, you can switch off its **Suppress notifications** toggle to allow alerts again without changing the window dates.
+If you find an unexpectedly active window, you can switch off its **Hold back alerts** toggle to allow alerts again without changing the window dates.
 
 ### Active incident
 
-An incident with **Suppress notifications** switched on silences problems that start on its affected systems while it is open. They are listed under **Linked problems** on the incident page, which is the quickest way to confirm an alert was silenced.
+An incident with **Hold back alerts** switched on silences problems that start on its affected systems while it is open. They are listed under **Linked problems** on the incident page, which is the quickest way to confirm an alert was silenced.
 
 1. Open **Incidents** (`/incidents`); the list shows unresolved incidents by default.
 2. Look for an incident whose affected systems include the one you expected an alert about.
-3. If the incident exists and is silencing, either resolve it or switch off **Suppress notifications** on the incident (`/incidents/<id>`).
+3. If the incident exists and is silencing, either resolve it or switch off **Hold back alerts** on the incident (`/incidents/<id>`).
 
 For the full silencing contract (which read sites honor it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 

@@ -6,6 +6,7 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
+import { createAutomationConnectionUsage } from "./connection-usage";
 import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
@@ -113,7 +114,10 @@ import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
-import { connectionStoreRef } from "@checkstack/integration-backend-api";
+import {
+  connectionStoreRef,
+  connectionUsageExtensionPoint,
+} from "@checkstack/integration-backend-api";
 import {
   startStalledSweeper,
   type StalledSweeper,
@@ -245,7 +249,11 @@ export default createBackendPlugin({
     // automation write can happen before it is wired.
     const emitHookHolder: { current?: EmitHookFn } = {};
     let emitRunChanged:
-      | ((payload: { runId: string; contextKey: string }) => Promise<void>)
+      | ((payload: {
+          runId: string;
+          contextKey: string | null;
+          systemIds: string[];
+        }) => Promise<void>)
       | undefined;
 
     // Bridge holders for values created in init() and consumed by
@@ -537,6 +545,10 @@ export default createBackendPlugin({
         env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createAutomationSecretReferenceContributor({ db: typedDb }),
         );
+        // Say which automations use a connection before one is deleted.
+        env.getExtensionPoint(connectionUsageExtensionPoint).register(
+          createAutomationConnectionUsage({ db: typedDb }),
+        );
 
         // Resolve/search automations by name for the Teams admin UI (team
         // grants are stored as opaque automation.automation:<id> rows). Lets
@@ -579,7 +591,7 @@ export default createBackendPlugin({
           database,
           logger,
           secretRegistry,
-          ({ runId, automationId, contextKey, status, errorMessage, triggerEventId }) => {
+          ({ runId, automationId, contextKey, systemIds, status, errorMessage, triggerEventId }) => {
             // A finished run opens or closes its automation's "Automation
             // failing" problem (best-effort: never fails the run).
             if (status === "success" || status === "failed") {
@@ -595,14 +607,12 @@ export default createBackendPlugin({
             }
             // A finished run may add or clear an automation issue on Home.
             if (status !== "running" && status !== "waiting") {
-              triageRunNotifier.notify(
-                contextKey ? { systemIds: [contextKey] } : {},
-              );
+              triageRunNotifier.notify(systemIds.length > 0 ? { systemIds } : {});
             }
-            // System-scoped runs refresh the system hub's recent runs. Bound
+            // Refreshes the recent runs of every system the run is about. Bound
             // in afterPluginsReady; runs before that are not announced.
-            if (contextKey === null) return;
-            void emitRunChanged?.({ runId, contextKey })?.catch((error) => {
+            if (contextKey === null && systemIds.length === 0) return;
+            void emitRunChanged?.({ runId, contextKey, systemIds })?.catch((error) => {
               logger.warn(`automation run.changed hook failed: ${String(error)}`);
             });
           },
@@ -964,7 +974,7 @@ export default createBackendPlugin({
             {
               id: "playground",
               label: "Template playground",
-              subtitle: "Test automation templates against a sample payload",
+              subtitle: "Try automation templates with example values",
               icon: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),
               gate: { procedure: automationContract.listAutomations },

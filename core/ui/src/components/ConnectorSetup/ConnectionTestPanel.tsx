@@ -23,8 +23,8 @@ export interface ConnectionTestPanelProps {
   disabled?: boolean;
   /** Why it cannot run, shown instead of the hint. */
   disabledReason?: string;
-  /** Idle text (default: a generic line). */
-  idleHint?: string;
+  /** Idle text (default: a generic line). It may hold a `SettingsLink`. */
+  idleHint?: React.ReactNode;
   /**
    * Change it when the draft changes: the shown result belongs to the old
    * draft, so it clears (and a run still in flight is discarded).
@@ -112,7 +112,8 @@ export function ConnectionTestPanel({
   const SpinnerIcon = isLowPower ? Hourglass : Loader2;
   return (
     <div className={cn("space-y-3", className)}>
-      <div className="flex flex-wrap items-center gap-3">
+      {/* Beside the button the text gets a few words per line on a phone: there it is above. */}
+      <div className="flex flex-col-reverse items-start gap-3 min-[480px]:flex-row min-[480px]:items-center">
         <Button variant="secondary" onClick={() => void run()} disabled={disabled || running}>
           {running ? (
             <SpinnerIcon className={cn("size-4", !isLowPower && "animate-spin")} aria-hidden />
@@ -122,7 +123,7 @@ export function ConnectionTestPanel({
           {running ? "Testing..." : state.phase === "done" ? "Run test again" : "Run test"}
         </Button>
         {state.phase === "idle" && (
-          <p className="min-w-0 flex-1 text-sm text-muted-foreground">
+          <p className="min-w-0 text-sm min-[480px]:flex-1 text-muted-foreground">
             {disabled && disabledReason ? disabledReason : idleHint}
           </p>
         )}

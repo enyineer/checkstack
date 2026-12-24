@@ -1,5 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import { SNOOZE_PRESETS, snoozeUntil, snoozedUntilText } from "./snooze.logic";
+import { formatClockTime, formatDateTime } from "@checkstack/ui";
+import {
+  SNOOZE_PRESETS,
+  snoozePresetLabel,
+  snoozeUntil,
+  snoozedUntilText,
+} from "./snooze.logic";
 
 // Local-time fixtures: built from calendar fields so the test passes in any TZ.
 const at = (day: number, hour: number, minute = 0) =>
@@ -37,7 +43,7 @@ describe("snoozeUntil", () => {
 
   it("keeps every preset within the backend's 7-day cap", () => {
     for (const preset of SNOOZE_PRESETS) {
-      const ms = snoozeUntil({ preset: preset.id, now }).getTime() - now.getTime();
+      const ms = snoozeUntil({ preset, now }).getTime() - now.getTime();
       expect(ms).toBeGreaterThan(0);
       expect(ms).toBeLessThanOrEqual(7 * 24 * 3_600_000);
     }
@@ -47,15 +53,25 @@ describe("snoozeUntil", () => {
 describe("snoozedUntilText", () => {
   const now = at(8, 14, 30);
 
-  it("says today's clock time, tomorrow, or the date", () => {
-    expect(snoozedUntilText({ until: at(8, 18, 5), now })).toBe(
-      "Snoozed until 18:05",
+  // Whatever clock the machine uses, the text must be the shared formatters'.
+  it("says today's time, tomorrow, or the date, in the viewer's own clock", () => {
+    const today = at(8, 18, 5);
+    const tomorrow = at(9, 9);
+    const later = at(12, 9);
+    expect(snoozedUntilText({ until: today, now })).toBe(
+      `Hidden until ${formatClockTime({ value: today })}`,
     );
-    expect(snoozedUntilText({ until: at(9, 9), now })).toBe(
-      "Snoozed until tomorrow 09:00",
+    expect(snoozedUntilText({ until: tomorrow, now })).toBe(
+      `Hidden until tomorrow, ${formatClockTime({ value: tomorrow })}`,
     );
-    expect(snoozedUntilText({ until: at(12, 9), now })).toBe(
-      "Snoozed until 12 Dec 09:00",
+    expect(snoozedUntilText({ until: later, now })).toBe(
+      `Hidden until ${formatDateTime(later)}`,
+    );
+  });
+
+  it("names the morning choice with its time", () => {
+    expect(snoozePresetLabel({ preset: "tomorrow", now })).toBe(
+      `Until tomorrow, ${formatClockTime({ value: at(9, 9) })}`,
     );
   });
 });

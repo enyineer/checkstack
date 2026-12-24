@@ -26,7 +26,7 @@ import {
 /** One thing the user can add: a step type, a trigger, a condition kind. */
 export interface StepTypeOption extends StepTypeOptionBase {
   icon?: IconName;
-  /** Small facts shown in the preview ("Plugin", "Produces", ...). */
+  /** Small facts shown in the preview ("Creates": "Jira issue"), in words. */
   facts?: ReadonlyArray<{ label: string; value: string }>;
   /** Settings the option asks for, shown as "You will set". */
   fields?: ReadonlyArray<{
@@ -90,7 +90,8 @@ const optionDomId = ({
  * Keyboard: typing anywhere searches, Up / Down move the highlight (also from
  * the search box, which keeps focus and announces the highlight through
  * `aria-activedescendant`), Enter adds the highlighted option, Escape closes.
- * On narrow screens the preview hides and the list takes the full width.
+ * On narrow screens there is no preview; the list takes the full width and
+ * shows each description in full.
  */
 export function StepTypePicker<T extends StepTypeOption>({
   open,
@@ -299,7 +300,7 @@ export function StepTypePicker<T extends StepTypeOption>({
                               {option.label}
                             </span>
                             {option.description && (
-                              <span className="block truncate text-xs text-muted-foreground">
+                              <span className="block text-xs text-muted-foreground md:truncate">
                                 {option.description}
                               </span>
                             )}
@@ -350,14 +351,14 @@ const StepTypePreview: React.FC<{
         </div>
         <div className="mt-4 min-h-0 flex-1 space-y-4 overflow-y-auto text-sm">
           <p className="text-muted-foreground">
-            {option.description ?? "No description available."}
+            {option.description ?? "No description."}
           </p>
           {option.facts && option.facts.length > 0 && (
-            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
               {option.facts.map((fact) => (
                 <React.Fragment key={fact.label}>
                   <dt className="text-muted-foreground">{fact.label}</dt>
-                  <dd className="truncate font-mono">{fact.value}</dd>
+                  <dd className="break-words">{fact.value}</dd>
                 </React.Fragment>
               ))}
             </dl>
@@ -367,13 +368,13 @@ const StepTypePreview: React.FC<{
               <p className="text-xs font-medium text-muted-foreground">You will set</p>
               <ul className="space-y-1.5">
                 {option.fields.slice(0, 8).map((field) => (
-                  <li key={field.name} className="text-xs">
+                  <li key={field.name} className="text-sm">
                     <span className="font-medium">{field.name}</span>
                     {field.required && (
                       <span className="text-muted-foreground"> (required)</span>
                     )}
                     {field.description && (
-                      <span className="block text-muted-foreground">
+                      <span className="block text-xs text-muted-foreground">
                         {field.description}
                       </span>
                     )}

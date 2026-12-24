@@ -6,10 +6,11 @@ import {
 } from "@checkstack/healthcheck-common";
 
 /**
- * Done detection of the "Attach a health check" First steps step: some system
+ * Done detection of the "Add a health check" First steps step: some system
  * the person can see already has a health check assigned. It reuses the
  * entities query Home makes (the systems the person can read) plus one bulk
- * count call, so it adds a single cheap request. `undefined` while unknown.
+ * count call, so it adds a single cheap request. `undefined` while it is not
+ * known: loading, or a read failed. Nobody is told to start over because a server did not answer.
  */
 export function useHasAssignedCheck(): boolean | undefined {
   const catalogClient = usePluginClient(CatalogApi);
@@ -22,10 +23,9 @@ export function useHasAssignedCheck(): boolean | undefined {
     { systemIds },
     { enabled: systemIds.length > 0, staleTime: 30_000 },
   );
-  // A failed request counts as "not done" so the tour never waits on it.
-  if (entities.state === "loading") return undefined;
+  if (entities.state === "loading" || entities.state === "error") return undefined;
   if (entities.state !== "ready" || systemIds.length === 0) return false;
-  if (counts.state === "loading") return undefined;
+  if (counts.state === "loading" || counts.state === "error") return undefined;
   if (counts.state !== "ready") return false;
   return Object.values(counts.data.counts).some((count) => count > 0);
 }

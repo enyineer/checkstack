@@ -33,10 +33,10 @@ import {
   type RunExplanationRule,
 } from "@checkstack/healthcheck-common";
 import type {
-  FindingGroup,
-  FindingItem,
+  FindingGroupInput,
+  FindingItemInput,
   ProblemStoryInput,
-  StoryFact,
+  StoryFactInput,
   StoryLinkInput,
 } from "@checkstack/problems-common";
 
@@ -154,10 +154,24 @@ function factOf({
 }: {
   collectorId: string;
   rule: RunExplanationRule;
-}): StoryFact {
+}): StoryFactInput {
   return {
     field: { key: `${collectorId}.field.${rule.field}`, default: rule.fieldLabel },
-    value: clip({ text: rule.actual ?? messages.problemStoryMissingValue.default, max: FACT_VALUE_MAX }),
+    ...(rule.measured
+      ? {
+          value: {
+            type: "number" as const,
+            value: rule.measured.value,
+            ...(rule.measured.unit ? { unit: rule.measured.unit } : {}),
+          },
+          worseWhen: rule.measured.worseWhen,
+        }
+      : {
+          value: clip({
+            text: rule.actual ?? messages.problemStoryMissingValue.default,
+            max: FACT_VALUE_MAX,
+          }),
+        }),
     ...(rule.expected ? { expected: clip({ text: rule.expected, max: FACT_VALUE_MAX }) } : {}),
   };
 }
@@ -170,9 +184,9 @@ function itemOf({
 }: {
   item: RunExplanationItem;
   info: EnvelopeCollectorInfo | undefined;
-  state: FindingItem["state"];
-  facts: StoryFact[];
-}): FindingItem {
+  state: FindingItemInput["state"];
+  facts: StoryFactInput[];
+}): FindingItemInput {
   const context = collectorLabelOf({ info });
   return {
     id: item.entryId,
@@ -243,7 +257,7 @@ export function buildHealthProblemStory({
     if (!group.failingByItem.has(rule.itemId)) group.failingByItem.set(rule.itemId, rule);
   }
 
-  const findings: FindingGroup[] = [];
+  const findings: FindingGroupInput[] = [];
 
   if (erroredItems.length > 0) {
     findings.push({
@@ -266,7 +280,7 @@ export function buildHealthProblemStory({
   }
 
   for (const group of groups.values()) {
-    const items: FindingItem[] = [];
+    const items: FindingItemInput[] = [];
     for (const [entryId, rule] of group.failingByItem) {
       const item = itemById.get(entryId);
       if (!item) continue;

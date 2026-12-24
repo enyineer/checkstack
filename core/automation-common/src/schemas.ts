@@ -723,7 +723,7 @@ export const SetSubjectConfigSchema = z
       .describe("replace (default) sets the subject; add widens the current subject."),
   })
   .refine((config) => (config.from === undefined) !== (config.systems === undefined), {
-    message: "set_subject needs exactly one of from (an artifact) or systems (a list of system ids)",
+    message: "set_subject needs exactly one of from (the result of a step) or systems (a list of system ids)",
   });
 
 export type SetSubjectConfig = z.input<typeof SetSubjectConfigSchema>;
@@ -1168,6 +1168,13 @@ export const RunStatusSchema = z.enum([
 
 export type RunStatus = z.infer<typeof RunStatusSchema>;
 
+/**
+ * How a run ended as a person reads it: the stored statuses, and a run that
+ * went to the end although a step failed (`runResult`).
+ */
+export const RunResultSchema = z.enum([...RunStatusSchema.options, "finished_with_errors"]);
+export type RunResult = z.infer<typeof RunResultSchema>;
+
 export const StepStatusSchema = z.enum([
   "pending",
   "running",
@@ -1178,6 +1185,21 @@ export const StepStatusSchema = z.enum([
 ]);
 
 export type StepStatus = z.infer<typeof StepStatusSchema>;
+
+/** What a run says about steps that failed, wherever a run is listed. */
+const RunProblemFields = {
+  failedSteps: z
+    .number()
+    .int()
+    .min(0)
+    .describe(
+      "How many steps failed. A run goes on after a failed step that is set to continue on error and still has the status `success`, so read both before calling a run successful.",
+    ),
+  problem: z
+    .string()
+    .optional()
+    .describe("In one sentence what went wrong, when the run or one of its steps failed."),
+};
 
 export const AutomationRunSchema = z.object({
   id: z.string(),
@@ -1196,6 +1218,7 @@ export const AutomationRunSchema = z.object({
     ),
   status: RunStatusSchema,
   errorMessage: z.string().optional(),
+  ...RunProblemFields,
   startedAt: z.coerce.date(),
   finishedAt: z.coerce.date().optional(),
 });
@@ -1213,6 +1236,7 @@ export const AutomationListItemSchema = AutomationSchema.extend({
       status: RunStatusSchema,
       startedAt: z.coerce.date(),
       errorMessage: z.string().optional(),
+      ...RunProblemFields,
     })
     .optional()
     .describe("The most recent run, if the automation has run at all"),
@@ -1447,7 +1471,9 @@ export const ListRunsInputSchema = z.object({
     .max(200)
     .optional()
     .describe("Only runs of this automation."),
-  status: RunStatusSchema.optional().describe("Only runs with this status."),
+  status: RunResultSchema.optional().describe(
+      "Only runs with this result. `success` leaves out the runs in which a step failed; those are `finished_with_errors`.",
+    ),
   limit: z
     .number()
     .int()

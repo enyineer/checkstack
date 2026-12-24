@@ -11,6 +11,7 @@ import {
   partitionLinks,
   splitHealthyItems,
   trendLabel,
+  whatHappened,
 } from "./problem-story.logic";
 
 const t = (key: string) => ({ key: `demo.${key}`, default: key });
@@ -41,9 +42,9 @@ describe("problem story logic", () => {
     expect(healthyFoldLabel({ count: 4 })).toBe("4 items OK");
   });
 
-  it("renders a moved fact as then -> now", () => {
+  it("says the value now and what it was", () => {
     const fact = diff.groups[0]!.items.find((i) => i.id === "a")!.facts[0]!;
-    expect(factValueText({ fact })).toBe("246 s → 786 s");
+    expect(factValueText({ fact })).toBe("786 s, was 246 s");
     const same = diff.groups[0]!.items.find((i) => i.id === "b")!.facts[0]!;
     expect(factValueText({ fact: same })).toBe("1 s");
   });
@@ -54,10 +55,51 @@ describe("problem story logic", () => {
     expect(headlineFacts({ diff, limit: 1 })).toHaveLength(1);
   });
 
-  it("words the trend for an open and a closed problem", () => {
-    expect(trendLabel({ trend: "worse", closed: false })).toBe("Trend: getting worse");
-    expect(trendLabel({ trend: "same", closed: false })).toBe("Trend: unchanged since it opened");
-    expect(trendLabel({ trend: "better", closed: true })).toBe("Ended better than it began");
+  it("formats a measured value", () => {
+    const fact = {
+      field: t("age"),
+      now: { type: "number" as const, value: 1870, unit: "jobs" },
+      before: { type: "number" as const, value: 640, unit: "jobs" },
+      changed: true,
+    };
+    expect(factValueText({ fact })).toBe("1,870 jobs, was 640 jobs");
+  });
+
+  it("claims a trend only when there is one, and never for a closed problem", () => {
+    expect(trendLabel({ trend: "worse", closed: false })).toBe("Getting worse");
+    expect(trendLabel({ trend: "better", closed: false })).toBe("Getting better");
+    expect(trendLabel({ trend: "same", closed: false })).toBeUndefined();
+    expect(trendLabel({ trend: undefined, closed: false })).toBeUndefined();
+    expect(trendLabel({ trend: "better", closed: true })).toBeUndefined();
+  });
+
+  describe("what happened, for a closed problem", () => {
+    const told = (args: { open: string | null; close: string; failing: number }) =>
+      whatHappened({
+        title: "Checkout failing",
+        story: { ...story([]), headline: t(args.close) },
+        storyAtOpen: args.open === null ? null : { ...story([]), headline: t(args.open) },
+        failingAtClose: args.failing,
+        headlineText: (s) => s.headline.default,
+      });
+
+    it("tells the start and a different end", () => {
+      expect(told({ open: "4 of 5 checks fail", close: "All checks answer again", failing: 0 })).toEqual({
+        started: "4 of 5 checks fail",
+        ended: "All checks answer again",
+      });
+    });
+
+    it("does not pass the last bad story off as the end", () => {
+      expect(told({ open: "2 checks fail", close: "4 checks fail", failing: 4 })).toEqual({
+        started: "2 checks fail",
+      });
+    });
+
+    it("repeats neither the title nor the start", () => {
+      expect(told({ open: "Checkout failing", close: "Checkout failing", failing: 0 })).toEqual({});
+      expect(told({ open: null, close: "It was slow", failing: 0 })).toEqual({ started: "It was slow" });
+    });
   });
 
   it("words a closed problem's still-failing items as history, not a live failure", () => {

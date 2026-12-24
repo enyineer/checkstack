@@ -322,7 +322,7 @@ describe("notification.send dry run", () => {
     });
     expect(result.ok).toBe(false);
     expect(result.error).toContain("No recipient");
-    expect(result.error).toContain("actionLabel and actionUrl");
+    expect(result.error).toContain("button text and the button link");
   });
 });
 

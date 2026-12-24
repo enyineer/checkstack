@@ -42,7 +42,7 @@ export const WebexConnectionSchema = defineForm(
   z.object({
     botToken: field.ui(secret({ id: "botToken" }).max(4096), {
       label: "Bot access token",
-      description: "Webex bot access token from developer.webex.com",
+      description: "The token developer.webex.com shows once when you create the bot.",
       help: {
         summary:
           "On developer.webex.com open My Webex Apps, create a bot and copy its Bot Access Token. It is shown only once.",
@@ -131,7 +131,7 @@ export const webexProvider: IntegrationProvider<WebexConnectionConfig> = {
 ## Create a Webex Bot
 
 1. Go to [developer.webex.com](https://developer.webex.com/) and sign in
-2. Navigate to **My Webex Apps** → **Create a New App** → **Create a Bot**
+2. Navigate to **My Webex Apps** > **Create a New App** > **Create a Bot**
 3. Fill in the bot details and create
 4. Copy the **Bot Access Token** (shown only once)
 

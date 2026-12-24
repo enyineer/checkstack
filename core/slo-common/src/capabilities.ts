@@ -10,7 +10,7 @@ export const sloCapabilities = defineCapabilities({
   capabilities: {
     viewSlos: {
       title: "View SLOs",
-      description: "See service level objectives, error budgets and downtime.",
+      description: "See SLOs, how much downtime each still allows, and past downtime.",
       level: "view",
       rules: [sloAccess.slo.read],
       requires: [catalogCapabilities.viewSystems.ref],

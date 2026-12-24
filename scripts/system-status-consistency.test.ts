@@ -19,7 +19,7 @@ import {
 import {
   verdictsFromGroups,
   groupTone,
-  countGroupsByTone,
+  countTones,
   resolveSystemStatus,
   TRIAGE_TONE_BUCKETS,
 } from "../core/triage-common/src/index.ts";
@@ -53,6 +53,8 @@ import {
   type PublicStatus,
 } from "../core/status-page-common/src/index.ts";
 import { resolvePublicSystemStatus } from "../core/healthcheck-backend/src/status-page/rollup.ts";
+import { SLO_TRIAGE_KIND, deriveSloTriageDrafts } from "../core/slo-backend/src/triage-source.ts";
+import { SloObjectiveSchema, SloStatusSchema } from "../core/slo-common/src/index.ts";
 import { incidentPublicImpact } from "../core/incident-backend/src/status-page-widget.ts";
 import { incidentSeverityToKind } from "../core/incident-common/src/index.ts";
 
@@ -84,7 +86,64 @@ const incident = (
   drafts: [{ systemId: SYSTEM, dedupeKey: "inc-12", severity, title: "INC-12", status }],
 });
 
+/** A missed SLO, exactly as the SLO plugin reports it. */
+const MISSED_SLO: SourceDrafts = {
+  sourceId: "slo.issues",
+  kinds: [SLO_TRIAGE_KIND],
+  drafts: deriveSloTriageDrafts({
+    rows: [
+      {
+        objective: SloObjectiveSchema.parse({
+          id: "slo-1",
+          systemId: SYSTEM,
+          healthCheckConfigurationId: null,
+          target: 99.9,
+          windowDays: 30,
+          dependencyExclusion: "strict",
+          excludeMaintenanceWindows: false,
+          burnRateThresholds: {},
+          createdAt: NOW,
+          updatedAt: NOW,
+        }),
+        status: SloStatusSchema.parse({
+          objectiveId: "slo-1",
+          systemId: SYSTEM,
+          target: 99.9,
+          windowDays: 30,
+          healthCheckConfigurationId: null,
+          healthCheckConfigurationName: null,
+          currentAvailability: 99.5,
+          strictAvailability: 99.5,
+          errorBudgetTotalMinutes: 43.2,
+          errorBudgetConsumedMinutes: 216,
+          errorBudgetConsumedStrictMinutes: 216,
+          errorBudgetRemainingMinutes: -172.8,
+          errorBudgetRemainingPercent: -400,
+          burnRate: 5,
+          dependencyExclusion: "strict",
+          isBreaching: true,
+          hasOpenDowntime: false,
+          attribution: [],
+        }),
+      },
+    ],
+  }),
+};
+
 const SCENARIOS: Scenario[] = [
+  {
+    // An SLO looks back over weeks. The system works now, so it is not Down.
+    name: "healthy checks + missed SLO",
+    health: "healthy",
+    sources: [MISSED_SLO],
+    expected: "degraded",
+  },
+  {
+    name: "down check + missed SLO",
+    health: "unhealthy",
+    sources: [DOWN_CHECK, MISSED_SLO],
+    expected: "down",
+  },
   {
     name: "down check + major incident without override",
     health: "unhealthy",
@@ -269,7 +328,7 @@ describe("one system status on every surface", () => {
     expect(resolveSystemStatus({ issueStatus: group.status })).toBe("degraded");
     // The summary bucket and the dashboard tone agree with the row badge.
     expect(groupTone({ group })).toBe("warn");
-    expect(countGroupsByTone({ groups })).toEqual({ error: 0, warn: 1, info: 0 });
+    expect(countTones({ tones: groups.map((entry) => groupTone({ group: entry })) })).toEqual({ error: 0, warn: 1, info: 0 });
     expect(problemsFromGroups({ groups })[0]?.worstTone).toBe("warn");
     const widgetFrame = buildSystemHealthFrame({ groups, systemCount: 1 }).frame;
     expect(
@@ -335,6 +394,25 @@ describe("one system status on every surface", () => {
     }
     // The health widgets are among the scanned files (the scan is not vacuous).
     expect(widgetFiles).toContain("core/healthcheck-backend/src/status-page/widgets.ts");
+    expect(offenders).toEqual([]);
+  });
+
+  it("only what is broken now makes a system Down", () => {
+    // A check that fails, an incident a person declares, and a dependency that
+    // is down. An SLO, an anomaly, a log pattern or a trend is Degraded at most.
+    const MAY_SAY_DOWN = ["healthcheck-", "incident-", "dependency-"];
+    const offenders: string[] = [];
+    let scanned = 0;
+    for (const file of new Bun.Glob("{core,plugins}/*/src/**/{signals,triage-source,issue-source,system-hub}.ts").scanSync({
+      cwd: REPO_ROOT,
+    })) {
+      const pkg = file.split("/")[1] ?? "";
+      if (/^(triage|catalog)-/.test(pkg) || MAY_SAY_DOWN.some((prefix) => pkg.startsWith(prefix))) continue;
+      scanned++;
+      const source = readFileSync(join(REPO_ROOT, file), "utf8").replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      if (/["']down["']/.test(source)) offenders.push(file);
+    }
+    expect(scanned).toBeGreaterThan(5);
     expect(offenders).toEqual([]);
   });
 
@@ -429,10 +507,11 @@ describe("one status for a list read and a single read", () => {
     expected: StatusKind;
   }[] = [
     {
+      // Only its own checks or an incident can make a system Down.
       name: "no checks, and a dependency it needs is down",
       systemId: CHECKOUT,
       health: undefined,
-      expected: "down",
+      expected: "degraded",
     },
     {
       name: "healthy checks in a maintenance",

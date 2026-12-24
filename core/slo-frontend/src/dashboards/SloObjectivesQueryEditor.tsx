@@ -27,7 +27,7 @@ export function SloObjectivesQueryEditor({
   onChange,
 }: TypedQueryEditorProps<SloObjectivesQuery>) {
   const client = usePluginClient(SloApi);
-  // Picker options: without ready data the picker offers "All objectives".
+  // Picker options: without ready data the picker offers "All SLOs".
   const items =
     readyData(
       client.getObjectivesForSystem.useGatedQuery(
@@ -58,7 +58,7 @@ export function SloObjectivesQueryEditor({
           </SelectContent>
         </Select>
       </FormRow>
-      <FormRow label="Objective">
+      <FormRow label="SLO">
         <Select
           value={query.objectiveId === "" ? ALL_OBJECTIVES : query.objectiveId}
           onValueChange={(value) =>
@@ -69,13 +69,13 @@ export function SloObjectivesQueryEditor({
           }
         >
           <SelectTrigger>
-            <SelectValue placeholder="Select an objective" />
+            <SelectValue placeholder="Choose an SLO" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_OBJECTIVES}>All objectives</SelectItem>
+            <SelectItem value={ALL_OBJECTIVES}>All SLOs</SelectItem>
             {items.map((item) => (
               <SelectItem key={item.objective.id} value={item.objective.id}>
-                {objectiveLabel(item.objective)}
+                {objectiveLabel(item)}
               </SelectItem>
             ))}
           </SelectContent>

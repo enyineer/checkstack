@@ -471,6 +471,8 @@ test.describe("status page - owner-contributed renderers (WP8 A5)", () => {
       timeout: NAV,
     });
     await expect(page.getByText("Rolling restart.")).toBeVisible();
+    // Requests still running through the proxy must not fail a finished test.
+    await page.context().unrouteAll({ behavior: "ignoreErrors" });
     await page.context().close();
   });
 
@@ -483,6 +485,8 @@ test.describe("status page - owner-contributed renderers (WP8 A5)", () => {
       waitUntil: "domcontentloaded",
     });
     await expect(page.getByText("Not found")).toBeVisible({ timeout: NAV });
+    // Requests still running through the proxy must not fail a finished test.
+    await page.context().unrouteAll({ behavior: "ignoreErrors" });
     await page.context().close();
   });
 });

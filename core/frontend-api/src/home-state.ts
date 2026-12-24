@@ -124,7 +124,7 @@ export function useHomeAttention(): HomeAttentionState {
 /**
  * Report this component's share of Home's attention state. Several
  * components may report (the triage queue for Down / Degraded groups, the
- * incidents line for an active incident); Home is red when any is red. The
+ * row for an active incident); Home is red when any is red. The
  * report is removed when the reporting component unmounts.
  *
  * @public A filler of a Home slot reports that it shows a problem.

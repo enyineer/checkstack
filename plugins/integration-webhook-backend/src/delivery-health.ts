@@ -185,14 +185,13 @@ export function buildWebhookDeliveryStory({
   runId: string | null;
 }): ProblemStoryInput {
   const m = webhookProblemMessages;
-  const quoted = `'${endpoint}'`;
   return {
     headline: failing
       ? toStoredText({
           ref: m.headline,
-          params: { endpoint: quoted, times: countLabel({ count: consecutiveFailures, singular: "time" }) },
+          params: { endpoint, times: countLabel({ count: consecutiveFailures, singular: "time" }) },
         })
-      : toStoredText({ ref: m.headlineRecovered, params: { endpoint: quoted } }),
+      : toStoredText({ ref: m.headlineRecovered, params: { endpoint } }),
     findings: [
       {
         id: WEBHOOK_STORY_GROUP_ID,
@@ -207,7 +206,7 @@ export function buildWebhookDeliveryStory({
               ? [
                   {
                     field: toStoredText({ ref: m.factFailedInARow }),
-                    value: String(consecutiveFailures),
+                    value: { type: "number" as const, value: consecutiveFailures },
                   },
                   {
                     field: toStoredText({ ref: m.factLastResponse }),

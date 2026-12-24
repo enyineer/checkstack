@@ -32,13 +32,13 @@ export const oncallTourContribution = defineTourContribution({
             {
               id: "system",
               title: "See who is on call",
-              text: "A system's page shows who is on call right now and who is next, so you know who to reach before you start digging.",
+              text: "Open Systems and pick one. Its page shows who is on call right now and who is next.",
               anchor: navAnchor(IaNodes.systems),
             },
             {
               id: "schedules",
               title: "Open the schedules",
-              text: "On-call lists every schedule: the rotation, its time zone and where it is attached.",
+              text: "On-call lists every schedule: who takes turns, in which time zone, and what it covers.",
               anchor: navAnchor(oncallRoutes.routes.schedules),
               route: oncallRoutes.routes.schedules,
             },
@@ -55,12 +55,12 @@ export const oncallTourContribution = defineTourContribution({
           level: "edit",
           gate: oncallContract.createSchedule,
           promise:
-            "Know who to reach, and build the rotations and escalation chains behind it.",
+            "Know who to reach, and plan who takes turns.",
           steps: [
             {
               id: "build",
               title: "Build a schedule",
-              text: "Stack layers of people who take turns, limit a layer to business hours or nights, and see the next 14 days before you save.",
+              text: "Choose who takes turns and when, for example only at night, and see the next 14 days before you save.",
               anchor: navAnchor(oncallRoutes.routes.schedules),
               route: oncallRoutes.routes.schedules,
               action: {
@@ -72,7 +72,7 @@ export const oncallTourContribution = defineTourContribution({
             {
               id: "escalate",
               title: "Add an escalation policy",
-              text: "A policy lists who is reached first and who next when nobody answers. Attach it with a schedule to a system, a group or a team.",
+              text: "A policy lists who is reached first and who next when nobody answers. Use it with a schedule for a system, a group or a team.",
               anchor: navAnchor(oncallRoutes.routes.policies),
               route: oncallRoutes.routes.policies,
             },

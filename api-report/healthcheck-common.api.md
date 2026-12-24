@@ -387,7 +387,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=106686 sha1=25aa130d6929]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=107032 sha1=e15fbe418207]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -492,7 +492,7 @@ const HealthCheckRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "d
 
 ### HealthCheckRunSchema
 ```ts
-const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLa ...[len=1708 sha1=ac5c2a26b6c5]
+const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLa ...[len=1881 sha1=947343d0c360]
 ```
 
 ### HealthCheckStatus
@@ -802,12 +802,12 @@ type RunExplanationRule = z.infer<typeof RunExplanationRuleSchema>;
 
 ### RunExplanationRuleSchema
 ```ts
-const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; where: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>
+const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; where: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; measured: z.ZodOptional<z.ZodObject<{ value: z.ZodNumber; unit: z.ZodOptional<z.ZodString>; worseWhen: z.ZodEnum<{ lower: "lower"; higher: "higher"; }>; }, z.core.$strip>>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### RunExplanationSchema
 ```ts
-const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; target: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; errorPart: z.ZodOptional<z.ZodString>; fields: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=1256 sha1=e2bc40fb7318]
+const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; target: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; errorPart: z.ZodOptional<z.ZodString>; fields: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=1429 sha1=60f6ff23dbd2]
 ```
 
 ### RunSliceKey
@@ -1158,7 +1158,7 @@ const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ re
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=106673 sha1=cba1c1f7c88f]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=107019 sha1=a8c24ea3cbbd]
 ```
 
 ### healthCheckEditorSectionAnchor

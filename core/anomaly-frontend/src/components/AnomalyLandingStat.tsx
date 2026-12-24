@@ -6,8 +6,8 @@ import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { anomalyLandingLine } from "../pages/anomaliesPage.logic";
 
 /**
- * Count on the Monitors landing card for Anomalies: open (confirmed or
- * suspicious, not suppressed) anomalies. One grouped count read, cached on
+ * Count on the Monitors landing card for Anomalies: open (confirmed, not
+ * ignored) anomalies. One grouped count read, cached on
  * the shared platform cache. Renders nothing while loading or when denied, and
  * an explicit "could not be loaded" line on error (never a false all-clear).
  */
@@ -21,7 +21,7 @@ export const AnomalyLandingStat: React.FC = () => {
   }
   if (read.state !== "ready") return <></>;
   const data = read.data;
-  const open = data.active + data.suspicious;
+  const open = data.active;
   const line = anomalyLandingLine({
     open,
     checkCount: checksRead.state === "ready" ? checksRead.data.configurations.length : undefined,

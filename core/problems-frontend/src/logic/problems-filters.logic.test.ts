@@ -11,20 +11,21 @@ describe("problems filters in the URL", () => {
       view: "active",
       systemId: undefined,
       kindId: undefined,
+      search: undefined,
     });
   });
 
-  it("round-trips view, system and kind", () => {
-    const filters = { view: "closed" as const, systemId: "s1", kindId: "k1" };
+  it("round-trips view, system, kind and search", () => {
+    const filters = { view: "closed" as const, systemId: "s1", kindId: "k1", search: "disk full" };
     const params = withProblemsFilters({ searchParams: new URLSearchParams(), filters });
-    expect(params.toString()).toBe("state=closed&system=s1&kind=k1");
+    expect(params.toString()).toBe("state=closed&system=s1&kind=k1&q=disk+full");
     expect(parseProblemsFilters({ searchParams: params })).toEqual(filters);
   });
 
   it("removes defaults so a plain URL stays plain and keeps unrelated params", () => {
     const params = withProblemsFilters({
       searchParams: new URLSearchParams("state=all&system=s1&x=1"),
-      filters: { view: "active", systemId: undefined, kindId: undefined },
+      filters: { view: "active", systemId: undefined, kindId: undefined, search: undefined },
     });
     expect(params.toString()).toBe("x=1");
   });

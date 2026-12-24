@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { resolveRoute } from "@checkstack/common";
 import { widgetsRoutes } from "../testing/fixture-plugin.test-utils";
-import { hasDistinctOpenTarget, withTourPanel } from "./tour-links";
+import { stepTarget, withTourPanel } from "./tour-links";
 
 describe("withTourPanel", () => {
   it("adds the panel and chapter to a plain path", () => {
@@ -17,25 +17,20 @@ describe("withTourPanel", () => {
   });
 });
 
-describe("hasDistinctOpenTarget", () => {
+describe("stepTarget", () => {
   const route = widgetsRoutes.routes.galleries;
-  const gate = {} as never;
+  const action = { label: "New widget", gate: {} as never, href: "/widgets/new" };
 
-  it("drops 'Open it' when the action goes to the same page", () => {
-    expect(
-      hasDistinctOpenTarget({
-        step: { route, action: { label: "Open galleries", gate, href: resolveRoute(route) } },
-      }),
-    ).toBe(false);
-  });
-
-  it("keeps it when the action goes elsewhere, or there is no action", () => {
-    expect(
-      hasDistinctOpenTarget({
-        step: { route, action: { label: "Add", gate, href: "/widgets?create=true" } },
-      }),
-    ).toBe(true);
-    expect(hasDistinctOpenTarget({ step: { route } })).toBe(true);
-    expect(hasDistinctOpenTarget({ step: {} })).toBe(false);
+  it("gives a step one button: its action when allowed, else its page (LATE-39)", () => {
+    expect(stepTarget({ step: { route, action }, actionAllowed: true })).toEqual({
+      label: "New widget",
+      href: "/widgets/new",
+    });
+    expect(stepTarget({ step: { route, action }, actionAllowed: false })).toEqual({
+      label: "Open it",
+      href: resolveRoute(route),
+    });
+    expect(stepTarget({ step: { action }, actionAllowed: false })).toBeUndefined();
+    expect(stepTarget({ step: {}, actionAllowed: true })).toBeUndefined();
   });
 });

@@ -23,7 +23,12 @@ import {
 
 import type { ErasedIntegrationProvider } from "./provider-types";
 import type { IntegrationProviderRegistry } from "./provider-registry";
-import type { ConnectionStore } from "@checkstack/integration-backend-api";
+import type {
+  ConnectionStore,
+  ConnectionUsageContributor,
+} from "@checkstack/integration-backend-api";
+import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
+import { aggregateConnectionUsage } from "./connection-usage";
 import { ConnectionNotFoundError, mergeConnectionUpdate } from "./connection-store";
 import { buildConfigValidationErrorData } from "./connection-validation-error";
 import { withTimeout } from "./with-timeout";
@@ -69,6 +74,8 @@ interface RouterDeps {
   providerRegistry: IntegrationProviderRegistry;
   connectionStore: ConnectionStore;
   logger: Logger;
+  /** The plugins that say what uses a connection. */
+  listUsageContributors: () => readonly ConnectionUsageContributor[];
 }
 
 /**
@@ -89,7 +96,7 @@ const RESOLVE_OPTIONS_TIMEOUT_MS = 12_000;
  * when the platform moved to the Automation Platform model.
  */
 export function createIntegrationRouter(deps: RouterDeps) {
-  const { db, providerRegistry, connectionStore, logger } = deps;
+  const { db, providerRegistry, connectionStore, logger, listUsageContributors } = deps;
 
   const os = implementContract(integrationContract);
 
@@ -104,6 +111,7 @@ export function createIntegrationRouter(deps: RouterDeps) {
         description: resolveOptionalText(p.description),
         icon: p.icon,
         ownerPluginId: p.ownerPluginId,
+        usedBy: resolveOptionalText(p.usedBy) ?? "Automations",
         connectionSchema: providerRegistry.getProviderConnectionSchema(
           p.qualifiedId,
         ),
@@ -168,6 +176,23 @@ export function createIntegrationRouter(deps: RouterDeps) {
       }
 
       return connection;
+    }),
+
+    getConnectionUsage: os.getConnectionUsage.handler(async ({ input, context }) => {
+      const { id: connectionId } = input;
+      if (!(await connectionStore.getConnection(connectionId))) {
+        throw notFound({ what: "Connection", id: connectionId });
+      }
+      return aggregateConnectionUsage({
+        contributors: listUsageContributors(),
+        connectionId,
+        filterReadableIds: createFilterAccessibleIds({
+          user: context.user,
+          auth: context.auth,
+        }),
+        onError: ({ contributorId, message }) =>
+          logger.warn(`Connection usage source "${contributorId}" failed: ${message}`),
+      });
     }),
 
     createConnection: os.createConnection.handler(async ({ input }) => {

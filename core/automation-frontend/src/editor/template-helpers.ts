@@ -17,7 +17,7 @@ export const TEMPLATE_FILTERS: readonly CompletionFilter[] = [
   { name: "capitalize", description: "Capitalize the first letter." },
   { name: "trim", description: "Strip leading + trailing whitespace." },
   { name: "truncate", signature: "length", description: "Truncate to N chars, append …", hasArgs: true },
-  { name: "length", description: "Length of a string / array / object." },
+  { name: "length", description: "How long a text or a list is." },
   { name: "json", description: "Stringify a value as JSON." },
   { name: "iso", description: "Format a date as ISO-8601." },
   { name: "date", signature: "format", description: 'Format: "ISO" | "date" | "time" | "unix" | "rfc2822".', hasArgs: true },

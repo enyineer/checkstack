@@ -175,11 +175,6 @@ interface EnvironmentPreviewOption { id: string; name: string; }
 const EnvironmentSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; systemIds: z.ZodArray<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; fieldsHidden: z.ZodOptional<z.ZodBoolean>; isDefault: z.ZodBoolean; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
 ```
 
-### FROM_SYSTEM_PARAM
-```ts
-const FROM_SYSTEM_PARAM: "fromSystem"
-```
-
 ### GetSystemActivityInputSchema
 ```ts
 const GetSystemActivityInputSchema: z.ZodObject<{ systemId: z.ZodString; limit: z.ZodDefault<z.ZodNumber>; before: z.ZodOptional<z.ZodCoercedDate<unknown>>; }, z.core.$strip>
@@ -700,11 +695,6 @@ function orderSystemTabs<T extends Pick<SystemTabMetadataBase, "id" | "order" | 
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
-```
-
-### readFromSystemParam
-```ts
-function readFromSystemParam({ params, }: { params: URLSearchParams; }): string | undefined
 ```
 
 ### safeLinkHref

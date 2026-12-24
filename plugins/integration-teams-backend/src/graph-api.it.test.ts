@@ -183,7 +183,7 @@ describeItInProcess("integration-teams: Entra ID + Graph contract (stub)", () =>
       }),
     );
     const result = await teamsProvider.testConnection!({ config: connectionConfig });
-    expect(result).toEqual({ ok: true, message: "Connected successfully. Found 2 team(s)." });
+    expect(result).toEqual({ ok: true, message: "Connected. Found 2 teams." });
     const list = stub.requests[1]!;
     expect(list.method).toBe("GET");
     expect(list.path).toBe("/v1.0/teams");

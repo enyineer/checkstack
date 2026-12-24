@@ -41,8 +41,9 @@ export function decideFollow(args: {
 ```
 
 The Follow button shows the same decision, computed on the server by
-`getFollowStates`, so a system in a followed group shows "Following via
-Production" without the client knowing about groups.
+`getFollowStates`, so a system in a followed group shows "Following", and its
+menu says "You follow Production, so this one is included.", without the client
+knowing about groups.
 
 ## Define a target
 
@@ -104,6 +105,7 @@ export const incidentAlertType = defineAlertType({
   id: "incidents", // incidentAlertType.id is "incident.incidents"
   about: [incidentTarget],
   label: "Incidents",
+  things: "incidents", // the list page: "Follow incidents", "All incidents"
   description: "Incidents reported, updated and resolved.",
   icon: "AlertTriangle",
 });
@@ -142,6 +144,22 @@ await notificationClient.notifyFollowers({
   body: message,
   importance: "critical",
   action: { label: "Open incident", url: incidentUrl },
+});
+```
+
+Never write a formatted time into the title or the body: readers are in
+different time zones. Send it as `details.times` instead. The inbox writes it in
+the reader's time zone, email and chat in the recipient's saved zone (UTC when
+they never chose one), a team channel in the channel's zone, and always with the
+name of the zone:
+
+```ts
+await notificationClient.notifyFollowers({
+  // ...
+  body: `Maintenance **"${title}"** has been scheduled.`,
+  details: {
+    times: [{ label: "When", start: startAt.toISOString(), end: endAt.toISOString() }],
+  },
 });
 ```
 

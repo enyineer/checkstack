@@ -73,6 +73,7 @@ const output: GetIssuesOutput = {
   checkedSources: ["incident.issues"],
   earlySignals: null,
   outsideScope: null,
+  spanningIssues: [],
   inaccessibleSources: [],
   failedSources: [],
   generatedAt: "2026-12-07T10:06:00.000Z",

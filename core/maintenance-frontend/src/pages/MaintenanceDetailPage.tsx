@@ -1,10 +1,5 @@
 import React, { useMemo } from "react";
-import {
-  useParams,
-  Link,
-  useNavigate,
-  useSearchParams,
-} from "react-router";
+import { Link, useParams } from "react-router";
 import {
   isObjectMissing,
   usePluginClient,
@@ -30,24 +25,12 @@ import {
   catalogResourceTypes,
   catalogRoutes,
   catalogSystemTarget,
-  SystemTabIds,
   CatalogApi,
-  safeLinkHref,
-  readFromSystemParam,
 } from "@checkstack/catalog-common";
 import {
   NotFound,
-  Card,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  CardContent,
-  Badge,
-  LoadingSpinner,
   PageLayout,
   ActionIcon,
-  linkClass,
-  BackLink,
   Button,
   MarkdownBlock,
   preloadMarkdownHtml,
@@ -56,23 +39,19 @@ import {
   resolveSystemLabel,
   VisibilityBadge,
   QueryErrorState,
-  formatDateTime,
-  Subheading,
+  DateTimeText,
+  EventDetailLayout,
+  SectionCard,
+  useNow,
 } from "@checkstack/ui";
 import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { followRef } from "@checkstack/notification-common";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
-import {
-  Calendar,
-  Clock,
-  Wrench,
-  Server,
-  CheckCircle2,
-  ExternalLink,
-} from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { MaintenanceUpdatesSection } from "../components/MaintenanceUpdatesSection";
-import { MaintenanceWindowHero } from "../components/MaintenanceWindowHero";
+import { deriveWindowHero } from "../components/maintenanceWindowHero.logic";
+import { formatWindowRange } from "./maintenancesIndex.logic";
 import {
   maintenancePageStatus,
 } from "../utils/badges";
@@ -83,8 +62,7 @@ preloadMarkdownHtml();
 
 const MaintenanceDetailPageContent: React.FC = () => {
   const { maintenanceId } = useParams<{ maintenanceId: string }>();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const now = useNow({ intervalMs: 30_000 });
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
@@ -169,10 +147,6 @@ const MaintenanceDetailPageContent: React.FC = () => {
     completeMutation.mutate({ id: maintenanceId });
   };
 
-  const getSystemName = (systemId: string): string => {
-    return resolveSystemLabel({ systems, systemId });
-  };
-
   // Missing and hidden read the same: nobody learns that a window exists.
   const notFound = (
     <NotFound
@@ -180,38 +154,20 @@ const MaintenanceDetailPageContent: React.FC = () => {
       backTo={{ label: "maintenance", to: resolveRoute(maintenanceRoutes.routes.overview) }}
     />
   );
-  if (!maintenanceId) {
-    return notFound;
-  }
-
-  if (loading) {
+  if (!maintenanceId || isObjectMissing(maintenanceRead)) return notFound;
+  if (loading || maintenanceRead.state === "error") {
     return (
-      <div className="p-12 flex justify-center">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
-  if (isObjectMissing(maintenanceRead)) return notFound;
-  if (maintenanceRead.state === "error") {
-    return (
-      <div className="p-12">
+      <PageLayout title="Maintenance" loading={loading} loadingKind="detail">
         <QueryErrorState
-          error={maintenanceRead.error}
+          error={maintenanceRead.state === "error" ? maintenanceRead.error : undefined}
           resource="the maintenance"
           onRetry={() => void maintenanceRead.refetch()}
         />
-      </div>
+      </PageLayout>
     );
   }
+  if (!maintenance) return notFound;
 
-  if (!maintenance) {
-    return notFound;
-  }
-
-  // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = readFromSystemParam({ params: searchParams }) ??
-    maintenance.systemIds[0];
   // `canManage` = may respond (operate): complete, post updates, links.
   const canManage = canAccess(maintenanceId);
   // The team access editor needs Manage.
@@ -225,7 +181,7 @@ const MaintenanceDetailPageContent: React.FC = () => {
     <PageLayout
       title={maintenance.title}
       status={maintenancePageStatus(maintenance.status)}
-      subtitle="Maintenance details and status history."
+      meta={formatWindowRange({ startAt: maintenance.startAt, endAt: maintenance.endAt })}
       createAction={
         canComplete ? (
           <Button onClick={handleComplete} disabled={completeMutation.isPending}>
@@ -234,10 +190,8 @@ const MaintenanceDetailPageContent: React.FC = () => {
           </Button>
         ) : undefined
       }
-      loading={false}
-      allowed={true}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <>
           <FollowButton
             target={maintenanceTarget}
             resourceKey={maintenance.id}
@@ -247,180 +201,75 @@ const MaintenanceDetailPageContent: React.FC = () => {
             )}
           />
           {canAdminister && (
-            <Button
-              variant="secondary"
-              onClick={() =>
-                void navigate(
-                  resolveRoute(maintenanceRoutes.routes.edit, {
-                    maintenanceId: maintenance.id,
-                  }),
-                )
-              }
-            >
-              <ActionIcon kind="edit" className="mr-2 h-4 w-4" />
-              Edit
+            <Button variant="secondary" asChild>
+              <Link
+                to={resolveRoute(maintenanceRoutes.routes.edit, {
+                  maintenanceId: maintenance.id,
+                })}
+              >
+                <ActionIcon kind="edit" className="mr-2 h-4 w-4" />
+                Edit
+              </Link>
             </Button>
           )}
-          {sourceSystemId && (
-            <BackLink
-              onClick={() =>
-                navigate(
-                  resolveRoute(catalogRoutes.routes.systemTab, {
-                    systemId: sourceSystemId,
-                    tab: SystemTabIds.incidents,
-                  }),
-                )
-              }
-            >
-              {`Back to ${getSystemName(sourceSystemId)}`}
-            </BackLink>
-          )}
-        </div>
+        </>
       }
     >
-      <div className="space-y-6">
-        {/* A viewer who cannot respond or edit gets the reason and who to ask,
-            not a page with controls silently missing. */}
-        {(!canManage || !canAdminister) && (
-          <MissingAccessNotice
-            subject="this maintenance"
-            action={canManage ? "edit" : "operate"}
-            resourceType={maintenanceResourceTypes.maintenance}
-            resourceId={maintenance.id}
-            inheritedFrom={{
-              parentType: catalogResourceTypes.system,
-              parentIds: maintenance.systemIds,
-              kind: "operational",
-            }}
-          />
-        )}
-        {/* Maintenance Info Card */}
-        <Card className="relative overflow-hidden border-border/70 bg-card">
-          <CardHeader className="border-b border-border">
-            <CardHeaderRow>
-              <div className="flex items-center gap-2">
-                <Wrench className="h-5 w-5 text-muted-foreground" />
-                <CardTitle>Maintenance details</CardTitle>
-              </div>
-            </CardHeaderRow>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            {/* Single number-led hero: the window length, or a live remaining
-                countdown while in progress. Derived purely from start/end. */}
-            <MaintenanceWindowHero
-              startAt={maintenance.startAt}
-              endAt={maintenance.endAt}
-              status={maintenance.status}
-            />
-            {/* "Who can change this" — filled by auth-frontend; renders nothing
-                when the maintenance is not team-scoped. */}
-            <ExtensionSlot
-              slot={MaintenanceDetailsSlot}
-              context={{ maintenance }}
-            />
-            {maintenance.description && (
-              <div>
-                <Subheading headingLevel={4} variant="label" className="mb-1">Description</Subheading>
-                <MarkdownBlock
-                  size="sm"
-                  className="text-foreground"
-                  resolveMention={resolveMention}
-                >
+      <div className="space-y-4">
+        <EventDetailLayout
+          notice={
+            (!canManage || !canAdminister) && (
+              <MissingAccessNotice
+                subject="this maintenance"
+                action={canManage ? "edit" : "operate"}
+                resourceType={maintenanceResourceTypes.maintenance}
+                resourceId={maintenance.id}
+                inheritedFrom={{
+                  parentType: catalogResourceTypes.system,
+                  parentIds: maintenance.systemIds,
+                  kind: "operational",
+                }}
+              />
+            )
+          }
+          figure={deriveWindowHero({
+            startAt: maintenance.startAt,
+            endAt: maintenance.endAt,
+            status: maintenance.status,
+            now,
+          })}
+          facts={[
+            { label: "Start", value: <DateTimeText value={maintenance.startAt} mode="datetime" /> },
+            { label: "End", value: <DateTimeText value={maintenance.endAt} mode="datetime" /> },
+          ]}
+          description={
+            <>
+              {maintenance.description && (
+                <MarkdownBlock size="sm" className="text-foreground" resolveMention={resolveMention}>
                   {maintenance.description}
                 </MarkdownBlock>
-              </div>
-            )}
-
-            {/* Derived from the authored text on every render - nothing is
-                stored twice, so an edit that drops a reference drops it here
-                too. */}
-            <ReferencedItems
-              documents={mentionDocuments}
-              resolve={(ref) => {
-                const url = resolveMention(ref);
-                // The label comes from the authored link text, so no lookup is
-                // needed - and an unresolvable reference is OMITTED rather than
-                // listed as a dead chip that still confirms it exists.
-                return url ? { ...ref, url } : undefined;
-              }}
-              renderLink={(reference) => (
-                <Link
-                  to={reference.url}
-                  className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
-                >
-                  {reference.label}
-                </Link>
               )}
-            />
-
-            <div className="grid grid-cols-2 gap-4">
-              {/* Label above the value, like the incident page. */}
-              <div>
-                <Subheading headingLevel={4} variant="label" className="mb-1">Start time</Subheading>
-                <div className="flex items-center gap-2 text-sm text-foreground">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>{formatDateTime(maintenance.startAt)}</span>
-                </div>
-              </div>
-              <div>
-                <Subheading headingLevel={4} variant="label" className="mb-1">End time</Subheading>
-                <div className="flex items-center gap-2 text-sm text-foreground">
-                  <Clock className="h-4 w-4 text-muted-foreground" />
-                  <span>{formatDateTime(maintenance.endAt)}</span>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <Subheading headingLevel={4} variant="label" className="mb-2">Affected systems</Subheading>
-              <div className="flex flex-wrap gap-2">
-                {maintenance.systemIds.map((systemId) => (
+              <ReferencedItems
+                documents={mentionDocuments}
+                resolve={(ref) => {
+                  const url = resolveMention(ref);
+                  // The label comes from the authored link text, so no lookup is
+                  // needed - and an unresolvable reference is OMITTED rather than
+                  // listed as a dead chip that still confirms it exists.
+                  return url ? { ...ref, url } : undefined;
+                }}
+                renderLink={(reference) => (
                   <Link
-                    key={systemId}
-                    to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                      systemId,
-                    })}
+                    to={reference.url}
+                    className="inline-flex items-center rounded-sm border border-border/70 bg-surface-inset px-2.5 py-0.5 text-xs font-medium text-foreground hover:border-primary/40"
                   >
-                    <Badge
-                      variant="outline"
-                      className="cursor-pointer hover:bg-hover"
-                    >
-                      <Server className="h-3 w-3 mr-1" />
-                      {getSystemName(systemId)}
-                    </Badge>
+                    {reference.label}
                   </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* Read-only links for viewers who cannot manage. Managers get
-                the self-persisting LinksEditor card below instead. */}
-            {!canManage && maintenance.links.length > 0 && (
-              <div>
-                <Subheading headingLevel={4} variant="label" className="mb-2">Links</Subheading>
-                <div className="flex flex-wrap gap-2">
-                  {maintenance.links.map((link) => (
-                    <a
-                      key={link.id}
-                      href={safeLinkHref(link.url)}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
-                    >
-                      <ExternalLink className="h-3 w-3" />
-                      <span>{link.label ?? link.url}</span>
-                      <VisibilityBadge visibility={link.visibility} />
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Status updates (the shared updates section). */}
-        <Card>
-          <CardContent className="p-6">
+                )}
+              />
+            </>
+          }
+          updates={
             <MaintenanceUpdatesSection
               maintenanceId={maintenanceId}
               currentStatus={maintenance.status}
@@ -428,60 +277,63 @@ const MaintenanceDetailPageContent: React.FC = () => {
               onChanged={handleUpdatesChanged}
               emptyDescription="No status updates have been posted for this maintenance."
             />
-          </CardContent>
-        </Card>
-
-        {/* Links editor - self-persisting, managers only. Moved off the edit
-            dialog so the living data lives on the detail page. */}
-        {canManage && (
-          <Card>
-            <CardContent className="p-6">
-              <LinksEditor
-                title="Links"
-                description="Attach change tickets, runbooks, dashboards, or any URL relevant to this maintenance."
-                links={maintenance.links}
-                visibility={{
-                  options: MAINTENANCE_VISIBILITY_OPTIONS,
-                  default: "public",
-                  renderBadge: (v) => <VisibilityBadge visibility={v} />,
-                }}
-                pending={
-                  addLinkMutation.isPending ||
-                  updateLinkMutation.isPending ||
-                  removeLinkMutation.isPending
-                }
-                onAdd={async ({ label, url, visibility }) => {
-                  await addLinkMutation.mutateAsync({
-                    maintenanceId,
-                    label,
-                    url,
-                    visibility: MaintenanceVisibilityEnum.parse(
-                      visibility ?? "public",
-                    ),
-                  });
-                }}
-                onEdit={async ({ id, label, url, visibility }) => {
-                  await updateLinkMutation.mutateAsync({
-                    id,
-                    maintenanceId,
-                    label,
-                    url,
-                    visibility: visibility
-                      ? MaintenanceVisibilityEnum.parse(visibility)
-                      : undefined,
-                  });
-                }}
-                onRemove={async (link) => {
-                  await removeLinkMutation.mutateAsync({
-                    id: link.id,
-                    maintenanceId,
-                  });
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
-
+          }
+          links={(canManage || maintenance.links.length > 0) && (
+            <SectionCard title="Links">
+              <div className="p-4">
+                <LinksEditor
+                  hideTitle
+                  description="Attach change tickets, runbooks, dashboards, or any URL relevant to this maintenance."
+                  canManage={canManage}
+                  links={maintenance.links}
+                  visibility={{
+                    options: MAINTENANCE_VISIBILITY_OPTIONS,
+                    default: "public",
+                    renderBadge: (v) => <VisibilityBadge visibility={v} />,
+                  }}
+                  pending={
+                    addLinkMutation.isPending ||
+                    updateLinkMutation.isPending ||
+                    removeLinkMutation.isPending
+                  }
+                  onAdd={async ({ label, url, visibility }) => {
+                    await addLinkMutation.mutateAsync({
+                      maintenanceId,
+                      label,
+                      url,
+                      visibility: MaintenanceVisibilityEnum.parse(
+                        visibility ?? "public",
+                      ),
+                    });
+                  }}
+                  onEdit={async ({ id, label, url, visibility }) => {
+                    await updateLinkMutation.mutateAsync({
+                      id,
+                      maintenanceId,
+                      label,
+                      url,
+                      visibility: visibility
+                        ? MaintenanceVisibilityEnum.parse(visibility)
+                        : undefined,
+                    });
+                  }}
+                  onRemove={async (link) => {
+                    await removeLinkMutation.mutateAsync({
+                      id: link.id,
+                      maintenanceId,
+                    });
+                  }}
+                />
+              </div>
+            </SectionCard>
+          )}
+          systems={maintenance.systemIds.map((systemId) => ({
+            id: systemId,
+            label: resolveSystemLabel({ systems, systemId }),
+            to: resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
+          }))}
+          access={<ExtensionSlot slot={MaintenanceDetailsSlot} context={{ maintenance }} />}
+        />
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the maintenance is not team-scopable). */}
         {canAdminister && (

@@ -81,13 +81,13 @@ export function emptyStateCopy({
 }): { title: string; description: string } {
   return hasActiveFilters({ filters })
     ? {
-        title: "No attempts match these filters",
+        title: "No deliveries match these filters",
         description: "Widen the time range or clear a filter to see more.",
       }
     : {
-        title: "No delivery attempts yet",
+        title: "No deliveries yet",
         description:
-          "Once notifications are dispatched via an external channel, each attempt will appear here.",
+          "Notifications sent by email, chat or webhook appear here.",
       };
 }
 

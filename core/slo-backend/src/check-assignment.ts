@@ -1,6 +1,9 @@
 import { ORPCError } from "@orpc/server";
 import type { RpcClient } from "@checkstack/backend-api";
+import type { InferClient, Logger } from "@checkstack/common";
 import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import type { SloCache } from "./cache";
+import type { SloCheckNames } from "./slo-engine";
 
 /** The ids of the health checks assigned to one system. */
 export type ListAssignedCheckIds = (args: { systemId: string }) => Promise<string[]>;
@@ -41,5 +44,37 @@ export function assignedChecksFromHealthCheckApi({
       .forPlugin(HealthCheckApi)
       .getSystemAssociations({ systemId });
     return assignments.map((assignment) => assignment.configurationId);
+  };
+}
+
+/**
+ * The names of a system's health checks by id, for the SLOs that measure one of
+ * them. A failed read gives no names (the SLO then says "one check"): a status
+ * never breaks because a name is missing.
+ */
+export function checkNamesFromHealthCheckApi({
+  healthCheckClient,
+  cache,
+  logger,
+}: {
+  healthCheckClient: Pick<InferClient<typeof HealthCheckApi>, "getSystemAssociations">;
+  cache: Pick<SloCache, "wrapCheckNames">;
+  logger: Pick<Logger, "warn">;
+}): SloCheckNames {
+  return async ({ systemId }) => {
+    try {
+      return await cache.wrapCheckNames(systemId, async () => {
+        const assignments = await healthCheckClient.getSystemAssociations({ systemId });
+        return Object.fromEntries(
+          assignments.map((assignment) => [
+            assignment.configurationId,
+            assignment.configurationName,
+          ]),
+        );
+      });
+    } catch (error) {
+      logger.warn(`SLO: failed to read the health check names of system ${systemId}`, { error });
+      return {};
+    }
   };
 }

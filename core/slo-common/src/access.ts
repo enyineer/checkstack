@@ -11,7 +11,7 @@ export const sloResource = defineResource({
   label: "SLO",
   labelPlural: "SLOs",
   levels: {
-    read: { description: "View SLOs and error budgets" },
+    read: { description: "View SLOs and how much downtime each still allows" },
     manage: { description: "Create, edit, and delete SLOs" },
   },
 });

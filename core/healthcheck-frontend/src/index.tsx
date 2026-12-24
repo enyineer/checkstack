@@ -1,3 +1,4 @@
+import { AutomationEntityLinkSlot } from "@checkstack/automation-common";
 import { triageContract } from "@checkstack/triage-common";
 import { resourceManagedByReads } from "@checkstack/auth-frontend";
 import { defineTourChapters } from "@checkstack/tips-common";
@@ -7,6 +8,7 @@ import {
   createFrontendPlugin,
   extensionScope,
 } from "@checkstack/frontend-api";
+import { buildHealthCheckEntityLinkResolvers } from "./automation-entity-links";
 import { NavItemHealthDecorator } from "./components/NavItemHealthDecorator";
 import { HealthCheckLandingStat } from "./components/HealthCheckLandingStat";
 import { SystemHealthCheckAssignment } from "./components/SystemHealthCheckAssignment";
@@ -196,6 +198,12 @@ export default createFrontendPlugin({
       metadata: { routeIds: [healthcheckRoutes.routes.config.id] },
     }),
     // Built-in custom result viewers (precedence 0: a plugin may outrank them).
+    // Results of an automation name the health check they are about.
+    ext.metadata(AutomationEntityLinkSlot, {
+      id: "automation-entity-links",
+      reads: [healthCheckContract.getConfigurations],
+      metadata: { buildLinkResolvers: buildHealthCheckEntityLinkResolvers },
+    }),
     ext.slot(ResultViewerSlot, {
       id: "result-viewer.tls-certificate-chain",
       metadata: { viewerKind: tlsCertificateChainViewer.id, precedence: 0 },

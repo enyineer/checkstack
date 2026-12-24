@@ -52,14 +52,20 @@ describe("teamChannelStatus", () => {
     const failing = teamChannelStatus(channel({ lastError: "404" }));
     expect(failing.kind).toBe("failing");
     expect(failing.hint).toContain("404");
-    expect(teamChannelStatus(channel()).kind).toBe("active");
+    expect(teamChannelStatus(channel()).kind).toBe("on");
   });
 
-  it("labels the states Verified, Waiting for code, Error and Off", () => {
-    expect(teamChannelStatus(channel()).label).toBe("Verified");
-    expect(teamChannelStatus(channel({ verified: false })).label).toBe("Waiting for code");
-    expect(teamChannelStatus(channel({ lastError: "404" })).label).toBe("Error");
-    expect(teamChannelStatus(channel({ enabled: false })).label).toBe("Off");
+  it("says whether it works, and is green or red only when a delivery says so", () => {
+    const shown = (overrides: Partial<TeamChannel>) => {
+      const { label, status } = teamChannelStatus(channel(overrides));
+      return `${label}/${status}`;
+    };
+    expect(shown({ lastDeliveredAt: new Date(0) })).toBe("Working/up");
+    expect(shown({})).toBe("On/neutral");
+    // Nothing failed, so it is not red.
+    expect(shown({ verified: false })).toBe("Waiting for code/degraded");
+    expect(shown({ lastError: "404" })).toBe("Not working/down");
+    expect(shown({ enabled: false })).toBe("Off/neutral");
   });
 });
 

@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { PgDialect } from "drizzle-orm/pg-core";
+import { isOpenAnomaly } from "./service";
 import {
   buildAnomalyRules,
   countOverriddenSettings,
@@ -24,7 +26,7 @@ describe("summarizeAnomalySettings", () => {
           fieldOverrides: { a: { enabled: true }, b: { enabled: false } },
         },
       }),
-    ).toBe("Enabled, 14d baseline, notifications off, 2 field rules");
+    ).toBe("Enabled, learns from 14 days, notifications off, 2 own value settings");
   });
 
   it("says Disabled when detection is off", () => {
@@ -79,7 +81,7 @@ describe("buildAnomalyRules", () => {
     // No template: the built-in defaults; exceptions sorted by system id.
     expect(rules[CFG_B]).toMatchObject({
       hasTemplate: false,
-      settingsSummary: "Enabled, 7d baseline, notifications on",
+      settingsSummary: "Enabled, learns from 7 days, notifications on",
       exceptions: [
         { systemId: "sys-1", overriddenSettings: 1 },
         { systemId: "sys-2", overriddenSettings: 1 },
@@ -186,5 +188,13 @@ describe("scopeAnomalyRuleSystemParts", () => {
     });
     expect(scoped.assignments).toEqual([]);
     expect(scoped.activeCounts.size).toBe(0);
+  });
+});
+
+describe("isOpenAnomaly", () => {
+  it("counts confirmed anomalies only, like the Open view", () => {
+    const { sql, params } = new PgDialect().sqlToQuery(isOpenAnomaly()!);
+    expect(params).toEqual(["anomaly"]);
+    expect(sql).toContain("suppressed_at\" is null");
   });
 });

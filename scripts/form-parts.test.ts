@@ -18,8 +18,6 @@ const ROOT = join(import.meta.dir, "..");
 const PENDING: Readonly<Record<string, FormPartRule>> = {
   // W2-I: `useFormErrors` for the subscribe form (LATE-38).
   "core/status-page-frontend/src/pages/PublicStatusPage.tsx": "native-validation",
-  // W2-J: Save moves into the bottom bar (X-9).
-  "core/automation-frontend/src/pages/AutomationEditPage.tsx": "guard-without-bar",
 };
 
 describe("form parts", () => {

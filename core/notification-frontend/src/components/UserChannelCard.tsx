@@ -299,7 +299,7 @@ export function UserChannelCard({
               ) : (
                 <Send className="h-4 w-4" />
               )}
-              <span className="hidden sm:inline">Send test</span>
+              Send test
             </Button>
           )}
 
@@ -316,10 +316,6 @@ export function UserChannelCard({
               ) : (
                 <ChevronDown className="h-4 w-4" />
               )}
-          {/* Keep the column aligned on rows without settings. */}
-          {!hasUserConfigSchema && (
-            <span aria-hidden="true" className="hidden w-9 sm:block" />
-          )}
             </Button>
           )}
         </div>

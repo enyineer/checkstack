@@ -149,7 +149,7 @@ export function behaviorOptions(outcome: TriggerOutcomeInfo | undefined): Behavi
   const each: BehaviorOption = {
     value: "each",
     label: "Each",
-    description: `Fires for every ${noun} that changes; the run is about that ${noun}.`,
+    description: `One run for every ${noun} it happens to; the run is about that ${noun}.`,
   };
   if (!supportsAggregateBehavior(outcome)) return [each];
   return [
@@ -157,12 +157,12 @@ export function behaviorOptions(outcome: TriggerOutcomeInfo | undefined): Behavi
     {
       value: "first",
       label: "First",
-      description: `Fires once when the first targeted ${noun} starts to hold.`,
+      description: `One run when it happens to the first ${noun}, none for the others.`,
     },
     {
       value: "all",
       label: "All",
-      description: `Fires once when every targeted ${noun} holds.`,
+      description: `One run when it is true for every ${noun}.`,
     },
   ];
 }
@@ -178,8 +178,8 @@ export function entityNoun(outcome: TriggerOutcomeInfo | undefined): string {
 }
 
 export const MATCH_OPTIONS: ReadonlyArray<{ value: ConditionMatch; label: string; description: string }> = [
-  { value: "any", label: "Any", description: "Passes when at least one targeted system holds." },
-  { value: "all", label: "All", description: "Passes only when every targeted system holds." },
+  { value: "any", label: "Any", description: "Met when it is true for at least one of the systems." },
+  { value: "all", label: "All", description: "Met only when it is true for every one of the systems." },
 ];
 
 // ─── Target editing ──────────────────────────────────────────────────────
@@ -408,6 +408,15 @@ export function chunkIds({ ids, size }: { ids: readonly string[]; size: number }
   return chunks;
 }
 
+/** The systems an action's config names as they are (not worked out in the run). */
+export function literalSystemIds(config: unknown): string[] {
+  if (!config || typeof config !== "object") return [];
+  const { systemId, systemIds } = config as Record<string, unknown>;
+  return [systemId, systemIds]
+    .flat()
+    .filter((id): id is string => typeof id === "string" && id !== "" && !id.includes("{{"));
+}
+
 /**
  * Every id a definition's targets name, per dimension (include and exclude,
  * outcome triggers and outcome conditions at any depth), sorted and unique,
@@ -429,6 +438,12 @@ export function collectTargetIds(definition: unknown): Record<TargetDimension, s
       for (const id of ids) if (typeof id === "string" && id.length > 0) found[dimension].add(id);
     }
   };
+  const addSystems = (ids: unknown) => {
+    if (!Array.isArray(ids)) return;
+    for (const id of ids) {
+      if (typeof id === "string" && id.length > 0 && !id.includes("{{")) found.systems.add(id);
+    }
+  };
   const visit = (node: unknown) => {
     if (Array.isArray(node)) {
       for (const child of node) visit(child);
@@ -439,6 +454,13 @@ export function collectTargetIds(definition: unknown): Record<TargetDimension, s
     if (record.target && typeof record.target === "object") {
       addSelection(record.target);
       addSelection((record.target as Record<string, unknown>).exclude);
+    }
+    // Systems a step or a condition names outside a target: a card says their
+    // names too.
+    addSystems(literalSystemIds(record.config));
+    if (record.set_subject) addSystems((record.set_subject as Record<string, unknown>).systems);
+    if (record.state && typeof record.state === "object") {
+      addSystems([(record.state as Record<string, unknown>).entity]);
     }
     for (const value of Object.values(record)) {
       if (value && typeof value === "object") visit(value);
@@ -503,6 +525,9 @@ export function describeTarget({
   return text;
 }
 
+/** What a trigger or condition without systems asks for, wherever it shows. */
+export const PICK_SYSTEMS = "Pick the systems this is about";
+
 const BEHAVIOR_PHRASE: Record<TriggerBehavior, string> = {
   each: "every time",
   first: "first time only",
@@ -511,7 +536,7 @@ const BEHAVIOR_PHRASE: Record<TriggerBehavior, string> = {
 
 /**
  * Sentence summary of an outcome trigger's row:
- * "When group payments: System becomes unhealthy · every time".
+ * "When group payments: System becomes unhealthy, every time".
  */
 export function summarizeOutcomeTrigger({
   trigger,
@@ -522,27 +547,31 @@ export function summarizeOutcomeTrigger({
   label: string;
   names?: TargetNameLookup;
 }): string {
+  if (!hasInclude(trigger.target)) return PICK_SYSTEMS;
   const parts = [
-    hasInclude(trigger.target)
-      ? `When ${describeTarget({ target: trigger.target, names })}: ${label}`
-      : `No systems picked yet: ${label}`,
+    `When ${describeTarget({ target: trigger.target, names })}: ${label}`,
     BEHAVIOR_PHRASE[trigger.behavior ?? "each"],
   ];
-  if (trigger.filter) parts.push("with a condition");
-  if (trigger.for) parts.push("after a wait");
-  if (trigger.window) parts.push(`${countLabel({ count: trigger.window.count, singular: "time" })} within ${trigger.window.minutes} min`);
-  return parts.join(" · ");
+  if (trigger.filter) parts.push("only when its condition is met");
+  if (trigger.for) parts.push(forPhrase(trigger.for));
+  if (trigger.window) {
+    parts.push(
+      `after it happened ${countLabel({ count: trigger.window.count, singular: "time" })} within ${formatDuration({ ms: trigger.window.minutes * 60_000 })}`,
+    );
+  }
+  return parts.join(", ");
 }
 
-function durationPhrase(duration: NonNullable<OutcomeCondition["outcome"]["for"]>): string {
-  if ("template" in duration) return duration.template;
+/** "if it lasts 5 minutes" */
+export function forPhrase(duration: NonNullable<OutcomeCondition["outcome"]["for"]>): string {
+  if ("template" in duration) return "if it lasts for a time worked out during the run";
   const ms = storedDurationToMs({ value: duration, storedAs: "object" });
-  return formatDuration({ ms: ms ?? 0, style: "compact" });
+  return `if it lasts ${formatDuration({ ms: ms ?? 0 })}`;
 }
 
 /**
  * Sentence summary of an outcome condition:
- * "Any of group payments: System is in maintenance · for 10m".
+ * "Any of group payments: System is in maintenance, if it lasts 10 minutes".
  */
 export function summarizeOutcomeCondition({
   condition,
@@ -561,11 +590,10 @@ export function summarizeOutcomeCondition({
   if (isSubjectTarget(outcome.target)) {
     return subjectConditionSentence({ condition, label, names, provision });
   }
-  const target = hasInclude(outcome.target)
-    ? describeTarget({ target: outcome.target, names })
-    : "(no systems picked)";
-  const text = `${match === "all" ? "All" : "Any"} of ${target}: ${label ?? outcome.id}`;
-  return outcome.for ? `${text} · for ${durationPhrase(outcome.for)}` : text;
+  if (!hasInclude(outcome.target)) return PICK_SYSTEMS;
+  const target = describeTarget({ target: outcome.target, names });
+  const text = `${match === "all" ? "All" : "Any"} of ${target}: ${label ?? "an unknown check"}`;
+  return outcome.for ? `${text}, ${forPhrase(outcome.for)}` : text;
 }
 
 /**
@@ -675,25 +703,25 @@ export const IF_NO_SUBJECT_OPTIONS: ReadonlyArray<{
 }> = [
   {
     value: "fail",
-    label: "Fail",
-    description: "The condition is false when the run has no system (the default).",
+    label: "Not met",
+    description: "Without a system the condition is not met.",
   },
   {
     value: "pass",
-    label: "Pass",
-    description: "The condition is true when the run has no system.",
+    label: "Met",
+    description: "Without a system the condition counts as met.",
   },
   {
     value: "stop",
     label: "Stop the run",
-    description: "The run stops here, without an error, when it has no system.",
+    description: "Without a system the run stops here, without an error.",
   },
 ];
 
 /**
  * A condition on this run's system as a sentence: "This run's system is in
  * maintenance", "All of this run's systems are in maintenance in environment
- * Prod · for 10m · no system: pass".
+ * Prod, if it lasts 10 minutes, or the run has no system".
  */
 export function subjectConditionSentence({
   condition,
@@ -710,11 +738,11 @@ export function subjectConditionSentence({
   const match = outcome.match ?? "any";
   const who = describeSubjectTarget({ target: outcome.target, names, provision, match });
   const plural = provision === "many" && match === "all";
-  let text = `${capitalize(who)}${conditionPredicate({ label: label ?? outcome.id, plural })}`;
-  if (outcome.for) text += ` · for ${durationPhrase(outcome.for)}`;
+  let text = `${capitalize(who)}${conditionPredicate({ label: label ?? "an unknown check", plural })}`;
+  if (outcome.for) text += `, ${forPhrase(outcome.for)}`;
   const ifNoSubject = outcome.ifNoSubject ?? "fail";
   if (ifNoSubject !== "fail") {
-    text += ` · no system: ${ifNoSubject === "pass" ? "pass" : "stop the run"}`;
+    text += ifNoSubject === "pass" ? ", or the run has no system" : "; stops the run without a system";
   }
   return text;
 }

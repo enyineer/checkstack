@@ -5,6 +5,7 @@ import {
   desc,
   eq,
   gte,
+  ilike,
   inArray,
   isNotNull,
   isNull,
@@ -16,7 +17,7 @@ import {
   sql,
   type SQL,
 } from "drizzle-orm";
-import { readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
+import { containsPattern, readScopeSql, type SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute, type PluginIcon } from "@checkstack/common";
 import {
   ACTIVE_PROBLEM_STATES,
@@ -37,6 +38,7 @@ import {
   applyReport,
   applyTimer,
   applyUnmute,
+  withTrend,
   type LifecycleDecision,
   type LifecycleReport,
   type MuteRef,
@@ -320,6 +322,7 @@ export interface SummaryLabels {
 
 export function rowToSummary({ row, labels }: { row: ProblemRow; labels: SummaryLabels }): ProblemSummary {
   const kind = labels.labelOf(row.kindId);
+  const story = effectiveStoryOrNull({ row });
   return {
     id: row.id,
     kindId: row.kindId,
@@ -345,8 +348,8 @@ export function rowToSummary({ row, labels }: { row: ProblemRow; labels: Summary
     occurrence: row.occurrence,
     responderUserId: row.responderUserId,
     responderName: null,
-    trend: effectiveStoryOrNull({ row })?.trend ?? null,
-    headline: effectiveStoryOrNull({ row })?.headline ?? null,
+    trend: story?.trend ?? null,
+    headline: story?.headline ?? null,
     href: problemHref({ problemId: row.id }),
   };
 }
@@ -373,6 +376,8 @@ export interface ProblemListFilter {
   since?: Date;
   /** Only problems not tied to any system. */
   withoutSystem?: boolean;
+  /** Only problems whose title contains this text (any letter case). */
+  search?: string;
   /** Only problems that changed at or after this time (see {@link CHANGE_EVENT_TYPES}). */
   changedSince?: Date;
 }
@@ -392,6 +397,7 @@ export function listFilterSql({ filter }: { filter: ProblemListFilter }): SQL | 
   if (filter.kindIds) parts.push(inArray(t.kindId, filter.kindIds));
   if (filter.systemIds) parts.push(inArray(t.systemId, filter.systemIds));
   if (filter.withoutSystem) parts.push(isNull(t.systemId));
+  if (filter.search) parts.push(ilike(t.title, containsPattern(filter.search)));
   if (filter.environmentId === null) {
     parts.push(isNull(t.environmentId));
   } else if (filter.environmentId !== undefined) {
@@ -822,7 +828,7 @@ export function createProblemStore({ db }: { db: ProblemsDb }) {
           at: now,
           type: "linked",
           severity: null,
-          note: label ? `Linked: ${label}` : `Linked ${linkTypeId}`,
+          note: label,
         });
         await tx.update(t).set({ seq, updatedAt: now }).where(eq(t.id, problemId));
         return true;
@@ -1051,7 +1057,12 @@ export function effectiveStory({ row }: { row: ProblemRow }): ProblemStory {
 
 /** The stored story readers see (see {@link effectiveStory}), or null when the row has none. */
 export function effectiveStoryOrNull({ row }: { row: ProblemRow }): ProblemStory | null {
-  return row.state === "closed" ? (row.storyAtClose ?? row.storyLatest) : row.storyLatest;
+  // The trend is computed again: a row written by an older release carries one
+  // that called a problem "same" while its numbers got worse.
+  return withTrend({
+    story: row.state === "closed" ? (row.storyAtClose ?? row.storyLatest) : row.storyLatest,
+    atOpen: row.storyAtOpen,
+  });
 }
 
 /** W and S of a stored problem (for the detail page). */

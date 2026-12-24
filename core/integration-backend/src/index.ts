@@ -17,6 +17,7 @@ import { countLabel, resolveRoute } from "@checkstack/common";
 import { encryptCredentialBackups } from "./connection-credentials-migration";
 import {
   connectionStoreRef,
+  connectionUsageExtensionPoint,
   integrationProviderExtensionPoint,
 } from "@checkstack/integration-backend-api";
 import { eraseIntegrationProvider } from "./erase-provider";
@@ -25,6 +26,7 @@ import * as schema from "./schema";
 import { createIntegrationProviderRegistry } from "./provider-registry";
 import { createConnectionStore } from "./connection-store";
 import { createIntegrationRouter } from "./router";
+import { createConnectionUsageRegistry } from "./connection-usage";
 import { createIntegrationConfigValidator } from "./config-registry-validator";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import {
@@ -54,6 +56,15 @@ export default createBackendPlugin({
         providerRegistry.register(eraseIntegrationProvider(provider), plugin);
       },
     }),
+    });
+
+    // Buffered behind the extension point, so load order does not matter.
+    const usageRegistry = createConnectionUsageRegistry();
+    env.registerExtensionPoint({
+      ref: connectionUsageExtensionPoint,
+      create: ({ plugin }) => ({
+        register: (contributor) => usageRegistry.register({ contributor, owner: plugin }),
+      }),
     });
 
     env.registerInit({
@@ -108,6 +119,7 @@ export default createBackendPlugin({
           providerRegistry,
           connectionStore,
           logger,
+          listUsageContributors: () => usageRegistry.list(),
         });
         rpc.registerRouter({ router, contract: integrationContract, legacyApi });
 

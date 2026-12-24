@@ -112,8 +112,9 @@ export const INTEGRATIONS_GUIDANCE: AiGuidanceSection = {
     "{{tool:integration.resolveConnectionOptions}} instead of guessing. To find " +
     "the connectionId an automation action needs, use " +
     "{{tool:integration.listConnectionSummaries}}. " +
-    "{{tool:integration.deleteConnection}} breaks every automation that uses the " +
-    "connection, so confirm with the operator first.",
+    "{{tool:integration.deleteConnection}} breaks whatever uses the connection: " +
+    "look it up with {{tool:integration.getConnectionUsage}}, tell the operator " +
+    "what it says and confirm first.",
   tools: [
     "integration.createConnection",
     "integration.listProviders",

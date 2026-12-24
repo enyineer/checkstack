@@ -292,7 +292,7 @@ const satelliteOfflineProblem: ProblemKind<{ satelliteId: string; }, { satellite
 
 ### satelliteProblemMessages
 ```ts
-const satelliteProblemMessages: { readonly offlineHeadline: MessageRef; readonly offlineHeadlineNever: MessageRef; readonly backOnlineHeadline: MessageRef; readonly symptom: MessageRef; readonly symptomBack: MessageRef; readonly context: MessageRef; readonly factLastHeartbeat: MessageRef; readonly factSilentFor: MessageRef; readonly factRegion: MessageRef; readonly never: MessageRef; readonly itemName: MessageRef; readonly linkSatellite: MessageRef; readonly linkOpen: MessageRef; }
+const satelliteProblemMessages: { readonly offlineHeadline: MessageRef; readonly offlineHeadlineNever: MessageRef; readonly backOnlineHeadline: MessageRef; readonly symptom: MessageRef; readonly symptomBack: MessageRef; readonly context: MessageRef; readonly contextBack: MessageRef; readonly factLastHeartbeat: MessageRef; readonly factSilentFor: MessageRef; readonly factRegion: MessageRef; readonly never: MessageRef; readonly itemName: MessageRef; readonly linkSatellite: MessageRef; readonly linkOpen: MessageRef; }
 ```
 
 ### satelliteRoutes

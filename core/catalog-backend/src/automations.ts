@@ -148,7 +148,7 @@ const systemUpdateMetadataConfigSchema = z.object({
     },
   })
     .default("merge")
-    .describe("merge = keep other keys and set these; replace = overwrite all metadata"),
+    .describe("merge = keep other keys and set these; replace = overwrite all metadata").meta({ title: "How to combine" }),
   metadata: withConfigMeta({
     schema: z.record(z.string(), z.unknown()),
     meta: {

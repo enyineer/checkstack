@@ -91,6 +91,12 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
       "Verify the server's TLS certificate (only applies when SSL is enabled). Off by default; turn it on to reject self-signed / untrusted certificates.",
     )
     .meta({ title: "Verify the server certificate" }),
+  allowPublicKeyRetrieval: configBoolean({})
+    .default(true)
+    .describe(
+      "Only applies when SSL is off. MySQL 8 then sends the key that protects the password over the open connection, so someone in the same network could read the password. Turn this off if your database only accepts SSL.",
+    )
+    .meta({ title: "Allow password sign-in without SSL" }),
   sslCa: configString({ "x-editor-types": ["raw"] })
     .max(MAX_PEM_CHARS)
     .optional()
@@ -270,6 +276,8 @@ export interface DbClient {
     /** Per-query timeout (ms); the query is aborted when it elapses. */
     queryTimeout?: number;
     ssl?: MysqlSslOptions;
+    /** Accept the server's password key over a connection without SSL. */
+    allowPublicKeyRetrieval: boolean;
   }): Promise<DbConnection>;
 }
 
@@ -283,6 +291,7 @@ const defaultDbClient: DbClient = {
       user: config.user,
       password: config.password,
       connectTimeout: config.connectTimeout,
+      allowPublicKeyRetrieval: config.allowPublicKeyRetrieval,
       ...(config.ssl ? { ssl: config.ssl } : {}),
     });
 
@@ -446,6 +455,7 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
       // Bound each query by the check timeout so a slow query cannot outlive
       // the run.
       queryTimeout: validatedConfig.timeout,
+      allowPublicKeyRetrieval: validatedConfig.allowPublicKeyRetrieval,
       ...(ssl ? { ssl } : {}),
     });
 

@@ -208,8 +208,62 @@ describe("ProblemPage with a story", () => {
     const view = await renderPage(problem());
     const headline = await view.findByTestId("problem-headline");
     expect(headline.textContent).toContain("4 of 5 metrics stopped reporting");
-    expect(headline.textContent).toContain("Trend: getting better");
-    expect(view.getByTestId("problem-headline-facts").textContent).toContain("246 s → 786 s");
+    expect(headline.textContent).toContain("Getting better");
+    // The one findings group is open right below with the same facts.
+    expect(view.queryByTestId("problem-headline-facts")).toBeNull();
+  });
+
+  it("shows the facts that moved when the findings are folded", async () => {
+    const second = { ...latest.findings[0]!, id: "slow", symptom: t("slow", "Responding slowly") };
+    const view = await renderPage(problem({ story: { ...latest, findings: [...latest.findings, second] } }));
+    await view.findByTestId("problem-findings");
+    expect(view.getByTestId("problem-headline-facts").textContent).toContain("786 s, was 246 s");
+  });
+
+  it("does not repeat the title as a headline", async () => {
+    const title = "Centrifugo is not reporting";
+    const view = await renderPage(
+      problem({ title, story: { ...atOpen, headline: t("h", `${title}.`) }, storyAtOpen: atOpen }),
+    );
+    await view.findByTestId("problem-findings");
+    expect(view.queryByTestId("problem-headline")).toBeNull();
+    expect(view.getAllByText(new RegExp(title))).toHaveLength(1);
+  });
+
+  it("tells a closed problem as a start and an end, with no trend and nothing failing now", async () => {
+    const closedAt = new Date(openedAt.getTime() + 33_589);
+    const recovered: ProblemStory = {
+      ...atOpen,
+      headline: t("ok", "All metrics report again"),
+      findings: [
+        { ...atOpen.findings[0]!, items: atOpen.findings[0]!.items.map((i) => ({ ...i, state: "ok" as const })) },
+      ],
+    };
+    const view = await renderPage(
+      problem({
+        state: "closed",
+        closedAt,
+        story: recovered,
+        events: [
+          { seq: 1, at: openedAt, type: "opened", severity: "critical", note: "Centrifugo is not reporting" },
+          { seq: 2, at: closedAt, type: "closed", severity: "critical", note: "4 minutes without coming back" },
+        ],
+      }),
+    );
+    const card = await view.findByTestId("problem-headline");
+    const text = card.textContent ?? "";
+    expect(text).toContain("What happened");
+    expect(text).toContain("Started");
+    expect(text).toContain("4 of 5 metrics stopped reporting");
+    expect(text).toContain("Ended");
+    expect(text).toContain("All metrics report again");
+    expect(text).toContain("4 minutes without coming back");
+    const page = view.container.textContent ?? "";
+    expect(page).toContain("What was affected");
+    // Whole seconds: nobody reads the milliseconds of a problem.
+    expect(page).toContain("33 s");
+    expect(page).not.toContain("589 ms");
+    expect(page).not.toMatch(/Getting (?:better|worse)|\d failing|What is affected/);
   });
 
   it("groups findings: a single group opens, with a state chip and a then-to-now delta per item", async () => {
@@ -218,7 +272,7 @@ describe("ProblemPage with a story", () => {
     const items = view.getAllByTestId("finding-item");
     const connections = items.find((el) => el.textContent?.includes("Connections"))!;
     expect(connections.getAttribute("data-state")).toBe("failing");
-    expect(connections.textContent).toContain("246 s → 786 s");
+    expect(connections.textContent).toContain("786 s, was 246 s");
     expect(connections.textContent).toContain("expected under 60 s");
     const clients = items.find((el) => el.textContent?.includes("Clients"))!;
     expect(clients.getAttribute("data-state")).toBe("recovered");

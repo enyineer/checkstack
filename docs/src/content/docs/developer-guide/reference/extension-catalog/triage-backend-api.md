@@ -32,7 +32,7 @@ env.getExtensionPoint(triageAcknowledgeExtensionPoint).acknowledgeAs(args); // a
 
 ### `triage.coverageGap`
 
-Contribute a coverage gap to Home ("without owner", "without checks"). Registration is buffered, so load order does not matter.
+Contribute a coverage gap to Home ("without owning team", "without checks"). Registration is buffered, so load order does not matter.
 
 - Export: `triageCoverageGapExtensionPoint` from `@checkstack/triage-backend-api`
 - Defined in: `core/triage-backend-api/src/extension-points.ts`

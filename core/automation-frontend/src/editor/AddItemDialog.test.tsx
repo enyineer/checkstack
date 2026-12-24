@@ -176,9 +176,9 @@ const openTargetPicker = () => {
 describe("AddItemDialog outcomes", () => {
   afterEach(() => cleanup());
 
-  it("opens trigger adding on Outcomes, with generic events under Advanced: events", () => {
+  it("opens trigger adding on Outcomes, with generic events under Events", () => {
     renderOutcomeDialog({ addPoint: "triggers" });
-    expect(tabLabels()).toEqual(["Outcomes", "Advanced: events"]);
+    expect(tabLabels()).toEqual(["Outcomes", "Events"]);
     expect(
       document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
     ).toContain("Outcomes");

@@ -5,7 +5,13 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { DataTable } from "./DataTable";
-import { teamColumn, timeColumn, type ListColumns } from "./list-columns";
+import {
+  shortSystemNames,
+  systemsColumn,
+  teamColumn,
+  timeColumn,
+  type ListColumns,
+} from "./list-columns";
 import type { DataTableProps } from "./types";
 
 interface Service {
@@ -45,6 +51,8 @@ const noun = { singular: "service", plural: "services" };
 let listWidth = 0;
 /** What a drawn table needs beyond its box. */
 let overflow = 0;
+/** What the drawn table is wide whatever the list is, when set. */
+let listOverflow: number | undefined;
 const saved = {
   clientWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth"),
   scrollWidth: Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollWidth"),
@@ -59,7 +67,7 @@ beforeEach(() => {
   });
   Object.defineProperty(HTMLElement.prototype, "scrollWidth", {
     configurable: true,
-    get: () => listWidth + overflow,
+    get: () => Math.max(listWidth, listOverflow ?? listWidth + overflow),
   });
   Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
     configurable: true,
@@ -67,6 +75,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  listOverflow = undefined;
   cleanup();
   onEdit.mockClear();
   for (const [name, descriptor] of Object.entries(saved)) {
@@ -117,6 +126,40 @@ describe("a list picks its layout from its own width", () => {
     // Nothing fits in this DOM, so it ends at cards: never a sideways scroll.
     expect(container.querySelector("table")).toBeNull();
     expect(container.querySelectorAll("li")).toHaveLength(2);
+  });
+
+  it("comes back from a measured overflow when the list gets wider", () => {
+    // The table needs 1300px, more than its columns say.
+    listOverflow = 1300;
+    listWidth = 1250;
+    const view = show();
+    expect(view.container.querySelector("table")).toBeNull();
+    listWidth = 1400;
+    view.rerender(
+      <MemoryRouter>
+        <DataTable data={[...services]} columns={columns} noun={noun} getRowId={(s) => s.id} />
+      </MemoryRouter>,
+    );
+    expect(headers(view.container)).toHaveLength(8);
+  });
+
+  it("measures again for other rows, so one long name does not keep the list narrow", () => {
+    listOverflow = 1500;
+    const view = show();
+    expect(view.container.querySelector("table")).toBeNull();
+    // The row with the long name is gone (another page, a filter).
+    listOverflow = undefined;
+    const redraw = (data: Service[]) =>
+      view.rerender(
+        <MemoryRouter>
+          <DataTable data={data} columns={columns} noun={noun} getRowId={(s) => s.id} />
+        </MemoryRouter>,
+      );
+    // The same rows again (a refresh) keep the layout.
+    redraw(services.map((service) => ({ ...service })));
+    expect(view.container.querySelector("table")).toBeNull();
+    redraw(services.slice(0, 1));
+    expect(headers(view.container)).toHaveLength(8);
   });
 
   it("is cards below 900px, whatever the screen is", () => {
@@ -309,3 +352,19 @@ export const mustNotCompile = (): ListColumns<Service>[] => [
   // @ts-expect-error an action does something or leads somewhere, not both
   { name: columns.name, actions: () => ({ primary: { label: "Edit", icon: Pencil, to: "/", onClick: () => {} } }) },
 ];
+
+describe("systemsColumn", () => {
+  it("names two systems and counts the rest", () => {
+    expect(shortSystemNames({ names: [] })).toBe("");
+    expect(shortSystemNames({ names: ["Auth"] })).toBe("Auth");
+    expect(shortSystemNames({ names: ["Auth", "Billing"] })).toBe("Auth, Billing");
+    expect(shortSystemNames({ names: ["Auth", "Billing", "Catalog", "Docs"] })).toBe(
+      "Auth, Billing, +2 more",
+    );
+  });
+
+  it("finds a system by name even when the cell only counts it", () => {
+    const column = systemsColumn<{ names: string[] }>({ names: (row) => row.names });
+    expect(column.searchValue?.({ names: ["Auth", "Billing", "Catalog"] })).toContain("Catalog");
+  });
+});

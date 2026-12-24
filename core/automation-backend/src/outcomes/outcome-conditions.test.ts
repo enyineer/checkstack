@@ -345,21 +345,20 @@ describe("outcome condition: explanation", () => {
       condition: { outcome: b },
       scope,
       filters,
-      clock: { now: NOW, label: "now" },
+      clock: { now: NOW },
+      names: ({ id }) => (id === "s1" ? "Orders API" : "a system you cannot see"),
     });
     expect(result.passed).toBe(false);
     expect(result.clauses[0]).toMatchObject({
-      expression: "System is in maintenance (maint.system_in_maintenance): every targeted system",
+      expression: "System is in maintenance: all of the chosen systems",
       passed: false,
-      actual: "2 of 3 hold; match all",
-      expected: "3 of 3",
+      actual: "2 of 3",
       depth: 0,
     });
-    expect(result.clauses[0]?.detail).toContain("Include group Payments: 3 systems.");
+    expect(JSON.stringify(result.clauses[0]?.detail)).toContain("Group Payments: 3 systems.");
     expect(result.clauses[1]).toMatchObject({
-      expression: "System s1 (s1)",
+      expression: "Orders API",
       passed: false,
-      actual: '{"active":false}',
       depth: 1,
     });
   });
@@ -372,7 +371,7 @@ describe("outcome condition: explanation", () => {
       condition: { not: { outcome: unknown } },
       scope,
       filters,
-      clock: { now: NOW, label: "now" },
+      clock: { now: NOW },
     });
     expect(result.passed).toBeUndefined();
     expect(result.error).toContain("Unknown outcome");
@@ -402,7 +401,7 @@ describe("outcome condition: explanation", () => {
             condition,
             scope,
             filters,
-            clock: { now: NOW, label: "now" },
+            clock: { now: NOW },
           });
           expect(explained.passed).toBe(expected);
           expect(evaluate(condition, trackScopeReads(scope).view)).toBe(expected);
@@ -436,9 +435,9 @@ describe("outcome condition: recorded reads", () => {
       condition: { outcome: b },
       scope: { ...round?.values },
       filters,
-      clock: { now: NOW, label: "now" },
+      clock: { now: NOW },
     });
     expect(explained.passed).toBe(false);
-    expect(explained.clauses[0]?.actual).toBe("0 of 3 hold; match any");
+    expect(explained.clauses[0]?.actual).toBe("0 of 3");
   });
 });

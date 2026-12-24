@@ -18,7 +18,9 @@ export interface FieldRow {
  * Whether a field says "Optional": it may stay empty (not required, no
  * default to fall back on) and stands next to fields that may not. A form
  * without required fields would only repeat the word on every line, and a
- * switch or a "More options" field is optional by its nature.
+ * switch or a "More options" field is optional by its nature. A field that only
+ * some choices show is usually needed there (the API key of "Sign in with: API
+ * key"), which its schema cannot say, so it makes no claim.
  */
 export function isMarkedOptional({
   key,
@@ -31,7 +33,7 @@ export function isMarkedOptional({
   const properties = schema.properties ?? {};
   const own: JsonSchemaProperty | undefined = properties[key];
   if (!own || own.type === "boolean" || own.default !== undefined || own.const !== undefined) return false;
-  if (own["x-advanced"] || schema.required?.includes(key)) return false;
+  if (own["x-advanced"] || own["x-hidden-when"] || schema.required?.includes(key)) return false;
   return Object.entries(properties).some(
     ([name, propSchema]) =>
       name !== key &&

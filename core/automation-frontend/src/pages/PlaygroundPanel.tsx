@@ -15,7 +15,7 @@ import {
   CodeEditor,
   ResultViewer,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { playgroundEnvelope, type PlaygroundResult } from "./playground.logic";
 
 const DEFAULT_TEMPLATE = `Hello {{ trigger.payload.title }}!
@@ -74,11 +74,11 @@ const TemplatePlaygroundContent: React.FC = () => {
           column: data.error.column,
         });
       } else {
-        setResult({ kind: "err", message: "Unknown rendering error" });
+        setResult({ kind: "err", message: "The text could not be rendered." });
       }
     },
     onError: (error) => {
-      setResult({ kind: "err", message: extractErrorMessage(error) });
+      setResult({ kind: "err", message: userFacingErrorText({ error, fallback: "The text could not be rendered." }) });
     },
   });
 
@@ -86,10 +86,10 @@ const TemplatePlaygroundContent: React.FC = () => {
     let parsedContext: Record<string, unknown> = {};
     try {
       parsedContext = JSON.parse(contextText) as Record<string, unknown>;
-    } catch (error) {
+    } catch {
       setResult({
         kind: "err",
-        message: `Sample context is not valid JSON: ${extractErrorMessage(error)}`,
+        message: "The example data is not valid JSON. Check for a missing comma, quote or bracket.",
       });
       return;
     }
@@ -103,9 +103,9 @@ const TemplatePlaygroundContent: React.FC = () => {
   return (
     <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Test templates and conditions against sample event data.
+        Try out a text or a condition with example data, before you use it in an automation.
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="border-b">
             <CardTitle className="text-base flex items-center gap-2">
@@ -116,11 +116,11 @@ const TemplatePlaygroundContent: React.FC = () => {
                   setMode(value as "template" | "condition")
                 }
               >
-                <SelectTrigger controlSize="sm" className="ml-auto w-36 text-xs">
+                <SelectTrigger controlSize="sm" aria-label="What to test" className="ml-auto w-36 text-xs">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="template">Template</SelectItem>
+                  <SelectItem value="template">Text</SelectItem>
                   <SelectItem value="condition">Condition</SelectItem>
                 </SelectContent>
               </Select>
@@ -137,7 +137,7 @@ const TemplatePlaygroundContent: React.FC = () => {
         </Card>
         <Card>
           <CardHeader className="border-b">
-            <CardTitle className="text-base">Sample context (JSON)</CardTitle>
+            <CardTitle className="text-base">Example data (JSON)</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <CodeEditor
@@ -168,8 +168,8 @@ const TemplatePlaygroundContent: React.FC = () => {
             pending={renderMutation.isPending}
           />
         ) : (
-          <p className="rounded-lg border border-border bg-card p-4 text-sm italic text-muted-foreground">
-            Click Render to evaluate.
+          <p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
+            Press Render to see the result.
           </p>
         )}
       </div>

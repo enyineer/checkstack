@@ -1,4 +1,4 @@
-import type { StatusKind } from "@checkstack/common";
+import { countLabel, type StatusKind } from "@checkstack/common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
 /** A group a system belongs to, as `catalog.listSystemGroups` returns it. */
@@ -55,12 +55,13 @@ export function pickFocusedSection({
   )?.id;
 }
 
-/** Longest SLO name list in the summary. */
-const MAX_SLO_NAMES = 3;
+/** The most SLOs the summary names. */
+const MAX_SLOS = 3;
 
 /**
  * One short line on the system's situation for the Assistant ("down since
- * 13:48 · INC-208 investigating · 2 SLOs missed: Availability, Latency").
+ * 13:48 · INC-208 investigating · SLO missed: up 99.5% of the last 30 days,
+ * target 99.9%").
  * It is a hint the page already shows; the Assistant confirms with its tools.
  * `status` is the banner status (triage-first), falling back to the
  * situation's own. Returns undefined while nothing is known yet. Pure.
@@ -91,21 +92,9 @@ export function buildSituationSummary({
   if (incident) {
     parts.push(`${incident.reference} ${incident.status}`);
   }
-  const breaching = (situation?.failing ?? []).filter(
-    (item) => item.kind === "slo" && item.status === "down",
-  );
-  if (breaching.length > 0) {
-    const names = breaching
-      .slice(0, MAX_SLO_NAMES)
-      .map((item) => item.name)
-      .join(", ");
-    const more =
-      breaching.length > MAX_SLO_NAMES
-        ? ` and ${breaching.length - MAX_SLO_NAMES} more`
-        : "";
-    parts.push(
-      `${breaching.length} ${breaching.length === 1 ? "SLO" : "SLOs"} missed: ${names}${more}`,
-    );
-  }
+  // An SLO item says its whole sentence in `lastResult`.
+  const slos = (situation?.failing ?? []).filter((item) => item.kind === "slo");
+  parts.push(...slos.slice(0, MAX_SLOS).map((item) => item.lastResult ?? item.name));
+  if (slos.length > MAX_SLOS) parts.push(countLabel({ count: slos.length - MAX_SLOS, singular: "more SLO" }));
   return parts.length > 0 ? parts.join(" · ") : undefined;
 }

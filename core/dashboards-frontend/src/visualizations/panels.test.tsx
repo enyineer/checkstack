@@ -6,6 +6,7 @@ import { BarGaugeViz, barGaugeRowHeight } from "./BarGaugeViz";
 import { GaugeViz } from "./GaugeViz";
 import { LogsViz } from "./LogsViz";
 import { StatViz } from "./StatViz";
+import { StatusViz } from "./StatusViz";
 import { TableViz } from "./TableViz";
 import { TimeSeriesViz } from "./TimeSeriesViz";
 
@@ -70,6 +71,34 @@ describe("a panel never leaves series out without saying so", () => {
     const rows = container.querySelectorAll("[aria-pressed]").length;
     expect(container.textContent).toContain(`+${10 - rows} more`);
   });
+});
+
+describe("a status with its own word", () => {
+  const props = {
+    frames: [
+      {
+        kind: "table",
+        columns: [
+          { key: "slo", label: "SLO", type: "string" },
+          { key: "status", label: "Status", type: "status", labelKey: "statusText" },
+        ],
+        rows: [{ slo: "Checkout", status: "degraded", statusText: "SLO missed" }],
+      },
+    ],
+    options: {},
+    width: 500,
+    height: 300,
+    timeRange: { from: new Date(NOW - MIN), to: new Date(NOW) },
+  } as unknown as VisualizationProps;
+
+  for (const [name, Viz] of Object.entries({ TableViz, StatusViz })) {
+    it(`${name} says the word of the row, with the sign of the status`, () => {
+      const { container } = render(<Viz {...props} />);
+      expect(container.textContent).toContain("SLO missed");
+      expect(container.textContent).not.toContain("Degraded");
+      expect(container.querySelector("svg")).not.toBeNull();
+    });
+  }
 });
 
 describe("LogsViz", () => {

@@ -16,6 +16,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type FactValue,
   type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
@@ -30,6 +31,8 @@ import {
   createAutomationSubject,
   deriveAutomationProblemKey,
   type automationRunFailingProblem,
+  RUN_SUBJECT_KINDS,
+  entityRef,
 } from "@checkstack/automation-common";
 import {
   countLabel,
@@ -126,13 +129,13 @@ export function buildRunFailingStory({
   failure: RunFailureContext | null;
 }): ProblemStoryInput {
   const m = automationProblemMessages;
-  const automation = `'${automationName}'`;
+  const automation = automationName;
   const stepLabel = failure?.failedStep?.label ?? null;
   const count = failure?.consecutiveFailures ?? 1;
   const stepName = stepLabel ? (stepLabel.params?.["name"] ?? stepLabel.default) : null;
   const headline: StoredText = failingHeadline({
     automation,
-    stepName: stepLabel ? `'${stepName}'` : null,
+    stepName: stepName === null ? null : String(stepName),
     count,
   });
   const itemId = failure?.failedStep?.path ?? RUN_FAILING_STORY_RUN_ITEM_ID;
@@ -163,7 +166,7 @@ export function buildRunFailingStory({
                   ]
                 : []),
               ...(count > 1
-                ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: String(count) }]
+                ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: { type: "number" as const, value: count } }]
                 : []),
             ],
           },
@@ -259,6 +262,14 @@ function factField({ name }: { name: string }): StoredText {
   };
 }
 
+/** A fact of a step as a story value: a number stays a number, yes and no are words. */
+function factValue({ value }: { value: string | number | boolean | null }): FactValue {
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return { type: "number", value };
+  return clip(value, MAX_FACT_VALUE_CHARS);
+}
+
 /**
  * The story of a problem an automation opened: the user's own title as the
  * headline, the facts the step attached as one finding, and links to the
@@ -291,7 +302,7 @@ export function buildAutomationProblemStory({
               id: AUTOMATION_PROBLEM_STORY_GROUP_ID,
               symptom: toStoredText({
                 ref: m.userSymptom,
-                params: { automation: `'${automationName}'` },
+                params: { automation: automationName },
               }),
               items: [
                 {
@@ -300,7 +311,7 @@ export function buildAutomationProblemStory({
                   state: condition === "bad" ? "failing" : "ok",
                   facts: entries.map(([name, value]) => ({
                     field: factField({ name }),
-                    value: clip(value === null ? "-" : String(value), MAX_FACT_VALUE_CHARS),
+                    value: factValue({ value }),
                   })),
                 },
               ],
@@ -475,8 +486,8 @@ export const problemArtifactSchema = z.object({
   kindId: z.string(),
   /** The problem key the step used (explicit or derived). */
   key: z.string(),
-  systemId: z.string().nullable(),
-  environmentId: z.string().nullable(),
+  systemId: entityRef(RUN_SUBJECT_KINDS.system).nullable(),
+  environmentId: entityRef(RUN_SUBJECT_KINDS.environment).nullable(),
   title: z.string().nullable(),
 });
 export type ProblemArtifact = z.infer<typeof problemArtifactSchema>;
@@ -485,7 +496,7 @@ export const problemArtifactType = defineArtifactType({
   id: "problem",
   label: "Problem",
   description:
-    "A problem opened or closed by an automation: id, permalink (href), state and key. Read it as {{ artifacts.<step id>.problem.href }} to link to it.",
+    "The problem that the step opened or closed, with a link to its page.",
   schema: problemArtifactSchema,
 });
 
@@ -561,7 +572,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
     id: "open_problem",
     label: "Open problem",
     description:
-      "Open a problem (or update the open one) with a title, severity, optional system and environment, and facts. Produces a problem artifact with its id and link.",
+      "Open a problem (or update the open one) with a title, severity, optional system and environment, and facts. Its result is the problem, with its id and link.",
     category: "Problems",
     icon: "CircleExclamationPoint",
     config: new Versioned({ version: 1, schema: openProblemConfigSchema }),
@@ -634,7 +645,7 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
     id: "close_problem",
     label: "Close problem",
     description:
-      "Close the problem an Open problem step opened (same key, system and environment). Produces a problem artifact with its final state.",
+      "Close the problem an Open problem step opened (same key, system and environment). Its result is the problem, with its final state.",
     category: "Problems",
     icon: "CircleCheck",
     config: new Versioned({ version: 1, schema: closeProblemConfigSchema }),

@@ -311,7 +311,7 @@ export default createBackendPlugin({
         // Triage (Home): the "My teams" scope and the system directory
         // (names, links, owner teams, readable-system count). Triage is a
         // platform plugin and imports no catalog package; we contribute.
-        // Home's "without owner" coverage gap.
+        // Home's "without owning team" coverage gap.
         env
           .getExtensionPoint(triageCoverageGapExtensionPoint)
           .register(createNoOwnerCoverageGap({ authClient }));

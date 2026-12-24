@@ -48,6 +48,8 @@ function clients(
                 contextKey: "sys-1",
                 status: "failed",
                 errorMessage: "kubectl exited 1",
+                failedSteps: 1,
+                problem: '"Run a script" failed: kubectl exited 1',
                 startedAt: new Date("2026-12-07T11:00:00Z"),
               },
             ],
@@ -382,8 +384,8 @@ describe("system hub service: situation", () => {
           seen.push(input);
           return {
             groups: [
-              { systemId: "major", status: "down", since: null, issues: [] },
-              { systemId: "minor", status: null, since: null, issues: [] },
+              { systemId: "major", status: "down", since: null, issues: [], downstream: [] },
+              { systemId: "minor", status: null, since: null, issues: [], downstream: [] },
             ],
           } as never;
         },
@@ -471,7 +473,7 @@ describe("system hub service: activity", () => {
       "gitops-sync",
     ]);
     const run = page.items[1];
-    expect(run.title).toBe("Restart pods failed · kubectl exited 1");
+    expect(run.title).toBe('Restart pods: failed · "Run a script" failed: kubectl exited 1');
     expect(run.status).toBe("down");
     expect(run.href).toBe("/automations/auto-1/runs/run-1");
     expect(page.items[2].title).toBe(

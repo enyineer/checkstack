@@ -81,6 +81,7 @@ function buildRouter({
     error: () => {},
   } as unknown as Parameters<typeof createIntegrationRouter>[0]["logger"];
   return createIntegrationRouter({
+    listUsageContributors: () => [],
     db: {} as unknown as SafeDatabase<typeof schema>,
     providerRegistry,
     connectionStore: fakeConnectionStore(),

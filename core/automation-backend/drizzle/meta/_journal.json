@@ -169,6 +169,13 @@
       "when": 1797939199371,
       "tag": "0023_short_scorpion",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1798086221441,
+      "tag": "0024_rainy_thaddeus_ross",
+      "breakpoints": true
     }
   ]
 }

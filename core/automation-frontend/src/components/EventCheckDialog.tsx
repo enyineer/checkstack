@@ -9,8 +9,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  FormError,
-  Label,
   LoadingSpinner,
   QueryErrorState,
   Select,
@@ -21,6 +19,7 @@ import {
   Textarea,
   formatDateTime,
   DefinitionName,
+  Disclosure,
   FormGrid,
   FormRow,
 } from "@checkstack/ui";
@@ -35,17 +34,17 @@ import {
 } from "./event-check.logic";
 
 const SOURCE_TEXT = {
-  provided: "the payload you entered",
-  "last-run": "the automation's most recent real event",
-  member: "the event the outcome would see for the system you picked",
+  provided: "the event you wrote",
+  "last-run": "the last event that started this automation",
+  member: "the event the system you picked would cause",
   run: "the event of this run",
-  sample: "an example built from the trigger's schema (the automation never ran)",
+  sample: "a made-up event, because this automation never ran",
 } as const;
 
 /**
- * "Why did / would this not fire?": checks an event (a run's own payload, the
- * last real event, or an edited payload) against every trigger and condition
- * and shows which gate accepts or rejects it, with the actual values.
+ * "Why did this not start?": checks an event (that of a run, the last real
+ * one, or one written by hand) against every trigger and condition and says
+ * which of them it meets, with the values it had.
  */
 export const EventCheckDialog: React.FC<{
   open: boolean;
@@ -53,7 +52,7 @@ export const EventCheckDialog: React.FC<{
   automationId: string;
   /** Start from this run's event instead of the last one. */
   runId?: string;
-  /** The automation's triggers; outcome triggers offer "Check as a member". */
+  /** The automation's triggers; those that name their systems can be checked for one of them. */
   triggers?: readonly Trigger[];
 }> = ({ open, onOpenChange, automationId, runId, triggers = [] }) => {
   const client = usePluginClient(AutomationApi);
@@ -63,7 +62,7 @@ export const EventCheckDialog: React.FC<{
   // "Check this payload" with nothing entered says so instead of being dead.
   const [emptyPayload, setEmptyPayload] = React.useState(false);
   const payloadError = emptyPayload
-    ? "Enter a JSON payload first."
+    ? "Write the event first."
     : parsed && !parsed.ok
       ? parsed.error
       : undefined;
@@ -89,8 +88,8 @@ export const EventCheckDialog: React.FC<{
         <DialogHeader>
           <DialogTitle>Check an event</DialogTitle>
           <DialogDescription>
-            Shows which trigger and condition of this automation accepts or
-            rejects an event, and why. Nothing runs.
+            Shows whether an event would start this automation, and why.
+            Nothing runs.
           </DialogDescription>
         </DialogHeader>
         {result.state === "loading" ? (
@@ -116,7 +115,8 @@ export const EventCheckDialog: React.FC<{
             {result.data.triggers.map((trigger) => (
               <div key={trigger.triggerId} className="space-y-1">
                 <p className="text-xs font-semibold">
-                  Trigger {trigger.event}: {trigger.matched ? "accepts" : "rejects"} the event
+                  <DefinitionName namespace="automationTrigger" id={trigger.event} />:{" "}
+                  {trigger.matched ? "matches" : "does not match"}
                 </p>
                 {trigger.outcome && <OutcomeCheckView check={trigger.outcome} />}
                 <ExplanationItems items={trigger.items} />
@@ -134,43 +134,38 @@ export const EventCheckDialog: React.FC<{
                 onCheck={(next) => setSubject({ kind: "member", ...next })}
               />
             )}
-            <div className="space-y-1">
-              <Label htmlFor="event-check-payload" className="text-xs">
-                Try another payload (JSON)
-              </Label>
-              <p id="event-check-payload-hint" className="text-xs text-muted-foreground">
-                Ctrl or Cmd + Enter checks it.
-              </p>
-              <Textarea
-                id="event-check-payload"
-                value={payloadText}
-                onChange={(event) => {
-                  setPayloadText(event.target.value);
-                  setEmptyPayload(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                    event.preventDefault();
-                    checkPayload();
-                  }
-                }}
-                placeholder='e.g. {"severity": "high"}'
-                className="min-h-24 font-mono text-xs"
-                spellCheck={false}
-                aria-invalid={payloadError ? true : undefined}
-                aria-describedby={
-                  payloadError
-                    ? "event-check-payload-hint event-check-payload-error"
-                    : "event-check-payload-hint"
-                }
-              />
-              <FormError id="event-check-payload-error" className="text-xs">
-                {payloadError}
-              </FormError>
-              <Button size="sm" variant="secondary" onClick={checkPayload}>
-                Check this payload
-              </Button>
-            </div>
+            <Disclosure label="Advanced: check an event you write yourself">
+              <div className="mt-2 space-y-2">
+                <FormRow
+                  label="Event (JSON)"
+                  htmlFor="event-check-payload"
+                  hint="Ctrl or Cmd + Enter checks it."
+                  error={payloadError}
+                  size="sm"
+                >
+                  <Textarea
+                    id="event-check-payload"
+                    value={payloadText}
+                    onChange={(event) => {
+                      setPayloadText(event.target.value);
+                      setEmptyPayload(false);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                        event.preventDefault();
+                        checkPayload();
+                      }
+                    }}
+                    placeholder='{"severity": "high"}'
+                    className="min-h-24 font-mono text-xs"
+                    spellCheck={false}
+                  />
+                </FormRow>
+                <Button size="sm" variant="secondary" onClick={checkPayload}>
+                  Check this event
+                </Button>
+              </div>
+            </Disclosure>
           </div>
         ) : result.state === "denied" ? (
           <p className="text-sm text-muted-foreground italic">
@@ -183,9 +178,9 @@ export const EventCheckDialog: React.FC<{
 };
 
 /**
- * "Check as a member": pick an outcome trigger and one of the systems its
- * target matches (from `previewTarget`, readable systems only); the backend
- * builds the event from that system's current state and last change.
+ * "Check one system": pick a trigger and one of the systems it covers (from
+ * `previewTarget`, readable systems only); the backend builds the event from
+ * that system's current state and last change.
  */
 const MemberCheckPicker: React.FC<{
   triggers: readonly MemberCheckTrigger[];
@@ -207,10 +202,9 @@ const MemberCheckPicker: React.FC<{
   if (!trigger) return null;
   return (
     <div className="space-y-2 rounded border border-border bg-card p-2">
-      <p className="text-xs font-semibold">Check as a member</p>
+      <p className="text-xs font-semibold">Check one system</p>
       <p className="text-xs text-muted-foreground">
-        Builds the event the outcome would see for one targeted system, from
-        its current state and its last change.
+        Uses the state the system has now and its last change.
       </p>
       <FormGrid columns={triggers.length > 1 ? 2 : 1}>
         {triggers.length > 1 && (
@@ -245,7 +239,7 @@ const MemberCheckPicker: React.FC<{
                     : preview.state === "error" || preview.state === "denied"
                       ? loadErrorText({ thing: "the systems" })
                       : systems.length === 0
-                        ? "No systems in the target"
+                        ? "The trigger covers no system"
                         : "Pick a system"
                 }
               />
@@ -266,7 +260,7 @@ const MemberCheckPicker: React.FC<{
         disabled={!systemId}
         onClick={() => onCheck({ triggerId: trigger.triggerId, systemId })}
       >
-        Check as this system
+        Check this system
       </Button>
       {previewData?.truncated && (
         <p className="text-xs text-muted-foreground">

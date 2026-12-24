@@ -11,7 +11,6 @@ import {
   channelTestInput,
   configDraftChanged,
   hasConfigFields,
-  isConfigMissing,
   layoutSummary,
   statusBadgeOf,
   type DeliveryStrategy,
@@ -41,6 +40,8 @@ function strategy(overrides: Partial<DeliveryStrategy> = {}): DeliveryStrategy {
     requiresOAuthLink: false,
     configSchema: schema as unknown as Record<string, unknown>,
     enabled: false,
+    configured: true,
+    delivery: { state: "unknown" },
     storedSecretFields: [],
     ...overrides,
   };
@@ -53,29 +54,42 @@ describe("config presence", () => {
     expect(hasConfigFields({ strategy: strategy({ configSchema: {} }) })).toBe(false);
   });
 
-  it("is missing only with required fields and nothing saved", () => {
-    expect(isConfigMissing({ strategy: strategy() })).toBe(true);
-    expect(isConfigMissing({ strategy: strategy({ config: { host: "h" } }) })).toBe(false);
-    const optionalOnly = { type: "object", properties: { a: { type: "string" } } };
-    expect(isConfigMissing({ strategy: strategy({ configSchema: optionalOnly }) })).toBe(false);
-    expect(isConfigMissing({ strategy: strategy({ configSchema: { type: "object", properties: {} } }) })).toBe(false);
-  });
 });
 
 describe("channelStatus", () => {
-  it("is Enabled when on and configured", () => {
-    expect(channelStatus({ strategy: strategy({ enabled: true, config: { host: "h" } }) })).toBe("enabled");
+  const failing = { state: "failing" as const, reason: "The mail server refused the connection." };
+  it("takes the server's verdict, whatever the form's schema says", () => {
+    // A webhook channel: its one field has a default, so nothing is missing.
+    expect(
+      channelStatus({
+        strategy: { configured: true, enabled: true, delivery: { state: "working" } },
+      }),
+    ).toBe("working");
   });
-  it("is Disabled when off but configured", () => {
-    expect(channelStatus({ strategy: strategy({ config: { host: "h" } }) })).toBe("disabled");
+  it("is not set up while a needed setting is missing, even when it is on", () => {
+    expect(
+      channelStatus({ strategy: { configured: false, enabled: true, delivery: failing } }),
+    ).toBe("not-set-up");
   });
-  it("is Not configured while required settings are missing, even when on", () => {
-    expect(channelStatus({ strategy: strategy({ enabled: true }) })).toBe("not-configured");
+  it("is off when it is switched off, however it did before", () => {
+    expect(
+      channelStatus({ strategy: { configured: true, enabled: false, delivery: failing } }),
+    ).toBe("off");
   });
-  it("maps each status to a word", () => {
-    expect(statusBadgeOf({ status: "enabled" }).label).toBe("Enabled");
-    expect(statusBadgeOf({ status: "disabled" }).label).toBe("Disabled");
-    expect(statusBadgeOf({ status: "not-configured" }).label).toBe("Not configured");
+  it("is never green without a delivery that arrived", () => {
+    const status = channelStatus({
+      strategy: { configured: true, enabled: true, delivery: { state: "unknown" } },
+    });
+    expect(statusBadgeOf({ status })).toEqual({
+      status: "neutral",
+      label: "On, not used lately",
+    });
+  });
+  it("maps each status to words", () => {
+    const words = (["not-set-up", "off", "working", "not-working"] as const).map(
+      (status) => statusBadgeOf({ status }).label,
+    );
+    expect(words).toEqual(["Not set up", "Off", "Working", "Not working"]);
   });
 });
 
@@ -83,13 +97,13 @@ describe("channelRows", () => {
   it("sorts by name and picks Set up or Edit", () => {
     const rows = channelRows({
       strategies: [
-        strategy({ qualifiedId: "b", displayName: "Slack", description: "Post to Slack.", config: { host: "x" }, enabled: true }),
-        strategy({ qualifiedId: "a", displayName: "Email" }),
+        strategy({ qualifiedId: "b", displayName: "Slack", description: "Post to Slack.", enabled: true, delivery: { state: "failing", reason: "invalid_auth" } }),
+        strategy({ qualifiedId: "a", displayName: "Email", configured: false }),
       ],
     });
     expect(rows.map((row) => row.name)).toEqual(["Email", "Slack"]);
-    expect(rows[0]).toMatchObject({ actionLabel: "Set up", status: "not-configured", description: "Uses each person's sign-in email" });
-    expect(rows[1]).toMatchObject({ actionLabel: "Edit", status: "enabled", description: "Post to Slack." });
+    expect(rows[0]).toMatchObject({ actionLabel: "Set up", status: "not-set-up", reason: undefined, description: "Uses each person's sign-in email" });
+    expect(rows[1]).toMatchObject({ actionLabel: "Edit", status: "not-working", reason: "invalid_auth", description: "Post to Slack." });
   });
 });
 

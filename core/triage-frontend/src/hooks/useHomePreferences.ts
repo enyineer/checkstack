@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 import { TriageApi } from "@checkstack/triage-common";
@@ -24,10 +25,18 @@ export function useHomePreferences() {
     // plugin's queries; the minute lets a change made on another device show
     // up on the next window focus.
     staleTime: 60_000,
+    // Home waits for this answer. When it cannot be read there is nothing to
+    // wait for: the server picks the default scope and the list still loads.
+    retry: false,
   });
+  // Trying again after a failure is not "still loading": the callers already
+  // went on without the preferences, and must not wait (and hide) again.
+  const failed = useRef(false);
+  if (query.state === "error") failed.current = true;
+  else if (query.state === "ready") failed.current = false;
   return {
     userId,
     preferences: readyData(query),
-    isLoading: query.state === "loading",
+    isLoading: query.state === "loading" && !failed.current,
   };
 }

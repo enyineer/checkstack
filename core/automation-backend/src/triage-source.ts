@@ -16,7 +16,7 @@ import {
   type TriageTaskDraft,
   type TriageTaskSource,
 } from "@checkstack/triage-backend-api";
-import { and, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, eq, gte, inArray } from "drizzle-orm";
 import * as schema from "./schema";
 import { automationRuns, automations } from "./schema";
 
@@ -51,8 +51,8 @@ export interface AutomationRunRow {
   id: string;
   automationId: string;
   automationName: string;
-  /** `trigger_payload ->> 'systemId'`, when the trigger carried one. */
-  systemId: string | null;
+  /** Every system the run was about; empty when its trigger is not about one. */
+  systemIds: string[];
   status: string;
   errorMessage: string | null;
   startedAt: Date;
@@ -88,39 +88,41 @@ export function deriveAutomationTriageDrafts({
   failedRuns: readonly AutomationRunRow[];
   successfulRuns: readonly AutomationRunRow[];
 }): TriageIssueDraft[] {
-  const keyOf = (run: AutomationRunRow) => `${run.automationId}\u0000${run.systemId}`;
+  const keyOf = (run: AutomationRunRow, systemId: string) =>
+    `${run.automationId}\u0000${systemId}`;
   const lastSuccess = new Map<string, number>();
   for (const run of successfulRuns) {
-    if (!run.systemId) continue;
-    const key = keyOf(run);
-    lastSuccess.set(
-      key,
-      Math.max(lastSuccess.get(key) ?? 0, run.startedAt.getTime()),
-    );
+    for (const systemId of run.systemIds) {
+      const key = keyOf(run, systemId);
+      lastSuccess.set(
+        key,
+        Math.max(lastSuccess.get(key) ?? 0, run.startedAt.getTime()),
+      );
+    }
   }
   const groups = new Map<
     string,
-    { newest: AutomationRunRow; oldest: AutomationRunRow; count: number }
+    { systemId: string; newest: AutomationRunRow; oldest: AutomationRunRow; count: number }
   >();
   for (const run of failedRuns) {
-    if (!run.systemId) continue;
-    const key = keyOf(run);
-    const group = groups.get(key);
-    if (!group) {
-      groups.set(key, { newest: run, oldest: run, count: 1 });
-      continue;
+    for (const systemId of run.systemIds) {
+      const key = keyOf(run, systemId);
+      const group = groups.get(key);
+      if (!group) {
+        groups.set(key, { systemId, newest: run, oldest: run, count: 1 });
+        continue;
+      }
+      group.count += 1;
+      if (run.startedAt > group.newest.startedAt) group.newest = run;
+      if (run.startedAt < group.oldest.startedAt) group.oldest = run;
     }
-    group.count += 1;
-    if (run.startedAt > group.newest.startedAt) group.newest = run;
-    if (run.startedAt < group.oldest.startedAt) group.oldest = run;
   }
   const linkRule = automationAccess.read.qualifiedId;
   const drafts: TriageIssueDraft[] = [];
-  for (const [key, { newest, oldest, count }] of groups) {
+  for (const [key, { systemId, newest, oldest, count }] of groups) {
     if ((lastSuccess.get(key) ?? 0) > newest.startedAt.getTime()) continue;
-    if (!newest.systemId) continue;
     const draft: TriageIssueDraft = {
-      systemId: newest.systemId,
+      systemId,
       dedupeKey: newest.automationId,
       kind: AUTOMATION_TRIAGE_KIND.id,
       severity: "warn",
@@ -139,8 +141,8 @@ export function deriveAutomationTriageDrafts({
 }
 
 /**
- * The automation triage source: recently failed runs whose trigger carried a
- * `systemId`. Read from the durable runs table (identical on every pod);
+ * The automation triage source: recently failed runs that were about a
+ * system. Read from the durable runs table (identical on every pod);
  * triage gates it on `automation.read` per AUTOMATION id. Change detection is
  * announced by the run store when a run finishes (the 15 s cache TTL bounds the rest).
  */
@@ -192,7 +194,7 @@ export function deriveAutomationFailedTasks({
     { run: AutomationRunRow; count: number }
   >();
   for (const run of failedRuns) {
-    if (inScope && run.systemId && !inScope.has(run.systemId)) continue;
+    if (inScope && run.systemIds.length > 0 && !run.systemIds.some((id) => inScope.has(id))) continue;
     const entry = newestByAutomation.get(run.automationId);
     if (!entry) {
       newestByAutomation.set(run.automationId, { run, count: 1 });
@@ -215,7 +217,8 @@ export function deriveAutomationFailedTasks({
             : (run.errorMessage ?? "Run failed"),
         href: runHref(run),
       };
-      if (run.systemId) task.systemId = run.systemId;
+      const systemId = run.systemIds.find((id) => !inScope || inScope.has(id));
+      if (systemId) task.systemId = systemId;
       return task;
     });
 }
@@ -276,9 +279,7 @@ export function createAutomationRunReader({
         id: automationRuns.id,
         automationId: automationRuns.automationId,
         automationName: automations.name,
-        systemId: sql<
-          string | null
-        >`${automationRuns.triggerPayload} ->> 'systemId'`,
+        systemIds: automationRuns.systemIds,
         status: automationRuns.status,
         errorMessage: automationRuns.errorMessage,
         startedAt: automationRuns.startedAt,

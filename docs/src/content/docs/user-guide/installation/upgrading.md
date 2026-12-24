@@ -111,7 +111,7 @@ A quick post-flight check:
 1. **Hit `/.checkstack/ready`.** It should return 200. If it returns 503 for more than a few minutes, see [Installation troubleshooting](/checkstack/user-guide/troubleshooting/).
 2. **Log in.** Open `BASE_URL` and confirm the UI loads. New features from the release notes should be visible.
 3. **Verify health checks still run.** Open a system's **Checks** tab (`/systems/<id>/checks`) and confirm the latest run timestamp is recent.
-4. **Verify external delivery still works.** Send a test notification, or check **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) for recent successful entries.
+4. **Verify external delivery still works.** Send a test notification, or check **Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`) for recent successful entries.
 5. **Read the notice.** If the upgrade changed how something works on your instance, administrators see it once in the app, and later under **Settings > About this installation > Updates**, section **What changed**.
 
 ## Rolling back

@@ -8,8 +8,8 @@ import { pluginMetadata } from "./plugin-metadata";
 export const gitopsProblemMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    headline: "GitOps sync from {target} on {host} failed",
-    headlineRecovered: "GitOps sync from {target} on {host} works again",
+    headline: "GitOps sync from “{target}” on {host} failed",
+    headlineRecovered: "GitOps sync from “{target}” on {host} works again",
     symptom: "Could not read the repository",
     symptomRecovered: "The repository is readable again",
     itemRepository: "{target}",

@@ -423,3 +423,18 @@ export function revealNeedsDockedList({
 }): boolean {
   return anchor !== undefined && revealTarget({ anchor })?.kind === "route";
 }
+
+/**
+ * Whether the anchored entry belongs to the app's own list, which a sidebar
+ * mode (Settings) replaces: a level-1 entry, Settings itself or a child page.
+ * Pure.
+ */
+export function revealNeedsAppList({
+  anchor,
+}: {
+  anchor: string | undefined;
+}): boolean {
+  if (anchor === undefined) return false;
+  const kind = revealTarget({ anchor })?.kind;
+  return kind === "route" || kind === "node";
+}

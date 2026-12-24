@@ -8,24 +8,15 @@ import {
   SystemStateBadgesSlot,
   systemBadgeOrderClass,
 } from "@checkstack/catalog-common";
-import { SLO_TIER_LABEL } from "@checkstack/slo-common";
+import { SLO_TIER_LABEL, classifySloStatus } from "@checkstack/slo-common";
 import { SloApi } from "../api";
-import { StatusBadge, type StatusBadgeProps } from "@checkstack/ui";
+import { StatusBadge } from "@checkstack/ui";
 import { useSloBadgeDataOptional } from "./SloBadgeDataProvider";
 
 type Props = SlotContext<typeof SystemStateBadgesSlot>;
 
-const SloBadge: React.FC<Pick<StatusBadgeProps, "status" | "label">> = ({
-  status,
-  label,
-}) => (
-  <StatusBadge
-    status={status}
-    size="sm"
-    label={label}
-    className={systemBadgeOrderClass({ status })}
-  />
-);
+/** The tiers a system shows, worst first. */
+const PROBLEM_TIERS = ["breaching", "degraded", "at-risk"] as const;
 
 /**
  * Badge displaying if a system's SLO is missed, losing time now or at risk.
@@ -57,16 +48,17 @@ export const SystemSloBadge: React.FC<Props> = ({ system }) => {
 
   if (!data || data.length === 0) return;
 
-  // Determine worst status across all SLOs for this system
-  const hasBreaching = data.some((item) => item.status.isBreaching);
-  const hasDegraded = data.some((item) => item.status.hasOpenDowntime);
-  const hasAtRisk = data.some(
-    (item) => item.status.errorBudgetRemainingPercent <= 20,
+  // The worst SLO decides. It is Degraded at most: an SLO never makes a system
+  // Down (see `deriveSloSignal`).
+  const tiers = new Set(data.map((item) => classifySloStatus(item.status)));
+  const worst = PROBLEM_TIERS.find((tier) => tiers.has(tier));
+  if (!worst) return;
+  return (
+    <StatusBadge
+      status="degraded"
+      size="sm"
+      label={SLO_TIER_LABEL[worst]}
+      className={systemBadgeOrderClass({ status: "degraded" })}
+    />
   );
-
-  if (hasBreaching) return <SloBadge status="down" label={SLO_TIER_LABEL.breaching} />;
-  if (hasDegraded) return <SloBadge status="degraded" label={SLO_TIER_LABEL.degraded} />;
-  if (hasAtRisk) return <SloBadge status="degraded" label={SLO_TIER_LABEL["at-risk"]} />;
-
-  return;
 };

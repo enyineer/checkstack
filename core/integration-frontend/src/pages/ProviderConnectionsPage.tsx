@@ -6,30 +6,23 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Plug, Plus, Settings2 } from "lucide-react";
+import { Plus, Settings2 } from "lucide-react";
 import {
   NotFound,
   QueryErrorState,
   SettingsPageLayout,
-  StatusBadge,
-  ResultVerdictLine,
   Button,
   DynamicIcon,
   EmptyState,
-  DataTable,
-  type ListColumns,
-  type RowActionSet,
-  timeColumn,
   useToast,
   useConfirm,
-  Spinner,
 } from "@checkstack/ui";
 import {
   resolveRoute,
-  simpleTestEnvelope,
   type ConnectionTestResult,
   type LucideIconName,
   doneText,
+  userFacingErrorText,
 } from "@checkstack/common";
 import {
   accessApiRef,
@@ -43,9 +36,15 @@ import {
   IntegrationApi,
   integrationContract,
   integrationRoutes,
+  type ConnectionUsage,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
-import { presentConnectionStatus } from "../components/connectionStatus.logic";
+import {
+  ConnectionsTable,
+  type ConnectionActionGates,
+} from "../components/ConnectionsTable";
+import { connectionDeleteFacts } from "../components/connectionUsage.logic";
+import { ConnectionUses } from "../components/ConnectionUses";
 
 export const ProviderConnectionsPage = () => {
   const { providerId } = useParams<{ providerId: string }>();
@@ -72,6 +71,9 @@ export const ProviderConnectionsPage = () => {
     Record<string, ConnectionTestResult>
   >({});
 
+  // The connection whose uses are being looked up, before the delete question.
+  const [checkingUsageId, setCheckingUsageId] = useState<string | undefined>();
+
   // Queries using hooks
   const providersRead = client.listProviders.useGatedQuery({});
   const providers = readyData(providersRead) ?? [];
@@ -97,17 +99,14 @@ export const ProviderConnectionsPage = () => {
     routeId: "integration.connections",
     label: provider?.displayName,
   });
-  // Provider glyph used as the leading identity chip on each connection row.
-  const providerIcon: LucideIconName =
-    (provider?.icon as LucideIconName | undefined) ?? "Settings2";
-
   // The editor page saves; the list only needs its gates for the buttons.
   const accessApi = useApi(accessApiRef);
   const createAccess = accessApi.useProcedureAccess(integrationContract.createConnection);
   const updateAccess = accessApi.useProcedureAccess(integrationContract.updateConnection);
 
   const deleteMutation = client.deleteConnection.useGatedMutation({
-    toast: { ok: doneText({ thing: "Connection", done: "deleted" }), fail: "Could not delete the connection" },
+    // A failure stays in the question, see `run` below.
+    toast: { ok: doneText({ thing: "Connection", done: "deleted" }) },
   });
 
   const testMutation = client.testConnection.useGatedMutation({
@@ -124,10 +123,10 @@ export const ProviderConnectionsPage = () => {
       }
       setTestingId(undefined);
     },
-    onError: (_error, variables) => {
+    onError: (error, variables) => {
       setTestResults((prev) => ({
         ...prev,
-        [variables.id]: { ok: false, message: "Test failed" },
+        [variables.id]: { ok: false, message: userFacingErrorText({ error }) },
       }));
       setTestingId(undefined);
     },
@@ -139,12 +138,24 @@ export const ProviderConnectionsPage = () => {
   };
 
   const openDeleteConfirm = async (connection: ProviderConnectionRedacted) => {
-    const confirmed = await confirm.confirmDelete({
+    // Ask first what needs it, so the question can name it. An unreadable
+    // answer is said as such, never as "nothing uses it".
+    setCheckingUsageId(connection.id);
+    let usage: ConnectionUsage | undefined;
+    try {
+      usage = await client.getConnectionUsage.call({ id: connection.id });
+    } catch {
+      usage = undefined;
+    }
+    setCheckingUsageId(undefined);
+    const { loses, shown, more } = connectionDeleteFacts({ usage });
+    await confirm.confirmDelete({
       type: "connection",
       name: connection.name,
-      loses: "Its address and credentials are deleted. Whatever still uses it stops working.",
+      loses,
+      ...(shown.length > 0 || more ? { details: <ConnectionUses shown={shown} more={more} /> } : {}),
+      run: () => deleteMutation.mutateAsync({ id: connection.id }),
     });
-    if (confirmed) deleteMutation.mutate({ id: connection.id });
   };
 
   const connectionActionGates: ConnectionActionGates = {
@@ -153,38 +164,6 @@ export const ProviderConnectionsPage = () => {
     delete: deleteMutation.allowed,
   };
   const canCreate = createAccess.allowed && provider !== undefined;
-
-  const columns: ListColumns<ProviderConnectionRedacted> = {
-    status: {
-      cell: (conn) => <ConnectionStatus testResult={testResults[conn.id]} />,
-      width: "9rem",
-    },
-    name: {
-      text: (conn) => conn.name,
-      badge: () => (
-        <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
-          <DynamicIcon name={providerIcon} className="h-3.5 w-3.5" />
-        </span>
-      ),
-    },
-    facts: [
-      timeColumn<ProviderConnectionRedacted>({
-        id: "created",
-        header: "Created",
-        mode: "date",
-        value: (conn) => conn.createdAt,
-      }),
-    ],
-    actions: (conn) =>
-      connectionActions({
-        connection: conn,
-        isTesting: testingId === conn.id,
-        can: connectionActionGates,
-        onTest: handleTest,
-        onEdit: openEdit,
-        onDelete: (connection) => void openDeleteConfirm(connection),
-      }),
-  };
 
   const notFound = (
     <NotFound
@@ -231,7 +210,7 @@ export const ProviderConnectionsPage = () => {
     <SettingsPageLayout
       width="table"
       title={`${provider?.displayName ?? "Provider"} connections`}
-      description="Each connection holds the credentials and base configuration this provider needs. Automations and subscriptions pick one by name."
+      description={`Each connection holds an address and a way to sign in. ${provider?.usedBy ?? "Automations"} can use it by its name.`}
       loading={loading}
       createAction={
         canCreate ? (
@@ -252,14 +231,14 @@ export const ProviderConnectionsPage = () => {
               className="h-12 w-12"
             />
           }
-          title="No connections configured"
-          description={`A connection holds the credentials and base configuration that ${provider?.displayName ?? "this provider"} needs in order to deliver events from Checkstack. Once a connection exists automations and subscriptions can use it.`}
+          title="No connections yet"
+          description={`A connection lets Checkstack sign in to ${provider?.displayName ?? "this provider"}. ${provider?.usedBy ?? "Automations"} can use it as soon as it exists.`}
           steps={
             canCreate
               ? [
-                  "Click “New connection” and fill in the credentials this provider needs.",
-                  "Give the connection a name that says where it points (for example “Prod Jira” and “Sandbox Jira”).",
-                  "Use the connection from an automation or an integration subscription.",
+                  `Choose New connection and enter how to sign in to ${provider?.displayName ?? "this provider"}.`,
+                  "Give it a name that says where it points, for example Production or Sandbox.",
+                  "Test it, then pick it where you need it.",
                 ]
               : undefined
           }
@@ -274,88 +253,17 @@ export const ProviderConnectionsPage = () => {
           ownsCreateAction
         />
       ) : (
-        <DataTable
-          noun={{ singular: "connection", plural: "connections" }}
-          data={connections}
-          columns={columns}
-          getRowId={(conn) => conn.id}
-          // No second panel surface inside the page.
-          surface={false}
+        <ConnectionsTable
+          connections={connections}
+          testResults={testResults}
+          can={connectionActionGates}
+          testingId={testingId}
+          checkingUsageId={checkingUsageId}
+          onTest={handleTest}
+          onEdit={openEdit}
+          onDelete={(connection) => void openDeleteConfirm(connection)}
         />
       )}
     </SettingsPageLayout>
   );
-};
-
-interface ConnectionStatusProps {
-  testResult: ConnectionTestResult | undefined;
-}
-
-/**
- * Shared connection status indicator, rendered in both the desktop table cell
- * and the mobile card: a neutral "Untested" word before any test runs,
- * "Connected" (up) on success and "Failed" (down) on failure, each as a
- * Porcelain status glyph plus word. A failure adds the ResultVerdictLine
- * with the reason.
- */
-const ConnectionStatus = ({ testResult }: ConnectionStatusProps) => {
-  const { label, status } = presentConnectionStatus({ testResult });
-  if (!testResult || testResult.ok || !testResult.message) {
-    return <StatusBadge size="sm" status={status} label={label} />;
-  }
-  // A failed test keeps its reason on the row, not only in a toast.
-  return (
-    <div className="flex flex-col gap-1">
-      <StatusBadge size="sm" status={status} label={label} />
-      <ResultVerdictLine
-        subject="Connection test"
-        className="text-xs"
-        result={simpleTestEnvelope({ success: false, message: testResult.message })}
-      />
-    </div>
-  );
-};
-
-/** Which per-connection actions the caller may use (from the procedure gates). */
-interface ConnectionActionGates {
-  test: boolean;
-  edit: boolean;
-  delete: boolean;
-}
-
-interface ConnectionActionsProps {
-  connection: ProviderConnectionRedacted;
-  can: ConnectionActionGates;
-  isTesting: boolean;
-  onTest: (connectionId: string) => void;
-  onEdit: (connection: ProviderConnectionRedacted) => void;
-  onDelete: (connection: ProviderConnectionRedacted) => void;
-}
-
-/** What the caller may do with one connection, each action on its own gate. */
-const connectionActions = ({
-  connection,
-  can,
-  isTesting,
-  onTest,
-  onEdit,
-  onDelete,
-}: ConnectionActionsProps): RowActionSet | undefined => {
-  const test = {
-    label: "Test",
-    icon: isTesting ? Spinner : Plug,
-    disabledReason: isTesting ? "Testing the connection" : undefined,
-    onClick: () => onTest(connection.id),
-  };
-  const edit = { kind: "edit", onClick: () => onEdit(connection) } as const;
-  const remove = { kind: "delete", onClick: () => onDelete(connection) } as const;
-  if (can.edit) {
-    return {
-      primary: edit,
-      more: [...(can.test ? [test] : []), ...(can.delete ? [remove] : [])],
-    };
-  }
-  if (can.test) return { primary: test, more: can.delete ? [remove] : [] };
-  if (can.delete) return { primary: remove };
-  return undefined;
 };

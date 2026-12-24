@@ -10,6 +10,7 @@ function run(id: string, automationId: string, minute: number): SystemAutomation
     triggerEventId: "e",
     contextKey: "sys-1",
     status: "success",
+    failedSteps: 0,
     startedAt: new Date(Date.UTC(2026, 0, 1, 0, minute)),
   };
 }
