@@ -28,10 +28,10 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
   >
     <Link
       to={resolveRoute(sloRoutes.routes.detail, { sloId: card.id })}
-      className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground no-underline hover:text-foreground"
+      className="flex min-w-0 items-baseline gap-2 text-sm text-muted-foreground no-underline hover:text-foreground"
     >
       <StatusGlyph status={card.status} />
-      <span className="truncate">
+      <span className="min-w-0 break-words">
         {card.name} · {card.targetLabel}
       </span>
     </Link>
@@ -43,6 +43,8 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
     <SloScale
       remainingPercent={card.remainingPercent}
       status={card.status}
+      // A missed SLO is Degraded on the system page, the outline included.
+      className={card.remainingPercent === null || card.remainingPercent > 0 ? undefined : "ring-status-degraded"}
       ariaLabel={
         card.remainingPercent === null
           ? `${card.name}: no data yet`

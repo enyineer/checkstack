@@ -13,6 +13,10 @@ import { resolveRoute } from "@checkstack/common";
 import { Button, DataTable, timeColumn, type ListColumns } from "@checkstack/ui";
 import { anomalyStateWord, describeFactor } from "../pages/anomaliesPage.logic";
 
+/** Only a confirmed anomaly can be ignored (the backend refuses the rest); an ignored one can be brought back. */
+const canBeIgnored = (anomaly: AnomalyDto): boolean =>
+  anomaly.state === "anomaly" || (anomaly.suppressedAt !== null && anomaly.state !== "recovered");
+
 /** "Ignore" / "Stop ignoring" for one row, gated on the contract. */
 const IgnoreAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
   const client = usePluginClient(AnomalyApi);
@@ -27,7 +31,7 @@ const IgnoreAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
   });
   const input = { systemId: anomaly.systemId, anomalyId: anomaly.id };
 
-  if (anomaly.suppressedAt !== null && anomaly.state !== "recovered") {
+  if (anomaly.suppressedAt !== null) {
     if (!stopIgnoring.allowed) return <></>;
     return (
       <Button
@@ -40,8 +44,7 @@ const IgnoreAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
       </Button>
     );
   }
-  // Only confirmed rows can be ignored (the backend refuses the rest).
-  if (anomaly.state !== "anomaly" || !ignore.allowed) return <></>;
+  if (!ignore.allowed) return <></>;
   return (
     <Button
       variant="ghost"
@@ -163,14 +166,20 @@ export const AnomalyTable: React.FC<AnomalyTableProps> = ({
         priority: "low",
       }),
     ],
-    actions: (anomaly) => ({
-      controls: (
-        <>
-          {rowControls?.(anomaly)}
-          <IgnoreAction anomaly={anomaly} />
-        </>
-      ),
-    }),
+    actions: (anomaly) => {
+      const more = rowControls?.(anomaly);
+      const ignorable = canBeIgnored(anomaly);
+      // A row without buttons gets no empty strip for them on a phone card.
+      if (!more && !ignorable) return {};
+      return {
+        controls: (
+          <>
+            {more}
+            {ignorable && <IgnoreAction anomaly={anomaly} />}
+          </>
+        ),
+      };
+    },
   };
 
   return (

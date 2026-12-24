@@ -91,8 +91,8 @@ export function AnomalySettingsForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
-        <div className="space-y-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+        <div className="min-w-0 flex-[1_1_14rem] space-y-0.5">
           <Label className="text-base font-medium">{copy.enabledLabel}</Label>
           <div className="text-sm text-muted-foreground">
             {copy.enabledDescription}

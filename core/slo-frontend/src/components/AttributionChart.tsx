@@ -79,7 +79,12 @@ export const AttributionChart: React.FC<AttributionChartProps> = (props) => {
         {view.dependencyText && (
           <LegendItem swatch="bg-status-degraded">{view.dependencyText}</LegendItem>
         )}
-        <LegendItem swatch="border border-border bg-inset">{view.balanceText}</LegendItem>
+        {view.usedUpAtPercent === null ? (
+          <LegendItem swatch="border border-border bg-inset">{view.balanceText}</LegendItem>
+        ) : (
+          // The part above the allowance is not a color of its own in the bar.
+          <li>{view.balanceText}</li>
+        )}
       </ul>
 
       {view.dependencies.length > 0 && (
