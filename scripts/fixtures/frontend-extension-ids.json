@@ -101,7 +101,12 @@
       "automation.tour"
     ]
   },
-  "backstage": {},
+  "backstage": {
+    "core.forms.field-renderer": [
+      "backstage.field-renderer.group-teams",
+      "backstage.field-renderer.team"
+    ]
+  },
   "cache": {},
   "catalog": {
     "automation.entity-links": [
