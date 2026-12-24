@@ -106,7 +106,7 @@ describe("SatelliteListPage rows", () => {
     createdAt: new Date(),
     status: "offline",
   };
-  const render = (handlers: { rotateSatelliteToken?: () => Promise<{ token: string; satellite: SatelliteWithStatus }> }) =>
+  const render = (handlers: { rotateSatelliteToken?: () => Promise<{ token: string; imageTag: string; satellite: SatelliteWithStatus }> }) =>
     renderPlugin({
       ui: <SatelliteListPage />,
       overrides: [signedOutSession],
@@ -124,7 +124,7 @@ describe("SatelliteListPage rows", () => {
 
   it("replaces a token and shows a command that starts the satellite with the new one", async () => {
     const view = await render({
-      rotateSatelliteToken: async () => ({ token: "new-token", satellite }),
+      rotateSatelliteToken: async () => ({ token: "new-token", imageTag: "1.0.0-rc.18", satellite }),
     });
     await askToReplace(view);
     expect(await view.findByText("Copy your satellite token now")).toBeTruthy();
@@ -147,7 +147,7 @@ describe("SatelliteListPage rows", () => {
     expect(command.indexOf("docker rm -fv")).toBeLessThan(command.indexOf("docker run -d"));
     // The browser image is offered here too.
     act(() => view.getByRole("radio", { name: "With browser" }).click());
-    expect(document.querySelector("pre")?.textContent).toContain("checkstack-satellite-browser:latest");
+    expect(document.querySelector("pre")?.textContent).toContain("checkstack-satellite-browser:1.0.0-rc.18");
   });
 
   it("keeps the question open with the reason when the token could not be replaced", async () => {

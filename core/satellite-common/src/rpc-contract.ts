@@ -15,6 +15,12 @@ import {
   SatelliteTagsSchema,
 } from "./schemas";
 
+const SatelliteImageTagSchema = z
+  .string()
+  .describe(
+    "Tag of the satellite container image that fits this server: its release version, or `latest` for a build that has none.",
+  );
+
 /**
  * RPC contract for satellite management.
  * Consumed by satellite-frontend for the management UI.
@@ -100,8 +106,9 @@ export const satelliteContract = {
     .output(
       z.object({
         satellite: SatelliteWithStatusSchema,
-        /** Plaintext token — shown once, never stored */
+        /** Plaintext token, shown once, never stored */
         token: z.string(),
+        imageTag: SatelliteImageTagSchema,
       }),
     ),
 
@@ -191,6 +198,7 @@ export const satelliteContract = {
       z.object({
         satellite: SatelliteWithStatusSchema,
         token: z.string(),
+        imageTag: SatelliteImageTagSchema,
       }),
     ),
 

@@ -1,22 +1,24 @@
 /** The two satellite images: the standard agent, and the agent plus Chromium. */
 export type SatelliteImageVariant = "standard" | "browser";
 
-/** Image repository and tag convention used by the generated commands. */
+/** Image repository used by the generated commands. The server names the tag. */
 const SATELLITE_IMAGE_REPOSITORY = "ghcr.io/enyineer/checkstack-satellite";
-const SATELLITE_IMAGE_TAG = "latest";
 const CONTAINER_NAME = "checkstack-satellite";
 
-/** The full image reference for a variant, for example `ghcr.io/enyineer/checkstack-satellite-browser:latest`. */
+/** The full image reference for a variant, for example `ghcr.io/enyineer/checkstack-satellite-browser:1.0.0`. */
 export function satelliteImage({
   variant,
+  tag,
 }: {
   variant: SatelliteImageVariant;
+  /** The version of this server, so that both run the same release. */
+  tag: string;
 }): string {
   const repository =
     variant === "browser"
       ? `${SATELLITE_IMAGE_REPOSITORY}-browser`
       : SATELLITE_IMAGE_REPOSITORY;
-  return `${repository}:${SATELLITE_IMAGE_TAG}`;
+  return `${repository}:${tag}`;
 }
 
 /** `text` as one shell word: in single quotes nothing is expanded or redirected. */
@@ -64,19 +66,22 @@ export function isLoopbackUrl({ url }: { url: string }): boolean {
  */
 export function buildSatelliteDeployCommand({
   variant,
+  imageTag,
   coreUrl,
   clientId,
   token,
   replacesContainer = false,
 }: {
   variant: SatelliteImageVariant;
+  /** `imageTag` of the answer that carried the token. */
+  imageTag: string;
   /** Where the satellite reaches Checkstack. */
   coreUrl: string;
   clientId: string;
   token: string;
   replacesContainer?: boolean;
 }): string {
-  const image = satelliteImage({ variant });
+  const image = satelliteImage({ variant, tag: imageTag });
   const env = {
     CHECKSTACK_CORE_URL: normalizeCoreUrl({ url: coreUrl }),
     CHECKSTACK_SATELLITE_CLIENT_ID: clientId,

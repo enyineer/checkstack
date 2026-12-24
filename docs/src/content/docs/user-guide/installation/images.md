@@ -42,14 +42,14 @@ To switch an existing deployment, change the image name and keep every other set
 
 ```bash
 # Server with Browser checks
-docker pull ghcr.io/enyineer/checkstack-browser:latest
+docker pull ghcr.io/enyineer/checkstack-browser:<version>
 
 # Satellite with Browser checks
-docker pull ghcr.io/enyineer/checkstack-satellite-browser:latest
+docker pull ghcr.io/enyineer/checkstack-satellite-browser:<version>
 ```
 
 The browser variants need the same container settings as script checks, plus `--device /dev/net/tun`. See [Run browser checks](/checkstack/user-guide/guides/run-browser-checks/#container-settings) for the full list.
 
 ## Versions
 
-All four images are built and tagged together on every release, so a given version tag exists for each of them. Pin the same version on the server and on every satellite. See [Upgrading](/checkstack/user-guide/installation/upgrading/) for the versioning policy.
+All four images are built and tagged together on every release, so a given version tag exists for each of them. A release candidate is tagged with its version only; `latest` is always the newest release. Pin the same version on the server and on every satellite. The version of your server is on the [About page](/checkstack/user-guide/reference/ui-tour/#about), and the command that Checkstack shows for a new satellite already has it. See [Upgrading](/checkstack/user-guide/installation/upgrading/) for the versioning policy.

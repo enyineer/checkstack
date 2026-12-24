@@ -48,13 +48,13 @@ The satellite opens a WebSocket to `CHECKSTACK_CORE_URL`.
 The satellite ships as a lean Docker image, built from `Dockerfile.satellite` in the repository. It bundles only `healthcheck-*` and `collector-*` plugins, not the full platform.
 
 ```bash
-docker pull ghcr.io/enyineer/checkstack-satellite:latest
+docker pull ghcr.io/enyineer/checkstack-satellite:<version>
 ```
 
 There are two satellite images. Use `checkstack-satellite` unless this satellite should run Browser checks from its network. In that case use `checkstack-satellite-browser` everywhere this guide says `checkstack-satellite`: it is the same program plus a Chromium, and a much larger image. See [Container images](/checkstack/user-guide/installation/images/) for all four Checkstack images.
 
 > [!TIP]
-> Pin the image tag to the same release as your core server in production. Running mismatched versions works in the short term but is not a supported configuration.
+> `<version>` is the version of your Checkstack server, for example `1.0.0`. The ready-made command in the **Create satellite** dialog already has it. Running mismatched versions works in the short term but is not a supported configuration.
 
 ## 5. Extract the sandbox seccomp profile
 
@@ -66,7 +66,7 @@ it once next to where you will run the container. This works offline and in
 air-gapped networks - it never touches GitHub or the core:
 
 ```bash
-docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \
+docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> \
   print-seccomp > checkstack-userns.json
 ```
 
@@ -89,7 +89,7 @@ docker run -d \
   -e CHECKSTACK_CORE_URL=https://checkstack.example.com \
   -e CHECKSTACK_SATELLITE_CLIENT_ID=<client-id> \
   -e CHECKSTACK_SATELLITE_TOKEN=<token> \
-  ghcr.io/enyineer/checkstack-satellite:latest
+  ghcr.io/enyineer/checkstack-satellite:<version>
 ```
 
 > [!TIP]

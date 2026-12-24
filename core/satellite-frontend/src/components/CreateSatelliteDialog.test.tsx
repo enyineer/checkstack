@@ -100,6 +100,7 @@ describe("CreateSatelliteDialog", () => {
               status: "offline" as const,
             },
             token: "secret-token",
+            imageTag: "1.0.0-rc.18",
           }),
         }),
       ],
@@ -115,7 +116,7 @@ describe("CreateSatelliteDialog", () => {
     expect(view.getByText(/Enter an address that starts with https/)).toBeTruthy();
     // Another network may reach Checkstack at another address, so it can be changed.
     typeInto(field("satellite-core-url"), "https://checkstack.example.com/");
-    await waitFor(() => expect(command()).toContain("checkstack-satellite:latest"));
+    await waitFor(() => expect(command()).toContain("checkstack-satellite:1.0.0-rc.18"));
     expect(command()).not.toContain("checkstack-satellite-browser");
 
     // Everything is filled in: the address, the client ID and the token.
@@ -127,8 +128,8 @@ describe("CreateSatelliteDialog", () => {
     expect(command()).not.toContain("docker rm");
 
     act(() => view.getByRole("radio", { name: "With browser" }).click());
-    await waitFor(() => expect(command()).toContain("checkstack-satellite-browser:latest"));
-    expect(command()).not.toContain("checkstack-satellite:latest");
+    await waitFor(() => expect(command()).toContain("checkstack-satellite-browser:1.0.0-rc.18"));
+    expect(command()).not.toContain("checkstack-satellite:1.0.0-rc.18");
     expect(view.getByTestId("sat-image-description").textContent).toContain("Chromium");
 
     act(() => view.getByRole("radio", { name: "Standard" }).click());

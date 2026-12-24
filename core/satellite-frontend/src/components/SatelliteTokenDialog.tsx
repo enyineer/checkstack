@@ -23,6 +23,8 @@ import {
 export interface SatelliteCredentials {
   clientId: string;
   token: string;
+  /** Tag of the image that fits this server. */
+  imageTag: string;
 }
 
 const DocLink: React.FC<{ slug: AppDocSlug; children: React.ReactNode }> = ({ slug, children }) => (
@@ -42,7 +44,7 @@ export const SatelliteTokenDialog: React.FC<
     replaced?: boolean;
     onClose: () => void;
   }
-> = ({ clientId, token, replaced = false, onClose }) => {
+> = ({ clientId, token, imageTag, replaced = false, onClose }) => {
   const { baseUrl } = useRuntimeConfig();
   const [variant, setVariant] = useState<SatelliteImageVariant>("standard");
   const [coreUrl, setCoreUrl] = useState(baseUrl);
@@ -51,6 +53,7 @@ export const SatelliteTokenDialog: React.FC<
 
   const command = buildSatelliteDeployCommand({
     variant,
+    imageTag,
     coreUrl,
     clientId,
     token,

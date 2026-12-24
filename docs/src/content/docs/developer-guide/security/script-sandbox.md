@@ -647,7 +647,7 @@ no core round-trip required:
 
 ```bash
 # Extract the profile once on the satellite host:
-docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \
+docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> \
   print-seccomp > checkstack-userns.json
 
 # Then start the satellite with both relaxations:
@@ -659,7 +659,7 @@ docker run -d \
   -e CHECKSTACK_CORE_URL=https://checkstack.example.com \
   -e CHECKSTACK_SATELLITE_CLIENT_ID=<client-id> \
   -e CHECKSTACK_SATELLITE_TOKEN=<token> \
-  ghcr.io/enyineer/checkstack-satellite:latest
+  ghcr.io/enyineer/checkstack-satellite:<version>
 ```
 
 A ready-to-edit [`docker-compose-satellite.yml`](https://github.com/enyineer/checkstack/blob/main/docker-compose-satellite.yml)

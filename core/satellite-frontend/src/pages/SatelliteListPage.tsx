@@ -109,8 +109,8 @@ const SatelliteListPageContent: React.FC = () => {
       name: `the token of ${satellite.name}`,
       effect: "The old token stops working at once. The satellite stays offline until it runs with the new one.",
       run: async () => {
-        const { token } = await replaceTokenMutation.mutateAsync({ id: satellite.id });
-        issued = { clientId: satellite.id, token };
+        const { token, imageTag } = await replaceTokenMutation.mutateAsync({ id: satellite.id });
+        issued = { clientId: satellite.id, token, imageTag };
       },
     });
     if (!replaced) return;

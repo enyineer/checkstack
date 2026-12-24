@@ -106,6 +106,7 @@ function world() {
     lifecycle,
     logger: createMockLogger(),
     livenessCache: {} as SatelliteLivenessCache,
+    imageTag: "1.0.0",
   });
   const kind = buildSatelliteKind({ getLifecycle: () => lifecycle });
   const context = createMockRpcContext({

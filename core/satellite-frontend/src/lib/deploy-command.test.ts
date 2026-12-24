@@ -17,6 +17,7 @@ const args = {
   coreUrl: "https://checkstack.example.com",
   clientId: "11111111-1111-4111-8111-111111111111",
   token: "csat_example_token",
+  imageTag: "1.0.0-rc.18",
 } as const;
 
 /** Whether the shell can read the text at all: nothing runs. */
@@ -38,11 +39,11 @@ function dockerCalls({ command }: { command: string }): string[][] {
 
 describe("satelliteImage", () => {
   it("names the standard and the browser image", () => {
-    expect(satelliteImage({ variant: "standard" })).toBe(
-      "ghcr.io/enyineer/checkstack-satellite:latest",
+    expect(satelliteImage({ variant: "standard", tag: "1.0.0-rc.18" })).toBe(
+      "ghcr.io/enyineer/checkstack-satellite:1.0.0-rc.18",
     );
-    expect(satelliteImage({ variant: "browser" })).toBe(
-      "ghcr.io/enyineer/checkstack-satellite-browser:latest",
+    expect(satelliteImage({ variant: "browser", tag: "1.0.0-rc.18" })).toBe(
+      "ghcr.io/enyineer/checkstack-satellite-browser:1.0.0-rc.18",
     );
   });
 });
@@ -60,7 +61,7 @@ describe("buildSatelliteDeployCommand", () => {
         expect(command).not.toContain("#");
 
         const calls = dockerCalls({ command });
-        const image = satelliteImage({ variant });
+        const image = satelliteImage({ variant, tag: args.imageTag });
         expect(calls[0]).toEqual(["run", "--rm", image, "print-seccomp"]);
         expect(calls.length).toBe(replacesContainer ? 3 : 2);
         // The old container still holds the name, so it goes first.

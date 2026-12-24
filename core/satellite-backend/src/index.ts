@@ -24,6 +24,7 @@ import { satelliteCheckBridgeExtensionPoint } from "@checkstack/satellite-backen
 import { SatelliteCheckBridgeHost } from "./check-bridge";
 import { SatelliteService } from "./service";
 import { createSatelliteRouter } from "./router";
+import { satelliteImageTag } from "./satellite-image-tag";
 import { createSatelliteFollowResourceSync } from "./follow-resource-sync";
 import { createSatelliteLivenessCache } from "./liveness-cache";
 import { HeartbeatMonitor } from "./heartbeat-monitor";
@@ -107,10 +108,12 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         wsRegistry: hostServices.wsRegistry,
         secrets: coreServices.secrets,
+        platformInfo: coreServices.platformInfo,
       },
       init: async ({
         clients: { notification: notificationClient, auth: authClient },
         logger,
+        platformInfo,
         database,
         rpc,
         signalService,
@@ -239,6 +242,7 @@ export default createBackendPlugin({
           lifecycle,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
+          imageTag: satelliteImageTag({ releaseVersion: platformInfo.releaseVersion }),
           capabilities: capabilityRegistry,
         });
         rpc.registerRouter({ router, contract: satelliteContract });

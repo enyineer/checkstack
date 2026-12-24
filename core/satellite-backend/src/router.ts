@@ -25,10 +25,12 @@ export function createSatelliteRouter(props: {
    * would scale with the number of such checks.
    */
   livenessCache: SatelliteLivenessCache;
+  /** The satellite image that fits this server (`satelliteImageTag`). */
+  imageTag: string;
   /** Describes the capability ids agents advertise (the capability registry). */
   capabilities?: Pick<SatelliteCapabilityRouter, "listAdvertisedCapabilities">;
 }) {
-  const { service, lifecycle, logger, livenessCache, capabilities } = props;
+  const { service, lifecycle, logger, livenessCache, imageTag, capabilities } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -58,7 +60,7 @@ export function createSatelliteRouter(props: {
         input,
         caller: "rpc",
       });
-      return { satellite, token: plaintextToken };
+      return { satellite, token: plaintextToken, imageTag };
     }),
 
     deleteSatellite: os.deleteSatellite.handler(async ({ input }) => {
@@ -79,7 +81,7 @@ export function createSatelliteRouter(props: {
         throw notFound({ what: "Satellite", id: input.id });
       }
       logger.info(`Satellite token replaced: ${result.satellite.name}`);
-      return { satellite: result.satellite, token: result.plaintextToken };
+      return { satellite: result.satellite, token: result.plaintextToken, imageTag };
     }),
 
     getOnlineSatelliteIds: os.getOnlineSatelliteIds.handler(async () => {

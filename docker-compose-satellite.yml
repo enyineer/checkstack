@@ -29,7 +29,7 @@ name: checkstack-satellite
 # INSIDE the satellite image (version-matched to the agent), so extract it once -
 # this works fully offline / air-gapped, no GitHub or core access needed:
 #
-#   docker run --rm ghcr.io/enyineer/checkstack-satellite:latest \
+#   docker run --rm ghcr.io/enyineer/checkstack-satellite:${CHECKSTACK_VERSION:-latest} \
 #     print-seccomp > checkstack-userns.json
 #
 # If you cannot ship the profile file, replace the first line under
@@ -41,7 +41,9 @@ name: checkstack-satellite
 
 services:
   satellite:
-    image: ghcr.io/enyineer/checkstack-satellite:latest
+    # Run the version your Checkstack server runs: set CHECKSTACK_VERSION in .env
+    # (for example 1.0.0). A release candidate is never `latest`.
+    image: ghcr.io/enyineer/checkstack-satellite:${CHECKSTACK_VERSION:-latest}
     restart: unless-stopped
     env_file: .env
     environment:
