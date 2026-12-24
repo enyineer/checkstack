@@ -27,8 +27,11 @@ export interface RawDocsLink {
  */
 export const STANDALONE_PACKAGES: readonly string[] = ["core/eslint-plugin/"];
 
-/** The helper itself. */
-export const HELPER_FILE = "core/common/src/docs-links.ts";
+/** The helper itself, and the base path it builds on. */
+export const HELPER_FILES: ReadonlySet<string> = new Set([
+  "core/common/src/docs-links.ts",
+  "core/common/src/docs-base.ts",
+]);
 
 /**
  * A docs path or site address written out: `/checkstack/<page>`, a bare
@@ -57,7 +60,7 @@ export function findRawDocsLinks({
   file: string;
   source: string;
 }): RawDocsLink[] {
-  if (file === HELPER_FILE) return [];
+  if (HELPER_FILES.has(file)) return [];
   const found: RawDocsLink[] = [];
   for (const [index, line] of source.split("\n").entries()) {
     if (isCommentLine(line)) continue;

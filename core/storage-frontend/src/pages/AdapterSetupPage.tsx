@@ -135,13 +135,23 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
       />
     );
   }
-  return <AdapterSetupForm adapter={adapter} allowed={mayManage.allowed} />;
+  return (
+    <AdapterSetupForm
+      adapter={adapter}
+      inUseFor={overview.classes
+        .filter(({ adapterId: used }) => used === adapter.id)
+        .map(({ sizeClass }) => sizeClass)}
+      allowed={mayManage.allowed}
+    />
+  );
 };
 
 const AdapterSetupForm: React.FC<{
   adapter: AdapterInfo;
+  /** The sizes of files this adapter stores now. */
+  inUseFor: readonly StorageSizeClass[];
   allowed: boolean;
-}> = ({ adapter, allowed }) => {
+}> = ({ adapter, inUseFor, allowed }) => {
   const navigate = useNavigate();
   const client = usePluginClient(StorageApi);
   const schema = adapter.configSchema as JsonSchema;
@@ -163,7 +173,6 @@ const AdapterSetupForm: React.FC<{
   const [formKey, setFormKey] = useState(0);
   const [saved, setSaved] = useState(adapter.configured);
   const [probe, setProbe] = useState<{ key: string; result: ProbeResult }>();
-  const [chosen, setChosen] = useState<string>();
 
   const formSections = useMemo(
     () => (withForm ? splitSchemaSections({ schema }) : []),
@@ -270,7 +279,6 @@ const AdapterSetupForm: React.FC<{
 
   const chooseFor = async ({ sizeClass }: { sizeClass: StorageSizeClass }) => {
     await selectMutation.mutateAsync({ sizeClass, adapterId: adapter.id });
-    setChosen(sizeClass);
   };
   const classes = usableClasses({ adapter });
   const shownProbe = probe?.key === resetKey ? probe.result : undefined;
@@ -348,15 +356,23 @@ const AdapterSetupForm: React.FC<{
           {...editor.sectionProps(USE_SECTION)}
           description="Choose which files this adapter stores. Files already stored elsewhere stay readable; move them from the Storage page."
           summary={
-            chosen
-              ? `In use for ${chosen} files`
+            inUseFor.length > 0
+              ? `In use for ${inUseFor.join(" and ")} files`
               : saved
                 ? "Saved"
                 : "Save the settings first"
           }
         >
-          <div className="flex flex-wrap gap-2">
-            {classes.map((sizeClass) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {classes.map((sizeClass) => inUseFor.includes(sizeClass) ? (
+              <span
+                key={sizeClass}
+                className="inline-flex items-center gap-1.5 text-sm font-medium"
+              >
+                <CheckCircle2 className="h-4 w-4 text-success" aria-hidden />
+                In use for {sizeClassLabel({ sizeClass }).toLowerCase()}
+              </span>
+            ) : (
               <Button
                 key={sizeClass}
                 variant="secondary"

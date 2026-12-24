@@ -344,9 +344,9 @@ describe("Settings > Storage > adapter setup", () => {
       apis: [mockApi(StorageApi, { getOverview: async () => overview() })],
     });
     expect(await view.findByText("Nothing to set up")).toBeTruthy();
-    expect(
-      view.getByRole("button", { name: "Use for small files" }),
-    ).toBeTruthy();
+    // It stores the small files already, so there is nothing left to choose.
+    expect(view.getByText("In use for small files")).toBeTruthy();
+    expect(view.queryByRole("button", { name: "Use for small files" })).toBeNull();
     expect(
       view.queryByRole("button", { name: "Use for large files" }),
     ).toBeNull();

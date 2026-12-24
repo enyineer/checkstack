@@ -154,8 +154,7 @@ test.describe("Storage settings", () => {
     });
 
     await page.getByRole("button", { name: "Use for large files" }).click();
-    // The adapter's own save says the same, so wait for the button to go.
-    await expect(page.getByRole("button", { name: "Use for large files" })).toHaveCount(0, {
+    await expect(page.getByText("In use for large files")).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
 
