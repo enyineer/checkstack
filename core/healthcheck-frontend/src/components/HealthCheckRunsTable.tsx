@@ -9,6 +9,7 @@ import {
   cn,
   formatDateTime,
   linkClass,
+  touchHitArea,
   timeColumn,
   useDateFormatters,
   NoValue,
@@ -292,10 +293,11 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
                 return subjects.systemNames.has(run.systemId) ? (
                   <Link
                     to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })}
-                    className={cn(linkClass, "line-clamp-2")}
+                    className={cn(linkClass, "inline-block max-w-full", touchHitArea)}
                     title={system}
                   >
-                    {system}
+                    {/* Clamped in here: it would cut off the touch area too. */}
+                    <span className="line-clamp-2">{system}</span>
                   </Link>
                 ) : (
                   <span className="text-muted-foreground">{system}</span>
