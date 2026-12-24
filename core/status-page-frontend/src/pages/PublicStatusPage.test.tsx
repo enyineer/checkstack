@@ -15,6 +15,7 @@ import {
   type SubscribeResult,
   type SubscriptionLinkResult,
 } from "@checkstack/status-page-common";
+import { PublicPagesClosed } from "../public-kit/PublicShell";
 import { PublicStatusPageView } from "./PublicStatusPage";
 
 /** Opens an address like a browser does (the test DOM starts at about:blank). */
@@ -125,6 +126,13 @@ describe("Public status page", () => {
     expect(await view.findByText("Sign in to see status pages")).toBeTruthy();
     expect(view.queryByText("Status page not found")).toBeNull();
     expect(view.calls).toEqual([]);
+  });
+
+  it("offers no sign-in on a custom domain, which serves no sign-in page", async () => {
+    const view = await renderPlugin({ ui: <PublicPagesClosed customDomain />, as: guestPersona(), apis: [] });
+    expect(await view.findByText("This address is not open to the public")).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/sign in/i);
+    expect(view.queryByRole("link")).toBeNull();
   });
 
   it("claims no status on a page without content", async () => {

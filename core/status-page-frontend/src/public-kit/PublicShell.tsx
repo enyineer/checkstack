@@ -175,27 +175,32 @@ export const isPageClosed = (read: ReadState<unknown>): boolean =>
 /**
  * Status pages are closed for visitors. It is the same answer for every
  * address, so it does not tell whether there is a page. A custom domain serves
- * no sign-in page, so there is nothing to click.
+ * no sign-in page, so there it asks for nothing the visitor could not do.
  */
-export const PublicSignIn: React.FC = () => {
-  const { publicHost } = useRuntimeConfig();
-  return (
+export const PublicPagesClosed: React.FC<{ customDomain: boolean }> = ({ customDomain }) =>
+  customDomain ? (
+    <PublicMessage title="This address is not open to the public">
+      Ask the people who run this service where to see its status.
+    </PublicMessage>
+  ) : (
     <PublicMessage
       title="Sign in to see status pages"
       action={
-        publicHost ? undefined : (
-          <Button asChild>
-            <a href={signInPathReturningTo({ returnPath: globalThis.location?.pathname ?? "/" })}>
-              Sign in
-            </a>
-          </Button>
-        )
+        <Button asChild>
+          <a href={signInPathReturningTo({ returnPath: globalThis.location?.pathname ?? "/" })}>
+            Sign in
+          </a>
+        </Button>
       }
     >
       They are only open to people who are signed in and may see them.
     </PublicMessage>
   );
-};
+
+/** {@link PublicPagesClosed} for the address this page was opened under. */
+export const PublicSignIn: React.FC = () => (
+  <PublicPagesClosed customDomain={Boolean(useRuntimeConfig().publicHost)} />
+);
 
 /** The page while it loads, in the shape of what it becomes. */
 export const PublicSkeleton: React.FC<{
