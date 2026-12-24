@@ -262,7 +262,7 @@ const PAGES: readonly GuardedPage[] = [
         .getByRole("button", { name: "Create satellite", exact: true })
         .click();
       await expect(
-        dialog.getByRole("heading", { name: "Satellite created" }),
+        dialog.getByRole("heading", { name: "Copy your satellite token now" }),
       ).toBeVisible({ timeout: NAV_TIMEOUT });
     },
     expectGroup: "Satellite image",

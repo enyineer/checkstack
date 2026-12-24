@@ -41,6 +41,7 @@ export function useConnectorSetup({
   keptSecrets,
   idPrefix,
   typeId,
+  typeTitle,
   leadSections,
   extraSections,
   extraIssues,
@@ -60,6 +61,8 @@ export function useConnectorSetup({
   idPrefix: string;
   /** The chosen type id; create mode blocks the save while it is undefined. */
   typeId: string | undefined;
+  /** The type section's title, when "Type" says too little. Default "Type". */
+  typeTitle?: string;
   /** Custom sections that lead the page, after "Type" and before the schema's (e.g. "Before you start"). */
   leadSections?: ReadonlyArray<EditorSectionDef>;
   /** Custom sections, placed after the schema's and before "Test". */
@@ -81,12 +84,13 @@ export function useConnectorSetup({
       connectorSectionDefs({
         mode,
         schemaSections: form.sectionDefs,
+        ...(typeTitle ? { typeTitle } : {}),
         ...(leadSections ? { leadSections } : {}),
         ...(extraSections ? { extraSections } : {}),
         hasTest,
         hasStatus,
       }),
-    [mode, form.sectionDefs, leadSections, extraSections, hasTest, hasStatus],
+    [mode, typeTitle, form.sectionDefs, leadSections, extraSections, hasTest, hasStatus],
   );
   const issues = connectorSetupIssues({
     mode,

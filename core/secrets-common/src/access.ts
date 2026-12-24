@@ -21,9 +21,9 @@ export const secretsResource = defineResource({
   label: "Secret",
   labelPlural: "Secrets",
   levels: {
-    read: { description: "View secret names and metadata (never values)" },
+    read: { description: "See the names of secrets and where they are used, never the values" },
     manage: {
-      description: "Create, rotate, delete secrets and configure backends",
+      description: "Create, replace and delete secrets, and choose where they are kept",
     },
   },
 });
@@ -49,7 +49,7 @@ export const secretsReferenceRule = defineAccessRule({
   resource: "secret-reference", label: "Secret reference", labelPlural: "Secret references",
   level: "operate",
   description:
-    "Use secrets (${{ secrets.NAME }}) in configurations you author without global manage of that resource",
+    "Use any secret (${{ secrets.NAME }}) in what you set up, for example a health check your team owns",
 });
 
 /** Rules by name, for `proc({ access: [...] })`. */

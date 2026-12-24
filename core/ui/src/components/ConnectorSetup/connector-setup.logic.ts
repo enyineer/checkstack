@@ -21,6 +21,7 @@ export function connectorTypeAnchor({ prefix }: { prefix: string }): string {
  */
 export function connectorSectionDefs({
   mode,
+  typeTitle = "Type",
   leadSections = [],
   schemaSections,
   extraSections = [],
@@ -28,6 +29,8 @@ export function connectorSectionDefs({
   hasStatus,
 }: {
   mode: "create" | "edit";
+  /** The first section's title when "Type" says too little ("Where to keep secrets"). */
+  typeTitle?: string;
   /** Custom sections that lead the page (e.g. "Before you start"), after Type. */
   leadSections?: ReadonlyArray<EditorSectionDef>;
   schemaSections: ReadonlyArray<EditorSectionDef>;
@@ -36,7 +39,7 @@ export function connectorSectionDefs({
   hasStatus: boolean;
 }): EditorSectionDef[] {
   const defs: EditorSectionDef[] = [
-    ...(mode === "create" ? [{ id: CONNECTOR_SECTION_IDS.type, title: "Type" }] : []),
+    ...(mode === "create" ? [{ id: CONNECTOR_SECTION_IDS.type, title: typeTitle }] : []),
     ...leadSections,
     ...schemaSections,
     ...extraSections,

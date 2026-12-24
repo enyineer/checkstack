@@ -34,7 +34,7 @@ A satellite identifies itself with two pieces of credential material:
 The pairing flow:
 
 1. An admin clicks **New satellite** in the Checkstack UI under **Settings > Platform > Satellites** (`/settings/satellites`). They give it a name and a region label.
-2. Checkstack generates the client ID and a fresh token. The token is shown only once; copy it now or rotate later.
+2. Checkstack generates the client ID and a fresh token. The token is shown only once, together with a ready-made command that starts the satellite. If you miss it, replace the token later.
 3. The admin deploys the satellite container with three environment variables:
    - `CHECKSTACK_CORE_URL`: the URL of the core Checkstack instance.
    - `CHECKSTACK_SATELLITE_CLIENT_ID`: the satellite's UUID from step 2.
@@ -43,7 +43,7 @@ The pairing flow:
 5. The core marks the satellite **online** and starts sending it check execution jobs.
 
 > [!IMPORTANT]
-> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Rotate the token with the satellite's **Rotate token** action in the satellites list; the rotation invalidates the old token and shows a fresh one.
+> Tokens are stored as bcrypt hashes server-side. If a token is lost, you cannot recover it. Choose **Replace token** in the satellite's **...** menu: the old token stops working and you see a new one.
 
 ## Assigning checks to satellites
 
@@ -104,11 +104,11 @@ There are two shapes to this:
   pull telemetry source to a satellite, and the satellite runs it on its interval
   and forwards the records. This is the pull model, executed from inside the zone.
 
-A satellite advertises which of these it can do as **capabilities**, shown as
+A satellite reports which of these it can do as **extra features**, shown as
 badges in the satellites list: `telemetry` (the forwarding channel is enabled),
 `log-receivers` (the HTTP log and metric receivers are listening), `syslog` (the
 syslog receiver is listening), and `telemetry-pull` (satellite-side execution of
-bound pull sources is enabled). Capabilities come from the satellite's environment
+bound pull sources is enabled). Extra features come from the satellite's environment
 configuration; see
 [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/) for the
 flags.
@@ -211,8 +211,8 @@ Satellites report their version on connect. The core does not auto-update satell
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Settings > Platform > Satellites** (`/settings/satellites`) | List, create, delete, and rotate tokens for satellites. |
-| **Edit satellite** (row action) | Change the name, tags and **Offline after** tolerance. Capability badges and the online status show in the list. |
+| **Settings > Platform > Satellites** (`/settings/satellites`) | List, create and delete satellites, and replace their tokens. |
+| **Edit satellite** (row action) | Change the name, tags and **Offline after** tolerance. Extra features and the online status show in the list. |
 | **Health check editor > Assignment > Execution** | Pick which satellites execute the check. Toggle **Run locally**. |
 | **Health check run row** | See the source label per result (Local, EU West, ...). |
 

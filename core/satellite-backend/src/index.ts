@@ -173,7 +173,7 @@ export default createBackendPlugin({
         entity.declareNonReactiveState({
           table: "satellites",
           reason: "bookkeeping",
-          note: "lastHeartbeatAt is the raw liveness timestamp; the satellite-connection entity's reactive status is computed from it on read.",
+          note: "lastHeartbeatAt is the raw liveness timestamp; the connection status is computed from it on read.",
         });
         logger.debug("🛰️ Initializing Satellite Backend...");
 

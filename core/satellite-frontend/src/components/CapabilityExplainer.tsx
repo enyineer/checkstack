@@ -10,7 +10,7 @@ export interface CapabilityExplainerProps {
 }
 
 /**
- * Read-only "what each capability enables" list for the satellite detail /
+ * Read-only list of what each extra feature does, for the satellite detail /
  * edit surface. Renders a label + one-line explainer per advertised
  * capability; unrecognized ids show their raw id with a generic note so the
  * surface never hides a capability the agent advertised.
@@ -25,8 +25,7 @@ export const CapabilityExplainer: React.FC<CapabilityExplainerProps> = ({
   if (badges.length === 0) {
     return (
       <p className={cn("text-xs text-muted-foreground", className)}>
-        This satellite has not advertised any telemetry capabilities. It runs
-        health checks only.
+        None. This satellite runs health checks only.
       </p>
     );
   }
@@ -40,7 +39,7 @@ export const CapabilityExplainer: React.FC<CapabilityExplainerProps> = ({
           </span>
           <span className="text-xs text-muted-foreground">
             {badge.description ??
-              "Advertised by the satellite agent; this version of the UI has no description for it."}
+              "Checkstack does not know this feature. The satellite may be newer, or a plugin is missing."}
           </span>
         </li>
       ))}

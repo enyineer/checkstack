@@ -58,12 +58,12 @@ describe("backendEditorSeed", () => {
 });
 
 describe("backendTypeOptions", () => {
-  it("badges only the active backend and says how values are managed", () => {
+  it("badges only the store in use and says how values are managed", () => {
     const options = backendTypeOptions({ config });
-    expect(options.map((option) => option.badge)).toEqual(["Active", undefined, undefined]);
-    expect(options[0]?.description).toBe("Values are added and rotated here.");
+    expect(options.map((option) => option.badge)).toEqual(["In use", undefined, undefined]);
+    expect(options[0]?.description).toBe("You add and replace the values here.");
     expect(options[1]?.description).toBe(
-      "A shared secret store. Values are managed in the external store; only names are listed here.",
+      "A shared secret store. You manage the values there. Checkstack lists only their names.",
     );
     expect(options.map((option) => option.icon)).toEqual(["HardDrive", "Cloud", "Cloud"]);
   });
@@ -117,16 +117,16 @@ describe("switchPlan", () => {
     expect(plan.fromLabel).toBe("Local encrypted store");
     expect(plan.paragraphs[0]).toContain("not copied");
     expect(plan.paragraphs[0]).toContain("Your 12 secrets stay in Local encrypted store");
-    expect(plan.paragraphs[0]).toContain("looks it up in External store");
-    expect(plan.paragraphs[1]).toContain("outside Checkstack");
-    expect(plan.paragraphs[2]).toContain("Switching back");
+    expect(plan.paragraphs[0]).toContain("looks for it in External store");
+    expect(plan.paragraphs[1]).toContain("with the same names");
+    expect(plan.paragraphs[2]).toContain("switch back to Local encrypted store");
     expect(plan.confirmLabel).toContain("External store");
   });
 
   it("tells the admin to add secrets again when the target is writable", () => {
     const plan = switchPlan({ config, targetId: "fresh", secretCount: 1 });
     expect(plan.paragraphs[0]).toContain("Your 1 secret stays in");
-    expect(plan.paragraphs[1]).toContain("Create the secrets you still need");
+    expect(plan.paragraphs[1]).toContain("create the secrets you still need again");
   });
 
   it("stays generic when the secret count is unknown", () => {
@@ -149,21 +149,54 @@ describe("switchIssues", () => {
 });
 
 describe("backendSaveBar", () => {
-  const stay = switchPlan({ config, targetId: "local" });
   const go = switchPlan({ config, targetId: "external" });
+  const toLocal = switchPlan({
+    config: { ...config, activeBackend: "external" },
+    targetId: "local",
+  });
+
+  it("says nothing while nothing changed", () => {
+    for (const testable of [true, false]) {
+      expect(
+        backendSaveBar({
+          plan: switchPlan({ config, targetId: "local" }),
+          activeLabel: "Local encrypted store",
+          dirty: false,
+          testable,
+          tested: undefined,
+        }),
+      ).toEqual({ summary: [] });
+    }
+  });
+
+  it("never mentions a test for a store that has none", () => {
+    expect(
+      backendSaveBar({
+        plan: toLocal,
+        activeLabel: "Local encrypted store",
+        dirty: true,
+        testable: false,
+        tested: undefined,
+      }),
+    ).toEqual({ summary: ["Moves from External store to Local encrypted store."] });
+  });
 
   it("says Not tested yet for an untested draft", () => {
-    expect(backendSaveBar({ plan: go, activeLabel: "External store", tested: undefined })).toEqual({
+    expect(
+      backendSaveBar({ plan: go, activeLabel: "External store", dirty: true, testable: true, tested: undefined }),
+    ).toEqual({
       summary: [
-        "Switches the active backend from Local encrypted store to External store. Not tested yet.",
+        "Moves from Local encrypted store to External store. Not tested yet.",
       ],
     });
   });
 
   it("says the test passed", () => {
     const bar = backendSaveBar({
-      plan: stay,
+      plan: switchPlan({ config, targetId: "local" }),
       activeLabel: "Local encrypted store",
+      dirty: true,
+      testable: true,
       tested: { ok: true, message: "ok" },
     });
     expect(bar.summary).toEqual(["Saves the settings of Local encrypted store. The test passed."]);
@@ -174,6 +207,8 @@ describe("backendSaveBar", () => {
     const bar = backendSaveBar({
       plan: go,
       activeLabel: "External store",
+      dirty: true,
+      testable: true,
       tested: { ok: false, message: "Permission denied." },
     });
     expect(bar.warning).toContain("Permission denied.");
@@ -182,9 +217,9 @@ describe("backendSaveBar", () => {
 });
 
 describe("storageStripAction", () => {
-  it("offers Edit settings for a configurable active backend, Change backend otherwise", () => {
-    expect(storageStripAction({ config })).toBe("Change where secrets are stored");
+  it("offers Edit settings for a configurable active backend, a link to change the store otherwise", () => {
+    expect(storageStripAction({ config })).toBe("Change where secrets are kept");
     expect(storageStripAction({ config: { ...config, activeBackend: "external" } })).toBe("Edit settings");
-    expect(storageStripAction({ config: undefined })).toBe("Change where secrets are stored");
+    expect(storageStripAction({ config: undefined })).toBe("Change where secrets are kept");
   });
 });

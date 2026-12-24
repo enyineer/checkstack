@@ -460,7 +460,7 @@ dashboards, the dependency map, status pages) reflects both inputs.
 Credential fields (passwords, tokens, private keys) are secret fields: the
 value you type is moved into the platform's encrypted secret store on save,
 and it is never sent back to the browser - reopening the editor shows a blank
-input, and leaving it blank keeps the stored value. To rotate a credential,
+input, and leaving it blank keeps the stored value. To replace a credential,
 type the new value and save.
 
 Instead of typing a value inline, you can reference a named secret from the

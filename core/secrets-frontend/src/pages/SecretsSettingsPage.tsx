@@ -21,11 +21,10 @@ import {
   AlertTitle,
   Button,
   EmptyState,
-  LoadingSpinner,
-  QueryErrorState,
+  QueryBoundary,
   SettingsPageLayout,
 } from "@checkstack/ui";
-import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
+import { doneText, loadErrorText, userFacingErrorText } from "@checkstack/common";
 import {
   teamCreateErrorMessage,
   useResourcesManagedBy,
@@ -34,16 +33,15 @@ import { StorageStatusStrip } from "../components/StorageStatusStrip";
 import { SecretsTable } from "../components/SecretsTable";
 import {
   AddSecretDialog,
-  DeleteSecretDialog,
-  RotateSecretDialog,
-  RotationPolicyDialog,
+  ReplaceValueDialog,
+  ReplacementScheduleDialog,
 } from "../components/SecretDialogs";
+import { useDeleteSecret } from "../components/useDeleteSecret";
 import {
   filterFromSearch,
   filterOptions,
   filterSecrets,
   groupUsageBySecret,
-  isDeleteConflict,
   usageFor,
   type SecretFilter,
 } from "../components/secrets.logic";
@@ -105,8 +103,6 @@ const SettingsContent: React.FC = () => {
   const [policyTarget, setPolicyTarget] = React.useState<SecretListItem | null>(
     null,
   );
-  const [deleteName, setDeleteName] = React.useState<string | null>(null);
-  const [conflict, setConflict] = React.useState<string | null>(null);
 
   const createMutation = client.createSecret.useGatedMutation({
     toast: { ok: ({ name }) => doneText({ thing: name, done: "created" }) },
@@ -119,10 +115,10 @@ const SettingsContent: React.FC = () => {
         setOwnerError(inline);
         return;
       }
-      setAddError(extractErrorMessage(error));
+      setAddError(userFacingErrorText({ error, fallback: "Could not create the secret." }));
     },
   });
-  // Rotate and policy failures show inline in their dialog, not as a toast.
+  // Failures of the two dialogs show inline in their dialog, not as a toast.
   const setMutation = client.setSecret.useMutation({
     toast: { ok: ({ name }) => doneText({ thing: name, done: "replaced" }) },
     onSuccess: () => {
@@ -135,19 +131,13 @@ const SettingsContent: React.FC = () => {
   const policyMutation = client.updateSecretPolicy.useMutation({
     onSuccess: () => setPolicyTarget(null),
   });
-  const deleteMutation = client.deleteSecret.useMutation({
-    toast: { fail: "Could not delete the secret" },
-    onSuccess: () => {
-      setDeleteName(null);
-      setConflict(null);
-    },
-    onError: (error) => {
-      if (isDeleteConflict({ error })) {
-        setConflict(extractErrorMessage(error));
-        return;
-      }
-    },
-  });
+  const deleteSecret = useDeleteSecret();
+  const replaceError = setMutation.error
+    ? userFacingErrorText({ error: setMutation.error, fallback: "Could not replace the value." })
+    : null;
+  const scheduleError = policyMutation.error
+    ? userFacingErrorText({ error: policyMutation.error, fallback: "Could not save the schedule." })
+    : null;
 
   const backend = readyData(backendQuery);
   // Read-through backends reject value writes. Default to writable
@@ -165,7 +155,6 @@ const SettingsContent: React.FC = () => {
     inaccessibleSources,
     filter,
   });
-  const deleteUsage = usageFor({ grouped, name: deleteName ?? "" });
 
   const addButton =
     showList && writable && createMutation.allowed ? (
@@ -200,9 +189,8 @@ const SettingsContent: React.FC = () => {
               <Alert>
                 <AlertTitle>Values are managed outside Checkstack</AlertTitle>
                 <AlertDescription>
-                  Manage secret values in the external store. Record a
-                  rotation here with Mark rotated so the
-                  rotation status stays accurate.
+                  Change a value in the external store, then choose Mark as
+                  replaced here, so Checkstack knows how old it is.
                 </AlertDescription>
               </Alert>
             )}
@@ -216,30 +204,27 @@ const SettingsContent: React.FC = () => {
                   className="h-auto px-0"
                   onClick={() => void usageQuery.refetch()}
                 >
-                  Retry
+                  Try again
                 </Button>
               </p>
             )}
             {secrets.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                Values are never shown. Setting a new value updates every place
-                that uses the secret.
+                Values are never shown. A new value reaches everything that uses
+                the secret.
               </p>
             )}
-            {secretsQuery.state === "error" ? (
-              <QueryErrorState
-                error={secretsQuery.error}
-                onRetry={() => void secretsQuery.refetch()}
-                resource="secrets"
-              />
-            ) : secretsQuery.state === "denied" ? (
-              <p className="text-sm text-muted-foreground">
-                You cannot see secrets.
-              </p>
-            ) : secretsQuery.state === "loading" ||
-              secretsQuery.state === "idle" ? (
-              <LoadingSpinner />
-            ) : (
+            <QueryBoundary
+              query={secretsQuery}
+              resource="secrets"
+              kind="table"
+              denied={
+                <p className="text-sm text-muted-foreground">
+                  You cannot see secrets.
+                </p>
+              }
+            >
+              {() => (
               <SecretsTable
                 secrets={visible}
                 view={{
@@ -255,11 +240,11 @@ const SettingsContent: React.FC = () => {
                 narrowed={filter !== "all"}
                 emptyState={
                   <EmptyState
-                    title={writable ? "No secrets yet" : "No secrets indexed yet"}
+                    title={writable ? "No secrets yet" : "No secrets in use yet"}
                     description={
                       writable
                         ? "Store passwords and API keys once, then pick them in health checks, automations and integrations. Values are never shown again."
-                        : "Secrets kept in the external store show up here once something uses them."
+                        : "A secret from the external store shows up here once something uses it."
                     }
                     actions={addButton}
                     ownsCreateAction
@@ -273,16 +258,19 @@ const SettingsContent: React.FC = () => {
                 ownership={owners.getOwnership}
                 showOwner={owners.canReadTeams}
                 actions={{
-                  onRotate: setRotateName,
-                  onMarkRotated: (name) => markRotated.mutate({ name }),
-                  onEditPolicy: setPolicyTarget,
-                  onDelete: (name) => {
-                    setConflict(null);
-                    setDeleteName(name);
-                  },
+                  onReplace: setRotateName,
+                  onMarkReplaced: (name) => markRotated.mutate({ name }),
+                  onEditSchedule: setPolicyTarget,
+                  onDelete: (name) =>
+                    void deleteSecret({
+                      name,
+                      usage: usageFor({ grouped, name }),
+                      inaccessibleSources: usage ? inaccessibleSources : [UNREAD_USAGE_SOURCE],
+                    }),
                 }}
               />
-            )}
+              )}
+            </QueryBoundary>
           </div>
         )}
       </div>
@@ -300,14 +288,14 @@ const SettingsContent: React.FC = () => {
           createMutation.mutate(input);
         }}
       />
-      <RotateSecretDialog
+      <ReplaceValueDialog
         name={rotateName}
         usedByCount={
           usageFor({ grouped, name: rotateName ?? "" }).references.length +
           usageFor({ grouped, name: rotateName ?? "" }).hidden
         }
         saving={setMutation.isPending}
-        error={setMutation.error ? extractErrorMessage(setMutation.error) : null}
+        error={replaceError}
         onClose={() => {
           setRotateName(null);
           setMutation.reset();
@@ -316,13 +304,11 @@ const SettingsContent: React.FC = () => {
           if (rotateName) setMutation.mutate({ name: rotateName, value });
         }}
       />
-      <RotationPolicyDialog
+      <ReplacementScheduleDialog
         name={policyTarget?.name ?? null}
         current={policyTarget?.rotateEveryDays ?? null}
         saving={policyMutation.isPending}
-        error={
-          policyMutation.error ? extractErrorMessage(policyMutation.error) : null
-        }
+        error={scheduleError}
         onClose={() => {
           setPolicyTarget(null);
           policyMutation.reset();
@@ -333,27 +319,13 @@ const SettingsContent: React.FC = () => {
           }
         }}
       />
-      <DeleteSecretDialog
-        name={deleteName}
-        references={deleteUsage.references}
-        hidden={deleteUsage.hidden}
-        conflictMessage={conflict}
-        deleting={deleteMutation.isPending}
-        onClose={() => {
-          setDeleteName(null);
-          setConflict(null);
-        }}
-        onDelete={(force) => {
-          if (deleteName) deleteMutation.mutate({ name: deleteName, force });
-        }}
-      />
     </SettingsPageLayout>
   );
 };
 
 /**
  * Settings > Organization > Secrets: the secret list (used by, owning team,
- * rotation, rotate / mark rotated / policy / delete with usage conflicts)
- * and the storage status with a link to the backend setup page. Values are write-only and never displayed.
+ * when to replace it, replace / schedule / delete with usage conflicts)
+ * and where they are kept, with a link to change it. Values are write-only and never displayed.
  */
 export const SecretsSettingsPage = wrapInSuspense(SettingsContent);

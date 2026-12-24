@@ -18,6 +18,7 @@ import {
   type SecretUsage,
   type SecretsBackendConfigValues } from "@checkstack/secrets-common";
 import {
+  countLabel,
   extractErrorMessage,
   resolveText,
   runConnectionTest,
@@ -127,7 +128,7 @@ export function decideSecretDeletion({
     );
   }
   if (hidden > 0) {
-    parts.push(`${hidden} item(s) you cannot see`);
+    parts.push(`${countLabel({ count: hidden, singular: "item" })} you cannot see`);
   }
   if (usage.inaccessibleSources.length > 0) {
     parts.push(
@@ -136,7 +137,7 @@ export function decideSecretDeletion({
   }
   return {
     allowed: false,
-    message: `Secret "${name}" is still in use (${parts.join("; ")}). Remove the references first, or delete with force to break them.`,
+    message: `The secret "${name}" ${total > 0 ? "is" : "may"} still ${total > 0 ? "in use" : "be in use"} (${parts.join("; ")}). Take it out there first, or delete it with force: what uses it then stops working.`,
   };
 }
 
@@ -293,7 +294,7 @@ export function createSecretsRouter({
     const existing = await admin.list();
     if (existing.some((m) => m.name === input.name)) {
       throw new ORPCError("CONFLICT", {
-        message: `A secret named "${input.name}" already exists. Rotate it instead.`,
+        message: `A secret named "${input.name}" already exists. Replace its value instead.`,
       });
     }
     try {
@@ -463,7 +464,7 @@ export function createSecretsRouter({
   const requireBackend = (id: string): SecretBackend => {
     if (!backends.has(id)) {
       throw new ORPCError("BAD_REQUEST", {
-        message: `Backend "${id}" is not registered. Available: ${backends.ids().join(", ")}.`,
+        message: `There is no store "${id}" for secrets. Available: ${backends.ids().join(", ")}.`,
       });
     }
     return backends.get(id);
@@ -505,7 +506,7 @@ export function createSecretsRouter({
       return runConnectionTest({ test: () => testDraft.call(connection, { values }) });
     }
     if (!backends.has(id)) {
-      return { ok: false, message: `Backend "${id}" is not registered.` };
+      return { ok: false, message: "This store is not available. Its plugin may be missing." };
     }
     const backend = backends.get(id);
     const { testConnection: test } = backend;
@@ -514,7 +515,7 @@ export function createSecretsRouter({
       test: () =>
         test
           ? test.call(backend)
-          : { ok: true, message: `${resolveText(backend.label)} requires no connectivity.` },
+          : { ok: true, message: `${resolveText(backend.label)} is ready. It needs no connection.` },
     });
     try {
       await lastCheckStore?.save({

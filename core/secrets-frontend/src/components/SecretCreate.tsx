@@ -1,6 +1,6 @@
 import React from "react";
 import { Plus } from "lucide-react";
-import { extractErrorMessage, requiredMessage } from "@checkstack/common";
+import { requiredMessage, userFacingErrorText } from "@checkstack/common";
 import {
   accessApiRef,
   rpcApiRef,
@@ -86,7 +86,7 @@ const Section: React.FC<{
     onError: (failure) => {
       const inline = teamCreateErrorMessage(failure);
       if (inline) setOwnerError(inline);
-      else setError(extractErrorMessage(failure));
+      else setError(userFacingErrorText({ error: failure, fallback: "Could not create the secret." }));
     },
   });
   // A caller who cannot create secrets (no global rule, no team grant) never sees the option.

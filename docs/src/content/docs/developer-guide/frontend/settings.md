@@ -42,7 +42,7 @@ export const secretsSettingsPage = defineSettingsPage({
       // Change-level: the manage rule, or a team owner/editor/creator grant.
       // Both come from the contract procedure that creates a secret.
       gate: { procedure: secretsContract.createSecret },
-      fields: [{ id: "rotate-every-days", label: "Rotate every (days)" }],
+      fields: [{ id: "rotate-every-days", label: "Replace every (days)" }],
       aiTools: ["secrets.listSecrets", "secrets.updateSecretPolicy"],
     },
   ],

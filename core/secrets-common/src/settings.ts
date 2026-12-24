@@ -15,7 +15,7 @@ export const secretsSettingsPage = defineSettingsPage({
     "One list for health checks, automations, integrations and GitOps providers.",
   icon: "KeyRound",
   routes: { page: "home", legacy: ["/secrets"] },
-  // One secret: metadata, rotation state and every place it is used. The value
+  // One secret: its facts and every place it is used. The value
   // is never shown. `:name` is the secret name (letters, digits, `_` and `-`);
   // the word in front lets a secret be called "list" or "storage".
   subRoutes: [
@@ -28,7 +28,7 @@ export const secretsSettingsPage = defineSettingsPage({
     // Choose and set up where secret values are kept.
     {
       path: "/backend/setup",
-      label: "Storage backend",
+      label: "Where secrets are kept",
       key: "backendSetup",
       gate: { procedure: secretsContract.setBackendConfig },
     },
@@ -41,6 +41,7 @@ export const secretsSettingsPage = defineSettingsPage({
     "api key",
     "rotate",
     "rotation",
+    "replace",
   ],
   order: 3,
   sections: [
@@ -48,7 +49,7 @@ export const secretsSettingsPage = defineSettingsPage({
       id: "list",
       label: "Secrets",
       description:
-        "Every secret with where it is used, its owning team and its rotation state.",
+        "Every secret with where it is used, its owning team and when it is due for a new value.",
       keywords: ["used by", "owner", "overdue", "due"],
       // Change-level: `secrets.read` is a default rule every signed-in user
       // holds (secret pickers still read names), so it must NOT reveal the
@@ -60,7 +61,7 @@ export const secretsSettingsPage = defineSettingsPage({
         ],
       },
       fields: [
-        { id: "rotate-every-days", label: "Rotate every (days)" },
+        { id: "rotate-every-days", label: "Replace every (days)" },
         { id: "owner-team", label: "Owning team" },
       ],
       aiTools: [
@@ -75,13 +76,13 @@ export const secretsSettingsPage = defineSettingsPage({
     },
     {
       id: "storage",
-      label: "Storage",
+      label: "Where secrets are kept",
       description:
-        "Where secret values are kept (the local encrypted store or an external secret store) and the last connection check.",
-      keywords: ["backend", "external store", "connection"],
+        "Keep secret values in Checkstack or in an external store, and see whether that store works.",
+      keywords: ["storage", "backend", "external store", "connection"],
       gate: { procedure: secretsContract.setBackendConfig },
       fields: [
-        { id: "active-backend", label: "Active backend" },
+        { id: "active-backend", label: "Where to keep secrets" },
         { id: "backend-connection", label: "Connection" },
       ],
       aiTools: [

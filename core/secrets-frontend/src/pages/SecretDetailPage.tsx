@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, loadErrorText } from "@checkstack/common";
+import { resolveRoute, doneText, loadErrorText, userFacingErrorText } from "@checkstack/common";
 import {
   SecretsApi,
   secretsAccess,
@@ -19,7 +19,6 @@ import {
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import {
-  ActionIcon,
   NotFound,
   NoValue,
   Button,
@@ -30,9 +29,9 @@ import {
   QueryErrorState,
   PageLayout,
   Skeleton,
-  formatDate,
-  formatRelativeTime,
+  DateTimeText,
   FactList,
+  RowActionMenu,
   Subheading,
 } from "@checkstack/ui";
 import {
@@ -41,15 +40,14 @@ import {
 } from "@checkstack/auth-frontend";
 import { ReferenceLink } from "../components/ReferenceLink";
 import {
-  DeleteSecretDialog,
-  RotateSecretDialog,
-  RotationPolicyDialog,
+  ReplaceValueDialog,
+  ReplacementScheduleDialog,
 } from "../components/SecretDialogs";
+import { useDeleteSecret } from "../components/useDeleteSecret";
 import {
   groupReferencesByKind,
   groupUsageBySecret,
   hiddenUsageLabel,
-  isDeleteConflict,
   isUnused,
   rotationDisplay,
   rotationPolicyLine,
@@ -58,11 +56,11 @@ import {
 import { backendLabel } from "../components/secretsDisplay.logic";
 
 function DateFact({ date }: { date: Date | null }): React.ReactElement {
-  if (!date) return <span className="text-muted-foreground">never</span>;
+  if (!date) return <NoValue word="Never" />;
   return (
     <span className="flex flex-wrap items-center gap-x-2">
-      <span className="font-mono tabular-nums">{formatDate(date)}</span>
-      <span className="text-muted-foreground">{formatRelativeTime(date)}</span>
+      <DateTimeText value={date} mode="date" />
+      <DateTimeText value={date} className="text-muted-foreground" />
     </span>
   );
 }
@@ -100,10 +98,8 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
 
   const [rotateOpen, setRotateOpen] = React.useState(false);
   const [policyOpen, setPolicyOpen] = React.useState(false);
-  const [deleteOpen, setDeleteOpen] = React.useState(false);
-  const [conflict, setConflict] = React.useState<string | null>(null);
 
-  // Rotate and policy failures show inline in their dialog, not as a toast.
+  // Failures of the two dialogs show inline in their dialog, not as a toast.
   const setMutation = client.setSecret.useMutation({
     toast: { ok: doneText({ thing: name, done: "replaced" }) },
     onSuccess: () => {
@@ -116,21 +112,15 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
   const policyMutation = client.updateSecretPolicy.useMutation({
     onSuccess: () => setPolicyOpen(false),
   });
-  const deleteMutation = client.deleteSecret.useMutation({
-    toast: { ok: doneText({ thing: name, done: "deleted" }), fail: "Could not delete the secret" },
-    onSuccess: () => {
-      setDeleteOpen(false);
-      navigate(resolveRoute(secretsRoutes.routes.home));
-    },
-    onError: (error) => {
-      if (isDeleteConflict({ error })) {
-        setConflict(extractErrorMessage(error));
-        return;
-      }
-    },
-  });
+  const deleteSecret = useDeleteSecret();
+  const replaceError = setMutation.error
+    ? userFacingErrorText({ error: setMutation.error, fallback: "Could not replace the value." })
+    : null;
+  const scheduleError = policyMutation.error
+    ? userFacingErrorText({ error: policyMutation.error, fallback: "Could not save the schedule." })
+    : null;
 
-  // Usage feeds the delete / rotate dialogs' counts (a neutral fallback); the
+  // Usage feeds the delete / replace dialogs' counts (a neutral fallback); the
   // "Used by" card below handles every state of the read itself.
   const usage = readyData(usageQuery);
   const grouped = React.useMemo(
@@ -175,48 +165,31 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
       })
     : undefined;
 
-  const actions =
-    secret && manageable ? (
-      <div className="flex flex-wrap items-center gap-2">
-        {writable ? (
-          <Button type="button" onClick={() => setRotateOpen(true)}>
-            <RefreshCw className="h-4 w-4" />
-            Set value
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            disabled={markRotated.isPending}
-            onClick={() => markRotated.mutate({ name })}
-          >
-            <CheckCheck className="h-4 w-4" />
-            Mark rotated
-          </Button>
-        )}
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setPolicyOpen(true)}
-        >
-          <CalendarClock className="h-4 w-4" />
-          Rotation policy
-        </Button>
-        {writable && (
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={() => {
-              setConflict(null);
-              setDeleteOpen(true);
-            }}
-          >
-            <ActionIcon kind="delete" />
-            Delete
-          </Button>
-        )}
-      </div>
-    ) : undefined;
+  const remove = async () => {
+    const gone = await deleteSecret({
+      name,
+      usage: entry,
+      inaccessibleSources: usage ? inaccessibleSources : ["usage"],
+    });
+    if (gone) void navigate(resolveRoute(secretsRoutes.routes.home));
+  };
+
+  const mainAction = writable ? (
+    <Button type="button" onClick={() => setRotateOpen(true)}>
+      <RefreshCw className="h-4 w-4" />
+      Replace value
+    </Button>
+  ) : (
+    <Button
+      type="button"
+      variant="secondary"
+      disabled={markRotated.isPending}
+      onClick={() => markRotated.mutate({ name })}
+    >
+      <CheckCheck className="h-4 w-4" />
+      Mark as replaced
+    </Button>
+  );
 
   return (
     <PageLayout
@@ -229,7 +202,21 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
       subtitle={secret?.description ?? undefined}
       loading={loading}
       loadingKind="detail"
-      actions={actions}
+      actions={secret && manageable ? mainAction : undefined}
+      moreActions={
+        secret && manageable ? (
+          <RowActionMenu
+            items={[
+              {
+                label: "Replacement schedule",
+                icon: CalendarClock,
+                onClick: () => setPolicyOpen(true),
+              },
+              ...(writable ? [{ kind: "delete" as const, onClick: () => void remove() }] : []),
+            ]}
+          />
+        ) : undefined
+      }
     >
       {secret && rotation && (
         <div className="space-y-4">
@@ -243,15 +230,15 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                 columns={3}
                 facts={[
                   {
-                    label: "Storage backend",
+                    label: "Kept in",
                     value:
                       backendQuery.state === "error" ? (
                         <span className="text-muted-foreground">
-                          {secret.backend}. {loadErrorText({ thing: "the storage details" })}
+                          {loadErrorText({ thing: "where it is kept" })}
                         </span>
                       ) : backendConfig === undefined ? (
                         // Still loading (or the caller cannot read the storage
-                        // settings): never claim the backend is "unknown".
+                        // settings): never claim the store is "unknown".
                         <span className="text-muted-foreground">
                           {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
                         </span>
@@ -261,7 +248,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                   },
                   {
                     label: "Value",
-                    value: secret.hasValue ? "Stored (never shown)" : "No value stored",
+                    value: secret.hasValue ? "Saved, never shown" : "No value yet",
                   },
                   owners.canReadTeams && {
                     label: "Owning team",
@@ -274,9 +261,9 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                   },
                   { label: "Created", value: <DateFact date={secret.createdAt} /> },
                   { label: "Updated", value: <DateFact date={secret.updatedAt} /> },
-                  { label: "Last rotated", value: <DateFact date={secret.rotatedAt} /> },
+                  { label: "Last replaced", value: <DateFact date={secret.rotatedAt} /> },
                   {
-                    label: "Rotation policy",
+                    label: "Replacement schedule",
                     value: (
                       <span>
                         {rotationPolicyLine({
@@ -286,7 +273,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                     ),
                   },
                   secret.nextRotationAt && {
-                    label: "Next rotation due",
+                    label: "Next replacement due",
                     value: <DateFact date={secret.nextRotationAt} />,
                   },
                 ]}
@@ -300,7 +287,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
             </CardHeader>
             <CardContent className="space-y-4">
               {usageQuery.state === "error" ? (
-                // Never "Nothing references this secret" for a failed read:
+                // Never "Nothing uses this secret" for a failed read:
                 // deleting a secret in use breaks what uses it.
                 <QueryErrorState
                   error={usageQuery.error}
@@ -348,8 +335,8 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                   {groups.length === 0 && !hidden && (
                     <p className="text-sm text-muted-foreground">
                       {isUnused({ entry, inaccessibleSources })
-                        ? "Nothing references this secret."
-                        : "Usage could not be fully read, so this secret may still be in use."}
+                        ? "Nothing uses this secret."
+                        : "Checkstack could not find out everywhere this secret is used, so it may still be in use."}
                     </p>
                   )}
                 </>
@@ -361,24 +348,22 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
         </div>
       )}
 
-      <RotateSecretDialog
+      <ReplaceValueDialog
         name={rotateOpen ? name : null}
         usedByCount={entry.references.length + entry.hidden}
         saving={setMutation.isPending}
-        error={setMutation.error ? extractErrorMessage(setMutation.error) : null}
+        error={replaceError}
         onClose={() => {
           setRotateOpen(false);
           setMutation.reset();
         }}
         onSubmit={(value) => setMutation.mutate({ name, value })}
       />
-      <RotationPolicyDialog
+      <ReplacementScheduleDialog
         name={policyOpen ? name : null}
         current={secret?.rotateEveryDays ?? null}
         saving={policyMutation.isPending}
-        error={
-          policyMutation.error ? extractErrorMessage(policyMutation.error) : null
-        }
+        error={scheduleError}
         onClose={() => {
           setPolicyOpen(false);
           policyMutation.reset();
@@ -386,18 +371,6 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
         onSubmit={(rotateEveryDays) =>
           policyMutation.mutate({ name, rotateEveryDays })
         }
-      />
-      <DeleteSecretDialog
-        name={deleteOpen ? name : null}
-        references={entry.references}
-        hidden={entry.hidden}
-        conflictMessage={conflict}
-        deleting={deleteMutation.isPending}
-        onClose={() => {
-          setDeleteOpen(false);
-          setConflict(null);
-        }}
-        onDelete={(force) => deleteMutation.mutate({ name, force })}
       />
     </PageLayout>
   );
@@ -412,8 +385,8 @@ const SecretNotFound: React.FC = () => (
 );
 
 /**
- * Settings > Organization > Secrets > one secret: its metadata, rotation
- * policy and due state, and every object that uses it. Values are write-only
+ * Settings > Organization > Secrets > one secret: its facts, when its
+ * value is due to be replaced, and every object that uses it. Values are write-only
  * and never displayed. Gated like the list.
  */
 const DetailRoute: React.FC = () => {

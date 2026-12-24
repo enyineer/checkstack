@@ -107,15 +107,15 @@ describe("usage grouping", () => {
     expect(isInternalHref({ href: "mailto:a@b.c" })).toBe(false);
   });
 
-  it("words the rotation policy line", () => {
+  it("words how often a value is replaced", () => {
     expect(rotationPolicyLine({ rotateEveryDays: null })).toBe(
-      "No rotation policy",
+      "No schedule",
     );
     expect(rotationPolicyLine({ rotateEveryDays: 1 })).toBe(
-      "Rotate every 1 day",
+      "Replace every day",
     );
     expect(rotationPolicyLine({ rotateEveryDays: 90 })).toBe(
-      "Rotate every 90 days",
+      "Replace every 90 days",
     );
   });
 
@@ -230,7 +230,7 @@ describe("rotation", () => {
     ).toEqual({ label: "Due in 3 days", status: "degraded" });
     expect(
       rotationDisplay({ status: "unknown", nextRotationAt: null, now }).label,
-    ).toBe("Never rotated");
+    ).toBe("Never replaced");
   });
 
   it("parses the policy input", () => {

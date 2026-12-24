@@ -15,14 +15,14 @@ export const satelliteAccess = {
       plugin: pluginMetadata,
       resource: "satellite", label: "Satellite", labelPlural: "Satellites",
       level: "read",
-      description: "View satellite list and status",
+      description: "See satellites and whether they are online",
     }),
     manage: defineAccessRule({
       plugin: pluginMetadata,
       resource: "satellite", label: "Satellite", labelPlural: "Satellites",
       level: "manage",
       description:
-        "Manage satellites - create, delete, and configure satellite nodes",
+        "Create, change and delete satellites, and replace their tokens",
     }),
   },
 };

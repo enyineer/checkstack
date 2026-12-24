@@ -14,7 +14,7 @@ This page covers the backend extension point, `${{ secrets.NAME }}` / `secret()`
 - `@checkstack/secrets-backend` - the backend registry, the promoted schema-driven resolver (`resolveSecretsBySchema`), the cross-plugin `coreServices.secrets` facade (`resolver` / `internal`) / `internalSecretsRef` services, the run-scoped `SecretMaskingContext`, the `secrets.secret.changed` hook emitter, the active-backend selection (persisted via `ConfigService`), and the RPC router.
 - `@checkstack/secrets-backend-local` (`plugins/secrets-backend-local`) - the default backend: AES-256-GCM values in the `secrets` table. Owns the table (promoted from gitops).
 - `@checkstack/secrets-backend-vault` (`plugins/secrets-backend-vault`) - the HashiCorp Vault backend (optional / opt-in). Owns a name → KV v2 path index table.
-- `@checkstack/secrets-frontend` - the admin Settings page (create / rotate / delete, a storage status strip and the storage backend setup page, values write-only).
+- `@checkstack/secrets-frontend` - the admin Settings page (create / replace / delete, a strip that names the store and the page that changes it, values write-only).
 
 ## Backend extension point
 

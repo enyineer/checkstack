@@ -11,10 +11,10 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * data-isolated: every entity it creates is namespaced with a unique-per-run
  * suffix (`NS`) so parallel specs never collide, and no test asserts on global
  * table state (no empty-state, no global counts). Tests within this file still
- * run serially (the create -> rotate -> delete chain).
+ * run serially (the create -> replace -> delete chain).
  *
  * Hard security invariant under test: secret VALUES are write-only. The
- * add/rotate dialogs accept a value but no endpoint ever returns one, so the
+ * create/replace dialogs accept a value but no endpoint ever returns one, so the
  * table shows only the name (plus a "no value" marker when none is stored)
  * and the entered value must never appear back in the page.
  */
@@ -24,11 +24,11 @@ test.describe.configure({ mode: "serial" });
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 const SECRET_NAME = `jira_token-${NS}`;
 const SECRET_VALUE = `s3cr3t-value-${NS}`;
-const ROTATED_VALUE = `rotated-value-${NS}`;
+const REPLACED_VALUE = `replaced-value-${NS}`;
 
 /**
  * The secrets table row for a name. The name renders in a <code> cell; the
- * row actions (Rotate, and Rotation policy and Delete behind "...") live in the same row.
+ * row actions (Replace value, and Replacement schedule and Delete behind "...") live in the same row.
  */
 function secretRow(page: Page, name: string) {
   return page
@@ -125,18 +125,22 @@ test.describe("admin secrets", () => {
       page.getByRole("heading", { name: SECRET_NAME, level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Metadata, rotation state and the Used by section render.
-    await expect(page.getByText("Storage backend")).toBeVisible();
-    await expect(page.getByText("Last rotated")).toBeVisible();
-    await expect(page.getByText("Rotation policy").first()).toBeVisible();
+    // The facts and the Used by section render.
+    await expect(page.getByText("Kept in", { exact: true })).toBeVisible();
+    await expect(page.getByText("Last replaced")).toBeVisible();
+    await expect(page.getByText("Replacement schedule").first()).toBeVisible();
     await expect(page.getByRole("heading", { name: "Used by" })).toBeVisible();
-    await expect(page.getByText("Nothing references this secret.")).toBeVisible();
+    await expect(page.getByText("Nothing uses this secret.")).toBeVisible();
 
     // The existing actions are available on the page.
     await expect(
-      page.getByRole("button", { name: "Set value" }),
+      page.getByRole("button", { name: "Replace value" }),
     ).toBeVisible();
-    await expect(page.getByRole("button", { name: "Delete" })).toBeVisible();
+    // Delete is not next to the main action: it sits behind "...".
+    await expect(page.getByRole("button", { name: "Delete" })).toHaveCount(0);
+    await page.getByRole("button", { name: /^More actions/ }).click();
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     // Security invariant: the value is never displayed.
     await expect(page.locator("body")).not.toContainText(SECRET_VALUE);
@@ -151,12 +155,12 @@ test.describe("admin secrets", () => {
     await expect(secretRow(page, SECRET_NAME)).toBeVisible();
 
     // Create does not overwrite: an existing name is a conflict and the user
-    // is pointed at Rotate.
+    // is told to replace its value.
     const dialog = await openAddDialog(page);
     await dialog.getByLabel(/^Name/).fill(SECRET_NAME);
     await dialog
       .getByLabel(/^Value/)
-      .fill(`dup-${ROTATED_VALUE}`);
+      .fill(`dup-${REPLACED_VALUE}`);
     await dialog.getByRole("button", { name: "Create secret" }).click();
 
     await expect(dialog.getByText(/already exists/)).toBeVisible();
@@ -168,11 +172,11 @@ test.describe("admin secrets", () => {
 
     // The rejected value is never shown.
     await expect(page.locator("body")).not.toContainText(
-      `dup-${ROTATED_VALUE}`,
+      `dup-${REPLACED_VALUE}`,
     );
   });
 
-  test("rotates a secret via the dialog without revealing the value", async ({
+  test("replaces a value via the dialog without revealing it", async ({
     page,
   }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
@@ -181,39 +185,39 @@ test.describe("admin secrets", () => {
     await expect(row).toBeVisible();
 
     await row
-      .getByRole("button", { name: `Rotate ${SECRET_NAME}`, exact: true })
+      .getByRole("button", { name: `Replace value ${SECRET_NAME}`, exact: true })
       .click();
 
-    // Rotate dialog opens, scoped to this secret.
+    // The dialog opens, scoped to this secret.
     const dialog = page.getByRole("dialog");
     await expect(
-      dialog.getByRole("heading", { name: `Rotate ${SECRET_NAME}` }),
+      dialog.getByRole("heading", { name: `Replace the value of ${SECRET_NAME}` }),
     ).toBeVisible();
 
-    // The Rotate confirm button stays enabled; without a value it explains
-    // what is missing instead of rotating.
-    const confirmRotate = dialog.getByRole("button", {
-      name: "Rotate",
+    // The confirm button stays enabled; without a value it explains
+    // what is missing instead of saving.
+    const confirmReplace = dialog.getByRole("button", {
+      name: "Replace value",
       exact: true,
     });
-    await confirmRotate.click();
+    await confirmReplace.click();
     await expect(dialog.getByText("Enter the new value.")).toBeVisible();
 
     const newValueInput = dialog.getByLabel("New value", { exact: true });
     await expect(newValueInput).toHaveAttribute("type", "password");
-    await newValueInput.fill(ROTATED_VALUE);
+    await newValueInput.fill(REPLACED_VALUE);
 
-    await confirmRotate.click();
+    await confirmReplace.click();
 
-    // Dialog closes after a successful rotation.
+    // Dialog closes after a successful replacement.
     await expect(dialog).toBeHidden();
 
     // The secret is still listed with a value.
     await expect(row).toBeVisible();
     await expect(row.getByText("no value")).toHaveCount(0);
 
-    // The rotated value never appears in the UI.
-    await expect(page.locator("body")).not.toContainText(ROTATED_VALUE);
+    // The new value never appears in the UI.
+    await expect(page.locator("body")).not.toContainText(REPLACED_VALUE);
   });
 
   test("deletes a secret only after confirming", async ({ page }) => {
@@ -242,7 +246,7 @@ test.describe("admin secrets", () => {
     await expect(confirm).toBeHidden();
     await expect(row).toBeVisible();
 
-    // Now actually delete it. Nothing references it, so no "Delete anyway".
+    // Now actually delete it. Nothing uses it.
     await openDelete();
     await expect(
       page
@@ -260,66 +264,62 @@ test.describe("admin secrets", () => {
     await expect(secretRow(page, SECRET_NAME)).toHaveCount(0);
   });
 
-  test("shows the storage status and opens the storage backend setup page", async ({
+  test("says where secrets are kept and opens the page that changes it", async ({
     page,
   }) => {
     await page.goto("/settings/secrets", { waitUntil: "domcontentloaded" });
 
-    // A compact strip: the active backend and its state, no inline form.
-    const strip = page.getByRole("region", { name: "Storage" });
+    // A compact strip: the store and its state, no inline form.
+    const strip = page.getByRole("region", { name: "Where secrets are kept" });
     await expect(strip).toBeVisible({ timeout: 30_000 });
     await expect(strip).toContainText("Local encrypted store");
     await expect(page.getByRole("button", { name: "Save backend" })).toHaveCount(0);
 
-    // The local store has no settings, so the link offers to change backend.
-    await strip.getByRole("link", { name: "Change where secrets are stored" }).click();
+    // The local store has no settings, so the link offers to change the store.
+    await strip.getByRole("link", { name: "Change where secrets are kept" }).click();
     await expect(page).toHaveURL(/\/settings\/secrets\/backend\/setup$/);
     await expect(
-      page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),
+      page.getByRole("heading", { name: "Where secrets are kept", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // Type: the backends as cards, the active one chosen and badged. Staying
+    // The stores as cards, the one in use chosen and badged. Staying
     // on it is not a switch, so there is no Switch section to confirm.
-    const picker = page.getByRole("radiogroup", { name: "Storage backend" });
+    const picker = page.getByRole("radiogroup", { name: "Where secrets are kept" });
     const local = picker.getByRole("radio", { name: /Local encrypted store/ });
     await expect(local).toBeChecked();
-    await expect(local).toContainText("Active");
+    await expect(local).toContainText("In use");
     await expect(page.getByRole("heading", { name: "Switch" })).toHaveCount(0);
 
-    // Test: runs against the draft and shows the verdict.
-    await expect(page.getByText("Not tested yet. You can save without testing.")).toBeVisible();
-    await page.getByRole("button", { name: "Run test" }).click();
-    await expect(page.getByText("Connection works")).toBeVisible();
+    // The local store has no connection, so nothing offers to test it.
+    await expect(page.getByRole("button", { name: "Run test" })).toHaveCount(0);
+    await expect(page.getByText(/Not tested yet/)).toHaveCount(0);
 
     // Leaving an untouched page does not ask to discard anything.
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/settings\/secrets$/);
   });
 
-  test("the storage backend save bar has nothing to save until something changes", async ({
+  test("the save bar has nothing to save until something changes", async ({
     page,
   }) => {
     await page.goto("/settings/secrets/backend/setup", {
       waitUntil: "domcontentloaded",
     });
     await expect(
-      page.getByRole("heading", { name: "Storage backend", level: 1 }).first(),
+      page.getByRole("heading", { name: "Where secrets are kept", level: 1 }).first(),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The active backend as it is: the save bar says what it covers, and its
-    // button reads "No changes" and stays disabled (the local store has no
-    // settings to edit, so there is nothing to save).
-    await expect(
-      page.getByText(/Saves the settings of Local encrypted store\. Not tested yet\./),
-    ).toBeVisible();
+    // Nothing changed: the save bar claims nothing, and its button reads "No
+    // changes" and stays disabled (the local store has no settings to edit).
+    await expect(page.getByText(/Saves the settings of/)).toHaveCount(0);
     await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Save changes" })).toHaveCount(0);
 
-    // Cancel returns to the secrets page, which still shows the backend.
+    // Cancel returns to the secrets page, which still names the store.
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page).toHaveURL(/\/settings\/secrets$/);
     await expect(
-      page.getByRole("region", { name: "Storage" }),
+      page.getByRole("region", { name: "Where secrets are kept" }),
     ).toContainText("Local encrypted store");
   });
 });

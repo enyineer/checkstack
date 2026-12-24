@@ -21,9 +21,6 @@ const REMAINING = [
   // W2-O: people, teams, roles, tokens
   "core/auth-frontend/src/components/ApplicationsTab.tsx",
   "core/auth-frontend/src/components/api-tokens/ApiTokensPage.tsx",
-  // W2-Q: secrets and satellites
-  "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
-  "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
   // W2-G: logs, metrics and traces
   "core/telemetry-frontend/src/components/PushSecretPanel.tsx",
   "core/telemetry-frontend/src/components/WebhookSecretPanel.tsx",
@@ -43,6 +40,17 @@ describe("shown-once values use ShownOnceDialog", () => {
       .filter((file) => !file.startsWith("core/ui/") && !/\.(test|stories)\.tsx$/.test(file))
       .filter((file) => OWN_WORDING.test(flat({ text: readFileSync(path.join(ROOT, file), "utf8") })));
     expect(offenders.toSorted()).toEqual(REMAINING.toSorted());
+  });
+
+  it("finds no text to copy with a placeholder to fill in (GH-2)", () => {
+    // A pasted "<your-core-url>" is a redirect to the shell. Fill the value in,
+    // or ask for it in a field next to the command.
+    const offenders = [
+      ...new Glob("{core,plugins}/*-frontend/src/**/*.{ts,tsx}").scanSync({ cwd: ROOT }),
+    ]
+      .filter((file) => !/\.test\.tsx?$/.test(file))
+      .filter((file) => /<your-[\w-]+>/i.test(readFileSync(path.join(ROOT, file), "utf8")));
+    expect(offenders).toEqual([]);
   });
 
   it("recognizes the pattern", () => {

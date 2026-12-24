@@ -18,7 +18,7 @@ export const backendLabel = ({
 }): string =>
   config?.backends.find((backend) => backend.id === backendId)?.label ??
   // A removed backend plugin: never its raw id.
-  unknownDefinitionLabel({ noun: "storage backend" });
+  unknownDefinitionLabel({ noun: "store" });
 
 /**
  * Classify the active-backend connection posture into the status model so the
@@ -44,9 +44,9 @@ export interface StorageStatusLine {
   status: "up" | "degraded" | "down" | "nodata";
   /** The backend's label, e.g. "Local encrypted store". */
   backendLabel: string;
-  /** "connected", "not configured", "last check failed", "not checked yet". */
+  /** "working", "not set up", "not working", "not tested yet", "ready". */
   state: string;
-  /** "checked 2 minutes ago", or undefined when it was never checked. */
+  /** "tested 2 minutes ago", or undefined when it was never tested. */
   checked?: string;
 }
 
@@ -65,26 +65,26 @@ export const storageStatusLine = ({
     return { status: "nodata", backendLabel: "Loading", state: "loading" };
   }
   const label = backendLabel({ config, backendId: config.activeBackend });
-  const checked = config.lastCheck
-    ? `checked ${formatAgo(config.lastCheck.checkedAt)}`
+  // A store with nothing to connect to (the local one) cannot be tested, so an
+  // old test says nothing about it.
+  const testable = activeBackendInfo(config)?.configSchema !== undefined;
+  const checked = testable && config.lastCheck
+    ? `tested ${formatAgo(config.lastCheck.checkedAt)}`
     : undefined;
   if (classifyBackendPosture(config) === "degraded") {
     return {
       status: "degraded",
       backendLabel: label,
-      state: "not configured",
+      state: "not set up",
       checked,
     };
   }
+  if (!testable) return { status: "up", backendLabel: label, state: "ready" };
   if (config.lastCheck && !config.lastCheck.ok) {
-    return { status: "down", backendLabel: label, state: "last check failed", checked };
+    return { status: "down", backendLabel: label, state: "not working", checked };
   }
   if (config.lastCheck) {
-    return { status: "up", backendLabel: label, state: "connected", checked };
+    return { status: "up", backendLabel: label, state: "working", checked };
   }
-  // A backend with nothing to configure needs no connection; a remote one
-  // was never tested.
-  return activeBackendInfo(config)?.configSchema === undefined
-    ? { status: "up", backendLabel: label, state: "ready" }
-    : { status: "nodata", backendLabel: label, state: "not checked yet" };
+  return { status: "nodata", backendLabel: label, state: "not tested yet" };
 };

@@ -8,7 +8,7 @@ import type {
 
 /**
  * Pure helpers behind Settings > Secrets: usage grouping, filter chips,
- * rotation display and the delete-conflict summary. No React, no queries.
+ * the replacement state and the delete-conflict summary. No React, no queries.
  */
 
 /** Everything the page knows about where one secret is used. */
@@ -142,14 +142,16 @@ export function isInternalHref({ href }: { href: string }): boolean {
   return href.startsWith("/") && !href.startsWith("//");
 }
 
-/** The detail page's rotation policy line ("Rotate every 30 days"). */
+/** How often the value should be replaced ("Replace every 30 days"). */
 export function rotationPolicyLine({
   rotateEveryDays,
 }: {
   rotateEveryDays: number | null;
 }): string {
-  if (rotateEveryDays === null) return "No rotation policy";
-  return `Rotate every ${rotateEveryDays} ${rotateEveryDays === 1 ? "day" : "days"}`;
+  if (rotateEveryDays === null) return "No schedule";
+  return rotateEveryDays === 1
+    ? "Replace every day"
+    : `Replace every ${countLabel({ count: rotateEveryDays, singular: "day" })}`;
 }
 
 /** Group every reference of one secret by kind, for the detail page. */
@@ -288,7 +290,7 @@ export function filterSecrets<T extends FilterableSecret>({
   });
 }
 
-/** Rotation state as a pill: label plus status kind. */
+/** Whether the value is due to be replaced: a word plus its status kind. */
 export function rotationDisplay({
   status,
   nextRotationAt,
@@ -300,10 +302,10 @@ export function rotationDisplay({
 }): { label: string; status: StatusOrNeutral } {
   switch (status) {
     case "none": {
-      return { label: "No policy", status: "neutral" };
+      return { label: "No schedule", status: "neutral" };
     }
     case "unknown": {
-      return { label: "Never rotated", status: "nodata" };
+      return { label: "Never replaced", status: "nodata" };
     }
     case "overdue": {
       return { label: "Overdue", status: "down" };
@@ -322,12 +324,12 @@ export function rotationDisplay({
       };
     }
     case "ok": {
-      return { label: "Rotated", status: "up" };
+      return { label: "Up to date", status: "up" };
     }
   }
 }
 
-/** Parse the "rotate every" input; empty means no policy. */
+/** Parse the "Replace every (days)" input; empty means no schedule. */
 export function parseRotateEveryDays({
   text,
 }: {

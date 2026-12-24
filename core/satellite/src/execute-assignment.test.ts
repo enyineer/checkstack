@@ -158,6 +158,6 @@ describe("executeAssignment (satellite)", () => {
     });
 
     expect(result.status).toBe("unhealthy");
-    expect(result.result?.message).toContain("not found");
+    expect(result.result?.message).toContain('does not know the check type "http"');
   });
 });

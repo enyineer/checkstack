@@ -25,7 +25,7 @@ import {
   Panel,
 } from "@checkstack/ui";
 import {
-  extractErrorMessage,
+  userFacingErrorText,
   formatDuration,
   CHANGES_SAVED,
 } from "@checkstack/common";
@@ -48,8 +48,8 @@ interface Props {
 }
 
 /**
- * Edit a satellite's name and region. The token is untouched - use
- * `RotateSatelliteTokenDialog` to issue a new one. Open when `satellite`
+ * Edit a satellite's name and region. The token is untouched: "Replace token"
+ * in the list issues a new one. Open when `satellite`
  * is defined; the fields re-seed whenever the target satellite changes.
  */
 export const EditSatelliteDialog: React.FC<Props> = ({
@@ -99,7 +99,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
   const regionError = submitAttempted ? errors.region : undefined;
   const thresholdError = submitAttempted ? errors.offlineThreshold : undefined;
   const saveError = updateMutation.error
-    ? extractErrorMessage(updateMutation.error, "Could not save the satellite.")
+    ? userFacingErrorText({ error: updateMutation.error, fallback: "Could not save the satellite." })
     : undefined;
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -128,8 +128,8 @@ export const EditSatelliteDialog: React.FC<Props> = ({
         <DialogHeader>
           <DialogTitle>Edit satellite</DialogTitle>
           <DialogDescription>
-            Change the satellite&apos;s name, region and offline tolerance. Its
-            token is not affected.
+            Change the satellite&apos;s name, region and when it counts as
+            offline. Its token stays the same.
           </DialogDescription>
         </DialogHeader>
 
@@ -150,7 +150,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               label="Region"
               htmlFor="edit-sat-region"
               required
-              hint="Where the satellite runs, e.g. eu-west-1, us-east-2 or datacenter-fra."
+              hint="Where the satellite runs, for example eu-west-1 or datacenter-fra."
               error={regionError}
             >
               <Input
@@ -165,14 +165,14 @@ export const EditSatelliteDialog: React.FC<Props> = ({
             <div className="grid gap-2">
               <Label htmlFor="edit-sat-threshold">Offline after</Label>
               <p className="text-xs text-muted-foreground">
-                How long this satellite may go without a heartbeat before it is
-                reported offline. Raise it for a link known to be flaky; a
-                satellite reported offline stops being sent health checks, and
-                notifies everyone who follows it.
+                How long this satellite may stay silent before it counts as
+                offline. Raise it for an unreliable connection: an offline
+                satellite gets no health checks, and everyone who follows it is
+                notified.
               </p>
               <Panel className="flex items-center justify-between gap-3">
                 <span className="text-sm">
-                  Use the platform default ({formatDuration({ ms: OFFLINE_THRESHOLD_MS })})
+                  Use the default ({formatDuration({ ms: OFFLINE_THRESHOLD_MS })})
                 </span>
                 <Toggle
                   checked={useDefaultThreshold}
@@ -182,7 +182,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
                       setThresholdMs(5 * 60_000);
                     }
                   }}
-                  ariaLabel="Use the platform default"
+                  ariaLabel="Use the default"
                 />
               </Panel>
               {!useDefaultThreshold && (
@@ -204,7 +204,7 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               <FormError id="edit-sat-threshold-error">{thresholdError}</FormError>
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs text-muted-foreground">
-                  Your connectivity alerts for this satellite
+                  Tell me when this satellite goes offline
                 </span>
                 <FollowButton
                   target={satelliteTarget}
@@ -215,26 +215,22 @@ export const EditSatelliteDialog: React.FC<Props> = ({
             </div>
 
             <Panel className="grid gap-2">
-              <p className="text-sm font-medium">Capabilities</p>
+              <p className="text-sm font-medium">Extra features</p>
               <p className="text-xs text-muted-foreground">
-                Advertised by the satellite agent on connect. Read-only: enable
-                them in the agent&apos;s environment configuration.
+                Reported by the satellite. Turn them on with the environment
+                variables you start it with.
               </p>
               <CapabilityExplainer capabilities={satellite.capabilities} />
             </Panel>
 
-            {unreadyStrategies({
-              strategyReadiness: satellite.strategyReadiness,
-            }).length > 0 && (
+            {unreadyStrategies({ satellite }).length > 0 && (
               <Panel className="grid gap-2">
                 <p className="text-sm font-medium">Check types this satellite cannot run</p>
                 <p className="text-xs text-muted-foreground">
-                  Reported by the satellite agent. Checks of these types cannot
-                  be assigned to it until the host is fixed.
+                  Reported by the satellite. You cannot choose it for checks of
+                  these types until this is fixed.
                 </p>
-                <StrategyReadinessList
-                  strategyReadiness={satellite.strategyReadiness}
-                />
+                <StrategyReadinessList satellite={satellite} />
               </Panel>
             )}
 

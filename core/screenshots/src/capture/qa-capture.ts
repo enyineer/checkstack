@@ -346,7 +346,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.admin, "applications-new-dialog", "/settings/access/applications", /^(New|Add|Create)/i],
     [A.admin, "users-invite-dialog", "/settings/access/users", /^(New|Add|Create|Invite)/i],
     [A.admin, "secrets-new-dialog", "/settings/secrets", /^(New|Add|Create)/i],
-    [A.admin, "secrets-rotation-dialog", "/settings/secrets", /^Rotation policy/],
+    [A.admin, "secrets-rotation-dialog", "/settings/secrets", /^Replacement schedule/],
     [A.admin, "api-tokens-new-dialog", "/settings/api-tokens", /^(New|Add|Create|Generate)/i],
     [A.incidents, "dashboards-new-dialog", "/dashboards", /^(New|Add|Create)/i],
     [A.incidents, "incident-resolve-dialog", "/incidents", /^Resolve Checkout/],

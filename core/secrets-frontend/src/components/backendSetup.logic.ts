@@ -45,12 +45,12 @@ export function backendIcon({ backend }: { backend: SecretsBackendInfo | undefin
 /** What a backend's description says, completed with how its values are managed. */
 function backendDescription({ backend }: { backend: SecretsBackendInfo }): string {
   const managed = backend.writable
-    ? "Values are added and rotated here."
-    : "Values are managed in the external store; only names are listed here.";
+    ? "You add and replace the values here."
+    : "You manage the values there. Checkstack lists only their names.";
   return backend.description ? `${backend.description} ${managed}` : managed;
 }
 
-/** The cards of the Type picker: every backend, the active one badged "Active". */
+/** The cards of the Type picker: every backend, the one in use badged "In use". */
 export function backendTypeOptions({
   config,
 }: {
@@ -61,7 +61,7 @@ export function backendTypeOptions({
     label: backend.label,
     description: backendDescription({ backend }),
     icon: backendIcon({ backend }),
-    ...(backend.id === config.activeBackend ? { badge: "Active" } : {}),
+    ...(backend.id === config.activeBackend ? { badge: "In use" } : {}),
   }));
 }
 
@@ -171,18 +171,18 @@ export function switchPlan({
       ? "Secrets stay"
       : `Your ${countLabel({ count: secretCount, singular: "secret" })} ${secretCount === 1 ? "stays" : "stay"}`;
   const paragraphs = [
-    `Secrets are not copied between backends. ${held} in ${fromLabel}, untouched, but Checkstack stops reading them: everything that uses a secret now looks it up in ${toLabel}.`,
+    `Secrets are not copied. ${held} in ${fromLabel}, but Checkstack no longer reads them there. Everything that uses a secret looks for it in ${toLabel} instead.`,
     to?.writable === false
-      ? `${toLabel} keeps its values outside Checkstack. A secret is only found when a secret with that name already exists in ${toLabel}. Values are managed there, and Checkstack lists only their names.`
-      : `A reference fails until a secret with that name exists in ${toLabel}. Create the secrets you still need after you switch.`,
-    `Switching back to ${fromLabel} makes its secrets available again.`,
+      ? `Add the secrets you need in ${toLabel}, with the same names. You manage them there, and Checkstack lists only their names.`
+      : `After you switch, create the secrets you still need again, with the same names. Until then, what uses them fails.`,
+    `If you switch back to ${fromLabel}, its secrets work again.`,
   ];
   return {
     switching,
     fromLabel,
     toLabel,
     paragraphs,
-    confirmLabel: `I understand that references resolve in ${toLabel} after the switch`,
+    confirmLabel: `I understand that Checkstack looks for every secret in ${toLabel} after the switch`,
   };
 }
 
@@ -205,28 +205,36 @@ export function switchIssues({
 }
 
 /**
- * The save bar's words. An untested draft says "Not tested yet", a passed
- * test says so, a failed test is a warning (the admin may be fixing a broken
- * backend, so it never blocks the save).
+ * The save bar's words: nothing while nothing changed. An untested draft says
+ * "Not tested yet." when there is a test to run, a passed test says so, a
+ * failed test is a warning (the admin may be fixing a broken store, so it never
+ * blocks the save).
  */
 export function backendSaveBar({
   plan,
   activeLabel,
+  dirty,
+  testable,
   tested,
 }: {
   plan: SwitchPlan;
   activeLabel: string;
+  dirty: boolean;
+  /** Whether the chosen store has a connection to test. */
+  testable: boolean;
   tested: ConnectionTestResult | undefined;
 }): { summary: string[]; warning?: string } {
+  if (!dirty) return { summary: [] };
   const what = plan.switching
-    ? `Switches the active backend from ${plan.fromLabel} to ${plan.toLabel}.`
+    ? `Moves from ${plan.fromLabel} to ${plan.toLabel}.`
     : `Saves the settings of ${activeLabel}.`;
   if (tested && !tested.ok) {
     return {
       summary: [what],
-      warning: `The last test failed: ${tested.message} You can still save, for example to fix a broken backend.`,
+      warning: `The last test failed: ${tested.message} You can still save, for example to fix a broken connection.`,
     };
   }
+  if (!testable) return { summary: [what] };
   return { summary: [`${what} ${tested ? "The test passed." : "Not tested yet."}`] };
 }
 
@@ -237,5 +245,5 @@ export function storageStripAction({
   config: BackendConfigDto | undefined;
 }): string {
   const active = findBackend({ config, backendId: config?.activeBackend ?? "" });
-  return active?.configSchema === undefined ? "Change where secrets are stored" : "Edit settings";
+  return active?.configSchema === undefined ? "Change where secrets are kept" : "Edit settings";
 }

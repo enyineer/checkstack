@@ -30,7 +30,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Teams and access | `/settings/access` | Teams, users, roles, guest access, applications (API keys) and an access checker |
 | Sign-in | `/settings/sign-in` | Sign-in strategies, registration and the MCP server |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user. **New announcement** (`/settings/announcements/new`) and each row's edit action (`/settings/announcements/<id>/edit`) open the announcement editor: the message and severity, where it shows and for whom, the schedule, and a live preview of the banner and the Home card |
-| Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status that links to the storage backend setup page |
+| Secrets | `/settings/secrets` | Every secret with its owning team, when its value was last replaced and what uses it, filters with counts, and a line that says where secrets are kept and links to the page that changes it |
 | Integrations | `/settings/integrations` | Accounts Checkstack uses to talk to other tools, for example Jira |
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
 | Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and deliveries |

@@ -52,14 +52,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/auth-frontend/src/components/TeamsTab.tsx",
     "core/auth-frontend/src/components/access/AccessCheckerPanel.tsx",
   ],
-  "W2-Q": [
-    "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/EditSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
-    "core/secrets-frontend/src/components/SecretCreate.tsx",
-    "core/secrets-frontend/src/pages/SecretDetailPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
   "W2-R": [
     "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
     "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
@@ -82,11 +74,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
-  ],
-  "W2-Q": [
-    "core/satellite-frontend/src/pages/SatelliteListPage.tsx",
-    "core/secrets-frontend/src/pages/BackendSetupPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
   ],
   "W2-R": [
     "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
