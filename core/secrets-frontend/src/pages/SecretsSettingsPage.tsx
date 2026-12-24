@@ -195,7 +195,8 @@ const SettingsContent: React.FC = () => {
                 </AlertDescription>
               </Alert>
             )}
-            {usageQuery.state === "error" && (
+            {/* When the list failed too, its own error says enough. */}
+            {usageQuery.state === "error" && secretsQuery.state !== "error" && (
               <QueryErrorState compact error={usageQuery.error} resource="the usage" hint="The column 'Used by' is incomplete." onRetry={() => void usageQuery.refetch()} />
             )}
             {secrets.length > 0 && (
