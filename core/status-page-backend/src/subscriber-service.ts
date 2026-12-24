@@ -363,8 +363,7 @@ export class SubscriberService {
       !page.emailVerificationRequired || globallyVerified;
 
     if (activateImmediately) {
-      if (existing) {
-        await this.deps.db
+      await (existing ? this.deps.db
           .update(statusPageSubscribers)
           .set({
             verified: true,
@@ -373,9 +372,7 @@ export class SubscriberService {
             categories: scope.categories,
             systemIds: scope.systemIds,
           })
-          .where(eq(statusPageSubscribers.id, existing.id));
-      } else {
-        await this.deps.db.insert(statusPageSubscribers).values({
+          .where(eq(statusPageSubscribers.id, existing.id)) : this.deps.db.insert(statusPageSubscribers).values({
           statusPageId: page.id,
           email,
           verificationToken: null,
@@ -384,8 +381,7 @@ export class SubscriberService {
           verifiedAt: now,
           categories: scope.categories,
           systemIds: scope.systemIds,
-        });
-      }
+        }));
       // Verification-required page reached here => the address was already
       // globally proven: always tell the owner (courtesy) so a malicious add is
       // caught. An opt-out page sends NOTHING (the operator's trust choice).

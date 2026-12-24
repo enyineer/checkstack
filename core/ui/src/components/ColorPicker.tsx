@@ -17,7 +17,7 @@ function fullHex(value: string): string | undefined {
   const hex = value.startsWith("#") ? value : `#${value}`;
   if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex;
   if (!/^#[0-9A-Fa-f]{3}$/.test(hex)) return undefined;
-  return `#${[...hex.slice(1)].map((digit) => digit + digit).join("")}`;
+  return `#${hex.slice(1).replaceAll(/./g, "$&$&")}`;
 }
 
 /**

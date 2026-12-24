@@ -553,7 +553,8 @@ const groupStatus = defineWidgetType({
     // Omit group members outside the page's published environments.
     const ids = await groupStatusScopedIds(c, ctx);
     const statuses = await systemPublicStatuses(ctx, ids);
-    const systems = (await namedSystems({ ctx, ids })).map(({ id, name }) => ({
+    const members = await namedSystems({ ctx, ids });
+    const systems = members.map(({ id, name }) => ({
       label: name,
       status: publicStatus({ systemId: id, statuses }),
     }));

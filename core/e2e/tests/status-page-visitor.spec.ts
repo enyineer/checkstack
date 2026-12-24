@@ -37,7 +37,8 @@ async function query<T>(sql: string, values: unknown[]): Promise<T[]> {
   const client = new Client({ connectionString: e2eDatabaseUrl() });
   await client.connect();
   try {
-    return (await client.query(sql, values)).rows as T[];
+    const { rows } = await client.query(sql, values);
+    return rows as T[];
   } finally {
     await client.end();
   }
