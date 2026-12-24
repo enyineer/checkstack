@@ -11,6 +11,7 @@ import {
   canScrollTo,
   createScrollPositionStore,
   decideScrollAction,
+  scrollPositionKey,
   type ScrollAction,
 } from "./scroll-restoration.logic";
 
@@ -115,7 +116,8 @@ export function ShellScrollRestoration(): null {
       storage: typeof sessionStorage === "undefined" ? undefined : sessionStorage,
     }),
   );
-  const keyRef = useRef(location.key);
+  const positionKey = scrollPositionKey(location);
+  const keyRef = useRef(positionKey);
   const previousPathname = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -147,17 +149,17 @@ export function ShellScrollRestoration(): null {
   }, []);
 
   useLayoutEffect(() => {
-    keyRef.current = location.key;
+    keyRef.current = positionKey;
     const action = decideScrollAction({
       navigationType,
       previousPathname: previousPathname.current,
       pathname: location.pathname,
       hash: location.hash,
-      saved: store.current.get(location.key),
+      saved: store.current.get(positionKey),
     });
     previousPathname.current = location.pathname;
     return apply({ action });
-  }, [location.key, location.pathname, location.hash, navigationType]);
+  }, [positionKey, location.pathname, location.hash, navigationType]);
 
   return null;
 }
