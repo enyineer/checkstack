@@ -208,7 +208,7 @@ test.describe("embed and backstage settings", () => {
     await expect(body.getByRole("region", { name: "Where widgets appear" })).toBeVisible({
       timeout: NAV,
     });
-    for (const surface of ["Backstage entity tab", "Backstage entity card", "Backstage home page"]) {
+    for (const surface of ["Backstage component tab", "Backstage component card", "Backstage home page"]) {
       await expect(body.getByText(surface, { exact: true })).toBeVisible();
     }
     await expect(body.getByRole("switch", { name: "Show widgets" })).toHaveCount(3);
