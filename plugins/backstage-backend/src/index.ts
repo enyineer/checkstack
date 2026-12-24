@@ -157,10 +157,17 @@ function buildIdentityCatalog(gitops: GitOpsClient): IdentityMappingCatalogPort 
 }
 
 /** The Checkstack side of the identity mapping: account ids per provider. */
-export function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
+export function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort & AccountNamesPort {
   return {
+    accountNames: async (userIds) => {
+      // Only people have names here: `service:<plugin>` is not an account.
+      const ids = [...new Set(userIds)].filter((id) => !id.startsWith("service:"));
+      if (ids.length === 0) return new Map();
+      const { users } = await auth.listUserIdentityFacts({ userIds: ids, limit: 1000 });
+      return new Map(users.map((user) => [user.id, user.name]));
+    },
     listAccountKeys: async (providerId) => {
-      const entries: Array<{ userId: string; key: string }> = [];
+      const entries: Awaited<ReturnType<IdentityMappingAuthPort["listAccountKeys"]>> = [];
       let afterId: string | undefined;
       for (;;) {
         // Never swallow a failure here: `listUserIdentityFacts` answers an
@@ -176,7 +183,12 @@ export function buildIdentityAuth(auth: AuthClient): IdentityMappingAuthPort {
         });
         for (const user of page.users) {
           if (user.accountId !== undefined) {
-            entries.push({ userId: user.id, key: user.accountId });
+            entries.push({
+              userId: user.id,
+              key: user.accountId,
+              name: user.name,
+              ...(user.emailIsPlaceholder ? {} : { email: user.email }),
+            });
           }
         }
         if (!page.nextAfterId) break;

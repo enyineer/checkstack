@@ -6,6 +6,7 @@ import {
   BACKSTAGE_ANNOTATION_IMPORT,
   isImportAnnotationEnabled,
 } from "./annotations";
+import { backstageGroupTeamsKind, backstageTeamKind } from "./team-fields";
 import {
   backstageEntityRefSchema,
   backstageSourceRef,
@@ -57,7 +58,7 @@ export const backstageImportProviderForm = defineForm(
     target: field
       .text({
         label: "Backstage URL",
-        description: "Base URL of the Backstage catalog API.",
+        description: "The address you open Backstage with.",
         placeholder: "https://backstage.example.com",
         format: "url",
         section: "connection",
@@ -69,7 +70,7 @@ export const backstageImportProviderForm = defineForm(
       .text({
         label: "Provider name",
         description:
-          "A name admins read in the provider picker on the Backstage settings page, instead of the raw URL.",
+          "How this Backstage is called in Checkstack. Without a name, its address is shown.",
         placeholder: "Backstage (production)",
         section: "connection",
       })
@@ -77,9 +78,9 @@ export const backstageImportProviderForm = defineForm(
       .optional(),
     authToken: field
       .secret({
-        label: "Catalog service-account token",
+        label: "Access token",
         description:
-          "A read-only token Checkstack uses to read the catalog. Stored encrypted, never shown again.",
+          "A token that can read the Backstage catalog. It is stored encrypted and never shown again.",
         section: "connection",
       })
       .max(4096)
@@ -88,7 +89,7 @@ export const backstageImportProviderForm = defineForm(
       .ui(z.string().trim().min(1).max(1000).default("catalog"), {
         label: "Catalog path",
         description:
-          "Kept for the shared provider shape; the Backstage provider reads the catalog API, not a path.",
+          "Not used for Backstage: Checkstack always reads the whole catalog.",
         section: "connection",
         advanced: true,
       }),
@@ -106,9 +107,9 @@ export const backstageImportProviderForm = defineForm(
       .default(BACKSTAGE_IMPORT_DEFAULT_SYNC_INTERVAL_SECONDS),
     deletionPolicy: field
       .enum(DELETION_POLICIES, {
-        label: "When an entity disappears",
+        label: "When a component is removed from Backstage",
         labels: {
-          orphan: "Keep the system for review",
+          orphan: "Keep the system and ask what to do",
           auto: "Delete the system",
         },
         section: "sync",
@@ -122,7 +123,7 @@ export const backstageImportProviderForm = defineForm(
           .max(BACKSTAGE_IMPORT_ALLOWLIST_MAX),
         {
           label: "Namespaces",
-          description: "Only entities in these namespaces may create systems.",
+          description: "Only components in these Backstage namespaces become systems.",
           placeholder: "default",
           section: "allowlist",
         },
@@ -136,43 +137,41 @@ export const backstageImportProviderForm = defineForm(
         {
           label: "Kinds",
           description:
-            "Only entities of these kinds may create systems (for example component, system).",
+            "Only these Backstage kinds become systems, for example component or api.",
           placeholder: "component",
           section: "allowlist",
         },
       ),
     defaultOwnerGroup: field
       .text({
-        label: "Fallback owner group",
-        description: "Owner group used when an entity has no owner.",
+        label: "Group for components without an owner",
+        description: "The Backstage group that counts as the owner when a component names none.",
+        placeholder: "group:default/platform",
         section: "teams",
       })
       .max(256)
       .optional(),
     createTeamPerOwnerGroup: field
       .boolean({
-        label: "Create a team per owner group",
+        label: "Create a team for every Backstage group",
         description:
-          "Create one Checkstack team per Backstage owner group, with membership synced from the group.",
+          "Each Backstage group becomes a Checkstack team with the same people.",
         section: "teams",
       })
       .default(true),
     fallbackTeamId: field
-      .text({
-        label: "Fallback team",
+      .custom(backstageTeamKind, {
+        label: "Team for everything else",
         description:
-          "Team imported systems go to when per-group teams are off or the owner group is unknown.",
+          "Gets the people and systems of every Backstage group that has no team of its own.",
         section: "teams",
       })
-      .max(128)
       .optional(),
     groupTeamMap: field
-      .keyValue({
-        label: "Group to team map",
+      .custom(backstageGroupTeamsKind, {
+        label: "Teams of Backstage groups",
         description:
-          "Map a Backstage owner group to an existing Checkstack team id. Takes precedence over the per-group team and the fallback.",
-        keyLabel: "Backstage group ref (group:default/payments)",
-        valueLabel: "Checkstack team id",
+          "Choose which Checkstack team gets the systems of a Backstage group. This wins over the settings above.",
         section: "teams",
       })
       .optional(),
@@ -180,7 +179,7 @@ export const backstageImportProviderForm = defineForm(
   {
     sections: [
       { id: "connection", title: "Connection" },
-      { id: "allowlist", title: "Allow-list" },
+      { id: "allowlist", title: "What to import" },
       { id: "teams", title: "Teams" },
       { id: "sync", title: "Sync" },
     ],
@@ -391,16 +390,38 @@ export const backstageImportPlanEntrySchema = z.object({
 });
 export type BackstageImportPlanEntry = z.infer<typeof backstageImportPlanEntrySchema>;
 
-/** The import's dry run: what a sync would create, update and orphan. */
+/** A system the import created whose entity the catalog no longer provides. */
+export const backstageImportOrphanSchema = z.object({
+  /** The name people know the system by. */
+  systemName: z.string().min(1).max(500),
+  /** The stable provenance identity (see {@link foldBackstageEntityName}). */
+  systemKey: z.string().min(1).max(256),
+});
+export type BackstageImportOrphan = z.infer<typeof backstageImportOrphanSchema>;
+
+/** What an import would do: create, update, leave alone and orphan. */
 export const backstageImportPlanSchema = z.object({
   create: z.array(backstageImportPlanEntrySchema),
+  /** Systems whose entity changed since the last sync. */
   update: z.array(backstageImportPlanEntrySchema),
-  /** Entity names Checkstack manages that the catalog no longer provides. */
-  orphan: z.array(z.string().min(1).max(256)),
-  /** The line people read above the diff, e.g. "12 to create, 3 to update, 1 orphan". */
+  /** How many systems are already as the catalog has them. */
+  unchangedCount: z.number().int().nonnegative(),
+  /** Systems Checkstack manages that the catalog no longer provides. */
+  orphan: z.array(backstageImportOrphanSchema),
+  /** The line people read above the list, e.g. "12 new, 3 changed, 1 no longer in Backstage". */
   summary: z.string().min(1).max(500),
 });
 export type BackstageImportPlan = z.infer<typeof backstageImportPlanSchema>;
+
+/** A system the import already manages, as the plan compares it. */
+export interface ManagedBackstageSystem {
+  /** The folded entity name. */
+  name: string;
+  /** The display name of the last sync. */
+  title?: string;
+  /** Whether the last sync applied exactly this manifest. */
+  isUnchanged: (args: { content: string }) => boolean;
+}
 
 /**
  * Plan an import run without writing anything: for every allow-listed entity,
@@ -413,20 +434,21 @@ export function planBackstageImport({
   entities,
   namespaces,
   kinds,
-  managedEntityNames,
+  managed: managedSystems,
   baseUrl,
 }: {
   entities: readonly BackstageCatalogEntity[];
   namespaces: readonly string[];
   kinds: readonly string[];
-  /** Entity names (folded) Checkstack already manages for this provider. */
-  managedEntityNames: readonly string[];
+  /** The systems Checkstack already manages for this provider. */
+  managed: readonly ManagedBackstageSystem[];
   /** The provider's Backstage base URL, for the per-entry deep link. */
   baseUrl?: string;
 }): BackstageImportPlan {
-  const managed = new Set(managedEntityNames);
+  const managed = new Map(managedSystems.map((system) => [system.name, system]));
   const create: BackstageImportPlanEntry[] = [];
   const update: BackstageImportPlanEntry[] = [];
+  let unchangedCount = 0;
   const seen = new Set<string>();
 
   for (const entity of entities) {
@@ -437,7 +459,12 @@ export function planBackstageImport({
     seen.add(systemKey);
     const systemName = backstageSystemDisplayName({ entity });
     const entityRef = catalogEntityRef({ entity });
-    const action = managed.has(systemKey) ? "update" : "create";
+    const known = managed.get(systemKey);
+    if (known?.isUnchanged({ content: buildBackstageSystemManifest({ entity }) })) {
+      unchangedCount += 1;
+      continue;
+    }
+    const action = known ? "update" : "create";
     const sourceUrl =
       baseUrl === undefined ? undefined : backstageEntityCatalogUrl({ target: baseUrl, entity });
     const entry: BackstageImportPlanEntry = {
@@ -452,11 +479,15 @@ export function planBackstageImport({
     else update.push(entry);
   }
 
-  const orphan = [...managed].filter((name) => !seen.has(name)).toSorted();
+  const orphan = [...managed.values()]
+    .filter((system) => !seen.has(system.name))
+    .map((system) => ({ systemName: system.title ?? system.name, systemKey: system.name }))
+    .toSorted((a, b) => a.systemName.localeCompare(b.systemName));
   return {
     create,
     update,
+    unchangedCount,
     orphan,
-    summary: `${create.length} to create, ${update.length} to update, ${orphan.length} orphan${orphan.length === 1 ? "" : "s"}`,
+    summary: `${create.length} new, ${update.length} changed, ${orphan.length} no longer in Backstage`,
   };
 }

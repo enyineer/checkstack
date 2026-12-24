@@ -1,6 +1,8 @@
+import { countLabel } from "@checkstack/common";
 import {
   planDirectoryMatches,
   type BackstageIdentityMatchMethod,
+  type CheckstackAccount,
   type DirectoryMatch,
   type IdentityMappingPreview,
 } from "@checkstack/backstage-common";
@@ -22,24 +24,29 @@ export interface IdentityMappingCatalogPort {
   }): Promise<Array<{ userRef: string; key: string }>>;
 }
 
-/** The Checkstack side: users with their account id on a sign-in provider. */
-export interface IdentityMappingAuthPort {
-  listAccountKeys(providerId: string): Promise<Array<{ userId: string; key: string }>>;
+/** Reads the names behind account ids (an account that is gone is left out). */
+export interface AccountNamesPort {
+  accountNames(userIds: readonly string[]): Promise<ReadonlyMap<string, string>>;
 }
 
-/** The dry run's readable counts line. */
+/** The Checkstack side: users with their account id on a sign-in provider. */
+export interface IdentityMappingAuthPort {
+  listAccountKeys(providerId: string): Promise<Array<CheckstackAccount & { key: string }>>;
+}
+
+/** The preview's readable counts line. */
 export function identityMappingSummary(counts: {
   matched: number;
   noAccount: number;
   ambiguous: number;
 }): string {
-  return `${counts.matched} matched, ${counts.noAccount} with no account, ${counts.ambiguous} ambiguous`;
+  return `${counts.matched} matched, ${counts.noAccount} without an account, ${countLabel({ count: counts.ambiguous, singular: "key" })} shared by several people`;
 }
 
 /**
  * Match the two sides by their normalized directory keys and return the
  * matched / ambiguous / unmatched result with the counts an admin reads
- * ("412 matched, 37 with no account, 2 ambiguous"). Reads only.
+ * ("412 matched, 37 without an account, 2 keys shared by several people"). Reads only.
  */
 export async function previewIdentityMapping({
   catalog,
@@ -64,6 +71,15 @@ export async function previewIdentityMapping({
     checkstack: checkstack.map((entry) => ({ userId: entry.userId, key: entry.key })),
     backstage: backstage.map((entry) => ({ userRef: entry.userRef, key: entry.key })),
   });
+  const accounts = new Map(
+    checkstack.map(({ userId, name, email }) => [
+      userId,
+      { userId, name, ...(email === undefined ? {} : { email }) },
+    ]),
+  );
+  // Every id of the plan comes from this list.
+  const accountOf = (userId: string): CheckstackAccount =>
+    accounts.get(userId) ?? { userId, name: userId };
   // A user under an ambiguous key is reported as ambiguous, not as "no account".
   const ambiguousRefs = new Set(plan.ambiguous.flatMap((entry) => entry.userRefs));
   const noAccount = plan.unmatchedBackstage.filter((ref) => !ambiguousRefs.has(ref)).length;
@@ -75,8 +91,11 @@ export async function previewIdentityMapping({
   return {
     method,
     counts,
-    matched: plan.matched,
-    ambiguous: plan.ambiguous,
+    matched: plan.matched.map((match) => ({ ...match, account: accountOf(match.userId) })),
+    ambiguous: plan.ambiguous.map(({ userIds, ...entry }) => ({
+      ...entry,
+      accounts: userIds.map((userId) => accountOf(userId)),
+    })),
     unmatchedBackstage: plan.unmatchedBackstage,
     summary: identityMappingSummary(counts),
   };

@@ -243,7 +243,7 @@ export function createBackstageImportScraper(): GitOpsProviderType["scraper"] {
 }
 
 /**
- * The import's dry run (plan v2): read the catalog and report what a sync would
+ * The import's preview (plan v2): read the catalog and report what a sync would
  * create, update and orphan, with a readable summary and a deep link per entry.
  * Reads only; writes nothing.
  */
@@ -261,7 +261,7 @@ export async function previewBackstageImport(
     entities,
     namespaces: extras.namespaces,
     kinds: extras.kinds,
-    managedEntityNames: options.managedEntityNames,
+    managed: options.managedEntities,
     baseUrl: base,
   });
 }
@@ -285,7 +285,7 @@ export function createBackstageImportProviderType(): GitOpsProviderType {
     label: "Backstage",
     icon: "Blocks",
     description:
-      "Read a Backstage catalog and create systems for entities annotated checkstack.dev/import.",
+      "Create a system for every Backstage component marked for import, and keep it up to date.",
     configForm: backstageImportProviderForm,
     scraper: createBackstageImportScraper(),
     preview: (options) => previewBackstageImport(options),

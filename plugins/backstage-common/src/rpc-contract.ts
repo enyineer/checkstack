@@ -19,7 +19,7 @@ import {
   identityMappingConfirmResultSchema,
   identityMappingPreviewSchema,
 } from "./identity";
-import { teamSyncApplyResultSchema, teamSyncPlanSchema } from "./team-sync";
+import { teamSyncApplyResultSchema, teamSyncPreviewIdSchema, teamSyncPreviewSchema } from "./team-sync";
 import { backstageImportPlanSchema } from "./import-provider";
 
 /**
@@ -284,14 +284,17 @@ export const backstageContract = {
       label: "Preview team sync",
       effect: "read",
       description:
-        "Preview the team sync for a Backstage import provider: what a sync would create, update, add and remove, with the members it could not resolve. Find the provider id with {{tool:gitops.listProviders}} (type backstage). Nothing is written; apply with {{tool:backstage.applyTeamSync}}.",
+        "Preview the team sync for a Backstage import provider: what a sync would create, update, add and remove, with the members it could not resolve. Find the provider id with {{tool:gitops.listProviders}} (type backstage). Nothing is written; apply exactly this plan by passing its previewId to {{tool:backstage.applyTeamSync}}.",
     },
   })
     .input(z.object({ providerId: z.string().min(1).max(255) }))
-    .output(teamSyncPlanSchema),
+    .output(teamSyncPreviewSchema),
 
   /**
-   * Apply the Backstage group to Checkstack team sync. Creates the planned
+   * Apply the Backstage group to Checkstack team sync the caller previewed.
+   * `previewId` names that preview: the server plans again and refuses
+   * (CONFLICT, nothing written) when the plan is another one by now, or when
+   * the preview was of another provider. Creates the planned
    * teams, adds the planned members and removes only the members the import
    * itself added; a manually added member is never removed. Audited.
    */
@@ -302,19 +305,26 @@ export const backstageContract = {
     docs: {
       summary: "Apply the Backstage group to Checkstack team sync.",
       description:
-        "Creates the teams the import manages and keeps their membership in step. A member a person added by hand is never removed; only members the import added. Preview first with previewTeamSync.",
+        "Creates the teams the import manages and keeps their membership in step. A member a person added by hand is never removed; only members the import added. Needs the previewId of previewTeamSync and answers CONFLICT, without changing anything, when the plan has changed since that preview.",
     },
     ai: {
       label: "Apply team sync",
       effect: "mutate",
       description:
-        "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}} and confirm before applying.",
+        "Apply the Backstage team sync for a provider: create the teams and add/remove the members a sync would. It never removes a manually added member. Preview the plan first with {{tool:backstage.previewTeamSync}}, confirm it, and pass its previewId. When the plan has changed since, nothing is applied: preview again.",
       preview: {
         summary: "Sync Checkstack teams from the Backstage import provider {input.providerId}.",
       },
     },
   })
-    .input(z.object({ providerId: z.string().min(1).max(255) }))
+    .input(
+      z.object({
+        providerId: z.string().min(1).max(255),
+        previewId: teamSyncPreviewIdSchema.describe(
+          "The previewId of the confirmed plan, from backstage.previewTeamSync.",
+        ),
+      }),
+    )
     .output(teamSyncApplyResultSchema),
 
   /**
@@ -394,13 +404,12 @@ export const backstageContract = {
         method: backstageIdentityMatchMethodSchema.default("directory"),
         /**
          * The Backstage user annotation key and the Checkstack sign-in provider
-         * the matches came from. When both are given, the handler RE-RUNS the
-         * plan and drops any match the matcher would call ambiguous, so
-         * "ambiguous never links" holds at write time and not only in the dry
-         * run. Optional for backward compatibility.
+         * the matches came from. The handler RE-RUNS the plan and drops any
+         * match it does not find, so "ambiguous never links" holds at write
+         * time and not only in the preview.
          */
-        backstageKey: z.string().min(1).max(2000).optional(),
-        checkstackProvider: z.string().min(1).max(128).optional(),
+        backstageKey: z.string().min(1).max(2000),
+        checkstackProvider: z.string().min(1).max(128),
         matches: z.array(directoryMatchSchema).min(1).max(1000),
       }),
     )

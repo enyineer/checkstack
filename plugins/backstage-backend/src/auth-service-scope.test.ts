@@ -48,15 +48,30 @@ describe("AuthApi service scope for backstage-backend", () => {
     const auth = {
       listUserIdentityFacts: async () => ({
         users: [
-          { id: "u1", accountId: "uid=jane,ou=people,dc=acme" },
-          { id: "u2" },
+          {
+            id: "u1",
+            name: "Jane",
+            email: "jane@acme.dev",
+            emailIsPlaceholder: false,
+            accountId: "uid=jane,ou=people,dc=acme",
+          },
+          {
+            id: "u3",
+            name: "Bob",
+            email: "u3@placeholder.invalid",
+            emailIsPlaceholder: true,
+            accountId: "uid=bob,ou=people,dc=acme",
+          },
+          { id: "u2", name: "Ada", email: "ada@acme.dev", emailIsPlaceholder: false },
         ],
         nextAfterId: undefined,
       }),
     } as unknown as Parameters<typeof buildIdentityAuth>[0];
 
     await expect(buildIdentityAuth(auth).listAccountKeys("ldap")).resolves.toEqual([
-      { userId: "u1", key: "uid=jane,ou=people,dc=acme" },
+      { userId: "u1", key: "uid=jane,ou=people,dc=acme", name: "Jane", email: "jane@acme.dev" },
+      // A made-up address is not shown as one.
+      { userId: "u3", key: "uid=bob,ou=people,dc=acme", name: "Bob" },
     ]);
   });
 });

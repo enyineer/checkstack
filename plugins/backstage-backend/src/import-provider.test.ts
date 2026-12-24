@@ -93,14 +93,14 @@ describe("backstage import provider type", () => {
       pathPattern: "catalog",
       authToken: "svc-token",
       config: { namespaces: ["default"], kinds: ["component"] },
-      managedEntityNames: [],
+      managedEntities: [],
       logger,
       fetch: async () => catalogResponse([IMPORTED, NOT_IMPORTED]),
     })) as { create: unknown[]; update: unknown[]; orphan: string[]; summary: string };
     expect(plan.create).toHaveLength(1);
     expect(plan.update).toHaveLength(0);
     expect(plan.orphan).toEqual([]);
-    expect(plan.summary).toBe("1 to create, 0 to update, 0 orphans");
+    expect(plan.summary).toBe("1 new, 0 changed, 0 no longer in Backstage");
     expect(plan.create[0]).toMatchObject({
       entityRef: "component:default/payments-api",
       sourceUrl: "https://backstage.example.com/catalog/default/component/payments-api",
@@ -113,7 +113,12 @@ describe("backstage import provider type", () => {
       target: "https://backstage.example.com",
       pathPattern: "catalog",
       config: { namespaces: ["default"], kinds: ["component"] },
-      managedEntityNames: [foldBackstageEntityName({ sourceRef: "backstage:default/component/payments-api" })],
+      managedEntities: [
+        {
+          name: foldBackstageEntityName({ sourceRef: "backstage:default/component/payments-api" }),
+          isUnchanged: () => false,
+        },
+      ],
       logger,
       fetch: async () => catalogResponse([IMPORTED]),
     })) as { create: unknown[]; update: unknown[]; orphan: string[] };
