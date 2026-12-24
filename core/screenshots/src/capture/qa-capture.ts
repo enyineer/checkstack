@@ -25,11 +25,15 @@ const WIDE_PAGES = new Set([
   "oncall-schedules", "settings-integrations", "access", "secrets", "settings-notifications", "assistant", "status-page-public", "notifications-inbox",
 ]);
 
-/** Every page: desktop, phone, dark (desktop); the most used also 320/768/1024. */
+/** Editors, lists and forms: also at 320 px, the narrowest phone the app supports. */
+const NARROW_PAGES = /^(.*-(new|edit|builder|editor|setup)|groups|environments|status-pages|dashboards|monitors-index|health-checks-runs|health-check-runs|maintenance.*|incident-.*|oncall-.*|automation.*|voice-.*|notifications-inbox|access-.*|settings-(satellites|script-packages|telemetry.*|wall-links|notification.*|health-checks|problems)|sign-in.*|api-tokens|profile.*|announcements|backstage-.*|gitops.*|plugins.*|outbound-proxy.*|storage.*|secret.*|queue-and-cache|anomalies-rules|systems-(grouped|configure|new)|system-tab-(problems|slos|incidents|dependencies|settings)|status-page-public.*|assistant-.*|explore|signals-.*|log-stream|metric-stream|trace-stream|dependency-map|appearance|embeds|findability.*|usage-reporting|updates)$/;
+
+/** Every page: desktop, phone, dark (desktop); editors and lists also 320; with SHOTS_QA_TABLET=1 the most used also 768/1024. */
 function expandVariants(e: QaEntry): readonly Variant[] {
   if (FIXED_VARIANTS.has(e.name)) return e.variants ?? ["desktop"];
   const base = new Set<Variant>(["desktop", "phone", "dark", ...(e.variants ?? [])]);
-  if (WIDE_PAGES.has(e.name)) for (const w of ["w320", "w768", "w1024"] as const) base.add(w);
+  if (WIDE_PAGES.has(e.name) || (e.name && NARROW_PAGES.test(e.name))) base.add("w320");
+  if (process.env.SHOTS_QA_TABLET === "1" && WIDE_PAGES.has(e.name)) for (const w of ["w768", "w1024"] as const) base.add(w);
   return [...base];
 }
 
@@ -113,6 +117,7 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     liveDown: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.down}'`),
     liveBrowser: await one(`select id from plugin_healthcheck.health_check_configurations where name='${LIVE_CHECKS.browser}'`),
     pushCheck: await one(`select id from plugin_healthcheck.health_check_configurations where strategy_id like '%push%' limit 1`),
+    skill: await one(`select id from plugin_ai.ai_skill limit 1`),
     secret: await one(String.raw`select name from "plugin_secrets-backend-local".secrets where name not like '\_\_internal\_\_:%' order by name limit 1`),
   };
   if (ids.check && ids.system) {
@@ -271,6 +276,8 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "assistant", route: "/assistant", state: "Assistant chat (seeded conversation)", variants: D });
   add({ area: "", name: "assistant-memory", route: "/automations/assistant/memory", state: "Assistant memory" });
   add({ area: "", name: "assistant-skills", route: "/automations/assistant/skills", state: "Assistant skills" });
+  add({ area: "", name: "assistant-skill-new", route: "/automations/assistant/skills/new", state: "New assistant skill" });
+  add({ area: "", name: "assistant-skill-edit", route: `/automations/assistant/skills/${i.skill}/edit`, state: "Edit an assistant skill" }, [i.skill]);
   add({ area: "", name: "settings-automations", route: "/settings/automations", state: "Automation settings" });
   add({ area: "", name: "settings-integrations", route: "/settings/integrations", state: "Integrations providers", variants: D });
   for (const p of refs.integrationProviders) {
@@ -287,7 +294,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
     add({ area: "", name: `settings-notification-routing-${s}`, route: `/settings/notification-routing/${s}`, state: `Notification routing: ${s}` });
   }
   add({ area: "", name: "team-channel-edit", route: `/notifications/teams/${i.teamChannelTeam}/channels/${i.teamChannel}`, state: "Edit team channel" }, [i.teamChannel]);
-  add({ area: "", name: "integration-connection-edit", route: `/settings/integrations/integration-jira.jira/${i.jiraConnection}`, state: "Edit an integration connection (Jira)" }, [i.jiraConnection]);
+  add({ area: "", name: "integration-connection-edit", route: `/settings/integrations/provider/integration-jira.jira/${i.jiraConnection}`, state: "Edit an integration connection (Jira)" }, [i.jiraConnection]);
   add({ area: "", name: "team-channel-new", route: `/notifications/teams/${i.team}/channels/new`, state: "New team channel" }, [i.team]);
 
   // ---- 07 on-call / voice ----------------------------------------------------------
@@ -321,7 +328,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "access-role-new", route: "/settings/access/role/new", state: "New role" });
   add({ area: "", name: "access-role-edit", route: `/settings/access/role/${i.role}`, state: "Edit custom role" }, [i.role]);
   add({ area: "", name: "sign-in", route: "/settings/sign-in", state: "Sign-in strategies" });
-  for (const s of ["registration", "mcp"]) add({ area: "", name: `sign-in-${s}`, route: `/settings/sign-in/${s}`, state: `Sign-in: ${s}` });
+  for (const s of ["registration"]) add({ area: "", name: `sign-in-${s}`, route: `/settings/sign-in/${s}`, state: `Sign-in: ${s}` });
   add({ area: "", name: "sign-in-strategy-edit", route: "/settings/sign-in/strategy/credential", state: "Edit sign-in method (credential)" });
   add({ area: "", name: "api-tokens", route: "/settings/api-tokens", state: "API tokens" });
   add({ area: "", name: "appearance", route: "/settings/appearance", state: "Appearance", variants: D });
@@ -353,7 +360,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "storage-adapter", route: "/settings/storage/adapter/local", state: "Storage adapter setup" });
   add({ area: "", name: "updates", route: "/settings/about/updates", state: "Updates" });
   add({ area: "", name: "usage-reporting", route: "/settings/about/usage-reports", state: "Usage reports" });
-  for (const [page, section] of [["api-tokens", "tokens"], ["automations", "retention"], ["backstage-links", "links"], ["embeds", "surfaces"], ["health-checks", "notification-defaults"], ["problems", "retention"], ["queue-and-cache", "queue"], ["satellites", "satellites"], ["storage", "adapters"], ["appearance", "theme"], ["wall-links", "links"], ["updates", "update-check"], ["usage-reporting", "level"]] as const) {
+  for (const [page, section] of [["api-tokens", "tokens"], ["automations", "retention"], ["embeds", "surfaces"], ["health-checks", "notification-defaults"], ["problems", "retention"], ["queue-and-cache", "queue"], ["satellites", "satellites"], ["storage", "adapters"], ["appearance", "theme"], ["wall-links", "links"]] as const) {
     add({ area: "", name: `section-${page}-${section}`, route: `/settings/${page}/${section}`, state: `Settings ${page}, explicit section ${section}`, variants: ["desktop"] });
   }
   for (const strategy of ["notification-smtp.smtp", "notification-slack.slack", "notification-discord.discord", "notification-webhook.webhook"]) {
@@ -380,33 +387,33 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "home-sections-expanded", route: "/", state: "Home with Reliability and Announcements cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
   add({ area: "", name: "overlay-keyboard-shortcuts", route: "/", state: "Keyboard shortcuts dialog (desktop only: the button is max-md:hidden)", pre: clickText(/^Keyboard shortcuts/), variants: ["desktop"] });
   add({ area: "", name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Take the tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
-  const dialogs: [string, string, string, RegExp][] = [
+  const dialogs: [string, string, string, RegExp, RegExp?][] = [
     ["", "groups-new-dialog", "/systems/groups", /^(New|Add|Create)/i],
-    ["", "groups-delete-dialog", "/systems/groups", /^Delete Payments$/],
+    ["", "groups-delete-dialog", "/systems/groups", /^More actions for Payments$/, /^Delete/],
     ["", "groups-edit-dialog", "/systems/groups", /^Edit Payments$/],
     ["", "wall-links-new-dialog", "/settings/wall-links", /^(New|Add|Create)/i],
     ["", "teams-new-dialog", "/settings/access/teams", /^(New|Add|Create)/i],
-    ["", "teams-open-team", "/settings/access/teams", /^Open Payments/],
+    ["", "teams-open-team", "/settings/access/teams", /^Edit Payments/],
     ["", "applications-new-dialog", "/settings/access/applications", /^(New|Add|Create)/i],
     ["", "users-invite-dialog", "/settings/access/users", /^(New|Add|Create|Invite)/i],
     ["", "secrets-new-dialog", "/settings/secrets", /^(New|Add|Create)/i],
-    ["", "secrets-rotation-dialog", "/settings/secrets", /^Replacement schedule/],
+    ["", "secrets-rotation-dialog", "/settings/secrets", /^More actions/, /^Replacement schedule/],
     ["", "api-tokens-new-dialog", "/settings/api-tokens", /^(New|Add|Create|Generate)/i],
     ["", "dashboards-new-dialog", "/dashboards", /^(New|Add|Create)/i],
     ["", "incident-resolve-dialog", "/incidents", /^Resolve Checkout/],
-    ["", "incident-delete-dialog", "/incidents", /^Delete Checkout/],
-    ["", "slo-delete-dialog", "/slos", /^Delete SLO for checkout-api/],
+    ["", "incident-delete-dialog", "/incidents", /^More actions for Checkout/, /^Delete/],
+    ["", "slo-delete-dialog", "/slos", /^More actions for checkout-api/, /^Delete/],
     ["", "log-streams-new-dialog", "/settings/telemetry/log-streams", /^(New|Add|Create)/i],
     ["", "satellites-new-dialog", "/settings/satellites", /^(New|Add|Create)/i],
     ["", "script-packages-add-dialog", "/settings/script-packages", /^(New|Add|Create|Install)/i],
-    ["", "automation-delete-dialog", "/automations", /^Delete automation/],
+    ["", "automation-delete-dialog", "/automations", /^More actions/, /^Delete/],
     ["", "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
-    ["", "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
+    ["", "oncall-delete-schedule-dialog", "/oncall", /^More actions for Payments primary/, /^Delete/],
     // Sync with other tools adds one with an inline form (its "Add tool" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     ["", "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
   ];
-  for (const [area, name, route, re] of dialogs) {
-    add({ area, name: `dialog-${name}`, route, state: `Dialog/drawer opened by the first button matching ${re}`, pre: async (p) => { await p.locator("main").getByRole("button", { name: re }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
+  for (const [area, name, route, re, entry] of dialogs) {
+    add({ area, name: `dialog-${name}`, route, state: `Dialog/drawer opened by the first button matching ${re}`, pre: async (p) => { await p.locator("main").getByRole("button", { name: re }).first().click({ timeout: 8000 }); if (entry) await p.getByRole("menuitem", { name: entry }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
   }
   // Delete lives in the row's "More actions" menu, not on a button of its own.
   add({ area: "", name: "dialog-health-check-delete-dialog", route: "/health-checks", state: "Delete confirmation opened from the first row's More actions menu", pre: async (p) => { await p.locator("main").getByRole("button", { name: "More actions" }).first().click({ timeout: 8000 }); await p.waitForTimeout(400); await p.getByText("Delete", { exact: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
@@ -527,7 +534,7 @@ export async function captureQa({
       const auto = inventoryEntries({ inventory, taken, systemId: refs.ids.system }).map((e) => ({ ...e, area: AREAS[areaOf({ route: e.route, name: e.name })], variants: expandVariants(e) }));
       const runner = await createRunner({ limited, label: `pages${process.env.SHOTS_QA_LABEL ?? ""}` });
       try {
-        await runner.shoot([...entries, ...auto]);
+        await runner.shoot([...entries, ...auto], { lanes: true });
       } finally {
         await writeFile(path.join(QA_OUT_DIR, "skipped.json"), JSON.stringify(skipped, null, 1));
         await runner.close();
@@ -537,7 +544,7 @@ export async function captureQa({
       const dialogs = dialogEntries({ ids: refs.ids });
       const runner = await createRunner({ limited, label: "dialogs" });
       try {
-        await runner.shoot(dialogs);
+        await runner.shoot(dialogs, { lanes: true });
       } finally {
         await runner.close();
       }
@@ -585,7 +592,7 @@ export async function captureQa({
         .map((e) => ({ ...e, area: AREAS[areaOf({ route: e.route, name: e.name })] }));
       const runner = await createRunner({ limited, label: "states" });
       try {
-        await runner.shoot(states);
+        await runner.shoot(states, { lanes: true });
       } finally {
         await runner.close();
       }

@@ -191,7 +191,7 @@ export async function flowEntries({
   add({ name: "assistant-panel-change", route: "/incidents", state: "Assistant side panel: tool calls and a change that waits for approval", setup: (page) => stubAssistantTurn({ page, chunks: assistantToolTurn() }), pre: seq(tap(/^Assistant$/), ask(question)), fixedWindow: true });
 
   // ---- 11. visible keyboard focus -------------------------------------------------------
-  const users = seq(tap(/^Add user/), pause(300));
+  const users = seq(tap(/^New user/), pause(300));
   const focusPlaces: readonly { place: string; route: string; open?: Step; controls: Readonly<Record<string, string | { selector: string; variants: readonly Variant[] }>> }[] = [
     {
       place: "list",
@@ -204,7 +204,7 @@ export async function flowEntries({
         // The phone list is made of cards: no column headers and no table links.
         "column-header": { selector: "main th button", variants: ["desktop"] },
         "row-link": { selector: "main table a", variants: ["desktop"] },
-        "row-button": 'main button[aria-label="Edit configuration"]',
+        "row-button": 'main button[aria-label^="Edit "]',
         "primary-button": 'main button:has-text("New health check"), main a:has-text("New health check")',
         tab: "main [role=tab][data-state=active], main [role=tab][aria-selected=true]",
       },
@@ -263,10 +263,10 @@ export async function flowEntries({
   add({ name: "public-branded-page", route: `/statuspage/view/${BRAND_PAGE_SLUG}`, state: "Public status page with its own logo and color", who: "anon", kind: "public", variants: D, setup: (p) => p.route(BRAND_LOGO_URL, (route) => route.fulfill({ contentType: "image/svg+xml", body: LOGO })).then(() => {}) });
 
   // ---- 13. Backstage previews --------------------------------------------------------------
-  const setupPage = "/settings/backstage-setup";
+  const setupPage = "/settings/backstage/setup";
   add({ name: "backstage-preview-import", route: setupPage, state: "Backstage setup: preview of the catalog import", variants: D, setup: stubBackstagePreviews, pre: seq(choose({ nth: 0, option: /.+/ }), pause(1500)) });
-  add({ name: "backstage-preview-team-sync", route: setupPage, state: "Backstage setup: preview of the team sync", variants: D, setup: stubBackstagePreviews, pre: seq(choose({ nth: 1, option: /.+/ }), tap(/^Preview sync/), pause(1500)) });
-  add({ name: "backstage-preview-identity", route: setupPage, state: "Backstage setup: dry run of the identity mapping", variants: D, setup: stubBackstagePreviews, pre: seq(choose({ nth: 2, option: /.+/ }), tap(/^Directory key/), tap(/^Run dry run/), pause(1500)) });
+  add({ name: "backstage-preview-team-sync", route: setupPage, state: "Backstage setup: preview of the team sync", variants: D, setup: stubBackstagePreviews, pre: seq(tap(/^Preview team sync/), pause(1500)) });
+  add({ name: "backstage-preview-identity", route: setupPage, state: "Backstage setup: preview of the matched accounts", variants: D, setup: stubBackstagePreviews, pre: seq(tap(/^Directory key/), tap(/^Preview matches/), pause(1500)) });
 
   // ---- 14. runs of a real trigger ------------------------------------------------------------
   for (const run of found.triggeredRuns) {
@@ -283,7 +283,7 @@ export async function flowEntries({
   add({ name: "wall-home-loaded", route: `/triage/wall#${encodeURIComponent(walls.home ?? "undefined")}`, state: "Home wall, fully loaded", who: "anon", variants: D, waitMs: 6000 });
   const recheck = found.triggeredRuns.find((run) => run.name === LIVE_AUTOMATIONS.recheck)?.automation_id;
   add({ name: "automation-artifacts-with-content", route: `/automations/${recheck}/artifacts`, state: "Artifacts of an automation that created some", variants: D });
-  add({ name: "automation-artifacts-data-open", route: `/automations/${recheck}/artifacts`, state: "Artifacts: the data of one artifact", pre: tap(/^Show data of/) });
+  add({ name: "automation-artifacts-data-open", route: `/automations/${recheck}/artifacts`, state: "Artifacts: the data of one artifact", pre: tap(/^Show details/) });
 
   // ---- a link sent by the product ---------------------------------------------------------------------
   add({ name: "state-chat-link-as-sent", route: `/settings/notifications?linkChannel=${ids.system}`, state: "Notification settings opened from the link a chat button replies with (the address the backend builds)", setup: stubChatLink, fixedWindow: true });
@@ -324,12 +324,12 @@ function tabTo(selector: string): Step {
 }
 
 async function expandDrawer(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /full|expand|maximi|larger/i }).last().click({ timeout: 6000 });
+  await page.getByRole("button", { name: /^Maximize the test panel$/ }).last().click({ timeout: 6000 });
   await page.waitForTimeout(700);
 }
 
 async function closeDrawer(page: Page): Promise<void> {
-  await page.getByRole("button", { name: /^(Hide test|Close.*)$/ }).last().click({ timeout: 6000 });
+  await page.getByRole("button", { name: /^Close the test panel$/ }).last().click({ timeout: 6000 });
   await page.waitForTimeout(600);
 }
 

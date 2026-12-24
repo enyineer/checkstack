@@ -127,7 +127,7 @@ async function seedAutomations({ client }: { client: CheckstackClient }): Promis
       group: "Reliability",
       definition: {
         name: "Broken automation (references a missing system)",
-        triggers: [{ event: "incident.incident_opened", config: { minSeverity: "minor" } }],
+        triggers: [{ event: "incident.incident_opened", config: { minSeverity: "minor" }, ...(payments ? { target: { groups: [payments.id] } } : {}) }],
         conditions: [],
         actions: [{ id: "record", enabled: true, continue_on_error: false, action: "catalog.update_metadata", config: { systemId: "00000000-0000-0000-0000-000000000000", strategy: "merge", metadata: { a: "b" } } }],
         mode: "single", concurrency_scope: "automation", max_runs: 10,
@@ -239,7 +239,7 @@ async function seedExtremes({ client }: { client: CheckstackClient }): Promise<v
   } });
   await step({ name: "many environments on one system", run: async () => {
     const ids: string[] = [];
-    for (const name of ["Production EU", "Production US", "Production APAC", "Staging", "Canary", "Load test", "Disaster recovery", "Customer sandbox"]) {
+    for (const name of ["Production EU", "Production US", "Production APAC", "Integration", "Preview", "Load test", "Disaster recovery", "Customer sandbox"]) {
       const env = await loose.catalog.createEnvironment({ name });
       ids.push(env.id);
     }

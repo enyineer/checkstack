@@ -53,6 +53,10 @@ export async function ensureDialogData({ client, databaseUrl }: { client: Checks
         );
       }
     });
+    await part("AI tools turned on", async () => {
+      const settings = await client.auth.getMcpOAuthSettings();
+      if (!settings.enabled) await client.auth.setMcpOAuthSettings({ ...settings, enabled: true });
+    });
     await part("orphaned GitOps entity", async () => {
       if (await has(`select 1 from plugin_gitops.provenance where status = 'orphaned'`)) return;
       const [system] = await rows(`select id from plugin_catalog.systems where name = 'Bulk service 01'`);
@@ -100,6 +104,27 @@ export async function ensureDialogData({ client, databaseUrl }: { client: Checks
     });
     await part("Backstage as a personal channel", async () => {
       await client.notification.updateDeliveryStrategy({ strategyId: "notification-backstage.backstage", enabled: true });
+    });
+    await part("an assistant skill of the team", async () => {
+      const skills = await client.ai.listSkills({});
+      if (skills.skills.some((s) => s.source === "user")) return;
+      await client.ai.createSkill({
+        name: "Write an incident update for customers",
+        description: "Turns the notes of an incident into two short sentences without technical words.",
+        targets: ["chat"],
+        systemPrompt: "Write for customers. Say what does not work, since when, and when the next update comes. Never name a server.",
+        promptTemplate: "Write a customer update for this incident:",
+        tags: ["incidents"],
+      });
+    });
+    await part("stored files", async () => {
+      if (await has(`select 1 from plugin_storage.storage_object limit 1`)) return;
+      for (const [index, size] of [18_432, 22_016, 15_872, 30_208].entries()) {
+        await pool.query(
+          `insert into plugin_storage.storage_object (namespace, sha256, size, content_type, adapter_id) values ('voice-tts-clips', $1, $2, 'audio/wav', 'storage-local.local')`,
+          [createHash("sha256").update(`qa-clip-${index}`).digest("hex"), size],
+        );
+      }
     });
     await part("pins for everyone", async () => {
       const { dashboards } = (await client.dashboards.listDashboards({})) as { dashboards: { id: string; title: string }[] };

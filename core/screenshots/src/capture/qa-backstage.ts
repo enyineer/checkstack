@@ -94,7 +94,7 @@ export function identityPreview(): IdentityMappingPreview {
     method: "directory" as const,
     counts,
     matched: plan.matched.map((match) => ({ ...match, account: account(match.userId) })),
-    ambiguous: plan.ambiguous.map(({ userIds, ...entry }) => ({ ...entry, accounts: userIds.map(account) })),
+    ambiguous: plan.ambiguous.map(({ userIds, ...entry }) => ({ ...entry, accounts: userIds.map((user) => account(user)) })),
     unmatchedBackstage: plan.unmatchedBackstage,
     summary: `${counts.matched} matched, ${counts.noAccount} without an account, ${counts.ambiguous} key shared by several people`,
   };

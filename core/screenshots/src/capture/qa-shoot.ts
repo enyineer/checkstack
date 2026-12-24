@@ -323,7 +323,8 @@ function watch(page: Page): Session["drain"] {
 }
 
 export interface QaRunner {
-  shoot(entries: readonly QaEntry[]): Promise<void>;
+  /** `lanes`: shoot the variants (desktop, phone, dark, ...) side by side. Only for entries that change no shared state. */
+  shoot(entries: readonly QaEntry[], options?: { lanes?: boolean }): Promise<void>;
   /** The long-lived page of one identity and viewport (log in once, reuse). */
   page(input: { who: Who; variant: Variant }): Promise<Page>;
   /** Shoot the CURRENT page state after `action` ran (dynamic, interaction-driven shots). */
@@ -358,7 +359,12 @@ export async function createRunner({
   const target = path.join(QA_OUT_DIR, `records-${label}.json`);
   /** Written after every few shots, so an interrupted run keeps its records. */
   let sinceFlush = 0;
-  const flush = async (): Promise<void> => {
+  let writing: Promise<void> = Promise.resolve();
+  const flush = (): Promise<void> => {
+    writing = writing.then(writeRecords);
+    return writing;
+  };
+  const writeRecords = async (): Promise<void> => {
     sinceFlush = 0;
     let merged = { records, failed };
     if (only) {
@@ -492,7 +498,7 @@ export async function createRunner({
     }
   }
 
-  return {
+  const runner: QaRunner = {
     records,
     failed,
     async page(input) {
@@ -507,10 +513,15 @@ export async function createRunner({
         console.warn(`  FAILED ${entry.area}/${entry.name} ${variant}: ${extractErrorMessage(error).slice(0, 160)}`);
       }
     },
-    async shoot(entries) {
+    async shoot(entries, { lanes = false } = {}) {
+      if (lanes) {
+        const variants = [...new Set(entries.flatMap((entry) => variantsOf(entry)))];
+        await Promise.all(variants.map((variant) => runner.shoot(entries.filter((entry) => variantsOf(entry).includes(variant)).map((entry) => ({ ...entry, variants: [variant] })))));
+        return;
+      }
       for (const entry of entries) {
         if (only && !only.test(`${entry.area}/${entry.name}`)) continue;
-        const variants = entry.variants ?? ["desktop", "phone"];
+        const variants = variantsOf(entry);
         for (const variant of variants) {
           try {
             if (entry.clickTabs) {
@@ -561,6 +572,11 @@ export async function createRunner({
       await browser.close();
     },
   };
+  return runner;
+}
+
+function variantsOf(entry: QaEntry): readonly Variant[] {
+  return entry.variants ?? ["desktop", "phone"];
 }
 
 async function anonPage({

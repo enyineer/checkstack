@@ -145,7 +145,7 @@ export async function ensureLiveWorld({ client, databaseUrl }: { client: Checkst
     const automations = [
       { name: LIVE_AUTOMATIONS.recheck, group: "Reliability", description: "Runs the health check again, tells the war room and writes the incident to the system.", definition: { ...shared, triggers: onIncident, actions: [runCheck("run_check", LIVE_CHECKS.http), { ...post, continue_on_error: true }, { id: "tag_system", enabled: false, continue_on_error: false, action: "catalog.update_metadata", config: { systemId: system.id, strategy: "merge", metadata: { last_incident_id: "{{ trigger.payload.incidentId }}" } } }] } },
       { name: LIVE_AUTOMATIONS.stop, group: "Reliability", description: "Stops at the first step that fails.", definition: { ...shared, triggers: onIncident, actions: [{ ...post, continue_on_error: false }] } },
-      { name: LIVE_AUTOMATIONS.rerun, group: "Reliability", description: "Runs every check of orders-api once.", definition: { ...shared, triggers: [{ id: "daily", event: "automation.cron", config: { expression: "0 6 * * *", timezone: "UTC" } }], actions: [runCheck("http", LIVE_CHECKS.http), runCheck("steps", LIVE_CHECKS.steps), runCheck("database", LIVE_CHECKS.down)] } },
+      { name: LIVE_AUTOMATIONS.rerun, group: "Reliability", description: "Runs every check of orders-api once.", definition: { ...shared, triggers: [{ id: "daily", event: "automation.cron", config: { cronPattern: "0 6 * * *" } }], actions: [runCheck("http", LIVE_CHECKS.http), runCheck("steps", LIVE_CHECKS.steps), runCheck("database", LIVE_CHECKS.down)] } },
     ];
     const ids = new Map<string, string>();
     for (const a of automations) {

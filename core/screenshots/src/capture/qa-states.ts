@@ -91,7 +91,7 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
     ["access-teams", "/settings/access/teams", ["auth"]],
     ["integrations", "/settings/integrations", ["integration"]],
     ["satellites", "/settings/satellites", ["satellite"]],
-    ["voice", "/settings/voice", ["voice"]],
+    ["voice", "/settings/voice/flows", ["voice"]],
     ["plugins", "/settings/plugins", ["pluginmanager"]],
     ["gitops", "/settings/gitops", ["gitops"]],
   ];
@@ -138,7 +138,7 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
   }
 
   // ---- multi-step editors: the health-check wizard opens with a type chooser ------------------------
-  for (const name of ["Website or API", "Port", "Browser flow", "Database", "Certificate", "TypeScript script", "Shell script", "More types"]) {
+  for (const name of ["Website or API", "Port", "Browser flow", "PostgreSQL database", "Certificate", "TypeScript script", "Shell script", "More types"]) {
     const slug = name.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-");
     add({ name: `wizard-health-check-new-${slug}`, route: "/health-checks/new", state: `New health check, step 2 after choosing "${name}"`, variants: ["desktop", "phone"], kind: "state", pre: async (p) => { await tile(p, name).click({ timeout: 8000 }); await p.waitForTimeout(1200); } });
   }
@@ -173,11 +173,11 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
 
   // ---- result states (created / rotated credentials, test results) --------------------------
   add({ name: "result-satellite-created", route: "/settings/satellites", state: "Satellite created: token shown once with the warning box", kind: "result", variants: ["desktop", "phone", "dark"], pre: created({ route: "/settings/satellites", trigger: NEW, values: (id) => [`${id}-sat`, "eu-west-1"], submit: /^(Create|Add|Save)/i }) });
-  add({ name: "result-satellite-rotated", route: "/settings/satellites", state: "Satellite token rotated", kind: "result", variants: ["desktop"], pre: async (p) => {
+  add({ name: "result-satellite-rotated", route: "/settings/satellites", state: "Satellite token replaced: new token shown once", kind: "result", variants: ["desktop"], pre: async (p) => {
     await p.locator("main").getByRole("button", { name: /^More actions/ }).first().click({ timeout: 8000 });
-    await p.getByRole("menuitem", { name: /rotate/i }).first().click({ timeout: 6000 });
+    await p.getByRole("menuitem", { name: /^Replace token/ }).first().click({ timeout: 6000 });
     await p.waitForTimeout(700);
-    await p.getByRole("dialog").getByRole("button", { name: /rotate/i }).last().click({ timeout: 6000 });
+    await p.getByRole("dialog").getByRole("button", { name: /^Replace token/ }).last().click({ timeout: 6000 });
     await p.waitForTimeout(1800);
   } });
   add({ name: "result-api-token-created", route: "/settings/api-tokens", state: "API token created: secret shown once", kind: "result", variants: ["desktop", "phone", "dark"], pre: created({ route: "/settings/api-tokens", trigger: NEW, values: (id) => [id], submit: /^(Create|Generate|Save)/i }) });
@@ -193,13 +193,14 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
   } });
   add({ name: "result-user-created", route: "/settings/access/users", state: "User created", kind: "result", variants: ["desktop"], pre: created({ route: "/settings/access/users", trigger: NEW, values: (id) => [`QA ${id}`, `${id}@acme.dev`, "Checkstack-Demo-2026"], submit: /^(Create|Add|Save|Invite)/i }) });
   add({ name: "result-dashboard-created", route: "/dashboards", state: "Dashboard create dialog filled", kind: "result", variants: ["desktop"], pre: async (p) => { await open(NEW)(p); await fillDialog({ p, values: [uniq()] }); } });
-  add({ name: "result-secrets-backend-test", route: "/settings/secrets/backend/setup", state: "Secrets storage backend: connection test result", kind: "result", variants: ["desktop", "phone"], pre: async (p) => { await p.locator("main").getByRole("button", { name: /test/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(2500); } });
-  add({ name: "result-integration-test", route: "/settings/integrations/integration-jira.jira", state: "Integration connection: test result (failure, unreachable host)", kind: "result", variants: ["desktop", "phone"], pre: async (p) => {
-    await p.locator("main").getByRole("button", { name: /^Test / }).first().click({ timeout: 6000 });
+  add({ name: "result-secrets-backend-test", route: "/settings/secrets/backend/setup", state: "Secrets storage backend: connection test result", kind: "result", variants: ["desktop", "phone"], pre: async (p) => { await p.locator("main").getByRole("radio", { name: /^HashiCorp Vault/ }).click({ timeout: 6000 }); await p.waitForTimeout(600); await p.locator("main").getByRole("button", { name: /test/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(2500); } });
+  add({ name: "result-integration-test", route: "/settings/integrations/provider/integration-jira.jira", state: "Integration connection: test result (failure, unreachable host)", kind: "result", variants: ["desktop", "phone"], pre: async (p) => {
+    await p.locator("main").getByRole("button", { name: /^More actions/ }).first().click({ timeout: 6000 });
+    await p.getByRole("menuitem", { name: /^Test/ }).first().click({ timeout: 6000 });
     await p.waitForTimeout(3500);
   } });
   if (ids.check) {
-    add({ name: "result-health-check-test", route: `/health-checks/${ids.check}`, state: "Health check editor: Test now result", kind: "result", variants: ["desktop"], pre: async (p) => { await p.getByRole("button", { name: /^Test$/ }).first().click({ timeout: 10_000 }); await p.waitForTimeout(6000); } });
+    add({ name: "result-health-check-test", route: `/health-checks/${ids.check}`, state: "Health check editor: Test now result", kind: "result", variants: ["desktop"], pre: async (p) => { for (const name of [/^Test$/, /^Test now$/]) { await p.getByRole("button", { name }).first().click({ timeout: 10_000 }); await p.waitForTimeout(800); } await p.waitForTimeout(5000); } });
   }
   add({ name: "result-notification-test", route: "/settings/notifications/channels", state: "Notification channel: test message", kind: "result", variants: ["desktop"], pre: async (p) => { await p.locator("main").getByRole("button", { name: /send test|test/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(2000); } });
 
@@ -242,12 +243,7 @@ export async function captureTour({ runner, area, variant, reset }: { runner: Pi
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(1200);
-    const card = page.getByRole("button", { name: /Welcome to Checkstack/ }).first();
-    if (await card.isVisible().catch(() => false)) {
-      await card.click({ timeout: 10_000 });
-      await page.waitForTimeout(500);
-    }
-    await page.getByRole("button", { name: /Take the full tour/ }).first().click({ timeout: 10_000 }).catch(() => {});
+    await page.getByRole("button", { name: /^Take the tour$/ }).first().click({ timeout: 10_000 }).catch(() => {});
     await page.waitForTimeout(1200);
   };
   await open();
