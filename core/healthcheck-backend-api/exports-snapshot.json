@@ -22,6 +22,7 @@
       "CollectorInstanceNoun": "interface",
       "CollectorRegistry": "interface",
       "CollectorResult": "interface",
+      "CollectorResultWords": "interface",
       "CollectorRunContext": "interface",
       "CollectorStrategy": "interface",
       "ConnectedClient": "interface",

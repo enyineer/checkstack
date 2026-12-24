@@ -92,7 +92,7 @@ const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithI
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105506 sha1=d3878ef0d786]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=106686 sha1=25aa130d6929]
 ```
 
 ### HealthCheckScriptContext

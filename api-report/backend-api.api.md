@@ -707,7 +707,7 @@ type TDigestState = number[];
 
 ### TransportFailureRecord
 ```ts
-interface TransportFailureRecord { stage: TransportStageId; timedOut: boolean; message: string; }
+interface TransportFailureRecord { stage: TransportStageId; timedOut: boolean; message: string; code?: string; }
 ```
 
 ### TransportStageError

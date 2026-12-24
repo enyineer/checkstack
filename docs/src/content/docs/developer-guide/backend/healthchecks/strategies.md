@@ -302,6 +302,16 @@ interface TransportClient<TCommand, TResult> {
 }
 ```
 
+### Naming the target (`describeTarget`)
+
+A run that could not complete says where: "Could not connect to orders-db:5432: connection refused". `HealthCheckStrategyBase` reads the address from a config with `host` (and `port`), `url`, `baseUrl` or `endpoint`. Override `describeTarget` when your fields are called something else. Never include credentials.
+
+```ts
+override describeTarget({ config }: { config: Record<string, unknown> }) {
+  return typeof config.broker === "string" ? config.broker : undefined;
+}
+```
+
 > [!IMPORTANT]
 > `exec` MUST reject / throw (or surface an `error`) **only when the transport
 > failed** - connection refused, DNS failure, a TLS handshake that cannot

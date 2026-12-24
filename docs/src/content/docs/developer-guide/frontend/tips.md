@@ -83,6 +83,8 @@ the moment a page loads.
 Use when there is no specific element to attach to - typically at the top of
 a page or alongside an empty state.
 
+A page shows one tip at a time: while a `<TipBanner>` is visible, every `<Tip>` renders only its child. The light bulbs come back once the banner is dismissed.
+
 ```tsx
 import { TipBanner } from "@checkstack/tips-frontend";
 import { pluginMetadata } from "@checkstack/healthcheck-common";

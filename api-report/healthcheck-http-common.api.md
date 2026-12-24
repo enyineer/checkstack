@@ -25,6 +25,11 @@ type ExtractSource = (typeof EXTRACT_SOURCES)[number];
 const FLOW_RESPONSES_FIELD: "responses"
 ```
 
+### FLOW_SUCCESS_FIELD
+```ts
+const FLOW_SUCCESS_FIELD: "success"
+```
+
 ### FlowExtract
 ```ts
 type FlowExtract = z.infer<typeof extractSchema>;

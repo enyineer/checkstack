@@ -621,7 +621,6 @@
       "TimelineDotProps": "interface",
       "TimelineItem": "interface",
       "TimelineProps": "interface",
-      "TimingChange": "interface",
       "Toast": "const",
       "ToastApi": "type",
       "ToastProps": "interface",
@@ -832,6 +831,7 @@
       "validateTypeScriptSources": "function",
       "validateWithZod": "function",
       "visibilityLabel": "function",
+      "withFacetValue": "function",
       "withToast": "function",
       "zonedParts": "function"
     },
