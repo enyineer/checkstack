@@ -222,7 +222,7 @@ const versionOf = (rows: readonly PluginRow[]): string | undefined =>
  * preview. A package gets the title of a loaded plugin only when that plugin is
  * its own: one that claims somebody else's id is named after its package.
  */
-function titlesOf({
+export function titlesOf({
   names,
   rows,
   incoming = [],
