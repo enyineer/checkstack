@@ -10,6 +10,7 @@ import { useAfterValidatorLoad } from "../DynamicForm/ajv-loader";
 import { DropdownMenuItem, MenuList } from "../Menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { IssueRevealContext } from "./issue-reveal";
+import { steadyPress } from "./steady-press";
 import {
   getShellScrollMetrics,
   getShellStickyTopInset,
@@ -751,6 +752,7 @@ export function EditorSaveBar({
         )}
         <Button
           onClick={save}
+          onPointerDown={steadyPress}
           // Grows into the free space of the row, and never gets narrower than its label.
           className="max-sm:shrink-0 max-sm:grow"
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
