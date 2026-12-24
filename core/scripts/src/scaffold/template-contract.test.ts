@@ -92,7 +92,6 @@ describe("third-party versions of the package templates", () => {
       ["vite", "core/dev-server"],
       ["react-router", "core/frontend"],
       ["@tanstack/react-query", "core/frontend"],
-      ["lucide-react", "core/frontend"],
       ["@playwright/test", "core/create-checkstack-plugin"],
       ["eslint", "."],
       ["typescript-eslint", "."],

@@ -11,6 +11,9 @@ import {
   type Create{{pluginNamePascal}}Item,
   type Update{{pluginNamePascal}}Item,
 } from "{{commonImport}}";
+{{#if hasBackendApi}}
+import { {{pluginNameCamel}}Hooks } from "{{scoped pluginBaseName}}-backend-api";
+{{/if}}
 import * as schema from "./schema";
 import { {{pluginNameCamel}}Items } from "./schema";
 
@@ -68,6 +71,14 @@ export class {{pluginNamePascal}}Service {
           ids: [item.id],
           tx,
         });
+{{#if hasBackendApi}}
+        // Your own hook, for plugins that know this one.
+        await emitHook({
+          hook: {{pluginNameCamel}}Hooks.itemCreated,
+          payload: { itemId: item.id },
+          tx,
+        });
+{{/if}}
         return item;
       },
     });

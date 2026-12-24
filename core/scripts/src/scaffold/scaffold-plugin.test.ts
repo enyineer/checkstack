@@ -4,6 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import {
+  writeContributeRow,
   scaffoldPlugin,
   scaffoldPluginSet,
   scaffoldSinglePackage,
@@ -448,5 +449,38 @@ describe("scaffoldPluginSet - the backend-api contract package", () => {
       path.join(root, "plugins", "widget-backend", "package.json"),
     );
     expect(backend.dependencies["@checkstack/widget-backend-api"]).toBe("workspace:*");
+  });
+});
+
+describe("writeContributeRow", () => {
+  const PAGE = "docs/src/content/docs/developer-guide/reference/how-to-contribute.md";
+  const page = [
+    "## Platform services",
+    "",
+    "| Contribute | Extension point or slot | Side | Import from | Guide |",
+    "| --- | --- | --- | --- | --- |",
+    "| A cache backend | `cache.backend` | backend | x | y |",
+    "",
+    "## Your own pages, settings and data",
+    "",
+  ].join("\n");
+
+  it("adds the new extension point to the end of the table, once", () => {
+    const root = makeMonorepo();
+    const file = path.join(root, PAGE);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, page);
+    for (let round = 0; round < 2; round++) {
+      expect(writeContributeRow({ rootDir: root, baseName: "my-gadget" })).toBe(file);
+    }
+    const lines = fs.readFileSync(file, "utf8").split("\n");
+    expect(lines).toHaveLength(page.split("\n").length + 1);
+    // What `scripts/how-to-contribute.test.ts` compares with the catalog.
+    expect(lines[5]).toContain("`my-gadget.contributor` (`myGadgetExtensionPoint`)");
+    expect(lines[5]).toContain("`@checkstack/my-gadget-backend-api`");
+  });
+
+  it("does nothing in a repository without the page", () => {
+    expect(writeContributeRow({ rootDir: makeMonorepo(), baseName: "my-gadget" })).toBeUndefined();
   });
 });
