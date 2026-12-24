@@ -6,8 +6,8 @@ import { seedPublishedStatusPage } from "./support/status-page-seed";
 
 /**
  * What a visitor without an account learns from a public status page:
- *  - a missed SLO is "Degraded performance", never an outage, and the page does
- *    not say that there is an SLO,
+ *  - a missed SLO is an internal target: the working system stays "Operational",
+ *    and the page does not say that there is an SLO,
  *  - a subscription is only confirmed when the server confirmed it, whatever the
  *    link in the mail or the connection does,
  *  - an error never shows a word the server said.
@@ -53,7 +53,7 @@ async function visitor({ browser, baseURL }: { browser: Browser; baseURL: string
 }
 
 test.describe("a public status page as a visitor sees it", () => {
-  test("a missed SLO never makes a working system look down", async ({ browser, request, baseURL }) => {
+  test("a missed SLO does not change what a visitor sees of a working system", async ({ browser, request, baseURL }) => {
     const system = await call<{ id: string }>(request, "catalog/createSystem", { name: SYSTEM });
     await call(request, "healthcheck/createAndAssign", {
       configuration: {
@@ -121,15 +121,16 @@ test.describe("a public status page as a visitor sees it", () => {
           JSON.stringify(await call(request, "statuspage/getPublishedStatusPage", { slug: SLUG })),
         { timeout: 90_000, intervals: [2000] },
       )
-      .toContain('"status":"degraded"');
+      .toContain('"status":"operational"');
 
     const page = await visitor({ browser, baseURL: String(baseURL) });
     await page.goto(`/statuspage/view/${SLUG}`, { waitUntil: "domcontentloaded" });
     // The overall line and the system's own row.
-    await expect(page.getByText("Degraded performance", { exact: true })).toHaveCount(2, {
+    await expect(page.getByText("All systems operational", { exact: true })).toBeVisible({
       timeout: NAV,
     });
-    await expect(page.getByText(/outage/i)).toHaveCount(0);
+    await expect(page.getByText("Operational", { exact: true })).toBeVisible();
+    await expect(page.getByText(/outage|degraded/i)).toHaveCount(0);
     await expect(page.getByText(/SLO|breach|target|budget/i)).toHaveCount(0);
     await page.context().close();
   });
