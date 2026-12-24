@@ -7,6 +7,12 @@ import {
   SystemHealthRenderer,
   UptimeRenderer,
 } from "./HealthWidgets";
+import {
+  PUBLIC_STATUS_WORD,
+  PublicStatusPill,
+  publicStatusStyle,
+} from "@checkstack/status-page-frontend/public-kit";
+import type { PublicStatus } from "@checkstack/status-page-common";
 import { healthStatusPageExtensions } from "./extensions";
 
 afterEach(() => cleanup());
@@ -20,6 +26,22 @@ describe("banner renderer", () => {
         "Major outage",
       ),
     ).toBeTruthy();
+  });
+});
+
+describe("public statuses", () => {
+  it("gives every status its own word and its own pair of sign and color", () => {
+    const words = new Set<string>();
+    const looks = new Set<string>();
+    const all = Object.keys(PUBLIC_STATUS_WORD) as PublicStatus[];
+    for (const status of all) {
+      const { container } = render(<PublicStatusPill status={status} />);
+      words.add(container.textContent ?? "");
+      looks.add(`${container.querySelector("svg")?.innerHTML} ${publicStatusStyle({ status }).text}`);
+    }
+    expect(all).toHaveLength(6);
+    expect(words.size).toBe(all.length);
+    expect(looks.size).toBe(all.length);
   });
 });
 
@@ -40,7 +62,17 @@ describe("system health renderer", () => {
 
   it("shows the uptime readout only for a system that carries one", () => {
     const view = q(<SystemHealthRenderer data={data} />);
-    expect(view.getAllByText("uptime")).toHaveLength(1);
+    expect(view.getAllByText("99.50% uptime")).toHaveLength(1);
+  });
+
+  it("says which time the uptime is about, and draws one sign per row", () => {
+    const { container } = render(
+      <SystemHealthRenderer data={{ ...data, uptimeDays: 30 }} label="Systems" />,
+    );
+    expect(container.textContent).toContain("Uptime in the last 30 days.");
+    for (const row of container.querySelectorAll("li")) {
+      expect(row.querySelectorAll("svg")).toHaveLength(1);
+    }
   });
 });
 
@@ -57,7 +89,7 @@ describe("group status renderer", () => {
 
   it("collapses to a summary while every member is operational, and expands on request", () => {
     const view = q(<GroupStatusRenderer data={healthy} />);
-    expect(view.getByText("All 2 systems operational.")).toBeTruthy();
+    expect(view.getByText("All 2 systems are operational.")).toBeTruthy();
     expect(view.queryByText("API")).toBeNull();
     fireEvent.click(view.getByRole("button", { name: /Show systems/ }));
     expect(view.getByText("API")).toBeTruthy();
@@ -89,7 +121,7 @@ describe("group status renderer", () => {
 describe("uptime renderer", () => {
   it("says there is no data rather than 0.00% when there are no buckets", () => {
     const view = q(<UptimeRenderer data={{ label: "API", uptimePct: 0, bars: [] }} />);
-    expect(view.getByText("No uptime data for this period yet.")).toBeTruthy();
+    expect(view.getByText("There is no uptime to show for this time yet.")).toBeTruthy();
     expect(view.queryByText(/0\.00%/)).toBeNull();
   });
 

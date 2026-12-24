@@ -23,14 +23,30 @@ function asFrontendPlugin(mod: unknown): FrontendPlugin | undefined {
   return undefined;
 }
 
-const loaded = new Set<string>();
+/**
+ * One load per package. The promise is kept, not just the name: a second caller
+ * has to wait for a load that is still running.
+ */
+const loads = new Map<string, Promise<void>>();
+/** Packages whose last load failed: the runtime has to forget them first. */
+const failed = new Set<string>();
+
+async function loadRemotePlugin({ packageName }: RendererRemote): Promise<void> {
+  const name = mfRemoteName({ packageName });
+  registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }], {
+    force: failed.delete(packageName),
+  });
+  const plugin = asFrontendPlugin(await loadRemote(`${name}/plugin`));
+  if (!plugin) throw new Error(`${packageName} exposes no plugin`);
+  hostPluginRegistry.register(plugin);
+}
 
 /**
  * Load the renderer remotes a published page needs and register each into the
  * plugin registry, so `useStatusWidgetRenderers` picks up their contributed
- * renderers. Used ONLY by the minimal custom-domain public bundle, which loads
+ * renderers. Used ONLY by the minimal public bundle, which loads
  * no plugins otherwise. Each package loads at most once; a failure is swallowed
- * per-remote (that block just renders nothing) so one broken remote cannot break
+ * per-remote (its blocks say that they are not available) so one broken remote cannot break
  * the page.
  *
  * SECURITY: the set of remotes comes entirely from the published page's widget
@@ -43,20 +59,16 @@ const loaded = new Set<string>();
 export async function loadRendererRemotes(
   remotes: RendererRemote[],
 ): Promise<void> {
-  // allSettled: each loader already catches its own error; this just makes
-  // "never rejects, one bad remote can't break the page" explicit.
-  await Promise.allSettled(
-    remotes.map(async ({ packageName }) => {
-      if (loaded.has(packageName)) return;
-      loaded.add(packageName);
+  await Promise.all(
+    remotes.map(async (remote) => {
+      const { packageName } = remote;
+      const load = loads.get(packageName) ?? loadRemotePlugin(remote);
+      loads.set(packageName, load);
       try {
-        const name = mfRemoteName({ packageName });
-        registerRemotes([{ name, entry: remoteEntryFor({ packageName }) }]);
-        const mod = await loadRemote(`${name}/plugin`);
-        const plugin = asFrontendPlugin(mod);
-        if (plugin) hostPluginRegistry.register(plugin);
+        await load;
       } catch (error) {
-        loaded.delete(packageName); // allow a retry on a later render
+        failed.add(packageName);
+        loads.delete(packageName); // the next read of the page tries again
         console.error(
           `Failed to load status-page renderer remote ${packageName}`,
           error,

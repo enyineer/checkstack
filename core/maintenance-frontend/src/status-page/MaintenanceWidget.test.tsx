@@ -48,7 +48,7 @@ describe("maintenance renderer", () => {
     const q = renderMaintenance({});
     expect(q.getByText("Database upgrade")).toBeTruthy();
     expect(q.getByText("In progress")).toBeTruthy();
-    expect(q.getByText("Affecting: Payments")).toBeTruthy();
+    expect(q.getByText("Affected systems: Payments")).toBeTruthy();
   });
 
   it("lists a completed window under past maintenance", () => {

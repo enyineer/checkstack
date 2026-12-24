@@ -1,17 +1,22 @@
-import React, { useMemo } from "react";
-import { Button, formatPercent, Panel, StatTile, StatusGlyph, statusKindStyles } from "@checkstack/ui";
+import React from "react";
+import { Button, EmptyHint, formatPercent, Panel, StatTile } from "@checkstack/ui";
 import { countLabel } from "@checkstack/common";
-import {
-  publicStatusToKind,
-  type StatusWidgetRendererProps,
-  type BannerDto,
-  type SystemHealthDto,
-  type GroupStatusDto,
-  type UptimeDto,
-  type PublicStatus,
+import type {
+  StatusWidgetRendererProps,
+  BannerDto,
+  SystemHealthDto,
+  GroupStatusDto,
+  UptimeDto,
+  PublicStatus,
 } from "@checkstack/status-page-common";
-import { Section, shortDate } from "@checkstack/status-page-frontend/public-kit";
-import { STATUS, PublicStatusPill } from "./public-status";
+import {
+  PUBLIC_STATUS_WORD,
+  PublicStatusGlyph,
+  PublicStatusPill,
+  Section,
+  publicStatusStyle,
+  shortDate,
+} from "@checkstack/status-page-frontend/public-kit";
 
 /**
  * The PUBLIC renderers of the health widgets this plugin owns (banner, system
@@ -22,106 +27,111 @@ import { STATUS, PublicStatusPill } from "./public-status";
 type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
 
 /** The hero status banner: glyph plus word on a plain bordered surface. */
-export const BannerRenderer: React.FC<RendererProps<BannerDto>> = ({ data }) => {
-  const kind = publicStatusToKind({ status: data.status });
-  return (
-    <Panel padding="none" className="flex items-center gap-4 px-6 py-5">
-      <StatusGlyph status={kind} size={16} />
-      <span
-        className={`text-lg font-semibold sm:text-xl ${statusKindStyles[kind].text}`}
-      >
-        {data.title}
-      </span>
-    </Panel>
-  );
-};
+export const BannerRenderer: React.FC<RendererProps<BannerDto>> = ({ data }) => (
+  <Panel padding="none" className="flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5">
+    <PublicStatusGlyph status={data.status} size={16} />
+    <span
+      className={`min-w-0 text-lg font-semibold [overflow-wrap:anywhere] sm:text-xl ${publicStatusStyle({ status: data.status }).text}`}
+    >
+      {data.title}
+    </span>
+  </Panel>
+);
 
+const percent = (value: number) =>
+  formatPercent(value, { alreadyPercent: true, fractionDigits: 2 });
+
+/**
+ * One system. Side by side from a tablet on, with fixed columns so numbers and
+ * words line up from row to row; on a phone the name has its own line when it
+ * needs one. The status is said once, in the pill.
+ */
 const StatusRow: React.FC<{
   label: string;
   status: PublicStatus;
   uptimePct?: number;
-}> = ({ label, status, uptimePct }) => {
-  return (
-    <div className="-mx-2 flex items-center justify-between gap-3 rounded-md px-2 py-3 transition-colors hover:bg-surface-inset">
-      <div className="flex min-w-0 items-center gap-2.5">
-        <StatusGlyph status={publicStatusToKind({ status })} size={10} />
-        <span className="min-w-0 truncate text-sm font-medium text-foreground">
-          {label}
-        </span>
-      </div>
-      <div className="flex shrink-0 items-center gap-4">
-        {uptimePct !== undefined && (
-          <div className="text-right leading-tight">
-            <div className="text-sm font-semibold tabular-nums text-foreground">
-              {formatPercent(uptimePct, {
-                alreadyPercent: true,
-                fractionDigits: 2,
-              })}
-            </div>
-            <div className="text-xs text-muted-foreground">uptime</div>
-          </div>
-        )}
-        <PublicStatusPill status={status} />
-      </div>
-    </div>
-  );
-};
+  /** Another row of the list has an uptime, so the column stays reserved. */
+  uptimeColumn?: boolean;
+}> = ({ label, status, uptimePct, uptimeColumn = false }) => (
+  <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 sm:flex-nowrap">
+    <span className="min-w-0 grow basis-full text-sm font-medium text-foreground [overflow-wrap:anywhere] min-[420px]:basis-0">
+      {label}
+    </span>
+    {uptimeColumn && (
+      <span className="order-last text-sm tabular-nums text-muted-foreground sm:order-none sm:w-32 sm:shrink-0 sm:text-right">
+        {uptimePct !== undefined && `${percent(uptimePct)} uptime`}
+      </span>
+    )}
+    <span className="shrink-0 sm:w-48">
+      <PublicStatusPill status={status} />
+    </span>
+  </li>
+);
+
+const NoSystems: React.FC = () => <EmptyHint>There is nothing to show here yet.</EmptyHint>;
 
 export const SystemHealthRenderer: React.FC<RendererProps<SystemHealthDto>> = ({ data, label }) => {
+  const hasUptime = data.systems.some((system) => system.uptimePct !== undefined);
   return (
     <Section label={label}>
-      <div className="divide-y divide-border/60">
-        {data.systems.map((s, i) => (
-          <StatusRow key={i} label={s.label} status={s.status} uptimePct={s.uptimePct} />
-        ))}
-      </div>
+      {data.systems.length === 0 ? (
+        <NoSystems />
+      ) : (
+        <ul className="divide-y divide-border">
+          {data.systems.map((s, i) => (
+            <StatusRow
+              key={i}
+              label={s.label}
+              status={s.status}
+              uptimePct={s.uptimePct}
+              uptimeColumn={hasUptime}
+            />
+          ))}
+        </ul>
+      )}
+      {hasUptime && data.uptimeDays !== undefined && (
+        <p className="mt-4 text-xs text-muted-foreground">
+          Uptime in the last {countLabel({ count: data.uptimeDays, singular: "day" })}.
+        </p>
+      )}
     </Section>
   );
 };
 
 export const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ data, label }) => {
-  // A member is "an issue" (and forces the group open) when it is not
-  // operational - a degraded/outage status OR an active maintenance.
-  const anyDegraded = useMemo(
-    () => data.systems.some((s) => s.status !== "operational"),
-    [data],
-  );
-  // Collapse only while every member is operational; otherwise stay open. The
-  // user can always expand manually via the toggle (accessibility).
-  const startCollapsed = data.collapseWhenHealthy && !anyDegraded;
-  const [expanded, setExpanded] = React.useState(!startCollapsed);
-  const collapsible = data.collapseWhenHealthy && !anyDegraded;
-  const showMembers = expanded || !collapsible;
+  const [expanded, setExpanded] = React.useState(false);
+  // Collapse only while every member is operational; anything else (also a
+  // maintenance) keeps the group open.
+  const collapsible =
+    data.collapseWhenHealthy &&
+    data.systems.length > 0 &&
+    data.systems.every((s) => s.status === "operational");
   return (
-    <Section
-      label={label ?? data.label}
-      action={
-        <div className="flex items-center gap-2">
-          {collapsible && (
-            <Button
-              variant="ghost"
-              size="inline"
-              onClick={() => setExpanded((v) => !v)}
-              aria-expanded={expanded}
-              className="text-xs text-muted-foreground hover:text-foreground"
-            >
-              {expanded ? "Hide" : "Show"} systems
-            </Button>
-          )}
-          <PublicStatusPill status={data.status} />
+    <Section label={label ?? data.label} action={<PublicStatusPill status={data.status} />}>
+      {data.systems.length === 0 && <NoSystems />}
+      {collapsible && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <p className="text-sm text-muted-foreground">
+            {data.systems.length === 1
+              ? "The system is operational."
+              : `All ${countLabel({ count: data.systems.length, singular: "system" })} are operational.`}
+          </p>
+          <Button
+            variant="link"
+            size="inline"
+            onClick={() => setExpanded((open) => !open)}
+            aria-expanded={expanded}
+          >
+            {expanded ? "Hide" : "Show"} systems
+          </Button>
         </div>
-      }
-    >
-      {showMembers ? (
-        <div className="divide-y divide-border/60">
+      )}
+      {data.systems.length > 0 && (!collapsible || expanded) && (
+        <ul className={`divide-y divide-border ${collapsible ? "mt-4 border-t border-border pt-3" : ""}`}>
           {data.systems.map((s, i) => (
             <StatusRow key={i} label={s.label} status={s.status} />
           ))}
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          All {countLabel({ count: data.systems.length, singular: "system" })} operational.
-        </p>
+        </ul>
       )}
     </Section>
   );
@@ -129,53 +139,49 @@ export const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ d
 
 export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label }) => {
   const { bars } = data;
-  // No buckets => no run history in the window. Show "no data" rather than a
-  // misleading "0.00%" (a healthy system with no history is not 0% uptime).
-  const hasData = bars.length > 0;
-  const windowLabel =
-    hasData && bars.length > 0
-      ? `${shortDate(bars[0].date)} - ${shortDate(bars.at(-1)?.date ?? bars[0].date)}`
-      : "";
+  const [first] = bars;
+  const last = bars.at(-1);
   return (
-    <Section label={label ?? data.label}>
-      {hasData ? (
+    <Section
+      label={label ?? data.label}
+      action={data.currentStatus && <PublicStatusPill status={data.currentStatus} />}
+    >
+      {/* No bars => nothing was measured in this time. Say so: a system without
+          a history does not have 0 % uptime. */}
+      {first && last ? (
         <>
-          {/* Hero readout: the single most important figure leads the card. */}
           <div className="mb-4">
             <StatTile
               variant="plain"
-              label={`Uptime over ${windowLabel}`}
-              value={formatPercent(data.uptimePct, {
-                alreadyPercent: true,
-                fractionDigits: 2,
-              })}
+              label={`Uptime from ${shortDate(first.date)} to ${shortDate(last.date)}`}
+              value={percent(data.uptimePct)}
             />
           </div>
           {/* Bars sit on a faint inset track so they read as inset segments. */}
           <div className="rounded-md bg-surface-inset p-1">
-            <div className="flex h-10 items-stretch gap-[3px]">
-              {bars.map((bar, i) => (
-                <div
-                  key={i}
-                  role="img"
-                  aria-label={`${shortDate(bar.date)}: ${formatPercent(bar.uptimePct, { alreadyPercent: true, fractionDigits: 1 })} uptime`}
-                  title={`${shortDate(bar.date)}: ${formatPercent(bar.uptimePct, { alreadyPercent: true, fractionDigits: 1 })}`}
-                  className={`flex-1 rounded-[3px] transition-opacity hover:opacity-70 ${STATUS[bar.status].solid}`}
-                />
-              ))}
+            <div className="flex h-10 items-stretch gap-px sm:gap-[3px]">
+              {bars.map((bar, i) => {
+                const text = `${shortDate(bar.date)}: ${percent(bar.uptimePct)} uptime, ${PUBLIC_STATUS_WORD[bar.status].toLowerCase()}`;
+                return (
+                  <div
+                    key={i}
+                    role="img"
+                    aria-label={text}
+                    title={text}
+                    className={`min-w-0 flex-1 rounded-[3px] ${publicStatusStyle({ status: bar.status }).fill}`}
+                  />
+                );
+              })}
             </div>
           </div>
           <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
-            <span>{shortDate(bars[0].date)}</span>
-            <span>{shortDate(bars.at(-1)?.date ?? bars[0].date)}</span>
+            <span>{shortDate(first.date)}</span>
+            <span>{shortDate(last.date)}</span>
           </div>
         </>
       ) : (
-        <p className="text-sm text-muted-foreground">
-          No uptime data for this period yet.
-        </p>
+        <EmptyHint>There is no uptime to show for this time yet.</EmptyHint>
       )}
     </Section>
   );
 };
-

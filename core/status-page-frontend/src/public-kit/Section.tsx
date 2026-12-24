@@ -1,5 +1,5 @@
 import React from "react";
-import { linkClass, SectionCard, StatusGlyph } from "@checkstack/ui";
+import { linkClass, SectionCard, StatusGlyph, Subheading } from "@checkstack/ui";
 import { shortDate } from "./format-at";
 
 /**
@@ -30,11 +30,11 @@ export const Section: React.FC<{
 }> = ({ label, action, children }) => (
   <SectionCard
     title={label ?? ""}
-    headingLevel={3}
+    headingLevel={2}
     hideTitle={!label && !action}
     action={action}
   >
-    <div className="p-5">{children}</div>
+    <div className="p-4 sm:p-5">{children}</div>
   </SectionCard>
 );
 
@@ -46,7 +46,7 @@ export const Section: React.FC<{
 export const ActiveEventCard: React.FC<{
   children: React.ReactNode;
 }> = ({ children }) => (
-  <article className="relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+  <article className="space-y-1.5 rounded-lg border border-border bg-card p-4">
     {children}
   </article>
 );
@@ -55,26 +55,54 @@ export const ActiveEventCard: React.FC<{
 export const PastHeader: React.FC<{ children: React.ReactNode }> = ({
   children,
 }) => (
-  <p className="border-t border-border pt-4 text-sm font-semibold text-muted-foreground">
+  <Subheading headingLevel={3} className="border-t border-border pt-4 text-muted-foreground">
     {children}
-  </p>
+  </Subheading>
 );
 
-/** A compact past (resolved/completed) row: check + title + when. */
+/**
+ * The title line of an event card: the title (a link when the event has its own
+ * page) and its badges. Long titles wrap, badges stay whole.
+ */
+export const EventHeading: React.FC<{
+  title: string;
+  href?: string;
+  badges?: React.ReactNode;
+}> = ({ title, href, badges }) => (
+  <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+    <Subheading headingLevel={3} className="max-w-full text-base">
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <MaybeLink href={href} className={linkClass}>
+          {title}
+        </MaybeLink>
+      </span>
+    </Subheading>
+    {badges && <div className="flex flex-wrap items-center gap-2">{badges}</div>}
+  </div>
+);
+
+/** Which systems an event is about. Nothing when none of them has a public name. */
+export const AffectedSystems: React.FC<{ systems: readonly string[] }> = ({ systems }) =>
+  systems.length === 0 ? null : (
+    <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      Affected systems: {systems.join(", ")}
+    </p>
+  );
+
+/** A compact past (resolved/completed) row: sign, title and day. */
 export const PastRow: React.FC<{
   title: string;
   at?: string;
   href?: string;
 }> = ({ title, at, href }) => (
-  <div className="flex items-center justify-between gap-2 py-1.5 text-sm">
-    <span className="flex min-w-0 items-center gap-2">
-      <StatusGlyph status="up" size={16} />
-      <MaybeLink
-        href={href}
-        className={`truncate ${linkClass}`}
-      >
-        {href ? title : <span className="truncate text-muted-foreground">{title}</span>}
-      </MaybeLink>
+  <div className="flex items-baseline justify-between gap-3 py-1.5 text-sm">
+    <span className="flex min-w-0 items-baseline gap-2">
+      <StatusGlyph status="up" size={10} />
+      <span className="min-w-0 [overflow-wrap:anywhere]">
+        <MaybeLink href={href} className={linkClass}>
+          {title}
+        </MaybeLink>
+      </span>
     </span>
     {at && (
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
