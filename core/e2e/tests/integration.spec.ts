@@ -143,10 +143,10 @@ test.describe("integrations & connections", () => {
   });
 
   test("deleting a connection names the automation that uses it", async ({ page }) => {
-    const call = async (path: string, input: unknown): Promise<{ id: string }> => {
+    const call = async <T = { id: string }>(path: string, input: unknown): Promise<T> => {
       const response = await page.request.post(`/api/${path}`, { data: { json: input } });
       expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
-      return ((await response.json()) as { json: { id: string } }).json;
+      return ((await response.json()) as { json: T }).json;
     };
     const inUse = await call("integration/createConnection", {
       providerId: WEBEX_PROVIDER_ID,
@@ -158,10 +158,14 @@ test.describe("integrations & connections", () => {
       name: `Unused ${NS}`,
       config: { botToken: "e2e-token" },
     });
+    const { application } = await call<{ application: { id: string } }>("auth/createApplication", {
+      name: `Room bot ${NS}`,
+    });
     const automationName = `Tell the room ${NS}`;
     await call("automation/createAutomation", {
       name: automationName,
       status: "disabled",
+      runAs: application.id,
       definition: {
         name: automationName,
         triggers: [{ id: "start", event: "incident.created" }],

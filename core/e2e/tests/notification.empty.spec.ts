@@ -125,7 +125,7 @@ test.describe("notifications & subscriptions", () => {
     const discordRow = page.getByRole("listitem").filter({
       hasText: "Get notifications in Discord",
     });
-    await expect(discordRow.getByText("Disabled")).toBeVisible();
+    await expect(discordRow.getByText("Off", { exact: true })).toBeVisible();
 
     // Opening the row leads to the channel's setup page: Test and Status
     // sections, and the enable switch starts off.

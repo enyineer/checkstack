@@ -99,10 +99,6 @@ export const ProviderConnectionsPage = () => {
     routeId: "integration.connections",
     label: provider?.displayName,
   });
-  // Provider glyph used as the leading identity chip on each connection row.
-  const providerIcon: LucideIconName =
-    (provider?.icon as LucideIconName | undefined) ?? "Settings2";
-
   // The editor page saves; the list only needs its gates for the buttons.
   const accessApi = useApi(accessApiRef);
   const createAccess = accessApi.useProcedureAccess(integrationContract.createConnection);
@@ -259,7 +255,6 @@ export const ProviderConnectionsPage = () => {
       ) : (
         <ConnectionsTable
           connections={connections}
-          icon={providerIcon}
           testResults={testResults}
           can={connectionActionGates}
           testingId={testingId}

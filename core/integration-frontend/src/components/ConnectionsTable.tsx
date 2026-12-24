@@ -1,7 +1,6 @@
 import { Plug } from "lucide-react";
 import {
   DataTable,
-  DynamicIcon,
   ResultVerdictLine,
   Spinner,
   StatusBadge,
@@ -12,7 +11,6 @@ import {
 import {
   simpleTestEnvelope,
   type ConnectionTestResult,
-  type LucideIconName,
 } from "@checkstack/common";
 import type { ProviderConnectionRedacted } from "@checkstack/integration-common";
 import { presentConnectionStatus } from "./connectionStatus.logic";
@@ -20,7 +18,6 @@ import { presentConnectionStatus } from "./connectionStatus.logic";
 /** The saved connections of one provider, each with its last test result. */
 export const ConnectionsTable = ({
   connections,
-  icon,
   testResults,
   can,
   testingId,
@@ -30,8 +27,6 @@ export const ConnectionsTable = ({
   onDelete,
 }: {
   connections: ProviderConnectionRedacted[];
-  /** The provider's icon, in front of each name. */
-  icon: LucideIconName;
   /** The results of the tests run on this page, by connection id. */
   testResults: Record<string, ConnectionTestResult>;
   can: ConnectionActionGates;
@@ -49,11 +44,6 @@ export const ConnectionsTable = ({
     },
     name: {
       text: (conn) => conn.name,
-      badge: () => (
-        <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
-          <DynamicIcon name={icon} className="h-3.5 w-3.5" />
-        </span>
-      ),
     },
     facts: [
       timeColumn<ProviderConnectionRedacted>({

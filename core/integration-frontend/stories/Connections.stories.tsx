@@ -19,7 +19,6 @@ const meta: Meta<typeof ConnectionsTable> = {
   component: ConnectionsTable,
   parameters: { layout: "padded" },
   args: {
-    icon: "SquareKanban",
     can: { test: true, edit: true, delete: true },
     testResults: {},
     onTest: () => {},

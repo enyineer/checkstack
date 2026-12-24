@@ -183,7 +183,7 @@ export function createOpenAiCompatibleProvider({
     id: OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID,
     label: "OpenAI-compatible",
     description:
-      "Use OpenAI, Azure, OpenRouter or a model on your own server for the assistant and AI steps.",
+      "Use OpenAI, Azure, OpenRouter or a model on your own server for the assistant and AI steps",
     icon: "Sparkles",
     usedBy: "The assistant, automations and voice calls",
     config: new Versioned({
