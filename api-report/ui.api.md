@@ -2510,6 +2510,11 @@ interface ShellScrollDocument { querySelector: (selector: string) => Element | n
 interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHeight: number; viewportTop: number; }
 ```
 
+### ShowMoreRow
+```ts
+const ShowMoreRow: React.FC<{ hidden: number; } & ({ to: string; expanded?: undefined; onToggle?: undefined; } | { to?: undefined; expanded: boolean; onToggle: () => void; })>
+```
+
 ### ShownOnceDialog
 ```ts
 function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement

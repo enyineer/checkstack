@@ -14,7 +14,7 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `TopBarSearchSlot` | none | The command palette trigger. |
 | `TopBarScopeSlot` | metadata `{ kind: string }` (open; `"environment"` is the built-in) | Global scope controls a domain plugin owns (catalog's environment picker). |
 | `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", order? }` | The bell and the account menu. |
-| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, hideToggle?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. |
+| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, hideToggle?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. The panel's scroll area carries `PANEL_SCROLL_ATTRIBUTE`: find it with `closest()` to scroll your panel, for example back to its top. |
 | `PaletteResultsSlot` | context `{ query, onResults }` | Headless client-side sources of command palette rows (the navigation plugin's Recent items). Rows lead while the query is empty. |
 | `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
 | `SidebarModeSlot` | context `{ mode: "docked" \| "drawer", onNavigate?, backTo }`, metadata `{ pathPrefix, label }` | A sidebar mode: while the URL is under `pathPrefix` the filler replaces the app sidebar's contents. It renders its own "Back to" link using `backTo`. The settings plugin fills it for `/settings`. |
@@ -22,7 +22,6 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
 | `HomeSectionSlot` | context `{ collapsed, setCollapsed }`, metadata `{ id, title, order?, gate?, band?, hideable?, pageTitle?, fallback? }` | A section of Home (`/`), in the top band or the collapsible lower band. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `HomeTopSlot` | metadata `{ order? }` | A one-time card right under Home's title (the welcome tour). |
-| `HomeAttentionInsertSlot` | metadata `{ order? }` | One compact line between Home's verdict and "Needs attention". |
 | `HomeVerdictWarningSlot` | metadata `{ order? }` | A warning chip in Home's verdict bar. |
 | `UserMenuItemsSlot` | metadata `{ order? }` | An entry of the account menu. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `ForeignSignalsSlot` | metadata `{ signals }` | Refresh your queries when another plugin's signal fires. See [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/). |
@@ -174,7 +173,7 @@ The marker in the top bar says when the data of the page was last read ("Live", 
 
 ## Kiosk mode
 
-On a route with `kiosk: true` (and on Home), `?kiosk` renders the page without sidebar, top bar or breadcrumbs, in a dark theme that is not saved (`<ThemeProvider forcedTheme="dark">`). A thin strip shows the app mark, a clock and the freshness marker. Esc leaves kiosk mode and the cursor hides after 3 seconds without movement. Pages read `useKioskMode()` to switch to their wall layout.
+On a route with `kiosk: true` (and on Home), `?kiosk` renders the page without sidebar, top bar or breadcrumbs, in a dark theme that is not saved (`<ThemeProvider forcedTheme="dark">`). The content grows with the width of the screen (`useWallZoomStyle` from `@checkstack/frontend-api`: 1 up to 1280 px, at most 4), so a TV reads from across a room. Inside it, divide a viewport height by the zoom: `calc(100dvh / var(--wall-zoom, 1))`. A thin strip shows the app mark, a clock and the freshness marker. Esc leaves kiosk mode and the cursor hides after 3 seconds without movement. Pages read `useKioskMode()` to switch to their wall layout.
 
 ## Starred and Recent
 

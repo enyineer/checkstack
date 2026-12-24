@@ -504,6 +504,7 @@
       "ShellEnvVar": "interface",
       "ShellScrollDocument": "interface",
       "ShellScrollMetrics": "interface",
+      "ShowMoreRow": "const",
       "ShownOnceDialog": "function",
       "ShownOnceDialogProps": "interface",
       "Skeleton": "const",

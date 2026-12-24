@@ -33,7 +33,7 @@ When a check runs in several [environments](/checkstack/user-guide/concepts/heal
 Detection is debounced so a single odd sample does not page anyone:
 
 1. **Learning.** When a metric is new, Checkstack first collects enough samples to form a baseline. Until then the field shows as "Learning" and nothing fires.
-2. **Suspicious.** A deviating reading is marked suspicious, not yet an anomaly. It is an early signal: Home counts the systems that have one but does not list it as a problem, and nobody is notified.
+2. **Suspicious.** A deviating reading is marked suspicious, not yet an anomaly. It is only a possible anomaly: Home counts the systems that have one but does not list it as a problem, and nobody is notified.
 3. **Confirmed.** Only after the deviation persists for a confirmation window (a few consecutive readings) does it become a confirmed anomaly and notify.
 4. **Recovered.** When the metric returns to normal, or settles at a new stable level, the anomaly recovers and emits a recovery notification.
 

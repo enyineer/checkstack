@@ -123,7 +123,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 ### [triage-backend-api](/checkstack/developer-guide/reference/extension-catalog/triage-backend-api/)
 
 - `triage.acknowledge` (`@checkstack/triage-backend-api`): The handle a domain plugin uses to acknowledge on Home for a user, so it needs no host-level impersonation service.
-- `triage.coverageGap` (`@checkstack/triage-backend-api`): Contribute a coverage gap to Home ("without owner", "without checks").
+- `triage.coverageGap` (`@checkstack/triage-backend-api`): Contribute a coverage gap to Home ("without owning team", "without checks").
 - `triage.issueSource` (`@checkstack/triage-backend-api`): Contribute a source of current issues to triage, read for all systems and gated per source.
 - `triage.responder` (`@checkstack/triage-backend-api`): Supply the person handling each system's open problems, shown next to the owner team on Home.
 - `triage.scope` (`@checkstack/triage-backend-api`): Contribute a Home scope (the switch above the issue table).

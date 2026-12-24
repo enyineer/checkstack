@@ -145,7 +145,7 @@ Rows marked "backend" are registered in a backend plugin and rows marked "fronte
 
 | Contribute | Extension point or slot | Side | Import from | Guide |
 | --- | --- | --- | --- | --- |
-| A section, a line or a warning on Home | `core.home.section` (`HomeSectionSlot`), `core.home.top` (`HomeTopSlot`), `core.home.attention-insert` (`HomeAttentionInsertSlot`), `core.home.verdict-warning` (`HomeVerdictWarningSlot`) | frontend | `@checkstack/frontend-api` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
+| A section, a line or a warning on Home | `core.home.section` (`HomeSectionSlot`), `core.home.top` (`HomeTopSlot`), `core.home.verdict-warning` (`HomeVerdictWarningSlot`) | frontend | `@checkstack/frontend-api` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
 | A widget of the dashboards widget picker | `core.dashboard.widget` (`DashboardSlot`) | frontend | `@checkstack/frontend-api` | [Extension Points and Strategies](/checkstack/developer-guide/frontend/extension-points/) |
 | The renderer of a field kind | `core.forms.field-renderer` (`FieldRendererSlot`) | frontend | `@checkstack/frontend-api` | [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) |
 | The options of a dropdown field, on any form | `core.forms.options-resolver` (`OptionsResolverSlot`) | frontend | `@checkstack/frontend-api` | [Forms and fields](/checkstack/developer-guide/frontend/forms-and-fields/) |

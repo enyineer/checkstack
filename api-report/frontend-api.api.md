@@ -290,11 +290,6 @@ interface GlobalScopeDefaults { timeRange?: TimeRange; refreshSeconds?: number; 
 type HeadlessInput = { id: string; } & ExtensionReads & SlotExtensionImpl<typeof ShellHeadlessSlot>;
 ```
 
-### HomeAttentionInsertSlot
-```ts
-const HomeAttentionInsertSlot: SlotDefinition<undefined, SlotOrdering>
-```
-
 ### HomeAttentionState
 ```ts
 interface HomeAttentionState { red: boolean; loaded: boolean; }
@@ -518,6 +513,11 @@ interface OriginHistoryState { origin?: NavigationOrigin; }
 ### OrpcQueryProvider
 ```ts
 const OrpcQueryProvider: FC<OrpcQueryProviderProps>
+```
+
+### PANEL_SCROLL_ATTRIBUTE
+```ts
+const PANEL_SCROLL_ATTRIBUTE: "data-panel-scroll"
 ```
 
 ### PageActionsSlot
@@ -1313,6 +1313,16 @@ function useSlotExtensions<TSlot extends SlotDefinition<unknown, unknown>>(slot:
 ### useText
 ```ts
 function useText(): (text: Text | StoredText) => string
+```
+
+### useWallZoomStyle
+```ts
+function useWallZoomStyle(): CSSProperties
+```
+
+### wallZoom
+```ts
+function wallZoom({ width }: { width: number; }): number
 ```
 
 ### wrapInSuspense
