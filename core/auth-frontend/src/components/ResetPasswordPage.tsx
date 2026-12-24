@@ -138,7 +138,10 @@ export const ResetPasswordPage = () => {
         title="Reset password"
         description="Choose a new password for your account."
       />
-      <form {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}>
+      <form
+        onSubmitCapture={password.attempt}
+        {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
+      >
         <CardContent className="grid gap-4">
           {error && <AuthFailure>{error}</AuthFailure>}
           <NewPasswordFields

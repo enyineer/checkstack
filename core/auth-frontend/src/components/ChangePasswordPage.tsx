@@ -106,6 +106,7 @@ export const ChangePasswordPage = () => {
         ) : (
           <form
             className="grid max-w-md gap-4"
+            onSubmitCapture={newPassword.attempt}
             {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
           >
             {error && <AuthFailure>{error}</AuthFailure>}

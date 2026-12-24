@@ -27,6 +27,11 @@ export interface NewPassword {
    * reason appears and the field that needs work gets the focus.
    */
   check: () => boolean;
+  /**
+   * For `onSubmitCapture` of the form: marks the missing rules on every
+   * attempt, also when another field stops it and `check` never runs.
+   */
+  attempt: () => void;
   reset: () => void;
 }
 
@@ -54,6 +59,7 @@ export function useNewPassword({
     attempted,
     setPassword,
     setConfirm,
+    attempt: () => setAttempted(true),
     check: () => {
       setAttempted(true);
       const problem = newPasswordProblem({
@@ -97,8 +103,10 @@ export interface NewPasswordFieldsProps {
  *
  * ```tsx
  * const password = useNewPassword({ confirmId: "confirmPassword" });
- * // on submit: if (!password.check()) return;
- * <NewPasswordFields field={password} errorOf={formErrors.errorOf} />
+ * // in `save`: if (!password.check()) return;
+ * <form onSubmitCapture={password.attempt} {...formErrors.formProps({ onSubmit: save })}>
+ *   <NewPasswordFields field={password} errorOf={formErrors.errorOf} />
+ * </form>
  * ```
  */
 export const NewPasswordFields: React.FC<NewPasswordFieldsProps> = ({

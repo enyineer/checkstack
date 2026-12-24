@@ -124,7 +124,11 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
             Create an account that signs in with an email and password.
           </DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={(e) => void handleSubmit(e)}>
+        <form
+          noValidate
+          onSubmitCapture={password.attempt}
+          onSubmit={(e) => void handleSubmit(e)}
+        >
           <div className="grid gap-4">
             <FormRow
               label="Name"

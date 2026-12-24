@@ -23,6 +23,14 @@ describe("one way to choose a new password (AI-45)", () => {
     ]);
   });
 
+  it("every form with a new password marks missing rules on each attempt", () => {
+    const forms = sources.filter(({ text }) => /=\s*useNewPassword\(/.test(text));
+    expect(forms.length).toBeGreaterThan(4);
+    expect(
+      forms.filter(({ text }) => !/onSubmitCapture=\{\w+\.attempt\}/.test(text)).map(({ file }) => file),
+    ).toEqual([]);
+  });
+
   it("no page writes the rules down again", () => {
     expect(filesWith(/at least 8 characters|(?:one|an) uppercase/i)).toEqual([]);
   });

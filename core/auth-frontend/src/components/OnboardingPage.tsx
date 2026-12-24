@@ -142,7 +142,10 @@ export const OnboardingPage = () => {
         title="Welcome to Checkstack"
         description="Create your administrator account to get started."
       />
-      <form {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}>
+      <form
+        onSubmitCapture={password.attempt}
+        {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
+      >
         <CardContent className="grid gap-4">
           {error && <AuthFailure>{error}</AuthFailure>}
           <FormRow label="Name" htmlFor="name" error={formErrors.errorOf("name")}>

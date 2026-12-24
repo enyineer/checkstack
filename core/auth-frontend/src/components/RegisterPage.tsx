@@ -182,6 +182,7 @@ export const RegisterPage = () => {
           {hasCredential && (
             <form
               className="grid gap-4"
+              onSubmitCapture={password.attempt}
               {...formErrors.formProps({ onSubmit: (e) => void handleCredentialRegister(e) })}
             >
               <FormRow label="Name" htmlFor="name" error={formErrors.errorOf("name")}>
