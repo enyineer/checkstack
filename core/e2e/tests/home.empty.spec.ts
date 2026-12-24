@@ -1,12 +1,11 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
-import type { Page } from "@playwright/test";
 
 /**
  * Home on a fresh install ("Needs attention", pinned dashboards).
  *
- * Home is one page: the title "Home" with the verdict bar and the triage list
+ * Home is one page: the title "Home" with the verdict bar (the welcome card while there is no system) and the triage list
  * ("Needs attention", only when something needs attention), then the lower
- * band (welcome tour, "Your dashboards", which is empty until the user pins a
+ * band (the tour card, "Your dashboards", which is empty until the user pins a
  * dashboard). A fresh install has nothing red, so the lower band is expanded. This spec goes DEEPER than `smoke.spec.ts`
  * (which only proves the app shell boots).
  *
@@ -29,17 +28,6 @@ test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
 const NAV_TIMEOUT = 30_000;
 
-/**
- * The tips banner title is a paragraph; the separate welcome-tour card on Home
- * uses the same words as an <h2> (and appears once the tour model has loaded),
- * so pin the paragraph to stay unambiguous regardless of that timing.
- */
-function tipBannerTitle(page: Page) {
-  return page
-    .getByText("Welcome to Checkstack", { exact: true })
-    .and(page.locator("p"));
-}
-
 test.describe("home on a fresh install", () => {
   test("Home renders the triage list and the empty pinned dashboards", async ({
     page,
@@ -61,8 +49,17 @@ test.describe("home on a fresh install", () => {
       page.getByRole("button", { name: "Add dashboard" }),
     ).toHaveCount(0);
 
-    // The verdict never shows zeros for a fresh install: it says there is
-    // nothing to report, and "Customize home" lists the lower band.
+    // Nothing to watch yet: one card says how to start, in place of a verdict
+    // about systems that do not exist, and no zero is shown.
+    await expect(
+      page.getByRole("heading", { name: "Welcome to Checkstack", level: 2 }),
+    ).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "Add a system" }).first(),
+    ).toHaveAttribute("href", "/systems/new");
+    await expect(page.getByRole("group", { name: "Health verdict" })).toHaveCount(0);
+
+    // "Customize home" lists the lower band.
     await expect(
       page.getByRole("button", { name: /Customize home/ }),
     ).toBeVisible();
@@ -95,15 +92,5 @@ test.describe("home on a fresh install", () => {
     await expect(
       page.getByRole("heading", { name: "Home", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-  });
-
-  test("Home greets with the tour card, not a second welcome tip", async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expect(
-      page.getByRole("heading", { name: "Home", level: 1 }),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(tipBannerTitle(page)).toHaveCount(0);
   });
 });

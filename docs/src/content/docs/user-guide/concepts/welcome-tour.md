@@ -7,7 +7,7 @@ The welcome tour shows you what you can do in Checkstack, in a few short chapter
 
 ## Where it appears
 
-- **Home.** The first time you sign in, a **Welcome to Checkstack** card on Home offers up to six chapters picked for you. Choose **Show me** on one, **Take the tour** to start, or **Not now**. The card never blocks the page, and only **Not now** puts it away (you find the tour in the account menu); **Show me** keeps the card so you can try another chapter. The card waits while a dialog, such as the usage-sharing question on a first sign-in, is open. A chapter whose pages you cannot open is not offered, and a step on a page you cannot reach is left out.
+- **Home.** The first time you sign in, a **Get to know Checkstack** card on Home offers up to six chapters picked for you. Choose **Show me** on one, **Take the tour** to start, or **Not now**. The card never blocks the page, and only **Not now** puts it away (you find the tour in the account menu); **Show me** keeps the card so you can try another chapter. The card waits while a dialog, such as the usage-sharing question on a first sign-in, is open. A chapter whose pages you cannot open is not offered, and a step on a page you cannot reach is left out.
 - **Account menu.** Open the account menu (your avatar), then **Help > Take the tour**. The panel starts with the chapters that fit you best, new ones marked, and **All chapters** opens the rest.
 - **The assistant.** Ask "what can I do here?" or "show me how incidents work". The assistant answers from the same chapters and gives you a link that opens the tour at that chapter.
 
@@ -19,7 +19,7 @@ On a phone or tablet there is no room beside the page, so the panel sits at the 
 
 1. Each **step** explains one thing in plain words. A chapter opens at its first step, and the page scrolls the step you are on into view.
 2. **Show me where** puts a ring around the real button or menu entry. On a phone it folds the tour down and opens the navigation menu for you when the entry lives there; on a tablet or desktop it opens the menu group that holds it, also while you are in Settings. Closing the menu, or tapping the ringed entry, clears the ring. If the thing is on another page, the step says "This is on another page."; if your menu does not have the entry, it says so. The ring is a still outline if your device or system setting prefers reduced motion.
-3. One button does the step or takes you to its page, such as **New system** or **Open Problems**. The panel stays open on arrival. When you are not allowed to do the step, the button only opens the page. The button of the step you should do next is the highlighted one.
+3. One button does the step or takes you to its page, such as **New system** or **Open it**. The panel stays open on arrival. When you are not allowed to do the step, the button only opens the page. The button of the step you should do next is the highlighted one.
 4. Some steps know when you have done them (for example, once the first system exists), so progress is real. The counter always counts every step in the chapter and ticks only the ones it can detect.
 5. A chapter grows with your access: you always get the basics of an area, and more access adds steps on top. A **You can view** badge shows only when you can read a chapter but not change anything in it.
 

@@ -30,7 +30,7 @@ export function TourWelcomeCardView({
 }): React.ReactElement {
   return (
     <SectionCard
-      title="Welcome to Checkstack"
+      title="Get to know Checkstack"
       collapsible={onCollapsedChange !== undefined}
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}
