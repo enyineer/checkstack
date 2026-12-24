@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { coreServices } from "@checkstack/backend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, readSignInMessage, SIGN_IN_MESSAGE_CODE } from "@checkstack/auth-common";
 import {
   createTestPlugin,
   describeItService,
@@ -156,7 +156,9 @@ function postToAcs({ samlResponse, relayState }: { samlResponse: string; relaySt
 function errorOf(response: Response): string {
   expect(response.status).toBe(302);
   const location = new URL(response.headers.get("location") ?? "");
-  return decodeURIComponent(location.searchParams.get("error") ?? "").replaceAll("_", " ");
+  expect(location.searchParams.get("error")).toBe(SIGN_IN_MESSAGE_CODE);
+  const [cookie = ""] = response.headers.getSetCookie();
+  return readSignInMessage({ cookies: cookie.split(";")[0] ?? "", secure: false }) ?? "";
 }
 
 describeItService("keycloak", "SAML sign-in against Keycloak (real plugin handlers)", () => {

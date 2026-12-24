@@ -12,7 +12,11 @@ import {
   renderPlugin,
   waitFor,
 } from "@checkstack/test-utils-frontend";
-import { AuthApi } from "@checkstack/auth-common";
+import {
+  AuthApi,
+  SIGN_IN_MESSAGE_CODE,
+  signInMessageCookie,
+} from "@checkstack/auth-common";
 import { authApiRef, type AuthApi as AuthClientApi } from "../api";
 import * as realAuthClient from "../lib/auth-client";
 
@@ -57,11 +61,23 @@ const { OAuthConsentPage } = await import("./OAuthConsentPage");
 /** Full page loads the pages start, instead of leaving the test. */
 let opened: string[] = [];
 let browserSearch = "";
+/** The test page has no address of its own, so the DOM keeps no cookies for it. */
+let cookies = new Map<string, string>();
 const realLocation = Object.getOwnPropertyDescriptor(globalThis, "location");
 beforeEach(() => {
   opened = [];
   browserSearch = "";
   requests.length = 0;
+  cookies = new Map();
+  Object.defineProperty(document, "cookie", {
+    configurable: true,
+    get: () => [...cookies].map(([name, value]) => `${name}=${value}`).join("; "),
+    set: (header: string) => {
+      const [name = "", value = ""] = (header.split(";")[0] ?? "").split("=");
+      if (header.includes("Max-Age=0")) cookies.delete(name);
+      else cookies.set(name, value);
+    },
+  });
   for (const name of Object.keys(answers)) delete answers[name];
   Object.defineProperty(globalThis, "location", {
     configurable: true,
@@ -82,6 +98,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(document, "cookie");
   if (realLocation) Object.defineProperty(globalThis, "location", realLocation);
 });
 
@@ -298,6 +315,18 @@ describe("sign up", () => {
     expect(view.container.querySelectorAll('[data-rule="missing"]')).toHaveLength(3);
     expect(document.activeElement?.id).toBe("password");
     expect(requests).toEqual([]);
+  });
+
+  it("marks missing rules on the first submit, also when other fields are empty (LATE-43)", async () => {
+    const view = await mount({ ui: <RegisterPage /> });
+    await view.findByRole("button", { name: "Create account" });
+    type(view, "password", "abc");
+    expect(view.container.querySelectorAll('[data-rule="missing"]')).toHaveLength(0);
+    await submit(view);
+    expect(view.getByText("Enter a name.")).toBeTruthy();
+    expect(view.getByText("This password does not meet every rule.")).toBeTruthy();
+    expect(view.container.querySelectorAll('[data-rule="missing"]')).toHaveLength(3);
+    expect(document.activeElement?.id).toBe("name");
   });
 
   it("empty: our own words under every field", async () => {
@@ -607,6 +636,27 @@ describe("cards that explain a failure", () => {
       expect(waysOn(view)).toContain("Back to sign in");
       cleanup();
     }
+  });
+
+  it("a link cannot put its own words on the page (LATE-41)", async () => {
+    const view = await mount({
+      ui: <AuthErrorPage />,
+      search: "?error=Your_account_is_locked._Call_555_0100.&error_description=Call_555_0100",
+    });
+    expect(alertText(view)).toBe("Something went wrong while signing you in. Try again.");
+  });
+
+  it("shows the message of a sign-in method once (LATE-41)", async () => {
+    const message = "Username or password is not right.";
+    document.cookie = signInMessageCookie({ message, secure: false });
+    expect(document.cookie).toContain("sign-in-message");
+    const search = `?error=${SIGN_IN_MESSAGE_CODE}`;
+    const first = await mount({ ui: <AuthErrorPage />, search });
+    expect(alertText(first)).toBe(message);
+    expect(document.cookie).not.toContain("sign-in-message");
+    cleanup();
+    const again = await mount({ ui: <AuthErrorPage />, search });
+    expect(alertText(again)).toBe("Something went wrong while signing you in. Try again.");
   });
 
   it("an incomplete connect link says where to start again (AI-20)", async () => {

@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, expect, it } from "bun:test";
 import { Client } from "ldapts";
 import { coreServices } from "@checkstack/backend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, readSignInMessage, SIGN_IN_MESSAGE_CODE } from "@checkstack/auth-common";
 import {
   createTestPlugin,
   describeItService,
@@ -56,9 +56,9 @@ async function login({ username, password }: { username: string; password: strin
 function errorOf(response: Response): string {
   expect(response.status).toBe(302);
   const location = new URL(response.headers.get("location") ?? "");
-  const encoded = location.searchParams.get("error") ?? "";
-  // The error page param is an encoded payload; the readable message is inside it.
-  return decodeURIComponent(encoded).replaceAll("_", " ");
+  expect(location.searchParams.get("error")).toBe(SIGN_IN_MESSAGE_CODE);
+  const [cookie = ""] = response.headers.getSetCookie();
+  return readSignInMessage({ cookies: cookie.split(";")[0] ?? "", secure: false }) ?? "";
 }
 
 describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)", () => {

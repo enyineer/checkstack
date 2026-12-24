@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AlertCircle, Home, Info, LogIn } from "lucide-react";
 import { AuthApi, authRoutes, profileSettingsPage } from "@checkstack/auth-common";
@@ -18,6 +19,7 @@ import {
   authErrorChrome,
   describeAuthError,
 } from "./sign-in-methods.logic";
+import { forgetSignInMessage, peekSignInMessage } from "./sign-in-message";
 import { LinkByCodePanel } from "./LinkByCodePanel";
 import {
   linkWaitingPage,
@@ -30,7 +32,10 @@ export const AuthErrorPage = () => {
   const [searchParams] = useSearchParams();
   const errorParam = searchParams.get("error");
 
-  const errorView = describeAuthError({ error: errorParam ?? undefined });
+  // Read while rendering, removed afterwards: a render can run twice.
+  const [message] = useState(peekSignInMessage);
+  useEffect(forgetSignInMessage, []);
+  const errorView = describeAuthError({ error: errorParam ?? undefined, message });
 
   // The pending sign-in of this browser (link-flow cookie). Polled while it
   // waits, so a denial ("This wasn't me") replaces the waiting state.

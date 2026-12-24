@@ -80,6 +80,11 @@ curl -i -X POST https://checkstack.example.com/api/auth/sign-in/email \
   [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/#email-verification).
 - Until the onboarding has created the first administrator, public sign-up is
   refused, so nobody can claim a fresh instance before you finish the setup.
+- Public sign-up is on by default. While it is on, somebody who tries to sign up
+  with an address can tell whether it already has an account: a new account is
+  signed in at once, an existing one is refused. Turn off registration
+  (**Settings > Organization > Sign-in > Registration**,
+  `/settings/sign-in/registration`) to give every address the same answer.
 
 ### Turning sign-in methods on and off
 

@@ -90,19 +90,9 @@ class SignInRefusedError { cause?: unknown; constructor(message: string | undefi
 const authStrategyExtensionPoint: ExtensionPoint<AuthStrategyExtensionPoint>
 ```
 
-### buildAuthErrorUrl
-```ts
-function buildAuthErrorUrl({ message, frontendUrl, }: { message: string; frontendUrl?: string; }): string
-```
-
 ### clearLinkFlowCookieHeader
 ```ts
 function clearLinkFlowCookieHeader({ secure, }: { secure: boolean; }): string
-```
-
-### encodeAuthError
-```ts
-function encodeAuthError({ message }: { message: string; }): string
 ```
 
 ### isSecureBaseUrl

@@ -891,7 +891,7 @@ export default createBackendPlugin({
                         : true,
                     });
                     if (refusal) {
-                      throw new APIError("FORBIDDEN", { message: refusal });
+                      throw new APIError("FORBIDDEN", refusal);
                     }
                     // Remember the id so the account hook below can tell a
                     // sign-up from an implicit link to an existing user.
