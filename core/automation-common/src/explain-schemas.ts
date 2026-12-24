@@ -294,7 +294,7 @@ export const ExampleScopeResultSchema = z.object({
     .describe("last-run: the latest run; run: the run picked with runId; sample: built from the trigger's schema; none: no trigger to build an example from."),
   runAt: z.coerce.date().optional().describe('When the run happened: label values "from last run at <time>".'),
   runId: z.string().optional().describe("Id of the run the values come from (source last-run or run)."),
-  runStatus: z.string().optional().describe("Status of that run (success, failed, ...)."),
+  runStatus: z.string().optional().describe("Stored status of that run. success only means that it ran to its end: a step can still have failed."),
   missingRunId: z
     .string()
     .optional()

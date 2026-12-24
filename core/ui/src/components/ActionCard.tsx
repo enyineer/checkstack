@@ -112,8 +112,8 @@ export interface ActionCardProps {
   /**
    * Validation messages attached to this card. When non-empty the card
    * is marked with a destructive border + warning icon and the messages
-   * are listed in the header while the card is collapsed. Pass finished
-   * sentences that name fields by their label, never by their key.
+   * are listed in the header. Pass finished sentences that name fields by
+   * their label, never by their key.
    */
   errors?: string[];
 }
@@ -287,8 +287,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 {summary ?? description}
               </p>
             )}
-            {/* Expanded, the form below names each problem at its field. */}
-            {hasErrors && !isExpanded && (
+            {hasErrors && (
               <ul className="mt-0.5 space-y-0.5">
                 {errors!.map((error, index) => (
                   <li

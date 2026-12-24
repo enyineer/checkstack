@@ -1,9 +1,12 @@
 import { formatDateTime } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
+  RUN_RESULT_LABELS,
   automationRoutes,
+  runResult,
   sampleEventPayload,
   type ExampleScopeResult,
+  type RunOutcome,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 
@@ -125,15 +128,12 @@ export function exampleScopeQueryInput({
     : { automationId };
 }
 
-/** "10/12/2026, 14:02:11 - failed" */
-export function runOptionLabel({
+/** "10/12/2026, 14:02:11 - Finished with errors" */
+function runOptionLabel({
   startedAt,
-  status,
-}: {
-  startedAt: Date | string;
-  status: string;
-}): string {
-  return `${formatDateTime(startedAt)} - ${status}`;
+  ...outcome
+}: RunOutcome & { startedAt: Date | string }): string {
+  return `${formatDateTime(startedAt)} - ${RUN_RESULT_LABELS[runResult(outcome)]}`;
 }
 
 export interface RunOption {
@@ -150,7 +150,7 @@ export function buildRunOptions({
   choice,
   result,
 }: {
-  runs: ReadonlyArray<{ id: string; startedAt: Date | string; status: string }>;
+  runs: ReadonlyArray<RunOutcome & { id: string; startedAt: Date | string }>;
   choice: ExampleDataChoice;
   result: ExampleScopeResult | undefined;
 }): RunOption[] {
@@ -163,10 +163,7 @@ export function buildRunOptions({
   }
   const label =
     result?.runId === choice.runId && result.runAt
-      ? runOptionLabel({
-          startedAt: result.runAt,
-          status: result.runStatus ?? "run",
-        })
+      ? formatDateTime(result.runAt)
       : `Run ${choice.runId.slice(0, 8)}`;
   return [{ key: choiceKey({ choice }), label }, ...options];
 }
@@ -200,10 +197,9 @@ export function describeExampleSource({
   }
   if ((result.source === "run" || result.source === "last-run") && result.runAt) {
     const when = formatDateTime(result.runAt);
-    const status = result.runStatus ? `, ${result.runStatus}` : "";
     const which = result.source === "run" ? "the run" : "the latest run";
     return {
-      text: `Values come from ${which} at ${when}${status}. Fields that look like secrets are hidden.`,
+      text: `Values come from ${which} at ${when}. Fields that look like secrets are hidden.`,
       tone: "info",
     };
   }
