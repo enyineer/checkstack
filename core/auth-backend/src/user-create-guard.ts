@@ -19,7 +19,7 @@ export function selfServiceUserCreationRefusal({
   registrationAllowed: boolean;
 }): string | undefined {
   if (!anyUserExists) {
-    return "Checkstack has not been set up yet. Complete the onboarding to create the first administrator.";
+    return "Checkstack is not set up yet. Open it in a browser and create the first administrator account.";
   }
   if (!registrationAllowed) {
     return "Registration is currently disabled. Please contact an administrator.";

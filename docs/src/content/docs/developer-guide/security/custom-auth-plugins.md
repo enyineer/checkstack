@@ -46,6 +46,7 @@ The platform never branches on a strategy id. How a method behaves is declared:
 | `supportsLinkIntent` | Whether a signed-in user can Connect an `external` method (see below). An `oauth` method always supports Connect; a `local-credential` method never does. |
 | `clientFlow` | How the browser starts the sign-in; required for `external`. |
 | `oauth` | Required for `oauth`: the better-auth provider definition (see below). |
+| `isConfigured` | Whether the settings are enough to sign somebody in. Declare it only when settings are optional in the form although the method cannot work without them; until it answers `true`, the method list shows "Not set up". A missing required setting is noticed without it. |
 | `setup`, `adminInstructions`, `testConnection` | The setup page (see below). |
 | `onConfigChanged`, `dispose` | Lifecycle (see below). |
 
@@ -129,11 +130,11 @@ const { config, enabled } = await authClient.getOwnStrategyConfig();
 if (!enabled) return redirectToAuthError({ message: "Strategy is not enabled" });
 
 const { allowed } = await authClient.checkLoginThrottle({ subject: username });
-if (!allowed) return redirectToAuthError({ message: "Too many failed login attempts" });
+if (!allowed) return redirectToAuthError({ message: "Too many failed sign-in attempts. Please wait a few minutes and try again." });
 
 if (!(await verifyPassword(username, password))) {
   await authClient.recordLoginFailure({ subject: username });
-  return redirectToAuthError({ message: "Invalid username or password" });
+  return redirectToAuthError({ message: "Username or password is not right." });
 }
 
 const result = await authClient.upsertExternalUser({

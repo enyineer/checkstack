@@ -103,6 +103,8 @@ const StrategyDtoSchema = registryMetaDtoSchema.extend({
   /** How the platform wires the method; see `authStrategyKindSchema`. */
   kind: authStrategyKindSchema,
   enabled: z.boolean(),
+  /** Whether it has every setting it needs to sign somebody in. */
+  configured: z.boolean(),
   configVersion: z.number(),
   configSchema: z.record(z.string(), z.unknown()),
   config: z.record(z.string(), z.unknown()).optional(),

@@ -4,6 +4,7 @@ import {
   setStrategyEnabled,
 } from "./strategy-enabled";
 import {
+  isStrategyConfigured,
   resolveStrategySetup,
   sortStrategies,
   strategyClientFlow,
@@ -992,12 +993,13 @@ export const createAuthRouter = (
           config: strategy.config,
         });
 
+        const stored = await configService.get({
+          id: strategy.id,
+          config: strategy.config,
+        });
         const storedSecretFields = storedSecretFieldsOf({
           schema: strategy.config.schema,
-          data: (await configService.get({
-            id: strategy.id,
-            config: strategy.config,
-          })) as Record<string, unknown> | undefined,
+          data: stored as Record<string, unknown> | undefined,
         });
 
         // Convert Zod schema to JSON Schema with automatic secret metadata
@@ -1013,6 +1015,7 @@ export const createAuthRouter = (
           ...strategyMeta({ strategy }),
           kind: strategy.kind,
           enabled,
+          configured: isStrategyConfigured({ strategy, stored }),
           configVersion: strategy.config.version,
           configSchema: jsonSchema,
           config,
@@ -1211,7 +1214,7 @@ export const createAuthRouter = (
 
         if (existingUsers.length > 0) {
           throw new ORPCError("FORBIDDEN", {
-            message: "Onboarding has already been completed.",
+            message: "Checkstack is already set up. Sign in to continue.",
           });
         }
 

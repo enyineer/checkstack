@@ -36,6 +36,29 @@ export function strategySupportsConnect({
   }
 }
 
+/**
+ * Whether a method has every setting it needs to sign somebody in. The one
+ * answer for the whole product, judged like a notification channel: a setting
+ * with a default is not missing, and a method whose settings are optional in
+ * the form but needed to work (`isConfigured`) says so itself.
+ */
+export function isStrategyConfigured({
+  strategy,
+  stored,
+}: {
+  strategy: Pick<AuthStrategy<unknown>, "config" | "isConfigured">;
+  /** The saved settings, or undefined when nothing was saved. */
+  stored: unknown;
+}): boolean {
+  let config = stored;
+  if (config === undefined) {
+    const defaults = strategy.config.safeValidate({});
+    if (!defaults.success) return false;
+    config = defaults.data;
+  }
+  return strategy.isConfigured?.({ config }) ?? true;
+}
+
 /** Whether people register with this method on a sign-up form. */
 export function strategyRequiresManualRegistration({
   strategy,

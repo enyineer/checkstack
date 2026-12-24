@@ -34,7 +34,7 @@ import {
   SIGN_IN_METHOD_EDITOR_PREFIX,
   SIGN_IN_METHOD_FIELD_PREFIX,
   lockoutMessageOf,
-  strategyConfigured,
+  strategyNeverSaved,
   strategyKeptSecrets,
   strategyDraftDirty,
   strategyHasSettings,
@@ -106,7 +106,6 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
   const navigate = useNavigate();
   const client = usePluginClient(AuthApi);
   const hasSettings = strategyHasSettings({ strategy });
-  const configured = strategyConfigured({ strategy });
   // Edit: a blank secret keeps the stored one. A method that was never saved
   // has nothing stored to keep, so its blank secrets stay as they are.
   const keptSecrets = useMemo(
@@ -158,7 +157,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
 
   const draftDirty = strategyDraftDirty({ initial, value: { enabled, config } });
   // A method that was never saved has defaults to save even when untouched.
-  const dirty = draftDirty || (hasSettings && !configured);
+  const dirty = draftDirty || strategyNeverSaved({ strategy });
   const guard = useUnsavedChangesGuard({ dirty: draftDirty });
 
   const onSaved = () => {

@@ -457,6 +457,13 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
     type: "redirect",
     target: "/api/auth-saml/saml/login",
   },
+  // Every way to name the identity provider is optional; one of them is needed.
+  isConfigured: ({ config }) =>
+    Boolean(
+      config.idpMetadata ||
+        config.idpMetadataUrl ||
+        (config.idpSingleSignOnUrl && config.idpCertificate),
+    ),
   // Reads the IdP metadata (or the manual certificate) and reports its expiry.
   testConnection: ({ config }) => testSamlConfig({ config }),
   // The ACS and SP metadata URLs, built where the real sign-in builds them.

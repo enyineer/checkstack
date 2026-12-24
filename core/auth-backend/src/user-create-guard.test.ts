@@ -8,7 +8,7 @@ describe("selfServiceUserCreationRefusal", () => {
         anyUserExists: false,
         registrationAllowed: true,
       }),
-    ).toContain("onboarding");
+    ).toContain("create the first administrator account");
   });
 
   it("refuses sign-up when registration is disabled", () => {

@@ -51,11 +51,11 @@ export const buildLdapSearchFilter = ({
 };
 
 /** Single message for "user not found" AND "wrong password" (no enumeration). */
-export const INVALID_CREDENTIALS_MESSAGE = "Invalid username or password";
+export const INVALID_CREDENTIALS_MESSAGE = "Username or password is not right.";
 
 /** Shown while a username is temporarily throttled after repeated failures. */
 export const TOO_MANY_ATTEMPTS_MESSAGE =
-  "Too many failed login attempts. Please wait a few minutes and try again.";
+  "Too many failed sign-in attempts. Please wait a few minutes and try again.";
 
 /**
  * Login request body. Both fields MUST be non-empty strings: a non-string

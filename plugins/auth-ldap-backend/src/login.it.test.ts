@@ -150,21 +150,21 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
 
   it("rejects bob with a wrong password and counts the failure", async () => {
     const response = await login({ username: "bob", password: "not-bob-password" });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.failures).toEqual(["bob"]);
     expect(state.upserts).toHaveLength(0);
   });
 
   it("rejects an unknown user with the same message as a wrong password", async () => {
     const response = await login({ username: "mallory", password: "whatever" });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.failures).toEqual(["mallory"]);
     expect(state.upserts).toHaveLength(0);
   });
 
   it("does not let a wildcard username match a user (filter injection is escaped)", async () => {
     const response = await login({ username: "*", password: ldap.users.alice.password });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.upserts).toHaveLength(0);
   });
 

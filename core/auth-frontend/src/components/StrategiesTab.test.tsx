@@ -11,6 +11,7 @@ const screen = () => within(document.body);
 const strategy = (overrides: Partial<AuthStrategy> & Pick<AuthStrategy, "id" | "label">): AuthStrategy => ({
   kind: "external",
   enabled: false,
+  configured: true,
   configVersion: 1,
   configSchema: { properties: { url: { type: "string" } } },
   userCount: 0,
@@ -38,8 +39,8 @@ describe("StrategiesTab", () => {
     renderTab({
       strategies: [
         strategy({ id: "credential", label: "Email & password", enabled: true, configSchema: {}, userCount: 12 }),
-        strategy({ id: "ldap", label: "LDAP" }),
-        strategy({ id: "github", label: "GitHub", config: { clientId: "x" } }),
+        strategy({ id: "ldap", label: "LDAP", configured: false }),
+        strategy({ id: "github", label: "GitHub" }),
       ],
     });
     const credential = screen().getByTestId("sign-in-method-credential");

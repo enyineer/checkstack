@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import { defineMessages } from "@checkstack/common";
+import { Versioned, defineMessages } from "@checkstack/common";
+import { z } from "zod";
 import {
+  isStrategyConfigured,
   resolveStrategySetup,
   sortStrategies,
   strategyClientFlow,
@@ -142,5 +144,32 @@ describe("resolveStrategySetup", () => {
     expect(
       resolveStrategySetup({ setup: undefined, staticInstructions: "static" }),
     ).toEqual({ setupUrls: [], adminInstructions: "static" });
+  });
+});
+
+describe("isStrategyConfigured: judged like a notification channel", () => {
+  const withSchema = (schema: z.ZodType<unknown>) => ({
+    config: new Versioned<unknown>({ version: 1, schema }),
+  });
+
+  it("needs a value for a required setting, and nothing for a setting with a default", () => {
+    const required = withSchema(z.object({ url: z.string().min(1) }));
+    expect(isStrategyConfigured({ strategy: required, stored: undefined })).toBe(false);
+    expect(isStrategyConfigured({ strategy: required, stored: { url: "x" } })).toBe(true);
+    const defaults = withSchema(z.object({ url: z.string().default("x") }));
+    expect(isStrategyConfigured({ strategy: defaults, stored: undefined })).toBe(true);
+    expect(isStrategyConfigured({ strategy: withSchema(z.object({})), stored: undefined })).toBe(true);
+  });
+
+  it("asks the method when its settings are optional but needed", () => {
+    const strategy = {
+      ...withSchema(z.object({ clientId: z.string().optional() })),
+      isConfigured: ({ config }: { config: unknown }) =>
+        z.object({ clientId: z.string() }).safeParse(config).success,
+    };
+    expect(isStrategyConfigured({ strategy, stored: undefined })).toBe(false);
+    // Saved, but without what it needs: the old rule called this configured.
+    expect(isStrategyConfigured({ strategy, stored: {} })).toBe(false);
+    expect(isStrategyConfigured({ strategy, stored: { clientId: "x" } })).toBe(true);
   });
 });
