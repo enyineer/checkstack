@@ -269,7 +269,7 @@ describe("AssistantView", () => {
           canChange
         />
       ),
-      persona: adminPersona,
+      as: adminPersona,
     });
     const link = await findByRole("link", { name: "Integrations" });
     expect(link.getAttribute("href")).toContain("/settings/integrations");

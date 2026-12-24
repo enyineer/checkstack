@@ -1310,11 +1310,6 @@ function resolveLocalized({ text, locale, }: { text: Record<string, string> | un
 function validateCallFlow({ graph, catalog, configIssues, }: { graph: unknown; catalog: FlowNodeCatalog; configIssues?: readonly FlowConfigIssue[]; }): FlowValidation
 ```
 
-### variableLabel
-```ts
-function variableLabel({ name }: { name: string; }): string
-```
-
 ### variantOf
 ```ts
 function variantOf({ info, node, }: { info: FlowNodeTypeInfo; node: Readonly<Record<string, unknown>>; }): FlowNodeVariant | undefined

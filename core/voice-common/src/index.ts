@@ -18,7 +18,6 @@ export {
   readableTemplate,
   renderTemplate,
   resolveLocalized,
-  variableLabel,
 } from "./template";
 export { flowNodeText, flowStepName } from "./step-name";
 export * from "./validate-flow";

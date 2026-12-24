@@ -62,6 +62,7 @@ import {
   SelectValue,
   formatBytes,
   formatDate,
+  formatNumber,
   useConfirm,
   FormGrid,
   FormRow,
@@ -837,7 +838,7 @@ export function UploadFiles({
                           ...previous,
                           [file.sha256]: {
                             ok: false,
-                            text: `This is not the right file: it has ${countLabel({ count: data.size, singular: "byte" })}, not ${file.size.toLocaleString("en-US")}. It was not uploaded.`,
+                            text: `This is not the right file: it has ${countLabel({ count: data.size, singular: "byte" })}, not ${formatNumber(file.size)}. It was not uploaded.`,
                           },
                         }));
                         return;
@@ -1099,9 +1100,12 @@ export function EntryCard({
             </Button>
           )}
           {failing && !installing && (
-            <p className="inline-flex items-center gap-1.5 text-sm text-destructive">
-              <AlertTriangle className="size-3.5" aria-hidden /> Checkstack
-              tries again every minute.
+            <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+              <AlertTriangle
+                className="size-3.5 text-destructive"
+                aria-hidden
+              />{" "}
+              Checkstack tries again every minute.
             </p>
           )}
         </div>

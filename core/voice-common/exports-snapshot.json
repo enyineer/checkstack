@@ -264,7 +264,6 @@
       "replaceNode": "function",
       "resolveLocalized": "function",
       "validateCallFlow": "function",
-      "variableLabel": "function",
       "variantOf": "function",
       "variantOffering": "function",
       "viewerLocale": "function",
