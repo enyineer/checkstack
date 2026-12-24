@@ -23,6 +23,7 @@ export function createGoAlertIntegrationProvider({
     label: "GoAlert",
     description: "Read on-call schedules from GoAlert",
     icon: "PhoneCall",
+    usedBy: "On-call schedules",
     config: GOALERT_CONNECTION_CONFIG,
     documentation: {
       setupGuide: `

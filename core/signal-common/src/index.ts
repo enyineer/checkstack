@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -100,10 +101,15 @@ export function createSignal<T>(props: {
   accessRule?: SignalAccessRule;
 }): Signal<T> {
   const { plugin, id, payloadSchema, scope, accessRule } = props;
+  const pluginId = declaringPluginId({
+    plugin,
+    what: "createSignal",
+    args: { id, payloadSchema, scope },
+  });
   const resourceKey = scope === "plugin" ? undefined : scope.resourceKey;
   return {
-    id: `${plugin.pluginId}.${id}`,
-    pluginId: plugin.pluginId,
+    id: `${pluginId}.${id}`,
+    pluginId,
     payloadSchema,
     ...(accessRule
       ? {

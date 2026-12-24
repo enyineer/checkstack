@@ -1,6 +1,6 @@
 import { resolveNotificationInstructions } from "@checkstack/notification-backend-api";
 import { type ErasedNotificationSendContext, type NotificationPayload, type NotificationStrategyRegistry, type RegisteredNotificationStrategy } from "@checkstack/notification-backend-api";
-import { summarizeAttemptCounts } from "./delivery-attempts";
+import { describeAttempts, summarizeAttemptCounts } from "./delivery-attempts";
 import { ORPCError } from "@orpc/server";
 import { and, count, desc, eq, gte, lt, sql } from "drizzle-orm";
 import {
@@ -21,6 +21,7 @@ import {
   clickerPrincipalFromParam,
   parseChatLinkContext,
 } from "./chat-link";
+import { isChannelConfigured, loadDeliveryStates } from "./channel-state";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
@@ -35,7 +36,9 @@ import {
   FOLLOW_EVERYTHING,
   refKey,
   fillLinkTemplate,
+  bodyWithTimes,
   type FollowSubject,
+  type NotificationDetails,
 } from "@checkstack/notification-common";
 import {
   resolveOptionalText,
@@ -275,7 +278,7 @@ export interface NotificationRouterDeps {
   enqueueIdentitySync?: (args: { strategyId: string }) => Promise<void>;
 }
 
-function toThreadNotification(
+function toInboxNotification(
   n: Awaited<
     ReturnType<typeof getUserNotificationThreads>
   >["threads"][number]["members"][number],
@@ -290,6 +293,7 @@ function toThreadNotification(
     isRead: n.isRead,
     collapseKey: n.collapseKey ?? undefined,
     subjects: n.subjects ?? undefined,
+    details: n.details ?? undefined,
     createdAt: n.createdAt,
   };
 }
@@ -499,6 +503,7 @@ export const createNotificationRouter = ({
     input: {
       title: string;
       body: string;
+      details?: NotificationDetails;
       importance?: "info" | "warning" | "critical";
       about: Array<{ targetTypeId: string; resourceKey: string; parents?: Array<{ targetTypeId: string; resourceKey: string }> }>;
       subjects?: NotificationPayload["subjects"];
@@ -514,7 +519,13 @@ export const createNotificationRouter = ({
     // subjects / about resources to it, so this platform names no domain type.
     const event = {
       title: input.title,
-      body: input.body,
+      // Readers outside the app have no saved time zone.
+      body: bodyWithTimes({
+        body: input.body,
+        details: input.details,
+        timeZone: "UTC",
+        now: new Date(),
+      }),
       importance: input.importance ?? ("info" as const),
       sourcePluginId: ownerPlugin,
       ...(input.originEnvironmentId
@@ -621,6 +632,7 @@ export const createNotificationRouter = ({
       idempotencyKey?: string;
       title: string;
       body?: string;
+      details?: NotificationDetails;
       action?: { label: string; url: string };
       subjects: NotificationPayload["subjects"];
       collapseKey?: string;
@@ -644,6 +656,7 @@ export const createNotificationRouter = ({
         importance: input.importance ?? "info",
         environmentId: input.originEnvironmentId ?? null,
         idempotencyKey: input.idempotencyKey,
+        details: input.details,
         payload: {
           title: input.title,
           body: input.body,
@@ -702,18 +715,7 @@ export const createNotificationRouter = ({
           });
 
           return {
-            items: result.notifications.map((n) => ({
-              id: n.id,
-              userId: n.userId,
-              title: n.title,
-              body: n.body,
-              action: n.action ?? undefined,
-              importance: n.importance as "info" | "warning" | "critical",
-              isRead: n.isRead,
-              collapseKey: n.collapseKey ?? undefined,
-              subjects: n.subjects ?? undefined,
-              createdAt: n.createdAt,
-            })),
+            items: result.notifications.map((n) => toInboxNotification(n)),
             total: result.total,
             limit: input.limit,
             offset: input.offset,
@@ -736,7 +738,7 @@ export const createNotificationRouter = ({
             });
             return {
               items: result.threads.map((t) => {
-                const notifications = t.members.map((m) => toThreadNotification(m));
+                const notifications = t.members.map((m) => toInboxNotification(m));
                 return {
                   key: t.key,
                   representative: notifications[0]!,
@@ -985,6 +987,12 @@ export const createNotificationRouter = ({
         ),
       ]);
       const statusCounts = summarizeAttemptCounts({ rows: countRows });
+      const described = await describeAttempts({
+        database,
+        logger,
+        notificationIds: rows.map((row) => row.notificationId),
+        getUser: ({ userId }) => rpcApi.forPlugin(AuthApi).getUserById({ userId }),
+      });
 
       return {
         items: rows.map((row) => ({
@@ -995,6 +1003,9 @@ export const createNotificationRouter = ({
           status: row.status,
           errorMessage: row.errorMessage,
           durationMs: row.durationMs,
+          recipientName: described.get(row.notificationId)?.recipientName ?? null,
+          notificationTitle:
+            described.get(row.notificationId)?.notificationTitle ?? null,
         })),
         total: countRows.reduce((sum, row) => sum + Number(row.value), 0),
         statusCounts,
@@ -1373,6 +1384,7 @@ export const createNotificationRouter = ({
         const {
           title,
           body,
+          details,
           importance,
           action,
           collapseKey,
@@ -1389,6 +1401,7 @@ export const createNotificationRouter = ({
           importance: importance ?? "info",
           collapseKey,
           subjects,
+          details,
           idempotencyKey: input.idempotencyKey ?? null,
         }));
         // With an idempotency key, a recipient who already has this
@@ -1481,6 +1494,7 @@ export const createNotificationRouter = ({
                 notification: {
                   title,
                   body,
+                  details,
                   importance: importance ?? "info",
                   alertType: input.alertTypeId,
                 },
@@ -1749,6 +1763,12 @@ export const createNotificationRouter = ({
 
       // One read for the enabled flag, settings and layout of every channel.
       const settings = await strategyService.getStrategySettings({ strategies });
+      const deliveries = await loadDeliveryStates({
+        database,
+        logger,
+        strategyIds: strategies.map((strategy) => strategy.qualifiedId),
+        now: new Date(),
+      });
 
       const result = await Promise.all(
         strategies.map(async (strategy) => {
@@ -1801,6 +1821,8 @@ export const createNotificationRouter = ({
             userConfigSchema,
             layoutConfigSchema,
             enabled: meta.enabled,
+            configured: isChannelConfigured({ strategy, stored: stored?.config }),
+            delivery: deliveries.get(strategy.qualifiedId) ?? { state: "unknown" as const },
             config: toConfigRecord(config),
             storedSecretFields,
             layoutConfig: toConfigRecord(layoutConfig),

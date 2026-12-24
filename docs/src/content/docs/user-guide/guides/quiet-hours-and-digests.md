@@ -34,7 +34,7 @@ Quiet hours and the daily digest time are evaluated in the time zone you choose,
 
 ## What is held, and for how long
 
-A held notification is stored until its release time and delivered by a background job that runs every minute. The job is safe to run on several servers at once, so a digest is never sent twice. If a channel is unreachable the digest is retried with a growing delay and given up on after three attempts. The failure appears in **Settings > Organization > Notification routing > Delivery attempts** for administrators.
+A held notification is stored until its release time and delivered by a background job that runs every minute. The job is safe to run on several servers at once, so a digest is never sent twice. If a channel is unreachable the digest is retried with a growing delay and given up on after three attempts. The failure appears in **Settings > Organization > Notification routing > Deliveries** for administrators.
 
 If you disable a channel, remove your contact details, or an administrator turns the channel off while notifications are held, the held notifications for that channel are dropped when the digest comes due. They remain in your inbox.
 

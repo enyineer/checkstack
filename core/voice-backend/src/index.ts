@@ -47,6 +47,8 @@ import {
   voiceContract,
 } from "@checkstack/voice-common";
 import { createAssistantSettingsService } from "./assistant-settings";
+import { createVoiceConnectionUsage } from "./connection-usage";
+import { connectionUsageExtensionPoint } from "@checkstack/integration-backend-api";
 import { createCallService } from "./call-service";
 import { resolveVoiceDir } from "./data-dir";
 import { createEngineRegistry } from "./engine-registry";
@@ -573,6 +575,9 @@ export default createBackendPlugin({
           config,
           engine: () => conversationEngine(),
         });
+        env
+          .getExtensionPoint(connectionUsageExtensionPoint)
+          .register(createVoiceConnectionUsage({ settings: assistantSettings }));
 
         const placeCall = env.registerWorker({
           ...placeCallWorker,
@@ -750,19 +755,19 @@ export default createBackendPlugin({
         // Provider settings saved before ids were qualified name a provider by
         // its bare id; rename them now that every provider plugin registered.
         await runUpgradeStep({
-          name: "Renaming voice providers in saved settings",
+          name: "Renaming phone providers in saved settings",
           logger,
           run: async () => {
             const migrated = await providerConfigRef?.migrateLegacyIds();
             if (migrated && migrated.renamed.length > 0) {
               logger.info(
-                `Qualified ${migrated.renamed.length} saved voice provider setting(s).`,
+                `Qualified ${migrated.renamed.length} saved phone provider setting(s).`,
               );
             }
           },
         });
         await runUpgradeStep({
-          name: "Encrypting the stored voice provider settings",
+          name: "Encrypting the stored phone provider settings",
           logger,
           run: async () => providerConfigRef?.heal({ advisoryLock, logger }),
         });

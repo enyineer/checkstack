@@ -32,6 +32,7 @@ export const maintenanceAlertType = defineAlertType({
   id: "maintenance",
   about: [maintenanceTarget],
   label: "Maintenance",
+  things: "maintenance windows",
   description: "Maintenance windows scheduled, started, updated and completed.",
   icon: "Wrench",
   replacesSpecLocalIds: ["system", "group"],

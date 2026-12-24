@@ -3,7 +3,7 @@ import {
   SettingsPageLayout,
   SettingsSection,
   EmptyState,
-  LoadingSpinner,
+  LoadingSkeleton,
   QueryErrorState,
 } from "@checkstack/ui";
 import { Webhook } from "lucide-react";
@@ -55,9 +55,7 @@ export const IntegrationsLandingPage = () => {
   if (providersRead.state === "loading") {
     return (
       <SettingsPageLayout title="Integrations">
-        <div className="flex items-center justify-center py-12">
-          <LoadingSpinner />
-        </div>
+        <LoadingSkeleton kind="cards" />
       </SettingsPageLayout>
     );
   }

@@ -59,7 +59,7 @@ Send a test message to verify the wiring before you rely on it:
 If nothing arrives:
 
 - Re-open **Settings > Personal > Notification settings**, expand the **Slack** card and confirm the webhook URL is correct.
-- Ask an admin to open **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
+- Ask an admin to open **Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`) and look for a row matching the test attempt. The log records every dispatch, including failures with the response body Slack returned.
 - Confirm the Slack app is still installed in your workspace and the webhook has not been revoked.
 
 ## 6. Tune the noise level

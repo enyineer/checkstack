@@ -256,7 +256,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.oncall, name: "oncall-pages", route: "/oncall/pages", state: "Pages list", variants: D });
   add({ area: A.oncall, name: "oncall-page-detail", route: `/oncall/pages/${i.page}`, state: "Page detail" }, [i.page]);
   add({ area: A.oncall, name: "oncall-paging-sync", route: "/oncall/paging-sync", state: "Sync with other tools" });
-  add({ area: A.oncall, name: "voice-flows", route: "/settings/voice", state: "Voice: call flows", variants: D });
+  add({ area: A.oncall, name: "voice-flows", route: "/settings/voice/flows", state: "Voice: call flows", variants: D });
   for (const s of ["provider", "speech", "pronunciations", "assistant"]) {
     add({ area: A.oncall, name: `voice-${s}`, route: `/settings/voice/${s}`, state: `Voice: ${s}` });
   }

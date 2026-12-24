@@ -144,9 +144,9 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 **Settings > Personal > Notification settings** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and the **Following** section, which lists everything you follow or muted. You follow things with the **Follow** button on their pages. Each available channel type comes from an installed `notification-*` plugin.
 
-### Delivery attempts
+### Deliveries
 
-**Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`): the audit log of every notification dispatch, with the target, the strategy, the status, and any retries. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
+**Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`): the audit log of every notification dispatch, with the person, the notification, the channel and the status. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
 
 ## Settings
 

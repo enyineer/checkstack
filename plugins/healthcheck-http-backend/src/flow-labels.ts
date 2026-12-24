@@ -5,7 +5,7 @@
 import type { FieldDescription } from "@checkstack/common";
 import { FLOW_RESPONSES_FIELD } from "@checkstack/healthcheck-http-common";
 
-const STEP_FIELD_LABELS: Record<string, string> = {
+export const STEP_FIELD_LABELS: Record<string, string> = {
   statusCode: "status code",
   responseTimeMs: "response time",
   ok: "answered 2xx or 3xx",
@@ -34,7 +34,7 @@ function describeStepField({
 }
 
 /** `$["me"]["json"].name` reads `Step "me" body $.name`, never the compiled path. */
-function describeResponsePath({
+export function describeResponsePath({
   jsonPath,
   prefixOf,
 }: {

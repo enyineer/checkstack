@@ -264,7 +264,7 @@ describe("a plugin's flow node type, end to end", () => {
     ).toContainEqual(["edge-port-invalid", "choice:skip"]);
   });
 
-  it("rejects an invalid configuration with a message naming the node and the field", async () => {
+  it("rejects an invalid configuration with a message that names the step", async () => {
     const bad = graph({
       nodes: [
         menuNode({ message: "", choices: [{ id: "A", label: "x" }] }),
@@ -277,9 +277,9 @@ describe("a plugin's flow node type, end to end", () => {
     const messages = result.errors
       .filter((issue) => issue.nodeId === "menu")
       .map((issue) => issue.message);
-    expect(messages).toContain("nodes.0.message: Say what the menu asks");
+    expect(messages).toContain("Spoken menu: Say what the menu asks.");
     expect(messages).toContain(
-      "nodes.0.choices.0.id: A choice id is lowercase letters",
+      "Spoken menu: A choice id is lowercase letters.",
     );
   });
 
@@ -289,7 +289,7 @@ describe("a plugin's flow node type, end to end", () => {
       nodes,
     });
     expect(result.errors.map((issue) => issue.message)).toContain(
-      "nodes.0.message: Replace the TODO",
+      "Spoken menu: Replace the TODO.",
     );
   });
 
@@ -459,7 +459,7 @@ describe("a plugin's flow node type, end to end", () => {
     const future = graph({ nodes: [menuNode({ configVersion: 9 }), ack, bye] });
     const result = await validateFlowGraph({ graph: future, nodes });
     expect(result.errors.map((issue) => issue.message).join(" ")).toContain(
-      "newer version (9)",
+      "newer version of its plugin than the installed one",
     );
   });
 

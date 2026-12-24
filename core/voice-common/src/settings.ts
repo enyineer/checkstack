@@ -4,8 +4,10 @@ import { voiceContract } from "./rpc-contract";
 
 /**
  * Settings > Organization > Voice calls (`/settings/voice`): the call flows
- * (what a call says, what each key does) and the voice provider that places
+ * (what a call says, what each key does) and the phone provider that places
  * calls. A flow is built on its own full page (`/builder/new`, `/builder/:flowId`).
+ * The sections stand in the order a person sets calls up: who places them, what
+ * they say, with which voice. Their ids are addresses and never change.
  */
 export const voiceSettingsPage = defineSettingsPage({
   pluginId: pluginMetadata.pluginId,
@@ -44,9 +46,9 @@ export const voiceSettingsPage = defineSettingsPage({
   sections: [
     {
       id: "flows",
+      order: 2,
       label: "Call flows",
-      description:
-        "The call builder: the steps a call speaks, the keys it listens for and what each key does.",
+      description: "What people hear when Checkstack calls, and what happens when they press a key.",
       keywords: [
         "builder",
         "press 1 to acknowledge",
@@ -74,9 +76,10 @@ export const voiceSettingsPage = defineSettingsPage({
     },
     {
       id: "provider",
-      label: "Voice provider",
-      description: "Which provider places calls and its credentials.",
-      keywords: ["twilio", "sip", "trunk", "credentials"],
+      order: 1,
+      label: "Phone provider",
+      description: "The service that places the calls, and its credentials.",
+      keywords: ["twilio", "sip", "trunk", "credentials", "voice provider"],
       gate: { procedure: voiceContract.setProviderConfig },
       aiTools: [
         "voice.listProviders",
@@ -87,10 +90,13 @@ export const voiceSettingsPage = defineSettingsPage({
     },
     {
       id: "speech",
-      label: "Speech providers",
+      order: 3,
+      label: "Voices",
       description:
-        "The speech library: install a local engine, connect a speech server or choose a cloud option for text to speech and speech recognition.",
+        "The voices calls speak with, and how calls understand spoken answers.",
       keywords: [
+        "speech providers",
+        "speech recognition",
         "speech to text",
         "text to speech",
         "tts",
@@ -115,6 +121,7 @@ export const voiceSettingsPage = defineSettingsPage({
     },
     {
       id: "pronunciations",
+      order: 4,
       label: "Pronunciations",
       description:
         "How voice calls say words of your own, such as product names. Applies to every text a call speaks.",
@@ -138,6 +145,7 @@ export const voiceSettingsPage = defineSettingsPage({
     },
     {
       id: "assistant",
+      order: 5,
       label: "Assistant",
       description:
         "Which AI connection phone calls use to write speech and understand spoken answers.",

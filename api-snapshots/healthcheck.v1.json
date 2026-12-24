@@ -5421,6 +5421,30 @@
             "minLength": 1,
             "type": "string"
           },
+          "latestFailureOf": {
+            "items": {
+              "properties": {
+                "configurationId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "systemId": {
+                  "maxLength": 255,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "configurationId",
+                "systemId"
+              ],
+              "type": "object"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "type": "array"
+          },
           "limit": {
             "maximum": 100,
             "minimum": 1,
@@ -5509,6 +5533,61 @@
                           "error": {
                             "type": "string"
                           },
+                          "errorPart": {
+                            "type": "string"
+                          },
+                          "fields": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "failure": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "part": {
+                                      "type": "string"
+                                    },
+                                    "text": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "text"
+                                  ],
+                                  "type": "object"
+                                },
+                                "field": {
+                                  "type": "string"
+                                },
+                                "jsonPath": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "part": {
+                                  "type": "string"
+                                },
+                                "path": {
+                                  "type": "string"
+                                },
+                                "sumsUp": {
+                                  "type": "boolean"
+                                },
+                                "unit": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "field",
+                                "label"
+                              ],
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
                           "label": {
                             "type": "string"
                           }
@@ -5595,6 +5674,9 @@
                           },
                           "text": {
                             "type": "string"
+                          },
+                          "where": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -5602,6 +5684,7 @@
                           "key",
                           "itemId",
                           "itemLabel",
+                          "where",
                           "state",
                           "deciding",
                           "rule",
@@ -5613,6 +5696,9 @@
                         "type": "object"
                       },
                       "type": "array"
+                    },
+                    "target": {
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -6012,6 +6098,61 @@
                         "error": {
                           "type": "string"
                         },
+                        "errorPart": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "items": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "failure": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "part": {
+                                    "type": "string"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "text"
+                                ],
+                                "type": "object"
+                              },
+                              "field": {
+                                "type": "string"
+                              },
+                              "jsonPath": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "part": {
+                                "type": "string"
+                              },
+                              "path": {
+                                "type": "string"
+                              },
+                              "sumsUp": {
+                                "type": "boolean"
+                              },
+                              "unit": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "field",
+                              "label"
+                            ],
+                            "type": "object"
+                          },
+                          "type": "array"
+                        },
                         "label": {
                           "type": "string"
                         }
@@ -6098,6 +6239,9 @@
                         },
                         "text": {
                           "type": "string"
+                        },
+                        "where": {
+                          "type": "string"
                         }
                       },
                       "required": [
@@ -6105,6 +6249,7 @@
                         "key",
                         "itemId",
                         "itemLabel",
+                        "where",
                         "state",
                         "deciding",
                         "rule",
@@ -6116,6 +6261,9 @@
                       "type": "object"
                     },
                     "type": "array"
+                  },
+                  "target": {
+                    "type": "string"
                   }
                 },
                 "required": [

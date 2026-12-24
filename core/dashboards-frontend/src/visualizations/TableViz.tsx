@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
   cn,
+  touchTarget,
   NoValue,
 } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
@@ -173,7 +174,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                       <Button
                         variant="ghost"
                         size="inline"
-                        className="gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        className={cn("gap-1 text-xs text-muted-foreground hover:text-foreground", touchTarget)}
                         onClick={() =>
                           setSort((prev) =>
                             prev?.key === c.key

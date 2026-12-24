@@ -13,4 +13,7 @@ The page of such a system names the reason ("payments-service is down"), and its
 
 The dependency map and its list show "Maintenance" for a system in maintenance, like every other page.
 
-BREAKING CHANGES: `verdictsFromGroups` and `sinceFromGroups` need the new field `downstream` of a group (each affected system with its `systemId`, `status` and `since`) and include those systems. In the answer of `triage.getIssues` it replaces `downstreamSystemIds`. The titles of dependency issues are shorter: "payments-service is down" instead of "Dependency payments-service is down".
+BREAKING CHANGES:
+- `verdictsFromGroups` and `sinceFromGroups` need the new field `downstream` of a group (each affected system with its `systemId`, `status` and `since`) and include those systems.
+- In the answer of `triage.getIssues` it replaces `downstreamSystemIds`.
+- The titles of dependency issues are shorter: "payments-service is down" instead of "Dependency payments-service is down".

@@ -96,16 +96,19 @@ export function connectionSettingsSummary({
 export function connectionSaveSummary({
   mode,
   providerName,
+  usedBy,
   name,
 }: {
   mode: "create" | "edit";
   providerName: string;
+  /** What uses connections of this provider: "Automations", "On-call schedules". */
+  usedBy: string;
   name: string;
 }): string {
   const named = name.trim() === "" ? "" : ` "${name.trim()}"`;
   return mode === "create"
-    ? `Adds the ${providerName} connection${named}. Automations can use it right away.`
-    : `Saves the ${providerName} connection${named}. Automations that use it pick up the change.`;
+    ? `Adds the ${providerName} connection${named}. ${usedBy} can use it right away.`
+    : `Saves the ${providerName} connection${named}. Whatever uses it picks up the change.`;
 }
 
 /** A blank input and a missing key mean the same. */

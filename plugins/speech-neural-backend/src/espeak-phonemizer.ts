@@ -43,7 +43,7 @@ export const bunEspeakRunner: EspeakRunner = {
 };
 
 export const ESPEAK_REQUIRED_REASON =
-  "This voice needs eSpeak NG. Install the Multilingual variant of Kokoro in the speech library (voice call settings).";
+  "This voice needs eSpeak NG. Install the Multilingual variant of Kokoro under Voices in the voice call settings.";
 
 const TIMEOUT_MS = 10_000;
 const LANGUAGE_PATTERN = /^[a-z]{2,3}(-[a-z0-9]{2,8})?$/;

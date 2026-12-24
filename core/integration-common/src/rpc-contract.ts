@@ -11,6 +11,7 @@ import {
   IntegrationProviderInfoSchema,
   ProviderConnectionRedactedSchema,
   ConnectionSummarySchema,
+  ConnectionUsageSchema,
   CreateConnectionInputSchema,
   UpdateConnectionInputSchema,
   GetConnectionOptionsInputSchema,
@@ -130,6 +131,29 @@ export const integrationContract = {
     )
     .output(ProviderConnectionRedactedSchema),
 
+  /** What uses a connection (asked before it is deleted) */
+  getConnectionUsage: proc({
+    ai: {
+      label: "Get integration connection usage",
+      effect: "read",
+      description:
+        "List what uses a connection: automations, on-call schedules and so on. Check this before deleting one. Things you may not see are only counted in hiddenCount; when complete is false, more may use it than listed. Find connection ids with {{tool:integration.listConnections}}.",
+    },
+    userType: "authenticated",
+    access: [integrationAccess.read],
+    accessNote: {
+      summary:
+        "each contributing plugin names only what the caller may read and counts " +
+        "the rest (hiddenCount), never naming it.",
+    },
+  })
+    .input(
+      z.object({
+        id: ResourceIdSchema.describe("Id of the connection."),
+      }),
+    )
+    .output(ConnectionUsageSchema),
+
   /** Create a new provider connection */
   createConnection: proc({
     docs: {
@@ -195,7 +219,7 @@ export const integrationContract = {
         "Deletes the connection and its stored credentials.",
       ],
       notes: [
-        "Entities that reference the connection are not changed here; check where it is used before deleting.",
+        "Whatever uses the connection is not changed and stops working; ask `getConnectionUsage` first.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No connection has this id." },
@@ -206,7 +230,7 @@ export const integrationContract = {
       label: "Delete integration connection",
       effect: "destructive",
       description:
-        "Delete a provider connection. Automations that use it will stop working. Find connection ids with {{tool:integration.listConnections}}.",
+        "Delete a provider connection. Whatever uses it stops working: check {{tool:integration.getConnectionUsage}} first. Find connection ids with {{tool:integration.listConnections}}.",
     },
     userType: "authenticated",
     access: [integrationAccess.manage],

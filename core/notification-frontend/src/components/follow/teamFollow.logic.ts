@@ -17,10 +17,10 @@ export interface TeamFollowRowState {
 export function teamFollowRowState(state: FollowState | undefined): TeamFollowRowState {
   if (!state) return { checked: false, locked: false };
   if (state.direct?.mode === "mute") {
-    return { checked: false, locked: true, hint: "muted" };
+    return { checked: false, locked: true, hint: "Muted by this team" };
   }
   if (state.direct?.mode === "follow") return { checked: true, locked: false };
   const via = state.alertTypes.find((t) => t.state === "following" && t.via)?.via;
-  if (via) return { checked: false, locked: false, hint: `via ${via.label}` };
+  if (via) return { checked: false, locked: false, hint: `Included, because it follows ${via.label === "Everything" ? "everything" : via.label}` };
   return { checked: false, locked: false };
 }

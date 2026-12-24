@@ -31,3 +31,25 @@ describe("ListCard action strip", () => {
     expect(strip?.className).toContain("[&:has(>:empty)]:hidden");
   });
 });
+
+describe("ListCard facts", () => {
+  it("leaves out a fact that has no value for this row", () => {
+    const { queryByText } = render(
+      <MemoryRouter>
+        <ListCard
+          row={{ id: "1" }}
+          selected={false}
+          columns={{
+            name: { text: () => "Row" },
+            facts: [
+              { id: "reason", header: "Reason", priority: "high", card: true, cell: () => null },
+              { id: "time", header: "Time", priority: "high", card: true, cell: () => "3 min ago" },
+            ],
+          }}
+        />
+      </MemoryRouter>,
+    );
+    expect(queryByText("Reason")).toBeNull();
+    expect(queryByText("Time")).not.toBeNull();
+  });
+});

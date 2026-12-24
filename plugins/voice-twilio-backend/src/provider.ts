@@ -41,7 +41,7 @@ function failed({
 }
 
 /**
- * The Twilio voice provider. `placeCall` only hands the call to Twilio: the
+ * The Twilio phone provider. `placeCall` only hands the call to Twilio: the
  * call then lives in Twilio, which asks the webhooks (see `webhook.ts`) what to
  * say next. The pod that placed the call keeps nothing, so any pod can answer
  * the next webhook.

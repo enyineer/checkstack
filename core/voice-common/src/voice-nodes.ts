@@ -187,7 +187,7 @@ export const KeypressConfigSchema = z.object({
 export type KeypressConfig = z.infer<typeof KeypressConfigSchema>;
 
 /**
- * One thing the caller can say. `id` is the stable name (also what the
+ * One thing the person called can say. `id` is the stable name (also what the
  * assistant picks from); the output port is `intent:<id>`.
  */
 export const IntentSchema = z.object({
@@ -197,7 +197,7 @@ export const IntentSchema = z.object({
     .max(40)
     .regex(
       /^[a-z0-9][a-z0-9-]*$/,
-      "An intent id is lowercase letters, digits and hyphens",
+      "The id of an answer is lowercase letters, digits and hyphens",
     ),
   label: z.string().trim().min(1).max(60),
   /** Phrases per locale, comma-free ("yes", "acknowledge", "I'm on it"). */
@@ -207,10 +207,10 @@ export type Intent = z.infer<typeof IntentSchema>;
 
 export const LISTEN_MODES = ["keywords", "assistant"] as const;
 
-/** Longest the caller waits for the speech engine to turn their answer into text. */
+/** Longest the person called waits for the speech engine to turn their answer into text. */
 export const DEFAULT_TRANSCRIBE_BUDGET_SECONDS = 10;
 export const MAX_TRANSCRIBE_BUDGET_SECONDS = 30;
-/** Longest the caller waits for the assistant to decide about the transcript. */
+/** Longest the person called waits for the assistant to decide about the transcript. */
 export const DEFAULT_ASSISTANT_BUDGET_SECONDS = 6;
 export const MAX_ASSISTANT_BUDGET_SECONDS = 20;
 
@@ -224,7 +224,7 @@ export const MAX_ASSISTANT_BUDGET_SECONDS = 20;
  */
 export const ListenConfigSchema = z.object({
   prompt: LocalizedSchema,
-  /** Seconds to wait for the caller to start speaking or pressing. */
+  /** Seconds to wait for the person called to start speaking or pressing. */
   timeoutSeconds: z.number().int().min(1).max(60),
   /** Longest answer recorded, in seconds. */
   maxSeconds: z.number().int().min(1).max(30),
@@ -237,7 +237,7 @@ export const ListenConfigSchema = z.object({
       (intents) =>
         new Set(intents.map((intent) => intent.id)).size === intents.length,
       {
-        message: "An intent id can only be used once",
+        message: "Two answers share one id. Remove one of them and add it again",
       },
     ),
   maxRetries: z.number().int().min(0).max(MAX_RETRIES),
@@ -317,7 +317,7 @@ export const CompiledListenFieldsSchema = z.object({
   maxSeconds: z.number().int().min(1).max(30),
   mode: z.enum(LISTEN_MODES),
   keys: z.array(DtmfKeySchema).max(DTMF_KEYS.length),
-  /** The things the caller can say, with the phrases of the compiled locale. */
+  /** The things the person called can say, with the phrases of the compiled locale. */
   speech: z.array(CompiledIntentSchema).max(10),
   maxRetries: z.number().int().min(0).max(MAX_RETRIES),
   transcribeSeconds: z
@@ -475,7 +475,7 @@ export const VOICE_NODE_STATIC = {
   },
   action: {
     label: "Action",
-    description: "Record the decision of the caller and end the call.",
+    description: "Record the decision of the person called and end the call.",
     icon: "CircleCheck",
     category: "end",
     order: 50,
@@ -492,7 +492,7 @@ export const VOICE_NODE_STATIC = {
         key: "acknowledge",
         label: "Acknowledge",
         description:
-          "The caller takes the problem. The escalation stops. Ends the call.",
+          "The person called takes the problem. The escalation stops. Ends the call.",
         idBase: "acknowledge",
         icon: "CircleCheck",
         config: {
@@ -505,7 +505,7 @@ export const VOICE_NODE_STATIC = {
         key: "escalate",
         label: "Escalate",
         description:
-          "Send the page on to the next escalation level right away. Ends the call.",
+          "Send the on-call alert to the next escalation step right away. Ends the call.",
         idBase: "escalate",
         icon: "ArrowUpRight",
         config: {
@@ -520,7 +520,7 @@ export const VOICE_NODE_STATIC = {
         key: "decline",
         label: "Decline",
         description:
-          "The caller cannot take it. Only recorded: the level's timer decides when the page moves on. Ends the call.",
+          "The person called cannot take it. This is only recorded: the on-call alert moves on when the time of its escalation step is over. Ends the call.",
         idBase: "decline",
         icon: "CircleX",
         config: {

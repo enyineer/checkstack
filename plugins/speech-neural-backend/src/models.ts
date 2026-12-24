@@ -308,7 +308,7 @@ export const kokoroSpec: OnnxTtsSpec = {
   async readVoice({ files, voice }) {
     if (!files[`voice-${voice}`])
       throw new Error(
-        `The voice "${voice}" is not installed. Choose the Multilingual variant of Kokoro in the speech library to install the voices of other languages.`,
+        `The voice "${voice}" is not installed. Install the Multilingual variant of Kokoro under Voices in the voice call settings to get the voices of other languages.`,
       );
     const bytes = await readFile(required({ files, id: `voice-${voice}` }));
     return new Float32Array(

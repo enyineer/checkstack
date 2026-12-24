@@ -118,9 +118,9 @@ export type TeamChannelAction =
 
 /**
  * The primary action of the save bar. Create: add the channel and send its
- * code, confirm the code, then save the delivery. Edit: save the changes
- * (an address change also sends a code), else finish the verification of an
- * unconfirmed channel.
+ * code, confirm the code, then save the delivery. Edit: confirm a code that is
+ * on its way, else save the changes (an address change also sends a code), else
+ * send the code of an unconfirmed channel.
  */
 export function primaryAction({
   progress,
@@ -142,14 +142,13 @@ export function primaryAction({
     }
     return { kind: "save", label: "Save" };
   }
+  if (!progress.verified && progress.codeSent && !addressTouched) {
+    return { kind: "confirm", label: "Confirm channel" };
+  }
   if (draftDirty) {
     return { kind: "save", label: addressTouched ? "Save and send code" : "Save" };
   }
-  if (!progress.verified) {
-    return progress.codeSent
-      ? { kind: "confirm", label: "Confirm channel" }
-      : { kind: "send-code", label: "Send code" };
-  }
+  if (!progress.verified) return { kind: "send-code", label: "Send code" };
   return { kind: "save", label: "Save" };
 }
 

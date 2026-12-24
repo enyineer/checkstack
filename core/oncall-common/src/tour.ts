@@ -38,14 +38,14 @@ export const oncallTourContribution = defineTourContribution({
             {
               id: "schedules",
               title: "Open the schedules",
-              text: "On-call lists every schedule: who takes turns, in which time zone, and what it covers.",
+              text: "Every schedule says who takes turns, in which time zone, and for which systems.",
               anchor: navAnchor(oncallRoutes.routes.schedules),
               route: oncallRoutes.routes.schedules,
             },
             {
               id: "pages",
-              title: "Follow the pages",
-              text: "Pages lists every alert sent to the people on call: who was reached, on which channel, and who answered.",
+              title: "Follow the alerts",
+              text: "Every alert sent to the people on call is listed here: who was alerted, on which channel, and who answered.",
               anchor: navAnchor(oncallRoutes.routes.pages),
               route: oncallRoutes.routes.pages,
             },
@@ -72,7 +72,7 @@ export const oncallTourContribution = defineTourContribution({
             {
               id: "escalate",
               title: "Add an escalation policy",
-              text: "A policy lists who is reached first and who next when nobody answers. Use it with a schedule for a system, a group or a team.",
+              text: "It says who is alerted first, and who is next when nobody answers. Use it with a schedule for a system, a group or a team.",
               anchor: navAnchor(oncallRoutes.routes.policies),
               route: oncallRoutes.routes.policies,
             },

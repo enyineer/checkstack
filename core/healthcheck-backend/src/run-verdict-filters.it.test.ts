@@ -6,7 +6,7 @@
  * through them (a client-side filter could only narrow the page in hand).
  *
  * The fixtures mirror the viewer's pure logic (`isTransportFailure`,
- * `failingRules` in healthcheck-frontend `run-viewer.logic.ts`): a v2 rule
+ * `runFailingRules` in healthcheck-frontend `run-viewer.logic.ts`): a v2 rule
  * failure, a `metadata.transport` failure, a `connected: false` failure, a
  * collector `_collectorError`, a pre-v2 `passed: false` outcome, an erroring
  * rule, a passing outcome with the same key, and healthy runs.
@@ -154,5 +154,36 @@ describe.skipIf(!isIntegrationEnabled())("runs viewer server-side filters (real 
       names: [],
       total: 0,
     });
+  });
+
+  it("latestFailureOf: one run per check and system, the newest that did not pass", async () => {
+    const other = crypto.randomUUID();
+    await testDb.pool.query(
+      `INSERT INTO health_check_runs (id, configuration_id, system_id, status, timestamp)
+       VALUES ($1, $2, 'sys-2', 'degraded', $3)`,
+      [other, CONFIG_ID, new Date(Date.UTC(2025, 11, 1))],
+    );
+    try {
+      const { runs, total } = await service.getDetailedHistory({
+        latestFailureOf: [
+          { configurationId: CONFIG_ID, systemId: "sys-1" },
+          { configurationId: CONFIG_ID, systemId: "sys-2" },
+          { configurationId: crypto.randomUUID(), systemId: "sys-1" },
+        ],
+        sortOrder: "desc",
+        limit: 100,
+      });
+      expect(runs.map((run) => nameById.get(run.id) ?? run.id)).toEqual(["no-result", other]);
+      expect(total).toBe(2);
+      const scoped = await service.getDetailedHistory({
+        latestFailureOf: [{ configurationId: CONFIG_ID, systemId: "sys-1" }],
+        teamScope: { configurationIds: [], systemIds: ["sys-2"] },
+        sortOrder: "desc",
+        limit: 100,
+      });
+      expect(scoped.runs).toEqual([]);
+    } finally {
+      await testDb.pool.query("DELETE FROM health_check_runs WHERE id = $1", [other]);
+    }
   });
 });

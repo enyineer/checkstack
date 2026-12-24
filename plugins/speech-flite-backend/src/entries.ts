@@ -58,8 +58,9 @@ export const fliteEntry: SpeechLibraryEntry = {
     label: "Flite (CMU)",
     kind: "tts",
     setup: "install",
+    quality: "Robotic voice",
     summary:
-      "A small fallback voice for servers with little memory. Robotic but tiny: prefer a natural neural voice when the server can run one.",
+      "A tiny, robotic voice for servers with little memory. Choose Kokoro when your server can run it.",
     requirements: {
       cpuCores: 1,
       ramMb: 128,
@@ -70,9 +71,9 @@ export const fliteEntry: SpeechLibraryEntry = {
     latency: "Well under 1 s for a prompt",
     languages: { kind: "tags", tags: ["en-US"] },
     cost: "Free",
-    privacy: "Audio never leaves your instance.",
-    pros: ["Permissive license", "Tiny and fast", "Works on 1 CPU core"],
-    cons: ["Robotic voice", "English only: the engine has no other languages"],
+    privacy: "Audio stays on your servers.",
+    pros: ["Tiny and fast", "Works on 1 CPU core"],
+    cons: ["Robotic voice", "English only"],
     licenses: [
       {
         spdx: "BSD-4-Clause",

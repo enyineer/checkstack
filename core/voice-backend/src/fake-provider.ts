@@ -38,7 +38,7 @@ export type FakeProviderConfig = z.infer<typeof configSchema>;
 const fakeConfig = new Versioned({ version: 1, schema: configSchema });
 
 /**
- * A voice provider that places no call: it "answers", then plays the scripted
+ * A phone provider that places no call: it "answers", then plays the scripted
  * key presses against the real interpreter and reports the same events a real
  * provider would. For tests and local development; registered only outside
  * production.

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { ExternalLink, Radio } from "lucide-react";
+import { ChevronRight, Radio } from "lucide-react";
 import {
   accessApiRef,
   ExtensionComponent,
@@ -245,14 +245,14 @@ export function SignalsPage(): React.ReactElement {
         openAsQueryLink ? (
           <Button variant="secondary" asChild>
             <Link to={openAsQueryLink.to} state={openAsQueryLink.state}>
-              <ExternalLink className="mr-1.5 h-4 w-4" />
+              <ChevronRight className="mr-1.5 h-4 w-4" />
               Open as query
             </Link>
           </Button>
         ) : (
           <span title="Narrow the view first, for example pick a metric or a trace">
             <Button variant="secondary" disabled>
-              <ExternalLink className="mr-1.5 h-4 w-4" />
+              <ChevronRight className="mr-1.5 h-4 w-4" />
               Open as query
             </Button>
           </span>

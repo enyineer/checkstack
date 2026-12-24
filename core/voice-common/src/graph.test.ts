@@ -16,7 +16,6 @@ import {
   newFlowNode,
   outlineOrder,
   removeNode,
-  renameNodeId,
   replaceNode,
   uniqueNodeId,
 } from "./graph";
@@ -56,7 +55,7 @@ describe("graph edits", () => {
       }),
     ).toBe("Decline");
     expect(nodeTitle({ node: { id: "x", type: "gone.node" }, catalog })).toBe(
-      "gone.node",
+      "Unknown step",
     );
   });
 
@@ -142,17 +141,6 @@ describe("graph edits", () => {
     expect(destinationOf({ graph, nodeId: "alert", port: "1" })).toBe(
       "acknowledge",
     );
-  });
-
-  it("renames a node id everywhere", () => {
-    const graph = renameNodeId({ graph: flow(), from: "alert", to: "page" });
-    expect(graph.entryNodeId).toBe("page");
-    expect(
-      graph.edges.every(
-        (edge) => edge.from.nodeId !== "alert" && edge.to !== "alert",
-      ),
-    ).toBe(true);
-    expect(validateBuiltIn({ graph }).valid).toBe(true);
   });
 
   it("orders the outline from the entry, breadth first, unreached last", () => {

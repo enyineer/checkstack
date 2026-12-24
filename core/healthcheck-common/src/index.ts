@@ -140,6 +140,8 @@ export {
   visibleCollectorFields,
 } from "./run-envelope";
 export {
+  type ResultFieldWords,
+  ResultFieldWordsSchema,
   type RunExplanation,
   type RunExplanationItem,
   RunExplanationItemSchema,
@@ -148,6 +150,8 @@ export {
   RunExplanationSchema,
   UNKNOWN_ITEM_LABEL,
   explainRun,
+  itemErrorText,
+  resultFieldName,
   storedCollectorEntries,
 } from "./run-explanation";
 export {

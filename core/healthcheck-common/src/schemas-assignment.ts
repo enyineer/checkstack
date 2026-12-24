@@ -117,7 +117,7 @@ export const NotificationPolicySchema = z.object({
     .boolean({
       label: "Stay quiet when a system improves but is not yet healthy",
       description:
-        "For example from failing to degraded. Followers are still notified when the system gets worse or fully recovers.",
+        "Followers are not notified when a system goes from Down to Degraded. They are still notified when it gets worse and when it is healthy again.",
     })
     .default(false),
 });

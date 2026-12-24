@@ -1044,16 +1044,17 @@ export const createHealthCheckRouter = (opts: {
         // explain each run (item names, rules in field labels) for the list
         // rows, the rule filter and the AI run tools.
         const configurationIds = page.runs.map((run) => run.configurationId);
-        const [names, collectorsByConfiguration] = await Promise.all([
+        const [names, checksById] = await Promise.all([
           service.getConfigurationNames({ ids: configurationIds }),
-          service.getConfigurationCollectors({ ids: configurationIds }),
+          service.getExplainedChecks({ ids: configurationIds }),
         ]);
         return {
           ...page,
           runs: await withRunExplanations({
             runs: withConfigurationNames({ runs: page.runs, names }),
-            collectorsByConfiguration,
+            checksById,
             collectorRegistry: opts.collectorRegistry,
+            strategyRegistry: registry,
           }),
         };
       },
@@ -1070,12 +1071,13 @@ export const createHealthCheckRouter = (opts: {
         read: async (run) => {
           // Explained against the check's current collectors (item names,
           // rules in field labels), the same words as the list and AI tools.
-          const collectorsByConfiguration =
-            await service.getConfigurationCollectors({ ids: [run.configurationId] });
+          const checksById = await service.getExplainedChecks({ ids: [run.configurationId] });
           const [explained] = await withRunExplanations({
             runs: [run],
-            collectorsByConfiguration,
+            checksById,
             collectorRegistry: opts.collectorRegistry,
+            strategyRegistry: registry,
+            detail: true,
           });
           return explained;
         },

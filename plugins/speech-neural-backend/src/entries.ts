@@ -89,7 +89,7 @@ const KOKORO_OTHER_VOICES = kokoroPackVoiceIds({
 
 const MISAKI_JS_LICENSE = {
   spdx: "Apache-2.0",
-  scope: "Turns English text into sounds (built into Checkstack, no GPL code)",
+  scope: "Turns English text into sounds (built into Checkstack)",
   url: "https://github.com/CrealikaCom/misaki-js/blob/main/LICENSE",
 } as const;
 const ONNX_RUNTIME_LICENSE = {
@@ -105,8 +105,9 @@ export const kokoroEntry: SpeechLibraryEntry = {
     label: "Kokoro",
     kind: "tts",
     setup: "install",
+    quality: "Natural voice",
     summary:
-      "Natural sounding voices that run on your own CPU, with no account and no GPU.",
+      "Voices that sound natural and run on your own servers. No account and no graphics card needed.",
     requirements: {
       cpuCores: 2,
       recommendedCpuCores: 4,
@@ -119,16 +120,16 @@ export const kokoroEntry: SpeechLibraryEntry = {
       "The first words after about 1 to 2 s on 4 cores. Fixed prompts of your flows are prepared in advance.",
     languages: { kind: "tags", tags: ["en-US", "en-GB"] },
     cost: "Free",
-    privacy: "Audio never leaves your instance.",
+    privacy: "Audio stays on your servers.",
     pros: [
-      "Natural, free, runs on CPU",
+      "Sounds natural",
+      "Free, no account needed",
       "American and British English voices",
-      "Apache-2.0, no copyleft parts",
     ],
     cons: [
-      "Needs about 1.2 GB RAM per server that speaks",
-      "Needs 2 CPU cores, 4 are comfortable",
-      "English by default: more languages need the Multilingual variant, which uses GPL eSpeak NG",
+      "Needs about 1.2 GB of memory on each server that speaks",
+      "Needs 2 CPU cores, better 4",
+      "More languages need the Multilingual choice, which also installs eSpeak NG",
     ],
     licenses: [
       {
@@ -154,7 +155,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
       ),
       label: "English (US and UK)",
       description:
-        "American and British English voices. Nothing else is downloaded, no GPL software involved.",
+        "American and British English voices. Nothing else is downloaded.",
       minCpuCores: 0,
       languages: { kind: "tags", tags: ["en-US", "en-GB"] },
     },
@@ -166,7 +167,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
       ].map((id) => voiceArtifact(id)),
       label: "Multilingual",
       description:
-        "Adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices to the English ones. Installs eSpeak NG for the phonemes of those languages.",
+        "Adds Spanish, French, Italian, Brazilian Portuguese and Hindi voices to the English ones. Also installs eSpeak NG, a separate program that knows how those languages are pronounced.",
       minCpuCores: 0,
       requiresEntries: [KOKORO_REQUIRES_ENTRY],
       languages: {
@@ -174,7 +175,7 @@ export const kokoroEntry: SpeechLibraryEntry = {
         tags: ["en-US", "en-GB", "es", "fr-FR", "hi", "it", "pt-BR"],
       },
       notice:
-        "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+        "eSpeak NG has its own license (GPL-3.0). You read and accept it before the installation.",
     },
   ],
   artifacts: [
@@ -215,8 +216,9 @@ export const kittenEntry: SpeechLibraryEntry = {
     label: "Kitten TTS",
     kind: "tts",
     setup: "install",
+    quality: "Natural voice",
     summary:
-      "A smaller natural sounding model with eleven voices. Slightly less RAM than Kokoro.",
+      "Eleven voices that sound natural. Needs slightly less memory than Kokoro.",
     requirements: {
       cpuCores: 2,
       recommendedCpuCores: 4,
@@ -229,11 +231,11 @@ export const kittenEntry: SpeechLibraryEntry = {
       "The first words after about 1 to 2 s on 4 cores. Fixed prompts of your flows are prepared in advance.",
     languages: { kind: "tags", tags: ["en-US"] },
     cost: "Free",
-    privacy: "Audio never leaves your instance.",
-    pros: ["Natural and free", "Eleven voices", "About 1 GB RAM"],
+    privacy: "Audio stays on your servers.",
+    pros: ["Sounds natural", "Eleven voices", "About 1 GB of memory"],
     cons: [
-      "Needs 2 CPU cores, 4 are comfortable",
-      "English only: the model is trained on English",
+      "Needs 2 CPU cores, better 4",
+      "English only",
       "Newer and less tested than Kokoro",
     ],
     licenses: [

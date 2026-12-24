@@ -413,6 +413,16 @@ An id is never row content. `<IdText value={x.id} />` (the record's own `id` or 
 
 Show the id only in a detail view or behind an explicit copy action. A page that lists records also asserts in its E2E spec that the row text holds no UUID (`findUuids`), since the generic scan cannot see inside `IdText`. If neither component fits, disable the rule with a reason: `// eslint-disable-next-line checkstack/no-raw-id-display -- <why this id is shown>`.
 
+## Scaffolded plugins
+
+Every plugin starts from the templates in `core/scripts/src/templates`, so a fault there is copied into every plugin. `scripts/scaffold-templates.guard.test.ts` renders each scaffold (packages, single package, libraries and every plugin family, for this repository and standalone) and holds the result to the same rules: the glossary, the shared sentences, the UI kit, and the error text rules above. It also fails when a contract package exports something the plugin itself does not use. It takes about a second:
+
+```bash
+bun run test scripts/scaffold-templates.guard.test.ts
+```
+
+When you add a rule for our own screens, add it to this test too.
+
 ## Related pages
 
 - [Theming](/checkstack/developer-guide/frontend/theming/) for the design tokens the rules point to.

@@ -51,11 +51,11 @@ export function checkStatusRows({
   });
 }
 
-/** The panel's one-line summary ("Down on 1 of 3 systems"). */
 function systems(count: number): string {
   return `${count} system${count === 1 ? "" : "s"}`;
 }
 
+/** The panel's one-line summary: "Passing on checkout-api.", "Failing on 1 of 3 systems." */
 export function checkStatusSummary({ rows, paused }: { rows: ReadonlyArray<CheckStatusRow>; paused: boolean }): string {
   if (rows.length === 0) return "Not running: assign a system to start it.";
   if (paused) return "Paused on every system.";
@@ -64,9 +64,10 @@ export function checkStatusSummary({ rows, paused }: { rows: ReadonlyArray<Check
   const failing = rows.filter((row) => row.kind === "down" || row.kind === "degraded");
   if (failing.length === 0) {
     return ran.length === rows.length
-      ? `Passing on ${rows.length === 1 ? "its system" : `all ${systems(rows.length)}`}.`
+      ? `Passing on ${rows.length === 1 ? rows[0]!.systemName : `all ${systems(rows.length)}`}.`
       : `Passing on ${ran.length} of ${systems(rows.length)}; the others have not run yet.`;
   }
   const worst = failing.toSorted((a, b) => STATUS_RANK[b.kind] - STATUS_RANK[a.kind])[0]!;
-  return `${worst.kind === "down" ? "Failing" : "Degraded"} on ${failing.length} of ${systems(rows.length)}.`;
+  const where = rows.length === 1 ? worst.systemName : `${failing.length} of ${systems(rows.length)}`;
+  return `${worst.kind === "down" ? "Failing" : "Degraded"} on ${where}.`;
 }

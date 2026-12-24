@@ -271,12 +271,8 @@ const SHOTS: readonly OncallShot[] = [
   },
   {
     name: "11b-speech-library",
-    route: () => "/settings/voice",
+    route: () => "/settings/voice/speech",
     ready: async (page) => {
-      await page
-        .getByRole("link", { name: "Browse the full speech library" })
-        .or(page.getByRole("button", { name: "Browse the full speech library" }))
-        .click();
       await waitVisible(page.getByTestId("entry-kokoro").first());
     },
     variants: ["light"],
