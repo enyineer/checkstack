@@ -191,20 +191,6 @@
       "error budget": 1
     }
   },
-  "W2-F": {
-    "core/healthcheck-common/src/access.ts": {
-      "strategy": 1
-    },
-    "core/healthcheck-common/src/capabilities.ts": {
-      "collector": 1
-    },
-    "core/healthcheck-frontend/src/components/HealthCheckDrawer.tsx": {
-      "execution": 1
-    },
-    "core/ui/src/components/ResultViewer/ResultTree.tsx": {
-      "object": 1
-    }
-  },
   "W2-G": {
     "core/logstream-backend/src/ai/guidance.ts": {
       "signal": 1

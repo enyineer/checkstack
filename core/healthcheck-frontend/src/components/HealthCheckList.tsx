@@ -377,7 +377,7 @@ interface HealthCheckActionsInput {
 }
 
 /** What the caller may do with one check; each action on its own gate. */
-const healthCheckActions = ({
+export const healthCheckActions = ({
   config,
   isLocked,
   onEdit,

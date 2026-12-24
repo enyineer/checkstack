@@ -1168,7 +1168,7 @@ function gradeCheckItem<TRules extends { verdict: CheckItemVerdict; failureMessa
 
 ### healthCheckAccess
 ```ts
-const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)"; }; }>; }
+const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check type)"; }; }>; }
 ```
 
 ### healthCheckContract
@@ -1198,7 +1198,7 @@ function healthCheckRecoveryMs({ recoverySeconds, intervalSeconds, }: { recovery
 
 ### healthCheckResource
 ```ts
-const healthCheckResource: ResourceDefinition<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)"; }; }>
+const healthCheckResource: ResourceDefinition<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check type)"; }; }>
 ```
 
 ### healthCheckResourceTypes

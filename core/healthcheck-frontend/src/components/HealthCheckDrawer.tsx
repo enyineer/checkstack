@@ -582,7 +582,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   />
                 </ChartCard>
                 <ChartCard
-                  title="Average execution duration"
+                  title="Average run time"
                   heroValue={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}
                   actions={<BaselineChipStack chips={latencyChips} />}
                 >

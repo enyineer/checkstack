@@ -291,7 +291,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
     >
       {rows.length === 0 ? (
         <div className="p-3 text-muted-foreground">
-          {Array.isArray(value) ? "Empty list" : value !== null && typeof value === "object" ? "Empty object" : scalarText(value)}
+          {Array.isArray(value) ? "Empty list" : value !== null && typeof value === "object" ? "No fields" : scalarText(value)}
         </div>
       ) : (
         <VirtualList
