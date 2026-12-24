@@ -106,7 +106,8 @@ const aiActionConfigSchema = z.object({
   })
     .min(1)
     .max(200)
-    .meta({ title: "AI connection" }),
+    .meta({ title: "AI connection" })
+    .describe("Who runs the analysis."),
   model: configString({
     "x-help": {
       summary: "Use a different model than the connection's default.",
@@ -117,7 +118,8 @@ const aiActionConfigSchema = z.object({
   })
     .max(200)
     .optional()
-    .meta({ title: "Model" }),
+    .meta({ title: "Model" })
+    .describe("Leave empty for the default model of the connection."),
   /**
    * Optional reusable "skill" (a curated prompt template). When set, it seeds
    * the system prompt, the prompt (if `prompt` is left blank), and the output
@@ -140,7 +142,8 @@ const aiActionConfigSchema = z.object({
   })
     .max(200)
     .optional()
-    .meta({ title: "Skill" }),
+    .meta({ title: "Skill" })
+    .describe("A ready-made prompt to start from."),
   prompt: configString({
     "x-help": {
       summary: "The task for the AI, in plain words.",
