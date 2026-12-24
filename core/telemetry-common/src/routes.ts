@@ -19,7 +19,7 @@ import { telemetrySettingsPage } from "./settings";
 const settingsRoutes = settingsRouteMap(telemetrySettingsPage);
 
 /**
- * The Signals explorer (Explore > Signals). `/signals` opens the first tab;
+ * The page "Logs, metrics and traces" (Explore). `/signals` opens the first tab;
  * `/signals/<kind>` a specific one (each tab is contributed through
  * `SignalsExplorerTabSlot`). Filters live in the query string.
  */
@@ -31,16 +31,16 @@ const explorerRoutes = createRoutes({
       path: "/",
       ia: {
         parent: IaNodes.explore,
-        label: "Signals",
+        label: "Logs and metrics",
         description: "Logs, metrics and traces your systems send, in one place.",
         icon: "Radio",
         order: 10,
-        keywords: ["logs", "metrics", "traces", "explore", "search"],
+        keywords: ["logs", "metrics", "traces", "signals", "explore", "search"],
       },
     },
     signalsKind: {
       path: "/:kind",
-      ia: { parentRoute: "signals", label: "Signals" },
+      ia: { parentRoute: "signals", label: "Logs and metrics" },
     },
   },
 });

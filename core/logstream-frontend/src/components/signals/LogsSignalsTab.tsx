@@ -9,6 +9,7 @@ import {
   Skeleton,
   StackedTimeline,
   VirtualList,
+  useIsMobile,
   cn,
   formatNumber,
   type ListColumns,
@@ -46,7 +47,7 @@ import {
   toStreamScope,
   topPatternRows,
 } from "../../lib/signals-tab.logic";
-import { LogEventRow } from "../LogEventRow";
+import { estimateLogRowHeight, LogEventRow } from "../LogEventRow";
 import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
 import { CreatePatternAlertDialog } from "./CreatePatternAlertDialog";
 import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
@@ -104,6 +105,7 @@ export function LogsSignalsTab({
   setOpenAsQuery,
   buildHref,
 }: SignalsExplorerTabContext) {
+  const isMobile = useIsMobile();
   const client = usePluginClient(LogstreamApi);
   // One verdict for the whole tab (never per row): may the caller create a
   // health check AND manage at least one system to attach it to?
@@ -334,7 +336,7 @@ export function LogsSignalsTab({
 
   // No stream in scope at all: one honest empty state, not "widen the range".
   if (searchData && searchData.streams.length === 0) {
-    return <NoStreamsState kind="log" />;
+    return <NoStreamsState signal="logs" />;
   }
 
   return (
@@ -347,17 +349,17 @@ export function LogsSignalsTab({
         ) : buckets.state === "error" ? (
           <QueryErrorState
             error={buckets.error}
-            resource="log volume"
+            resource="log lines"
             onRetry={() => void buckets.refetch()}
           />
         ) : buckets.state === "ready" ? stacked.length === 0 ? (
           <EmptyState
             title={
               buckets.scope === "visible"
-                ? "No log volume you can see in this range"
-                : "No log volume in this range"
+                ? "No log lines you can see in this time range"
+                : "No log lines in this time range"
             }
-            description="Widen the time range or loosen a filter."
+            description="Pick a longer time range at the top, or remove a filter."
             footprint="chart"
           />
         ) : (
@@ -419,7 +421,10 @@ export function LogsSignalsTab({
                   items={events}
                   getKey={({ item }) => item.id}
                   estimateSize={({ item }) =>
-                    expandedId === item.id ? 240 : 34
+                    estimateLogRowHeight({
+                  expanded: expandedId === item.id,
+                  isMobile,
+                })
                   }
                   className="h-[60dvh]"
                   renderItem={({ item }) => (

@@ -2077,6 +2077,7 @@
       "name": "@checkstack/logstream-frontend",
       "version": "0.7.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -2279,6 +2280,7 @@
       "name": "@checkstack/metricstream-frontend",
       "version": "0.5.0",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
@@ -4062,6 +4064,7 @@
       "name": "@checkstack/tracestream-frontend",
       "version": "0.3.1",
       "dependencies": {
+        "@checkstack/auth-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",

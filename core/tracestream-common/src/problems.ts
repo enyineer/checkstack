@@ -32,7 +32,7 @@ export const traceErrorSpikeProblem = defineProblemKind({
   plugin: pluginMetadata,
   id: "error-spike",
   label: "Trace error spike",
-  description: "A trace stream recorded far more error spans in one minute than usual.",
+  description: "A trace stream recorded far more failed steps in one minute than usual.",
   icon: "Waypoints",
   key: new Versioned({ version: 1, schema: z.object({ streamId: z.string(), environmentId: z.string().nullable() }) }),
   evidence: new Versioned({ version: 1, schema: TraceErrorSpikeEvidenceSchema }),

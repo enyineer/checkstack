@@ -22,7 +22,7 @@ import {
   type ListColumns,
   StatusBadge,
 } from "@checkstack/ui";
-import { extractErrorMessage, doneText } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import {
   logSeverityToKind,
   LogstreamApi,
@@ -32,6 +32,8 @@ import {
   ScrollText,
   Search,
   Plus,
+  Database,
+  DatabaseZap,
   Eye,
   EyeOff,
   Bell,
@@ -42,6 +44,7 @@ import { CreatePatternAlertDialog } from "../signals/CreatePatternAlertDialog";
 import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
 import { severityBandLabel } from "../../lib/severity-tone";
 import { patternText } from "../../lib/pattern-text";
+import { PatternTemplate } from "../PatternTemplate";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
 import { MutePatternDialog } from "../MutePatternDialog";
 import { describeMuteOutcome, describePatternMute } from "../../lib/pattern-mute";
@@ -64,7 +67,7 @@ function sortPatterns(patterns: LogPattern[]): LogPattern[] {
   });
 }
 
-/** Patterns tab: the stream's templates with counts, recency, origin and worst severity. */
+/** Patterns tab: the stream's patterns with counts, last time, origin and worst severity. */
 export function PatternsTab({
   streamId,
   streamName,
@@ -98,7 +101,7 @@ export function PatternsTab({
     toast: { ok: doneText({ thing: "Pattern", done: "deleted" }) },
     // A pattern still referenced by a check returns a friendly 409 - surface the
     // server's message verbatim so the operator knows which checks to detach.
-    onError: (err) => toast.error(extractErrorMessage(err)),
+    onError: (err) => toast.error(userFacingErrorText({ error: err })),
   });
 
   const hiddenMutation = client.setPatternHidden.useGatedMutation({
@@ -106,10 +109,9 @@ export function PatternsTab({
     toast: {
       ok: (pattern) =>
         pattern.hidden
-          ? "Pattern hidden - its lines keep counting, but raw lines are no longer stored."
-          : "Pattern visible again - raw lines are stored from now on.",
+          ? "New lines like this are counted, but not stored."
+          : "New lines like this are stored again.",
     },
-    onError: (err) => toast.error(extractErrorMessage(err)),
   });
 
   const mutedMutation = client.setPatternMuted.useGatedMutation({
@@ -118,7 +120,7 @@ export function PatternsTab({
       setMuteTarget(null);
       if (!result.mute) {
         toast.success(
-          "Pattern unmuted - its lines count toward alerting again from now on.",
+          "Pattern unmuted. New lines count again.",
         );
         return;
       }
@@ -128,7 +130,7 @@ export function PatternsTab({
       if (outcome.warning) toast.warning(outcome.message);
       else toast.success(outcome.message);
     },
-    onError: (err) => toast.error(extractErrorMessage(err)),
+    onError: (err) => toast.error(userFacingErrorText({ error: err })),
   });
 
   const [muteTarget, setMuteTarget] = useState<LogPattern | null>(null);
@@ -141,12 +143,27 @@ export function PatternsTab({
       name: "this pattern",
       loses:
         "Lines that already belong to it keep their label. New lines are sorted into patterns again. A pattern that a health check still uses cannot be deleted.",
-      details: <code className="font-mono text-xs [overflow-wrap:anywhere]">{pattern.template}</code>,
+      details: <PatternTemplate template={pattern.template} />,
     });
     if (confirmed) {
       deleteMutation.mutate({ streamId, patternId: pattern.id });
     }
   };
+  // New lines are gone for good, so it asks first (DEF-11).
+  const requestStopStoring = (pattern: LogPattern) =>
+    confirm.confirmAction({
+      action: "stopStoring",
+      name: "lines like this",
+      effect:
+        "New lines are counted but not kept. Lines you already have stay.",
+      details: <PatternTemplate template={pattern.template} />,
+      run: () =>
+        hiddenMutation.mutateAsync({
+          streamId,
+          patternId: pattern.id,
+          hidden: true,
+        }),
+    });
   const [showHidden, setShowHidden] = useState(false);
 
   const hiddenCount = useMemo(
@@ -183,11 +200,11 @@ export function PatternsTab({
         cell: (p) => (
           <span className="flex flex-wrap items-center gap-1">
             {p.origin === "user" ? (
-              <Badge variant="secondary">User</Badge>
+              <Badge variant="secondary">Added by hand</Badge>
             ) : (
-              <Badge variant="outline">Mined</Badge>
+              <Badge variant="outline">Found automatically</Badge>
             )}
-            {p.hidden && <Badge variant="secondary">Hidden</Badge>}
+            {p.hidden && <Badge variant="secondary">Not stored</Badge>}
             {p.mute && (
               <Tooltip
                 content={describePatternMute({
@@ -206,7 +223,7 @@ export function PatternsTab({
       },
       {
         id: "count",
-        header: "Count",
+        header: "Lines",
         priority: "high",
         card: true,
         width: "6rem",
@@ -262,14 +279,21 @@ export function PatternsTab({
         ...(hiddenMutation.allowed
           ? [
               {
-                label: p.hidden ? "Unhide" : "Hide",
-                icon: p.hidden ? Eye : EyeOff,
-                onClick: () =>
-                  hiddenMutation.mutate({
-                    streamId,
-                    patternId: p.id,
-                    hidden: !p.hidden,
-                  }),
+                label: p.hidden ? "Store again" : "Stop storing",
+                icon: p.hidden ? Database : DatabaseZap,
+                onClick: () => {
+                  if (!p.hidden) {
+                    void requestStopStoring(p);
+                    return;
+                  }
+                  hiddenMutation.mutate(
+                    { streamId, patternId: p.id, hidden: false },
+                    {
+                      onError: (err) =>
+                        toast.error(userFacingErrorText({ error: err })),
+                    },
+                  );
+                },
               },
             ]
           : []),
@@ -287,8 +311,8 @@ export function PatternsTab({
     </Button>
   ) : undefined;
 
-  // Reveal hidden patterns on demand so they can be unhidden later; the toggle
-  // only appears once something is actually hidden (or currently revealed).
+  // Show the patterns that are not stored on demand, so they can be stored
+  // again; the toggle only appears once there is one.
   const showHiddenToggle =
     hiddenCount > 0 || showHidden ? (
       <Button
@@ -302,7 +326,9 @@ export function PatternsTab({
         ) : (
           <Eye className="h-4 w-4" />
         )}
-        {showHidden ? "Conceal hidden" : `Show hidden (${hiddenCount})`}
+        {showHidden
+          ? "Hide the ones not stored"
+          : `Show ${formatNumber(hiddenCount)} not stored`}
       </Button>
     ) : undefined;
 
@@ -346,7 +372,7 @@ export function PatternsTab({
         <EmptyState
           icon={<ScrollText className="h-8 w-8" />}
           title="No patterns yet"
-          description="Checkstack groups similar lines into patterns as logs arrive. You can also create your own pattern up front."
+          description="Checkstack groups similar lines into patterns as logs arrive. You can also add your own."
           actions={newPatternButton}
         />
       ) : (

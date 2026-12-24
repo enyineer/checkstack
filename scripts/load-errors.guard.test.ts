@@ -36,14 +36,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
   ],
-  "W2-G": [
-    "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/logstream-frontend/src/components/PatternBuilderDialog.tsx",
-    "core/logstream-frontend/src/components/tabs/PatternsTab.tsx",
-    "core/metricstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/telemetry-frontend/src/components/TestConnectionButton.tsx",
-    "core/tracestream-frontend/src/components/CreateStreamDialog.tsx",
-  ],
   "W2-H": [
     "core/dashboards-frontend/src/components/CreateDashboardDialog.tsx",
   ],

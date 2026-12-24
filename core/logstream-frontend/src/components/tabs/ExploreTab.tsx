@@ -3,6 +3,7 @@ import {
   accessApiRef,
   readyData,
   useApi,
+  useGlobalScope,
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
@@ -14,13 +15,12 @@ import {
   SelectValue,
   SelectContent,
   SelectItem,
-  DateRangeFilter,
   VirtualList,
+  useIsMobile,
   Skeleton,
   EmptyState,
   cn,
   Panel,
-  type DateRange,
   QueryBoundary,
 } from "@checkstack/ui";
 import {
@@ -31,14 +31,13 @@ import {
 import { Search, Waypoints, X } from "lucide-react";
 import { useDebouncedValue } from "@checkstack/ui";
 import {
-  effectiveExploreRange,
   hasActiveFilters,
   mergeOlderEvents,
   toggleBand,
   toSearchInput,
   type ExploreFilters,
 } from "../../lib/explore-filters";
-import { LogEventRow } from "../LogEventRow";
+import { estimateLogRowHeight, LogEventRow } from "../LogEventRow";
 import { SeverityBandPills } from "../SeverityBandPills";
 import { PatternOccurrencesChart } from "../PatternOccurrencesChart";
 import { PatternBuilderDialog } from "../PatternBuilderDialog";
@@ -52,8 +51,6 @@ export interface ExploreTabProps {
   /** Exact trace-id to pre-fill (from a `?traceId=` deep link, e.g. the trace
    * view's correlated-logs panel). */
   initialTraceId?: string | null;
-  initialFrom?: Date | null;
-  initialTo?: Date | null;
 }
 
 /**
@@ -77,9 +74,8 @@ export function ExploreTab({
   streamId,
   initialPatternId,
   initialTraceId,
-  initialFrom,
-  initialTo,
 }: ExploreTabProps) {
+  const isMobile = useIsMobile();
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
 
@@ -97,8 +93,6 @@ export function ExploreTab({
     severityBands: [],
     patternId: initialPatternId ?? null,
     traceId: initialTraceId ?? "",
-    from: initialFrom ?? null,
-    to: initialTo ?? null,
   }));
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [olderPages, setOlderPages] = useState<LogEvent[]>([]);
@@ -110,36 +104,18 @@ export function ExploreTab({
   const debouncedText = useDebouncedValue(filters.text, 300);
   const debouncedTraceId = useDebouncedValue(filters.traceId, 300);
 
-  // Minute-quantized fallback window, memoized so the range keeps a stable
-  // object identity across unrelated re-renders (typing, expanding a row):
-  // the memoized occurrences chart bails out on shallow prop equality, and
-  // the query keys don't churn (see `defaultExploreRange`). The quantized
-  // "now" only changes once a minute, which rolls the window forward.
-  const fallbackNow = Math.ceil(Date.now() / 60_000) * 60_000;
-  const rangeValue: DateRange = useMemo(
-    () =>
-      effectiveExploreRange({
-        from: filters.from,
-        to: filters.to,
-        now: fallbackNow,
-      }),
-    [filters.from, filters.to, fallbackNow],
-  );
-
-  // The search is ALWAYS bounded by the effective window (explicit pick or
-  // the last-24h fallback) - never fetch a pattern's/filter's full history,
-  // and keep the list consistent with the occurrences chart above it.
+  // The range of the top bar bounds the search and the chart above it alike.
+  const { timeRange, resolved } = useGlobalScope();
   const effectiveFilters: ExploreFilters = {
     ...filters,
     text: debouncedText,
     traceId: debouncedTraceId,
-    from: rangeValue.startDate,
-    to: rangeValue.endDate,
   };
 
   const searchInput = toSearchInput({
     streamId,
     filters: effectiveFilters,
+    range: resolved,
     limit: PAGE_LIMIT,
   });
 
@@ -155,15 +131,15 @@ export function ExploreTab({
   );
 
   // Reset accumulated older pages whenever the USER-driven facets change.
-  // Deliberately keyed on `filters.from/to` (the explicit pick), not on the
-  // rolling fallback window - otherwise pagination would reset every minute.
+  // Keyed on the range that was picked, not on its dates: those move on with
+  // every refresh, which would throw the older pages away.
   const facetKey = JSON.stringify({
     text: debouncedText.trim(),
     traceId: debouncedTraceId.trim(),
     severityBands: filters.severityBands,
     patternId: filters.patternId,
-    from: filters.from?.toISOString() ?? null,
-    to: filters.to?.toISOString() ?? null,
+    from: timeRange.from,
+    to: timeRange.to,
   });
   useEffect(() => {
     setOlderPages([]);
@@ -192,6 +168,7 @@ export function ExploreTab({
         toSearchInput({
           streamId,
           filters: effectiveFilters,
+          range: resolved,
           cursor: effectiveCursor,
           limit: PAGE_LIMIT,
         }),
@@ -204,8 +181,6 @@ export function ExploreTab({
       setLoadingOlder(false);
     }
   };
-
-  const timeFiltered = filters.from !== null || filters.to !== null;
 
   const filterToPattern = (patternId: string) =>
     setFilters((f) => ({ ...f, patternId }));
@@ -236,24 +211,14 @@ export function ExploreTab({
   return (
     <div className="flex flex-col gap-3">
       {/* Toolbar: two structured rows so the search field never gets squeezed
-          out by the (many) fixed-width controls. Row 1: search + time range.
+          out by the (many) fixed-width controls. Row 1: search.
           Row 2: severity pills + pattern filter + clear. */}
       <Panel className="flex flex-col gap-3">
-        <div className="flex flex-col gap-3 md:flex-row md:items-center">
-          <div className="relative min-w-0 flex-1">
-            <SearchInput
-              what="log bodies"
-              value={filters.text}
-              onValueChange={(text) => setFilters((f) => ({ ...f, text }))}
-            />
-          </div>
-          <DateRangeFilter
-            value={rangeValue}
-            onValueChange={(r) =>
-              setFilters((f) => ({ ...f, from: r.startDate, to: r.endDate }))
-            }
-          />
-        </div>
+        <SearchInput
+          what="log lines"
+          value={filters.text}
+          onValueChange={(text) => setFilters((f) => ({ ...f, text }))}
+        />
 
         <div className="flex flex-wrap items-center gap-2">
           <SeverityBandPills
@@ -295,13 +260,13 @@ export function ExploreTab({
               onChange={(e) =>
                 setFilters((f) => ({ ...f, traceId: e.target.value }))
               }
-              placeholder="Trace id..."
+              placeholder="Trace ID"
               className="font-mono text-xs"
-              aria-label="Filter by trace id"
+              aria-label="Filter by trace ID"
             />
           </div>
 
-          {(hasActiveFilters(filters) || timeFiltered) && (
+          {hasActiveFilters(filters) && (
             <Button
               variant="ghost"
               size="sm"
@@ -311,8 +276,6 @@ export function ExploreTab({
                   severityBands: [],
                   patternId: null,
                   traceId: "",
-                  from: null,
-                  to: null,
                 })
               }
             >
@@ -324,13 +287,13 @@ export function ExploreTab({
       </Panel>
 
       {/* Occurrences-over-time for the focused pattern (single lightweight
-          query; DateRangeFilter-driven via the same range as the results). */}
+          query over the same range as the results). */}
       {filters.patternId && (
         <PatternOccurrencesChart
           streamId={streamId}
           patternId={filters.patternId}
-          from={rangeValue.startDate}
-          to={rangeValue.endDate}
+          from={resolved.start}
+          to={resolved.end}
         />
       )}
 
@@ -346,7 +309,7 @@ export function ExploreTab({
         empty={<EmptyState
           icon={<Search className="h-8 w-8" />}
           title="No matching logs"
-          description="No log lines match these filters in the selected range. Loosen a filter or widen the time range."
+          description="Remove a filter, or choose a longer time range at the top."
         />}
         isEmpty={() => events.length === 0}
       >
@@ -361,7 +324,10 @@ export function ExploreTab({
               items={events}
               getKey={({ item }) => item.id}
               estimateSize={({ item }) =>
-                expandedId === item.id ? 240 : 34
+                estimateLogRowHeight({
+                  expanded: expandedId === item.id,
+                  isMobile,
+                })
               }
               className="h-[60dvh]"
               renderItem={({ item }) => (

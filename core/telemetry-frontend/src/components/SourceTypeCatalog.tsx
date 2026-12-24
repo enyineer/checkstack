@@ -7,6 +7,8 @@ import {
 } from "@checkstack/ui";
 import { type LucideIconName } from "@checkstack/common";
 import type { SourceTypeDescriptor } from "@checkstack/telemetry-common";
+import { signalLabel } from "../lib/binding-editor.logic";
+import { ingestModeLabels } from "../lib/source-editor.logic";
 
 export interface SourceTypeCatalogProps {
   sourceTypes: SourceTypeDescriptor[];
@@ -19,8 +21,8 @@ export interface SourceTypeCatalogProps {
 /**
  * The source editor's type picker: a grid of the contributed source types
  * (filtered to the embedding stream's signal when opened from a stream). Each
- * card shows the type's icon, name, description and the modes / signals it
- * supports; the picked one is highlighted.
+ * card shows the type's icon, name, whole description, who does the work
+ * ("Checkstack fetches it") and what it brings; the picked one is highlighted.
  */
 const SIGNAL_GROUPS: ReadonlyArray<{ signal: string; heading: string }> = [
   { signal: "logs", heading: "Logs" },
@@ -96,17 +98,17 @@ export function SourceTypeCatalog({
                 title={type.displayName}
                 description={
                   <>
-                    <span className="line-clamp-2">{type.description}</span>
+                    <span className="block">{type.description}</span>
                     <span className="mt-2 flex flex-wrap gap-1">
-                      {type.modes.map((mode) => (
-                        <Badge key={mode} variant="secondary" className="capitalize">
-                          {mode}
+                      {ingestModeLabels(type).map((label) => (
+                        <Badge key={label} variant="secondary">
+                          {label}
                         </Badge>
                       ))}
                       {groups.length === 1 &&
                         type.signals.map((signal) => (
-                          <Badge key={signal} variant="outline" className="capitalize">
-                            {signal}
+                          <Badge key={signal} variant="outline">
+                            {signalLabel(signal)}
                           </Badge>
                         ))}
                     </span>

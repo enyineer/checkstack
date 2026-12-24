@@ -29,7 +29,7 @@ export const telemetrySampleRateKind = defineFieldKind({
 export const STREAM_ENVIRONMENT_FIELD_UI = {
   label: "Environment",
   description:
-    "Signals shows the stream under this environment. Leave empty to show it under every environment.",
+    "The stream shows up when this environment is chosen. Leave empty to show it in every environment.",
   section: STREAM_DETAILS_SECTION.id,
 } as const;
 

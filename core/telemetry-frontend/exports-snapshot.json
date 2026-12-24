@@ -3,6 +3,8 @@
   "hasExportsMap": true,
   "entryPoints": {
     ".": {
+      "AddSourceHint": "function",
+      "AddSourceHintProps": "interface",
       "CreateStreamDialog": "function",
       "CreateStreamDialogProps": "interface",
       "CreateStreamInput": "interface",
@@ -10,6 +12,8 @@
       "LinkedStreamItem": "interface",
       "LinkedStreamsCard": "function",
       "LinkedStreamsCardProps": "interface",
+      "ListedStream": "interface",
+      "ListedStreamSummary": "interface",
       "NoStreamsState": "function",
       "SampleRateInput": "function",
       "SampleRateInputProps": "interface",
@@ -25,6 +29,11 @@
       "StreamLinkedSystems": "function",
       "StreamLinkedSystemsProps": "interface",
       "StreamLinksQuery": "interface",
+      "StreamListFact": "interface",
+      "StreamListPage": "function",
+      "StreamListPageProps": "interface",
+      "StreamSettingsPage": "function",
+      "StreamSettingsPart": "interface",
       "StreamSettingsSchemaForm": "function",
       "StreamSettingsSchemaFormProps": "interface",
       "StreamSourcesSection": "function",
@@ -38,7 +47,7 @@
       "UpdateTelemetrySource": "type",
       "WebhookInfo": "type",
       "default": "const",
-      "useStreamEnvironmentColumn": "function"
+      "useStreamSettingsPart": "function"
     }
   },
   "patterns": []

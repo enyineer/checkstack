@@ -10,8 +10,7 @@ function setup({ onDelete }: { onDelete: () => void }) {
     <ConfirmProvider>
       <StreamDangerZone
         streamName="prod-logs"
-        owned="log line and source token"
-        description="Deleting a stream removes its logs."
+        keeps="log lines and patterns"
         pending={false}
         onDelete={onDelete}
       />
@@ -26,7 +25,7 @@ describe("StreamDangerZone", () => {
     fireEvent.click(getByRole("button", { name: "Delete stream" }));
     const dialog = await waitFor(() => getByRole("dialog"));
     expect(dialog.textContent).toContain("Delete prod-logs");
-    expect(dialog.textContent).toContain("Every log line and source token it owns");
+    expect(dialog.textContent).toContain("Its log lines and patterns and the sources that send only to it are deleted too.");
     expect(dialog.textContent).toContain("Type prod-logs to confirm");
     const confirm = Array.from(dialog.querySelectorAll("button")).find(
       (b) => b.textContent === "Delete stream",

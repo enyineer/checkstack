@@ -404,6 +404,9 @@
     "problems.story-links": [
       "logstream.story-links.logstream"
     ],
+    "telemetry.create-stream": [
+      "logstream.create-stream"
+    ],
     "telemetry.signals-explorer.tab": [
       "logstream.signals-tab"
     ],
@@ -477,6 +480,9 @@
     ],
     "problems.story-links": [
       "metricstream.story-links.metricstream"
+    ],
+    "telemetry.create-stream": [
+      "metricstream.create-stream"
     ],
     "telemetry.signals-explorer.tab": [
       "metricstream.signals-tab"
@@ -700,6 +706,9 @@
     ],
     "problems.story-links": [
       "tracestream.story-links.tracestream"
+    ],
+    "telemetry.create-stream": [
+      "tracestream.create-stream"
     ],
     "telemetry.signals-explorer.tab": [
       "tracestream.signals-tab"

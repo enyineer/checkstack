@@ -12,6 +12,7 @@ import {
   NO_VALUE,
 } from "@checkstack/ui";
 import { spanStatusToKind } from "@checkstack/telemetry-common";
+import { spanKindLabel, spanStatusLabel } from "../lib/span-kind";
 import type { TraceSpan } from "@checkstack/tracestream-common";
 
 export interface SpanDetailPanelProps {
@@ -20,7 +21,7 @@ export interface SpanDetailPanelProps {
 
 /**
  * Detail for one selected span: identity, timing and status, then its
- * attributes, resource attributes and events. Rendered inside the trace view's
+ * attributes, the attributes of its service and its events. Rendered inside the trace view's
  * detail pane (desktop) or a Sheet (mobile).
  */
 export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
@@ -33,7 +34,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
           </Subheading>
           <StatusBadge
             status={spanStatusToKind({ status: span.statusCode })}
-            label={span.statusCode}
+            label={spanStatusLabel(span.statusCode)}
           />
         </div>
         {span.serviceName && (
@@ -47,7 +48,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
         className="grid-cols-2"
         facts={[
           { label: "Duration", value: <FieldValue>{formatSpanDuration(span.durationMs)}</FieldValue> },
-          { label: "Kind", value: <FieldValue>{span.kind}</FieldValue> },
+          { label: "Kind", value: <FieldValue>{spanKindLabel(span.kind)}</FieldValue> },
           { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime-ms" /></FieldValue> },
           { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime-ms" /></FieldValue> },
           { label: "Span ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
@@ -63,7 +64,7 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
 
       <AttributeTable title="Attributes" attributes={span.attributes} />
       <AttributeTable
-        title="Resource attributes"
+        title="Attributes of the service"
         attributes={span.resourceAttributes}
       />
 

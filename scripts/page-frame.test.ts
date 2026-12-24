@@ -150,7 +150,6 @@ describe("where to go is a link, not a text (GH-31)", () => {
     "core/auth-frontend/src/components/link-by-code.logic.ts": "W2-O",
     "core/auth-frontend/src/components/sign-in-methods.logic.ts": "W2-O",
     "core/notification-frontend/src/components/deliveryChannels.logic.ts": "W2-K",
-    "core/telemetry-frontend/src/pages/signals/SignalsPage.tsx": "W2-G",
     "core/voice-frontend/src/builder.logic.ts": "W2-N",
     "core/voice-frontend/src/components/SpeechLibrarySection.tsx": "W2-N",
     "core/voice-frontend/src/components/TestCallPanel.tsx": "W2-N",
@@ -205,6 +204,8 @@ describe("the create button has one place (X-3)", () => {
       "One card of the system page; the page's own action is the system's.",
     "core/notification-frontend/src/components/team/TeamChannelsSection.tsx":
       "One card of a team's page, beside its members and grants.",
+    "core/telemetry-frontend/src/components/CreateStreamButton.tsx":
+      "Creates the missing stream from an empty state or the stream picker of a source.",
     "core/telemetry-frontend/src/components/StreamSourcesSection.tsx":
       "One card of a stream's page; the stream is the page's object.",
     "core/secrets-frontend/src/components/SecretCreate.tsx":

@@ -1,4 +1,4 @@
-import { extractErrorMessage, resolveRoute, doneText } from "@checkstack/common";
+import { resolveRoute, doneText, userFacingErrorText } from "@checkstack/common";
 import { useState } from "react";
 import { useApi, usePluginClient, accessApiRef } from "@checkstack/frontend-api";
 import { teamCreateErrorMessage } from "@checkstack/auth-frontend";
@@ -14,6 +14,8 @@ import { useNavigate } from "react-router";
 export interface CreateStreamDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Stay on this page and hand over the new stream. Default: open the stream. */
+  onCreated?: (stream: { id: string; name: string }) => void;
 }
 
 /**
@@ -25,6 +27,7 @@ export interface CreateStreamDialogProps {
 export function CreateStreamDialog({
   open,
   onOpenChange,
+  onCreated,
 }: CreateStreamDialogProps) {
   const client = usePluginClient(MetricstreamApi);
   const accessApi = useApi(accessApiRef);
@@ -39,12 +42,13 @@ export function CreateStreamDialog({
     toast: { ok: (stream) => doneText({ thing: stream.name, done: "created" }) },
     onSuccess: (stream) => {
       onOpenChange(false);
-      navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
+      if (onCreated) onCreated({ id: stream.id, name: stream.name });
+      else navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: stream.id }));
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
       if (inline) setOwnerTeamError(inline);
-      else setFormError(extractErrorMessage(error, "Could not create the stream."));
+      else setFormError(userFacingErrorText({ error, fallback: "Could not create the stream." }));
     },
   });
 
@@ -60,8 +64,7 @@ export function CreateStreamDialog({
         if (!next) clearErrors();
         onOpenChange(next);
       }}
-      kind="metric"
-      description="Collects metrics from your apps and servers. After you create it, create a source to start sending metrics."
+      signal="metrics"
       form={metricStreamCreateForm}
       idPrefix="metricstream-create"
       allowGlobal={allowGlobal}

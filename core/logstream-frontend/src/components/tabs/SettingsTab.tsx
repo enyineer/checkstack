@@ -1,4 +1,5 @@
 import { useApi, accessApiRef } from "@checkstack/frontend-api";
+import { StreamSettingsPage } from "@checkstack/telemetry-frontend";
 import { LogstreamApi, type LogStream } from "@checkstack/logstream-common";
 import { StreamSettingsForm } from "../StreamSettingsForm";
 import { SeverityRulesSection } from "../SeverityRulesSection";
@@ -25,12 +26,12 @@ export function SettingsTab({ stream }: SettingsTabProps) {
   );
 
   return (
-    <div className="space-y-6">
+    <StreamSettingsPage>
       <StreamSettingsForm stream={stream} canManage={canManage} />
       <LinkedSystemsSection stream={stream} />
       <SeverityRulesSection stream={stream} canManage={canManage} />
       <TraceExtractionSection stream={stream} canManage={canManage} />
       <DangerZoneSection stream={stream} />
-    </div>
+    </StreamSettingsPage>
   );
 }

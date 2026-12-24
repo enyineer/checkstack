@@ -122,7 +122,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
         <EmptyState
           icon={<MousePointerClick className="h-8 w-8" />}
           title="No steps"
-          description="This trace kept only a summary. Its steps were not retained by the sampling policy, or have aged out of retention."
+          description="This trace kept only a summary. Its steps were not kept, or are older than this stream keeps them."
         />
         }
       >
@@ -148,7 +148,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 <EmptyState
                   icon={<MousePointerClick className="h-8 w-8" />}
                   title="Select a step"
-                  description="Pick a step in the waterfall to see its attributes, events and status."
+                  description="Choose a step to see its times, its result and its attributes."
                 />
               )
             }
@@ -166,7 +166,7 @@ export function TraceView({ streamId, traceId, onBack }: TraceViewProps) {
                 <SheetHeader>
                   <SheetTitle>Span detail</SheetTitle>
                   <SheetDescription className="sr-only">
-                    Details for the selected span.
+                    Details for the selected step.
                   </SheetDescription>
                 </SheetHeader>
                 <SheetBody>

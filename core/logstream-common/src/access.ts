@@ -20,7 +20,7 @@ export const logstreamResource = defineResource({
   labelPlural: "Log streams",
   levels: {
     read: {
-      description: "Read log streams, events, patterns and aggregates",
+      description: "See log streams with their lines, patterns and events",
     },
     operate: {
       description:
@@ -28,7 +28,7 @@ export const logstreamResource = defineResource({
     },
     manage: {
       description:
-        "Manage log streams, their patterns, system links and sampling/retention settings",
+        "Create, change and delete log streams, with their patterns, linked systems and limits",
     },
   },
 });

@@ -24,6 +24,19 @@ describe("StreamImportantEventsTimeline", () => {
     expect(getByText("New pattern")).toBeTruthy();
   });
 
+  it("says what happened under the title", () => {
+    const { getByText } = render(
+      <StreamImportantEventsTimeline
+        events={events}
+        getVisual={() => visual}
+        getKind={() => "neutral"}
+        getDetail={() => "Connection to <*> refused"}
+        emptyDescription="Nothing yet"
+      />,
+    );
+    expect(getByText("Connection to <*> refused")).toBeTruthy();
+  });
+
   it("shows the per-kind empty copy", () => {
     const { getByText } = render(
       <StreamImportantEventsTimeline

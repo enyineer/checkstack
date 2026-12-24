@@ -56,7 +56,7 @@ export function ExemplarLane({
         className="relative h-5"
         style={{ paddingLeft: plotLeft }}
         role="group"
-        aria-label="Trace exemplars"
+        aria-label="Traces behind this metric"
       >
         <div className="relative h-full">
           {positioned.map(({ ex, fraction }) => {

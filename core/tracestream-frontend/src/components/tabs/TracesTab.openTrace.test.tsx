@@ -6,6 +6,7 @@ import {
   fireEvent,
   mockApi,
   renderPlugin,
+  TestGlobalScope,
   userPersona,
 } from "@checkstack/test-utils-frontend";
 import { tracestreamAccess } from "@checkstack/tracestream-common";
@@ -32,7 +33,9 @@ const Harness = () => {
       <button type="button" onClick={() => setUrl("abc")}>
         browser forward
       </button>
-      <TracesTab streamId="s1" openTraceId={url} onOpenTraceChange={setUrl} />
+      <TestGlobalScope>
+        <TracesTab streamId="s1" openTraceId={url} onOpenTraceChange={setUrl} />
+      </TestGlobalScope>
     </>
   );
 };
@@ -45,12 +48,12 @@ describe("TracesTab open trace", () => {
       apis: [api()],
     });
     // A trace is open: the search form is not on screen.
-    expect(view.queryByLabelText("Look up a trace by ID")).toBeNull();
+    expect(view.queryByLabelText("Find a trace by its ID")).toBeNull();
     // Browser Back: the URL no longer has ?trace= and the list is back.
     fireEvent.click(view.getByText("browser back"));
-    expect(await view.findByLabelText("Look up a trace by ID")).toBeTruthy();
+    expect(await view.findByLabelText("Find a trace by its ID")).toBeTruthy();
     // Browser Forward: the trace is open again.
     fireEvent.click(view.getByText("browser forward"));
-    expect(view.queryByLabelText("Look up a trace by ID")).toBeNull();
+    expect(view.queryByLabelText("Find a trace by its ID")).toBeNull();
   });
 });

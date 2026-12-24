@@ -66,7 +66,15 @@ async function renderSection({ rules }: { rules: string[] }) {
     ],
   });
   await view.findByText("Prod poller");
-  return view;
+  return {
+    ...view,
+    /** "Replace webhook secret" in the "..." menu, if it is offered. */
+    replaceItem: () => {
+      const menu = view.queryByLabelText("More actions for Prod poller");
+      if (menu) fireEvent.click(menu);
+      return view.queryByRole("menuitem", { name: "Replace webhook secret" });
+    },
+  };
 }
 
 describe("StreamSourcesSection: no false all-clear", () => {
@@ -120,41 +128,41 @@ describe("StreamSourcesSection: no false all-clear", () => {
   });
 });
 
-describe("StreamSourcesSection: test and rotate controls", () => {
-  it("shows neither test nor rotate to a reader", async () => {
-    const { queryByText, queryByLabelText } = await renderSection({
+describe("StreamSourcesSection: test and replace controls", () => {
+  it("shows neither test nor replace to a reader", async () => {
+    const { queryByText, queryByLabelText, replaceItem } = await renderSection({
       rules: ["telemetry.source.read"],
     });
     expect(queryByText("Test connection")).toBeNull();
-    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+    expect(replaceItem()).toBeNull();
     expect(queryByLabelText(/^Edit /)).toBeNull();
   });
 
-  it("lets an operator test the connection without editing or rotating", async () => {
-    const { queryByText, queryByLabelText } = await renderSection({
+  it("lets an operator test the connection without editing or replacing the secret", async () => {
+    const { queryByText, queryByLabelText, replaceItem } = await renderSection({
       rules: [OPERATE],
     });
     expect(queryByText("Test connection")).not.toBeNull();
     expect(queryByLabelText(/^Edit /)).toBeNull();
-    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+    expect(replaceItem()).toBeNull();
   });
 
-  it("does not let a source manager rotate a credential without the admin rule", async () => {
-    const { queryByText, queryByLabelText } = await renderSection({
+  it("does not let a source manager replace a secret without the admin rule", async () => {
+    const { queryByText, queryByLabelText, replaceItem } = await renderSection({
       rules: [MANAGE],
     });
     expect(queryByLabelText(/^Edit /)).not.toBeNull();
     expect(queryByText("Test connection")).not.toBeNull();
-    expect(queryByLabelText("Rotate webhook secret")).toBeNull();
+    expect(replaceItem()).toBeNull();
   });
 
-  it("shows rotate to the holder of the credential rule", async () => {
+  it("offers to replace the secret to the holder of the credential rule", async () => {
     // The source types list is type-scoped (read rule or a grant of the type),
     // so the credential admin also reads sources, as every real role does.
-    const { queryByLabelText } = await renderSection({
+    const { replaceItem } = await renderSection({
       rules: [ruleId(telemetryAccess.read), CREDENTIAL],
     });
-    expect(queryByLabelText("Rotate webhook secret")).not.toBeNull();
+    expect(replaceItem()).not.toBeNull();
   });
 });
 

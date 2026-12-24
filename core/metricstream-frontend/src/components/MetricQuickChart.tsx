@@ -1,19 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   ChartCard,
   TimeSeriesChart,
-  DateRangeFilter,
-  DateRangePreset,
-  getPresetRange,
   EmptyState,
   QueryErrorState,
   Skeleton,
   formatMetricUnitValue,
   usePerformance,
   useToast,
-  type DateRange,
   type TimeSeries,
 } from "@checkstack/ui";
 import { LineChart } from "lucide-react";
@@ -34,11 +30,6 @@ export interface MetricQuickChartProps {
   streamId: string;
 }
 
-/** The default window: the last 24 hours, the first preset of the range picker. */
-function last24h(): DateRange {
-  return getPresetRange(DateRangePreset.Last24Hours);
-}
-
 /**
  * Overview quick-chart: pick a metric (searchable, server-filtered) and see its
  * windowed shape. The focal line is the per-bucket AVERAGE; a dashed envelope
@@ -52,7 +43,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
   const navigate = useNavigate();
   const toast = useToast();
   const { isLowPower } = usePerformance();
-  const [range, setRange] = useState<DateRange>(last24h);
+  const { start, end } = useGlobalScope().resolved;
   const [metric, setMetric] = useState<MetricChoice | undefined>();
   const metricName = metric?.name;
 
@@ -94,7 +85,7 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
       );
     } else {
       toast.info(
-        "No trace found for this exemplar. It may not have been sampled or has expired.",
+        "The trace of this value was not kept, or it is too old.",
       );
     }
     setPendingTraceId(null);
@@ -104,10 +95,11 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
     {
       streamId,
       metricName: metricName ?? "",
-      from: range.startDate,
-      to: range.endDate,
+      from: start,
+      to: end,
     },
-    { enabled: !!metricName },
+    // Keep the last chart while the range moves on: it must not flash.
+    { enabled: !!metricName, keepPrevious: true },
   );
   const buckets = readyData(bucketsRead);
 
@@ -119,13 +111,13 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         ? toMetricSeries({
             points: buckets.points,
             grain: buckets.grain,
-            from: range.startDate,
-            to: range.endDate,
+            from: start,
+            to: end,
             field: "avg",
           })
         : [],
     }),
-    [buckets, range],
+    [buckets, start, end],
   );
 
   const maxSeries: TimeSeries = useMemo(
@@ -136,13 +128,13 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
         ? toMetricSeries({
             points: buckets.points,
             grain: buckets.grain,
-            from: range.startDate,
-            to: range.endDate,
+            from: start,
+            to: end,
             field: "max",
           })
         : [],
     }),
-    [buckets, range],
+    [buckets, start, end],
   );
 
   const hasData = hasMetricSamples(avgSeries.points);
@@ -150,26 +142,21 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
 
   return (
     <ChartCard
-      title="Metric explorer"
+      title="Metric over time"
       actions={
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <MetricCombobox
-            streamId={streamId}
-            value={metricName ?? null}
-            onChange={setMetric}
-            className="w-64"
-          />
-          {/* The time-range filter wraps to its own line when tight, so both
-              custom datetime pickers stay reachable. */}
-          <DateRangeFilter value={range} onValueChange={setRange} />
-        </div>
+        <MetricCombobox
+          streamId={streamId}
+          value={metricName ?? null}
+          onChange={setMetric}
+          className="w-full sm:w-64"
+        />
       }
     >
       {metricName ? (
         bucketsRead.state === "error" ? (
           <QueryErrorState
             error={bucketsRead.error}
-            resource="metric samples"
+            resource="metric values"
             onRetry={() => void bucketsRead.refetch()}
           />
         ) : bucketsRead.state === "ready" ? hasData ? (
@@ -190,8 +177,8 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
                 <ExemplarLane
                   plotLeft={left}
                   exemplars={buckets?.exemplars ?? []}
-                  from={range.startDate}
-                  to={range.endDate}
+                  from={start}
+                  to={end}
                   onSelect={setPendingTraceId}
                   pendingTraceId={pendingTraceId}
                   isLowPower={isLowPower}
@@ -206,8 +193,8 @@ export function MetricQuickChart({ streamId }: MetricQuickChartProps) {
           </>
         ) : (
           <EmptyState
-            title="No samples in this range"
-            description="This metric has no data in the selected time range. Widen the range or check that the source is sending."
+            title="No values in this time range"
+            description="Choose a longer time range at the top, or check that the source sends this metric."
             footprint="chart"
           />
         ) : (

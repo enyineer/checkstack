@@ -1772,7 +1772,7 @@ export interface CheckstackClient {
   };
   logstream: Omit<InferClient<typeof LogstreamApi>, "countLogsAcrossStreams" | "createPattern" | "createStream" | "deletePattern" | "deleteStream" | "findEventsByTraceId" | "getPatternBuckets" | "getSeverityBuckets" | "getSeverityBucketsAcrossStreams" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLinkedStreamStatuses" | "listPatternAlerts" | "listPatternVariables" | "listPatterns" | "listPatternsAcrossStreams" | "listServiceNames" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "maskLine" | "searchEvents" | "searchEventsAcrossStreams" | "setPatternHidden" | "setPatternMuted" | "setSystemLinks" | "testPattern" | "updateStream"> & {
     /**
-     * Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream….
+     * Count the log lines received over a from/to window across several log streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of….
      */
     countLogsAcrossStreams: InferClient<typeof LogstreamApi>["countLogsAcrossStreams"];
     /**
@@ -2002,9 +2002,13 @@ export interface CheckstackClient {
      */
     updateMaintenance: InferClient<typeof MaintenanceApi>["updateMaintenance"];
   };
-  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getMetricBucketsByLabel" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
+  metricstream: Omit<InferClient<typeof MetricstreamApi>, "countMetricsAcrossStreams" | "countSeriesAcrossStreams" | "createStream" | "deleteStream" | "getMetricBuckets" | "getMetricBucketsByLabel" | "getStream" | "getStreamOverview" | "listImportantEvents" | "listLabelKeys" | "listLabelValues" | "listLinkedStreamStatuses" | "listMetricNames" | "listMetricNamesAcrossStreams" | "listMetricSeries" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "setSystemLinks" | "updateStream"> & {
     /**
-     * Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the….
+     * Count the metrics that reported over a from/to window across several metric streams in one call (a metric is one name in one stream, however many label sets it has): the streams linked to systemIds,….
+     */
+    countMetricsAcrossStreams: InferClient<typeof MetricstreamApi>["countMetricsAcrossStreams"];
+    /**
+     * Count the metric series that reported over a from/to window across several metric streams in one call (a series is one metric name with one label set): the streams linked to systemIds, explicit….
      */
     countSeriesAcrossStreams: InferClient<typeof MetricstreamApi>["countSeriesAcrossStreams"];
     /**
@@ -3334,7 +3338,7 @@ export interface CheckstackClient {
   };
   tracestream: Omit<InferClient<typeof TracestreamApi>, "countTracesAcrossStreams" | "createStream" | "deleteStream" | "findTraceById" | "getOpBuckets" | "getStream" | "getStreamOverview" | "getTrace" | "listImportantEvents" | "listLinkedStreamStatuses" | "listOperations" | "listServices" | "listServicesAcrossStreams" | "listStreamSummaries" | "listStreams" | "listStreamsForPicker" | "listStreamsForSystem" | "listSystemLinks" | "searchTraces" | "searchTracesAcrossStreams" | "setSystemLinks" | "updateStream"> & {
     /**
-     * Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every….
+     * Count the traces that started over a from/to window across several trace streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those….
      */
     countTracesAcrossStreams: InferClient<typeof TracestreamApi>["countTracesAcrossStreams"];
     /**
