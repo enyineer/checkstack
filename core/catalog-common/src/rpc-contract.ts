@@ -45,6 +45,37 @@ const SystemIdInputSchema = z.object({
   ),
 });
 
+const BulkDeleteInputSchema = z.object({
+  ids: z
+    .array(ResourceIdSchema)
+    .min(1, requiredMessage({ field: "at least one item", verb: "choose" }))
+    .max(1000)
+    .describe("Ids to delete."),
+});
+
+/** What happened to one id of a bulk delete. */
+export const CatalogBulkDeleteStatusSchema = z.enum([
+  "deleted",
+  "notFound",
+  "forbidden",
+  "managedInGit",
+  "error",
+]);
+export type CatalogBulkDeleteStatus = z.infer<
+  typeof CatalogBulkDeleteStatusSchema
+>;
+
+const BulkDeleteResultSchema = z.object({
+  id: z.string(),
+  status: CatalogBulkDeleteStatusSchema,
+});
+/** One id of a bulk delete and what happened to it. */
+export type CatalogBulkDeleteResult = z.infer<typeof BulkDeleteResultSchema>;
+
+const BulkDeleteOutputSchema = z.object({
+  results: z.array(BulkDeleteResultSchema),
+});
+
 const DescriptionSchema = z.string().max(10_000);
 
 const MetadataSchema = z.record(z.string(), z.unknown());
@@ -422,6 +453,37 @@ export const catalogContract = {
     .input(z.object({ id: ResourceIdSchema.describe("Id of the system to delete.") }))
     .output(z.object({ success: z.boolean() })),
 
+  /**
+   * Delete several systems in ONE request. The `bulk` mode splits `input.ids`
+   * into what the caller may manage and the rest before the handler runs, and
+   * every id gets its own result.
+   */
+  bulkDeleteSystems: proc({
+    docs: {
+      summary: "Delete several systems at once",
+      sideEffects: [
+        "Each deleted system has the same effects as `deleteSystem`.",
+      ],
+      notes: [
+        "Every id gets a result: `deleted`, `notFound`, `forbidden` (you cannot manage it), `managedInGit` or `error`. One that fails does not stop the others.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Delete several systems",
+      effect: "destructive",
+      description:
+        "Delete several systems by id in one call. Destructive and cannot be undone: it also removes their group memberships and associations. Returns one result per id; ids you cannot manage or that are managed in Git are skipped and reported. Find the ids with {{tool:catalog.listSystems}}.",
+    },
+    userType: "authenticated",
+    access: [catalogAccess.system.manage],
+    instanceAccess: { by: "bulk", idsParam: "ids" },
+    deletes: { resourceType: catalogResourceTypes.system, resultsKey: "results" },
+  })
+    .route({ method: "POST" })
+    .input(BulkDeleteInputSchema)
+    .output(BulkDeleteOutputSchema),
+
   // ==========================================================================
   // SYSTEM CONTACTS MANAGEMENT
   // ==========================================================================
@@ -792,6 +854,37 @@ export const catalogContract = {
     .output(z.object({ success: z.boolean() })),
 
   /**
+   * Delete several groups in ONE request. The `bulk` mode splits `input.ids`
+   * into what the caller may manage and the rest before the handler runs, and
+   * every id gets its own result.
+   */
+  bulkDeleteGroups: proc({
+    docs: {
+      summary: "Delete several groups at once",
+      sideEffects: [
+        "Each deleted group has the same effects as `deleteGroup`.",
+      ],
+      notes: [
+        "Every id gets a result: `deleted`, `notFound`, `forbidden` (you cannot manage it), `managedInGit` or `error`. One that fails does not stop the others.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Delete several groups",
+      effect: "destructive",
+      description:
+        "Delete several groups by id in one call. Destructive and cannot be undone; the systems in them stay. Returns one result per id; ids you cannot manage or that are managed in Git are skipped and reported. Find the ids with {{tool:catalog.listGroups}}.",
+    },
+    userType: "authenticated",
+    access: [catalogAccess.group.manage],
+    instanceAccess: { by: "bulk", idsParam: "ids" },
+    deletes: { resourceType: catalogResourceTypes.group, resultsKey: "results" },
+  })
+    .route({ method: "POST" })
+    .input(BulkDeleteInputSchema)
+    .output(BulkDeleteOutputSchema),
+
+  /**
    * Persist a new browse order for groups. `orderedIds` lists group ids in the
    * desired order; each is assigned a `sortOrder` equal to its index. Reorder
    * rewrites the SINGLE global `sortOrder` column for ALL groups at once - there
@@ -1062,6 +1155,37 @@ export const catalogContract = {
     .route({ method: "DELETE" })
     .input(EnvironmentIdInputSchema)
     .output(z.object({ success: z.boolean() })),
+
+  /**
+   * Delete several environments in ONE request. The `bulk` mode splits `input.ids`
+   * into what the caller may manage and the rest before the handler runs, and
+   * every id gets its own result.
+   */
+  bulkDeleteEnvironments: proc({
+    docs: {
+      summary: "Delete several environments at once",
+      sideEffects: [
+        "Each deleted environment has the same effects as `deleteEnvironment`.",
+      ],
+      notes: [
+        "Every id gets a result: `deleted`, `notFound`, `forbidden` (you cannot manage it), `managedInGit` or `error`. One that fails does not stop the others.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      label: "Delete several environments",
+      effect: "destructive",
+      description:
+        "Delete several environments by id in one call. Destructive and cannot be undone; they are taken off every system. Returns one result per id; ids you cannot manage or that are managed in Git are skipped and reported. Find the ids with {{tool:catalog.listEnvironments}}.",
+    },
+    userType: "authenticated",
+    access: [catalogAccess.environment.manage],
+    instanceAccess: { by: "bulk", idsParam: "ids" },
+    deletes: { resourceType: catalogResourceTypes.environment, resultsKey: "results" },
+  })
+    .route({ method: "POST" })
+    .input(BulkDeleteInputSchema)
+    .output(BulkDeleteOutputSchema),
 
   /**
    * Set or clear the ORGANIZATION's default environment (at most one; see

@@ -11,7 +11,7 @@ import {
   useSlotExtensions,
   type SlotExtensionEntry,
 } from "@checkstack/frontend-api";
-import { resolveRoute, type Gate } from "@checkstack/common";
+import { resolveRoute, type Gate, type StatusKind } from "@checkstack/common";
 import {
   catalogRoutes,
   SystemOverviewCardsSlot,
@@ -20,8 +20,9 @@ import {
 } from "@checkstack/catalog-common";
 import { Button, EmptyState, Skeleton, cn } from "@checkstack/ui";
 import { useHubReadAccess } from "./hubReadGate";
-import { setupShortcuts } from "./setupMonitoring.logic";
+import { setupShortcuts, setupText } from "./setupMonitoring.logic";
 import { overviewPending } from "./overviewPending.logic";
+import { fullWidthCards } from "./overviewLayout.logic";
 
 /** A card that says it loads, and never stops, is revealed anyway after this long. */
 const CARD_GRACE_MS = 8000;
@@ -112,7 +113,16 @@ export const SystemOverviewTab: React.FC<{
   canManageSystem: boolean;
   /** Ids of the tabs the hub shows, to offer only links that exist. */
   availableTabs: ReadonlySet<string>;
-}> = ({ system, environmentId, rail, canManageSystem, availableTabs }) => {
+  /** The status in the page header; undefined while it is not known. */
+  status: StatusKind | undefined;
+}> = ({
+  system,
+  environmentId,
+  rail,
+  canManageSystem,
+  availableTabs,
+  status,
+}) => {
   const cardsRef = useRef<HTMLDivElement>(null);
   const hasCards = useHasRenderedCards(cardsRef);
   const cards = useSlotExtensions(SystemOverviewCardsSlot);
@@ -161,6 +171,14 @@ export const SystemOverviewTab: React.FC<{
     graceElapsed,
   });
 
+  const fullWidth = fullWidthCards({
+    cards: ordered.map((card) => ({
+      id: card.id,
+      width: card.metadata?.width ?? "half",
+    })),
+    rendered,
+  });
+
   const tabHref = useCallback(
     (tabId: string) =>
       resolveRoute(catalogRoutes.routes.systemTab, {
@@ -196,7 +214,7 @@ export const SystemOverviewTab: React.FC<{
                 data-card={extension.id}
                 className={cn(
                   "min-w-0 empty:hidden",
-                  extension.metadata?.width === "full" && "md:col-span-2",
+                  fullWidth.has(extension.id) && "md:col-span-2",
                 )}
               >
                 {extension.metadata?.gate ? (
@@ -217,6 +235,7 @@ export const SystemOverviewTab: React.FC<{
             canManageSystem={canManageSystem}
             availableTabs={availableTabs}
             tabHref={tabHref}
+            status={status}
           />
         )}
       </div>
@@ -230,16 +249,13 @@ const SetupMonitoringCard: React.FC<{
   canManageSystem: boolean;
   availableTabs: ReadonlySet<string>;
   tabHref: (tabId: string) => string;
-}> = ({ canManageSystem, availableTabs, tabHref }) => {
+  status: StatusKind | undefined;
+}> = ({ canManageSystem, availableTabs, tabHref, status }) => {
   const shortcuts = setupShortcuts({ availableTabs, canManageSystem });
   return (
     <EmptyState
       title="Set up monitoring"
-      description={
-        canManageSystem
-          ? "Nothing is monitored on this system yet, so there is no status to show. Start with one of these."
-          : "Nothing is monitored on this system yet, so there is no status to show."
-      }
+      description={setupText({ status, canManageSystem })}
       data-testid="system-overview-setup"
       actions={
         shortcuts.length > 0 ? (

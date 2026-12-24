@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import { Link } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { STATUS_WORD, countLabel, resolveRoute, type StatusKind } from "@checkstack/common";
+import { STATUS_WORD, resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   CatalogApi,
   catalogRoutes,
@@ -15,7 +15,6 @@ import {
 import {
   DependencyApi,
   type Dependency,
-  type ImpactType,
 } from "@checkstack/dependency-common";
 import {
   cn,
@@ -25,14 +24,11 @@ import {
   QueryErrorState,
   linkClass,
   StatusGlyph,
-  Tooltip,
 } from "@checkstack/ui";
-import { ArrowUpRight, ArrowDownLeft, Info, Network, Zap } from "lucide-react";
-import {
-  presentDependencyImpact,
-  type DependencyDirection,
-  type ImpactTone,
-} from "../utils/impact.logic";
+import { ArrowUpRight, ArrowDownLeft, Network } from "lucide-react";
+import { ImpactChip } from "./ImpactChip";
+import type { DependencyDirection } from "../utils/impact.logic";
+import { usedForText, whichChecksText } from "./dependencyEditor.logic";
 
 type Props = { system: System };
 
@@ -45,67 +41,6 @@ interface NeighborRow {
 /** Status kind of the neighbor's own health (no data while unknown / loading). */
 function neighborStatusKind(status: SystemHealthStatus | undefined): StatusKind {
   return status ? healthStatusToKind({ status }) : "nodata";
-}
-
-/**
- * Per-tone chip classes. Deliberately NEUTRAL - impact is a static edge
- * attribute, not a live status, so it never uses the status (red/amber) palette
- * that would read as "impacted right now". Severity is ranked by emphasis
- * (foreground vs muted) and by the label, while the row's health dot remains the
- * only color-coded live signal.
- */
-const impactToneClass: Record<ImpactTone, string> = {
-  critical: "border-border bg-surface-inset text-foreground",
-  degraded: "border-border/70 bg-surface-inset text-muted-foreground",
-  informational: "border-border/60 bg-surface-inset text-muted-foreground",
-};
-
-/**
- * Impact chip for a dependency edge. Describes what the edge DOES to the system
- * ("Critical impact") rather than a live status: a neutral chip (no status
- * color) with an impact icon (not a status dot) and a direction-aware tooltip
- * spelling out the exact consequence, so it can't be misread as the neighbor
- * being down right now.
- */
-function ImpactChip({
-  impactType,
-  direction,
-  systemName,
-  neighborName,
-}: {
-  impactType: ImpactType;
-  direction: DependencyDirection;
-  systemName: string;
-  neighborName: string;
-}): React.ReactNode {
-  const { label, description, tone } = presentDependencyImpact({
-    impactType,
-    direction,
-    systemName,
-    neighborName,
-  });
-  const Icon = tone === "informational" ? Info : Zap;
-  return (
-    <Tooltip content={description}>
-      <span
-        tabIndex={0}
-        className={cn(
-          "inline-flex shrink-0 items-center gap-1 rounded border px-2 py-0.5 text-xs font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring",
-          impactToneClass[tone],
-        )}
-      >
-        <Icon className="size-3" aria-hidden />
-        {label}
-      </span>
-    </Tooltip>
-  );
-}
-
-/** Short scope summary for a dependency's scope cells. */
-function scopeSummary(dependency: Dependency): string {
-  const cells = dependency.healthCheckRules ?? [];
-  if (cells.length === 0) return "Any check, any env";
-  return countLabel({ count: cells.length, singular: "scope" });
 }
 
 /** A single neighbor row: health dot, linked name, scope, impact chip. */
@@ -123,8 +58,8 @@ function DependencyRow({
   healthStatus: SystemHealthStatus | undefined;
 }): React.ReactNode {
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
-      <div className="flex min-w-0 items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md px-2 py-1.5 transition-colors hover:bg-surface-inset">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-2">
         <StatusGlyph
           status={neighborStatusKind(healthStatus)}
           label={STATUS_WORD[neighborStatusKind(healthStatus)]}
@@ -137,8 +72,13 @@ function DependencyRow({
         >
           {name}
         </Link>
-        <span className="hidden truncate text-xs text-muted-foreground sm:inline">
-          {scopeSummary(row.dependency)}
+        <span className="text-xs text-muted-foreground">
+          {[
+            usedForText({ label: row.dependency.label }),
+            whichChecksText({ count: row.dependency.healthCheckRules?.length ?? 0 }),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
         </span>
       </div>
       <ImpactChip
@@ -177,7 +117,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
   const depsData = readyData(depsRead);
   const allowed = Boolean(systemId) && depsRead.allowed;
 
-  // Neighbor names only: a missing list falls back to the short id.
+  // Neighbor names only: a missing list shows "Unknown system".
   const systemsData = readyData(
     catalogClient.listSystems.useGatedQuery({}, { enabled: allowed }),
   );
@@ -263,7 +203,7 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
                   <DependencyRow
                     key={row.dependency.id}
                     row={row}
-                    name={nameMap.get(row.systemId) ?? row.systemId.slice(0, 8)}
+                    name={nameMap.get(row.systemId) ?? "Unknown system"}
                     systemName={system.name}
                     direction="depends-on"
                     healthStatus={healthStatuses[row.systemId]?.status}
@@ -277,14 +217,14 @@ export const SystemDependenciesPanel: React.FC<Props> = ({
             <div>
               <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                 <ArrowDownLeft className="h-3.5 w-3.5" />
-                Depended on by
+                Used by
               </div>
               <div className="mt-1 divide-y divide-border/50">
                 {downstream.map((row) => (
                   <DependencyRow
                     key={row.dependency.id}
                     row={row}
-                    name={nameMap.get(row.systemId) ?? row.systemId.slice(0, 8)}
+                    name={nameMap.get(row.systemId) ?? "Unknown system"}
                     systemName={system.name}
                     direction="depended-on-by"
                     healthStatus={healthStatuses[row.systemId]?.status}

@@ -173,7 +173,7 @@ export default createBackendPlugin({
         entityPoint.declareNonReactiveState({
           table: "dependency_derived_states",
           reason: "bookkeeping",
-          note: "Propagation cursor for downstream impact evaluation. Derived per-system state is reachable via the health entity.",
+          note: "Propagation cursor for downstream impact evaluation. What each system shows is reachable through its health.",
         });
 
         // The ONE write path for dependency edges, shared by the RPC router,

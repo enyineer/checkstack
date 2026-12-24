@@ -88,7 +88,11 @@ export const CatalogSystemRow: React.FC<CatalogSystemRowProps> = ({
           <div className="flex min-w-0 flex-wrap items-center gap-1 sm:min-w-[2rem] sm:shrink-0 sm:justify-end">
             <ExtensionSlot
               slot={SystemStateBadgesSlot}
-              context={{ system, resolvedStatus: status }}
+              context={{
+                system,
+                resolvedStatus: status,
+                statusShown: status !== undefined,
+              }}
             />
           </div>
         </div>

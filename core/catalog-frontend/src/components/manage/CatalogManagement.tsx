@@ -23,6 +23,7 @@ import { APP_DOC_SLUGS, countLabel, docsPath, doneText, CHANGES_SAVED } from "@c
 import { TipBanner } from "@checkstack/tips-frontend";
 import {
   useConfirm,
+  useToast,
   type ConfirmDeleteOptions,
   LoadingSpinner,
   AccessDenied,
@@ -59,7 +60,11 @@ const CatalogLearnMore = () => (
 import { newSystemNextStepHref } from "@checkstack/catalog-common";
 import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
-import { groupDeleteLoses } from "./deleteCopy.logic";
+import {
+  bulkAddMessage,
+  bulkDeleteMessage,
+  groupDeleteLoses,
+} from "./deleteCopy.logic";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
 import {
   collectTagOptions,
@@ -77,7 +82,7 @@ export type CatalogManagementSection = "systems" | "groups" | "environments";
 /**
  * Systems, groups and environments management (formerly the separate
  * `/systems/config` page). The Systems page renders the `systems` section in
- * its Configure mode; the Groups and Environments pages render theirs
+ * its edit mode; the Groups and Environments pages render theirs
  * inline. Every row action is gated per instance inside the lists.
  */
 export const CatalogManagement = ({
@@ -122,6 +127,7 @@ export const CatalogManagement = ({
   const [editingGroup, setEditingGroup] = useState<Group | undefined>();
 
   const confirm = useConfirm();
+  const toast = useToast();
   /** Ask for confirmation, then run `onConfirm`. */
   const confirmThenDelete = async ({
     onConfirm,
@@ -239,8 +245,34 @@ export const CatalogManagement = ({
     );
 
   // Mutations
+  /** One message for a whole bulk delete; amber when something was kept. */
+  const showBulkDeleted = ({ text, complete }: { text: string; complete: boolean }) =>
+    complete ? toast.success(text) : toast.warning(text);
+
+  /** Run several writes and say once how it went, not once per write. */
+  const addMany = async ({
+    writes,
+    ok,
+  }: {
+    writes: Promise<unknown>[];
+    ok: string;
+  }) => {
+    if (writes.length === 0) return;
+    const settled = await Promise.allSettled(writes);
+    const failed = settled.filter((write) => write.status === "rejected").length;
+    const text = bulkAddMessage({ total: writes.length, failed, ok });
+    if (failed === 0) toast.success(text);
+    else toast.error(text);
+  };
+
   const deleteSystemMutation = catalogClient.deleteSystem.useMutation({
     toast: { ok: doneText({ thing: "System", done: "deleted" }), fail: "Could not delete the system" },
+  });
+
+  const bulkDeleteSystemsMutation = catalogClient.bulkDeleteSystems.useMutation({
+    toast: { fail: "Could not delete the systems" },
+    onSuccess: ({ results }) =>
+      showBulkDeleted(bulkDeleteMessage({ results, singular: "system" })),
   });
 
   const createGroupMutation = catalogClient.createGroup.useMutation({
@@ -256,6 +288,12 @@ export const CatalogManagement = ({
 
   const deleteGroupMutation = catalogClient.deleteGroup.useMutation({
     toast: { ok: doneText({ thing: "Group", done: "deleted" }), fail: "Could not delete the group" },
+  });
+
+  const bulkDeleteGroupsMutation = catalogClient.bulkDeleteGroups.useMutation({
+    toast: { fail: "Could not delete the groups" },
+    onSuccess: ({ results }) =>
+      showBulkDeleted(bulkDeleteMessage({ results, singular: "group" })),
   });
 
   const reorderGroupsMutation = catalogClient.reorderGroups.useMutation({
@@ -275,6 +313,11 @@ export const CatalogManagement = ({
     toast: { ok: "System added to the group.", fail: "Could not add the system to the group" },
   });
 
+  // Adding many at once reports once, through `addMany`.
+  const addManyToGroupsMutation = catalogClient.addSystemToGroup.useMutation();
+  const addManyToEnvironmentMutation =
+    catalogClient.setSystemEnvironments.useMutation();
+
   const removeSystemFromGroupMutation =
     catalogClient.removeSystemFromGroup.useMutation({
       toast: { ok: "System removed from the group.", fail: "Could not remove the system from the group" },
@@ -282,6 +325,12 @@ export const CatalogManagement = ({
 
   const deleteEnvironmentMutation = catalogClient.deleteEnvironment.useMutation({
     toast: { ok: doneText({ thing: "Environment", done: "deleted" }), fail: "Could not delete the environment" },
+  });
+
+  const bulkDeleteEnvironmentsMutation = catalogClient.bulkDeleteEnvironments.useMutation({
+    toast: { fail: "Could not delete the environments" },
+    onSuccess: ({ results }) =>
+      showBulkDeleted(bulkDeleteMessage({ results, singular: "environment" })),
   });
 
   // System<->environment membership is a full-set replace; the add/remove
@@ -324,9 +373,7 @@ export const CatalogManagement = ({
       type: "systems",
       name: countLabel({ count: ids.length, singular: "system" }),
       loses: "They are taken out of every group.",
-      onConfirm: () => {
-        for (const id of ids) deleteSystemMutation.mutate({ id });
-      },
+      onConfirm: () => bulkDeleteSystemsMutation.mutate({ ids }),
     });
   };
 
@@ -350,15 +397,39 @@ export const CatalogManagement = ({
       type: "groups",
       name: countLabel({ count: ids.length, singular: "group" }),
       loses: "The systems in them stay.",
-      onConfirm: () => {
-        for (const id of ids) deleteGroupMutation.mutate({ id });
-      },
+      onConfirm: () => bulkDeleteGroupsMutation.mutate({ ids }),
     });
   };
 
   const handleAddSystemToGroup = (systemId: string, groupId: string) => {
     addSystemToGroupMutation.mutate({ groupId, systemId });
   };
+
+  const handleAddManyToGroups = (
+    pairs: { systemId: string; groupId: string }[],
+  ) => {
+    const oneSystem = new Set(pairs.map((pair) => pair.systemId)).size === 1;
+    void addMany({
+      writes: pairs.map((pair) => addManyToGroupsMutation.mutateAsync(pair)),
+      ok: oneSystem
+        ? `Added to ${countLabel({ count: pairs.length, singular: "group" })}.`
+        : `${countLabel({ count: pairs.length, singular: "system" })} added to the group.`,
+    });
+  };
+
+  const handleAddManyToEnvironment = (
+    systemIds: string[],
+    environmentId: string,
+  ) =>
+    void addMany({
+      writes: systemIds.map((systemId) =>
+        addManyToEnvironmentMutation.mutateAsync({
+          systemId,
+          environmentIds: [...(systemEnvMap.get(systemId) ?? []), environmentId],
+        }),
+      ),
+      ok: `${countLabel({ count: systemIds.length, singular: "system" })} added to the environment.`,
+    });
 
   const handleRemoveSystemFromGroup = (groupId: string, systemId: string) => {
     removeSystemFromGroupMutation.mutate({ groupId, systemId });
@@ -384,9 +455,7 @@ export const CatalogManagement = ({
       type: "environments",
       name: countLabel({ count: ids.length, singular: "environment" }),
       loses: "They are taken off every system.",
-      onConfirm: () => {
-        for (const id of ids) deleteEnvironmentMutation.mutate({ environmentId: id });
-      },
+      onConfirm: () => bulkDeleteEnvironmentsMutation.mutate({ ids }),
     });
   };
 
@@ -427,7 +496,8 @@ export const CatalogManagement = ({
     });
   };
 
-  const hasContent = systems.length > 0 || groups.length > 0;
+  const hasContent =
+    systems.length > 0 || groups.length > 0 || environments.length > 0;
 
   if (loading || accessLoading || surfaceLoading) {
     return (
@@ -436,7 +506,7 @@ export const CatalogManagement = ({
       </div>
     );
   }
-  // Configure mode needs the manage rule or a team grant on some system
+  // The edit mode needs the manage rule or a team grant on some system
   // (matches the old management route's `manageCapability`). Groups and
   // Environments stay readable; their rows gate each action.
   if (section === "systems" && !canAccessSurface) return <AccessDenied />;
@@ -558,6 +628,8 @@ export const CatalogManagement = ({
           onDeleteSystem: handleDeleteSystem,
           onBulkDeleteSystems: handleBulkDeleteSystems,
           onAddToGroup: handleAddSystemToGroup,
+          onAddManyToGroups: handleAddManyToGroups,
+          onAddManyToEnvironment: handleAddManyToEnvironment,
           onRemoveFromGroup: handleRemoveSystemFromGroup,
           onClearFilters: browse.filters.clear,
         })}
@@ -583,6 +655,7 @@ export const CatalogManagement = ({
             reorderGroupsMutation.mutate({ orderedIds })
           }
           onAddToGroup={handleAddSystemToGroup}
+          onAddManyToGroups={handleAddManyToGroups}
           onRemoveFromGroup={handleRemoveSystemFromGroup}
           onClearFilters={browse.filters.clear}
         />

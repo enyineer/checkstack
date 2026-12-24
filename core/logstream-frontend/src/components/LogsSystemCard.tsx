@@ -1,5 +1,5 @@
 import { resolveRoute } from "@checkstack/common";
-import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
+import { readyData, usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import { LinkedStreamsCard } from "@checkstack/telemetry-frontend";
 import { QueryErrorState } from "@checkstack/ui";
@@ -21,6 +21,10 @@ export function LogsSystemCard({ system }: SlotProps) {
   const read = client.listStreamsForSystem.useGatedQuery({
     systemId: system.id,
   });
+  // false-all-clear-safe: a failed or denied read shows no statement at all.
+  const statuses = readyData(
+    client.listLinkedStreamStatuses.useGatedQuery({ systemIds: [system.id] }),
+  )?.matches;
 
   // A failed read says so (the card would otherwise self-hide as if nothing
   // were linked); denied / loading render nothing.
@@ -40,6 +44,7 @@ export function LogsSystemCard({ system }: SlotProps) {
       title="Logs"
       icon={ScrollText}
       streams={read.data.streams}
+      statuses={statuses}
       buildHref={(streamId) =>
         resolveRoute(logstreamRoutes.routes.detail, { streamId })
       }

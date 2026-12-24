@@ -444,6 +444,7 @@ export function createCatalogWriteService({
     return result;
   };
 
+  /** Returns whether there was a system to delete. */
   const deleteSystem = async ({
     id,
     emitHook,
@@ -488,6 +489,7 @@ export function createCatalogWriteService({
       cache.invalidateContacts(id),
     ]);
     await broadcastChanged({ entity: "system", action: "deleted", id });
+    return deleted;
   };
 
   // ── Groups ───────────────────────────────────────────────────────────
@@ -609,6 +611,7 @@ export function createCatalogWriteService({
     return fullGroup;
   };
 
+  /** Returns whether there was a group to delete. */
   const deleteGroup = async ({
     id,
     emitHook,
@@ -647,6 +650,7 @@ export function createCatalogWriteService({
     });
     await cache.invalidateTopology();
     await broadcastChanged({ entity: "group", action: "deleted", id });
+    return deleted;
   };
 
   const reorderGroups = async ({
@@ -819,6 +823,7 @@ export function createCatalogWriteService({
     return updated;
   };
 
+  /** Returns whether there was an environment to delete. */
   const deleteEnvironment = async ({
     id,
     emitHook,
@@ -827,11 +832,12 @@ export function createCatalogWriteService({
     /** The caller's hook emitter (RPC context); defaults to the plugin's. */
     emitHook?: EmitHookFn;
   }) => {
+    let deleted = true;
     // Streams and other consumers drop their reference to the environment
     // when the recorded event is delivered.
     await store.inTransaction({
       run: async ({ tx, store: txStore }) => {
-        const deleted = (await txStore.deleteEnvironment(id)) !== false;
+        deleted = (await txStore.deleteEnvironment(id)) !== false;
         if (!deleted) return;
         await withEmitter({
           emitHook,
@@ -848,6 +854,7 @@ export function createCatalogWriteService({
       },
     });
     await broadcastChanged({ entity: "environment", action: "deleted", id });
+    return deleted;
   };
 
   /** Set (or clear) the organization's default environment. */

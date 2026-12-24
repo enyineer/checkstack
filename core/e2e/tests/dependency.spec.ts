@@ -126,11 +126,11 @@ test.describe("dependency map", () => {
     await dialog.getByRole("link", { name: "New dependency" }).click();
 
     // Pick the target system as the upstream dependency in the searchable
-    // "Depends on (upstream)" picker.
+    // "Which system does this one depend on?" picker.
     await pickResource({
       page,
       scope: dialog,
-      label: /^Depends on \(upstream\)/,
+      label: /^Which system does this one depend on\?/,
       name: TARGET_SYSTEM,
     });
 
@@ -167,6 +167,50 @@ test.describe("dependency map", () => {
     // false-negatives on SVG edges (a horizontal edge path has a zero-height
     // bounding box and reads as "hidden" even when painted).
     await expect(page.locator(".react-flow__edge").first()).toBeAttached();
+
+    // The map opens at a size at which the text in a box can be read.
+    const zoom = () =>
+      page.locator(".react-flow__viewport").evaluate(
+        (viewport) => new DOMMatrix(getComputedStyle(viewport).transform).a,
+      );
+    await expect.poll(zoom).toBeGreaterThanOrEqual(0.7);
+    // Systems nothing connects are named in a closed list, not drawn.
+    for (const node of await page.locator(".react-flow__node").all()) {
+      await expect(node).toContainText(/Depends on/i);
+    }
+  });
+
+  test("a phone opens the list, with the map one tap away", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/systems/map");
+    const row = page
+      .getByTestId("dependency-list")
+      .getByRole("listitem")
+      .filter({ hasText: `Depends on ${TARGET_SYSTEM}` });
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator(".react-flow")).toHaveCount(0);
+    await page.getByRole("radio", { name: "Map" }).click();
+    await expect(page.locator(".react-flow__edge").first()).toBeAttached({ timeout: 30_000 });
+  });
+
+  test("the actions in the header of a system share one line on a phone", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/systems?configure=1");
+    await page
+      .getByRole("button", { name: `Edit ${SOURCE_SYSTEM}` })
+      .first()
+      .click({ timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: SOURCE_SYSTEM })).toBeVisible({ timeout: 30_000 });
+    // The assistant's button is there only when an AI provider is set up.
+    const tops: number[] = [];
+    for (const name of [/^Follow/, "Ask the assistant", /^More actions/]) {
+      const button = page.getByRole("main").getByRole("button", { name }).first();
+      if (!(await button.isVisible())) continue;
+      const box = await button.boundingBox();
+      if (box) tops.push(Math.round(box.y));
+    }
+    expect(tops.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(tops).size).toBe(1);
   });
 
   test("shows edges to a read-only member without manage access on any system", async ({

@@ -21,9 +21,9 @@ export interface SystemMemoryButtonProps {
 }
 
 /**
- * A compact "Assistant Memories" button for a system detail sidebar. The
- * owning domain plugin (catalog) mounts it in its System Details "About"
- * sidebar via `loadSystemMemoryButton`.
+ * The button of the "Assistant memory" card in a system's settings. The
+ * owning domain plugin (catalog) draws the card with its title and mounts this
+ * inside via `loadSystemMemoryButton`.
  * Clicking it opens a Sheet listing the `system`-scoped memories the assistant
  * has saved about THIS system. This replaces the old always-open card that ate
  * the whole sidebar.
@@ -44,14 +44,10 @@ export function SystemMemoryButton({
   if (!canReadMemory) return null;
 
   return (
-    <div className="border-t border-border/60 pt-4">
-      <Button
-        variant="secondary"
-        className="w-full justify-start"
-        onClick={() => setOpen(true)}
-      >
-        <Brain className="mr-2 h-4 w-4" />
-        Assistant memories
+    <>
+      <Button variant="secondary" size="sm" onClick={() => setOpen(true)}>
+        <Brain className="mr-2 h-4 w-4" aria-hidden />
+        Show what the assistant remembers
       </Button>
 
       <Sheet open={open} onOpenChange={setOpen}>
@@ -59,8 +55,8 @@ export function SystemMemoryButton({
           <SheetHeader>
             <SheetTitle>Assistant memory</SheetTitle>
             <SheetDescription>
-              Durable facts the assistant has saved about {systemName}. Delete
-              any that are stale, or toggle whether one is always applied.
+              What the assistant has saved about {systemName}. Delete what is
+              out of date, or choose what it always takes into account.
             </SheetDescription>
           </SheetHeader>
           <SheetBody>
@@ -72,6 +68,6 @@ export function SystemMemoryButton({
           </SheetBody>
         </SheetContent>
       </Sheet>
-    </div>
+    </>
   );
 }

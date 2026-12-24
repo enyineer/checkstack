@@ -16,6 +16,7 @@ import {
   type TriageIssue,
   type TriageIssueDraft,
   TRIAGE_ALL_SCOPE,
+  verdictsFromGroups,
   type TriageScope,
   type TriageScopeInfo,
   type TriageScopeOption,
@@ -63,13 +64,13 @@ import {
   earlySignalsResult,
 } from "./home-counts";
 
-/** Each group's verdict keyed by system id (the `parentRecord` key). */
+/** Each listed system's verdict (folded ones included) keyed by system id (the `parentRecord` key). */
 export function systemStatusesOf({
   groups,
 }: {
-  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status">>;
+  groups: ReadonlyArray<Pick<TriageGroup, "systemId" | "status" | "downstream">>;
 }): GetIssuesOutput["systemStatuses"] {
-  return Object.fromEntries(groups.map((group) => [group.systemId, group.status]));
+  return Object.fromEntries(verdictsFromGroups({ groups }));
 }
 
 /** Default freshness ceiling of a cached source result. */
@@ -889,8 +890,6 @@ export function createTriageService({
       });
       outsideScope = countOutsideScope({
         groups: outsideBuilt.groups,
-        issuesBySystem: outside,
-        environmentId: input.environmentId,
       });
     }
 

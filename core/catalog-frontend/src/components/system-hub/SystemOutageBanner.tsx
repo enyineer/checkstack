@@ -39,6 +39,42 @@ const factValue = ({ fact }: { fact: BannerFact }): React.ReactNode => (
 );
 
 /**
+ * What to do about a system with a problem: Acknowledge, and the ONE filled
+ * button ("Open INC-208"). The banner and the preview drawer both use it.
+ */
+export const SystemResponseActions: React.FC<{
+  systemId: string;
+  acknowledgement: TriageAcknowledgement | null | undefined;
+  /** Whether triage is readable (Acknowledge needs it). */
+  triageAvailable: boolean;
+  primary: ReportedAction | undefined;
+  onSelectAction: (id: string) => void;
+}> = ({ systemId, acknowledgement, triageAvailable, primary, onSelectAction }) => {
+  const primaryState = primary?.state;
+  return (
+    <>
+      {triageAvailable && (
+        <AcknowledgeButton
+          systemId={systemId}
+          acknowledged={acknowledgement !== null && acknowledgement !== undefined}
+        />
+      )}
+      {primary &&
+        primaryState &&
+        (primaryState.href ? (
+          <Button asChild size="sm">
+            <Link to={primaryState.href}>{resolveText(primaryState.label)}</Link>
+          </Button>
+        ) : (
+          <Button size="sm" onClick={() => onSelectAction(primary.id)}>
+            {resolveText(primaryState.label)}
+          </Button>
+        ))}
+    </>
+  );
+};
+
+/**
  * The outage banner (down, degraded, maintenance): a bordered box with a 3px
  * status-colored top rule and a two-column grid of labeled facts (Down for,
  * Failing, Response, Reach) from `catalog.getSystemSituation`, then the shared
@@ -100,25 +136,13 @@ export const SystemOutageBanner: React.FC<{
         )}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {triageAvailable && (
-          <AcknowledgeButton
-            systemId={systemId}
-            acknowledged={
-              acknowledgement !== null && acknowledgement !== undefined
-            }
-          />
-        )}
-        {primary &&
-          primaryState &&
-          (primaryState.href ? (
-            <Button asChild size="sm">
-              <Link to={primaryState.href}>{resolveText(primaryState.label)}</Link>
-            </Button>
-          ) : (
-            <Button size="sm" onClick={() => onSelectAction(primary.id)}>
-              {resolveText(primaryState.label)}
-            </Button>
-          ))}
+        <SystemResponseActions
+          systemId={systemId}
+          acknowledgement={acknowledgement}
+          triageAvailable={triageAvailable}
+          primary={primary}
+          onSelectAction={onSelectAction}
+        />
       </div>
     </Panel>
   );

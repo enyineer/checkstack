@@ -285,24 +285,27 @@ export function useActiveSection(
   return active;
 }
 
-/** Scroll an anchor into view and focus it (a section focuses its heading). */
+/**
+ * Scroll an anchor into view and focus it (a section focuses its heading).
+ * Returns whether the anchor was on the page.
+ */
 export function scrollToEditorAnchor({
   anchor,
   isSection,
 }: {
   anchor: string;
   isSection: boolean;
-}): void {
+}): boolean {
   if (isSection) {
     const section = document.querySelector<HTMLElement>(`#${CSS.escape(anchor)}`);
     section?.scrollIntoView({ block: "start", behavior: "smooth" });
     section
       ?.querySelector<HTMLElement>(`#${CSS.escape(`${anchor}-title`)}`)
       ?.focus({ preventScroll: true });
-    return;
+    return section !== null;
   }
   const element = findFieldElement({ id: anchor });
-  if (!element) return;
+  if (!element) return false;
   focusField({
     element,
     block: anchorScrollBlock({
@@ -311,7 +314,11 @@ export function scrollToEditorAnchor({
     }),
     behavior: "smooth",
   });
+  return true;
 }
+
+/** How long a jump waits for a field that its section is still putting on the page. */
+const JUMP_WAIT_MS = 2000;
 
 /**
  * The state of an editor page's sections: which are expanded, which is being
@@ -343,16 +350,27 @@ export function useEditorSections<Id extends string>({
       })),
     [prefix, sections],
   );
+  // A jump happens once per request. It must not run again because the sections
+  // changed later: that would take the cursor away from someone who types.
+  const anchoredRef = React.useRef(anchored);
+  anchoredRef.current = anchored;
   React.useLayoutEffect(() => {
     if (!pendingJump) return;
-    const frame = requestAnimationFrame(() =>
-      scrollToEditorAnchor({
-        anchor: pendingJump.anchor,
-        isSection: anchored.some((section) => section.anchor === pendingJump.anchor),
-      }),
-    );
+    const { anchor } = pendingJump;
+    const startedAt = performance.now();
+    let frame = 0;
+    // Look again until the field is there: a section can open before its form
+    // has rendered.
+    const attempt = () => {
+      const landed = scrollToEditorAnchor({
+        anchor,
+        isSection: anchoredRef.current.some((section) => section.anchor === anchor),
+      });
+      if (!landed && performance.now() - startedAt < JUMP_WAIT_MS) frame = requestAnimationFrame(attempt);
+    };
+    frame = requestAnimationFrame(attempt);
     return () => cancelAnimationFrame(frame);
-  }, [pendingJump, anchored]);
+  }, [pendingJump]);
 
   const active = useActiveSection(anchored);
   const issueCounts = issueCountsBySection({ sections, issues });

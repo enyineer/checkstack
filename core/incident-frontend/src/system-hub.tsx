@@ -86,6 +86,16 @@ function useDeclareIncidentMenu({
   };
 }
 
+const declareIncidentAction = ext.metadata(SystemActionsSlot, {
+  id: "system-action.declare",
+  metadata: {
+    placement: "menu",
+    order: 10,
+    group: "respond",
+    useAction: useDeclareIncidentMenu,
+  },
+});
+
 /** Every system hub contribution of the incident plugin. */
 export const incidentSystemHubExtensions = [
   defineSystemTab({
@@ -95,6 +105,13 @@ export const incidentSystemHubExtensions = [
     label: "Incidents",
     order: 40,
     configurable: true,
+    emptyState: {
+      title: "No incidents yet",
+      things: "incidents",
+      description:
+        "People report an incident when users notice a problem. A failing health check alone does not make one.",
+      action: declareIncidentAction,
+    },
     // Badge: the same query (and key) the tab body issues. The list is read
     // page by page, so the data comes from a hook; the gate still derives from
     // the procedure it reads.
@@ -147,13 +164,5 @@ export const incidentSystemHubExtensions = [
       useAction: useDeclareIncidentPrimary,
     },
   }),
-  ext.metadata(SystemActionsSlot, {
-    id: "system-action.declare",
-    metadata: {
-      placement: "menu",
-      order: 10,
-      group: "respond",
-      useAction: useDeclareIncidentMenu,
-    },
-  }),
+  declareIncidentAction,
 ];
