@@ -2462,12 +2462,12 @@ interface SettingsSaveBarProps { dirty: boolean; pending?: boolean; onSave?: () 
 
 ### SettingsSection
 ```ts
-function SettingsSection({ id, title, description, actions, className, children, }: SettingsSectionProps): React.ReactElement
+function SettingsSection({ id, title, keepTitle, description, actions, className, children, }: SettingsSectionProps): React.ReactElement
 ```
 
 ### SettingsSectionProps
 ```ts
-interface SettingsSectionProps { id: string; title?: string; description?: React.ReactNode; actions?: React.ReactNode; className?: string; children: React.ReactNode; }
+interface SettingsSectionProps { id: string; title?: string; keepTitle?: boolean; description?: React.ReactNode; actions?: React.ReactNode; className?: string; children: React.ReactNode; }
 ```
 
 ### Sheet

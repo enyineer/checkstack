@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { createSystemViaEditor } from "./support/catalog";
-import { listOf, listRow } from "./support/lists";
+import { listOf } from "./support/lists";
 import { setDarkAndSettle, setLight } from "./support/theme";
 
 /**
@@ -99,10 +99,10 @@ test("on a phone the menu stays beside the button and the save bar stays small",
   const name = `settings-frame-${NS}`;
   await page.goto("/systems?configure=1");
   await createSystemViaEditor({ page, name });
-  await page.goto("/systems?configure=1");
-  const link = await listRow({ page, text: name }).locator('a[href^="/systems/"]').first().getAttribute("href");
-  const systemId = /\/systems\/([^/?]+)/.exec(link ?? "")?.[1];
+  // Saving returns to the list with the id of the new system.
+  const systemId = new URL(page.url()).searchParams.get("created");
   expect(systemId).toBeTruthy();
+  await page.goto("/systems?configure=1");
   for (const width of [390, 320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect(listOf(page).getByText(name, { exact: true })).toBeVisible();
@@ -116,7 +116,7 @@ test("on a phone the menu stays beside the button and the save bar stays small",
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 844 });
     await page.goto(hub);
-    const menu = page.locator("main header, main").first().getByRole("button", { name: /more/i }).first();
+    const menu = page.getByRole("main").getByRole("button", { name: /^More actions/ }).first();
     await expect(menu).toBeVisible({ timeout: NAV });
     const lines = await menu.evaluate((button) => {
       // The menu's own box is the last child of the row; the buttons are before it.
