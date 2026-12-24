@@ -1371,6 +1371,18 @@ export const healthCheckContract = {
             "Only runs where this rule failed: the `key` of an assertion outcome in a run result.",
           ),
         /**
+         * Only the newest run that did not pass of each listed check on its
+         * system: why each of them fails, in one read (the health check list).
+         */
+        latestFailureOf: z
+          .array(z.object({ configurationId: ResourceIdSchema, systemId: ResourceIdSchema }))
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(
+            "Only the newest degraded or failed run of each listed check on its system: why each of them fails, in one call.",
+          ),
+        /**
          * Restrict to runs of a single environment (server-side DB filter).
          * `null` → env-less slice; omitted → no env filter (all runs of
          * the (system, configuration)). Same semantics as `getHistory`.

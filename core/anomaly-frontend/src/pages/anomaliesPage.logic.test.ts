@@ -4,9 +4,10 @@ import {
   anomaliesTabFromSearch,
   anomalyPageInput,
   anomalyStateWord,
-  describeDeviation,
-  describeDeviationDetail,
+  describeFactor,
+  detectedView,
   detectedViewCount,
+  DETECTED_VIEWS,
   detectedViewFromSearch,
 } from "./anomaliesPage.logic";
 
@@ -39,7 +40,7 @@ describe("tab and view from the URL", () => {
 });
 
 describe("anomalyPageInput", () => {
-  it("open view: open states, active only, no time window", () => {
+  it("open view: confirmed anomalies only, no time window", () => {
     expect(
       anomalyPageInput({
         view: "open",
@@ -52,7 +53,7 @@ describe("anomalyPageInput", () => {
       limit: 50,
       systemIds: ["sys-1"],
       environmentId: "env-1",
-      states: ["anomaly", "suspicious"],
+      states: ["anomaly"],
       suppression: "active",
     });
   });
@@ -107,8 +108,8 @@ describe("anomalyPageInput", () => {
 
 describe("detectedViewCount", () => {
   const counts = { active: 2, suspicious: 3, suppressed: 1 };
-  it("sums open rows and reports suppressed", () => {
-    expect(detectedViewCount({ view: "open", counts })).toBe(5);
+  it("counts what each view lists", () => {
+    expect(detectedViewCount({ view: "open", counts })).toBe(2);
     expect(detectedViewCount({ view: "early", counts })).toBe(3);
     expect(detectedViewCount({ view: "suppressed", counts })).toBe(1);
     expect(detectedViewCount({ view: "history", counts })).toBeUndefined();
@@ -116,66 +117,56 @@ describe("detectedViewCount", () => {
   });
 });
 
-describe("describeDeviation", () => {
-  const spike = {
-    observedValue: "5760",
-    baselineValue: 2400,
-    deviation: 3.1,
-    kind: "spike" as const,
-    direction: "above" as const,
-  };
-
-  it("describes a spike with its unit and a plain ratio, never sigma", () => {
-    const text = describeDeviation({
-      anomaly: spike,
-      fieldPath: "latencyMs",
-    });
-    expect(text).toBe("5.7 s, usually 2.4 s (2.4x higher)");
-    expect(text).not.toContain("σ");
+describe("DETECTED_VIEWS", () => {
+  it("each view has its own name and sentence, and Open does not promise watched values", () => {
+    expect(new Set(DETECTED_VIEWS.map((view) => view.description)).size).toBe(DETECTED_VIEWS.length);
+    expect(detectedView({ view: "open" }).description).toBe(
+      "Confirmed anomalies that are still going on.",
+    );
+    expect(DETECTED_VIEWS.map((view) => view.label)).toEqual([
+      "Open",
+      "Possible",
+      "Ignored",
+      "History",
+    ]);
   });
+});
 
-  it("keeps sub-second values in ms and handles lower readings", () => {
-    expect(
-      describeDeviation({
-        anomaly: { ...spike, observedValue: "120", baselineValue: 480, direction: "below" },
-        fieldPath: "latencyMs",
-      }),
-    ).toBe("120 ms, usually 480 ms (4.0x lower)");
-  });
+describe("describeFactor", () => {
+  const spike = { observedValue: "5760", baselineValue: 2400, kind: "spike" as const };
 
-  it("puts the sigma value in the tooltip text", () => {
-    expect(describeDeviationDetail({ anomaly: spike })).toBe(
-      "3.1 standard deviations above normal",
+  it("says how far a value is from the usual one, never in sigma", () => {
+    expect(describeFactor({ anomaly: spike })).toBe("2.4 times higher than usual");
+    expect(describeFactor({ anomaly: { ...spike, observedValue: "120", baselineValue: 480 } })).toBe(
+      "4 times lower than usual",
     );
   });
 
-  it("falls back to the raw value without a baseline", () => {
-    expect(
-      describeDeviation({
-        anomaly: {
-          observedValue: "DOWN",
-          baselineValue: null,
-          deviation: 0,
-          kind: "drift",
-          direction: "changed",
-        },
-        fieldPath: "collectors.x.y.state",
-      }),
-    ).toBe("DOWN");
+  it("says nothing where a ratio means nothing", () => {
+    for (const change of [
+      { observedValue: "DOWN" },
+      { observedValue: "" },
+      { baselineValue: null },
+      { baselineValue: 0 },
+      { observedValue: "2401" },
+      { kind: "drift" as const },
+    ]) {
+      expect(describeFactor({ anomaly: { ...spike, ...change } })).toBeUndefined();
+    }
   });
 });
 
 describe("anomalyStateWord", () => {
-  it("prefers Suppressed over the state for open rows", () => {
+  it("prefers Ignored over the state for open rows", () => {
     expect(
       anomalyStateWord({ anomaly: { state: "anomaly", suppressedAt: "x" } }),
-    ).toBe("Suppressed");
+    ).toBe("Ignored");
     expect(
       anomalyStateWord({ anomaly: { state: "recovered", suppressedAt: "x" } }),
     ).toBe("Recovered");
     expect(
       anomalyStateWord({ anomaly: { state: "suspicious", suppressedAt: null } }),
-    ).toBe("Suspicious");
+    ).toBe("Possible");
   });
 });
 

@@ -707,7 +707,7 @@ type TDigestState = number[];
 
 ### TransportFailureRecord
 ```ts
-interface TransportFailureRecord { stage: TransportStageId; timedOut: boolean; message: string; }
+interface TransportFailureRecord { stage: TransportStageId; timedOut: boolean; message: string; code?: string; }
 ```
 
 ### TransportStageError
@@ -867,7 +867,7 @@ function createOwnedRegistry<TDefinition>(options: CreateOwnedRegistryOptions<TD
 
 ### createServiceRef
 ```ts
-function createServiceRef<T>({ plugin, id: localId, }: CreateServiceRefInput): ServiceRef<T>
+function createServiceRef<T>(input: CreateServiceRefInput): ServiceRef<T>
 ```
 
 ### createSingleOwnerExtensionPoint

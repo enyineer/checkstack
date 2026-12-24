@@ -17,10 +17,10 @@ const CALL_STATUS_LABELS: Record<CallStatus, string> = {
 };
 
 const OUTCOME_TEXT: Record<CallOutcome, string> = {
-  acknowledge: "The caller acknowledged the alert",
-  escalate: "The caller asked for the next step of the escalation",
-  decline: "The caller declined",
-  timeout: "The caller did not answer the question",
+  acknowledge: "The person called acknowledged the alert",
+  escalate: "The person called asked for the next step of the escalation",
+  decline: "The person called declined",
+  timeout: "The person called did not answer the question",
   hangup: "The call ended without an answer to the alert",
 };
 

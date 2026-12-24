@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import {
   ANOMALY_ENGINE_DEFAULTS,
   ANOMALY_SENSITIVITY_LABELS,
@@ -14,7 +15,7 @@ import {
  * declared default, else nothing (the engine default applies).
  */
 export interface AnomalyFieldMeta {
-  /** The stored field path (`collectors.<item id>.<field>`), shown secondary. */
+  /** The stored field path (`collectors.<item id>.<field>`), never shown. */
   path: string;
   /** What a person calls the field ("Status code"). */
   label: string;
@@ -195,16 +196,12 @@ function describeBehavior(direction: AnomalyDirection | undefined): string {
       return "moves away from";
     }
     case "dominance": {
-      return "flips from";
+      return "differs from";
     }
     default: {
-      return "deviates from";
+      return "is far from";
     }
   }
-}
-
-function pluralize({ word, count }: { word: string; count: number }): string {
-  return count === 1 ? word : `${word}s`;
 }
 
 /** The plain-language line above a row's form. */
@@ -215,11 +212,11 @@ export function fieldSummary({
   meta: AnomalyFieldMeta;
   value: AnomalyFieldConfig;
 }): string {
-  if (value.enabled === false) return "Anomaly detection is off for this field.";
+  if (value.enabled === false) return "Anomaly detection is off for this value.";
   const window = value.confirmationWindow ?? ANOMALY_ENGINE_DEFAULTS.confirmationWindow;
-  const checks = `${window} consecutive ${pluralize({ word: "check", count: window })}`;
+  const checks = `${countLabel({ count: window, singular: "run" })}${window === 1 ? "" : " in a row"}`;
   if (isCategoricalField({ meta, direction: value.direction })) {
-    return `Alerts when the value flips from its dominant state for ${checks}.`;
+    return `Alerts when the value is not the one it nearly always is, for ${checks}.`;
   }
   const floors: string[] = [];
   if ((value.minAbsoluteDelta ?? 0) > 0) {
@@ -233,5 +230,5 @@ export function fieldSummary({
     ? ` Sensitivity: ${ANOMALY_SENSITIVITY_LABELS[value.sensitivity].label.toLowerCase()}.`
     : "";
   const behavior = value.direction ? ` (${ANOMALY_DIRECTION_LABELS[value.direction].label.toLowerCase()})` : "";
-  return `Alerts when the value ${describeBehavior(value.direction)} the recent baseline${behavior} for ${checks}${floorClause}.${sensitivity}`;
+  return `Alerts when the value ${describeBehavior(value.direction)} what is usual${behavior}, for ${checks}${floorClause}.${sensitivity}`;
 }

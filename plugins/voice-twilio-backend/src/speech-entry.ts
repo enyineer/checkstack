@@ -23,7 +23,7 @@ export const twilioSpeechEntry: SpeechLibraryEntry = {
     languages: { kind: "many", tags: [] },
     cost: "Included in Twilio call pricing, speech recognition is billed per use",
     privacy:
-      "The texts of your calls and the voices of callers are processed by Twilio.",
+      "The texts of your calls and the voices of the people called are processed by Twilio.",
     pros: ["Nothing to install", "Answers fast"],
     cons: ["Only for calls that Twilio places", "Audio leaves your servers"],
     licenses: [

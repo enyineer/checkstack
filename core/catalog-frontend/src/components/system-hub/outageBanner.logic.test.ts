@@ -131,6 +131,30 @@ describe("buildOutageBanner", () => {
     });
   });
 
+  it("gives a missed SLO as the reason in one plain sentence, not as a failing check", () => {
+    const slo = {
+      sourceId: "slo",
+      kind: "slo" as const,
+      id: "o1",
+      name: "99.9% over 30 days",
+      status: "degraded" as const,
+      since: null,
+      locations: null,
+      lastResult: "SLO missed: up 99.5% of the last 30 days, target 99.9%",
+      lastResultAt: null,
+      href: "/slos/o1",
+    };
+    const reason = (failing: SystemSituation["failing"]) =>
+      buildOutageBanner({
+        status: "degraded",
+        situation: situation({ failing }),
+        now,
+        formatTime,
+      })?.facts.find((fact) => fact.id === "failing");
+    expect(reason([slo])).toEqual({ id: "failing", label: "Reason", text: slo.lastResult });
+    expect(reason([slo, { ...slo, id: "o2" }])?.text).toBe(`${slo.lastResult} · 1 more problem`);
+  });
+
   it("names the dependency that took the system down, the worst first", () => {
     const facts = buildOutageBanner({
       status: "down",

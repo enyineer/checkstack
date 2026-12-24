@@ -324,7 +324,7 @@ function CallBuilderForm({
   return (
     <PageLayout
       title={editorTitle({ kind: "call flow", mode, name: flow?.name })}
-      subtitle="What the caller hears, and what happens when they press a key."
+      subtitle="What people hear when Checkstack calls, and what happens when they press a key."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -369,7 +369,7 @@ function CallBuilderForm({
 
         <EditorSection
           {...editor.sectionProps("flow")}
-          description="What the caller hears, step by step. Every answer needs a next step: a key, a spoken answer, and no answer at all."
+          description="What people hear, step by step. Every answer needs a next step: a key, a spoken answer, and no answer at all."
           summary={`${countLabel({ count: draft.graph.nodes.length, singular: "step" })}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
           actions={
             <div className="flex items-center gap-2">

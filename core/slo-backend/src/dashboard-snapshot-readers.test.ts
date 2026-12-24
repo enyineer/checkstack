@@ -5,7 +5,7 @@ import { sloObjectivesSnapshotReader } from "./dashboard-snapshot-readers";
 
 const item = {
   objective: { id: "obj-1", name: "Availability", target: 99.9, windowDays: 30 },
-  status: null,
+  status: { healthCheckConfigurationName: null },
 };
 
 function args({

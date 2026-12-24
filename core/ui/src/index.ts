@@ -142,6 +142,7 @@ export {
   systemsColumn,
   teamColumn,
   timeColumn,
+  withFacetValue,
 } from "./components/DataTable";
 export { ActionIcon, type ActionKind } from "./components/ActionIcon";
 export {
@@ -592,7 +593,6 @@ export {
   type ResultViewerMode,
   type ResultViewerProps,
   type RuleFlip,
-  type TimingChange,
   type ValueChange,
   diffResultEnvelopes,
 } from "./components/ResultViewer";

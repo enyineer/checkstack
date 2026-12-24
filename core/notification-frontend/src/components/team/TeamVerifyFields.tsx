@@ -35,8 +35,9 @@ function useNow({ active }: { active: boolean }): number {
 }
 
 /**
- * The Verify section's content: send a code to the destination, type it
- * back, send it again after a cooldown. A confirmed channel just says so.
+ * The Verify section's content: the code to type back, and sending it again
+ * after a cooldown. The save bar sends the first code and confirms it, so no
+ * button is there twice. A confirmed channel just says so.
  */
 export function TeamVerifyFields({
   channelName,
@@ -77,10 +78,7 @@ export function TeamVerifyFields({
   return (
     <div className="space-y-4">
       {challenge === undefined && (
-        <p className="text-sm text-muted-foreground">
-          Checkstack sends a 6-digit code to {channelName || "the channel"}. Type it here to start
-          delivery. Until then it receives nothing.
-        </p>
+        <p className="text-sm text-muted-foreground">No code was sent yet.</p>
       )}
       {challenge?.note &&
         (challenge.ok ? (
@@ -93,37 +91,34 @@ export function TeamVerifyFields({
           className="space-y-2"
           onSubmit={(event) => {
             event.preventDefault();
-            onConfirm();
+            if (!busy && code.trim() !== "") onConfirm();
           }}
         >
           <Label htmlFor={TEAM_CHANNEL_CODE_ANCHOR}>Code</Label>
-          <div className="flex flex-wrap items-center gap-2">
-            <Input
-              id={TEAM_CHANNEL_CODE_ANCHOR}
-              value={code}
-              onChange={(event) => onCodeChange(event.target.value)}
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              placeholder="6-digit code"
-              className="w-40"
-            />
-            <Button type="submit" size="sm" disabled={busy || code.trim() === ""}>
-              Confirm
-            </Button>
-          </div>
+          <Input
+            id={TEAM_CHANNEL_CODE_ANCHOR}
+            value={code}
+            onChange={(event) => onCodeChange(event.target.value)}
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            placeholder="6-digit code"
+            className="w-40"
+          />
         </form>
       )}
       <FormError className="text-xs">{codeError}</FormError>
-      <Button
-        type="button"
-        size="sm"
-        variant="secondary"
-        disabled={busy || remaining > 0}
-        onClick={onSend}
-      >
-        <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden />
-        {challenge === undefined ? "Send code" : resendLabel({ remainingSeconds: remaining })}
-      </Button>
+      {challenge?.challengeId && (
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={busy || remaining > 0}
+          onClick={onSend}
+        >
+          <Send className="mr-1.5 h-3.5 w-3.5" aria-hidden />
+          {resendLabel({ remainingSeconds: remaining })}
+        </Button>
+      )}
     </div>
   );
 }

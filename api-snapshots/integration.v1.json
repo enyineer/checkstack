@@ -210,6 +210,63 @@
         "type": "array"
       }
     },
+    "getConnectionUsage": {
+      "input": {
+        "properties": {
+          "id": {
+            "maxLength": 255,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "operationType": "query",
+      "output": {
+        "additionalProperties": false,
+        "properties": {
+          "complete": {
+            "type": "boolean"
+          },
+          "hiddenCount": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "uses": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "href": {
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kindLabel",
+                "name"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "uses",
+          "hiddenCount",
+          "complete"
+        ],
+        "type": "object"
+      }
+    },
     "listConnectionSummaries": {
       "input": {
         "properties": {
@@ -459,12 +516,16 @@
             },
             "qualifiedId": {
               "type": "string"
+            },
+            "usedBy": {
+              "type": "string"
             }
           },
           "required": [
             "qualifiedId",
             "displayName",
-            "ownerPluginId"
+            "ownerPluginId",
+            "usedBy"
           ],
           "type": "object"
         },

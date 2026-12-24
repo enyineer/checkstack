@@ -177,7 +177,7 @@ export function speechNotices({
     notices.push({
       tone: "warning",
       title: "Spoken answers are not enabled yet",
-      text: `${speech.recognition.reason ?? "Speech recognition is not ready."} Until then, callers answer this step with the keys.`,
+      text: `${speech.recognition.reason ?? "Speech recognition is not ready."} Until then, people answer this step with the keys.`,
       steps: [
         { text: "Set it up under", page: voiceSettingsPage, section: "speech" },
       ],

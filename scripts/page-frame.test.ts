@@ -85,7 +85,6 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
   /** Detail routes whose object has no name of its own. */
   const NO_NAME: Readonly<Record<string, string>> = {
     "automation.runDetail": "A run has no name; the crumb above it names the automation.",
-    "healthcheck.historyRun": "A run has no name; the crumbs above it name the check.",
   };
   /** The parameter is a section, a tab or a kind of the same page, not an object. */
   const SAME_PAGE = new Set([":section", ":tab", ":kind"]);
@@ -149,7 +148,6 @@ describe("where to go is a link, not a text (GH-31)", () => {
     "core/auth-frontend/src/components/ConnectAiAgentCard.tsx": "W2-O",
     "core/auth-frontend/src/components/link-by-code.logic.ts": "W2-O",
     "core/auth-frontend/src/components/sign-in-methods.logic.ts": "W2-O",
-    "core/notification-frontend/src/components/deliveryChannels.logic.ts": "W2-K",
     "core/telemetry-frontend/src/pages/signals/SignalsPage.tsx": "W2-G",
   };
   const ALLOWED: Readonly<Record<string, string>> = {

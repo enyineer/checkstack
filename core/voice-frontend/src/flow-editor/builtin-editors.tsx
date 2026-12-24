@@ -127,7 +127,7 @@ function IntentsEditor({
       <div>
         <Subheading>Spoken answers</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">
-          Each answer has its own next step. Write the words callers may say.
+          Each answer has its own next step. Write the words people may say.
           They can also press a key instead.
         </p>
       </div>
@@ -443,7 +443,7 @@ function ListenForm({
         onModeChange={(mode) => onChange({ ...node, mode })}
       />
       <FormGrid>
-        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} hint="How long the caller waits for the speech engine. Raise it on a slow server.">
+        <FormRow label="Time to hear the answer" htmlFor={`${idPrefix}-transcribe-budget`} hint="How long the person called waits for the speech engine. Raise it on a slow server.">
           <NumberInput
             unit="seconds"
             id={`${idPrefix}-transcribe-budget`}

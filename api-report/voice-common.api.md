@@ -1017,7 +1017,7 @@ const VOICE_NODE_PORTS: { readonly say: PortDeclaration[]; readonly pause: PortD
 
 ### VOICE_NODE_STATIC
 ```ts
-const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=4496 sha1=b08792810a2f]
+const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=4517 sha1=8ac023d020af]
 ```
 
 ### VOICE_NODE_TYPES
@@ -1027,7 +1027,7 @@ const VOICE_NODE_TYPES: { readonly say: "voice.say"; readonly keypress: "voice.k
 
 ### VOICE_TEMPLATE_VARIABLES
 ```ts
-const VOICE_TEMPLATE_VARIABLES: readonly [{ readonly name: "system.name"; readonly label: "system name"; readonly description: "Name of the affected system"; readonly example: "Checkout API"; }, { readonly name: "problem.title"; readonly label: "problem title"; readonly description: "Title of the problem"; readonly example: "High error rate"; }, { readonly name: "problem.severity"; readonly label: "problem severity"; readonly description: "Severity of the problem"; readonly example: "critical"; }, { readonly name: "since"; readonly label: "time since the start"; readonly description: "How long ago the problem started"; readonly example: "5 minutes ago"; }, { readonly name: "escalation.level"; readonly label: "escalation step"; readonly description: "Which step of the escalation policy makes this call"; readonly example: "1"; }, { readonly name: "team.name"; readonly label: "team name"; readonly description: "Name of the responsible team"; readonly example: "Platform"; }, { readonly name: "instance.name"; readonly label: "Checkstack name"; readonly description: "What your Checkstack is called"; readonly example: "Checkstack"; }]
+const VOICE_TEMPLATE_VARIABLES: readonly [{ readonly name: "system.name"; readonly label: "system name"; readonly description: "Name of the affected system"; readonly example: "Checkout API"; }, { readonly name: "problem.title"; readonly label: "problem title"; readonly description: "What is wrong, in a few words"; readonly example: "High error rate"; }, { readonly name: "problem.severity"; readonly label: "problem severity"; readonly description: "How bad it is"; readonly example: "critical"; }, { readonly name: "since"; readonly label: "time since the start"; readonly description: "How long ago the problem started"; readonly example: "5 minutes ago"; }, { readonly name: "escalation.level"; readonly label: "escalation step"; readonly description: "Which step of the escalation policy makes this call"; readonly example: "1"; }, { readonly name: "team.name"; readonly label: "team name"; readonly description: "Name of the responsible team"; readonly example: "Platform"; }, { readonly name: "instance.name"; readonly label: "Checkstack name"; readonly description: "What your Checkstack is called"; readonly example: "Checkstack"; }]
 ```
 
 ### ValidateFlowInputSchema
@@ -1357,11 +1357,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11266 sha1=16c66739c18c]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11283 sha1=9ac16d37c90f]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11240 sha1=fb78044c04e1]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11257 sha1=01fdf7c1679a]
 ```
 

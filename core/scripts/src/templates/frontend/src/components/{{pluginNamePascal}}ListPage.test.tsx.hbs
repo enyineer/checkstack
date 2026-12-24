@@ -56,7 +56,7 @@ describe("{{pluginNamePascal}}ListPage", () => {
     });
     fireEvent.click(view.getByRole("button", { name: "Create item" }));
 
-    expect(await view.findByText("Item created")).toBeTruthy();
+    expect(await view.findByText("Item created.")).toBeTruthy();
     expect(created).toEqual([{ name: "First item" }]);
   });
 

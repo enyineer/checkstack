@@ -9,6 +9,8 @@ export {
   ProviderConnectionRedactedSchema,
   type ProviderConnectionRedacted,
   ConnectionSummarySchema,
+  ConnectionUsageSchema,
+  type ConnectionUsage,
   integrationProviderRegistry,
   CreateConnectionInputSchema,
   UpdateConnectionInputSchema,

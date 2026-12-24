@@ -194,6 +194,6 @@ describe("summaries", () => {
     );
     expect(
       sloBudgetSummary({ value: { dependencyExclusion: "self-only", excludeMaintenanceWindows: true } }),
-    ).toBe("Ignores upstream outages, planned maintenance excluded");
+    ).toBe("Ignores outages of dependencies, planned maintenance excluded");
   });
 });

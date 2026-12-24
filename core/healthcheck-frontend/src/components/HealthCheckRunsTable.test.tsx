@@ -60,4 +60,34 @@ describe("HealthCheckRunsTable", () => {
     fireEvent.click(view.getAllByRole("row")[1]!);
     expect(onRowSelect.mock.calls.map(([selected]) => selected.id)).toEqual(["r1"]);
   });
+
+  // BC-62: a row said "Failed" and nothing else.
+  it("says in the row what failed and why, with the result word of the run's own page", () => {
+    const failed: HealthCheckRunDetailed = {
+      ...run,
+      result: {
+        status: "unhealthy",
+        metadata: { connected: false, transport: { stage: "connect", message: "connect ECONNREFUSED", target: "db:5432" } },
+      },
+    };
+    const view = render(
+      <MemoryRouter>
+        <HealthCheckRunsTable runs={[failed]} loading={false} environmentLabels={[]} />
+      </MemoryRouter>,
+    );
+    expect(view.getAllByText("Could not complete").length).toBeGreaterThan(0);
+    expect(view.getAllByText(/connection refused/).length).toBeGreaterThan(0);
+  });
+
+  it("tells an empty list from a filtered one", () => {
+    const renderEmpty = (filtered: boolean) =>
+      render(
+        <MemoryRouter>
+          <HealthCheckRunsTable runs={[]} loading={false} environmentLabels={[]} filtered={filtered} />
+        </MemoryRouter>,
+      );
+    expect(renderEmpty(false).getAllByText("Runs appear once a check is assigned to a system.").length).toBeGreaterThan(0);
+    cleanup();
+    expect(renderEmpty(true).queryByText("Runs appear once a check is assigned to a system.")).toBeNull();
+  });
 });

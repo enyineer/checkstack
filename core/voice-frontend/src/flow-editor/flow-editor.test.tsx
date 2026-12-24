@@ -321,7 +321,7 @@ describe("IssueSummary", () => {
       {
         severity: "error" as const,
         code: "no-acknowledge" as const,
-        message: "The caller can never acknowledge",
+        message: "The person called can never acknowledge",
       },
     ];
     const view = renderWith(
@@ -335,7 +335,7 @@ describe("IssueSummary", () => {
     );
     expect(focused).toEqual(["x"]);
     expect(
-      view.getByText("The caller can never acknowledge").closest("button"),
+      view.getByText("The person called can never acknowledge").closest("button"),
     ).toBeNull();
     cleanup();
     expect(

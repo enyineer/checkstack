@@ -53,7 +53,7 @@ export const aiTriageFileJiraBug = defineAutomationTemplate({
   legacyIds: ["automation.ai-triage-file-jira-bug"],
   label: "AI triage and file Jira bug",
   description:
-    "When a system you pick becomes degraded or unhealthy, use AI to draft a Jira bug from the trigger payload, search Jira for an existing open ticket for that system, and create a new Bug only if none is found. Systems in maintenance are skipped.",
+    "When a system you pick becomes degraded or unhealthy, use AI to draft a Jira bug from what happened, search Jira for an existing open ticket for that system, and create a new Bug only if none is found. Systems in maintenance are skipped.",
   category: "Incident response",
   icon: "Ticket",
   definition: {

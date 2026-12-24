@@ -36,7 +36,7 @@ export const healthCheckResource = defineResource({
       },
       manage: {
         description:
-          "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)",
+          "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check type)",
       },
     },
   });

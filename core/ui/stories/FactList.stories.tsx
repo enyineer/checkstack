@@ -67,3 +67,16 @@ export const Divided: Story = {
     ],
   },
 };
+
+/** A wide label column takes half a phone's row: there the label goes above its value. */
+export const WideLabelsPhone: Story = {
+  args: {
+    divided: true,
+    labelWidth: "12rem",
+    facts: [
+      { label: "Failing after", value: "2 failed runs in a row" },
+      { label: "Raw runs are kept", value: "7 days, then hourly summaries for 30 days" },
+    ],
+  },
+  globals: { viewport: { value: "phone" } },
+};

@@ -34,7 +34,7 @@ const SettingsContent: React.FC = () => {
           <SettingsSection
             id="flows"
             title="Call flows"
-            description="What the caller hears, and what happens when they press a key. Calls use the default flow unless an escalation policy picks another one. The default of a team wins over the default for everyone."
+            description="What people hear when Checkstack calls, and what happens when they press a key. Calls use the default flow unless an escalation policy picks another one. The default of a team wins over the default for everyone."
           >
             <CallFlowsSection />
           </SettingsSection>

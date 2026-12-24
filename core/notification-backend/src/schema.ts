@@ -14,6 +14,7 @@ import {
 import { sql } from "drizzle-orm";
 import type {
   NotificationAction,
+  NotificationDetails,
   NotificationSubject,
 } from "@checkstack/notification-common";
 
@@ -45,6 +46,11 @@ export const notifications = pgTable(
      * navigation paths; when present, they supplement the primary CTA.
      */
     subjects: jsonb("subjects").$type<NotificationSubject[] | null>(),
+    /**
+     * Times the notification tells about, as data. Absent on notifications from
+     * before 1.0, whose body holds the finished text.
+     */
+    details: jsonb("details").$type<NotificationDetails | null>(),
     /**
      * Caller-supplied dedupe key (e.g. `problem:<id>:<seq>`): a retried send
      * with the same key inserts nothing for a user who already has it, and

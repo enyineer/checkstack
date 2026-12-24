@@ -3,7 +3,7 @@ import { describe, expect, it } from "bun:test";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { EmbedWidgetRegistration, WidgetExtensionPoint } from "@checkstack/embed-backend-api";
 
-import { burnLabel, burnTone, burnTrend, registerSloEmbedWidgets } from "./embed-widget";
+import { burnTone, burnTrend, registerSloEmbedWidgets } from "./embed-widget";
 
 /** The SLO embed widgets render a human budget state, never a raw boolean. */
 
@@ -54,6 +54,16 @@ describe("slo embed widgets", () => {
     expect(dto.items[0]?.tone).toBe("success");
   });
 
+  it("says at risk once little downtime is left, like the SLO pages", async () => {
+    const rpc = rpcWith({
+      systems: { sys1: [{ status: { errorBudgetRemainingPercent: 5, isBreaching: false } }] },
+    });
+    const dto = await widget("slo.budget").resolve({
+      context: { systemIds: ["sys1"], rpcClient: rpc, userClient: rpc, systemNames: new Map(), locale: "en", environment: "production" },
+    });
+    expect(dto).toMatchObject({ items: [{ title: "At risk", tone: "warning" }] });
+  });
+
   it("returns an empty payload, never a 100% budget, when the linked systems define no objective", async () => {
     const rpc = rpcWith({ systems: {} });
     for (const id of ["slo.budget", "slo.budgetHome"]) {
@@ -86,7 +96,7 @@ describe("slo.budgetOverview (instance scope)", () => {
     return found;
   }
   const entry = (id: string, systemId: string, remaining: number, breaching: boolean) => ({
-    objective: { id, systemId, target: 99.9, windowDays: 30 },
+    objective: { id, systemId, target: 99.9, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
     status: {
       isBreaching: breaching,
       errorBudgetRemainingPercent: remaining,
@@ -176,7 +186,7 @@ describe("slo.budgetOverview (instance scope)", () => {
 
 describe("slo widgets read as the viewer, never with the service client", () => {
   const entry = (id: string, target: number, remaining: number) => ({
-    objective: { id, systemId: "sys1", target, windowDays: 30 },
+    objective: { id, systemId: "sys1", target, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
     status: {
       errorBudgetRemainingPercent: remaining,
       isBreaching: false,
@@ -225,20 +235,17 @@ describe("slo widgets read as the viewer, never with the service client", () => 
 });
 
 describe("slo.burn", () => {
-  it("labels the burn rate in human words: 1 is on pace, above 1 burns faster than sustainable", () => {
-    expect(burnLabel({ burnRate: null })).toBe("Not enough data yet");
-    expect(burnLabel({ burnRate: 0 })).toBe("No error budget burned");
-    expect(burnLabel({ burnRate: 0.5 })).toBe("Within pace (0.5x the sustainable rate)");
-    expect(burnLabel({ burnRate: 1 })).toBe("Within pace (1x the sustainable rate)");
-    expect(burnLabel({ burnRate: 2.14 })).toBe("Burning 2.1x the sustainable rate");
+  it("uses the SLO's own limit for too fast", () => {
+    expect(burnTone({ burnRate: 3, isBreaching: false, fastBurnMultiplier: 5 })).toBe("warning");
+    expect(burnTone({ burnRate: 5, isBreaching: false, fastBurnMultiplier: 5 })).toBe("danger");
   });
 
-  it("tones a breach as danger, 2x and above as danger, above pace as warning, on pace as success", () => {
-    expect(burnTone({ burnRate: 0.2, isBreaching: true })).toBe("danger");
-    expect(burnTone({ burnRate: 2, isBreaching: false })).toBe("danger");
-    expect(burnTone({ burnRate: 1.5, isBreaching: false })).toBe("warning");
-    expect(burnTone({ burnRate: 1, isBreaching: false })).toBe("success");
-    expect(burnTone({ burnRate: null, isBreaching: false })).toBe("neutral");
+  it("tones a missed SLO as danger, at its limit and above as danger, above pace as warning, on pace as success", () => {
+    expect(burnTone({ burnRate: 0.2, isBreaching: true, fastBurnMultiplier: 2 })).toBe("danger");
+    expect(burnTone({ burnRate: 2, isBreaching: false, fastBurnMultiplier: 2 })).toBe("danger");
+    expect(burnTone({ burnRate: 1.5, isBreaching: false, fastBurnMultiplier: 2 })).toBe("warning");
+    expect(burnTone({ burnRate: 1, isBreaching: false, fastBurnMultiplier: 2 })).toBe("success");
+    expect(burnTone({ burnRate: null, isBreaching: false, fastBurnMultiplier: 2 })).toBe("neutral");
   });
 
   it("derives the trend from the first and last burn rate of the snapshots", () => {
@@ -255,7 +262,7 @@ describe("slo.burn", () => {
   it("lists at most 10 objectives, tightest first, with one snapshot read each, and passes the dtoSchema", async () => {
     const reads: string[] = [];
     const entries = Array.from({ length: 12 }, (_, i) => ({
-      objective: { id: `o${i}`, systemId: "sys1", target: 99.9, windowDays: 30 },
+      objective: { id: `o${i}`, systemId: "sys1", target: 99.9, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
       status: {
         errorBudgetRemainingPercent: 100 - i * 5,
         isBreaching: false,

@@ -6,8 +6,8 @@
  * then each collector's result and its captured raw response.
  */
 import {
+  childJsonPath,
   RuleOperatorSchema,
-  TransportStageIdSchema,
   transportStageSteps,
   type AssertableFieldDto,
   type ResultEnvelope,
@@ -27,9 +27,12 @@ import {
   collectorItemLabels,
   explainRun,
   itemEntries,
+  itemErrorText,
+  resultFieldWords,
   orderedCollectorEntries,
   type EnvelopeCollectorInfo,
 } from "./run-explanation";
+import { TransportRecordSchema, transportDetail } from "./transport-words";
 import { RUN_TIMING_PHASE_LABELS, RUN_TIMING_PHASE_ORDER } from "./schemas";
 
 // ─── Captured raw response (stored in health_check_run_captures) ───────────
@@ -97,12 +100,6 @@ function clipLabel(label: string): string {
 }
 
 export type { EnvelopeCollectorInfo } from "./run-explanation";
-
-const TransportRecordSchema = z.object({
-  stage: TransportStageIdSchema,
-  timedOut: z.boolean().optional(),
-  message: z.string().optional(),
-});
 
 const RunShapeSchema = z.object({
   status: z.enum(["healthy", "degraded", "unhealthy"]),
@@ -181,6 +178,25 @@ export function visibleCollectorFields(
   );
 }
 
+function lowerFirst(text: string): string {
+  return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** An item's result as shown: its stored fields, with texts that name keys said in words. */
+function valuesInWords({
+  raw,
+  info,
+}: {
+  raw: Record<string, unknown>;
+  info: EnvelopeCollectorInfo | undefined;
+}): Record<string, unknown> {
+  const values = visibleCollectorFields(raw);
+  for (const { field, jsonPath, value } of info?.fields ?? []) {
+    if (value !== undefined && jsonPath === undefined && field in values) values[field] = value;
+  }
+  return values;
+}
+
 /**
  * Build the envelope of a stored run. Tolerates every stored run version:
  * pre-v2 outcomes (no ids) get positional ids, a run without a transport
@@ -193,6 +209,8 @@ export function runToResultEnvelope({
   environment,
   collectors = [],
   captures,
+  target,
+  valuesAsReceived = false,
 }: {
   /** The run's stored `result` (status, message, metadata). */
   run: unknown;
@@ -201,6 +219,13 @@ export function runToResultEnvelope({
   environment?: { id: string; label: string };
   collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
   captures?: RunCaptures;
+  /** Where the check connects to: "orders-db:5432". */
+  target?: string;
+  /**
+   * Keep every value exactly as the check returned it: for a test, whose rules
+   * are graded again on these values while they are being written.
+   */
+  valuesAsReceived?: boolean;
 }): ResultEnvelope {
   const parsed = RunShapeSchema.safeParse(run);
   const shape = parsed.success ? parsed.data : { status: "unhealthy" as const };
@@ -208,6 +233,12 @@ export function runToResultEnvelope({
   const transport = metadata.transport;
   const transportFailed =
     transport !== undefined || (metadata.connected === false && shape.status !== "healthy");
+
+  // The headline names the check item and the rule in field labels.
+  const explained = explainRun({ run, collectors, ...(target ? { target } : {}) });
+  const summary = explained.headline ?? shape.message ?? "All rules passed";
+  const itemById = new Map(explained.items.map((item) => [item.entryId, item]));
+  const ruleTextById = new Map(explained.rules.map((rule) => [`${rule.itemId}|${rule.ruleId}`, rule]));
 
   const infoById = new Map(collectors.map((info) => [info.entryId, info]));
   const storedEntries = orderedCollectorEntries({ run, collectors });
@@ -230,14 +261,14 @@ export function runToResultEnvelope({
         (typeof raw._collectorId === "string" ? raw._collectorId : entryId),
     );
     const sectionId = collectorSectionId(entryId);
-    sections.push({ kind: "value", id: sectionId, label, value: visibleCollectorFields(raw) });
+    sections.push({ kind: "value", id: sectionId, label, value: valuesAsReceived ? visibleCollectorFields(raw) : valuesInWords({ raw, info }) });
     const collectorError = collectorErrorOf(raw);
     if (collectorError !== undefined) {
       itemErrors.push({
         itemId: entryId,
         itemLabel: label,
         ...(info?.instanceNoun ? { itemNoun: info.instanceNoun.plural } : {}),
-        message: collectorError.slice(0, 2000),
+        message: (itemErrorText(itemById.get(entryId) ?? {}) || collectorError).slice(0, 2000),
       });
     }
 
@@ -314,6 +345,21 @@ export function runToResultEnvelope({
       });
     }
 
+    // Fields only this item's settings can name ("Check out: status code").
+    for (const words of info?.fields ?? []) {
+      if (words.jsonPath !== undefined || !(words.field in raw)) continue;
+      if (info?.contract?.assertable.some((field) => field.field === words.field)) continue;
+      const kind = typeof raw[words.field];
+      assertable.push({
+        field: words.field,
+        symptom: "had an unexpected value",
+        label: words.part ? `${words.part}: ${lowerFirst(words.label)}` : words.label,
+        kind: words.unit === "ms" ? "duration" : kind === "number" || kind === "boolean" ? kind : "string",
+        ...(words.unit ? { unit: words.unit } : {}),
+        sectionId,
+      });
+    }
+
     const outcomes = Array.isArray(raw._assertions) ? raw._assertions : [];
     for (const [index, candidate] of outcomes.entries()) {
       const outcome = AssertionOutcomeSchema.safeParse(candidate);
@@ -332,15 +378,25 @@ export function runToResultEnvelope({
               sectionId: captureSectionId({ entryId, field: sourceField }),
               path: data.actualPath ?? data.jsonPath,
             }
-          : { sectionId, path: `$.${sourceField}` };
-      const declared = info?.contract?.assertable.find((field) => field.field === sourceField);
-      const fieldLabel = declared?.label;
-      const value = typedRuleValue({ value: data.value, valueType: data.valueType });
-      rules.push({
-        ruleId: data.ruleId ?? `${entryId}#${index}`,
-        ...(data.groupId ? { groupId: data.groupId } : {}),
+          : { sectionId, path: childJsonPath({ parent: "$", key: sourceField }) };
+      const own = resultFieldWords({
+        fields: info?.fields,
         field: sourceField,
         ...(data.jsonPath ? { jsonPath: data.jsonPath } : {}),
+      });
+      const declared =
+        own ?? info?.contract?.assertable.find((field) => field.field === sourceField);
+      const ruleId = data.ruleId ?? `${entryId}#${index}`;
+      const text = ruleTextById.get(`${entryId}|${ruleId}`);
+      // Named by its part, the label is complete: path and match are in it.
+      const fieldLabel = own?.part ? text?.fieldLabel : declared?.label;
+      const message = own?.part && text ? text.text : data.message;
+      const value = typedRuleValue({ value: data.value, valueType: data.valueType });
+      rules.push({
+        ruleId,
+        ...(data.groupId ? { groupId: data.groupId } : {}),
+        field: sourceField,
+        ...(data.jsonPath && !own?.part ? { jsonPath: data.jsonPath } : {}),
         operator: operator.data,
         ...(value === undefined ? {} : { value }),
         state: data.state ?? (data.passed ? "pass" : "fail"),
@@ -348,11 +404,11 @@ export function runToResultEnvelope({
         ...(data.actual === undefined ? {} : { actual: data.actual }),
         ...(data.actualType ? { actualType: data.actualType } : {}),
         ...(location ? { location } : {}),
-        ...(data.message ? { message: data.message } : {}),
+        ...(message ? { message } : {}),
         ...(fieldLabel ? { label: fieldLabel } : {}),
         ...(declared?.unit ? { unit: declared.unit } : {}),
-        ...(data.match ? { match: data.match } : {}),
-        ...(data.index === undefined ? {} : { index: data.index }),
+        ...(data.match && !own?.part ? { match: data.match } : {}),
+        ...(data.index === undefined || own?.part ? {} : { index: data.index }),
         itemId: entryId,
         itemLabel: label,
         ...(data.severity ? { severity: data.severity } : {}),
@@ -375,17 +431,6 @@ export function runToResultEnvelope({
     return typeof ms === "number" ? [{ id: key, label: RUN_TIMING_PHASE_LABELS[key], ms }] : [];
   });
 
-  // The headline names the check item and the rule in field labels; the
-  // stored message is the fallback (a passing run, a run with no rules).
-  const explained = explainRun({ run, collectors }).headline;
-  const summary =
-    explained ??
-    shape.message ??
-    metadata.error ??
-    (shape.status === "healthy"
-      ? "All rules passed"
-      : "Check failed. No rule or error was recorded for this run.");
-
   return {
     verdict: verdictOf({ status: shape.status, transportFailed }),
     summary: summary.slice(0, 2000),
@@ -397,7 +442,10 @@ export function runToResultEnvelope({
       ? {
           stage: transportStageSteps({
             failedAt: transport.stage,
-            rawError: transport.message ?? metadata.error,
+            rawError: transportDetail({
+              message: transport.message ?? metadata.error,
+              sentence: summary,
+            }),
           }),
         }
       : {}),

@@ -65,7 +65,7 @@ function nodeIdAtPath({
   return typeof id === "string" ? id : undefined;
 }
 
-/** The first cycle that avoids every node that asks the caller, as the ids on it; undefined when there is none. */
+/** The first cycle that avoids every node that asks the person called, as the ids on it; undefined when there is none. */
 function limitlessLoop({
   nodes,
   edges,
@@ -323,14 +323,14 @@ function structuralIssues({
     }
   }
 
-  // A loop must pass through a node that asks the caller (it has a retry limit).
+  // A loop must pass through a node that asks the person called (it has a retry limit).
   const loop = limitlessLoop({ nodes, edges });
   if (loop) {
     issues.push({
       severity: "error",
       code: "loop-without-limit",
       nodeId: loop[0],
-      message: `These steps repeat forever: ${loop.map((id) => nameOf({ id })).join(", then ")}. Put a step between them that asks the caller: it stops after a few tries.`,
+      message: `These steps repeat forever: ${loop.map((id) => nameOf({ id })).join(", then ")}. Put a step between them that asks the person called: it stops after a few tries.`,
     });
   }
 
@@ -343,7 +343,7 @@ function structuralIssues({
       severity: "error",
       code: "no-acknowledge",
       message:
-        "The caller can never acknowledge. Let a key or a spoken answer lead to an Acknowledge step.",
+        "The person called can never acknowledge. Let a key or a spoken answer lead to an Acknowledge step.",
     });
   }
   return issues;

@@ -11,13 +11,13 @@ export const VOICE_TEMPLATE_VARIABLES = [
   {
     name: "problem.title",
     label: "problem title",
-    description: "Title of the problem",
+    description: "What is wrong, in a few words",
     example: "High error rate",
   },
   {
     name: "problem.severity",
     label: "problem severity",
-    description: "Severity of the problem",
+    description: "How bad it is",
     example: "critical",
   },
   {

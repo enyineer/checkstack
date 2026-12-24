@@ -11,12 +11,15 @@ import {
 } from "@checkstack/dashboards-common";
 import { Panel, StatusBadge } from "@checkstack/ui";
 import { StatusOptionsSchema, parseOptions } from "../lib/viz-options";
+import { statusLabel } from "./status-label.logic";
 import { PanelMessage } from "../components/option-fields";
 
 interface StatusItem {
   key: string;
   label: string;
   status: DashboardStatus;
+  /** The row's own word for the status ("SLO missed"). */
+  statusLabel?: string;
   detail?: string;
 }
 
@@ -46,6 +49,7 @@ export function toStatusItems({ frames }: { frames: DataFrame[] }): StatusItem[]
         key: `${items.length}-${i}`,
         label: labelCol ? String(row[labelCol.key] ?? "") : `Row ${i + 1}`,
         status: toDashboardStatus(typeof raw === "string" ? raw : null),
+        statusLabel: statusLabel({ column: statusCol, row }),
       });
     }
   }
@@ -92,7 +96,7 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
             className="flex items-center gap-2 border-b border-border/50 px-1 py-1.5 last:border-0"
           >
             <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
-            <StatusBadge status={dashboardStatusToKind({ status: item.status })} size="sm" />
+            <StatusBadge status={dashboardStatusToKind({ status: item.status })} label={item.statusLabel} size="sm" />
           </div>
         ))}
       </div>
@@ -114,7 +118,7 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
           <span className="truncate text-sm font-medium text-foreground" title={item.label}>
             {item.label}
           </span>
-          <StatusBadge status={dashboardStatusToKind({ status: item.status })} size="sm" />
+          <StatusBadge status={dashboardStatusToKind({ status: item.status })} label={item.statusLabel} size="sm" />
         </Panel>
       ))}
     </div>

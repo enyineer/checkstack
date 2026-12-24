@@ -61,6 +61,8 @@ const DOCS_SLO = docsPath({ slug: APP_DOC_SLUGS.slo });
 interface SloRow {
   objective: SloObjective;
   view: SloRowView;
+  /** How fast the allowed downtime is used, for sorting; null = no data. */
+  burnRate: number | null;
   systemName: string;
   /** What the SLO measures: a check name or "Overall availability". */
   measures: string;
@@ -70,7 +72,7 @@ interface SloRow {
 
 /**
  * Monitors > SLOs. One table for everyone: status, system, objective, the
- * error budget ruler and the burn rate. Create, edit and delete render only
+ * downtime left and how fast it is used. Create, edit and delete render only
  * for callers the contract authorizes (create via `createObjective`'s gate,
  * edit/delete per row via the objective's manage grant). `?system=<id>`
  * narrows to one system. New and Edit open the full-page editor
@@ -133,6 +135,7 @@ const SlosPageContent: React.FC = () => {
         return {
           objective: item.objective,
           view: sloRowView({ status: item.status }),
+          burnRate: item.status.burnRate,
           systemName,
           measures,
           identity: sloIdentity({
@@ -208,7 +211,7 @@ const SlosPageContent: React.FC = () => {
       },
       {
         id: "budget",
-        header: "Error budget left",
+        header: "Downtime left",
         priority: "high",
         card: true,
         width: "14rem",
@@ -220,30 +223,25 @@ const SlosPageContent: React.FC = () => {
               status={row.view.kind}
               className="flex-1"
             />
-            <span className="w-10 text-right text-xs numeric">
-              {row.view.remainingPercent === null ? (
-                <NoValue />
-              ) : (
-                `${Math.round(row.view.remainingPercent)}%`
-              )}
+            <span className="w-14 shrink-0 text-right text-xs numeric">
+              {row.view.leftText ?? <NoValue />}
             </span>
           </div>
         ),
       },
       {
         id: "burn",
-        header: "Burn rate",
+        header: "Pace",
         priority: "medium",
         card: true,
-        width: "6rem",
-        numeric: true,
-        sortValue: (row) => row.view.burnRateText,
+        width: "9rem",
+        sortValue: (row) => row.burnRate ?? -1,
         cell: (row) => (
           <span
-            className="text-sm numeric"
-            title="How fast the error budget is being used. 1x uses it up exactly at the end of the window."
+            className="text-sm"
+            title="How fast the allowed downtime is being used. Within pace, it lasts for the whole period."
           >
-            {row.view.burnRateText}
+            {row.view.paceText ?? <NoValue />}
           </span>
         ),
       },
@@ -274,7 +272,7 @@ const SlosPageContent: React.FC = () => {
   return (
     <PageLayout
       title="SLOs"
-      subtitle="Reliability targets and how much error budget each has left."
+      subtitle="How often your systems must be up, and how much downtime each target still allows."
       actions={
         canFollowDigest ? (
           <FollowButton
@@ -303,9 +301,9 @@ const SlosPageContent: React.FC = () => {
           title="What an SLO does"
           description={
             <>
-              An SLO is a reliability target for a system, for example healthy
+              An SLO is a reliability target for a system, for example up
               99.9% of the time over 30 days. Checkstack measures it from your
-              health check history and tracks the error budget.{" "}
+              health check history and shows how much downtime is left.{" "}
               <a
                 href={DOCS_SLO}
                 target="_blank"
@@ -353,7 +351,7 @@ const SlosPageContent: React.FC = () => {
               ownsCreateAction
               icon={<Target className="h-10 w-10" />}
               title="No SLOs yet"
-              description="An SLO (service level objective) is a reliability target for a system, such as healthy 99.9% of the time over 30 days. Checkstack tracks how much downtime is left from your health check history."
+              description="An SLO (service level objective) is a reliability target for a system, such as up 99.9% of the time over 30 days. Checkstack tracks how much downtime is left from your health check history."
               actions={
                 canCreate ? (
                   <Button onClick={openCreate}>

@@ -1,7 +1,11 @@
 import { resolveRoute } from "@checkstack/common";
 import type { SystemHubContributor } from "@checkstack/catalog-backend-api";
 import type { SystemFailingItem } from "@checkstack/catalog-common";
-import { anomalyAccess } from "@checkstack/anomaly-common";
+import {
+  anomalyAccess,
+  describeAnomalyReading,
+  parseFieldPath,
+} from "@checkstack/anomaly-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 
 export const ANOMALY_HUB_SOURCE_ID = "anomaly";
@@ -19,10 +23,6 @@ export interface HubAnomalyRow {
   confirmedAt: string | null;
 }
 
-function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : value.toFixed(2);
-}
-
 /**
  * Pure: confirmed, unsuppressed anomalies as failing items (`degraded`: an
  * anomaly says a metric left its normal band, not that the system is down).
@@ -36,14 +36,15 @@ export function buildAnomalyFailing({
     sourceId: ANOMALY_HUB_SOURCE_ID,
     kind: "anomaly",
     id: row.id,
-    name: `Unusual ${row.fieldPath}`,
+    name: `${parseFieldPath(row.fieldPath).label} is unusual`,
     status: "degraded",
     since: new Date(row.confirmedAt ?? row.startedAt),
     locations: null,
-    lastResult:
-      row.baselineValue === null
-        ? `Observed ${row.observedValue}`
-        : `Observed ${row.observedValue}, usually ${formatNumber(row.baselineValue)}`,
+    lastResult: describeAnomalyReading({
+      fieldPath: row.fieldPath,
+      observedValue: row.observedValue,
+      baselineValue: row.baselineValue,
+    }).slice(0, 200),
     lastResultAt: null,
     href: resolveRoute(healthcheckRoutes.routes.historyDetail, {
       systemId: row.systemId,

@@ -19,6 +19,7 @@ import {
   TableHeader,
   TableRow,
   cn,
+  touchTarget,
   NoValue,
 } from "@checkstack/ui";
 import { formatTimestamp, formatValue } from "../lib/format";
@@ -27,23 +28,25 @@ import { PanelMessage } from "../components/option-fields";
 import { PanelNote } from "../components/PanelNote";
 import { panelNote } from "../lib/series-names";
 import { tableDensity } from "./table-density.logic";
+import { statusLabel } from "./status-label.logic";
 
-export const StatusChip: React.FC<{ raw: TableCell }> = ({ raw }) => {
+export const StatusChip: React.FC<{ raw: TableCell; label?: string }> = ({ raw, label }) => {
   const status = toDashboardStatus(typeof raw === "string" ? raw : null);
-  return <StatusBadge status={dashboardStatusToKind({ status })} size="sm" />;
+  return <StatusBadge status={dashboardStatusToKind({ status })} label={label} size="sm" />;
 };
 
 function renderCell({
   column,
-  value,
+  row,
   unitOverride,
   decimals,
 }: {
   column: TableColumn;
-  value: TableCell;
+  row: Record<string, TableCell>;
   unitOverride: string;
   decimals: number | undefined;
 }): React.ReactNode {
+  const value = row[column.key] ?? null;
   if (value === null || value === undefined) return <NoValue />;
   switch (column.type) {
     case "number": {
@@ -57,7 +60,7 @@ function renderCell({
       return typeof value === "number" ? formatTimestamp(value) : String(value);
     }
     case "status": {
-      return <StatusChip raw={value} />;
+      return <StatusChip raw={value} label={statusLabel({ column, row })} />;
     }
     default: {
       return String(value);
@@ -113,7 +116,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                   <p className="font-medium">
                     {renderCell({
                       column: titleColumn,
-                      value: row[titleColumn.key] ?? null,
+                      row,
                       unitOverride: options.unit,
                       decimals: options.decimals,
                     })}
@@ -128,7 +131,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                       <span className="tabular-nums">
                         {renderCell({
                           column: c,
-                          value: row[c.key] ?? null,
+                          row,
                           unitOverride: options.unit,
                           decimals: options.decimals,
                         })}
@@ -171,7 +174,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                       <Button
                         variant="ghost"
                         size="inline"
-                        className="gap-1 text-xs text-muted-foreground hover:text-foreground"
+                        className={cn("gap-1 text-xs text-muted-foreground hover:text-foreground", touchTarget)}
                         onClick={() =>
                           setSort((prev) =>
                             prev?.key === c.key
@@ -210,7 +213,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                   >
                     {renderCell({
                       column: c,
-                      value: row[c.key] ?? null,
+                      row,
                       unitOverride: options.unit,
                       decimals: options.decimals,
                     })}

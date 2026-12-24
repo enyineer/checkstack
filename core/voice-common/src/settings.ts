@@ -48,7 +48,7 @@ export const voiceSettingsPage = defineSettingsPage({
       id: "flows",
       order: 2,
       label: "Call flows",
-      description: "What the caller hears, and what happens when they press a key.",
+      description: "What people hear when Checkstack calls, and what happens when they press a key.",
       keywords: [
         "builder",
         "press 1 to acknowledge",

@@ -6,6 +6,8 @@
       "ConnectionOptionOutput": "type",
       "ConnectionOptionSchema": "const",
       "ConnectionSummarySchema": "const",
+      "ConnectionUsage": "type",
+      "ConnectionUsageSchema": "const",
       "CreateConnectionInputSchema": "const",
       "GetConnectionOptionsInput": "type",
       "GetConnectionOptionsInputSchema": "const",

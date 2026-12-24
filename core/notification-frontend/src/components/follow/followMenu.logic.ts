@@ -93,7 +93,7 @@ export function toggleAlertType({
     }
     if (direct?.mode === "mute") {
       if (!covers({ setting: direct, alertTypeId })) {
-        return { kind: "locked", reason: `Muted through ${entry.via ? followViaPhrase({ label: entry.via.label }) : "a parent"}` };
+        return { kind: "locked", reason: "You muted this for something it belongs to. Unmute it there." };
       }
       const rest = without({ ids: direct.alertTypeIds, alertTypeId, applicable });
       return rest.length === 0
@@ -117,7 +117,7 @@ export function toggleAlertType({
   if (direct?.mode === "follow") {
     return {
       kind: "locked",
-      reason: `On through ${entry.via ? followViaPhrase({ label: entry.via.label }) : "a parent"}. Mute it there, or unfollow here first.`,
+      reason: "On because of something else you follow. Turn it off there, or unfollow here first.",
     };
   }
   if (direct?.mode === "mute") {
@@ -154,42 +154,53 @@ export function alertTypeOn({
   return state?.alertTypes.find((t) => t.alertTypeId === alertTypeId)?.state === "following";
 }
 
-/**
- * How a parent reads inside a sentence. The instance-wide follow is stored
- * under the label "Everything", which does not parse after "via" or
- * "because you follow": it reads "everything" there.
- */
-export function followViaPhrase({ label }: { label: string }): string {
-  return label === "Everything" ? "everything" : label;
-}
+/** What the button and its menu are about. */
+export type FollowScope =
+  /** One thing: a system, an incident. */
+  | { kind: "one"; label: string }
+  /** Every alert of one kind, on a list page. */
+  | { kind: "all"; things: string }
+  /** Everything there is (Settings > Following). */
+  | { kind: "everything" };
 
-/** Button text for each status. */
+/**
+ * The button says what THIS page is about ("Follow", "Following", "Muted", on
+ * a list "Following incidents"), never why the alerts reach you: that is the
+ * first line of the menu.
+ */
 export function followButtonLabel({
   kind,
-  viaLabel,
-  alertTypeTitle,
+  scope,
 }: {
   kind: "following" | "muted" | "inherited" | "off";
-  viaLabel?: string;
-  /** Set on list pages ("Follow incidents"). */
-  alertTypeTitle?: string;
+  scope: FollowScope;
 }): string {
-  const what = alertTypeTitle ? ` ${alertTypeTitle.toLowerCase()}` : "";
+  const what = scope.kind === "all" ? ` ${scope.things}` : "";
   switch (kind) {
-    case "following": {
+    case "following":
+    case "inherited": {
       return `Following${what}`;
     }
     case "muted": {
       return "Muted";
     }
-    case "inherited": {
-      if (!viaLabel) return "Following";
-      return viaLabel === "Everything"
-        ? "Following everything"
-        : `Following via ${viaLabel}`;
-    }
     default: {
       return `Follow${what}`;
+    }
+  }
+}
+
+/** The menu's title. */
+export function followMenuTitle({ scope }: { scope: FollowScope }): string {
+  switch (scope.kind) {
+    case "one": {
+      return scope.label;
+    }
+    case "all": {
+      return `All ${scope.things}`;
+    }
+    case "everything": {
+      return "Everything";
     }
   }
 }
@@ -198,55 +209,142 @@ export type FollowMenuStatus =
   | { kind: "following" | "muted" | "off" }
   | { kind: "inherited"; via: { label: string } };
 
-/** One plain sentence on whether alerts about this reach you, and why. */
+/** One alert type's row, with the name it is shown under. */
+export interface NamedAlertType extends AlertTypeEntry {
+  title: string;
+}
+
+/** The label the instance-wide follow is stored under. */
+const EVERYTHING_LABEL = "Everything";
+
+/**
+ * What you follow, as the end of a sentence: "Production", "everything", or
+ * '"Incidents" everywhere' when the page can only alert about one kind.
+ */
+export function followedPhrase({
+  viaLabel,
+  alertTypes,
+}: {
+  viaLabel: string;
+  alertTypes: readonly NamedAlertType[];
+}): string {
+  if (viaLabel !== EVERYTHING_LABEL) return viaLabel;
+  const [only] = alertTypes;
+  if (only && alertTypes.length === 1) return `"${only.title}" everywhere`;
+  return alertTypes.every((t) => t.state === "following") ? "everything" : "them everywhere";
+}
+
+/** The first line of the menu: whether alerts reach you, and why. */
 export function followStatusLine({
   status,
   direct,
+  scope,
+  alertTypes = [],
 }: {
   status: FollowMenuStatus;
   direct: FollowSetting | null;
+  scope: FollowScope;
+  alertTypes?: readonly NamedAlertType[];
 }): string {
+  if (scope.kind === "all") {
+    return status.kind === "following"
+      ? `You get alerts about all ${scope.things} you can see.`
+      : `You only get alerts about the ${scope.things} you follow one by one.`;
+  }
+  const muted = scope.kind === "one" ? "this" : "anything";
   switch (status.kind) {
     case "following": {
-      return "You follow this.";
+      return scope.kind === "one" ? "You follow this." : "You follow everything you can see.";
     }
     case "inherited": {
-      return direct?.mode === "mute"
-        ? `You get the checked alerts because you follow ${followViaPhrase({ label: status.via.label })}.`
-        : `You get these alerts because you follow ${followViaPhrase({ label: status.via.label })}.`;
+      const followed = followedPhrase({ viaLabel: status.via.label, alertTypes });
+      const allOn = alertTypes.every((t) => t.state === "following");
+      return allOn && direct?.mode !== "mute"
+        ? `You follow ${followed}, so this one is included.`
+        : `You get the checked alerts because you follow ${followed}.`;
     }
     case "muted": {
-      return "Muted. You get no alerts about this.";
+      return `Muted. You get no alerts about ${muted}.`;
     }
     case "off": {
-      return "You get no alerts about this.";
+      return scope.kind === "one"
+        ? "You get no alerts about this."
+        : "You only get alerts about what you follow one by one.";
     }
   }
+}
+
+/**
+ * Why one alert type is on or muted although you did not choose it here, when
+ * that is not what the first line of the menu already says.
+ */
+export function alertTypeReason({
+  entry,
+  status,
+  alertTypes,
+}: {
+  entry: NamedAlertType;
+  status: FollowMenuStatus;
+  alertTypes: readonly NamedAlertType[];
+}): string | undefined {
+  const { via } = entry;
+  if (!via || entry.state === "off") return undefined;
+  if (entry.state === "muted") {
+    return via.label === EVERYTHING_LABEL
+      ? "Off because you muted it everywhere"
+      : `Off because you muted ${via.label}`;
+  }
+  if (status.kind === "inherited" && status.via.label === via.label) return undefined;
+  return `On because you follow ${followedPhrase({ viaLabel: via.label, alertTypes })}`;
 }
 
 /**
  * The menu's one action. Your own setting on an item is either a follow or
  * a mute, so there is always exactly one sensible thing to offer:
  * start following, stop following, mute what reaches you through a parent,
- * or undo your mute.
+ * or undo your mute. On a list page it is only about that kind of alert.
  */
 export function followMenuAction({
   status,
   direct,
-  isEverything,
+  scope,
 }: {
   status: FollowMenuStatus;
   direct: FollowSetting | null;
-  isEverything: boolean;
+  scope: FollowScope;
 }): { kind: "follow" | "unfollow" | "mute" | "unmute"; label: string; hint?: string } {
+  if (scope.kind === "all") {
+    return status.kind === "following"
+      ? { kind: "unfollow", label: "Unfollow" }
+      : { kind: "follow", label: "Follow" };
+  }
   if (direct?.mode === "follow") return { kind: "unfollow", label: "Unfollow" };
   if (direct?.mode === "mute") {
     return status.kind === "inherited"
       ? { kind: "unmute", label: "Unmute", hint: "Turns the unchecked alerts back on." }
       : { kind: "unmute", label: "Unmute" };
   }
-  if (status.kind === "inherited" && !isEverything) {
-    return { kind: "mute", label: "Mute", hint: "Stops every alert about this one." };
+  if (status.kind === "inherited" && scope.kind === "one") {
+    return { kind: "mute", label: "Mute", hint: `Turns off every alert about ${scope.label}.` };
   }
   return { kind: "follow", label: "Follow" };
+}
+
+/**
+ * May the menu show settings that belong to the whole stored follow (least
+ * importance, environments)? On a list page only when that follow is about
+ * nothing else: changing them there must not change other alerts unseen.
+ */
+export function showsFollowSettings({
+  scope,
+  direct,
+  alertTypeId,
+}: {
+  scope: FollowScope;
+  direct: FollowSetting | null;
+  alertTypeId?: string;
+}): boolean {
+  if (direct?.mode !== "follow") return false;
+  if (scope.kind !== "all") return true;
+  return direct.alertTypeIds?.length === 1 && direct.alertTypeIds[0] === alertTypeId;
 }

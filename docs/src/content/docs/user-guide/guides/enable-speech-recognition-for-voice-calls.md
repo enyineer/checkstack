@@ -12,7 +12,7 @@ Until you enable it, nothing breaks: **Listen** steps in your call flows fall ba
 - You need the permission to manage phone providers (administrators have it).
 - The server needs 150 MB (base model) or 500 MB (small model) of free space in its **data volume** (`CHECKSTACK_DATA_DIR`, `/app/data` in the container image). The model is stored in `voice/engines/whisper-cpp/` below it. Keep that directory on a volume so a restart or an upgrade does not download the model again.
 - The server must reach `huggingface.co` once to download the model.
-- Speech recognition uses CPU while a caller speaks. At most two transcriptions run at the same time per instance and the others wait briefly, then the answer counts as not heard.
+- Speech recognition uses CPU while somebody speaks. At most two transcriptions run at the same time per instance and the others wait briefly, then the answer counts as not heard.
 
 ## Choose a model
 
@@ -64,5 +64,5 @@ Calls are metered like the AI chat. The **spend cap** of the chosen connection (
 | The status is **Failed** with a checksum message | The download was corrupted or replaced. Click **Install** again. If it keeps failing, a proxy may be rewriting the download. |
 | The status is **Failed** and the page names a server error or a network error | The server cannot reach `huggingface.co`. Allow it in the firewall or proxy, then wait: servers retry every minute. |
 | Listen steps still use keys after **Ready** | Reload the builder; the notice reads the current status. Check the test call timeline for `heard` lines. |
-| Callers wait a long time for a reaction | The model is too heavy for the server. Choose the base model, or raise **Time to hear the answer** of the node if answers are cut off. |
-| Callers are often not understood | Add the words they really say to the phrases of the spoken answers; they also help recognition. Line noise and speakerphones reduce accuracy. |
+| People wait a long time for a reaction | The model is too heavy for the server. Choose the base model, or raise **Time to hear the answer** of the node if answers are cut off. |
+| People are often not understood | Add the words they really say to the phrases of the spoken answers; they also help recognition. Line noise and speakerphones reduce accuracy. |

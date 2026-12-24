@@ -142,6 +142,67 @@ test.describe("integrations & connections", () => {
     await expect(page.getByText("Fix before saving:")).toBeVisible();
   });
 
+  test("deleting a connection names the automation that uses it", async ({ page }) => {
+    const call = async <T = { id: string }>(path: string, input: unknown): Promise<T> => {
+      const response = await page.request.post(`/api/${path}`, { data: { json: input } });
+      expect(response.ok(), `${path}: ${await response.text()}`).toBeTruthy();
+      return ((await response.json()) as { json: T }).json;
+    };
+    const inUse = await call("integration/createConnection", {
+      providerId: WEBEX_PROVIDER_ID,
+      name: `In use ${NS}`,
+      config: { botToken: "e2e-token" },
+    });
+    await call("integration/createConnection", {
+      providerId: WEBEX_PROVIDER_ID,
+      name: `Unused ${NS}`,
+      config: { botToken: "e2e-token" },
+    });
+    const { application } = await call<{ application: { id: string } }>("auth/createApplication", {
+      name: `Room bot ${NS}`,
+    });
+    const automationName = `Tell the room ${NS}`;
+    await call("automation/createAutomation", {
+      name: automationName,
+      status: "disabled",
+      runAs: application.id,
+      definition: {
+        name: automationName,
+        triggers: [{ id: "start", event: "incident.created" }],
+        actions: [
+          {
+            id: "tell",
+            action: "integration-webex.post_message",
+            config: { connectionId: inUse.id, roomId: "room", markdown: "Hello" },
+          },
+        ],
+      },
+    });
+
+    await page.goto(`/settings/integrations/provider/${WEBEX_PROVIDER_ID}`, {
+      waitUntil: "domcontentloaded",
+    });
+    const askToDelete = async (name: string) => {
+      await page.getByRole("button", { name: `More actions for ${name}` }).click({ timeout: 30_000 });
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+      const question = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+      await expect(question).toContainText(name);
+      return question;
+    };
+
+    const used = await askToDelete(`In use ${NS}`);
+    await expect(used).toContainText("uses it and stops");
+    await expect(used).toContainText(automationName);
+    await used.getByRole("button", { name: "Cancel" }).click();
+    await expect(used).toBeHidden();
+
+    const unused = await askToDelete(`Unused ${NS}`);
+    await expect(unused).not.toContainText("stop");
+    await unused.getByRole("button", { name: "Delete connection" }).click();
+    await expect(page.getByText(`Unused ${NS}`)).toHaveCount(0);
+    await expect(page.getByText(`In use ${NS}`).first()).toBeVisible();
+  });
+
   test("a provider with no connection schema is not linked from the landing", async ({
     page,
   }) => {

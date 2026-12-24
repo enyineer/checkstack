@@ -679,7 +679,7 @@ export function VoicePicker({
       <legend className="mb-1 text-sm font-medium">Voice</legend>
       <p className="text-xs text-muted-foreground">
         Calls speak with the chosen voice. Preview speaks a sample sentence, as
-        a caller hears it on the phone.
+        somebody hears it on the phone.
       </p>
       <RadioGroup
         ariaLabel="Voice"

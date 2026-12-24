@@ -32,7 +32,7 @@ interface HealthCheckCollectionHooks<TEntry> { getCollector(entry: TEntry): Regi
 
 ### HealthCheckCollectionOutcome
 ```ts
-interface HealthCheckCollectionOutcome { connected: boolean; aborted: boolean; connectionTimeMs?: number; clientTimings?: TransportTimings; latencyMs: number; hasCollectorError: boolean; verdict: CollectionVerdict; abortError?: unknown; errorMessage?: string; collectorResults: Record<string, unknown>; }
+interface HealthCheckCollectionOutcome { connected: boolean; aborted: boolean; connectionTimeMs?: number; clientTimings?: TransportTimings; latencyMs: number; hasCollectorError: boolean; verdict: CollectionVerdict; abortError?: unknown; target?: string; errorMessage?: string; collectorResults: Record<string, unknown>; }
 ```
 
 ### RunHealthCheckCollectionParams

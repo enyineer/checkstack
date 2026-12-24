@@ -59,6 +59,7 @@ export const CrossingLabeledEdges: StoryObj = {
     <div className="h-96 bg-background">
       <ReactFlow<SystemNode, DependencyEdge>
         fitView
+        proOptions={{ hideAttribution: true }}
         nodeTypes={{ system: SystemNodeComponent }}
         edgeTypes={{ dependency: DependencyEdgeComponent }}
         nodes={[

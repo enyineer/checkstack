@@ -17,6 +17,7 @@ export const anomalyAlertType = defineAlertType({
   id: "anomalies",
   about: [catalogSystemTarget],
   label: "Anomaly detection",
+  things: "anomalies",
   description: "Spikes and drifts in a system's metrics.",
   icon: "Activity",
   replacesSpecLocalIds: ["system", "group"],

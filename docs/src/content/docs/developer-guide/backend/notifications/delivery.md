@@ -3,7 +3,7 @@ title: "Notification delivery attempts"
 description: "How the platform records and repeats channel deliveries, and what your channel's send() should return so an admin can act on a failure."
 ---
 
-Every call to a channel's `send()` is recorded as one row, so an admin sees a dead webhook or a wrong token without reading logs. Open **Settings > Organization > Notification routing > Delivery attempts**.
+Every call to a channel's `send()` is recorded as one row, so an admin sees a dead webhook or a wrong token without reading logs. Open **Settings > Organization > Notification routing > Deliveries**.
 
 ## What your channel should return
 

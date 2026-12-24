@@ -58,6 +58,12 @@ export interface TableColumn {
   label: string;
   type: TableColumnType;
   unit?: DashboardUnit;
+  /**
+   * For a `status` column: the key of the row's cell with the word to show
+   * next to the status sign, when the thing has words of its own ("SLO
+   * missed"). Without it the sign says the general word ("Degraded").
+   */
+  labelKey?: string;
 }
 
 export type TableCell = string | number | null;

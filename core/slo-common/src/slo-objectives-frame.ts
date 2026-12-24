@@ -1,11 +1,16 @@
-import { countLabel } from "@checkstack/common";
 import type { TableColumn, TableFrame, TimeSeriesFrame } from "@checkstack/dashboards-common";
 import {
   SLO_MODE_LABELS,
   type SloQueryMode,
   type SloObjectivesQuery,
 } from "./dashboard-data-source";
-import { SLO_TIER_WORD, classifySloStatus } from "./status-kind";
+import {
+  describeSloPace,
+  describeSloTarget,
+  formatAvailability,
+  sloDowntimeLeftPercent,
+} from "./describe";
+import { SLO_TIER_LABEL, classifySloStatus, type SloStatusTier } from "./status-kind";
 
 /**
  * Pure mapping for the `slo.objectives` dashboard data source:
@@ -16,25 +21,30 @@ import { SLO_TIER_WORD, classifySloStatus } from "./status-kind";
 
 /** The subset of a `getObjectivesForSystem` item the mapping reads. */
 export interface SloItem {
-  objective: { id: string; target: number; windowDays: number };
+  objective: {
+    id: string;
+    target: number;
+    windowDays: number;
+    healthCheckConfigurationId?: string | null;
+  };
   status: {
     currentAvailability: number | null;
     errorBudgetRemainingPercent: number;
     burnRate: number | null;
     isBreaching: boolean;
     hasOpenDowntime: boolean;
+    healthCheckConfigurationName?: string | null;
   };
 }
 
-/** Objectives carry no name of their own; label them by target + window. */
-export function objectiveLabel({
-  target,
-  windowDays,
-}: {
-  target: number;
-  windowDays: number;
-}): string {
-  return `${target}% over ${countLabel({ count: windowDays, singular: "day" })}`;
+/** An SLO has no name of its own: its target and window, and the check if it measures one. */
+export function objectiveLabel({ objective, status }: SloItem): string {
+  return describeSloTarget({
+    target: objective.target,
+    windowDays: objective.windowDays,
+    healthCheckConfigurationId: objective.healthCheckConfigurationId,
+    healthCheckConfigurationName: status.healthCheckConfigurationName,
+  });
 }
 
 /** Keep all objectives for "", else only the selected one. */
@@ -49,39 +59,60 @@ export function filterObjectives<T extends SloItem>({
   return items.filter((item) => item.objective.id === objectiveId);
 }
 
-/** The tier word in a table. */
-export function sloFrameStatusWord({ status }: { status: SloItem["status"] }): string {
-  return SLO_TIER_WORD[classifySloStatus(status)];
-}
+/**
+ * The status sign of a row on a dashboard. A missed SLO is `degraded` there,
+ * like on the system it belongs to: it looks back over days, so it is no
+ * outage. The words next to the sign tell the tiers apart.
+ */
+const FRAME_STATUS: Readonly<Record<SloStatusTier, "healthy" | "degraded">> = {
+  healthy: "healthy",
+  "at-risk": "degraded",
+  degraded: "degraded",
+  breaching: "degraded",
+};
 
 export const SLO_STATUS_COLUMNS: TableColumn[] = [
-  { key: "objective", label: "Objective", type: "string" },
-  // An SLO is met or missed, never "down": the tier word, not the health enum.
-  { key: "status", label: "Status", type: "string" },
-  { key: "availability", label: "Availability", type: "number", unit: "percent" },
+  { key: "objective", label: "SLO", type: "string" },
+  { key: "status", label: "Status", type: "status", labelKey: "statusText" },
+  { key: "availability", label: "Up", type: "number", unit: "percent" },
   { key: "target", label: "Target", type: "number", unit: "percent" },
   {
     key: "budgetRemaining",
-    label: "Budget left",
+    label: "Downtime left",
     type: "number",
     unit: "percent",
   },
-  // 1x spends the budget exactly over the window; above 1x it runs out early.
-  { key: "burnRate", label: "Burn rate (1x = on pace)", type: "number", unit: "x" },
+  { key: "pace", label: "Pace", type: "string" },
 ];
 
 export function buildSloStatusFrame({ items }: { items: SloItem[] }): TableFrame {
   return {
     kind: "table",
     columns: SLO_STATUS_COLUMNS,
-    rows: items.map((item) => ({
-      objective: objectiveLabel(item.objective),
-      status: sloFrameStatusWord({ status: item.status }),
-      availability: item.status.currentAvailability,
-      target: item.objective.target,
-      budgetRemaining: item.status.errorBudgetRemainingPercent,
-      burnRate: item.status.burnRate,
-    })),
+    rows: items.map((item) => {
+      const { status, objective } = item;
+      const hasData = status.currentAvailability !== null;
+      const tier = classifySloStatus(status);
+      return {
+        objective: objectiveLabel(item),
+        status: hasData ? FRAME_STATUS[tier] : "nodata",
+        statusText: hasData ? SLO_TIER_LABEL[tier] : "No data",
+        availability:
+          status.currentAvailability === null
+            ? null
+            : Number(
+                formatAvailability({
+                  value: status.currentAvailability,
+                  target: objective.target,
+                }),
+              ),
+        target: objective.target,
+        budgetRemaining: hasData
+          ? sloDowntimeLeftPercent({ remainingPercent: status.errorBudgetRemainingPercent })
+          : null,
+        pace: hasData ? describeSloPace({ burnRate: status.burnRate }) : "No data yet",
+      };
+    }),
   };
 }
 
@@ -98,7 +129,7 @@ export interface ObjectiveSnapshots {
   snapshots: SnapshotPoint[];
 }
 
-/** One series per objective (availability or budget remaining, percent). */
+/** One series per objective (availability or downtime left, percent). */
 export function buildSloSeriesFrame({
   objectives,
   mode,

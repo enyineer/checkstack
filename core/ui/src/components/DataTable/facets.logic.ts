@@ -90,7 +90,7 @@ export interface DataTableFacetControl {
    * widening the list.
    */
   disabled?: boolean;
-  /** Tooltip explaining WHY the control is disabled. */
+  /** WHY the control is disabled, shown next to it. */
   disabledReason?: string;
   /**
    * How to render the control.
@@ -102,10 +102,13 @@ export interface DataTableFacetControl {
    *   from seeing at a glance (enabled/disabled, a run status). Use it
    *   sparingly: a dozen pills is a worse dropdown.
    *
-   * Both variants share the same state, sentinel and URL round-trip, so the
+   * - `"search"` - a dropdown with a search field. Right for a list a reader
+   *   would have to scroll (every check type, every system).
+   *
+   * All variants share the same state, sentinel and URL round-trip, so the
    * choice is purely presentational.
    */
-  kind?: "select" | "pills";
+  kind?: "select" | "pills" | "search";
   /** Extra classes for the select trigger (typically a width). */
   triggerClassName?: string;
 }
@@ -147,7 +150,7 @@ export interface DataTableColumnFilter<TData> {
    */
   filterOptions?: readonly DataTableFacetOption[];
   /** Control shape; see {@link DataTableFacetControl.kind}. */
-  filterKind?: "select" | "pills";
+  filterKind?: "select" | "pills" | "search";
   /**
    * Label for the control. Defaults to the column's `header` when that is a
    * plain string, and to its `id` otherwise - so a column whose header is an

@@ -23,7 +23,7 @@ Adding a channel is a short setup on its own page. Each step opens when the one 
 
 If you leave the page after the code was sent, the channel stays on the team page as **Waiting for code**. Open it with **Edit** to finish.
 
-For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its entity ref, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
+For Backstage, search for the team's group in the picker (it lists the groups of the Backstage catalog) or type its name in the catalog, for example `group:default/payments`. Backstage delivers each alert, and the code, to the inbox of every member of the group.
 
 For Slack and Discord, a picker lists the workspace's or server's channels when an admin configured the bot (Slack: the bot token with `channels:read`; Discord: the bot token and the server ID). Pick the channel and you need no webhook: the bot posts there, so invite it to the channel first. Without the bot, paste the channel's webhook URL. Microsoft Teams channels use the Webhook type with a Teams Workflows webhook URL.
 
@@ -81,9 +81,9 @@ A click on **Acknowledge** in a shared channel acts as the Checkstack user linke
 
 | What you see | What to do |
 | --- | --- |
-| **Waiting for code** | Click the pencil, then **Send code** under **Verify**, and type the code you receive in the channel. |
-| **Unavailable** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Organization > Notification routing. |
-| **Error** | The last delivery failed. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
+| **Waiting for code** | Click the pencil, then **Send code** in the bar at the bottom, and type the code you receive in the channel. |
+| **Not available** | An admin turned the delivery channel off. Ask them to turn it on under Settings > Organization > Notification routing. |
+| **Not working** | The last delivery failed; the reason stands next to it. Check the address (a deleted Slack webhook returns 404), then edit the channel and enter the right address. |
 | Checking a team under **Follow for a team** fails | The team cannot read the item, or the alert type needs a rule no manager of the team holds. Give the team a grant on the item first. |
 
 ## Related

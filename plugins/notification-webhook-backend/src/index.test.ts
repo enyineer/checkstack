@@ -63,7 +63,7 @@ describe("Webhook strategy egress", () => {
       makeContext({ url: "http://169.254.169.254/latest/meta-data" }),
     );
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("private/internal/reserved");
+    expect(result.error).toContain("blocked for safety");
     expect(calls).toHaveLength(0);
   });
 

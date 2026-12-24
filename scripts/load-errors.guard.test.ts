@@ -17,6 +17,7 @@
 import { describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { loadsPageWithSpinner, printsRawText, withoutComments } from "./load-errors.logic";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
@@ -29,9 +30,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W1-F": [
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
-  ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloEditorPage.tsx",
   ],
   "W2-G": [
     "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
@@ -46,10 +44,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
-  ],
-  "W2-K": [
-    "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
-    "core/notification-frontend/src/components/team/TeamChannelSetupForm.tsx",
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
@@ -101,23 +95,12 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   "W1-F": [
     "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
   ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloDetailPage.tsx",
-  ],
   "W2-H": [
     "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",
   ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",
     "core/status-page-frontend/src/pages/StatusPagesListPage.tsx",
-  ],
-  "W2-K": [
-    "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
-    "core/integration-frontend/src/pages/IntegrationsLandingPage.tsx",
-    "core/notification-frontend/src/pages/DeliveryChannelSetupPage.tsx",
-    "core/notification-frontend/src/pages/NotificationRoutingPage.tsx",
-    "core/notification-frontend/src/pages/NotificationSettingsPage.tsx",
-    "core/notification-frontend/src/pages/team/TeamChannelSetupPage.tsx",
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
@@ -175,26 +158,13 @@ const packages = ["core", "plugins"].flatMap((group) =>
   fs.readdirSync(path.join(ROOT, group)).map((name) => ({ group, name })),
 );
 
-function code(file: string): string {
-  return fs
-    .readFileSync(file, "utf8")
-    .replaceAll(/\/\*[\s\S]*?\*\//g, "")
-    .replaceAll(/^\s*\/\/.*$/gm, "");
-}
+const code = (file: string): string => withoutComments({ source: fs.readFileSync(file, "utf8") });
 
 const screens = packages
   .filter(({ name }) => name.endsWith("-frontend") || ["ui", "frontend", "frontend-api"].includes(name))
   .flatMap(({ group, name }) => walk({ dir: path.join(ROOT, group, name, "src"), found: [] }))
   .filter((file) => file.endsWith(".tsx"))
   .map((file) => ({ file: path.relative(ROOT, file), source: code(file) }));
-
-/** `extractErrorMessage`, or an error's message inside braces (rendered or in a template). */
-function printsRawText(source: string): boolean {
-  if (source.includes("extractErrorMessage")) return true;
-  return source
-    .split("\n")
-    .some((line) => /[eE]rror\.message\b/.test(line) && /\{[^{}]*[eE]rror\.message\b[^{}]*\}/.test(line));
-}
 
 function expectOnly({ hits, remaining }: { hits: string[]; remaining: FilesByBatch }): void {
   const listed = Object.values(remaining).flat();
@@ -205,16 +175,16 @@ function expectOnly({ hits, remaining }: { hits: string[]; remaining: FilesByBat
 
 describe("loading and failing look the same everywhere", () => {
   it("finds the patterns it looks for", () => {
-    expect(printsRawText("<p>{extractErrorMessage(error)}</p>")).toBe(true);
-    expect(printsRawText("<p>{read.error.message}</p>")).toBe(true);
-    expect(printsRawText("<QueryErrorState error={read.error} />")).toBe(false);
+    expect(printsRawText({ source: "<p>{extractErrorMessage(error)}</p>" })).toBe(true);
+    expect(printsRawText({ source: "<p>{read.error.message}</p>" })).toBe(true);
+    expect(printsRawText({ source: "<QueryErrorState error={read.error} />" })).toBe(false);
     expect(screens.length).toBeGreaterThan(300);
   });
 
   it("no screen prints the raw text of an error", () => {
     expectOnly({
       hits: screens
-        .filter(({ file, source }) => printsRawText(source) && !OWN_WORDS.includes(file))
+        .filter(({ file, source }) => printsRawText({ source }) && !OWN_WORDS.includes(file))
         .map(({ file }) => file),
       remaining: REMAINING_RAW_TEXT,
     });
@@ -223,7 +193,7 @@ describe("loading and failing look the same everywhere", () => {
   it("no page loads with a spinner", () => {
     expectOnly({
       hits: screens
-        .filter(({ file, source }) => file.includes("/pages/") && /<LoadingSpinner\b/.test(source))
+        .filter(({ file, source }) => loadsPageWithSpinner({ file, source }))
         .map(({ file }) => file),
       remaining: REMAINING_PAGE_SPINNERS,
     });

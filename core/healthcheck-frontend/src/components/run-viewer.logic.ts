@@ -6,19 +6,19 @@
  * `run-viewer.logic.test.ts`. The verdict and failing-rule FILTERS run on the
  * server (`getDetailedHistory`'s `verdictFilter` / `failingRuleKey`, SQL in
  * healthcheck-backend `run-verdict-filters.ts`, which mirrors
- * `isTransportFailure` and `failingRules` here).
+ * `isTransportFailure` and `runFailingRules` here).
  */
 import {
   collectorErrorOf,
-  AssertionOutcomeSchema,
-  CollectorVerdictRecordSchema,
+  explainRun,
   type CollectorDto,
   type EnvelopeCollectorInfo,
   type HealthCheckStatus,
   type RunExplanation,
   UNKNOWN_ITEM_LABEL,
 } from "@checkstack/healthcheck-common";
-import type { ResultVerdict } from "@checkstack/common";
+import type { HealthDisplayKind } from "./healthcheckDisplay.logic";
+import { RESULT_VERDICT_WORD, type ResultVerdict } from "@checkstack/common";
 
 /** The run fields this module reads (a history row or a full run). */
 export interface ViewerRun {
@@ -72,7 +72,7 @@ export function collectorInfosForRun({
 }): EnvelopeCollectorInfo[] {
   const byId = new Map(collectors.map((collector) => [collector.id, collector]));
   const items = explanation?.items ?? [];
-  const named = new Map(items.map((item, order) => [item.entryId, { label: item.label, order }]));
+  const named = new Map(items.map((item, order) => [item.entryId, { ...item, order }]));
   return collectorEntries(result).map(([entryId, stored]) => {
     const collectorId = typeof stored._collectorId === "string" ? stored._collectorId : undefined;
     const collector = collectorId ? byId.get(collectorId) : undefined;
@@ -82,6 +82,8 @@ export function collectorInfosForRun({
       label: collector?.displayName ?? UNKNOWN_ITEM_LABEL,
       ...(collectorId ? { collectorId } : {}),
       ...(item ? { instanceLabel: item.label, order: item.order } : {}),
+      ...(item?.fields ? { fields: item.fields } : {}),
+      ...(item?.error ? { error: { text: item.error, ...(item.errorPart ? { part: item.errorPart } : {}) } } : {}),
       ...(collector?.result ? { contract: collector.result } : {}),
     };
   });
@@ -123,74 +125,58 @@ export function runVerdict(run: Pick<ViewerRun, "status" | "result">): ResultVer
   return run.status === "degraded" ? "degraded" : "failed";
 }
 
+const VERDICT_KIND: Record<ResultVerdict, HealthDisplayKind> = {
+  passed: "up",
+  degraded: "degraded",
+  failed: "down",
+  transportFailure: "down",
+  error: "down",
+};
+
+/** A row's status glyph and word ("Failed", "Could not complete"), as on the run's own page. */
+export function runOutcome(run: Pick<ViewerRun, "status" | "result">): {
+  verdict: ResultVerdict;
+  status: HealthDisplayKind;
+  word: string;
+} {
+  const verdict = runVerdict(run);
+  return { verdict, status: VERDICT_KIND[verdict], word: RESULT_VERDICT_WORD[verdict] };
+}
+
 /** One failing rule of a run, identified across runs by its semantic key. */
 export interface FailingRule {
   /** Stable across runs: the outcome's `key` (field, path, operator, value). */
   key: string;
   /** What the rule says / why it failed, for a list row and the filter. */
   text: string;
-  /** True when this rule set the run's verdict. */
-  deciding: boolean;
-}
-
-/** Every failing (or erroring) rule of a run, deciding ones first. */
-export function failingRules(result: Record<string, unknown> | undefined): FailingRule[] {
-  const out: FailingRule[] = [];
-  for (const [, stored] of collectorEntries(result)) {
-    const verdict = CollectorVerdictRecordSchema.safeParse(stored._verdict);
-    const decidedBy = new Set(verdict.success ? verdict.data.decidedBy : []);
-    const outcomes = Array.isArray(stored._assertions) ? stored._assertions : [];
-    let sawFailure = false;
-    for (const candidate of outcomes) {
-      const parsed = AssertionOutcomeSchema.safeParse(candidate);
-      if (!parsed.success) continue;
-      const outcome = parsed.data;
-      const state = outcome.state ?? (outcome.passed ? "pass" : "fail");
-      if (state !== "fail" && state !== "error") continue;
-      const deciding =
-        (outcome.ruleId !== undefined && decidedBy.has(outcome.ruleId)) ||
-        (outcome.groupId !== undefined && decidedBy.has(outcome.groupId)) ||
-        (!verdict.success && !sawFailure);
-      sawFailure = true;
-      out.push({
-        key: outcome.key,
-        text: outcome.message ?? `${outcome.field} ${outcome.operator}${outcome.value === undefined ? "" : ` ${outcome.value}`}`,
-        deciding,
-      });
-    }
-  }
-  return out.toSorted((a, b) => Number(b.deciding) - Number(a.deciding));
 }
 
 /**
- * The failing rules of a run for the list and the rule filter: from the
- * server's explanation when present (named by check item, in field labels),
- * else from the stored outcomes. `text` is the rule as configured, so one
- * rule reads alike across runs.
+ * Why the run ended as it did: the server's explanation, else the same builder
+ * over the stored result (a row that came without one).
  */
-export function runFailingRules(
-  run: Pick<ViewerRun, "result" | "explanation">,
-): FailingRule[] {
-  if (!run.explanation) return failingRules(run.result);
-  return run.explanation.rules
+function explanationOf(run: Pick<ViewerRun, "result" | "explanation">): RunExplanation | undefined {
+  return run.explanation ?? (run.result ? explainRun({ run: run.result }) : undefined);
+}
+
+/**
+ * The failing rules of a run for the rule filter. `text` is the rule as
+ * configured, so one rule reads alike across runs.
+ */
+export function runFailingRules(run: Pick<ViewerRun, "result" | "explanation">): FailingRule[] {
+  return (explanationOf(run)?.rules ?? [])
     .filter((rule) => rule.deciding || rule.state === "fail" || rule.state === "error")
     .map((rule) => ({
       key: rule.key,
-      text: `${rule.itemLabel}: ${rule.rule}`,
-      deciding: rule.deciding,
+      text: `${rule.where}: ${rule.rule}`,
     }));
 }
 
-/** The one line a list row shows for a non-healthy run. */
-export function decidingRuleText(
+/** Why a run did not pass, in one line; `undefined` for a passing run and for a row without its result. */
+export function runReason(
   run: Pick<ViewerRun, "status" | "result" | "explanation">,
 ): string | undefined {
-  if (run.status === "healthy") return undefined;
-  if (run.explanation?.headline) return run.explanation.headline;
-  const rule = failingRules(run.result)[0];
-  if (rule) return rule.text;
-  const message = run.result?.message;
-  return typeof message === "string" ? message : undefined;
+  return run.status === "healthy" ? undefined : explanationOf(run)?.headline;
 }
 
 /** The failing rules seen on a loaded page, for the rule filter's options. */

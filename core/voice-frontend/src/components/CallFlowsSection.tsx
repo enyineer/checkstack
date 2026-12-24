@@ -175,7 +175,7 @@ export function CallFlowsSection(): React.ReactElement {
               ownsCreateAction
               icon={<PhoneCall className="size-10" />}
               title="No call flows yet"
-              description="A call flow is what the caller hears, and what happens when they press a key. Until you create one, calls use the built-in text: press 1 to acknowledge, 2 to escalate, 9 to repeat."
+              description="A call flow is what people hear when Checkstack calls, and what happens when they press a key. Until you create one, calls use the built-in text: press 1 to acknowledge, 2 to escalate, 9 to repeat."
               actions={create.allowed ? newFlow : undefined}
             />
           }
