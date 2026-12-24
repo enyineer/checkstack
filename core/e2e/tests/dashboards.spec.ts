@@ -82,7 +82,7 @@ test.describe("dashboards", () => {
       const link = await orpc<{ token: string }>(request, "triage", "createWallLink", {
         name: `Lobby ${NS}`,
         view: "dashboards.dashboard",
-        scope: { dashboardId },
+        scope: { kind: "dashboard", dashboardId },
       });
       token = link.token;
     });
@@ -93,8 +93,10 @@ test.describe("dashboards", () => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/dashboards/${dashboardId}`, { timeout: NAV });
       await expect(page.getByText("Open the runbook first.")).toBeVisible({ timeout: NAV });
-      const heightOf = async (id: string) =>
-        (await page.locator(`[data-panel-id=${id}]`).boundingBox())?.height ?? 0;
+      const heightOf = async (id: string) => {
+        const box = await page.locator(`[data-panel-id=${id}]`).boundingBox();
+        return box?.height ?? 0;
+      };
       expect(await heightOf("text")).toBeLessThan(110);
       await expect.poll(() => heightOf("stat")).toBeLessThan(200);
       expect(await heightOf("chart")).toBeGreaterThan(200);

@@ -1310,7 +1310,7 @@ export interface CheckstackClient {
      */
     listWidgetTypes: InferClient<typeof EmbedApi>["listWidgetTypes"];
     /**
-     * List the widgets a host surface shows for an entity..
+     * List the widgets a host page shows for a component..
      */
     listWidgets: InferClient<typeof EmbedApi>["listWidgets"];
     /**
