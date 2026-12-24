@@ -53,7 +53,7 @@ export function dimensionMetaOf(dimension: string): TargetDimensionMeta {
       heading: dimension,
       singular: "item",
       plural: "items",
-      searchPlaceholder: `Search ${dimension}`,
+      searchFor: dimension,
     }
   );
 }
@@ -65,7 +65,8 @@ export interface TargetDimensionMeta {
   heading: string;
   singular: string;
   plural: string;
-  searchPlaceholder: string;
+  /** What the search field looks through, in the plural: "systems". */
+  searchFor: string;
 }
 
 export const TARGET_DIMENSION_META: Record<BuiltinTargetDimension, TargetDimensionMeta> = {
@@ -74,28 +75,28 @@ export const TARGET_DIMENSION_META: Record<BuiltinTargetDimension, TargetDimensi
     heading: "Systems",
     singular: "system",
     plural: "systems",
-    searchPlaceholder: "Search systems",
+    searchFor: "systems",
   },
   groups: {
     label: "Groups",
     heading: "Groups",
     singular: "group",
     plural: "groups",
-    searchPlaceholder: "Search groups",
+    searchFor: "groups",
   },
   environments: {
     label: "Environments",
     heading: "Limit to environments",
     singular: "environment",
     plural: "environments",
-    searchPlaceholder: "Search environments",
+    searchFor: "environments",
   },
   teams: {
     label: "Teams",
     heading: "Teams",
     singular: "team",
     plural: "teams",
-    searchPlaceholder: "Search teams",
+    searchFor: "teams",
   },
 };
 

@@ -17,22 +17,21 @@ import {
 } from "@checkstack/incident-common";
 import {
   Button,
-  ClickableCard,
   DataTable,
   EmptyState,
   LoadingSpinner,
   QueryBoundary,
-  type DataTableColumn,
-  DateTimeText,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
-import { Clock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { IncidentApi } from "../api";
 import { sortIncidentHistory } from "../utils/incident.logic";
 import {
   getIncidentSeverityBadge,
-  getIncidentStatusBadge,
   incidentSeverityRank,
   incidentStatusRank,
+  presentIncidentStatus,
 } from "../utils/badges";
 import {
   declareIncidentHref,
@@ -63,59 +62,38 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   // A filtered result (team grants) that is empty is "none you can see".
   const scope = read.state === "ready" ? read.scope : "all";
 
-  const openIncident = (incident: IncidentWithSystems): void => {
-    navigate(
-      `${resolveRoute(incidentRoutes.routes.detail, {
-        incidentId: incident.id,
-      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`,
-    );
-  };
+  const incidentHref = (incident: IncidentWithSystems): string =>
+    `${resolveRoute(incidentRoutes.routes.detail, {
+      incidentId: incident.id,
+    })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`;
 
-  const columns: DataTableColumn<IncidentWithSystems>[] = [
-    {
+  const columns: ListColumns<IncidentWithSystems> = {
+    status: {
+      value: (incident) => ({
+        status: "neutral",
+        word: presentIncidentStatus(incident.status).label,
+      }),
+      // Lifecycle first, then how bad it is.
+      sortValue: (incident) =>
+        incidentStatusRank[incident.status] * 10 +
+        incidentSeverityRank[incident.severity],
+      width: "9rem",
+    },
+    name: {
       id: "title",
-      header: "Title",
-      sortValue: (incident) => incident.title,
-      searchValue: (incident) => incident.title,
-      cell: (incident) => (
-        <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">
-            {incident.title}
-          </p>
-          {incident.description && (
-            <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-              {incident.description}
-            </p>
-          )}
-        </div>
-      ),
+      text: (incident) => incident.title,
+      to: incidentHref,
+      badge: (incident) => getIncidentSeverityBadge(incident.severity),
+      description: (incident) => incident.description,
     },
-    {
-      id: "severity",
-      header: "Severity",
-      sortValue: (incident) => incidentSeverityRank[incident.severity],
-      cell: (incident) => getIncidentSeverityBadge(incident.severity),
-    },
-    {
-      id: "status",
-      header: "Status",
-      sortValue: (incident) => incidentStatusRank[incident.status],
-      cell: (incident) => getIncidentStatusBadge(incident.status),
-    },
-    {
-      id: "created",
-      header: "Created",
-      sortValue: (incident) => new Date(incident.createdAt).getTime(),
-      cell: (incident) => (
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          <span className="tabular-nums">
-            <DateTimeText value={incident.createdAt} />
-          </span>
-        </div>
-      ),
-    },
-  ];
+    facts: [
+      timeColumn<IncidentWithSystems>({
+        id: "created",
+        header: "Started",
+        value: (incident) => incident.createdAt,
+      }),
+    ],
+  };
 
   return (
     <section className="space-y-3" data-testid="system-incidents-tab">
@@ -145,8 +123,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
         data={sortIncidentHistory(data.items)}
         columns={columns}
         getRowId={(incident) => incident.id}
-        searchPlaceholder="Search incidents..."
-        onRowClick={openIncident}
+        onRowClick={(incident) => void navigate(incidentHref(incident))}
         emptyState={
           scope === "visible" ? (
             <EmptyState
@@ -160,29 +137,6 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
             />
           )
         }
-        renderMobileCard={(incident) => (
-          <ClickableCard
-            ariaLabel={`Open ${incident.title}`}
-            className="rounded-lg border border-border bg-card p-3 text-card-foreground"
-            onActivate={() => openIncident(incident)}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 truncate font-semibold text-foreground">
-                {incident.title}
-              </p>
-              {getIncidentStatusBadge(incident.status)}
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-2">
-              {getIncidentSeverityBadge(incident.severity)}
-              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                <Clock className="h-3 w-3" />
-                <span className="tabular-nums">
-                  <DateTimeText value={incident.createdAt} />
-                </span>
-              </span>
-            </div>
-          </ClickableCard>
-        )}
       />
         )}
       </QueryBoundary>

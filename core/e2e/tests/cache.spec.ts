@@ -107,7 +107,7 @@ test.describe("Cache admin", () => {
     // activity) or an idle note (empty, or an unsupported-listing backend).
     // Accept either so the test does not depend on cache population timing.
     const idle = page.getByText(/No cache entries\.|Listing not supported/);
-    const entriesHeader = page.getByRole("columnheader", { name: "Key" });
+    const entriesHeader = page.getByRole("columnheader", { name: "Name", exact: true });
     await expect(idle.or(entriesHeader).first()).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
@@ -137,10 +137,10 @@ test.describe("Cache admin", () => {
       page.getByText("Per-instance cache: single instance only", { exact: true }),
     ).toBeVisible();
 
-    // The always-present save control. Admin has manage access, so it is
-    // enabled (label is "Save configuration" when idle).
-    const save = page.getByRole("button", { name: "Save configuration" });
+    // The always-present save control. Nothing is edited yet, so it is off and
+    // says so.
+    const save = page.getByRole("button", { name: "No changes" });
     await expect(save).toBeVisible();
-    await expect(save).toBeEnabled();
+    await expect(save).toBeDisabled();
   });
 });

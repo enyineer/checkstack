@@ -136,7 +136,7 @@ const WallTile: React.FC<{
       </div>
       {summary && (
         <p
-          className="shrink-0 truncate px-2 text-[11px] leading-[18px] text-muted-foreground"
+          className="shrink-0 truncate px-2 text-xs leading-[18px] text-muted-foreground"
           data-testid="wall-summary-label"
         >
           {summary}

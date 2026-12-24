@@ -110,6 +110,7 @@ export default createFrontendPlugin({
           default: m.HealthChecksPage,
         })),
       // See `healthChecksIndexGate` (shared with the links into the index).
+      scope: { environment: true },
       gate: healthChecksIndexGate,
     },
     {
@@ -158,6 +159,7 @@ export default createFrontendPlugin({
       // grant on a configuration, or manage on a SYSTEM (a system's owning
       // team sees its runs) - matches the page gate and the backend's
       // handler-side authorization of getDetailedHistory.
+      scope: { environment: true },
       gate: managerGate,
     },
     {

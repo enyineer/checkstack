@@ -58,7 +58,7 @@ The explorer is the target of the investigation links elsewhere in the app:
 
 ## Open as query
 
-**Open as query** turns the current view into a dashboard query at **Explore > Dashboards > Query** (`/dashboards/explore`). The query page shows a live preview, lets you change the visualization and the query, and **Save to dashboard** creates a new dashboard holding the panel.
+**Open as query** turns the current view into a dashboard query at **Explore > Dashboards > Query** (`/dashboards/explore`). The query page shows a live preview, lets you change the visualization and the query, and **New dashboard** creates a new dashboard holding the panel.
 
 A dashboard query reads one stream, so **Open as query** is only available when the view covers exactly one stream: add a stream filter, or a system filter whose system links a single stream of that kind. On the Metrics tab, pick a metric that lives on one stream. With a single system filter the query is already bound to that system; otherwise pick the system on the query page before saving.
 

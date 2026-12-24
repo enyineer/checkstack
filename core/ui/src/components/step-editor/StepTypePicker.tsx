@@ -1,5 +1,5 @@
 import React from "react";
-import { ChevronDown, ChevronRight, Plus, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus } from "lucide-react";
 import { cn, focusRing, touchTargetHeight } from "../../utils";
 import { useSeedFormOnOpen } from "../../hooks/useSeedFormOnOpen";
 import { Badge } from "../Badge";
@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "../Dialog";
 import { DynamicIcon, type IconName } from "../DynamicIcon";
-import { Input } from "../Input";
+import { SearchInput } from "../SearchInput";
 import { Tabs } from "../Tabs";
 import {
   displayOrderOf,
@@ -40,7 +40,8 @@ export interface StepTypeOption extends StepTypeOptionBase {
 export interface StepTypePickerTab<T extends StepTypeOption = StepTypeOption> {
   id: string;
   label: string;
-  searchPlaceholder: string;
+  /** What the search box searches, in the plural: "actions". */
+  searchFor: string;
   /** Shown when nothing in the tab matches. */
   emptyText: string;
   options: readonly T[];
@@ -220,14 +221,12 @@ export function StepTypePicker<T extends StepTypeOption>({
             inside it, so a long description never resizes the dialog. */}
         <div className="grid grid-cols-1 md:h-[min(68dvh,560px)] md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] md:grid-rows-[minmax(0,1fr)]">
           <div className="flex min-h-0 min-w-0 flex-col gap-3 p-4 md:border-r md:border-border">
-            <Input
-              leadingIcon={<Search />}
+            <SearchInput
               ref={searchRef}
               autoFocus
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={activeSpec?.searchPlaceholder}
-              aria-label="Search"
+              onValueChange={setQuery}
+              what={activeSpec?.searchFor ?? ""}
               aria-controls={listId}
               aria-activedescendant={activeDomId}
             />

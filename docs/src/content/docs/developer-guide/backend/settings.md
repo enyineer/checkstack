@@ -99,11 +99,23 @@ const save = client.setRetentionSettings.useMutation();
       value={value}
       onSave={(next) => save.mutateAsync(next)}
       pending={save.isPending}
-      saveLabel="Save retention"
     />
   )}
 </QueryBoundary>;
 ```
+
+The form ends with one **Save changes** button, off until something changed. A settings page whose form is not built from a schema ends with `SettingsSaveBar`, which draws the same button and **Discard**:
+
+```tsx
+<SettingsSaveBar
+  dirty={dirty}
+  pending={save.isPending}
+  onSave={() => save.mutate(draft)}
+  onDiscard={reset}
+/>
+```
+
+A single switch that stands alone applies at once instead.
 
 Describe the fields in the schema in the `*-common` package, so the form, the AI assistant and the API docs read the same hints:
 

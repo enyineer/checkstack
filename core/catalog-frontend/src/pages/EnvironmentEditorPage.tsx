@@ -106,7 +106,7 @@ export const EnvironmentEditorPage: React.FC = () => {
     label: mode === "edit" ? source?.name : undefined,
   });
   const title =
-    mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name });
+    mode === "clone" ? "Duplicate environment" : editorTitle({ kind: "environment", mode, name: source?.name });
 
   if (!sourceId) return <EnvironmentForm key="new" mode="create" />;
   if (isObjectMissing(sourceRead)) {
@@ -260,7 +260,7 @@ const EnvironmentForm: React.FC<{
   return (
     <PageLayout
       title={
-        mode === "clone" ? "Clone environment" : editorTitle({ kind: "environment", mode, name: source?.name })
+        mode === "clone" ? "Duplicate environment" : editorTitle({ kind: "environment", mode, name: source?.name })
       }
       subtitle={
         (editing && source.description?.trim()) ||
@@ -283,7 +283,7 @@ const EnvironmentForm: React.FC<{
                 <Copy className="h-4 w-4" />
               </AlertIcon>
               <AlertContent>
-                <AlertTitle>Cloned from {source.name}</AlertTitle>
+                <AlertTitle>Copied from {source.name}</AlertTitle>
                 <AlertDescription>{CLONE_SCOPE_NOTE}</AlertDescription>
               </AlertContent>
             </Alert>
@@ -358,7 +358,6 @@ const EnvironmentForm: React.FC<{
         <EditorSaveBar
           mode={editing ? "edit" : "create"}
           createLabel="Create environment"
-          saveLabel="Save changes"
           summary={summary}
           issues={locked ? [] : issues}
           dirty={dirty}

@@ -144,12 +144,12 @@ describe("TriageQueue", () => {
   it("renders one row per system with state, chips, since, owner and a primary button", async () => {
     const view = await renderQueue({ data: threeSystems });
     expect(view.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
-      "State",
-      "System",
+      "Status",
+      "Name",
       "Problems",
+      "Owning team",
       "Since",
-      "Owner",
-      "Open",
+      "Actions",
       "Details",
     ]);
     const checkout = within(rowOf(view, "a"));

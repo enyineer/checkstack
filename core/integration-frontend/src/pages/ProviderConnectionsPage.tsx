@@ -6,32 +6,23 @@
  */
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import {
-  Pencil,
-  Plug,
-  Plus,
-  Settings2,
-  Trash,
-} from "lucide-react";
+import { Plug, Plus, Settings2 } from "lucide-react";
 import {
   NotFound,
   QueryErrorState,
   SettingsPageLayout,
-  SettingsSection,
   StatusBadge,
   ResultVerdictLine,
   Button,
   DynamicIcon,
   EmptyState,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
+  type RowActionSet,
+  timeColumn,
   useToast,
   useConfirm,
   Spinner,
-  DateTimeText,
-  formatDate,
 } from "@checkstack/ui";
 import {
   resolveRoute,
@@ -163,50 +154,37 @@ export const ProviderConnectionsPage = () => {
   };
   const canCreate = createAccess.allowed && provider !== undefined;
 
-  const columns: DataTableColumn<ProviderConnectionRedacted>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (conn) => conn.name,
-      searchValue: (conn) => conn.name,
-      cell: (conn) => (
-        <div className="flex items-center gap-3">
-          <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
-            <DynamicIcon name={providerIcon} className="h-4 w-4" />
-          </span>
-          <span className="font-medium text-foreground">{conn.name}</span>
-        </div>
-      ),
-    },
-    {
-      id: "created",
-      header: "Created",
-      sortValue: (conn) => new Date(conn.createdAt).getTime(),
-      cellClassName: "text-xs text-muted-foreground",
-      cell: (conn) => <DateTimeText value={conn.createdAt} mode="date" />,
-    },
-    {
-      id: "status",
-      header: "Status",
+  const columns: ListColumns<ProviderConnectionRedacted> = {
+    status: {
       cell: (conn) => <ConnectionStatus testResult={testResults[conn.id]} />,
+      width: "9rem",
     },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (conn) => (
-        <ConnectionActions
-          connection={conn}
-          isTesting={testingId === conn.id}
-          can={connectionActionGates}
-          onTest={handleTest}
-          onEdit={openEdit}
-          onDelete={(connection) => void openDeleteConfirm(connection)}
-        />
+    name: {
+      text: (conn) => conn.name,
+      badge: () => (
+        <span className="grid size-6 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
+          <DynamicIcon name={providerIcon} className="h-3.5 w-3.5" />
+        </span>
       ),
     },
-  ];
+    facts: [
+      timeColumn<ProviderConnectionRedacted>({
+        id: "created",
+        header: "Created",
+        mode: "date",
+        value: (conn) => conn.createdAt,
+      }),
+    ],
+    actions: (conn) =>
+      connectionActions({
+        connection: conn,
+        isTesting: testingId === conn.id,
+        can: connectionActionGates,
+        onTest: handleTest,
+        onEdit: openEdit,
+        onDelete: (connection) => void openDeleteConfirm(connection),
+      }),
+  };
 
   const notFound = (
     <NotFound
@@ -253,7 +231,7 @@ export const ProviderConnectionsPage = () => {
     <SettingsPageLayout
       width="table"
       title={`${provider?.displayName ?? "Provider"} connections`}
-      description="Site-wide connections for this integration provider."
+      description="Each connection holds the credentials and base configuration this provider needs. Automations and subscriptions pick one by name."
       loading={loading}
       createAction={
         canCreate ? (
@@ -264,11 +242,6 @@ export const ProviderConnectionsPage = () => {
         ) : undefined
       }
     >
-      <SettingsSection
-        id="connections"
-        title="Connections"
-        description="Each connection holds the credentials and base configuration this provider needs. Automations and subscriptions pick one by name."
-      >
       {connections.length === 0 ? (
         <EmptyState
           icon={
@@ -306,49 +279,10 @@ export const ProviderConnectionsPage = () => {
           data={connections}
           columns={columns}
           getRowId={(conn) => conn.id}
-          searchPlaceholder="Search connections..."
-          // Inside the opaque SettingsSection: no second panel surface.
+          // No second panel surface inside the page.
           surface={false}
-          renderMobileCard={(conn) => {
-            const testResult = testResults[conn.id];
-            const isTesting = testingId === conn.id;
-
-            return (
-              <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="grid size-8 shrink-0 place-items-center rounded-md border border-border bg-surface-inset text-muted-foreground">
-                      <DynamicIcon name={providerIcon} className="h-4 w-4" />
-                    </span>
-                    <div className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium text-foreground">
-                        {conn.name}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {formatDate(conn.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                  <ConnectionStatus testResult={testResult} />
-                </div>
-                <div className="mt-3 flex justify-end">
-                  <ConnectionActions
-                    connection={conn}
-                    isTesting={isTesting}
-                    can={connectionActionGates}
-                    onTest={handleTest}
-                    onEdit={openEdit}
-                    onDelete={(connection) => void openDeleteConfirm(connection)}
-                  />
-                </div>
-              </div>
-            );
-          }}
         />
       )}
-
-      </SettingsSection>
-
     </SettingsPageLayout>
   );
 };
@@ -398,42 +332,30 @@ interface ConnectionActionsProps {
   onDelete: (connection: ProviderConnectionRedacted) => void;
 }
 
-/**
- * Shared per-connection action buttons, rendered in both the desktop table
- * cell and the mobile card so action availability stays consistent.
- */
-const ConnectionActions = ({
+/** What the caller may do with one connection, each action on its own gate. */
+const connectionActions = ({
   connection,
   can,
   isTesting,
   onTest,
   onEdit,
   onDelete,
-}: ConnectionActionsProps) =>
-  can.test || can.edit || can.delete ? (
-    <RowActions>
-      {can.test && (
-        <RowAction
-          icon={isTesting ? Spinner : Plug}
-          label={`Test ${connection.name}`}
-          disabled={isTesting}
-          onClick={() => onTest(connection.id)}
-        />
-      )}
-      {can.edit && (
-        <RowAction
-          icon={Pencil}
-          label={`Edit ${connection.name}`}
-          onClick={() => onEdit(connection)}
-        />
-      )}
-      {can.delete && (
-        <RowAction
-          icon={Trash}
-          label={`Delete ${connection.name}`}
-          tone="danger"
-          onClick={() => onDelete(connection)}
-        />
-      )}
-    </RowActions>
-  ) : null;
+}: ConnectionActionsProps): RowActionSet | undefined => {
+  const test = {
+    label: "Test",
+    icon: isTesting ? Spinner : Plug,
+    disabledReason: isTesting ? "Testing the connection" : undefined,
+    onClick: () => onTest(connection.id),
+  };
+  const edit = { kind: "edit", onClick: () => onEdit(connection) } as const;
+  const remove = { kind: "delete", onClick: () => onDelete(connection) } as const;
+  if (can.edit) {
+    return {
+      primary: edit,
+      more: [...(can.test ? [test] : []), ...(can.delete ? [remove] : [])],
+    };
+  }
+  if (can.test) return { primary: test, more: can.delete ? [remove] : [] };
+  if (can.delete) return { primary: remove };
+  return undefined;
+};

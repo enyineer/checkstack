@@ -1,15 +1,12 @@
 import React, { useState } from "react";
 import { Link } from "react-router";
-import { Puzzle, Trash, Plus, History } from "lucide-react";
+import { Puzzle, Plus, History } from "lucide-react";
 import {
   SettingsPageLayout,
-  SettingsSection,
   Button,
   EmptyState,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
   Checkbox,
   Label,
   actionWording,
@@ -39,12 +36,11 @@ import {
 } from "@checkstack/pluginmanager-common";
 import { Tip } from "@checkstack/tips-frontend";
 import {
-  anyAction,
   isInstalledByYou,
   originOf,
   removablePackage,
 } from "../components/pluginDisplay.logic";
-import { FeatureName } from "../components/FeatureName";
+import { PluginDetails } from "../components/PluginDetails";
 import { PluginStatusPill } from "../components/PluginStatusPill";
 import { pluginManagerContract } from "@checkstack/pluginmanager-common";
 import { initialUninstallChoices } from "../components/uninstallChoices.logic";
@@ -160,70 +156,62 @@ const InstalledPluginsPageContent: React.FC = () => {
     );
   }
 
-  const columns: DataTableColumn<PluginFeature<InstalledPlugin>>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (f) => f.title,
-      searchValue: (f) => f.title,
-      cell: (f) => <FeatureName feature={f} />,
+  const columns: ListColumns<PluginFeature<InstalledPlugin>> = {
+    name: { text: (f) => f.title },
+    facts: [
+      {
+        id: "version",
+        header: "Version",
+        priority: "medium",
+        card: true,
+        width: "7rem",
+        sortValue: (f) => f.version,
+        searchValue: (f) => f.version,
+        cell: (f) => (
+          <span className="tabular-nums text-muted-foreground">
+            {f.version ? `v${f.version}` : <NoValue />}
+          </span>
+        ),
+      },
+      {
+        id: "status",
+        header: "Origin",
+        priority: "high",
+        card: true,
+        width: "10rem",
+        sortValue: (f) => originOf(f),
+        cell: (f) => <PluginStatusPill isUninstallable={isInstalledByYou(f)} />,
+      },
+      {
+        id: "details",
+        header: "Details",
+        priority: "low",
+        card: true,
+        width: "20rem",
+        cell: (f) => <PluginDetails feature={f} />,
+      },
+    ],
+    actions: (f) => {
+      const removable = removablePackage(f);
+      return removable && manageAccess.allowed
+        ? {
+            primary: { kind: "uninstall", onClick: () => openUninstall(removable) },
+          }
+        : undefined;
     },
-    {
-      id: "version",
-      header: "Version",
-      sortValue: (f) => f.version,
-      searchValue: (f) => f.version,
-      cell: (f) => (
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {f.version ? `v${f.version}` : <NoValue />}
-        </span>
-      ),
-    },
-    {
-      id: "status",
-      header: "Origin",
-      sortValue: (f) => originOf(f),
-      cell: (f) => <PluginStatusPill isUninstallable={isInstalledByYou(f)} />,
-    },
-    ...(anyAction(features)
-      ? [
-          {
-            id: "actions",
-            header: "Actions",
-            headClassName: "text-right",
-            cellClassName: "text-right",
-            cell: (f: PluginFeature<InstalledPlugin>) => {
-              const removable = removablePackage(f);
-              return removable && manageAccess.allowed ? (
-                <RowActions>
-                  <RowAction
-                    icon={Trash}
-                    tone="danger"
-                    label={`Uninstall ${f.title}`}
-                    onClick={() => openUninstall(removable)}
-                  />
-                </RowActions>
-              ) : null;
-            },
-          } satisfies DataTableColumn<PluginFeature<InstalledPlugin>>,
-        ]
-      : []),
-  ];
+  };
 
   return (
     <SettingsPageLayout
       width="table"
       title="Plugins"
+      description="What is running on this Checkstack instance. Plugins you installed can be removed here. Built-in ones are part of the release."
       actions={headerActions}
       createAction={installAction}
       allowed={view.allowed}
       loading={false}
     >
-      <SettingsSection
-        id="installed"
-        title="Installed plugins"
-        description="What is running on this Checkstack instance. Plugins you installed can be removed here. Built-in ones are part of the release."
-      >
+      <div id="section-installed" className="scroll-mt-4">
         <QueryBoundary
           query={pluginsRead}
           resource="plugins"
@@ -264,36 +252,10 @@ const InstalledPluginsPageContent: React.FC = () => {
             columns={columns}
             getRowId={(f) => f.pluginId}
             defaultSort={{ columnId: "name", direction: "asc" }}
-            searchPlaceholder="Search plugins..."
-            // Inside the opaque SettingsSection: no second panel surface.
-            surface={false}
-            renderMobileCard={(f) => {
-              const removable = removablePackage(f);
-              return (
-                <div className="flex flex-col rounded-lg border border-border bg-card p-[var(--d-pad)]">
-                  <div className="flex items-start justify-between gap-2">
-                    <FeatureName feature={f} />
-                    <PluginStatusPill isUninstallable={isInstalledByYou(f)} />
-                  </div>
-                  {removable && manageAccess.allowed && (
-                    <div className="mt-3 border-t border-border pt-3">
-                      <RowActions>
-                        <RowAction
-                          icon={Trash}
-                          tone="danger"
-                          label={`Uninstall ${f.title}`}
-                          onClick={() => openUninstall(removable)}
-                        />
-                      </RowActions>
-                    </div>
-                  )}
-                </div>
-              );
-            }}
           />
           )}
         </QueryBoundary>
-      </SettingsSection>
+      </div>
 
       <ConfirmationModal
         open={!!target}

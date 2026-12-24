@@ -64,14 +64,14 @@ export function editorSaveState({
   dirty,
   failedCount,
   createLabel = "Create",
-  saveLabel = "Save changes",
+  nextStepLabel,
   requireChanges = false,
 }: {
   mode: "create" | "edit";
   dirty: boolean;
   failedCount: number;
   createLabel?: string;
-  saveLabel?: string;
+  nextStepLabel?: string;
   requireChanges?: boolean;
 }): { label: string; enabled: boolean } {
   if (mode === "create") {
@@ -81,7 +81,7 @@ export function editorSaveState({
     return { label: createLabel, enabled: true };
   }
   if (failedCount > 0) return { label: "Retry", enabled: true };
-  return dirty ? { label: saveLabel, enabled: true } : { label: "No changes", enabled: false };
+  return dirty ? { label: nextStepLabel ?? "Save changes", enabled: true } : { label: "No changes", enabled: false };
 }
 
 /** Ctrl or Cmd + S. */

@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate } from "react-router";
-import { History, ArrowUpRight } from "lucide-react";
+import { History } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AutomationApi,
@@ -9,20 +9,15 @@ import {
   type AutomationRun,
 } from "@checkstack/automation-common";
 import {
-  Card,
-  CardContent,
   Button,
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
   LoadingSpinner,
   EmptyState,
   QueryBoundary,
-  DateTimeText,
-  Panel,
+  timeColumn,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import { RunStatusPill } from "./run-status-pill";
@@ -79,94 +74,76 @@ export const AllRunsPanel: React.FC = () => {
   const total = runsData?.total ?? 0;
   const more = nextRunsLimit({ limit, total });
 
-  const openRun = (run: AutomationRun) =>
-    navigate(
-      resolveRoute(automationRoutes.routes.runDetail, {
-        automationId: run.automationId,
-        runId: run.id,
-      }),
-    );
+  const runHref = (run: AutomationRun) =>
+    resolveRoute(automationRoutes.routes.runDetail, {
+      automationId: run.automationId,
+      runId: run.id,
+    });
 
-  const columns: DataTableColumn<AutomationRun>[] = [
-    {
-      id: "status",
-      header: "Status",
+  const columns: ListColumns<AutomationRun> = {
+    status: {
       sortValue: (run) => run.status,
       filterValue: (run) => run.status,
       filterOptions: RUN_STATUS_OPTIONS,
       filterKind: "pills",
-      filterAnyLabel: "All",
       cell: (run) => <RunStatusPill status={run.status} />,
     },
-    {
+    name: {
       id: "automation",
-      header: "Automation",
-      sortValue: (run) => automationName(run.automationId),
-      cell: (run) => (
-        <span className="block truncate text-sm">
-          {automationName(run.automationId)}
-        </span>
-      ),
+      nameOf: "Automation",
+      text: (run) => automationName(run.automationId),
     },
-    {
-      id: "trigger",
-      header: "Trigger",
-      sortValue: (run) => run.triggerEventId,
-      cell: (run) => (
-        <RunTriggerCell run={run} triggerName={names.triggerName} />
-      ),
-    },
-    {
-      id: "started",
-      header: "Started",
-      sortValue: (run) => new Date(run.startedAt).getTime(),
-      cell: (run) => (
-        <DateTimeText value={run.startedAt} className="text-xs text-muted-foreground" />
-      ),
-    },
-    {
-      id: "duration",
-      header: "Duration",
-      sortValue: (run) =>
-        run.finishedAt
-          ? new Date(run.finishedAt).getTime() -
-            new Date(run.startedAt).getTime()
-          : undefined,
-      cell: (run) => (
-        <span className="text-xs text-muted-foreground">
-          {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      width: "6rem",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (run) => (
-        <RowActions>
-          <RowAction
-            icon={ArrowUpRight}
-            label="Open run details"
-            onClick={() => openRun(run)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "trigger",
+        header: "Trigger",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        sortValue: (run) => run.triggerEventId,
+        cell: (run) => (
+          <RunTriggerCell run={run} triggerName={names.triggerName} />
+        ),
+      },
+      {
+        id: "duration",
+        header: "Duration",
+        priority: "low",
+        card: true,
+        width: "7rem",
+        numeric: true,
+        sortValue: (run) =>
+          run.finishedAt
+            ? new Date(run.finishedAt).getTime() -
+              new Date(run.startedAt).getTime()
+            : undefined,
+        cell: (run) =>
+          runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt }),
+      },
+      timeColumn<AutomationRun>({
+        id: "started",
+        header: "Started",
+        value: (run) => run.startedAt,
+        priority: "high",
+        card: true,
+      }),
+    ],
+    actions: (run) => ({ primary: { kind: "open", to: runHref(run) } }),
+  };
 
   return (
-    <Card>
-      <CardContent className="p-0">
-        <QueryBoundary
-          query={runsQuery}
-          resource="runs"
-          loading={<div className="p-6">
+    <div className="space-y-3">
+      <QueryBoundary
+        query={runsQuery}
+        resource="runs"
+        loading={
+          <div className="p-6">
             <LoadingSpinner />
-          </div>}
-        >
-          {(data) => (<DataTable
+          </div>
+        }
+      >
+        {(data) => (
+          <DataTable
             noun={{ singular: "run", plural: "runs" }}
             data={data.items}
             columns={columns}
@@ -175,7 +152,7 @@ export const AllRunsPanel: React.FC = () => {
             onFiltersChange={filters.setState}
             onClearFilters={filters.clear}
             searchable={false}
-            onRowClick={openRun}
+            onRowClick={(run) => void navigate(runHref(run))}
             emptyState={
               filters.active ? undefined : (
                 <EmptyState
@@ -190,53 +167,24 @@ export const AllRunsPanel: React.FC = () => {
                 />
               )
             }
-            // Inside the opaque Card, so no second surface.
-            surface={false}
-            renderMobileCard={(run) => (
-              <Panel padding="lg">
-                <div className="flex items-start justify-between gap-2">
-                  <RunStatusPill status={run.status} />
-                  <RowActions>
-                    <RowAction
-                      icon={ArrowUpRight}
-                      label="Open run details"
-                      onClick={() => openRun(run)}
-                    />
-                  </RowActions>
-                </div>
-                <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
-                  <span className="text-sm text-foreground">
-                    {automationName(run.automationId)}
-                  </span>
-                  <RunTriggerCell run={run} triggerName={names.triggerName} />
-                  <div>
-                    Started{" "}
-                    <DateTimeText value={run.startedAt} />
-                  </div>
-                  <div>
-                    Duration: {runElapsed({ startedAt: run.startedAt, finishedAt: run.finishedAt })}
-                  </div>
-                </div>
-              </Panel>
-            )}
-          />)}
-        </QueryBoundary>
-        {more === undefined ? null : (
-          <div className="flex items-center justify-between gap-2 border-t border-border p-3 text-xs text-muted-foreground">
-            <span>
-              Showing {runs.length} of {countLabel({ count: total, singular: "run" })}
-            </span>
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => setLimit(more)}
-              disabled={runsQuery.isFetching}
-            >
-              Load more
-            </Button>
-          </div>
+          />
         )}
-      </CardContent>
-    </Card>
+      </QueryBoundary>
+      {more === undefined ? null : (
+        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+          <span>
+            Showing {runs.length} of {countLabel({ count: total, singular: "run" })}
+          </span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setLimit(more)}
+            disabled={runsQuery.isFetching}
+          >
+            Load more
+          </Button>
+        </div>
+      )}
+    </div>
   );
 };

@@ -131,9 +131,8 @@ test.describe("announcements (boot-once)", () => {
     const row = listRow({ page, text: NS });
     await expect(row).toBeVisible({ timeout: 30_000 });
 
-    // Select the Edit action by its accessible name so the assertion is robust
-    // to other row buttons (e.g. the reorder Move up/down controls).
-    await row.getByRole("button", { name: "Edit announcement" }).click();
+    // Edit is the row's primary action, a link named after the announcement.
+    await row.getByRole("link", { name: /^Edit / }).click();
 
     await expect(page).toHaveURL(/\/settings\/announcements\/[^/]+\/edit$/);
     await expect(
@@ -165,9 +164,9 @@ test.describe("announcements (boot-once)", () => {
     const row = listRow({ page, text: NS });
     await expect(row).toBeVisible({ timeout: 30_000 });
 
-    // Open the delete confirmation via the trash action, selected by its
-    // accessible name (robust to the reorder Move up/down controls).
-    await row.getByRole("button", { name: "Delete announcement" }).click();
+    // Delete sits in the row's "More actions" menu.
+    await row.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     const confirm = page.getByRole("dialog");
     await expect(
@@ -185,7 +184,8 @@ test.describe("announcements (boot-once)", () => {
     await expect(listOf(page).getByText(EDITED_TITLE)).toBeVisible();
 
     // Now actually delete it.
-    await row.getByRole("button", { name: "Delete announcement" }).click();
+    await row.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
     await expect(
       page.getByRole("dialog").getByRole("heading", {
         name: `Delete ${EDITED_TITLE}?`,

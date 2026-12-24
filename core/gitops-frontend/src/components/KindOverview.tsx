@@ -30,14 +30,14 @@ export function KindOverview() {
               Set up a repository on the{" "}
               <Link
                 to={resolveRoute(gitopsRoutes.routes.section, { section: "providers" })}
-                className="text-link underline underline-offset-2"
+                className={linkClass}
               >
                 GitOps providers
               </Link>{" "}
               page, then watch objects and orphans on{" "}
               <Link
                 to={resolveRoute(gitopsRoutes.routes.section, { section: "status" })}
-                className="text-link underline underline-offset-2"
+                className={linkClass}
               >
                 Sync status
               </Link>

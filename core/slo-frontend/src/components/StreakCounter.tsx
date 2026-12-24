@@ -1,6 +1,6 @@
 import React from "react";
 import { Flame, Trophy } from "lucide-react";
-import { usePerformance } from "@checkstack/ui";
+import { KpiValue, usePerformance } from "@checkstack/ui";
 import { classifyStreak } from "./sloDisplay.logic";
 
 interface StreakCounterProps {
@@ -41,9 +41,7 @@ export const StreakCounter: React.FC<StreakCounterProps> = ({
         <Flame
           className={`w-5 h-5 ${getFlameColor()} ${currentStreak > 0 && !isLowPower ? "animate-pulse" : ""}`}
         />
-        <span className="text-2xl font-bold tabular-nums">
-          {currentStreak}
-        </span>
+        <KpiValue size="card" value={currentStreak} />
         <span className="text-sm text-muted-foreground">
           {currentStreak === 1 ? "day" : "days"}
         </span>

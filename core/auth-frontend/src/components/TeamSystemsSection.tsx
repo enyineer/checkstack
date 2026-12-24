@@ -1,15 +1,15 @@
 import React, { useMemo, useState } from "react";
 import {
   Badge,
-  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   useConfirm,
   Spinner,
+  DeleteIconButton,
 } from "@checkstack/ui";
-import { Server, Trash} from "lucide-react";
+import { Server } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -141,10 +141,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                         {teamRoleLabel({ role: row.role })}
                       </Badge>
                       {isAdmin && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
+                        <DeleteIconButton
+                          label="Remove the grant on a deleted system"
                           onClick={() =>
                             removeRole.mutate({
                               objectType: parentType,
@@ -152,10 +150,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                               teamId,
                             })
                           }
-                          aria-label="Remove the grant on a deleted system"
-                        >
-                          <Trash className="h-4 w-4 text-destructive" />
-                        </Button>
+                        />
                       )}
                     </div>
                   </li>
@@ -180,10 +175,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                         canShare
                         ariaLabel={`Role of this team on ${row.name}`}
                       />
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
+                      <DeleteIconButton
+                        label={`Remove ${row.name} from this team`}
                         onClick={() =>
                           removeRole.mutate({
                             objectType: parentType,
@@ -191,10 +184,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                             teamId,
                           })
                         }
-                        aria-label={`Remove ${row.name} from this team`}
-                      >
-                        <Trash className="h-4 w-4 text-destructive" />
-                      </Button>
+                      />
                     </div>
                   ) : (
                     <Badge
@@ -218,7 +208,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
               shareableOnly
               excludeIds={systemIds}
               disabled={addSystem.isPending}
-              placeholder="Search systems"
+              noun="system"
               onSelect={(resource) =>
                 addSystem.mutate({
                   objectType: parentType,
@@ -235,7 +225,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
               ariaLabel="Role for the system you add"
             />
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Only systems you can share are listed: you are an Owner of them, or
             an administrator. The team gets the role you pick on the system and
             on everything attached to it.

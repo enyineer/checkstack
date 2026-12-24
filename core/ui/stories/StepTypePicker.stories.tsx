@@ -29,7 +29,7 @@ const tabs: StepTypePickerTab[] = [
   {
     id: "http",
     label: "HTTP",
-    searchPlaceholder: "Search HTTP steps",
+    searchFor: "HTTP steps",
     emptyText: "No HTTP step matches.",
     options: [
       {
@@ -58,7 +58,7 @@ const tabs: StepTypePickerTab[] = [
   {
     id: "browser",
     label: "Browser",
-    searchPlaceholder: "Search browser steps",
+    searchFor: "browser steps",
     emptyText: "No browser step matches.",
     options: [
       { id: "goto", label: "Go to page", category: "Navigation", icon: "Compass" },

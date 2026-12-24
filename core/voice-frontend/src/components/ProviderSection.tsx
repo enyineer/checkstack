@@ -17,6 +17,7 @@ import {
   OptionCardGroup,
   LoadingSpinner,
   QueryErrorState,
+  SettingsSaveBar,
   type JsonSchema,
 } from "@checkstack/ui";
 import {
@@ -77,6 +78,10 @@ function ProviderForm({
   const current =
     value ?? (view.data.config as Record<string, unknown> | undefined) ?? {};
   const hasFields = Object.keys(properties).length > 0;
+  // Edited and different from what is stored.
+  const dirty =
+    value !== undefined &&
+    JSON.stringify(value) !== JSON.stringify(view.data.config ?? {});
   // A provider on which Checkstack speaks cannot be activated without a voice (the backend enforces it too).
   const blockReason = provider.usesPlatformSpeech
     ? activationBlockReason({ readiness })
@@ -99,15 +104,17 @@ function ProviderForm({
           This provider has no settings.
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={save.isPending || !save.allowed || value === undefined}
-          onClick={() =>
-            save.mutate({ providerId: provider.id, config: current })
-          }
-        >
-          {save.isPending ? "Saving..." : "Save settings"}
-        </Button>
+      <SettingsSaveBar
+        dirty={dirty}
+        pending={save.isPending}
+        blockedReason={
+          save.allowed ? undefined : "You may not change provider settings."
+        }
+        onSave={() =>
+          save.mutate({ providerId: provider.id, config: current })
+        }
+        onDiscard={() => setValue(undefined)}
+      >
         <Button
           variant="secondary"
           disabled={
@@ -127,7 +134,7 @@ function ProviderForm({
               ? "Step 2: Use this provider"
               : "Use this provider"}
         </Button>
-      </div>
+      </SettingsSaveBar>
       {blockReason !== undefined && !provider.active && (
         <p
           id="activate-blocked-reason"

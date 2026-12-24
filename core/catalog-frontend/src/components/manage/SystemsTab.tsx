@@ -1,15 +1,15 @@
 import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
+  ActionIcon,
   Button,
-  Card,
-  Checkbox,
   DataTable,
-  type DataTableColumn,
-  RowAction,
-  RowActions,
+  type ListColumns,
+  type RowActionSet,
   Skeleton,
+  StatusBadge,
 } from "@checkstack/ui";
+import { manageRowActions } from "./manage-row-actions";
 import {
   ExtensionSlot,
   useApi,
@@ -26,9 +26,7 @@ import {
 import {
   useProvenanceLocks,
   GitOpsSourceBadge,
-  type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
-import { Server, Pencil, Copy, Trash} from "lucide-react";
 import type { StatusKind } from "@checkstack/common";
 import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
@@ -106,7 +104,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
 
   // Bulk assign/delete requires MANAGE on each SYSTEM, so only manageable
   // systems are selectable (global-manage users get all). Unmanageable rows
-  // render a disabled checkbox and are excluded from "select all".
+  // have no checkbox and are excluded from "select all".
   const visibleIds = useMemo(
     () => systems.filter((s) => canAccess(s.id)).map((s) => s.id),
     [systems, canAccess],
@@ -118,178 +116,113 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
   // array value for every row, so identical-input slot queries collapse to one.
   const visibleSystemIds = useMemo(() => systems.map((s) => s.id), [systems]);
   const selectedVisible = visibleIds.filter((id) => selected.has(id));
-  const allSelected =
-    visibleIds.length > 0 && selectedVisible.length === visibleIds.length;
-
-  const toggle = (id: string): void =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-
-  const toggleAll = (): void =>
-    setSelected(allSelected ? new Set() : new Set(visibleIds));
 
   const clearSelection = (): void => setSelected(new Set());
 
-  const header = (
-    <div className="mb-4 flex items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-lg font-semibold">
-        <Server className="h-5 w-5 text-muted-foreground" />
-        Systems
-        <span className="text-sm font-normal text-muted-foreground">
-          {totalCount}
-        </span>
-      </h2>
-      {/* "New system" lives once, in the page header (UX critic M5). */}
-    </div>
-  );
-
-  const columns: DataTableColumn<System>[] = [
-    {
-      id: "select",
-      width: "2.5rem",
-      header: (
-        <Checkbox
-          checked={allSelected}
-          onCheckedChange={toggleAll}
-          aria-label="Select all systems"
-        />
-      ),
-      cell: (system) => (
-        <Checkbox
-          checked={selected.has(system.id)}
-          disabled={!canAccess(system.id)}
-          onCheckedChange={() => toggle(system.id)}
-          aria-label={`Select ${system.name}`}
-        />
-      ),
-    },
-    {
-      id: "name",
-      header: "Name",
-      truncate: true,
-      sortValue: (system) => system.name,
-      cell: (system) => {
-        const { isLocked, provenance } = getLock({
-          kind: "System",
-          entityId: system.id,
-        });
-        return (
-          <div className="flex items-center gap-2">
-            <div className="min-w-0">
-              <p
-                title={system.name}
-                className="truncate font-medium leading-snug text-foreground"
-              >
-                {system.name}
-              </p>
-              {system.description && (
-                <p
-                  title={system.description}
-                  className="truncate text-xs text-muted-foreground"
-                >
-                  {system.description}
-                </p>
-              )}
-            </div>
-            {isLocked && provenance && (
-              <GitOpsSourceBadge provenance={provenance} />
-            )}
-          </div>
-        );
-      },
-    },
-    {
+  const columns: ListColumns<System> = {
+    status: {
       id: "health",
-      header: "Health",
-      // Keep the state badges on ONE row (side by side), matching the browse and
-      // detail views - `flex-wrap` in a fixed-narrow column made a second badge
-      // wrap onto its own line and look stacked. Let the column size to content.
-      headClassName: "whitespace-nowrap",
+      width: "11rem",
       cell: (system) =>
         // Hold a placeholder until the shared health fetch settles, so the
         // status badges swap in instead of popping onto an empty cell.
         props.healthLoading ? (
           <Skeleton className="h-5 w-16 rounded" />
         ) : (
-          <div className="flex items-center gap-1">
+          // Wraps: four badges in one line would leave no room for the assignments.
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            {props.resolvedStatuses && (
+              <StatusBadge
+                status={props.resolvedStatuses.get(system.id) ?? "nodata"}
+                size="sm"
+              />
+            )}
             <ExtensionSlot
               slot={SystemStateBadgesSlot}
               context={{
                 system,
                 resolvedStatus: props.resolvedStatuses?.get(system.id),
+                statusShown: props.resolvedStatuses !== undefined,
               }}
             />
           </div>
         ),
     },
-    {
-      id: "groups",
-      header: "Groups",
-      cell: (system) => (
-        <GroupChips
-          system={system}
-          canManage={canAccess(system.id)}
-          isLocked={getLock({ kind: "System", entityId: system.id }).isLocked}
-          allGroups={allGroups}
-          assignedGroupIds={systemGroupMap.get(system.id) ?? []}
-          onAddToGroup={onAddToGroup}
-          onRemoveFromGroup={onRemoveFromGroup}
-        />
-      ),
+    name: {
+      text: (system) => system.name,
+      width: "14rem",
+      description: (system) => system.description,
+      badge: (system) => {
+        const { isLocked, provenance } = getLock({
+          kind: "System",
+          entityId: system.id,
+        });
+        return isLocked && provenance ? (
+          <GitOpsSourceBadge provenance={provenance} />
+        ) : null;
+      },
     },
-    {
-      id: "environments",
-      header: "Environments",
-      cell: (system) => (
-        <EnvChips
-          system={system}
-          canManage={canAccess(system.id)}
-          isLocked={getLock({ kind: "System", entityId: system.id }).isLocked}
-          allEnvironments={allEnvironments}
-          assignedEnvIds={systemEnvMap.get(system.id) ?? []}
-          onAddToEnvironment={onAddToEnvironment}
-          onRemoveFromEnvironment={onRemoveFromEnvironment}
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      width: "1px",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (system) => (
-        <SystemActions
-          system={system}
-          canManage={canAccess(system.id)}
-          canCreate={canCreate}
-          isLocked={getLock({ kind: "System", entityId: system.id }).isLocked}
-          visibleSystemIds={visibleSystemIds}
-          onEdit={props.onEditSystem}
-          onClone={onCloneSystem}
-          onDelete={props.onDeleteSystem}
-        />
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "groups",
+        header: "Groups",
+        // The one place to assign a group: never hidden, the list becomes cards instead.
+        priority: "high",
+        card: true,
+        width: "10rem",
+        cell: (system) => (
+          <GroupChips
+            system={system}
+            canManage={canAccess(system.id)}
+            isLocked={getLock({ kind: "System", entityId: system.id }).isLocked}
+            allGroups={allGroups}
+            assignedGroupIds={systemGroupMap.get(system.id) ?? []}
+            onAddToGroup={onAddToGroup}
+            onRemoveFromGroup={onRemoveFromGroup}
+          />
+        ),
+      },
+      {
+        id: "environments",
+        header: "Environments",
+        // Like Groups: the control itself lives here.
+        priority: "high",
+        card: true,
+        width: "10rem",
+        cell: (system) => (
+          <EnvChips
+            system={system}
+            canManage={canAccess(system.id)}
+            isLocked={getLock({ kind: "System", entityId: system.id }).isLocked}
+            allEnvironments={allEnvironments}
+            assignedEnvIds={systemEnvMap.get(system.id) ?? []}
+            onAddToEnvironment={onAddToEnvironment}
+            onRemoveFromEnvironment={onRemoveFromEnvironment}
+          />
+        ),
+      },
+    ],
+    actions: (system) =>
+      systemActions({
+        system,
+        canManage: canAccess(system.id),
+        canCreate,
+        isLocked: getLock({ kind: "System", entityId: system.id }).isLocked,
+        visibleSystemIds,
+        onEdit: props.onEditSystem,
+        onClone: onCloneSystem,
+        onDelete: props.onDeleteSystem,
+      }),
+  };
 
   if (totalCount === 0) {
     return (
-      <div>
-        {header}
-        <NoSystemsEmptyState scope={props.scope} />
-      </div>
+      <NoSystemsEmptyState scope={props.scope} />
     );
   }
 
   return (
     <div>
-      {header}
-
       {selectedVisible.length > 0 && (
         <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
           <span className="text-sm font-medium">
@@ -341,7 +274,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
               clearSelection();
             }}
           >
-            <Trash className="mr-1.5 h-4 w-4" />
+            <ActionIcon kind="delete" className="mr-1.5 h-4 w-4" />
             Delete
           </Button>
         </div>
@@ -369,30 +302,11 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
           narrowed
           onClearFilters={props.onClearFilters}
           defaultSort={{ columnId: "name", direction: "asc" }}
-          getRowProps={(system) => ({ selected: selected.has(system.id) })}
-          renderMobileCard={(system) => (
-            <SystemMobileCard
-              system={system}
-              resolvedStatus={props.resolvedStatuses?.get(system.id)}
-              canManage={canAccess(system.id)}
-              canCreate={canCreate}
-              lock={getLock({ kind: "System", entityId: system.id })}
-              allGroups={allGroups}
-              allEnvironments={allEnvironments}
-              visibleSystemIds={visibleSystemIds}
-              assignedGroupIds={systemGroupMap.get(system.id) ?? []}
-              assignedEnvIds={systemEnvMap.get(system.id) ?? []}
-              selected={selected.has(system.id)}
-              onToggleSelected={() => toggle(system.id)}
-              onEdit={props.onEditSystem}
-              onClone={onCloneSystem}
-              onDelete={props.onDeleteSystem}
-              onAddToGroup={onAddToGroup}
-              onRemoveFromGroup={onRemoveFromGroup}
-              onAddToEnvironment={onAddToEnvironment}
-              onRemoveFromEnvironment={onRemoveFromEnvironment}
-            />
-          )}
+          selection={{
+            selected,
+            onSelectedChange: setSelected,
+            canSelect: (system) => canAccess(system.id),
+          }}
         />
       </CatalogBrowseDataBoundary>
     </div>
@@ -484,27 +398,8 @@ function EnvChips({
   );
 }
 
-interface SystemActionsProps {
-  system: System;
-  /** Whether the current user may manage (edit/delete) this system. */
-  canManage: boolean;
-  /**
-   * Whether the current user may CREATE systems. Cloning writes a new system,
-   * so it is gated on create - not on manage of the source. Passed down from
-   * the tab rather than resolved per row: the verdict is row-independent, and a
-   * hook here would cost an observer per row x filler.
-   */
-  canCreate: boolean;
-  isLocked: boolean;
-  /** Ids of every visible row, so slot fillers can bulk-fetch without N+1. */
-  visibleSystemIds: string[];
-  onEdit: (system: System) => void;
-  onClone: (system: System) => void;
-  onDelete: (id: string) => void;
-}
-
-/** Shared edit/clone/delete action cluster used by row and mobile card. */
-function SystemActions({
+/** What can be done with a system: other plugins' buttons, edit, duplicate, delete. */
+function systemActions({
   system,
   canManage,
   canCreate,
@@ -513,11 +408,28 @@ function SystemActions({
   onEdit,
   onClone,
   onDelete,
-}: SystemActionsProps): React.ReactElement {
-  const lockTitle = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
-  return (
-    <RowActions>
-      <RowActionSlotCell widthClass="w-[4.75rem]">
+}: {
+  system: System;
+  /** Whether the current user may manage (edit/delete) this system. */
+  canManage: boolean;
+  /**
+   * Whether the current user may CREATE systems. Duplicating writes a new
+   * system, so it is gated on create - not on manage of the source. Passed down
+   * from the tab rather than resolved per row: the verdict is row-independent,
+   * and a hook here would cost an observer per row x filler.
+   */
+  canCreate: boolean;
+  isLocked: boolean;
+  /** Ids of every visible row, so slot fillers can bulk-fetch without N+1. */
+  visibleSystemIds: string[];
+  onEdit: (system: System) => void;
+  onClone: (system: System) => void;
+  onDelete: (id: string) => void;
+}): RowActionSet {
+  const lockReason = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
+  return manageRowActions({
+    controls: (
+      <RowActionSlotCell widthClass="min-w-[4.75rem]">
         <ExtensionSlot
           slot={CatalogSystemActionsSlot}
           context={{
@@ -527,157 +439,21 @@ function SystemActions({
           }}
         />
       </RowActionSlotCell>
-      {canManage && (
-        <RowAction
-          icon={Pencil}
-          label={`Edit ${system.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onEdit(system)}
-        />
-      )}
-      {/* Cloning reads the source and writes a NEW system, so a GitOps lock on
-          the source does not block it - the copy is not GitOps-managed. */}
-      {canCreate && (
-        <RowAction
-          icon={Copy}
-          label={`Clone ${system.name}`}
-          onClick={() => onClone(system)}
-        />
-      )}
-      {canManage && (
-        <RowAction
-          icon={Trash}
-          tone="danger"
-          label={`Delete ${system.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onDelete(system.id)}
-        />
-      )}
-    </RowActions>
-  );
-}
-
-interface SystemMobileCardProps {
-  system: System;
-  resolvedStatus?: StatusKind;
-  canManage: boolean;
-  canCreate: boolean;
-  lock: ProvenanceLock;
-  allGroups: Group[];
-  allEnvironments: Environment[];
-  /** Ids of every visible row, so slot fillers can bulk-fetch without N+1. */
-  visibleSystemIds: string[];
-  assignedGroupIds: string[];
-  assignedEnvIds: string[];
-  selected: boolean;
-  onToggleSelected: () => void;
-  onEdit: (system: System) => void;
-  onClone: (system: System) => void;
-  onDelete: (id: string) => void;
-  onAddToGroup: (systemId: string, groupId: string) => void;
-  onRemoveFromGroup: (groupId: string, systemId: string) => void;
-  onAddToEnvironment: (systemId: string, environmentId: string) => void;
-  onRemoveFromEnvironment: (systemId: string, environmentId: string) => void;
-}
-
-function SystemMobileCard({
-  system,
-  resolvedStatus,
-  canManage,
-  canCreate,
-  lock,
-  allGroups,
-  allEnvironments,
-  visibleSystemIds,
-  assignedGroupIds,
-  assignedEnvIds,
-  selected,
-  onToggleSelected,
-  onEdit,
-  onClone,
-  onDelete,
-  onAddToGroup,
-  onRemoveFromGroup,
-  onAddToEnvironment,
-  onRemoveFromEnvironment,
-}: SystemMobileCardProps): React.ReactElement {
-  const { isLocked, provenance } = lock;
-
-  return (
-    <Card className="p-3" data-state={selected ? "selected" : undefined}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-start gap-2">
-          <Checkbox
-            checked={selected}
-            disabled={!canManage}
-            onCheckedChange={onToggleSelected}
-            aria-label={`Select ${system.name}`}
-          />
-          <div className="min-w-0">
-            <p
-              title={system.name}
-              className="truncate font-medium leading-snug text-foreground"
-            >
-              {system.name}
-            </p>
-            {system.description && (
-              <p
-                title={system.description}
-                className="truncate text-xs text-muted-foreground"
-              >
-                {system.description}
-              </p>
-            )}
-          </div>
-        </div>
-        {isLocked && provenance && (
-          <GitOpsSourceBadge provenance={provenance} />
-        )}
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1">
-        <ExtensionSlot
-          slot={SystemStateBadgesSlot}
-          context={{ system, resolvedStatus }}
-        />
-      </div>
-      <div className="mt-2">
-        <p className="mb-1 text-xs text-muted-foreground">Groups</p>
-        <GroupChips
-          system={system}
-          canManage={canManage}
-          isLocked={isLocked}
-          allGroups={allGroups}
-          assignedGroupIds={assignedGroupIds}
-          onAddToGroup={onAddToGroup}
-          onRemoveFromGroup={onRemoveFromGroup}
-        />
-      </div>
-      <div className="mt-2">
-        <p className="mb-1 text-xs text-muted-foreground">Environments</p>
-        <EnvChips
-          system={system}
-          canManage={canManage}
-          isLocked={isLocked}
-          allEnvironments={allEnvironments}
-          assignedEnvIds={assignedEnvIds}
-          onAddToEnvironment={onAddToEnvironment}
-          onRemoveFromEnvironment={onRemoveFromEnvironment}
-        />
-      </div>
-      <div className="mt-3 flex justify-end">
-        <SystemActions
-          system={system}
-          canManage={canManage}
-          canCreate={canCreate}
-          isLocked={isLocked}
-          visibleSystemIds={visibleSystemIds}
-          onEdit={onEdit}
-          onClone={onClone}
-          onDelete={onDelete}
-        />
-      </div>
-    </Card>
-  );
+    ),
+    edit: canManage
+      ? { kind: "edit", disabledReason: lockReason, onClick: () => onEdit(system) }
+      : undefined,
+    // Duplicating reads the source and writes a NEW system, so a GitOps lock on
+    // the source does not block it - the copy is not GitOps-managed.
+    duplicate: canCreate
+      ? { kind: "duplicate", onClick: () => onClone(system) }
+      : undefined,
+    remove: canManage
+      ? {
+          kind: "delete",
+          disabledReason: lockReason,
+          onClick: () => onDelete(system.id),
+        }
+      : undefined,
+  });
 }

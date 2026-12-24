@@ -84,10 +84,10 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
         )}
         {help.example && (
           <div className="space-y-1">
-            <p className="text-[11px] font-medium text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               Example
             </p>
-            <code className="block whitespace-pre-wrap break-words rounded border border-border bg-surface-inset px-2 py-1 font-mono text-[11px] text-foreground">
+            <code className="block whitespace-pre-wrap break-words rounded border border-border bg-surface-inset px-2 py-1 font-mono text-xs text-foreground">
               {help.example}
             </code>
           </div>

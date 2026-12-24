@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import {
   compareSortValues,
+  listCount,
   rowMatchesSearch,
   toSortValue,
 } from "./helpers";
@@ -85,5 +86,14 @@ describe("rowMatchesSearch", () => {
     expect(
       rowMatchesSearch({ row: rows[0]!, searchAccessors, query: "payments" }),
     ).toBe(false);
+  });
+});
+
+describe("listCount", () => {
+  const noun = { singular: "policy", plural: "policies" };
+  it("counts the rows, and says how many a filter hides", () => {
+    expect(listCount({ shown: 1, total: 1, noun })).toBe("1 policy");
+    expect(listCount({ shown: 3, total: 3, noun })).toBe("3 policies");
+    expect(listCount({ shown: 1, total: 1200, noun })).toBe("1 of 1,200 policies");
   });
 });

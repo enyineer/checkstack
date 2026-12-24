@@ -67,7 +67,8 @@ const renderPage = ({
 describe("ScriptPackagesSettingsPage: read-only for the read rule", () => {
   it("shows the allowlist but no control that changes anything to a reader", async () => {
     const view = await renderPage({ rules: [READ] });
-    expect(await view.findByText("left-pad@1.3.0")).toBeTruthy();
+    expect(await view.findByText("left-pad")).toBeTruthy();
+    expect(view.queryByText("1.3.0")).not.toBeNull();
     expect(view.queryByText("Install now")).toBeNull();
     expect(view.queryByText("Audit now")).toBeNull();
     expect(view.queryByLabelText("Remove left-pad")).toBeNull();
@@ -75,7 +76,8 @@ describe("ScriptPackagesSettingsPage: read-only for the read rule", () => {
 
   it("shows install, audit and remove to a manager", async () => {
     const view = await renderPage({ rules: [MANAGE] });
-    expect(await view.findByText("left-pad@1.3.0")).toBeTruthy();
+    expect(await view.findByText("left-pad")).toBeTruthy();
+    expect(view.queryByText("1.3.0")).not.toBeNull();
     expect(view.queryByText("Install now")).not.toBeNull();
     expect(view.queryByText("Audit now")).not.toBeNull();
     expect(view.queryByLabelText("Remove left-pad")).not.toBeNull();

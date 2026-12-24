@@ -10,6 +10,7 @@ import {
 } from "@checkstack/frontend-api";
 import {
   Button,
+  CancelButton,
   FormRow,
   Input,
   FormError,
@@ -163,9 +164,7 @@ const Section: React.FC<{
         <FormError className="text-xs">{error}</FormError>
       )}
       <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-          Cancel
-        </Button>
+        <CancelButton size="sm" onClick={() => setOpen(false)} />
         <Button type="submit" size="sm" disabled={!ready}>
           Create and use
         </Button>

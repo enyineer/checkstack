@@ -7,10 +7,10 @@ import {
   GripVertical,
   AlertTriangle,
   MoreVertical,
-  Trash,
 } from "lucide-react";
 import { Card, CardContent, CardHeader } from "./Card";
 import { Button } from "./Button";
+import { DeleteIconButton } from "./IconButton";
 import { Toggle } from "./Toggle";
 import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
@@ -264,7 +264,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 {title}
               </span>
               {category && (
-                <Badge variant="outline" className="shrink-0 text-[10px]">
+                <Badge variant="outline" className="shrink-0 text-xs">
                   {category}
                 </Badge>
               )}
@@ -272,7 +272,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 <Badge
                   key={badge.label}
                   variant={badge.variant ?? "outline"}
-                  className={cn("shrink-0 text-[10px]", badge.className)}
+                  className={cn("shrink-0 text-xs", badge.className)}
                 >
                   {badge.label}
                 </Badge>
@@ -288,7 +288,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 {errors!.map((error, index) => (
                   <li
                     key={index}
-                    className="text-[11px] font-mono text-destructive"
+                    className="text-xs font-mono text-destructive"
                   >
                     {error}
                   </li>
@@ -373,16 +373,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               </Popover>
             )}
             {onDelete && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={onDelete}
-                className="w-8 h-8 text-destructive hover:text-destructive/90 hover:bg-destructive/10 shrink-0"
-                aria-label="Delete action"
-              >
-                <Trash className="w-4 h-4" />
-              </Button>
+              <DeleteIconButton label="Delete action" onClick={onDelete} />
             )}
           </div>
         </div>

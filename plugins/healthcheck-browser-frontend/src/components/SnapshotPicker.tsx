@@ -8,7 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
   FormRow,
-  Input,
+  SearchInput,
   Skeleton,
   FormError,
 } from "@checkstack/ui";
@@ -148,11 +148,11 @@ export const SnapshotPicker: React.FC<SnapshotPickerProps> = ({
             </div>
             <div className="min-w-0 space-y-2">
               <FormRow label="Or find it in the list" htmlFor="picker-search" size="sm">
-              <Input
+              <SearchInput
                 id="picker-search"
+                what="elements"
                 value={query}
-                placeholder="Search by name, label or text"
-                onChange={(event) => setQuery(event.target.value)}
+                onValueChange={setQuery}
               />
               </FormRow>
               <ul

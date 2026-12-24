@@ -1,8 +1,6 @@
 import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
-  Alert,
-  Button,
   Card,
   Label,
   LoadingSpinner,
@@ -12,6 +10,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsSaveBar,
   SettingsSection,
   TimeOfDayInput,
   Toggle,
@@ -284,26 +283,17 @@ export function DeliveryScheduleSection() {
           </div>
         )}
 
-        {problem && <Alert tone="danger">{problem}</Alert>}
-        <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="secondary"
-            disabled={!diff || save.isPending}
-            onClick={() => {
-              setDraft(toDraft({ schedule: saved }));
-            }}
-          >
-            Reset
-          </Button>
-          <Button
-            disabled={!diff || Boolean(problem) || save.isPending}
-            onClick={() => {
-              if (diff) save.mutate(diff);
-            }}
-          >
-            {save.isPending ? "Saving..." : "Save schedule"}
-          </Button>
-        </div>
+        <SettingsSaveBar
+          dirty={Boolean(diff)}
+          pending={save.isPending}
+          blockedReason={problem ?? undefined}
+          onSave={() => {
+            if (diff) save.mutate(diff);
+          }}
+          onDiscard={() => {
+            setDraft(toDraft({ schedule: saved }));
+          }}
+        />
       </div>
     </SettingsSection>
   );

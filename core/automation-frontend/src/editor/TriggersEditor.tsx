@@ -375,8 +375,8 @@ const TriggerCard: React.FC<{
             {selected && (
               // Read-only context for the configured trigger — the event/kind is
               // chosen up front in the Add dialog, so it isn't editable here.
-              <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-                <Badge variant="outline" className="text-[10px]">
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Badge variant="outline" className="text-xs">
                   <DefinitionName namespace="plugin" id={selected.ownerPluginId} />
                 </Badge>
                 <span className="min-w-0">{selected.description}</span>

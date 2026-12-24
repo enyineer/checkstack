@@ -159,6 +159,7 @@ export const HealthCheckRunsPanel: React.FC<{
             pagination.setPage(1);
           }}
           facets={[runVerdictControl, runSourceControl({ satellites })]}
+          noun={{ singular: "run", plural: "runs" }}
           searchable={false}
         />
         {filtersActive && (

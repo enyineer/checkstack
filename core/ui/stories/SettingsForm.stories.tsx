@@ -45,7 +45,6 @@ export const Loaded: Story = {
         settings={retention}
         value={{ enabled: true, retentionDays: 14 }}
         onSave={() => {}}
-        saveLabel="Save retention"
       />
     </div>
   ),
@@ -88,7 +87,6 @@ export const WithDurationAndEnum: Story = {
         settings={tokens}
         value={{ enabled: true, accessTokenTtlSeconds: 28_800, writeTools: "approve" }}
         onSave={() => {}}
-        saveLabel="Save server settings"
       />
     </div>
   ),
@@ -101,7 +99,6 @@ export const Loading: Story = {
         settings={retention}
         value={undefined}
         onSave={() => {}}
-        saveLabel="Save retention"
       />
     </div>
   ),

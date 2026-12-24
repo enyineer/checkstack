@@ -192,3 +192,14 @@ export const LowPower: Story = {
     </LowPowerScope>
   ),
 };
+
+/** Inside a card that is already there: no frame, and a line on what it means. */
+export const PlainWithNote: Story = {
+  render: () => (
+    <div className="grid max-w-2xl grid-cols-2 gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-3">
+      <StatTile variant="plain" label="Waiting" value={12} note="Oldest: 3 minutes" />
+      <StatTile variant="plain" label="Failed" value={2} tone="danger" note="In the last 24 hours" />
+      <StatTile variant="plain" label="Success rate" value="99.4%" />
+    </div>
+  ),
+};

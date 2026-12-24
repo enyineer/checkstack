@@ -8,16 +8,13 @@ import {
   CardTitle,
   useConfirm,
   DataTable,
-  formatRelativeTime,
   LoadingSpinner,
-  RowAction,
-  RowActions,
-  type DataTableColumn,
+  type ListColumns,
+  timeColumn,
   QueryBoundary,
   IdText,
-  NoValue,
 } from "@checkstack/ui";
-import { Plug, Trash} from "lucide-react";
+import { Plug } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, type OAuthClientSummary } from "@checkstack/auth-common";
 
@@ -45,62 +42,50 @@ export const OAuthClientsCard: React.FC = () => {
     if (confirmed) deleteMutation.mutate({ clientId: client.clientId });
   };
 
-  const columns: DataTableColumn<OAuthClientSummary>[] = [
-    {
+  const columns: ListColumns<OAuthClientSummary> = {
+    name: {
       id: "client",
-      header: "Client",
-      sortValue: (c) => c.name ?? "Unnamed client",
-      searchValue: (c) => `${c.name ?? ""} ${c.clientId}`,
-      cell: (c) => (
-        <div className="flex min-w-0 flex-col">
-          <span className="flex items-center gap-2 text-sm font-medium">
-            {c.name ?? "Unnamed client"}
-            {c.dynamicallyRegistered && (
-              <Badge variant="secondary">Self-registered</Badge>
-            )}
-            {c.disabled && <Badge variant="secondary">Disabled</Badge>}
-          </span>
-          <span className="truncate font-mono text-xs text-muted-foreground">
-            <IdText value={c.clientId} />
-          </span>
-        </div>
+      text: (c) => c.name ?? "Unnamed client",
+      badge: (c) => (
+        <>
+          {c.dynamicallyRegistered && (
+            <Badge variant="secondary">Self-registered</Badge>
+          )}
+          {c.disabled && <Badge variant="secondary">Disabled</Badge>}
+        </>
       ),
     },
-    {
-      id: "users",
-      header: "Users",
-      sortValue: (c) => c.connectedUsers,
-      cell: (c) => <span className="text-sm">{c.connectedUsers}</span>,
-    },
-    {
-      id: "lastActive",
-      header: "Last active",
-      sortValue: (c) => c.lastActiveAt?.getTime() ?? 0,
-      cell: (c) => (
-        <span className="text-sm text-muted-foreground">
-          {c.lastActiveAt
-            ? formatRelativeTime(c.lastActiveAt)
-            : <NoValue word="Never" />}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (c) => (
-        <RowActions>
-          <RowAction
-            icon={Trash}
-            label={`Delete ${c.name ?? "Unnamed client"}`}
-            tone="danger"
-            onClick={() => void requestDelete(c)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "clientId",
+        header: "Client ID",
+        priority: "low",
+        card: false,
+        width: "14rem",
+        searchValue: (c) => c.clientId,
+        cell: (c) => <IdText value={c.clientId} />,
+      },
+      {
+        id: "users",
+        header: "Users",
+        priority: "high",
+        card: true,
+        width: "6rem",
+        numeric: true,
+        sortValue: (c) => c.connectedUsers,
+        cell: (c) => c.connectedUsers,
+      },
+      timeColumn({
+        id: "lastActive",
+        header: "Last active",
+        value: (c) => c.lastActiveAt,
+        empty: "Never",
+      }),
+    ],
+    actions: (c) => ({
+      primary: { kind: "delete", onClick: () => void requestDelete(c) },
+    }),
+  };
 
   return (
     <Card className="bg-card">
@@ -132,7 +117,6 @@ export const OAuthClientsCard: React.FC = () => {
           data={data.clients}
           columns={columns}
           getRowId={(c) => c.clientId}
-          searchPlaceholder="Search clients..."
           defaultSort={{ columnId: "lastActive", direction: "desc" }}
           emptyState={
             <p className="text-muted-foreground">No clients registered yet.</p>

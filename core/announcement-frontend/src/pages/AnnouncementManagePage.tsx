@@ -37,26 +37,21 @@ import {
 } from "../components/announcementFacets";
 import {
   SettingsPageLayout,
-  SettingsSection,
   StatusBadge,
-  DateTimeText,
+  timeColumn,
   Button,
   LoadingSpinner,
   EmptyState,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
   useDataTableFilters,
   useConfirm,
   QueryBoundary,
+  type DataTableFacet,
 } from "@checkstack/ui";
 import {
   Plus,
   Megaphone,
-  Trash,
-  Edit2,
-  Clock,
   Eye,
   EyeOff,
   Monitor,
@@ -80,17 +75,6 @@ const STATUS_LABELS: Record<
   expired: "Expired",
   inactive: "Inactive",
 };
-
-/**
- * The lifecycle state, stated as a deliberately NEUTRAL word. A row's status
- * glyph belongs to the announcement's SEVERITY, so marking the lifecycle too
- * would put two competing scales on one line. The lifecycle keeps its glyph in
- * the aggregate stat strip above the table, where each card IS a bucket.
- */
-function LifecycleBadge({ announcement }: { announcement: Announcement }) {
-  const status = getAnnouncementStatus(announcement);
-  return <StatusBadge size="sm" status="neutral" label={STATUS_LABELS[status]} />;
-}
 
 /** Severity as glyph + word (critical down, warning degraded, info neutral). */
 function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
@@ -274,11 +258,6 @@ const AnnouncementManageContent: React.FC = () => {
   const handleCreate = () =>
     void navigate(resolveRoute(announcementRoutes.routes.create));
 
-  const handleEdit = (a: Announcement) =>
-    void navigate(
-      resolveRoute(announcementRoutes.routes.edit, { announcementId: a.id }),
-    );
-
   const handleDelete = async (id: string) => {
     const confirmed = await confirm.confirmDelete({
       type: "announcement",
@@ -298,15 +277,69 @@ const AnnouncementManageContent: React.FC = () => {
     indexById.set(a.id, index);
   }
 
-  const columns: DataTableColumn<Announcement>[] = [
-    {
-      id: "order",
-      header: "Order",
-      width: "7rem",
-      sortValue: (a) => indexById.get(a.id) ?? 0,
-      cell: (a) => {
-        const index = indexById.get(a.id) ?? 0;
-        return (
+  const editHref = (a: Announcement) =>
+    resolveRoute(announcementRoutes.routes.edit, { announcementId: a.id });
+
+  const columns: ListColumns<Announcement> = {
+    status: {
+      // The DERIVED lifecycle state, so the filter stays correct as an
+      // announcement's window opens and closes. It is a deliberately NEUTRAL
+      // word: the severity beside the name owns the colored scale.
+      value: (a) => ({
+        status: "neutral",
+        word: STATUS_LABELS[getAnnouncementStatus(a)],
+      }),
+      // By lifecycle (active -> inactive), matching the stat strip's order,
+      // then by impact (critical -> info).
+      sortValue: (a) =>
+        announcementStatusRank[getAnnouncementStatus(a)] * 10 +
+        announcementSeverityRank[a.severity],
+      filterValue: (a) => getAnnouncementStatus(a),
+      filterOptions: STATUS_FILTER_OPTIONS,
+    },
+    name: {
+      id: "title",
+      text: (a) => a.title,
+      to: editHref,
+      badge: (a) => <SeverityBadge severity={a.severity} />,
+    },
+    facts: [
+      {
+        id: "display",
+        header: "Display",
+        priority: "low",
+        card: true,
+        width: "11rem",
+        // The icon's own caption, so the sort order matches its tooltip.
+        sortValue: (a) => DISPLAY_MODE_LABELS[a.displayMode],
+        searchValue: (a) => DISPLAY_MODE_LABELS[a.displayMode],
+        cell: (a) => <DisplayModeIcon mode={a.displayMode} />,
+      },
+      {
+        id: "visibility",
+        header: "Visibility",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        sortValue: (a) => VISIBILITY_LABELS[a.visibility],
+        searchValue: (a) => VISIBILITY_LABELS[a.visibility],
+        filterValue: (a) => a.visibility,
+        filterOptions: VISIBILITY_FILTER_OPTIONS,
+        cell: (a) => <VisibilityIcon visibility={a.visibility} />,
+      },
+      timeColumn({
+        id: "created",
+        header: "Created",
+        // The raw timestamp sorts; the cell shows "3 days ago".
+        value: (a) => a.createdAt,
+      }),
+    ],
+    actions: (a) => {
+      const index = indexById.get(a.id) ?? 0;
+      return {
+        primary: { kind: "edit", to: editHref(a) },
+        more: [{ kind: "delete", onClick: () => void handleDelete(a.id) }],
+        controls: (
           <ReorderControls
             index={index}
             count={listedAnnouncements.length}
@@ -314,90 +347,17 @@ const AnnouncementManageContent: React.FC = () => {
             filtered={filters.active}
             onMove={(direction) => handleMove(index, direction)}
           />
-        );
-      },
+        ),
+      };
     },
-    {
-      id: "title",
-      header: "Title",
-      sortValue: (a) => a.title,
-      searchValue: (a) => a.title,
-      cell: (a) => (
-        <p className="max-w-xs truncate font-medium text-foreground">
-          {a.title}
-        </p>
-      ),
-    },
-    {
-      id: "severity",
-      header: "Severity",
-      // By impact (critical -> info), not alphabetically.
-      sortValue: (a) => announcementSeverityRank[a.severity],
-      filterValue: (a) => a.severity,
-      filterOptions: SEVERITY_FILTER_OPTIONS,
-      cell: (a) => <SeverityBadge severity={a.severity} />,
-    },
-    {
-      id: "status",
-      header: "Status",
-      // By lifecycle (active -> inactive), matching the stat strip's order.
-      sortValue: (a) => announcementStatusRank[getAnnouncementStatus(a)],
-      // The DERIVED lifecycle state, so the filter stays correct as an
-      // announcement's window opens and closes.
-      filterValue: (a) => getAnnouncementStatus(a),
-      filterOptions: STATUS_FILTER_OPTIONS,
-      cell: (a) => <LifecycleBadge announcement={a} />,
-    },
-    {
-      id: "display",
-      header: "Display",
-      // The icon's own caption, so the sort order matches its tooltip.
-      sortValue: (a) => DISPLAY_MODE_LABELS[a.displayMode],
-      cell: (a) => <DisplayModeIcon mode={a.displayMode} />,
-    },
-    {
-      id: "visibility",
-      header: "Visibility",
-      sortValue: (a) => VISIBILITY_LABELS[a.visibility],
-      filterValue: (a) => a.visibility,
-      filterOptions: VISIBILITY_FILTER_OPTIONS,
-      cell: (a) => <VisibilityIcon visibility={a.visibility} />,
-    },
-    {
-      id: "created",
-      header: "Created",
-      // The raw timestamp: the cell shows "3 days ago", which sorts as prose.
-      sortValue: (a) => new Date(a.createdAt).getTime(),
-      cell: (a) => (
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          <DateTimeText value={a.createdAt} mode="relative" />
-        </div>
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      width: "6rem",
-      // The only deliberately unsortable column: an action cluster has no value
-      // to order by. Reordering moved out to the "Order" column.
-      cell: (a) => (
-        <RowActions>
-          <RowAction
-            icon={Edit2}
-            label="Edit announcement"
-            onClick={() => handleEdit(a)}
-          />
-          <RowAction
-            icon={Trash}
-            label="Delete announcement"
-            tone="danger"
-            onClick={() => void handleDelete(a.id)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
+  };
+
+  const severityFacet: DataTableFacet<Announcement> = {
+    id: "severity",
+    label: "Severity",
+    options: SEVERITY_FILTER_OPTIONS,
+    value: (a) => a.severity,
+  };
 
   // The header carries "New announcement" as the structural `createAction`;
   // while the list is empty the empty state (`ownsCreateAction`) replaces it,
@@ -432,18 +392,16 @@ const AnnouncementManageContent: React.FC = () => {
         <AnnouncementStatSummary announcements={announcements} />
       ) : null}
 
-      <SettingsSection
-        id="announcements"
-        title="All announcements"
-        description="Create, schedule, order and remove announcements. The order here is the order users see."
-      >
-        <QueryBoundary
-          query={announcementsQuery}
-          resource="announcements"
-          loading={<div className="p-12 flex justify-center">
+      <QueryBoundary
+        query={announcementsQuery}
+        resource="announcements"
+        loading={
+          <div className="p-12 flex justify-center">
             <LoadingSpinner />
-          </div>}
-          empty={<EmptyState
+          </div>
+        }
+        empty={
+          <EmptyState
             icon={<Megaphone className="size-10" />}
             title="No announcements yet"
             description="Announcements show a message to everyone who uses Checkstack, such as planned downtime, new features, or news that is not about one system."
@@ -454,78 +412,34 @@ const AnnouncementManageContent: React.FC = () => {
             ]}
             actions={createAction}
             ownsCreateAction
-          />}
-          isEmpty={() => announcements.length === 0}
-        >
-          {() => (<DataTable
-            noun={{ singular: "announcement", plural: "announcements" }}
-            data={listedAnnouncements}
-            columns={columns}
-            getRowId={(a) => a.id}
-            // Search and the three filterable columns are the table's own;
-            // the page only reads the state (from the URL) to gate reordering.
-            filters={filters.state}
-            onFiltersChange={filters.setState}
-            onClearFilters={filters.clear}
-            searchPlaceholder="Search titles..."
-            // Nested inside the opaque SettingsSection, so the default
-            // bg-card surface would create a panel-in-panel; the section
-            // already provides the opaque background.
-            surface={false}
-            // Shown when the facets exclude every row. The "no announcements
-            // at all" case is handled above, before the table renders, so this
-            // table deliberately declares NO `emptyState` - declaring one
-            // would win over this branch once filters empty the row set.
-            getRowProps={() => ({
-              className: "transition-colors hover:bg-surface-inset",
-            })}
-            renderMobileCard={(a) => {
-              const index = indexById.get(a.id) ?? 0;
-              return (
-                <div className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="min-w-0 truncate font-medium text-foreground">
-                      {a.title}
-                    </p>
-                    <LifecycleBadge announcement={a} />
-                  </div>
-                  <div className="mt-2 flex flex-wrap items-center gap-2">
-                    <SeverityBadge severity={a.severity} />
-                    <DisplayModeIcon mode={a.displayMode} />
-                    <VisibilityIcon visibility={a.visibility} />
-                    <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                      <Clock className="h-3 w-3" />
-                      <DateTimeText value={a.createdAt} mode="relative" />
-                    </span>
-                  </div>
-                  <div className="mt-3 flex items-center justify-end gap-1">
-                    <ReorderControls
-                      index={index}
-                      count={listedAnnouncements.length}
-                      disabled={reorderDisabled}
-                      filtered={filters.active}
-                      onMove={(direction) => handleMove(index, direction)}
-                    />
-                    <RowActions>
-                      <RowAction
-                        icon={Edit2}
-                        label="Edit announcement"
-                        onClick={() => handleEdit(a)}
-                      />
-                      <RowAction
-                        icon={Trash}
-                        label="Delete announcement"
-                        tone="danger"
-                        onClick={() => void handleDelete(a.id)}
-                      />
-                    </RowActions>
-                  </div>
-                </div>
-              );
-            }}
-          />)}
-        </QueryBoundary>
-      </SettingsSection>
+          />
+        }
+        isEmpty={() => announcements.length === 0}
+      >
+        {() => (
+          <div className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              The order here is the order users see.
+            </p>
+            <DataTable
+              noun={{ singular: "announcement", plural: "announcements" }}
+              data={listedAnnouncements}
+              columns={columns}
+              facets={[severityFacet]}
+              getRowId={(a) => a.id}
+              // Search and the filters are the table's own; the page only
+              // reads the state (from the URL) to gate reordering.
+              filters={filters.state}
+              onFiltersChange={filters.setState}
+              onClearFilters={filters.clear}
+              // The "no announcements at all" case is handled above, before the
+              // table renders, so this table deliberately declares NO
+              // `emptyState`: it would win over "No announcements match" once
+              // filters empty the row set.
+            />
+          </div>
+        )}
+      </QueryBoundary>
     </SettingsPageLayout>
   );
 };

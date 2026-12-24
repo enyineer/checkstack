@@ -1,6 +1,6 @@
 import React from "react";
 import { APP_DOC_SLUGS, docsPath } from "@checkstack/common";
-import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle } from "@checkstack/ui";
+import { Alert, AlertContent, AlertDescription, AlertIcon, AlertTitle, linkClass } from "@checkstack/ui";
 import { MonitorOff } from "lucide-react";
 
 /** Where the browser images are documented. */
@@ -25,7 +25,7 @@ export const UnavailableNotice: React.FC<{ reason: string }> = ({ reason }) => (
           You can still build and edit the steps, but Test and scheduled runs will fail until the check runs on a node
           with a browser: use the <strong>checkstack-browser</strong> image, or pick a satellite that runs the{" "}
           <strong>checkstack-satellite-browser</strong> image.{" "}
-          <a className="font-medium underline underline-offset-2" href={BROWSER_DOCS_URL} target="_blank" rel="noreferrer">
+          <a className={linkClass} href={BROWSER_DOCS_URL} target="_blank" rel="noreferrer">
             Read how to set it up
           </a>
           .

@@ -1,10 +1,5 @@
 import React from "react";
-import {
-  Package,
-  Trash,
-  Download,
-  RefreshCw,
-} from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
 import {
   usePluginClient,
   accessApiRef,
@@ -26,8 +21,10 @@ import {
   versionFromHit,
 } from "../components/version-autofill";
 import { SummaryPanel } from "../components/SummaryPanel";
-import { SurfaceList, SurfaceListRow } from "../components/SurfaceList";
 import { PackageStorageSummary } from "../components/PackageStorageSummary";
+import { AllowedPackagesTable } from "../components/AllowedPackagesTable";
+import { AuditAdvisoriesTable } from "../components/AuditAdvisoriesTable";
+import { SatelliteSyncTable } from "../components/SatelliteSyncTable";
 import {
   SettingsPageLayout,
   SettingsSection,
@@ -37,11 +34,11 @@ import {
   NumberInput,
   Label,
   Badge,
+  SettingsSaveBar,
   Toggle,
   Alert,
   AlertTitle,
   AlertDescription,
-  EmptyState,
   LoadingSpinner,
   QueryBoundary,
   Accordion,
@@ -51,10 +48,8 @@ import {
   useEditorForm,
   formatBytes,
   formatDateTime,
-  IdText,
   FormGrid,
   FormRow,
-  FormGridAction,
   FormError,
   Spinner,
   NO_VALUE,
@@ -64,23 +59,7 @@ import {
   auditPostureKind,
   installStatusKind,
   installStatusWord,
-  hostSyncStatusWord,
-  satelliteSyncKind,
 } from "./status-display";
-
-/**
- * Advisory URLs come from an external registry response; only render them as
- * links when they are plain http(s) so a hostile `javascript:` value is inert.
- */
-function isHttpUrl(raw: string | null | undefined): raw is string {
-  if (!raw) return false;
-  try {
-    const { protocol } = new URL(raw);
-    return protocol === "http:" || protocol === "https:";
-  } catch {
-    return false;
-  }
-}
 
 /** MB (UI unit) → bytes (the size-cap schema unit). */
 function mbToBytes(value: number): number {
@@ -149,6 +128,7 @@ const SettingsContent: React.FC = () => {
       authTokenInput: "",
     }),
     initial: { registryUrl: "", ignoreScripts: true, authTokenInput: "" },
+    onSubmitError: (error_) => setError(extractErrorMessage(error_)),
   });
   const { registryUrl, ignoreScripts, authTokenInput } = registryEditor.form;
   const setRegistryUrl = (value: string) =>
@@ -166,6 +146,7 @@ const SettingsContent: React.FC = () => {
       blockMb: cfg.blockBytes / (1024 * 1024),
     }),
     initial: { warnMb: null, blockMb: null },
+    onSubmitError: (error_) => setError(extractErrorMessage(error_)),
   });
   const { warnMb, blockMb } = sizeCapEditor.form;
   const setWarnMb = (value: number | null) => sizeCapEditor.patch({ warnMb: value });
@@ -239,54 +220,50 @@ const SettingsContent: React.FC = () => {
 
   const handleSaveRegistry = async () => {
     setError(null);
-    try {
-      await setRegistryMutation.mutateAsync({
-        registryUrl: registryUrl.trim(),
+    const saved = await registryEditor.submit((form) =>
+      setRegistryMutation.mutateAsync({
+        registryUrl: form.registryUrl.trim(),
         // Scoped registries are not editable in this UI yet; preserve them.
         scopedRegistries: registryConfig?.scopedRegistries ?? [],
-        ignoreScripts,
+        ignoreScripts: form.ignoreScripts,
         // Write-only: only send when the admin typed something. A blank field
         // leaves the stored token untouched.
-        ...(authTokenInput.length > 0 ? { authToken: authTokenInput } : {}),
-      });
-      setAuthTokenInput("");
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
+        ...(form.authTokenInput.length > 0
+          ? { authToken: form.authTokenInput }
+          : {}),
+      }),
+    );
+    // The token is write-only: once stored it leaves the field.
+    if (saved) {
+      registryEditor.fillDefaults((form) => ({ ...form, authTokenInput: "" }));
     }
   };
 
   const handleClearAuthToken = async () => {
     setError(null);
-    try {
+    await registryEditor.submit(async (form) => {
       // Empty string clears the stored token (per the backend handler).
       await setRegistryMutation.mutateAsync({
-        registryUrl: registryUrl.trim(),
+        registryUrl: form.registryUrl.trim(),
         scopedRegistries: registryConfig?.scopedRegistries ?? [],
-        ignoreScripts,
+        ignoreScripts: form.ignoreScripts,
         authToken: "",
       });
-      setAuthTokenInput("");
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
+    });
+    registryEditor.fillDefaults((form) => ({ ...form, authTokenInput: "" }));
   };
 
   const handleSaveSizeCap = async () => {
     setError(null);
-    const warn = warnMb ?? Number.NaN;
-    const block = blockMb ?? Number.NaN;
-    if (!Number.isFinite(warn) || !Number.isFinite(block) || warn <= 0 || block <= 0) {
-      setError("Size thresholds must be positive numbers (MB).");
-      return;
-    }
-    try {
+    await sizeCapEditor.submit(async ({ warnMb: warn, blockMb: block }) => {
+      if (warn === null || block === null || warn <= 0 || block <= 0) {
+        throw new Error("Size thresholds must be positive numbers (MB).");
+      }
       await setSizeCapMutation.mutateAsync({
         warnBytes: mbToBytes(warn),
         blockBytes: mbToBytes(block),
       });
-    } catch (error_) {
-      setError(extractErrorMessage(error_));
-    }
+    });
   };
 
   const overWarn =
@@ -337,12 +314,12 @@ const SettingsContent: React.FC = () => {
         id="install"
         status={overWarn ? "degraded" : "neutral"}
         title="Install state"
+        label="Installed size"
         hero={
           installState?.totalSizeBytes === undefined
             ? NO_VALUE
             : formatBytes(installState.totalSizeBytes)
         }
-        caption="installed size"
         trailing={
           <>
             <StatusBadge
@@ -389,15 +366,14 @@ const SettingsContent: React.FC = () => {
         id="audit"
         status={audit ? auditStatus : "neutral"}
         title="Vulnerability audit"
+        label="Open security problems"
         hero={audit ? String(auditAdvisories.length) : NO_VALUE}
-        caption={
+        note={
           auditQuery.state === "error"
-            ? "not checked yet"
+            ? "Not checked yet"
             : audit
-              ? auditAdvisories.length === 0
-                ? "no known problems"
-                : "open security problems"
-              : "loading"
+              ? undefined
+              : "Loading"
         }
         trailing={
           auditMutation.allowed ? (
@@ -471,50 +447,8 @@ const SettingsContent: React.FC = () => {
             query={auditQuery}
             resource="audit findings"
             loading={<LoadingSpinner />}
-            isEmpty={(data) => data.advisories.length === 0}
-            empty={
-              <EmptyState
-                embedded
-                title="No known vulnerabilities"
-                description="None of the installed packages has a known security problem."
-              />
-            }
           >
-            {(data) => (
-            <SurfaceList>
-              {data.advisories.map((a) => (
-                <SurfaceListRow key={`${a.packageName} ${a.advisoryId}`}>
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="truncate font-mono text-sm">
-                      {a.packageName}{" "}
-                      <span className="text-muted-foreground">
-                        {a.vulnerableVersions}
-                      </span>
-                    </span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {isHttpUrl(a.url) ? (
-                        <a
-                          href={a.url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:underline"
-                        >
-                          {a.title || <IdText value={a.advisoryId} />}
-                        </a>
-                      ) : (
-                        a.title || <IdText value={a.advisoryId} />
-                      )}
-                    </span>
-                  </span>
-                  <StatusBadge
-                    size="sm"
-                    status={auditSeverityToKind({ severity: a.severity })}
-                    label={a.severity}
-                  />
-                </SurfaceListRow>
-              ))}
-            </SurfaceList>
-            )}
+            {(data) => <AuditAdvisoriesTable advisories={data.advisories} />}
           </QueryBoundary>
         </div>
       </SummaryPanel>
@@ -590,57 +524,17 @@ const SettingsContent: React.FC = () => {
             query={packagesQuery}
             resource="packages"
             loading={<LoadingSpinner />}
-            isEmpty={(data) => data.items.length === 0}
-            empty={
-              <EmptyState
-                embedded
-                title="No packages yet"
-                description="Scripts can only import packages you allow here. Add a package and a version above to make it available."
-              />
-            }
           >
             {(data) => (
-            <SurfaceList>
-              {data.items.map((pkg) => (
-                <SurfaceListRow key={pkg.name}>
-                  <span className="flex min-w-0 items-center gap-2 truncate font-mono text-sm">
-                    <Package className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                    {pkg.name}@{pkg.version}
-                  </span>
-                  <div className="flex shrink-0 items-center gap-2">
-                    {setEnabledMutation.allowed ? (
-                      <Toggle
-                        ariaLabel={`Enable ${pkg.name}`}
-                        checked={pkg.enabled}
-                        onCheckedChange={(enabled) =>
-                          setEnabledMutation.mutate({ name: pkg.name, enabled })
-                        }
-                      />
-                    ) : (
-                      <StatusBadge
-                        size="sm"
-                        status={pkg.enabled ? "up" : "paused"}
-                        label={pkg.enabled ? "Enabled" : "Disabled"}
-                      />
-                    )}
-                    {removeMutation.allowed && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive"
-                        aria-label={`Remove ${pkg.name}`}
-                        onClick={() =>
-                          removeMutation.mutate({ name: pkg.name })
-                        }
-                      >
-                        <Trash className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </div>
-                </SurfaceListRow>
-              ))}
-            </SurfaceList>
+              <AllowedPackagesTable
+                packages={data.items}
+                canToggle={setEnabledMutation.allowed}
+                canRemove={removeMutation.allowed}
+                onToggle={(change) => setEnabledMutation.mutate(change)}
+                onRemove={(packageName) =>
+                  removeMutation.mutate({ name: packageName })
+                }
+              />
             )}
           </QueryBoundary>
         </div>
@@ -701,29 +595,26 @@ const SettingsContent: React.FC = () => {
                 </div>
                 )}
                 {setRegistryMutation.allowed && (
-                <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleSaveRegistry}
-                    disabled={
-                      !registryUrl.trim() || setRegistryMutation.isPending
+                  <SettingsSaveBar
+                    dirty={registryEditor.dirty}
+                    pending={setRegistryMutation.isPending}
+                    onSave={handleSaveRegistry}
+                    onDiscard={registryEditor.reset}
+                    blockedReason={
+                      registryUrl.trim() ? undefined : "Enter the registry URL"
                     }
                   >
-                    Save registry
-                  </Button>
-                  {registryConfig?.hasAuthToken && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={handleClearAuthToken}
-                      disabled={setRegistryMutation.isPending}
-                    >
-                      Clear token
-                    </Button>
-                  )}
-                </div>
+                    {registryConfig?.hasAuthToken && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        onClick={handleClearAuthToken}
+                        disabled={setRegistryMutation.isPending}
+                      >
+                        Clear token
+                      </Button>
+                    )}
+                  </SettingsSaveBar>
                 )}
               </AccordionContent>
             </AccordionItem>
@@ -771,23 +662,21 @@ const SettingsContent: React.FC = () => {
                       placeholder="300"
                     />
                   </FormRow>
-                  {setSizeCapMutation.allowed && (
-                  <FormGridAction>
-                    <Button
-                    type="button"
-                    onClick={handleSaveSizeCap}
-                    disabled={
-                      warnMb === null ||
-                      blockMb === null ||
-                      setSizeCapMutation.isPending
-                    }
-                  >
-                    Save thresholds
-                  </Button>
-                  </FormGridAction>
-                  )}
 
                 </FormGrid>
+                {setSizeCapMutation.allowed && (
+                  <SettingsSaveBar
+                    dirty={sizeCapEditor.dirty}
+                    pending={setSizeCapMutation.isPending}
+                    onSave={handleSaveSizeCap}
+                    onDiscard={sizeCapEditor.reset}
+                    blockedReason={
+                      warnMb === null || blockMb === null
+                        ? "Enter both thresholds"
+                        : undefined
+                    }
+                  />
+                )}
               </AccordionContent>
             </AccordionItem>
 
@@ -797,20 +686,7 @@ const SettingsContent: React.FC = () => {
                   Satellite sync
                 </AccordionTrigger>
                 <AccordionContent>
-                  <SurfaceList>
-                    {satellites.map((s) => (
-                      <SurfaceListRow key={s.satelliteId}>
-                        <span className="truncate text-sm">
-                          {s.satelliteName ?? "Unknown satellite"}
-                        </span>
-                        <StatusBadge
-                          size="sm"
-                          status={satelliteSyncKind(s.status)}
-                          label={hostSyncStatusWord(s.status)}
-                        />
-                      </SurfaceListRow>
-                    ))}
-                  </SurfaceList>
+                  <SatelliteSyncTable rows={satellites} />
                 </AccordionContent>
               </AccordionItem>
             )}

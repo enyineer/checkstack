@@ -44,7 +44,14 @@ export interface StatTileDelta {
 export interface StatTileProps {
   label: string;
   /** Preformatted current value, unit included. */
-  value: string;
+  value: string | number;
+  /** One muted line under the value: what it is compared with, or since when. */
+  note?: React.ReactNode;
+  /**
+   * `plain` has no frame of its own, for a figure inside a card that is already
+   * there. Default `card`.
+   */
+  variant?: "card" | "plain";
   /** Tints the value text, never the whole card. Default `neutral` (plain foreground). */
   tone?: Tone;
   /** Optional trend chip next to the value. */
@@ -71,7 +78,7 @@ export interface StatTileProps {
 }
 
 /**
- * Compact metric tile: muted label over a `KpiValue` (mono, tabular), an
+ * Compact metric tile: muted label over a `KpiValue` (tabular digits), an
  * optional tone-colored trend chip (icon + text, never hue alone), and a
  * word-sized sparkline. With `onExpandedChange` the tile becomes a disclosure
  * button whose expanded body renders a full chart below the summary row.
@@ -79,6 +86,8 @@ export interface StatTileProps {
 export const StatTile: React.FC<StatTileProps> = ({
   label,
   value,
+  note,
+  variant = "card",
   tone = "neutral",
   delta,
   sparkline,
@@ -133,6 +142,9 @@ export const StatTile: React.FC<StatTileProps> = ({
           </span>
         )}
       </div>
+      {note !== undefined && (
+        <div className="mt-1 text-xs text-muted-foreground">{note}</div>
+      )}
       {footer === undefined ? (
         sparkline && (
           <div className="mt-2">
@@ -154,7 +166,7 @@ export const StatTile: React.FC<StatTileProps> = ({
   return (
     <div
       className={cn(
-        "rounded-lg border border-border bg-card",
+        variant === "card" && "rounded-lg border border-border bg-card",
         className,
       )}
     >
@@ -173,7 +185,7 @@ export const StatTile: React.FC<StatTileProps> = ({
           {summary}
         </button>
       ) : (
-        <div className="p-3">{summary}</div>
+        <div className={variant === "card" ? "p-3" : undefined}>{summary}</div>
       )}
       {expandable && expanded && children !== undefined && (
         <div

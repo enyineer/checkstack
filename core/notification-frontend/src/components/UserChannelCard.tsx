@@ -10,6 +10,7 @@ import {
 import {
   Card,
   Button,
+  SettingsSaveBar,
   DynamicForm,
   DynamicIcon,
   Label,
@@ -30,6 +31,11 @@ import {
   deriveTestRejectionMessage,
 } from "./userChannelCard.logic";
 import { ChannelIdentityPanel } from "./ChannelIdentityPanel";
+
+/** The settings as one string, keys in order, so two equal settings compare equal. */
+function sortedEntries({ value }: { value: Record<string, unknown> }): string {
+  return JSON.stringify(Object.entries(value).toSorted(([a], [b]) => a.localeCompare(b)));
+}
 
 /**
  * User channel data from getUserDeliveryChannels endpoint
@@ -141,6 +147,9 @@ export function UserChannelCard({
     setLocalEnabled(false);
   };
 
+  const configDirty =
+    sortedEntries({ value: userConfig }) !==
+    sortedEntries({ value: channel.userConfig ?? {} });
   const handleSaveConfig = async () => {
     await onSaveConfig(channel.strategyId, userConfig);
   };
@@ -362,15 +371,15 @@ export function UserChannelCard({
             onValidChange={setConfigValid}
             keepExistingSecretFields={channel.storedUserSecretFields}
           />
-          <div className="mt-4 flex justify-end">
-            <Button
-              onClick={() => void handleSaveConfig()}
-              disabled={saving || !configValid}
-              size="sm"
-            >
-              {saving ? "Saving..." : "Save settings"}
-            </Button>
-          </div>
+          <SettingsSaveBar
+            className="mt-4"
+            dirty={configDirty}
+            allowUnchanged={channel.userConfig === undefined}
+            pending={saving}
+            blockedReason={configValid ? undefined : "Fill in the required settings."}
+            onSave={() => void handleSaveConfig()}
+            onDiscard={() => setUserConfig(channel.userConfig ?? {})}
+          />
         </div>
       )}
 

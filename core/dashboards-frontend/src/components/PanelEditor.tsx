@@ -8,11 +8,11 @@ import {
   Eye,
   EyeOff,
   Plus,
-  Trash,
 } from "lucide-react";
 import {
   Button,
   Dialog,
+  DeleteIconButton,
   EmptyHint,
   FieldGroup,
   FormError,
@@ -207,12 +207,7 @@ export const QueryRow: React.FC<{
             onClick={() => onChange({ ...query, hidden: !query.hidden })}
           />
           {onRemove && (
-            <IconButton
-              label="Remove query"
-              icon={<Trash />}
-              className="hover:text-destructive"
-              onClick={onRemove}
-            />
+            <DeleteIconButton label="Remove query" onClick={onRemove} />
           )}
         </div>
       </div>

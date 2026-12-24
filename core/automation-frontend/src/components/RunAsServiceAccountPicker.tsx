@@ -15,6 +15,8 @@ import {
   Button,
   QueryErrorState,
   FormError,
+  cn,
+  linkClass,
 } from "@checkstack/ui";
 
 /**
@@ -164,7 +166,7 @@ export const RunAsServiceAccountPicker: React.FC<
             href={DOCS_TEAMS_AND_ACCESS}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+            className={cn("inline-flex items-center gap-0.5", linkClass)}
           >
             Learn more
             <ExternalLink className="h-3 w-3" />

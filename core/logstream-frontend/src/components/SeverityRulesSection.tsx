@@ -5,6 +5,8 @@ import {
   Input,
   Label,
   Button,
+  DeleteIconButton,
+  SettingsSaveBar,
   Select,
   SelectTrigger,
   SelectValue,
@@ -19,7 +21,7 @@ import {
   type LogStream,
   type SeverityBand,
 } from "@checkstack/logstream-common";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import { severityBandLabel } from "../lib/severity-tone";
 import { truncatePatternLabel } from "../health-options-resolvers";
 import {
@@ -91,12 +93,13 @@ export function SeverityRulesSection({
 }: SeverityRulesSectionProps) {
   const client = usePluginClient(LogstreamApi);
   // Seeded once per stream id: a background refetch never clobbers edits.
-  const { form, setForm } = useEditorForm<LogStream, SeverityRulesFormState>({
+  const editor = useEditorForm<LogStream, SeverityRulesFormState>({
     data: stream,
     key: (s) => s.id,
     toForm: (s) => severityRulesToForm(s.config.severityRules),
     initial: severityRulesToForm(stream.config.severityRules),
   });
+  const { form, setForm } = editor;
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = (prefix: string) => `${prefix}-new-${nextId.current++}`;
@@ -123,10 +126,12 @@ export function SeverityRulesSection({
   const handleSave = () => {
     // `{}` (not undefined) clears any previously-saved rules, since the config
     // merge replaces the key with whatever we send.
-    updateMutation.mutate({
-      id: stream.id,
-      body: { config: { severityRules: formToSeverityRules(form) ?? {} } },
-    });
+    void editor.submit((value) =>
+      updateMutation.mutateAsync({
+        id: stream.id,
+        body: { config: { severityRules: formToSeverityRules(value) ?? {} } },
+      }),
+    );
   };
 
   return (
@@ -182,18 +187,14 @@ export function SeverityRulesSection({
                     )
                   }
                 />
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   disabled={disabled}
-                  aria-label="Remove mapping"
+                  label="Remove mapping"
                   onClick={() =>
                     setValueMap(form.valueMap.filter((r) => r.id !== row.id))
                   }
-                >
-                  <Trash className="size-4" />
-                </Button>
+                />
               </div>
             ))}
           </div>
@@ -265,20 +266,16 @@ export function SeverityRulesSection({
                     )
                   }
                 />
-                <Button
+                <DeleteIconButton
                   type="button"
-                  variant="ghost"
-                  size="icon"
                   disabled={disabled}
-                  aria-label="Remove override"
+                  label="Remove override"
                   onClick={() =>
                     setOverrides(
                       form.patternOverrides.filter((r) => r.id !== row.id),
                     )
                   }
-                >
-                  <Trash className="size-4" />
-                </Button>
+                />
               </div>
             ))}
           </div>
@@ -300,11 +297,13 @@ export function SeverityRulesSection({
         </div>
       </div>
       {canManage && (
-        <div className="mt-4 flex justify-end">
-          <Button type="button" onClick={handleSave} disabled={disabled}>
-            {updateMutation.isPending ? "Saving..." : "Save severity rules"}
-          </Button>
-        </div>
+        <SettingsSaveBar
+          className="mt-4"
+          dirty={editor.dirty}
+          pending={updateMutation.isPending}
+          onSave={handleSave}
+          onDiscard={editor.reset}
+        />
       )}
     </SettingsSection>
   );

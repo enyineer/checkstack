@@ -67,8 +67,8 @@ const ExpandButton: React.FC<{
 };
 
 /**
- * The Artifacts tab's list: type, key (a system key links to the system),
- * state with closed time, created time and the producing run. A row expands
+ * The Artifacts tab's list: status with closed time, type, key (a system key
+ * links to the system), created time and the producing run. A row expands
  * to the artifact's data. A table from `sm` up, stacked cards below, so it
  * stays usable on a phone.
  */
@@ -96,11 +96,13 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
               <TableHead className="w-10">
                 <span className="sr-only">Details</span>
               </TableHead>
+              <TableHead>Status</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Key</TableHead>
-              <TableHead>State</TableHead>
               <TableHead>Created</TableHead>
-              <TableHead>Run</TableHead>
+              <TableHead>
+                <span className="sr-only">Actions</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -118,17 +120,17 @@ export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
                         controls={detailId}
                       />
                     </TableCell>
+                    <TableCell>
+                      <StateCell row={row} />
+                    </TableCell>
                     <TableCell className="font-medium">{row.typeLabel}</TableCell>
                     <TableCell>
                       <KeyCell display={row.key} />
                     </TableCell>
-                    <TableCell>
-                      <StateCell row={row} />
-                    </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       <RelativeTime date={row.createdAt} />
                     </TableCell>
-                    <TableCell>
+                    <TableCell className="text-right">
                       <Link to={row.runHref} className={cn(linkClass, "text-xs")}>
                         Open run
                       </Link>

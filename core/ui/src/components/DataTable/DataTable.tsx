@@ -17,7 +17,6 @@ import {
   TableRow,
 } from "../Table";
 import { compareSortValues, toSortValue } from "./helpers";
-import { tableMinWidth } from "./table-min-width";
 import { isOwnControl } from "../ownControl";
 import { hasRowActions } from "../RowActions";
 import { DataTableFilterBar } from "./DataTableFilterBar";
@@ -31,14 +30,13 @@ import {
 import { CardListControls, type ListSort } from "./CardListControls";
 import { ListCard } from "./ListCard";
 import { drawnColumns, selectionView, type DrawnColumn } from "./drawn-columns";
-import type { ListColumns } from "./list-columns";
 import { columnWidthPx } from "./table-layout.logic";
 import { NAME_CELL_ATTRIBUTE, useListLayout } from "./useListLayout";
 import { EmptyState } from "../EmptyState";
 import { NoResultsState } from "../NoResultsState";
-import type { DataTableColumn, DataTableProps } from "./types";
+import type { DataTableProps } from "./types";
 
-export type { DataTableColumn, DataTableProps } from "./types";
+export type { DataTableProps } from "./types";
 export type { SortValue } from "./helpers";
 
 /** Empty, frozen default so an unfiltered table allocates no facet array. */
@@ -46,25 +44,15 @@ const NO_FACETS: readonly [] = [];
 
 /**
  * The name takes the spare room (`w-full`, which a width would beat). It would
- * squeeze the others to their longest word, so with slots a declared width is
- * also the least a column gets.
+ * squeeze the others to their longest word, so a declared width is also the
+ * least a column gets.
  */
 function headStyle<TData>({
   column,
-  slots,
 }: {
   column: DrawnColumn<TData>;
-  slots: boolean;
 }): React.CSSProperties | undefined {
-  if (!column.width || column.isName) return undefined;
-  return { width: column.width, minWidth: slots ? column.width : undefined };
-}
-
-/** The columns come as slots by meaning, not as a list in display order. */
-function isListColumns<TData>(
-  columns: ListColumns<TData> | readonly DataTableColumn<TData>[],
-): columns is ListColumns<TData> {
-  return "name" in columns;
+  return column.isName ? undefined : { width: column.width, minWidth: column.width };
 }
 
 /**
@@ -74,7 +62,8 @@ function isListColumns<TData>(
  *
  * - It looks at its OWN width, not the screen's. Low-priority columns go first,
  *   then rows become cards. A list never scrolls sideways.
- * - The row above it is always: view switch, search, filters, "Clear filters".
+ * - The row above it is always: view switch, search, filters, "Clear filters",
+ *   and how many there are ("3 of 12 systems").
  *   Without a single row there is nothing to search, so only what could bring
  *   rows back stays (the view switch, `filterExtras`).
  * - A filter that matches nothing says "No systems match" and offers the way
@@ -87,7 +76,6 @@ export function DataTable<TData, TView extends string = string>({
   noun,
   getRowId,
   searchable,
-  searchPlaceholder = `Search ${noun.plural}`,
   view,
   narrowed = false,
   sortable = true,
@@ -99,7 +87,6 @@ export function DataTable<TData, TView extends string = string>({
   defaultSort,
   onRowClick,
   getRowProps,
-  renderMobileCard,
   toolbar,
   filterExtras,
   emptyState,
@@ -132,11 +119,9 @@ export function DataTable<TData, TView extends string = string>({
     else setFilters(EMPTY_TABLE_FILTERS);
   }, [onClearFilters, setFilters]);
 
-  const list = isListColumns(columns) ? columns : undefined;
-  // Sorting, searching and filtering read the same columns in both forms.
+  // Sorting, searching and filtering read the same columns in both layouts.
   const dataColumns = React.useMemo<readonly DrawnColumn<TData>[]>(
-    () =>
-      isListColumns(columns) ? drawnColumns({ columns, showActions: false }) : columns,
+    () => drawnColumns({ columns, showActions: false }),
     [columns],
   );
 
@@ -207,24 +192,19 @@ export function DataTable<TData, TView extends string = string>({
   const originals = React.useMemo(() => rows.map((row) => row.original), [rows]);
   const ticks = selection && selectionView({ selection, rows: originals, getRowId });
 
-  const allColumns: readonly DrawnColumn<TData>[] = list
-    ? drawnColumns({
-        columns: list,
-        selection: ticks,
-        showActions: originals.some((row) => hasRowActions(list.actions?.(row))),
-      })
-    : dataColumns;
+  const allColumns: readonly DrawnColumn<TData>[] = drawnColumns({
+    columns,
+    selection: ticks,
+    showActions: originals.some((row) => hasRowActions(columns.actions?.(row))),
+  });
 
-  const hasCards = list !== undefined || renderMobileCard !== undefined;
   const nameColumn = allColumns.find((col) => col.isName);
   const { ref: rootRef, layout } = useListLayout({
     columns: allColumns,
-    cards: hasCards,
     nameWidth: nameColumn ? columnWidthPx(nameColumn) : 0,
     rows,
   });
   const visibleColumns = allColumns.filter((col) => !layout.hidden.includes(col.id));
-  const minWidth = list ? undefined : tableMinWidth({ columns: visibleColumns, fixedLayout });
 
   const headerRow = (
     <TableRow>
@@ -235,8 +215,8 @@ export function DataTable<TData, TView extends string = string>({
         return (
           <TableHead
             key={col.id}
-            className={cn(col.truncate && "w-full max-w-0", col.headClassName)}
-            style={headStyle({ column: col, slots: list !== undefined })}
+            className={cn(col.isName && "w-full max-w-0", col.headClassName)}
+            style={headStyle({ column: col })}
             {...(col.isName ? { [NAME_CELL_ATTRIBUTE]: "" } : {})}
             aria-sort={
               sorted === "asc"
@@ -304,7 +284,7 @@ export function DataTable<TData, TView extends string = string>({
         {visibleColumns.map((col) => (
           <TableCell
             key={col.id}
-            className={cn(col.truncate && "w-full max-w-0", col.cellClassName)}
+            className={cn(col.isName && "w-full max-w-0", col.cellClassName)}
           >
             {col.cell(row.original)}
           </TableCell>
@@ -316,6 +296,12 @@ export function DataTable<TData, TView extends string = string>({
   const shownFacets = isEmpty ? NO_FACETS : allFacets;
   const showFilterBar =
     view !== undefined || showSearch || shownFacets.length > 0 || filterExtras !== undefined;
+
+  // One page of a longer list has no number of its own: its pages say it.
+  const count =
+    sortable && data.length > 0 && (showSearch || shownFacets.length > 0)
+      ? { shown: rows.length, total: data.length }
+      : undefined;
 
   // Sorting from a card list: the same columns the header would offer.
   const sortOptions = canSort
@@ -342,8 +328,8 @@ export function DataTable<TData, TView extends string = string>({
   return (
     <div
       ref={rootRef}
-      // For tests. "fits": it has cards, so it must never scroll sideways.
-      data-list={hasCards ? "fits" : "scrolls"}
+      // For tests: a list must never scroll sideways.
+      data-list=""
       className={cn("space-y-3", className)}
     >
       {(showFilterBar || toolbar) && (
@@ -360,7 +346,8 @@ export function DataTable<TData, TView extends string = string>({
               onFiltersChange={setFilters}
               facets={shownFacets}
               searchable={showSearch}
-              searchPlaceholder={searchPlaceholder}
+              noun={noun}
+              count={count}
               // Only offer Clear once there is more than a search box to clear:
               // an empty search box is self-evidently already cleared.
               // "No services match" brings its own button; one is enough.
@@ -405,21 +392,17 @@ export function DataTable<TData, TView extends string = string>({
           >
             {rows.map(({ id, original }) => (
               <li key={id} className="min-w-0">
-                {list ? (
-                  <ListCard
-                    row={original}
-                    columns={list}
-                    selected={ticks?.isSelected(original) ?? false}
-                    onSelectedChange={
-                      ticks?.canSelect(original)
-                        ? (selected) => ticks.toggle(original, selected)
-                        : undefined
-                    }
-                    onRowClick={onRowClick}
-                  />
-                ) : (
-                  renderMobileCard?.(original)
-                )}
+                <ListCard
+                  row={original}
+                  columns={columns}
+                  selected={ticks?.isSelected(original) ?? false}
+                  onSelectedChange={
+                    ticks?.canSelect(original)
+                      ? (selected) => ticks.toggle(original, selected)
+                      : undefined
+                  }
+                  onRowClick={onRowClick}
+                />
               </li>
             ))}
           </ul>
@@ -436,7 +419,6 @@ export function DataTable<TData, TView extends string = string>({
           <Table
             aria-label={label}
             className={cn(fixedLayout && "table-fixed")}
-            style={minWidth ? { minWidth } : undefined}
           >
             <TableHeader>{headerRow}</TableHeader>
             <TableBody>{bodyRows}</TableBody>

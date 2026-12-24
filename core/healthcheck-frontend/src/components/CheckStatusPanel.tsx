@@ -100,7 +100,7 @@ export function CheckStatusPanel({
                   <StatusBadge status={row.kind} size="sm" />
                   <Link
                     to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: row.systemId })}
-                    className="min-w-0 truncate font-medium hover:underline"
+                    className={cn(linkClass, "min-w-0 truncate font-medium")}
                   >
                     {row.systemName}
                   </Link>

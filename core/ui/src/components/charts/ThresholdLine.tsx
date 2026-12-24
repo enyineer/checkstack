@@ -1,4 +1,5 @@
 import React from "react";
+import { CHART_FONT_PX } from "./chart-axis";
 import type { PlacedLabel } from "./threshold-label.logic";
 
 /** The dashed line of a limit or target. Draw it under the data. */
@@ -35,7 +36,7 @@ export const ThresholdLabel: React.FC<{
     x={place.x}
     y={place.y}
     textAnchor={place.anchor}
-    fontSize={10}
+    fontSize={CHART_FONT_PX}
     fill={color}
     stroke="hsl(var(--card))"
     strokeWidth={3}

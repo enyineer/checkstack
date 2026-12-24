@@ -12,7 +12,8 @@ export interface ResourcePickerComboboxProps {
   /** Ids already granted - filtered out of results. */
   excludeIds: string[];
   disabled?: boolean;
-  placeholder?: string;
+  /** What is picked, in the singular: "system". Default "resource". */
+  noun?: string;
   /**
    * Only offer resources the caller may SHARE with other teams (an Owner of the
    * resource, or an administrator). Without it the picker searches every
@@ -35,7 +36,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   onSelect,
   excludeIds,
   disabled,
-  placeholder = "Search resources by name",
+  noun,
   shareableOnly = false,
 }) => {
   const authClient = usePluginClient(AuthApi);
@@ -80,7 +81,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
         }}
         search={search}
         resolveSelected={resolveSelected}
-        placeholder={placeholder}
+        noun={noun}
         disabled={disabled || !resourceType}
       />
     </div>

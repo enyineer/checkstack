@@ -33,6 +33,7 @@ import {
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 import {
   Button,
+  linkClass,
   useConfirm,
   ListEmptyState,
   QueryErrorState,
@@ -74,7 +75,7 @@ const HealthCheckLearnMore = () => (
     href={DOCS_HEALTH_CHECKS}
     target="_blank"
     rel="noreferrer"
-    className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+    className={`inline-flex items-center gap-0.5 ${linkClass}`}
   >
     Learn more
     <ExternalLink className="h-3 w-3" />

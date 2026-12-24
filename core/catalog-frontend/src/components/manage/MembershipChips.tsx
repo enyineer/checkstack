@@ -189,8 +189,7 @@ export function MembershipChips({
                     className="mb-1"
                     value={query}
                     onValueChange={setQuery}
-                    placeholder={`Search ${noun.many}...`}
-                    ariaLabel={`Search ${noun.many} to add`}
+                    what={noun.many}
                     controlSize="sm"
                   />
                 )}

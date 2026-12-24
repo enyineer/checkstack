@@ -13,6 +13,8 @@ import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-fronten
 import {
   Button,
   Panel,
+  cn,
+  linkClass,
   StatusBadge,
   Table,
   TableBody,
@@ -80,7 +82,7 @@ export const SystemsTable: React.FC<{
                     to={resolveRoute(catalogRoutes.routes.systemDetail, {
                       systemId: system.id,
                     })}
-                    className="mt-1 block break-words font-medium text-foreground hover:underline"
+                    className={cn("mt-1 block break-words font-medium", linkClass)}
                   >
                     {system.name}
                   </Link>
@@ -110,7 +112,7 @@ export const SystemsTable: React.FC<{
                 </ul>
               )}
               {team && (
-                <p className="text-xs text-muted-foreground">Team: {team}</p>
+                <p className="text-xs text-muted-foreground">Owning team: {team}</p>
               )}
               <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
                 <ExtensionSlot
@@ -145,7 +147,7 @@ export const SystemsTable: React.FC<{
             {showStatus && <TableHead className="w-32">Status</TableHead>}
             <TableHead>Name</TableHead>
             <TableHead>Groups</TableHead>
-            {ownership.canReadTeams && <TableHead>Team</TableHead>}
+            {ownership.canReadTeams && <TableHead>Owning team</TableHead>}
             <TableHead>Signals</TableHead>
             <TableHead className="w-36">
               <span className="sr-only">Actions</span>
@@ -165,7 +167,7 @@ export const SystemsTable: React.FC<{
                   to={resolveRoute(catalogRoutes.routes.systemDetail, {
                     systemId: system.id,
                   })}
-                  className="font-medium text-foreground hover:underline"
+                  className={cn("font-medium", linkClass)}
                 >
                   {system.name}
                 </Link>

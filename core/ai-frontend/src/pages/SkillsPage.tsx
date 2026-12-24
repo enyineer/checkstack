@@ -1,5 +1,5 @@
 import React from "react";
-import { Lightbulb, Plus, Pencil, Trash} from "lucide-react";
+import { Lightbulb, Plus } from "lucide-react";
 import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import {
   usePluginClient,
@@ -16,6 +16,7 @@ import {
 } from "@checkstack/ai-common";
 import {
   PageLayout,
+  ActionIcon,
   Button,
   Badge,
   Input,
@@ -487,7 +488,7 @@ const SkillsContent: React.FC = () => {
                       startEdit(target);
                     }}
                   >
-                    <Pencil className="mr-1 h-4 w-4" />
+                    <ActionIcon kind="edit" className="mr-1 h-4 w-4" />
                     Edit
                   </Button>
                   <Button
@@ -497,7 +498,7 @@ const SkillsContent: React.FC = () => {
                       setViewing(undefined);
                     }}
                   >
-                    <Trash className="mr-1 h-4 w-4" />
+                    <ActionIcon kind="delete" className="mr-1 h-4 w-4" />
                     Delete
                   </Button>
                 </DialogFooter>

@@ -8,7 +8,7 @@ import {
 } from "@checkstack/frontend-api";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
 import { ProblemsApi, type ProblemDetail } from "@checkstack/problems-common";
-import { Button, ResourcePicker, type ResourcePage } from "@checkstack/ui";
+import { Button, CancelButton, ResourcePicker, type ResourcePage } from "@checkstack/ui";
 import { problemResponderLine } from "../logic/problem-display.logic";
 
 const PAGE_SIZE = 20;
@@ -134,9 +134,7 @@ export const ResponderControl: React.FC<{
               ariaLabel="Responder"
             />
           </div>
-          <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" onClick={() => setEditing(false)} />
         </div>
       )}
     </div>

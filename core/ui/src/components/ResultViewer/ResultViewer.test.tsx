@@ -221,7 +221,7 @@ describe("ResultViewer", () => {
 
   it("filters by JSONPath and reports the match count", () => {
     const { getByLabelText, getByText } = render(<ResultViewer result={jsonResult} />);
-    typeInto(getByLabelText("Filter"), "$.data.*");
+    typeInto(getByLabelText(/^Search text or a path/), "$.data.*");
     expect(getByText("This path matches 2 values")).toBeTruthy();
   });
 
@@ -459,7 +459,7 @@ describe("several check items", () => {
 
   it("shows no filter box over a flat handful of fields", () => {
     const { queryByPlaceholderText } = render(<ResultViewer result={twoItems} />);
-    expect(queryByPlaceholderText("Filter: $.data.items[*].id or text")).toBeNull();
+    expect(queryByPlaceholderText(/^Search text or a path/)).toBeNull();
   });
 
   it("wraps a long summary instead of cutting it off", () => {

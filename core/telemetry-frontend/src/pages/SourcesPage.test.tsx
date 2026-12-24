@@ -169,7 +169,7 @@ describe("Settings > Telemetry sources: the editor is a page", () => {
 
   it("opens a source's edit page from its row", async () => {
     const view = await renderPlugin({ ui: page, apis });
-    fireEvent.click(await view.findByLabelText("Edit source"));
+    fireEvent.click(await view.findByRole("link", { name: "Edit Prod poller" }));
     await waitFor(() =>
       expect(view.getByTestId("location").textContent).toBe("/settings/telemetry/source/src-1"),
     );

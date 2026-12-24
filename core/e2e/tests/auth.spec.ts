@@ -104,13 +104,13 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     await expect(
       page.getByRole("heading", { name: "Registration", level: 2 }),
     ).toBeVisible();
-    // Nothing to save until something changed; then the button names the save.
+    // Nothing to save until something changed; then the one save button says so.
     await expect(
       page.getByRole("button", { name: "No changes" }),
     ).toBeDisabled();
     await page.getByRole("tabpanel").getByRole("switch").first().click();
     await expect(
-      page.getByRole("button", { name: "Save registration" }),
+      page.getByRole("button", { name: "Save changes" }),
     ).toBeEnabled();
   });
 
@@ -176,9 +176,10 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
     const appRow = listRow({ page, text: APP_NAME });
     await expect(appRow).toBeVisible();
 
-    // The delete action is the trailing ghost button in the row's Actions cell
-    // (the leading one replaces the secret).
-    await appRow.getByRole("button").last().click();
+    // Delete sits in the row's "More actions" menu (the primary action
+    // replaces the secret).
+    await appRow.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     // The confirmation modal names the action; confirm the delete.
     const confirm = page.getByRole("dialog");
@@ -198,7 +199,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("creates a team and lists it", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team management" }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     await page.getByRole("button", { name: "New team" }).click();
@@ -253,7 +254,7 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("edits a team's name", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team management" }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = listRow({ page, text: TEAM_NAME });
@@ -284,15 +285,14 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
   test("deletes a team with confirmation", async ({ page }) => {
     await page.goto("/settings/access/teams", { timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("heading", { name: "Team management" }),
+      page.getByRole("heading", { name: "Teams and access", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     const teamRow = listRow({ page, text: TEAM_NAME_EDITED });
     await expect(teamRow).toBeVisible();
 
-    await teamRow
-      .getByRole("button", { name: `Delete ${TEAM_NAME_EDITED}`, exact: true })
-      .click();
+    await teamRow.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     const confirm = page.getByRole("dialog");
     await expect(confirm.getByRole("heading", { name: `Delete ${TEAM_NAME_EDITED}?` })).toBeVisible();

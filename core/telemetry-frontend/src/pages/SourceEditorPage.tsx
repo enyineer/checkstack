@@ -652,7 +652,6 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           // Nothing to create until a type is chosen: the button is off and says why.
           {...(mode === "create" && !descriptor ? { readOnlyReason: "Choose a source type first." } : {})}
           createLabel="Create source"
-          saveLabel="Save changes"
           summary={sourceSaveSummary({ mode, descriptor, values })}
           issues={showErrors ? issues : []}
           dirty={dirty}

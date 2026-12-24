@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Share2, Trash } from "lucide-react";
+import { Share2 } from "lucide-react";
 import {
   readyData,
   usePluginClient,
@@ -19,8 +19,6 @@ import {
   LoadingSpinner,
   PageLayout,
   QueryBoundary,
-  RowAction,
-  RowActions,
   Select,
   SelectContent,
   SelectItem,
@@ -28,11 +26,10 @@ import {
   SelectValue,
   SettingsLink,
   useConfirm,
-  type DataTableColumn,
+  type ListColumns,
   IdText,
   FormGrid,
   FormRow,
-  Panel,
 } from "@checkstack/ui";
 import { integrationSettingsPage } from "@checkstack/integration-common";
 import type { PagingSyncTarget } from "@checkstack/oncall-common";
@@ -265,60 +262,49 @@ const PagingSyncPageContent: React.FC = () => {
     if (ok) remove.mutate({ id: target.id });
   };
 
-  const columns: DataTableColumn<PagingSyncTarget>[] = [
-    {
-      id: "name",
-      header: "Target",
-      sortValue: (t) => t.name,
-      searchValue: (t) => t.name,
-      cell: (t) => <span className="font-medium">{t.name}</span>,
-    },
-    {
-      id: "provider",
-      header: "Incident tool",
-      sortValue: (t) =>
-        syncProviderLabel({ providerId: t.providerId, providers }),
-      cell: (t) => (
-        <span className="text-sm">
-          {syncProviderLabel({ providerId: t.providerId, providers })}
-          {t.externalServiceId && (
-            <>
-              , service <IdText value={t.externalServiceId} />
-            </>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "enabled",
-      header: "Mirroring",
-      cell: (t) => (
-        <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={t.enabled}
-            aria-label={`Mirror pages to ${t.name}`}
-            onCheckedChange={(enabled) => update.mutate({ id: t.id, enabled })}
-          />
-          {t.enabled ? "On" : "Paused"}
-        </Label>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      width: "6rem",
-      cell: (t) => (
-        <RowActions>
-          <RowAction
-            icon={Trash}
-            label={`Delete ${t.name}`}
-            tone="danger"
-            onClick={() => void requestDelete(t)}
-          />
-        </RowActions>
-      ),
-    },
-  ];
+  const columns: ListColumns<PagingSyncTarget> = {
+    name: { text: (t) => t.name },
+    facts: [
+      {
+        id: "provider",
+        header: "Incident tool",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        sortValue: (t) =>
+          syncProviderLabel({ providerId: t.providerId, providers }),
+        cell: (t) => (
+          <>
+            {syncProviderLabel({ providerId: t.providerId, providers })}
+            {t.externalServiceId && (
+              <>
+                , service <IdText value={t.externalServiceId} />
+              </>
+            )}
+          </>
+        ),
+      },
+      {
+        id: "enabled",
+        header: "Mirroring",
+        priority: "high",
+        card: true,
+        cell: (t) => (
+          <Label className="flex items-center gap-2 text-sm font-normal leading-normal">
+            <Checkbox
+              checked={t.enabled}
+              aria-label={`Mirror pages to ${t.name}`}
+              onCheckedChange={(enabled) => update.mutate({ id: t.id, enabled })}
+            />
+            {t.enabled ? "On" : "Paused"}
+          </Label>
+        ),
+      },
+    ],
+    actions: (t) => ({
+      primary: { kind: "delete", onClick: () => void requestDelete(t) },
+    }),
+  };
 
   return (
     <PageLayout
@@ -337,11 +323,10 @@ const PagingSyncPageContent: React.FC = () => {
         >
           {() => (
             <DataTable
-              noun={{ singular: "target", plural: "targets" }}
+              noun={{ singular: "sync target", plural: "sync targets" }}
               data={targets}
               columns={columns}
               getRowId={(t) => t.id}
-              searchPlaceholder="Search targets..."
               emptyState={
                 <EmptyState
                   icon={<Share2 className="size-10" />}
@@ -349,11 +334,6 @@ const PagingSyncPageContent: React.FC = () => {
                   description="Use the form below to open an incident in PagerDuty, Opsgenie or another tool whenever a page opens, and to acknowledge it in both places."
                 />
               }
-              renderMobileCard={(t) => (
-                <Panel>
-                  <span className="font-medium">{t.name}</span>
-                </Panel>
-              )}
             />
           )}
         </QueryBoundary>

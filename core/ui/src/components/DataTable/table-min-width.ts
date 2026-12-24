@@ -1,6 +1,6 @@
 /**
- * The narrowest a table may get. Below it a list turns into cards (see
- * `table-layout.logic.ts`); a table without a card form scrolls sideways.
+ * The narrowest a raw `Table` with a fixed layout may get; below it, it scrolls
+ * sideways. A `DataTable` does not need it: it becomes cards.
  *
  * A fixed-layout table (`fixedLayout`) sizes columns from their declared
  * widths, and a `truncate` column has `max-width: 0`; in both cases the

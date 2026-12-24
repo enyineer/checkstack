@@ -139,14 +139,14 @@ function FilterBar({
   onQuery,
   summary,
   onStep,
-  placeholder,
+  what,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   query: string;
   onQuery: (query: string) => void;
   summary?: string;
   onStep: (backwards: boolean) => void;
-  placeholder: string;
+  what: string;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -154,8 +154,7 @@ function FilterBar({
         ref={inputRef}
         value={query}
         onValueChange={onQuery}
-        ariaLabel="Filter"
-        placeholder={placeholder}
+        what={what}
         controlSize="sm"
         className="min-w-48 flex-1"
         onKeyDown={(event) => {
@@ -274,7 +273,7 @@ const TreeWithFilter = forwardRef<
           }}
           summary={filterSummary({ filter, textMatches: textMatches.length })}
           onStep={step}
-          placeholder="Filter: $.data.items[*].id or text"
+          what="text or a path like $.data.items[*].id"
         />
       )}
       <ResultTree
@@ -341,7 +340,7 @@ const SearchableText = forwardRef<
             }),
           )
         }
-        placeholder="Search text"
+        what="text"
       />
       <TextLines
         lines={lines}

@@ -480,7 +480,6 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
         <EditorSaveBar
           mode={mode}
           createLabel="Report incident"
-          saveLabel="Save changes"
           summary={incidentSaveSummary({ mode, draft, fromProblemCount: fromProblemIds.length })}
           issues={submitAttempted ? issues : []}
           dirty={dirty}

@@ -1,26 +1,17 @@
 import React from "react";
-import { Link } from "react-router";
-import { CalendarClock, CheckCheck, RefreshCw, Trash} from "lucide-react";
+import { CalendarClock, CheckCheck, RefreshCw } from "lucide-react";
 import {
+  Button,
+  DataTable,
   NoValue,
   Popover,
   PopoverContent,
   PopoverTrigger,
-  RowAction,
-  RowActions,
-  StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  formatRelativeTime,
-  Button,
-  Panel,
   Spinner,
-  linkClass,
-  cn,
+  teamColumn,
+  timeColumn,
+  type ListColumns,
+  type ListView,
 } from "@checkstack/ui";
 import { countLabel, resolveRoute } from "@checkstack/common";
 import {
@@ -28,7 +19,6 @@ import {
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import type { ResourceOwnership } from "@checkstack/auth-frontend";
-import { ResourceOwnerBadge } from "@checkstack/auth-frontend";
 import { ReferenceLink } from "./ReferenceLink";
 import {
   hiddenUsageLabel,
@@ -36,6 +26,7 @@ import {
   rotationDisplay,
   usageFor,
   usedByNames,
+  type SecretFilter,
   type SecretUsageEntry,
 } from "./secrets.logic";
 
@@ -47,12 +38,15 @@ export interface SecretRowActions {
 }
 
 /**
- * The secrets list: name, used by, owner, last rotated (mono date + relative
- * age, then the rotation state), actions. Per-row
- * actions show only for secrets the caller may manage (`canManage`).
+ * The secrets list: name (with its rotation policy), rotation state, used by,
+ * owning team, last rotated. Per-row actions show only for secrets the caller
+ * may manage (`canManage`).
  */
 export function SecretsTable({
   secrets,
+  view,
+  narrowed,
+  emptyState,
   grouped,
   inaccessibleSources,
   usageLoading,
@@ -63,6 +57,11 @@ export function SecretsTable({
   actions,
 }: {
   secrets: readonly SecretListItem[];
+  /** Which secrets are shown (all, due, not used, used by a kind). */
+  view: ListView<SecretFilter>;
+  /** The view hides rows, so an empty list means "nothing matches". */
+  narrowed: boolean;
+  emptyState: React.ReactNode;
   grouped: Map<string, SecretUsageEntry>;
   inaccessibleSources: readonly string[];
   usageLoading: boolean;
@@ -74,190 +73,108 @@ export function SecretsTable({
   actions: SecretRowActions;
 }): React.ReactElement {
   const now = new Date();
+  const rotationOf = (secret: SecretListItem) =>
+    rotationDisplay({
+      status: secret.rotationStatus,
+      nextRotationAt: secret.nextRotationAt,
+      now,
+    });
+  const columns: ListColumns<SecretListItem> = {
+    name: {
+      text: (secret) => secret.name,
+      to: (secret) =>
+        resolveRoute(secretsRoutes.routes.detail, { name: secret.name }),
+      description: (secret) =>
+        [
+          secret.description,
+          secret.rotateEveryDays === null
+            ? undefined
+            : `Rotates every ${countLabel({ count: secret.rotateEveryDays, singular: "day" })}`,
+        ]
+          .filter((part) => part !== null && part !== undefined && part !== "")
+          .join(" - "),
+      badge: (secret) =>
+        secret.hasValue ? undefined : (
+          <span className="text-xs text-muted-foreground">no value</span>
+        ),
+    },
+    status: {
+      sortValue: (secret) => rotationOf(secret).label,
+      value: (secret) => {
+        const { status, label } = rotationOf(secret);
+        return { status, word: label };
+      },
+      width: "9rem",
+    },
+    facts: [
+      {
+        id: "usedBy",
+        header: "Used by",
+        priority: "medium",
+        card: true,
+        width: "16rem",
+        cell: (secret) => (
+          <UsedByCell
+            entry={usageFor({ grouped, name: secret.name })}
+            loading={usageLoading}
+            unused={isUnused({
+              entry: usageFor({ grouped, name: secret.name }),
+              inaccessibleSources,
+            })}
+          />
+        ),
+      },
+      ...(showOwner
+        ? [
+            teamColumn<SecretListItem>({
+              teams: (secret) => ownership(secret.name)?.teamNames ?? [],
+            }),
+          ]
+        : []),
+      timeColumn<SecretListItem>({
+        id: "rotatedAt",
+        header: "Last rotated",
+        value: (secret) => secret.rotatedAt,
+        priority: "high",
+      }),
+    ],
+    actions: (secret) =>
+      canManage(secret.name)
+        ? {
+            primary: writable
+              ? {
+                  label: "Rotate",
+                  icon: RefreshCw,
+                  onClick: () => actions.onRotate(secret.name),
+                }
+              : {
+                  label: "Mark rotated",
+                  icon: CheckCheck,
+                  onClick: () => actions.onMarkRotated(secret.name),
+                },
+            more: [
+              {
+                label: "Rotation policy",
+                icon: CalendarClock,
+                onClick: () => actions.onEditPolicy(secret),
+              },
+              ...(writable
+                ? [{ kind: "delete" as const, onClick: () => actions.onDelete(secret.name) }]
+                : []),
+            ],
+          }
+        : undefined,
+  };
   return (
-    <>
-    <div className="space-y-2 lg:hidden">
-      {secrets.map((secret) => {
-        const entry = usageFor({ grouped, name: secret.name });
-        const rotation = rotationDisplay({
-          status: secret.rotationStatus,
-          nextRotationAt: secret.nextRotationAt,
-          now,
-        });
-        const manageable = canManage(secret.name);
-        return (
-          <Panel key={secret.id} className="space-y-2">
-            <div className="flex items-start justify-between gap-2">
-              <Link
-                to={resolveRoute(secretsRoutes.routes.detail, {
-                  name: secret.name,
-                })}
-                className={cn(linkClass, "min-w-0 [overflow-wrap:anywhere] font-mono text-sm")}
-              >
-                {secret.name}
-              </Link>
-              {manageable && (
-                <SecretRowActionButtons
-                  secret={secret}
-                  writable={writable}
-                  actions={actions}
-                />
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span>
-                {secret.rotatedAt
-                  ? `Rotated ${formatRelativeTime(secret.rotatedAt)}`
-                  : "Never rotated"}
-              </span>
-              <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
-            </div>
-            <UsedByCell
-              entry={entry}
-              loading={usageLoading}
-              unused={isUnused({ entry, inaccessibleSources })}
-            />
-          </Panel>
-        );
-      })}
-    </div>
-    <div className="hidden lg:block">
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Used by</TableHead>
-          {showOwner && <TableHead>Owner</TableHead>}
-          <TableHead>Last rotated</TableHead>
-          <TableHead className="w-0 text-right">
-            <span className="sr-only">Actions</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {secrets.map((secret) => {
-          const entry = usageFor({ grouped, name: secret.name });
-          const rotation = rotationDisplay({
-            status: secret.rotationStatus,
-            nextRotationAt: secret.nextRotationAt,
-            now,
-          });
-          const manageable = canManage(secret.name);
-          return (
-            <TableRow key={secret.id}>
-              <TableCell>
-                <div className="min-w-0">
-                  <Link
-                    to={resolveRoute(secretsRoutes.routes.detail, {
-                      name: secret.name,
-                    })}
-                    className={cn(linkClass, "font-mono text-sm")}
-                  >
-                    {secret.name}
-                  </Link>
-                  {!secret.hasValue && (
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      no value
-                    </span>
-                  )}
-                  {secret.description && (
-                    <p className="truncate text-xs text-muted-foreground">
-                      {secret.description}
-                    </p>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <UsedByCell
-                  entry={entry}
-                  loading={usageLoading}
-                  unused={isUnused({ entry, inaccessibleSources })}
-                />
-              </TableCell>
-              {showOwner && (
-                <TableCell>
-                  <ResourceOwnerBadge
-                    ownership={ownership(secret.name)}
-                    empty={<NoValue ariaLabel="No owning team" />}
-                  />
-                </TableCell>
-              )}
-              <TableCell>
-                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span>
-                    {secret.rotatedAt
-                      ? formatRelativeTime(secret.rotatedAt)
-                      : <NoValue word="Never" />}
-                  </span>
-                  <StatusBadge status={rotation.status} size="sm" label={rotation.label} />
-                  {secret.rotateEveryDays !== null && (
-                    <span className="text-xs text-muted-foreground">
-                      every {secret.rotateEveryDays}d
-                    </span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                {manageable && (
-                  <SecretRowActionButtons
-                    secret={secret}
-                    writable={writable}
-                    actions={actions}
-                  />
-                )}
-              </TableCell>
-            </TableRow>
-          );
-        })}
-      </TableBody>
-    </Table>
-    </div>
-    </>
-  );
-}
-
-function SecretRowActionButtons({
-  secret,
-  writable,
-  actions,
-}: {
-  secret: SecretListItem;
-  writable: boolean;
-  actions: SecretRowActions;
-}): React.ReactElement {
-  return (
-    <RowActions>
-      {writable ? (
-        <RowAction
-          icon={RefreshCw}
-          label={`Rotate ${secret.name}`}
-          title="Set a new value"
-          onClick={() => actions.onRotate(secret.name)}
-        />
-      ) : (
-        <RowAction
-          icon={CheckCheck}
-          label={`Mark ${secret.name} rotated`}
-          title="Record that the value was rotated in the external store"
-          onClick={() => actions.onMarkRotated(secret.name)}
-        />
-      )}
-      <RowAction
-        icon={CalendarClock}
-        label={`Rotation policy for ${secret.name}`}
-        title="Rotation policy"
-        onClick={() => actions.onEditPolicy(secret)}
-      />
-      {writable && (
-        <RowAction
-          icon={Trash}
-          tone="danger"
-          label={`Delete ${secret.name}`}
-          title="Delete"
-          onClick={() => actions.onDelete(secret.name)}
-        />
-      )}
-    </RowActions>
+    <DataTable
+      noun={{ singular: "secret", plural: "secrets" }}
+      data={[...secrets]}
+      columns={columns}
+      getRowId={(secret) => secret.id}
+      view={view}
+      narrowed={narrowed}
+      emptyState={emptyState}
+    />
   );
 }
 

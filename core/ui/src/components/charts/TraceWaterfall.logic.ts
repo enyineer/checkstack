@@ -235,7 +235,7 @@ export function formatSpanDuration(ms: number): string {
 /** Below this width (px) the waterfall uses its phone columns. */
 const NARROW_PX = 560;
 /** Room one time label needs on the axis, px. */
-const AXIS_LABEL_PX = 64;
+const AXIS_LABEL_PX = 66;
 
 /** How the waterfall splits its width, in px of the whole component. */
 export interface WaterfallColumns {

@@ -23,6 +23,8 @@ export interface ItemPickerProps {
   value: string | null;
   onSelect: (id: string) => void;
   placeholder?: string;
+  /** What the picker lists, in the plural: "events". It words the search field. */
+  searchFor: string;
   emptyText?: string;
   disabled?: boolean;
   className?: string;
@@ -42,6 +44,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
   value,
   onSelect,
   placeholder = "Select…",
+  searchFor,
   emptyText = "No matches",
   disabled,
   className,
@@ -95,8 +98,7 @@ export const ItemPicker: React.FC<ItemPickerProps> = ({
             autoFocus
             value={query}
             onValueChange={setQuery}
-            ariaLabel="Filter"
-            placeholder="Filter…"
+            what={searchFor}
           />
         </div>
         <div role="listbox" aria-label={placeholder ?? "Options"} className="max-h-80 overflow-y-auto py-1">

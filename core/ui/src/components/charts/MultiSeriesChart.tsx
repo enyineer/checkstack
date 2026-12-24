@@ -9,6 +9,7 @@ import {
 import { useTimeZonePreference } from "../../hooks/useTimeZonePreference";
 import { usePerformance } from "../PerformanceProvider";
 import {
+  CHART_FONT_PX,
   axisGutter,
   dedupeTickLabels,
   formatTickNumber,
@@ -130,7 +131,7 @@ export interface MultiSeriesChartProps {
 const PAD_TOP = 8;
 const PAD_BOTTOM = 22;
 const PAD_RIGHT = 8;
-const X_TICK_PX = 84;
+const X_TICK_PX = 96;
 const MAX_TOOLTIP_ROWS = 12;
 /** Pixels the pointer must travel before a drag counts as a selection. */
 const MIN_DRAG_PX = 6;
@@ -662,9 +663,9 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
               />
               <text
                 x={box.left - 6}
-                y={t.y + 3}
+                y={t.y + 4}
                 textAnchor="end"
-                fontSize={10}
+                fontSize={CHART_FONT_PX}
                 fill="hsl(var(--muted-foreground))"
               >
                 {t.label}
@@ -690,7 +691,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
                   x={t.x}
                   y={height - 4}
                   textAnchor={nearLeft ? "start" : nearRight ? "end" : "middle"}
-                  fontSize={10}
+                  fontSize={CHART_FONT_PX}
                   fill="hsl(var(--muted-foreground))"
                 >
                   {t.label}
@@ -702,7 +703,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
             x={box.left - 6}
             y={height - 4}
             textAnchor="end"
-            fontSize={10}
+            fontSize={CHART_FONT_PX}
             fill="hsl(var(--muted-foreground))"
           >
             {model.zoneLabel}

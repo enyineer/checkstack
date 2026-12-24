@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Button,
+  DeleteIconButton,
   FormError,
   Input,
   Label,
@@ -19,7 +20,7 @@ import {
 } from "@checkstack/frontend-api";
 import { CatalogApi, type SystemContact } from "@checkstack/catalog-common";
 import { AuthApi, authAccess } from "@checkstack/auth-common";
-import { User, Mail, Trash, Plus } from "lucide-react";
+import { User, Mail, Plus } from "lucide-react";
 import { extractErrorMessage, doneText } from "@checkstack/common";
 import {
   contactFormErrors,
@@ -208,15 +209,15 @@ export const ContactsEditor: React.FC<ContactsEditorProps> = ({ systemId }) => {
                   )}
                 </div>
               </div>
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label="Remove contact"
+              <DeleteIconButton
+                label={`Remove ${
+                  contact.type === "user"
+                    ? (contact.userName ?? "Unknown user")
+                    : contact.email
+                }`}
                 onClick={() => handleRemoveContact(contact.id)}
                 disabled={removeContactMutation.isPending}
-              >
-                <Trash className="h-4 w-4 text-destructive" />
-              </Button>
+              />
             </div>
           ))}
         </div>

@@ -168,7 +168,7 @@ const DownstreamSection: React.FC<{
                   to={resolveRoute(catalogRoutes.routes.systemDetail, {
                     systemId: item.systemId,
                   })}
-                  className="hover:underline"
+                  className={linkClass}
                 >
                   {item.name}
                 </Link>
@@ -233,7 +233,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
               title={`${item.title}${item.actor ? ` · ${item.actor}` : ""} · ${formatDateTime(item.at)}`}
               label={
                 item.href ? (
-                  <Link to={item.href} className="hover:underline">
+                  <Link to={item.href} className={linkClass}>
                     {item.title}
                   </Link>
                 ) : (
@@ -274,7 +274,7 @@ const ContributedSections: React.FC<{
                 title={item.detail ? `${item.label} · ${item.detail}` : item.label}
                 label={
                   item.href ? (
-                    <Link to={item.href} className="hover:underline">
+                    <Link to={item.href} className={linkClass}>
                       {item.label}
                     </Link>
                   ) : (

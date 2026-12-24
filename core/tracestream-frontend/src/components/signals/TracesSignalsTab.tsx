@@ -3,14 +3,12 @@ import { useEffect, useMemo, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
-  ClickableCard,
   DataTable,
   EmptyState,
   QueryErrorState,
   Skeleton,
-  StatusBadge,
-  DateTimeText,
-  type DataTableColumn,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -206,77 +204,67 @@ export function TracesSignalsTab({
   );
   const open = selectedTrace({ filters, traces });
 
-  const columns: DataTableColumn<StreamTraceSummary>[] = [
-    {
+  const columns: ListColumns<StreamTraceSummary> = {
+    name: {
       id: "trace",
-      header: "Trace",
-      truncate: true,
-      cell: (row) => (
-        <Button
-          variant="link"
-          size="inline"
-          // `block w-full`: `truncate` only clips a block box, so an inline
-          // button's text would spill over the Status and Duration cells.
-          className="block w-full min-w-0 truncate text-left text-foreground"
-          onClick={() => setFilters({ trace: row.traceId })}
-        >
-          <span className="font-medium text-foreground">
-            {row.rootServiceName ?? "unknown service"}
-          </span>{" "}
-          <span className="text-muted-foreground">
-            {row.rootSpanName ?? "unnamed span"}
+      text: (row) =>
+        `${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`,
+    },
+    status: {
+      value: (row) => ({
+        status: row.hasError ? "down" : "up",
+        word: row.hasError
+          ? countLabel({ count: row.errorSpanCount, singular: "error" })
+          : "OK",
+      }),
+    },
+    facts: [
+      {
+        id: "stream",
+        header: "Stream",
+        priority: "low",
+        card: true,
+        width: "10rem",
+        sortValue: (row) => streamNames.get(row.streamId) ?? "Unknown stream",
+        cell: (row) => (
+          <span className="text-sm text-muted-foreground">
+            {streamNames.get(row.streamId) ?? "Unknown stream"}
           </span>
-        </Button>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
-      cell: (row) => (
-        <StatusBadge
-          status={row.hasError ? "down" : "up"}
-          label={
-            row.hasError ? countLabel({ count: row.errorSpanCount, singular: "error" }) : "OK"
-          }
-          size="sm"
-        />
-      ),
-    },
-    {
-      id: "duration",
-      header: "Duration",
-      cell: (row) => (
-        <span className="numeric">{formatDuration({ ms: row.durationMs, style: "compact", fractional: true })}</span>
-      ),
-    },
-    {
-      id: "spans",
-      header: "Spans",
-      priority: "low",
-      cell: (row) => <span className="numeric">{row.spanCount}</span>,
-    },
-    {
-      id: "stream",
-      header: "Stream",
-      priority: "low",
-      cellClassName: "whitespace-nowrap",
-      cell: (row) => (
-        <span className="text-sm text-muted-foreground">
-          {streamNames.get(row.streamId) ?? "Unknown stream"}
-        </span>
-      ),
-    },
-    {
-      id: "start",
-      header: "Started",
-      cell: (row) => (
-        <DateTimeText
-          value={row.startTs}
-          className="text-sm text-muted-foreground"
-        />
-      ),
-    },
-  ];
+        ),
+      },
+      {
+        id: "duration",
+        header: "Duration",
+        priority: "high",
+        card: true,
+        width: "7rem",
+        numeric: true,
+        sortValue: (row) => row.durationMs,
+        cell: (row) => (
+          <span className="numeric">
+            {formatDuration({ ms: row.durationMs, style: "compact", fractional: true })}
+          </span>
+        ),
+      },
+      {
+        id: "spans",
+        header: "Spans",
+        priority: "low",
+        card: false,
+        width: "6rem",
+        numeric: true,
+        sortValue: (row) => row.spanCount,
+        cell: (row) => <span className="numeric">{row.spanCount}</span>,
+      },
+      timeColumn<StreamTraceSummary>({
+        id: "start",
+        header: "Started",
+        mode: "datetime",
+        width: "11rem",
+        value: (row) => row.startTs,
+      }),
+    ],
+  };
 
   if (search.state === "denied") return null;
   if (search.state === "error") {
@@ -327,35 +315,8 @@ export function TracesSignalsTab({
             data={traces}
             columns={columns}
             getRowId={(row) => `${row.streamId}:${row.traceId}`}
-            renderMobileCard={(row) => (
-              <ClickableCard
-                onActivate={() => setFilters({ trace: row.traceId })}
-                ariaLabel={`Open trace ${row.rootServiceName ?? "unknown service"} ${row.rootSpanName ?? "unnamed span"}`}
-                className="block w-full rounded-md border border-border bg-card p-3 text-left"
-              >
-                <span className="block truncate font-medium text-foreground">
-                  {row.rootServiceName ?? "unknown service"}
-                </span>
-                <span className="block truncate text-sm text-muted-foreground">
-                  {row.rootSpanName ?? "unnamed span"}
-                </span>
-                <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                  <StatusBadge
-                    status={row.hasError ? "down" : "up"}
-                    label={
-                      row.hasError
-                        ? countLabel({ count: row.errorSpanCount, singular: "error" })
-                        : "OK"
-                    }
-                    size="sm"
-                  />
-                  <span className="numeric">
-                    {formatDuration({ ms: row.durationMs, style: "compact", fractional: true })}
-                  </span>
-                  <DateTimeText value={row.startTs} />
-                </span>
-              </ClickableCard>
-            )}
+            sortable={false}
+            onRowClick={(row) => setFilters({ trace: row.traceId })}
           />
           <div className="flex justify-center">
             {cursor ? (

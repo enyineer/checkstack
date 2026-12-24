@@ -17,17 +17,14 @@ import {
   StatusBadge,
   useConfirm,
   DynamicIcon,
-  Panel,
   Skeleton,
-  formatRelativeTime,
-  type DataTableColumn,
+  timeColumn,
+  type ListColumns,
   QueryBoundary,
 } from "@checkstack/ui";
 import {
   Cable,
   Plus,
-  Pencil,
-  Trash,
   KeyRound,
 } from "lucide-react";
 import {
@@ -108,83 +105,17 @@ export function SourcesPage() {
     </Button>
   ) : undefined;
 
-  const columns: DataTableColumn<TelemetrySource>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (s) => s.name.toLowerCase(),
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <div className="min-w-0">
-          <span className="block font-medium text-foreground">{s.name}</span>
-          {s.description && (
-            <span className="block text-xs text-muted-foreground line-clamp-1">
-              {s.description}
-            </span>
-          )}
-        </div>
-      ),
+  const columns: ListColumns<TelemetrySource> = {
+    name: {
+      text: (s) => s.name,
+      description: (s) => s.description,
+      to: (s) =>
+        canAccess(s.id) && typeIndex.has(s.sourceTypeId)
+          ? sourceEditHref({ sourceId: s.id })
+          : undefined,
     },
-    {
-      id: "type",
-      header: "Type",
-      priority: "low",
-      sortValue: (s) =>
-        typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
-      cell: (s) => {
-        const descriptor = typeIndex.get(s.sourceTypeId);
-        return (
-          <div className="flex items-center gap-2">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
-              <DynamicIcon
-                name={
-                  (descriptor?.icon as LucideIconName | undefined) ?? undefined
-                }
-                className="size-4"
-              />
-            </span>
-            <span className="text-sm text-foreground">
-              {descriptor?.displayName ?? "Unknown type"}
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      id: "routing",
-      header: "Routing",
-      cell: (s) => (
-        <SourceBindingsSummary
-          bindings={s.bindings}
-          bindingStreamNames={s.bindingStreamNames}
-        />
-      ),
-    },
-    {
-      id: "status",
-      header: "Enabled",
-      sortValue: (s) => (s.enabled ? 1 : 0),
-      cell: (s) =>
-        canAccess(s.id) ? (
-          <Toggle
-            ariaLabel={`Enable ${s.name}`}
-            checked={s.enabled}
-            disabled={toggleMutation.isPending}
-            onCheckedChange={(checked) =>
-              toggleMutation.mutate({ id: s.id, body: { enabled: checked } })
-            }
-          />
-        ) : (
-          <StatusBadge
-            status={s.enabled ? "up" : "paused"}
-            label={s.enabled ? "On" : "Off"}
-          />
-        ),
-    },
-    {
+    status: {
       id: "health",
-      header: "Health",
-      priority: "low",
       sortValue: (s) => s.consecutiveFailures,
       cell: (s) => {
         const health = deriveSourceHealth(s);
@@ -205,68 +136,102 @@ export function SourcesPage() {
         );
       },
     },
-    {
-      id: "lastRun",
-      header: "Last activity",
-      priority: "low",
-      sortValue: (s) => (s.lastRunAt ? new Date(s.lastRunAt).getTime() : 0),
-      cell: (s) => {
-        const health = deriveSourceHealth(s);
-        return (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {formatRelativeTime(health.timeAt)}
-          </span>
-        );
+    facts: [
+      {
+        id: "type",
+        header: "Type",
+        priority: "low",
+        card: true,
+        width: "12rem",
+        sortValue: (s) =>
+          typeIndex.get(s.sourceTypeId)?.displayName ?? "Unknown type",
+        cell: (s) => {
+          const descriptor = typeIndex.get(s.sourceTypeId);
+          return (
+            <div className="flex items-center gap-2">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
+                <DynamicIcon
+                  name={
+                    (descriptor?.icon as LucideIconName | undefined) ??
+                    undefined
+                  }
+                  className="size-4"
+                />
+              </span>
+              <span className="text-sm text-foreground">
+                {descriptor?.displayName ?? "Unknown type"}
+              </span>
+            </div>
+          );
+        },
       },
-    },
-    {
-      id: "actions",
-      header: "",
-      cell: (s) => {
-        const descriptor = typeIndex.get(s.sourceTypeId);
-        if (!canAccess(s.id) || !descriptor) return null;
-        return (
-          <div className="flex items-center justify-end gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Edit source"
-              onClick={() => void navigate(sourceEditHref({ sourceId: s.id }))}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            {(isWebhookType(descriptor) || isPushType(descriptor)) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                aria-label={
-                  isPushType(descriptor)
-                    ? "Rotate source token"
-                    : "Rotate webhook secret"
-                }
-                title={
-                  isPushType(descriptor)
-                    ? "Token: show or replace the source token"
-                    : "Rotate webhook secret"
-                }
-                onClick={() => setRotateState({ source: s, descriptor })}
-              >
-                <KeyRound className="size-4" />
-              </Button>
-            )}
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label="Delete source"
-              onClick={() => void requestDelete(s)}
-            >
-              <Trash className="size-4" />
-            </Button>
-          </div>
-        );
+      {
+        id: "routing",
+        header: "Routing",
+        priority: "high",
+        card: true,
+        width: "14rem",
+        cell: (s) => (
+          <SourceBindingsSummary
+            bindings={s.bindings}
+            bindingStreamNames={s.bindingStreamNames}
+          />
+        ),
       },
+      {
+        id: "status",
+        header: "Enabled",
+        priority: "medium",
+        card: false,
+        width: "7rem",
+        sortValue: (s) => (s.enabled ? 1 : 0),
+        cell: (s) =>
+          canAccess(s.id) ? (
+            <Toggle
+              ariaLabel={`Enable ${s.name}`}
+              checked={s.enabled}
+              disabled={toggleMutation.isPending}
+              onCheckedChange={(checked) =>
+                toggleMutation.mutate({ id: s.id, body: { enabled: checked } })
+              }
+            />
+          ) : (
+            <StatusBadge
+              status={s.enabled ? "up" : "paused"}
+              label={s.enabled ? "On" : "Off"}
+            />
+          ),
+      },
+      timeColumn<TelemetrySource>({
+        id: "lastRun",
+        header: "Last activity",
+        priority: "low",
+        value: (s) => deriveSourceHealth(s).timeAt,
+      }),
+    ],
+    actions: (s) => {
+      const descriptor = typeIndex.get(s.sourceTypeId);
+      if (!canAccess(s.id) || !descriptor) return;
+      const rotatable = isWebhookType(descriptor) || isPushType(descriptor);
+      return {
+        primary: { kind: "edit", to: sourceEditHref({ sourceId: s.id }) },
+        more: [
+          ...(rotatable
+            ? [
+                {
+                  label: isPushType(descriptor)
+                    ? "Show or replace token"
+                    : "Rotate webhook secret",
+                  icon: KeyRound,
+                  onClick: () => setRotateState({ source: s, descriptor }),
+                },
+              ]
+            : []),
+          { kind: "delete" as const, onClick: () => void requestDelete(s) },
+        ],
+      };
     },
-  ];
+  };
 
   return (
     <SettingsPageLayout
@@ -320,63 +285,7 @@ export function SourcesPage() {
           columns={columns}
           getRowId={(s) => s.id}
           searchable
-          searchPlaceholder="Search sources..."
           defaultSort={{ columnId: "name", direction: "asc" }}
-          renderMobileCard={(s) => {
-            const descriptor = typeIndex.get(s.sourceTypeId);
-            return (
-              <Panel>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="min-w-0 truncate font-medium text-foreground">
-                    {s.name}
-                  </span>
-                  <StatusBadge
-                    status={s.enabled ? "up" : "paused"}
-                    label={s.enabled ? "On" : "Off"}
-                    size="sm"
-                  />
-                </div>
-                <div className="mt-1 text-sm text-muted-foreground">
-                  {descriptor?.displayName ?? "Unknown type"}
-                </div>
-                <div className="mt-2">
-                  <SourceBindingsSummary
-                    bindings={s.bindings}
-                    bindingStreamNames={s.bindingStreamNames}
-                  />
-                </div>
-                {canAccess(s.id) && descriptor && (
-                  <div className="mt-2 flex gap-2">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() =>
-                        void navigate(sourceEditHref({ sourceId: s.id }))
-                      }
-                    >
-                      Edit
-                    </Button>
-                    {(isWebhookType(descriptor) || isPushType(descriptor)) && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => setRotateState({ source: s, descriptor })}
-                      >
-                        Token
-                      </Button>
-                    )}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => void requestDelete(s)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                )}
-              </Panel>
-            );
-          }}
         />
         )}
       </QueryBoundary>

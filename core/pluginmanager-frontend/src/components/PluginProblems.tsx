@@ -1,5 +1,5 @@
 import React from "react";
-import { Alert, AlertContent } from "@checkstack/ui";
+import { Alert, AlertContent, linkClass } from "@checkstack/ui";
 import { PLUGIN_ERRORS_DOC_PATH } from "@checkstack/common";
 import type {
   InstalledPlugin,
@@ -17,7 +17,7 @@ export const PluginProblemAlert: React.FC<{ problem: PluginProblem }> = ({
       <p className="break-words">{problem.message}</p>
       {problem.code ? (
         <a
-          className="underline"
+          className={linkClass}
           href={`${PLUGIN_ERRORS_DOC_PATH}#${problem.code.toLowerCase()}`}
           target="_blank"
           rel="noreferrer"

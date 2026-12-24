@@ -176,7 +176,7 @@ export const TraceWaterfall: React.FC<TraceWaterfallProps> = ({
             <span
               key={t.fraction}
               className={cn(
-                "absolute top-0 font-mono text-[10px] tabular-nums text-muted-foreground",
+                "absolute top-0 font-mono text-xs tabular-nums text-muted-foreground",
                 t.fraction === 0 && "left-0",
                 t.fraction === 1 && "right-0",
               )}

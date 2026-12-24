@@ -124,22 +124,27 @@ describe("RolesTab", () => {
   it("lets a role manager create, edit, duplicate and delete", () => {
     renderTab([READ_ROLES, MANAGE_ROLES]);
     expectEnabled(screen().getByRole("button", { name: /New role/ }));
-    // The table renders a desktop and a mobile layout; check every copy.
-    for (const label of ["Edit On-call", "Delete On-call"]) {
-      for (const button of screen().getAllByLabelText(label)) {
-        expectEnabled(button);
-      }
+    // Edit is the row's primary action: a link to the role editor.
+    expectAttribute(
+      screen().getByRole("link", { name: "Edit On-call" }),
+      "href",
+      "/settings/access/role/oncall",
+    );
+    // Duplicate and delete sit behind the row's menu.
+    fireEvent.click(screen().getByRole("button", { name: "More actions for On-call" }));
+    for (const name of ["Duplicate", "Delete"]) {
+      expectEnabled(screen().getByRole("menuitem", { name }));
     }
-    expectEnabled(screen().getByLabelText("Duplicate On-call"));
   });
 
   it("gives a reader no way to change anything", () => {
     renderTab([READ_ROLES]);
     expect(screen().queryByRole("button", { name: /New role/ })).toBeNull();
-    for (const label of ["Edit On-call", "Delete On-call"]) {
-      for (const button of screen().getAllByLabelText(label)) {
-        expectDisabled(button);
-      }
+    expect(screen().queryByRole("link", { name: "Edit On-call" })).toBeNull();
+    expectDisabled(screen().getByRole("button", { name: "Edit On-call" }));
+    fireEvent.click(screen().getByRole("button", { name: "More actions for On-call" }));
+    for (const name of [/^Duplicate/, /^Delete/]) {
+      expectDisabled(screen().getByRole("menuitem", { name }));
     }
     for (const button of screen().getAllByRole("button", { name: /Duplicate as custom/ })) {
       expectDisabled(button);
@@ -162,7 +167,7 @@ describe("RolesTab", () => {
 
     cleanup();
     renderTab([READ_ROLES, MANAGE_ROLES]);
-    fireEvent.click(screen().getAllByLabelText("Edit On-call")[0]!);
+    fireEvent.click(screen().getByRole("link", { name: "Edit On-call" }));
     expectPresent(await screen().findByTestId("at:/settings/access/role/oncall"));
     // Nothing is written from the list itself.
     expect(harness.calls).toHaveLength(0);

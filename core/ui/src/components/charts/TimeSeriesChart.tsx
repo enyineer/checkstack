@@ -7,6 +7,7 @@ import {
 } from "../../formatting/time-zone";
 import { useTimeZonePreference } from "../../hooks/useTimeZonePreference";
 import {
+  CHART_FONT_PX,
   axisGutter,
   dedupeTickLabels,
   formatTickNumber,
@@ -131,7 +132,7 @@ const PAD_BOTTOM = 22;
 /** Room for half a dot at the newest point. */
 const PAD_RIGHT = 4;
 /** Approximate px per x tick label, used to cap the time-axis tick count. */
-const X_TICK_PX = 84;
+const X_TICK_PX = 96;
 
 /** The one place both series take their looks from: line, legend and tooltip. */
 const PRIMARY_STYLE = { color: seriesStyle({ index: 0 }).color, dash: undefined };
@@ -483,9 +484,9 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
             />
             <text
               x={geom.box.left - 6}
-              y={t.y + 3}
+              y={t.y + 4}
               textAnchor="end"
-              fontSize={10}
+              fontSize={CHART_FONT_PX}
               fill="hsl(var(--muted-foreground))"
             >
               {t.label}
@@ -513,7 +514,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
                 x={t.x}
                 y={height - 4}
                 textAnchor={nearLeft ? "start" : nearRight ? "end" : "middle"}
-                fontSize={10}
+                fontSize={CHART_FONT_PX}
                 fill="hsl(var(--muted-foreground))"
               >
                 {t.label}
@@ -528,7 +529,7 @@ export const TimeSeriesChart: React.FC<TimeSeriesChartProps> = ({
         x={geom.box.left - 6}
         y={height - 4}
         textAnchor="end"
-        fontSize={10}
+        fontSize={CHART_FONT_PX}
         fill="hsl(var(--muted-foreground))"
       >
         {geom.zoneLabel}

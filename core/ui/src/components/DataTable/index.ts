@@ -1,6 +1,6 @@
 export { DataTable } from "./DataTable";
 export { DataTableFilterBar, type ListView } from "./DataTableFilterBar";
-export type { DataTableColumn, DataTableProps, ListSelection } from "./types";
+export type { DataTableProps, ListSelection } from "./types";
 export {
   teamColumn,
   timeColumn,

@@ -1,5 +1,5 @@
 import React from "react";
-import { Pencil, List } from "lucide-react";
+import { List } from "lucide-react";
 import { AUTOMATION_STATE_ENTITY_OPTIONS_RESOLVER } from "@checkstack/automation-common";
 import {
   Button,
@@ -8,6 +8,8 @@ import {
   ResourcePicker,
   useFormOptionsResolvers,
   useLocalResourceSource,
+  ActionIcon,
+  IconButton,
 } from "@checkstack/ui";
 import {
   shouldStartManual,
@@ -98,18 +100,12 @@ export const SystemEntityPicker: React.FC<SystemEntityPickerProps> = ({
           ariaLabel="System"
         />
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        className="h-8 w-8 shrink-0"
+      <IconButton
+        icon={<ActionIcon kind="edit" className="" />}
+        label="Enter a system id or template manually"
         onClick={() => setManual(true)}
         disabled={disabled}
-        aria-label="Enter a system id or template manually"
-        title="Enter a system id or template manually"
-      >
-        <Pencil className="h-3.5 w-3.5" />
-      </Button>
+      />
     </div>
   );
 };

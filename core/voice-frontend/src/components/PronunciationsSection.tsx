@@ -1,5 +1,4 @@
 import React from "react";
-import { Pencil, Trash2 } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
@@ -10,8 +9,12 @@ import {
   type PronunciationInput,
 } from "@checkstack/voice-common";
 import {
+  ActionIcon,
   Badge,
   Button,
+  CancelButton,
+  DeleteIconButton,
+  IconButton,
   EmptyState,
   Input,
   LoadingSpinner,
@@ -170,24 +173,19 @@ export function PronunciationsView({
                 />
                 {canManage && (
                   <>
-                    <Button
-                      variant="ghost"
+                    <IconButton
                       size="sm"
-                      aria-label={`Edit ${entry.word}`}
+                      label={`Edit ${entry.word}`}
+                      icon={<ActionIcon kind="edit" className="" />}
                       disabled={busy}
                       onClick={() => startEdit(entry)}
-                    >
-                      <Pencil className="size-4" aria-hidden />
-                    </Button>
-                    <Button
-                      variant="ghost"
+                    />
+                    <DeleteIconButton
                       size="sm"
-                      aria-label={`Delete ${entry.word}`}
+                      label={`Delete ${entry.word}`}
                       disabled={busy}
                       onClick={() => onDelete({ id: entry.id })}
-                    >
-                      <Trash2 className="size-4" aria-hidden />
-                    </Button>
+                    />
                   </>
                 )}
               </div>
@@ -271,9 +269,7 @@ export function PronunciationsView({
               {editing ? "Save changes" : "Create pronunciation"}
             </Button>
             {editing && (
-              <Button type="button" variant="ghost" onClick={reset}>
-                Cancel
-              </Button>
+              <CancelButton onClick={reset} />
             )}
           </div>
         </form>

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Trash } from "lucide-react";
+import { ActionIcon } from "./ActionIcon";
 import { cn } from "../utils";
 import { Button, type ButtonProps } from "./Button";
 
@@ -77,7 +77,7 @@ export const DeleteIconButton = React.forwardRef<HTMLButtonElement, DeleteIconBu
   ({ className, ...props }, ref) => (
     <IconButton
       ref={ref}
-      icon={<Trash aria-hidden />}
+      icon={<ActionIcon kind="delete" className="" />}
       className={cn("text-status-down-text hover:text-status-down-text", className)}
       {...props}
     />

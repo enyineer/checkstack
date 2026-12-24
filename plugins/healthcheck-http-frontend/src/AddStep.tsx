@@ -70,7 +70,7 @@ export const AddStep: React.FC<{
           {
             id: "request",
             label: "Request",
-            searchPlaceholder: "Search",
+            searchFor: "steps",
             emptyText: "Nothing matches.",
             options: OPTIONS,
           },

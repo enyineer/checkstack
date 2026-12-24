@@ -52,4 +52,35 @@ describe("TeamsTab", () => {
     expectPresent(screen().getAllByText("Newcomers")[0]!);
     expect(screen().getAllByText("0").length).toBeGreaterThan(0);
   });
+
+  it("opens a team from its name and keeps edit and delete off for a plain member", () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        {
+          id: "t1",
+          name: "Payments",
+          description: "Cards and refunds",
+          memberCount: 4,
+          systemCount: 3,
+          isManager: false,
+        },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <TeamsTab canReadTeams canManageTeams={false} onDataChange={async () => {}} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(
+      screen().getAllByRole("link", { name: "Payments" })[0]?.getAttribute("href"),
+    ).toBe("/?team=t1");
+    const edit = screen().getAllByRole("button", { name: "Edit Payments" })[0]!;
+    expect((edit as HTMLButtonElement).disabled).toBe(true);
+    expect(edit.getAttribute("title")).toBe("You can only edit teams you manage");
+    expect(screen().queryByRole("button", { name: "New team" })).toBeNull();
+  });
 });

@@ -123,10 +123,16 @@ test.describe("Script Packages settings", () => {
     await expect(registryUrl).toBeVisible();
     await expect(registryUrl).not.toHaveValue("");
 
-    const saveRegistry = page.getByRole("button", { name: "Save registry" });
-    await expect(saveRegistry).toBeEnabled();
+    // Nothing is edited yet, so saving is off. An emptied URL cannot be saved;
+    // a changed one can.
+    await expect(
+      page.getByRole("button", { name: "No changes" }).first(),
+    ).toBeDisabled();
     await registryUrl.fill("");
-    await expect(saveRegistry).toBeDisabled();
+    const saveChanges = page.getByRole("button", { name: "Save changes" });
+    await expect(saveChanges).toBeDisabled();
+    await registryUrl.fill("https://registry.example.test/");
+    await expect(saveChanges).toBeEnabled();
   });
 });
 
@@ -164,7 +170,7 @@ test.describe("Script Sandbox settings", () => {
       page.getByRole("switch", { name: "Sandbox enabled" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save policy" }),
+      page.getByRole("button", { name: "Save changes" }),
     ).toBeVisible();
   });
 
@@ -208,7 +214,7 @@ test.describe("Script Sandbox settings", () => {
     const cpu = page.getByRole("spinbutton", { name: "CPU time" });
     await cpu.fill(String(CPU_MINUTES));
 
-    await page.getByRole("button", { name: "Save policy" }).click();
+    await page.getByRole("button", { name: "Save changes" }).click();
 
     // The success Alert confirms the cluster-wide policy was persisted.
     await expect(

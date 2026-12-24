@@ -108,7 +108,7 @@ test.describe("Queue admin area", () => {
       page.getByRole("heading", { name: "These numbers are from one server" }),
     ).toBeVisible();
 
-    // Aggregated count tiles (CountTile labels). "Processing", "Completed" and
+    // Aggregated count tiles (StatTile labels). "Processing", "Completed" and
     // "Failed" are unique to the tiles; use { exact: true } because getByText is
     // a case-insensitive substring match. "Pending" also names a job sub-tab, so
     // it is asserted via the tab role in the sub-tab test instead.
@@ -133,7 +133,7 @@ test.describe("Queue admin area", () => {
     // job is on a later page.
     await expect(jobState(page, "Scheduled")).toHaveAttribute("aria-checked", "true");
     await expect(
-      page.getByRole("columnheader", { name: "Job", exact: true }),
+      page.getByRole("columnheader", { name: "Name", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "Next run" }),
@@ -170,7 +170,7 @@ test.describe("Queue admin area", () => {
       page.getByRole("heading", { name: "Queue configuration" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Save configuration" }),
+      page.getByRole("button", { name: "No changes" }).first(),
     ).toBeVisible();
 
     // The static performance-tuning guidance card is always present.

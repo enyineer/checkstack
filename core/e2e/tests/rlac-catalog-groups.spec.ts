@@ -137,14 +137,17 @@ test("a system-creator team may also create & manage its own groups and environm
     // delete action (per-row gating; the backend would reject the delete too).
     const groupsTable = listOf(memberPage);
     await expect(groupsTable.getByText(ADMIN_GROUP)).toBeVisible();
+    await memberPage
+      .getByRole("button", { name: `More actions for ${MEMBER_GROUP}`, exact: true })
+      .first()
+      .click();
     await expect(
-      memberPage
-        .getByRole("button", { name: `Delete ${MEMBER_GROUP}`, exact: true })
-        .first(),
+      memberPage.getByRole("menuitem", { name: "Delete" }),
     ).toBeVisible();
+    await memberPage.keyboard.press("Escape");
     await expect(
       memberPage.getByRole("button", {
-        name: `Delete ${ADMIN_GROUP}`,
+        name: `More actions for ${ADMIN_GROUP}`,
         exact: true,
       }),
     ).toHaveCount(0);
@@ -168,10 +171,12 @@ test("a system-creator team may also create & manage its own groups and environm
     await expect(
       listOf(memberPage).getByText(MEMBER_ENV),
     ).toBeVisible({ timeout: NAV });
+    await memberPage
+      .getByRole("button", { name: `More actions for ${MEMBER_ENV}`, exact: true })
+      .first()
+      .click();
     await expect(
-      memberPage
-        .getByRole("button", { name: `Delete ${MEMBER_ENV}`, exact: true })
-        .first(),
+      memberPage.getByRole("menuitem", { name: "Delete" }),
     ).toBeVisible();
   } finally {
     await memberContext.close();

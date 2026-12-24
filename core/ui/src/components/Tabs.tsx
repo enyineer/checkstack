@@ -352,13 +352,14 @@ export function Tabs<TId extends string = string>({
                 "relative flex shrink-0 items-center justify-start gap-2 whitespace-nowrap border-b-2 px-1 py-2 text-sm font-medium transition-colors",
                 "[-webkit-tap-highlight-color:transparent]",
                 focusRing,
-                "focus-visible:ring-offset-0",
+                // Inside the tab: the strip scrolls, so it would cut off a ring around it.
+                "focus-visible:ring-inset focus-visible:ring-offset-0",
                 touchTarget,
                 isActive
                   ? "border-link text-foreground"
                   : "border-transparent text-muted-foreground hover:text-foreground",
                 item.align === "end" && "ml-auto",
-                flashId === item.id && "ring-2 ring-ring/40",
+                flashId === item.id && "ring-2 ring-inset ring-ring/40",
               )}
               role="tab"
               id={`tab-${item.id}`}

@@ -14,17 +14,13 @@ import { resolveRoute } from "@checkstack/common";
 import {
   Button,
   DataTable,
-  DateTimeText,
-  Panel,
   SegmentedControl,
   formatDateTime,
   EmptyState,
   Skeleton,
-  StatusGlyph,
   QueryBoundary,
-  type DataTableColumn,
-  linkClass,
-  cn,
+  type ListColumns,
+  timeColumn,
 } from "@checkstack/ui";
 import {
   DETECTED_VIEWS,
@@ -151,87 +147,67 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
     };
   };
 
-  const columns: DataTableColumn<AnomalyDto>[] = [
-    {
+  const columns: ListColumns<AnomalyDto> = {
+    status: {
       id: "state",
-      header: "State",
-      cell: (anomaly) => (
-        <span className="inline-flex items-center gap-2 whitespace-nowrap">
-          <StatusGlyph status={rowView(anomaly).kind} />
-          {anomalyStateWord({ anomaly })}
-        </span>
-      ),
+      value: (anomaly) => ({
+        status: rowView(anomaly).kind,
+        word: anomalyStateWord({ anomaly }),
+      }),
     },
-    {
+    name: {
       id: "system",
-      header: "System",
-      cell: (anomaly) => {
-        const row = rowView(anomaly);
-        return (
-          <>
-            <Link
-              to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                systemId: anomaly.systemId,
-              })}
-              className={linkClass}
-            >
-              {row.systemName}
-            </Link>
-            {row.environmentName && (
-              <span className="ml-2 text-xs text-muted-foreground">
-                {row.environmentName}
-              </span>
-            )}
-          </>
-        );
+      nameOf: "System",
+      text: (anomaly) => rowView(anomaly).systemName,
+      to: (anomaly) =>
+        resolveRoute(catalogRoutes.routes.systemDetail, {
+          systemId: anomaly.systemId,
+        }),
+      description: (anomaly) => rowView(anomaly).environmentName,
+    },
+    facts: [
+      {
+        id: "measurement",
+        header: "Health check",
+        priority: "high",
+        card: true,
+        width: "16rem",
+        cell: (anomaly) => {
+          const row = rowView(anomaly);
+          return (
+            <>
+              <div className="text-foreground">{row.checkName}</div>
+              <div className="text-xs text-muted-foreground">
+                {row.measurement}
+              </div>
+            </>
+          );
+        },
       },
-    },
-    {
-      id: "measurement",
-      header: "Health check and measurement",
-      cell: (anomaly) => {
-        const row = rowView(anomaly);
-        return (
-          <>
-            <div className="text-foreground">{row.checkName}</div>
-            <div className="text-xs text-muted-foreground">
-              {row.measurement}
-            </div>
-          </>
-        );
+      {
+        id: "deviation",
+        header: "Deviation",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (anomaly) => {
+          const row = rowView(anomaly);
+          return (
+            <span className="numeric text-sm" title={row.deviationDetail}>
+              {row.deviation}
+            </span>
+          );
+        },
       },
-    },
-    {
-      id: "deviation",
-      header: "Deviation",
-      cell: (anomaly) => {
-        const row = rowView(anomaly);
-        return (
-          <span className="numeric text-sm" title={row.deviationDetail}>
-            {row.deviation}
-          </span>
-        );
-      },
-    },
-    {
-      id: "started",
-      header: "Started",
-      priority: "low",
-      cell: (anomaly) => (
-        <DateTimeText
-          value={anomaly.startedAt}
-          className="text-sm text-muted-foreground"
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: <span className="sr-only">Actions</span>,
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (anomaly) => <SuppressAction anomaly={anomaly} />,
-    },
-  ];
+      timeColumn({
+        id: "started",
+        header: "Started",
+        value: (anomaly) => anomaly.startedAt,
+        priority: "low",
+      }),
+    ],
+    actions: (anomaly) => ({ controls: <SuppressAction anomaly={anomaly} /> }),
+  };
 
   return (
     <div className="space-y-4">
@@ -315,42 +291,10 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
             data={items}
             columns={columns}
             getRowId={(anomaly) => anomaly.id}
-            renderMobileCard={(anomaly) => {
-              const row = rowView(anomaly);
-              return (
-                <Panel>
-                  <div className="flex items-center justify-between gap-2">
-                    <Link
-                      to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                        systemId: anomaly.systemId,
-                      })}
-                      className={cn(linkClass, "truncate font-medium")}
-                    >
-                      {row.systemName}
-                    </Link>
-                    <span className="inline-flex shrink-0 items-center gap-2 text-sm">
-                      <StatusGlyph status={row.kind} />
-                      {anomalyStateWord({ anomaly })}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-sm text-foreground">
-                    {row.checkName}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {row.measurement}
-                  </div>
-                  <div className="mt-2 text-sm" title={row.deviationDetail}>
-                    {row.deviation}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    Started <DateTimeText value={anomaly.startedAt} />
-                  </div>
-                  <div className="mt-2">
-                    <SuppressAction anomaly={anomaly} />
-                  </div>
-                </Panel>
-              );
-            }}
+            // One page of a longer list: sorting and searching would only
+            // reorder and filter that page.
+            sortable={false}
+            searchable={false}
           />
         )}
       </QueryBoundary>

@@ -19,7 +19,7 @@ import {
   sinceFromGroups,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
-import { StatusRow, statusMetaText } from "@checkstack/ui";
+import { StatusRow, linkClass, statusMetaText } from "@checkstack/ui";
 import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 
 type Props = SlotContext<typeof SystemRailSectionsSlot>;
@@ -115,7 +115,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
                 to={resolveRoute(catalogRoutes.routes.systemDetail, {
                   systemId: dep.targetSystemId,
                 })}
-                className="hover:underline"
+                className={linkClass}
               >
                 {name}
               </Link>

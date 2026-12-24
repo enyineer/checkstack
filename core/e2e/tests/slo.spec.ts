@@ -152,7 +152,7 @@ test.describe("SLOs", () => {
     // global empty state or count on the shared DB.
     const row = listRow({ page, text: SYSTEM_NAME });
     await expect(row).toBeVisible();
-    await row.getByRole("link", { name: "99.9% over 30 days" }).click();
+    await row.getByRole("link", { name: `${SYSTEM_NAME}, 99.9% over 30 days`, exact: true }).click();
 
     await expect(
       page.getByRole("heading", { name: `${SYSTEM_NAME}, 99.9% over 30 days` }),
@@ -173,7 +173,7 @@ test.describe("SLOs", () => {
     await page.goto("/slos", { waitUntil: "domcontentloaded" });
     const row = listRow({ page, text: SYSTEM_NAME });
     await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.getByRole("link", { name: "99.9% over 30 days" }).click();
+    await row.getByRole("link", { name: `${SYSTEM_NAME}, 99.9% over 30 days`, exact: true }).click();
 
     await page.getByRole("button", { name: "Edit SLO" }).click();
     await expect(page).toHaveURL(/\/slos\/[^/]+\/edit$/);

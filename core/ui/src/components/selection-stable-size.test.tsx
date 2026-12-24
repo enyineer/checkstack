@@ -177,6 +177,7 @@ describe("selection never changes a control's size", () => {
       classesInBothStates({
         renderWith: (value) => (
           <DataTableFilterBar
+            noun={{ singular: "rule", plural: "rules" }}
             searchable={false}
             filters={{
               query: "",

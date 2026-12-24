@@ -35,9 +35,9 @@ Announcements are written in **Settings > Organization > Announcements** (`/sett
 
 Saving keeps a draft; **Publish** makes the current draft live. You can limit a published page to some environments, require sign-in, and let visitors subscribe to updates by email.
 
-The **Preview** beside the builder shows the saved draft with real data, exactly as the published page would show it. Static blocks follow every keystroke; a data block you added or changed since the last save says so until you click **Save draft**. The page header shows **unsaved changes** only when your edits differ from the saved draft.
+The **Preview** beside the builder shows the saved draft with real data, exactly as the published page would show it. Static blocks follow every keystroke; a data block you added or changed since the last save says so until you click **Save changes**. The page header shows **unsaved changes** only when your edits differ from the saved draft.
 
-The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save draft** or **Publish**.
+The **Custom domain** and **Email subscribers** sections are not part of the draft. They are marked **Applies immediately** and take effect as soon as you change them, without **Save changes** or **Publish**.
 
 **Link color** is your brand color. Pick it with the color swatch or type a hex value such as `24409e`; it is stored as an HSL triple (`226 63% 38%`), which is also what the API takes. It colors the page's links and focus ring only. Buttons and status colors stay the same on every page, so a brand color can never make a down system look healthy.
 

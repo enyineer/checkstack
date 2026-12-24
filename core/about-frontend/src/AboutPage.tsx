@@ -8,7 +8,8 @@ import {
   CardDescription,
   CardContent,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
+  StatTile,
   LoadingSpinner,
   StatusGlyph,
   Subheading,
@@ -62,25 +63,21 @@ const RELEASE_TAG_URL = "https://github.com/enyineer/checkstack/releases/tag/v";
 const PANEL_CLASS =
   "rounded-lg border border-border bg-card p-[var(--d-pad)]";
 
-const pluginColumns: DataTableColumn<PluginFeature<PluginInfo>>[] = [
-  {
-    id: "name",
-    header: "Plugin",
-    sortValue: (feature) => feature.title,
-    searchValue: (feature) => feature.title,
-    cell: (feature) => (
-      <span className="font-medium text-foreground">{feature.title}</span>
-    ),
-  },
-  {
-    id: "version",
-    header: "Version",
-    headClassName: "text-right",
-    cellClassName: "text-right tabular-nums text-foreground",
-    sortValue: (feature) => feature.version,
-    cell: (feature) => feature.version,
-  },
-];
+const pluginColumns: ListColumns<PluginFeature<PluginInfo>> = {
+  name: { text: (feature) => feature.title, width: "14rem" },
+  facts: [
+    {
+      id: "version",
+      header: "Version",
+      priority: "high",
+      card: true,
+      numeric: true,
+      sortValue: (feature) => feature.version,
+      searchValue: (feature) => feature.version,
+      cell: (feature) => feature.version,
+    },
+  ],
+};
 
 export function AboutPage() {
   const pluginClient = usePluginClient(PluginManagerApi);
@@ -233,15 +230,11 @@ export function AboutPage() {
                   version is the supporting detail that used to be shown alone
                   and could not be reconciled with any of those. */}
               <div className="grid gap-3 sm:grid-cols-2">
-                {aboutInfo.releaseVersion && (
-                  <div className={PANEL_CLASS}>
-                    <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
-                      v{aboutInfo.releaseVersion}
-                    </p>
-                    <div className="mt-2">
-                      <p className="text-xs font-medium text-foreground">
-                        Checkstack release
-                      </p>
+                {aboutInfo.releaseVersion ? (
+                  <StatTile
+                    label="Checkstack release"
+                    value={`v${aboutInfo.releaseVersion}`}
+                    note={
                       <a
                         href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
                         target="_blank"
@@ -250,19 +243,13 @@ export function AboutPage() {
                       >
                         Release notes and Docker tag
                       </a>
-                    </div>
-                  </div>
-                )}
-
-                {!aboutInfo.releaseVersion && (
-                  <div className={PANEL_CLASS}>
-                    <p className="text-3xl font-bold tabular-nums leading-none text-foreground">
-                      v{aboutInfo.coreVersion}
-                    </p>
-                    <p className="mt-2 text-xs font-medium text-foreground">
-                      Checkstack version
-                    </p>
-                  </div>
+                    }
+                  />
+                ) : (
+                  <StatTile
+                    label="Checkstack version"
+                    value={`v${aboutInfo.coreVersion}`}
+                  />
                 )}
               </div>
 
@@ -278,7 +265,6 @@ export function AboutPage() {
                     data={features}
                     columns={pluginColumns}
                     getRowId={(feature) => feature.pluginId}
-                    searchPlaceholder="Search plugins..."
                     defaultSort={{ columnId: "name", direction: "asc" }}
                   />
                 </div>

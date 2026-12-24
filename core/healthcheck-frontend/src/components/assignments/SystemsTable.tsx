@@ -1,6 +1,7 @@
 import React from "react";
 import {
   Button,
+  DeleteIconButton,
   EmptyHint,
   FactList,
   Panel,
@@ -15,7 +16,7 @@ import {
   touchTargetHeight,
   useIsMobile,
 } from "@checkstack/ui";
-import { Lock, Trash } from "lucide-react";
+import { Lock } from "lucide-react";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
 export interface SystemsTableProps {
@@ -110,15 +111,10 @@ export function SystemsTable({
                   )}
                 </Button>
                 {reason === undefined && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="shrink-0 text-destructive hover:text-destructive"
-                    aria-label={`Remove ${row.systemName}`}
+                  <DeleteIconButton
+                    label={`Remove ${row.systemName}`}
                     onClick={() => onRemove(row.systemId)}
-                  >
-                    <Trash className="h-4 w-4" />
-                  </Button>
+                  />
                 )}
               </div>
               <FactList
@@ -232,15 +228,10 @@ export function SystemsTable({
                 {/* clickable-ok: stop-propagation wrapper so Remove does not open the row; it adds no action */}
                 <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
                   {reason === undefined && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive hover:text-destructive"
-                      aria-label={`Remove ${row.systemName}`}
+                    <DeleteIconButton
+                      label={`Remove ${row.systemName}`}
                       onClick={() => onRemove(row.systemId)}
-                    >
-                      <Trash className="h-4 w-4" />
-                    </Button>
+                    />
                   )}
                 </TableCell>
               </TableRow>

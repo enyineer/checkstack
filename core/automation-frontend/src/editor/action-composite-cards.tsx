@@ -1,6 +1,6 @@
 import React from "react";
 import { HelpLabel } from "./HelpLabel";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   Button,
   Card,
@@ -15,7 +15,7 @@ import {
   TemplateValueInput,
   type TemplateCompletionProvider,
   type VariableNode,
-  IconButton,
+  DeleteIconButton,
 } from "@checkstack/ui";
 import type {
   ActionInput,
@@ -82,11 +82,9 @@ export const ChooseActionBody: React.FC<{
                 <HelpLabel helpId="action.choose" subject="Branch condition">
                   {`When (branch ${branchIndex + 1})`}
                 </HelpLabel>
-                <IconButton
+                <DeleteIconButton
                   label="Remove branch"
-                  icon={<Trash />}
                   size="sm"
-                  className="text-destructive hover:text-destructive"
                   onClick={() =>
                     onChange({
                       ...value,

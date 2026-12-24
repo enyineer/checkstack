@@ -37,4 +37,17 @@ describe("Toggle color", () => {
     rerender(<Toggle checked={false} onCheckedChange={() => {}} ariaLabel="Email" />);
     expect(getByRole("switch").className).toContain("bg-input");
   });
+
+  it("does not look off when it only cannot be moved", () => {
+    const { getByRole, rerender } = render(
+      <Toggle checked={false} disabled onCheckedChange={() => {}} ariaLabel="Email" />,
+    );
+    // An outline without a fill, not the gray track of "off".
+    expect(getByRole("switch").className).toContain("disabled:border-border-strong");
+    expect(getByRole("switch").className).toContain("disabled:bg-surface-inset");
+    const thumb = () => getByRole("switch").firstElementChild!.className;
+    const off = thumb();
+    rerender(<Toggle checked disabled onCheckedChange={() => {}} ariaLabel="Email" />);
+    expect(thumb()).not.toBe(off);
+  });
 });

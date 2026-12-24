@@ -234,7 +234,7 @@ describe("TimeSeriesChart", () => {
       />,
     );
     const zero = [...container.querySelectorAll("text")].find((t) => t.textContent === "0");
-    const zeroY = Number(zero?.getAttribute("y")) - 3;
+    const zeroY = Number(zero?.getAttribute("y")) - 4;
     const fill = [...container.querySelectorAll("path, polygon")]
       .map((el) => el.getAttribute("d") ?? el.getAttribute("points") ?? "")
       .find((d) => d.length > 0);

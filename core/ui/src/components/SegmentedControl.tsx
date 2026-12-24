@@ -147,7 +147,8 @@ function segmentClasses({
     // any wrapping header around it) would change with the choice.
     // Guarded by selection-stable-size.test.tsx.
     focusRing,
-    "whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
+    // Never narrower than its words: that is how the control notices that it does not fit.
+    "shrink-0 whitespace-nowrap font-medium transition-colors focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50",
     touchTarget,
     size === "sm" ? cn(controlHeightSm, "px-2.5 text-xs") : cn(controlHeight, "px-3 text-sm"),
     wrap
@@ -159,8 +160,17 @@ function segmentClasses({
   );
 }
 
-const GROUP_CLASSES =
-  "inline-flex w-fit max-w-full min-w-0 self-start justify-self-start overflow-hidden rounded border border-border-strong bg-card";
+/**
+ * How much room the control asks its parent for, the same as segments and as a
+ * dropdown. Beside a sibling in a row, a dropdown that asked for more would get
+ * enough room to return to segments, which then would not fit, forever.
+ */
+const ROOM_CLASSES = "w-fit max-w-full min-w-0 self-start justify-self-start";
+
+const GROUP_CLASSES = cn(
+  ROOM_CLASSES,
+  "inline-flex overflow-hidden rounded border border-border-strong bg-card",
+);
 
 /**
  * A small set of mutually exclusive choices shown side by side (Porcelain:
@@ -231,7 +241,7 @@ export function SegmentedControl<TValue extends string>(
     return (
       <div
         ref={rootRef}
-        className={cn("relative w-full max-w-full min-w-0", className)}
+        className={cn(ROOM_CLASSES, className)}
       >
         <Select
           value={value}
@@ -257,12 +267,12 @@ export function SegmentedControl<TValue extends string>(
           </SelectContent>
         </Select>
         {/* Invisible copy of the segment row at its natural width: how wide
-            the segments WOULD be, so the control can return to them once they
-            fit. Clipped to zero height so it never adds to the page's
-            scrollable width. */}
+            the segments WOULD be. It gives the dropdown the width the segments
+            ask for, and lets the control return to them once they fit. Clipped
+            to zero height so it never adds to the page's scrollable width. */}
         <div
           aria-hidden="true"
-          className="pointer-events-none invisible absolute inset-x-0 top-0 h-0 overflow-hidden"
+          className="pointer-events-none invisible h-0 overflow-hidden"
         >
           <div ref={measureRef} inert className={cn(GROUP_CLASSES, "w-max")}>
             {options.map((option, index) => (

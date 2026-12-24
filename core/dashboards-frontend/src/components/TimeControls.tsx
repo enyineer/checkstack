@@ -75,7 +75,7 @@ const CustomRangeForm: React.FC<{
           className={cn("font-mono text-xs", !toOk && "border-destructive")}
         />
       </Label>
-      <p className="text-[11px] leading-snug text-muted-foreground">
+      <p className="text-xs leading-snug text-muted-foreground">
         Use <code className="font-mono">now</code>,{" "}
         <code className="font-mono">now-6h</code>,{" "}
         <code className="font-mono">now-7d</code> or an ISO timestamp.

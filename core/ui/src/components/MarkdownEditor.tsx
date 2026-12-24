@@ -468,7 +468,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                       {option.label}
                     </span>
                     {option.description && (
-                      <span className="block truncate text-[11px] text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
                         {option.description}
                       </span>
                     )}

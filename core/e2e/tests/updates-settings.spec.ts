@@ -112,7 +112,7 @@ test("the outbound proxy section configures a proxy", async ({ page }) => {
 
   await page.getByLabel("Proxy URL", { exact: false }).fill("http://proxy.example:3128");
   await page.getByLabel("Bypass proxy for", { exact: false }).fill("localhost, 127.0.0.1, .internal");
-  await page.getByRole("button", { name: "Save proxy settings" }).click();
+  await page.getByRole("button", { name: "Save changes" }).click();
 
   // Wait for the save to land before reloading (a reload would abort an
   // in-flight mutation and the round-trip assertion would race).

@@ -25,7 +25,8 @@ import {
   cn,
   DateTimeText,
   Spinner,
-  linkClass,
+  KpiValue,
+  SectionCardAction,
   NO_VALUE,
 } from "@checkstack/ui";
 import {
@@ -140,13 +141,13 @@ function AnomalyRow({
             </span>
           ) : undefined}
           {environmentLabel ? (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-[10px] text-muted-foreground">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-sm border border-border/60 bg-surface-inset px-1.5 py-0.5 text-xs text-muted-foreground">
               <Layers className="h-2.5 w-2.5" />
               {environmentLabel}
             </span>
           ) : undefined}
           {isMuted && (
-            <span className="text-[10px] text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded font-medium shrink-0 inline-flex items-center gap-0.5">
+            <span className="text-xs text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded font-medium shrink-0 inline-flex items-center gap-0.5">
               <BellOff className="h-2.5 w-2.5" />
               muted
             </span>
@@ -177,13 +178,13 @@ function AnomalyRow({
 
       {/* Deviation hero figure */}
       <div className="flex shrink-0 flex-col items-end leading-none">
-        <span className="flex items-baseline gap-0.5">
-          <span className={cn("text-2xl font-bold tabular-nums", tone.text)}>
-            {deviationValue}
-          </span>
-          <span className={cn("text-sm font-semibold", tone.text)}>σ</span>
-        </span>
-        <span className="mt-1 inline-flex items-center gap-0.5 text-[11px] text-muted-foreground">
+        <KpiValue
+          size="card"
+          value={deviationValue}
+          unit="σ"
+          className={tone.text}
+        />
+        <span className="mt-1 inline-flex items-center gap-0.5 text-xs text-muted-foreground">
           <DirectionIcon className="h-3 w-3" />
           vs baseline
         </span>
@@ -416,9 +417,7 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
       <CardHeader className="pl-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="text-3xl font-bold tabular-nums leading-none text-foreground">
-              {activeCount}
-            </span>
+            <KpiValue size="lg" value={activeCount} />
             <div className="min-w-0">
               <CardTitle className="flex items-center gap-1.5 text-base">
                 <Activity className="h-4 w-4 text-status-warn-text" />
@@ -460,21 +459,20 @@ export const SystemAnomalyWidget: React.FC<Props> = ({
                 {suspiciousCount}
               </span>
             )}
-            <Link
+            <SectionCardAction
               to={systemFilterHref({
                 route: anomalyRoutes.routes.index,
                 systemId: system.id,
               })}
-              className={cn(linkClass, "text-xs")}
             >
               View all
-            </Link>
+            </SectionCardAction>
             {canMute && (
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-6 px-2 text-[11px] gap-1"
+                className="h-6 px-2 text-xs gap-1"
                 disabled={isToggling}
                 title={
                   isSystemMuted

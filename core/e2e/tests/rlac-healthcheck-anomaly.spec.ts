@@ -129,7 +129,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // Manage (relation "editor").
     await page.getByRole("combobox", { name: "Resource type" }).click();
     await page.getByRole("option", { name: "Health check", exact: true }).click();
-    const resourceSearch = page.getByPlaceholder("Search resources by name");
+    const resourceSearch = page.getByPlaceholder("Search for a resource");
     await resourceSearch.click();
     await resourceSearch.pressSequentially(CHECK, { delay: 30 });
     const grantResult = page.getByRole("option", { name: CHECK, exact: true });
@@ -148,7 +148,7 @@ test("a team member managing a check can open its editor and manage its anomaly 
     // POSITIVE "see the check's configuration in the editor": open the editor
     // for the managed check. The editor loads its config (strategy/collector
     // reads succeed under the team grant) and seeds the saved Name.
-    await row.getByRole("button", { name: "Edit configuration" }).click();
+    await row.getByRole("button", { name: `Edit ${CHECK}` }).click();
     await expect(
       memberPage.getByRole("heading", { name: CHECK, level: 1 }),
     ).toBeVisible({ timeout: NAV });

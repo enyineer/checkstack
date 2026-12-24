@@ -18,6 +18,8 @@ import {
   TableHeader,
   TableRow,
   cn,
+  focusRing,
+  linkClass,
   tableMinWidth,
   useIsMobile,
   usePerformance,
@@ -56,21 +58,22 @@ export interface TriageTableProps {
 /** One column of the table: header and width as data (see `tableMinWidth`). */
 interface TriageColumn {
   id: "status" | "system" | "issues" | "since" | "owner" | "action" | "expand";
-  /** Visible header; the expand column has only a screen-reader name. */
-  header: string;
-  srOnlyHeader?: boolean;
+  /** Visible header. */
+  header?: string;
+  /** Screen-reader-only name of a column with no visible header. */
+  srOnlyHeader?: string;
   /** CSS width; a column without one takes the spare width. */
   width?: string;
 }
 
 export const TRIAGE_TABLE_COLUMNS: readonly TriageColumn[] = [
-  { id: "status", header: "State", width: "7rem" },
-  { id: "system", header: "System", width: "12rem" },
+  { id: "status", header: "Status", width: "7rem" },
+  { id: "system", header: "Name", width: "12rem" },
   { id: "issues", header: "Problems" },
+  { id: "owner", header: "Owning team", width: "10rem" },
   { id: "since", header: "Since", width: "5rem" },
-  { id: "owner", header: "Owner", width: "10rem" },
-  { id: "action", header: "Open", width: "9rem", srOnlyHeader: true },
-  { id: "expand", header: "Details", srOnlyHeader: true, width: "3rem" },
+  { id: "action", srOnlyHeader: "Actions", width: "9rem" },
+  { id: "expand", srOnlyHeader: "Details", width: "3rem" },
 ];
 
 /** Below this the table scrolls sideways instead of squeezing its columns. */
@@ -92,7 +95,7 @@ const SystemName: React.FC<{ group: TriageGroup }> = ({ group }) =>
   group.systemHref ? (
     <Link
       to={group.systemHref}
-      className="truncate rounded-sm font-semibold text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn("truncate rounded-sm font-semibold", linkClass, focusRing)}
     >
       {group.systemName}
     </Link>
@@ -313,7 +316,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                 style={column.width ? { width: column.width } : undefined}
               >
                 {column.srOnlyHeader ? (
-                  <span className="sr-only">{column.header}</span>
+                  <span className="sr-only">{column.srOnlyHeader}</span>
                 ) : (
                   column.header
                 )}
@@ -357,11 +360,11 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                   <TableCell>
                     <IssueChips group={group} environmentNames={environmentNames} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground numeric">
-                    <SinceText group={group} now={now} />
-                  </TableCell>
                   <TableCell className="max-w-0">
                     <OwnerCell group={group} visibleSystemIds={visibleSystemIds} />
+                  </TableCell>
+                  <TableCell className="font-mono text-xs text-muted-foreground numeric">
+                    <SinceText group={group} now={now} />
                   </TableCell>
                   <TableCell>
                     <PrimaryButton group={group} grantedRules={grantedRules} fullWidth />

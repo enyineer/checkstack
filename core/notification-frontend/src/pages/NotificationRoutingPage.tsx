@@ -91,7 +91,6 @@ function RetentionSection() {
             value={value}
             onSave={(next) => save.mutate(next)}
             pending={save.isPending}
-            saveLabel="Save retention"
           />
         )}
       </QueryBoundary>

@@ -110,4 +110,29 @@ describe("Settings > Announcements", () => {
     expect(stamps[0]?.getAttribute("datetime")).toBe("2026-06-01T00:00:00.000Z");
     expect(stamps[0]?.getAttribute("title")).toBeTruthy();
   });
+
+  it("offers edit, the row menu and the reorder arrows for each announcement", async () => {
+    const view = await renderPlugin({
+      ui: <AnnouncementManagePage />,
+      overrides: [
+        provideApi(authApiRef, {
+          ...defaultAuthApi,
+          useSession: () => ({ isPending: false }),
+        }),
+      ],
+      apis: [
+        mockApi(AnnouncementApi, {
+          listAllAnnouncements: async () => ({ announcements: [announcement] }),
+          reorderAnnouncements: async () => ({ success: true }),
+        }),
+      ],
+    });
+    await view.findAllByText("Planned upgrade");
+    expect(view.getAllByRole("link", { name: "Edit Planned upgrade" }).length).toBeGreaterThan(0);
+    expect(
+      view.getAllByRole("button", { name: "More actions for Planned upgrade" }).length,
+    ).toBeGreaterThan(0);
+    expect(view.getAllByRole("button", { name: "Move up" }).length).toBeGreaterThan(0);
+    expect(view.getAllByRole("button", { name: "Move down" }).length).toBeGreaterThan(0);
+  });
 });

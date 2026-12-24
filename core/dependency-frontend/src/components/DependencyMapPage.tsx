@@ -47,7 +47,9 @@ import {
 import { FollowButton } from "@checkstack/notification-frontend";
 import {
   AccessDenied,
+  ActionIcon,
   Button,
+  CancelButton,
   Disclosure,
   EmptyState,
   Panel as SurfacePanel,
@@ -58,7 +60,7 @@ import {
   useIsMobile,
   cn,
 } from "@checkstack/ui";
-import { Maximize2, RefreshCw, Trash, Network, Crosshair } from "lucide-react";
+import { Maximize2, RefreshCw, Network, Crosshair } from "lucide-react";
 import type { ImpactType } from "@checkstack/dependency-common";
 import { DependencyEdgeForm } from "./DependencyEdgeForm";
 import type { ScopeCell } from "./HealthCheckRulesEditor";
@@ -794,7 +796,7 @@ function DependencyMapContent() {
                       <strong className="text-foreground">single-hop</strong>{" "}
                       edge only reacts to its direct target's status.
                     </p>
-                    <div className="space-y-1 font-mono text-[11px]">
+                    <div className="space-y-1 font-mono text-xs">
                       <p className="text-destructive">
                         A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
                       </p>
@@ -891,18 +893,16 @@ function DependencyMapContent() {
                           edgeSourceLocked ? "Managed by GitOps" : undefined
                         }
                       >
-                        <Trash className="h-3.5 w-3.5 mr-1" />
+                        <ActionIcon kind="delete" className="h-3.5 w-3.5 mr-1" />
                         Delete
                       </Button>
                       <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="ghost"
+                        <CancelButton
                           size="sm"
                           onClick={() => setSelectedEdge(undefined)}
                         >
                           {edgeSourceLocked ? "Close" : "Cancel"}
-                        </Button>
+                        </CancelButton>
                         <Button
                           type="button"
                           size="sm"
@@ -925,7 +925,7 @@ function DependencyMapContent() {
                             edgeSourceLocked ? "Managed by GitOps" : undefined
                           }
                         >
-                          {updateMutation.isPending ? "Saving..." : "Save"}
+                          {updateMutation.isPending ? "Saving..." : "Save changes"}
                         </Button>
                       </div>
                     </div>

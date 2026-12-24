@@ -32,11 +32,6 @@ test.describe("GitOps & kind registry", () => {
       page.getByRole("heading", { name: "GitOps" }),
     ).toBeVisible({ timeout: 15_000 });
 
-    // The Providers tab is active by default and shows the Git Providers card.
-    await expect(
-      page.getByRole("heading", { name: "Git providers" }),
-    ).toBeVisible();
-
     // Fresh DB => no providers => the onboarding empty state.
     await expect(
       page.getByText("Manage Checkstack from a Git repository"),

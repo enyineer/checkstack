@@ -40,7 +40,6 @@ export function ProxySection({
             onSave({ proxyUrl: next.proxyUrl, noProxy: next.noProxy })
           }
           pending={saving}
-          saveLabel="Save proxy settings"
           idPrefix="proxy-"
         />
       </div>

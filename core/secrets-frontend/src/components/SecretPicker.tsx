@@ -2,7 +2,7 @@ import React from "react";
 import { ChevronDown, KeyRound } from "lucide-react";
 import {
   Button,
-  Input,
+  SearchInput,
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -124,12 +124,7 @@ export const SecretPicker: React.FC<SecretPickerProps> = ({
         )}
       </PopoverTrigger>
       <PopoverContent className="w-72 space-y-2 bg-popover p-2" align="end">
-        <Input
-          aria-label="Search secrets"
-          placeholder="Search secrets"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
+        <SearchInput what="secrets" value={query} onValueChange={setQuery} />
         {secretNames.length === 0 ? (
           <p className="px-1 py-2 text-xs text-muted-foreground">No secrets yet.</p>
         ) : matches.length === 0 ? (

@@ -1,22 +1,19 @@
 import React from "react";
-import { Link, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import {
   PageLayout,
   Button,
   EmptyState,
   DataTable,
-  type DataTableColumn,
-  RowActions,
-  RowAction,
+  type ListColumns,
   LoadingSpinner,
   QueryBoundary,
   useConfirm,
   useCopyToClipboard,
-  Panel,
   linkClass,
   cn,
 } from "@checkstack/ui";
-import { Globe, Plus, ExternalLink, Trash, Pencil, Copy } from "lucide-react";
+import { Globe, Plus, ExternalLink, Copy } from "lucide-react";
 import {
   emptyStateTitle,
   readyData,
@@ -87,97 +84,84 @@ export const StatusPagesListPage: React.FC = () => {
   const builderHref = (page: StatusPageSummary) =>
     resolveRoute(statusPageRoutes.routes.builder, { id: page.id });
 
-  const rowActions = (page: StatusPageSummary) => (
-    <RowActions>
-      <RowAction
-        icon={Copy}
-        label={`Copy address of ${page.title}`}
-        onClick={() => copyAddress(page)}
-      />
-      {page.published && (
-        <RowAction
-          icon={ExternalLink}
-          label={`Open public page ${page.title}`}
-          onClick={() => window.open(publicHref(page), "_blank")}
-        />
-      )}
-      {canAccess(page.id) && (
-        <RowAction
-          icon={Pencil}
-          label={`Edit ${page.title}`}
-          onClick={() => navigate(builderHref(page))}
-        />
-      )}
-      {canAccess(page.id) && (
-        <RowAction
-          icon={Trash}
-          label={`Delete ${page.title}`}
-          tone="danger"
-          onClick={() => void requestDelete(page.id)}
-        />
-      )}
-    </RowActions>
-  );
-
-  const columns: DataTableColumn<StatusPageSummary>[] = [
-    {
-      id: "title",
-      header: "Page",
-      sortValue: (page) => page.title,
-      searchValue: (page) => `${page.title} ${page.slug}`,
-      cell: (page) =>
-        canAccess(page.id) ? (
-          <Link
-            to={builderHref(page)}
-            className="font-medium text-foreground hover:underline"
-          >
-            {page.title}
-          </Link>
-        ) : (
-          <span className="font-medium">{page.title}</span>
-        ),
-    },
-    {
+  const columns: ListColumns<StatusPageSummary> = {
+    status: {
       id: "state",
-      header: "State",
       sortValue: (page) => (page.published ? 0 : 1),
-      cellClassName: "text-sm",
       // Lifecycle word, deliberately uncolored.
-      cell: (page) => (page.published ? "Published" : "Draft"),
+      value: (page) => ({
+        status: "neutral",
+        word: page.published ? "Published" : "Draft",
+      }),
     },
-    {
-      id: "visibility",
-      header: "Visibility",
-      sortValue: (page) => page.visibility,
-      cellClassName: "text-sm text-muted-foreground",
-      cell: (page) =>
-        page.visibility === "authenticated" ? "Signed-in users" : "Public",
+    name: {
+      id: "title",
+      text: (page) => page.title,
+      to: (page) => (canAccess(page.id) ? builderHref(page) : undefined),
     },
-    {
-      id: "url",
-      header: "Address",
-      cellClassName: "text-sm text-muted-foreground",
-      cell: (page) =>
-        page.published ? (
-          <a
-            href={publicHref(page)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={cn(linkClass, "[overflow-wrap:anywhere]")}
-          >
-            {fullAddress(page)}
-          </a>
-        ) : (
-          <span className="[overflow-wrap:anywhere]">{fullAddress(page)}</span>
-        ),
+    facts: [
+      {
+        id: "visibility",
+        header: "Visibility",
+        priority: "medium",
+        card: true,
+        width: "9rem",
+        sortValue: (page) => page.visibility,
+        cell: (page) =>
+          page.visibility === "authenticated" ? "Signed-in users" : "Public",
+      },
+      {
+        id: "url",
+        header: "Address",
+        priority: "low",
+        card: true,
+        width: "18rem",
+        searchValue: (page) => `${page.slug} ${fullAddress(page)}`,
+        cell: (page) =>
+          page.published ? (
+            <a
+              href={publicHref(page)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={cn(linkClass, "[overflow-wrap:anywhere]")}
+            >
+              {fullAddress(page)}
+            </a>
+          ) : (
+            <span className="[overflow-wrap:anywhere]">{fullAddress(page)}</span>
+          ),
+      },
+    ],
+    actions: (page) => {
+      const copy = {
+        label: "Copy address",
+        icon: Copy,
+        onClick: () => copyAddress(page),
+      } as const;
+      const open = page.published
+        ? ([
+            {
+              label: "Open public page",
+              icon: ExternalLink,
+              onClick: () => {
+                window.open(publicHref(page), "_blank");
+              },
+            },
+          ] as const)
+        : [];
+      if (!canAccess(page.id)) {
+        return { primary: copy, more: open };
+      }
+      return {
+        primary: { kind: "edit", to: builderHref(page) },
+        more: [
+          copy,
+          ...open,
+          { kind: "delete", onClick: () => void requestDelete(page.id) },
+        ],
+      };
     },
-    {
-      id: "actions",
-      header: "",
-      width: "8rem",
-      cell: rowActions,
-    },
-  ];
+  };
 
   return (
     <PageLayout
@@ -208,7 +192,6 @@ export const StatusPagesListPage: React.FC = () => {
           data={data.pages}
           columns={columns}
           getRowId={(page) => page.id}
-          searchPlaceholder="Search status pages..."
           emptyState={
             <EmptyState
               // Team-filtered list: an empty result is "none you can see".
@@ -232,20 +215,6 @@ export const StatusPagesListPage: React.FC = () => {
               }
             />
           }
-          renderMobileCard={(page) => (
-            <Panel>
-              <div className="flex items-center justify-between gap-2">
-                <span className="truncate font-medium">{page.title}</span>
-                <span className="text-sm">
-                  {page.published ? "Published" : "Draft"}
-                </span>
-              </div>
-              <p className="mt-1 [overflow-wrap:anywhere] text-xs text-muted-foreground">
-                {fullAddress(page)}
-              </p>
-              <div className="mt-3">{rowActions(page)}</div>
-            </Panel>
-          )}
         />
         )}
       </QueryBoundary>

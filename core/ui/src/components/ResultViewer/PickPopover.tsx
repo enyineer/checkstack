@@ -2,6 +2,7 @@ import { createRegisteredContext } from "../../utils/registered-context";
 import React, { useContext, useRef, useState } from "react";
 import { cn, focusRing, touchTarget } from "../../utils";
 import { Button } from "../Button";
+import { CancelButton } from "../CancelButton";
 import { Popover, PopoverAnchor, PopoverContent } from "../Popover";
 import { defaultPickSentence } from "./highlights.logic";
 import type { ResultPick } from "./types";
@@ -132,9 +133,7 @@ export function PickableValue({
         <p className="text-xs text-muted-foreground">Suggested rule</p>
         <p className="mt-0.5 break-words text-sm font-medium text-foreground">{sentence}</p>
         <div className="mt-3 flex items-center justify-end gap-2">
-          <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" onClick={() => setOpen(false)} />
           <Button
             ref={addRef}
             size="sm"

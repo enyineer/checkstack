@@ -121,7 +121,9 @@ export function TableScroller({
         aria-label={state.overflowing ? ariaLabel : undefined}
         tabIndex={state.overflowing ? 0 : undefined}
         className={cn(
-          "w-full overflow-x-auto",
+          // `relative`: a visually hidden label in a cell is positioned, and would
+          // otherwise be placed outside the scroll area and widen the page.
+          "relative w-full overflow-x-auto",
           // The sticky copy below is the visible scrollbar.
           state.overflowing &&
             "[scrollbar-width:none] [&::-webkit-scrollbar]:hidden",

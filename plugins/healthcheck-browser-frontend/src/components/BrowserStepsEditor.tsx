@@ -402,7 +402,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           {
             id: "steps",
             label: "Steps",
-            searchPlaceholder: "Search steps",
+            searchFor: "steps",
             emptyText: "No step matches.",
             options: stepPickerOptions(),
           },

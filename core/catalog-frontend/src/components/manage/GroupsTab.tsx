@@ -1,30 +1,27 @@
 import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
+import { manageRowActions } from "./manage-row-actions";
 import {
+  ActionIcon,
   Button,
   IconButton,
-  Card,
-  Checkbox,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   CreateActionOwnerContext,
   EmptyState,
   useCreateActionScope,
-  RowAction,
-  RowActions,
-  cn,
+  type RowActionSet,
+  teamColumn,
 } from "@checkstack/ui";
 import {
   useProvenanceLocks,
   GitOpsSourceBadge,
-  type ProvenanceLock,
 } from "@checkstack/gitops-frontend";
 import {
   useResourcesManagedBy,
   ResourceOwnerBadge,
   ScopeToTeamAction,
   BulkScopeToTeamAction,
-  type ResourceOwnership,
 } from "@checkstack/auth-frontend";
 import { ExtensionSlot, useApi, accessApiRef } from "@checkstack/frontend-api";
 import {
@@ -39,14 +36,7 @@ import {
   FollowStatesProvider,
 } from "@checkstack/notification-frontend";
 import { followRef } from "@checkstack/notification-common";
-import {
-  Plus,
-  FolderTree,
-  Pencil,
-  Trash,
-  ChevronUp,
-  ChevronDown,
-} from "lucide-react";
+import { Plus, FolderTree, ChevronUp, ChevronDown } from "lucide-react";
 import type { Group, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
 import { MembershipChips } from "./MembershipChips";
@@ -167,17 +157,6 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     [groups, canManageGroup],
   );
   const selectedVisible = selectableIds.filter((id) => selected.has(id));
-  const allSelected =
-    selectableIds.length > 0 && selectedVisible.length === selectableIds.length;
-  const toggle = (id: string): void =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  const toggleAll = (): void =>
-    setSelected(allSelected ? new Set() : new Set(selectableIds));
   const clearSelection = (): void => setSelected(new Set());
   // Systems offered in the bulk "Add system" menu. Attaching a system to a group
   // is authorized by MANAGE on that SYSTEM, so only offer manageable ones (the
@@ -204,30 +183,6 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
   };
 
   const createScope = useCreateActionScope();
-  const header = (
-    <div className="mb-4 flex items-start justify-between gap-2">
-      <div>
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <FolderTree className="h-5 w-5 text-muted-foreground" />
-          Groups
-          <span className="text-sm font-normal text-muted-foreground">
-            {totalCount}
-          </span>
-        </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Everyone can see groups. Only the owning team or an administrator can
-          rename or delete one.
-        </p>
-      </div>
-      {canCreateGroup && createScope.visible && (
-        <Button size="sm" onClick={onAddGroup}>
-          <Plus className="mr-2 h-4 w-4" />
-          New group
-        </Button>
-      )}
-    </div>
-  );
-
   // Handed to the row slot so a filler reads for the whole table in ONE query
   // (referentially stable: it keys the slot's per-row memo).
   const visibleGroupIds = useMemo(() => groups.map((g) => g.id), [groups]);
@@ -238,109 +193,104 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     [groups],
   );
 
-  const columns: DataTableColumn<Group>[] = [
-    {
-      id: "select",
-      width: "2.5rem",
-      header: (
-        <Checkbox
-          checked={allSelected}
-          onCheckedChange={toggleAll}
-          aria-label="Select all groups"
-        />
-      ),
-      cell: (group) => (
-        <Checkbox
-          checked={selected.has(group.id)}
-          disabled={!canManageGroup(group.id)}
-          onCheckedChange={() => toggle(group.id)}
-          aria-label={`Select ${group.name}`}
-        />
-      ),
-    },
-    {
-      id: "order",
-      header: "Order",
-      width: "6rem",
-      sortValue: (group) => orderIndexById.get(group.id) ?? group.sortOrder,
-      cell: (group) => {
-        const index = orderIndexById.get(group.id) ?? 0;
-        return (
-          <ReorderControls
-            groupName={group.name}
-            position={index + 1}
-            canReorder={canReorderGroups}
-            canMoveUp={index > 0}
-            canMoveDown={index < orderedGroups.length - 1}
-            disabled={isFiltered}
-            onMoveUp={() => moveGroup(group, "up")}
-            onMoveDown={() => moveGroup(group, "down")}
-          />
-        );
+  const columns: ListColumns<Group> = {
+    name: {
+      text: (group) => group.name,
+      badge: (group) => {
+        const { isLocked, provenance } = getLock({
+          kind: "Group",
+          entityId: group.id,
+        });
+        return isLocked && provenance ? (
+          <GitOpsSourceBadge provenance={provenance} />
+        ) : null;
       },
     },
-    {
-      id: "name",
-      header: "Name",
-      truncate: true,
-      sortValue: (group) => group.name,
-      cell: (group) => (
-        <GroupName
-          group={group}
-          isLocked={getLock({ kind: "Group", entityId: group.id }).isLocked}
-          provenance={getLock({ kind: "Group", entityId: group.id }).provenance}
-          ownership={getOwnership(group.id)}
-        />
-      ),
-    },
-    {
-      id: "systems",
-      header: "Systems",
-      cell: (group) => {
-        const { members, available } = deriveMembers(group);
-        return (
-          <GroupMembers
-            group={group}
-            members={members}
-            available={available}
-            isLocked={getLock({ kind: "Group", entityId: group.id }).isLocked}
-            canRemoveSystem={canAccess}
-            onAddToGroup={props.onAddToGroup}
-            onRemoveFromGroup={props.onRemoveFromGroup}
-          />
-        );
+    facts: [
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        width: "14rem",
+        cell: (group) => {
+          const { members, available } = deriveMembers(group);
+          return (
+            <GroupMembers
+              group={group}
+              members={members}
+              available={available}
+              isLocked={getLock({ kind: "Group", entityId: group.id }).isLocked}
+              canRemoveSystem={canAccess}
+              onAddToGroup={props.onAddToGroup}
+              onRemoveFromGroup={props.onRemoveFromGroup}
+            />
+          );
+        },
       },
-    },
-    {
-      id: "oncall",
-      header: "On call",
-      cell: (group) => (
-        <ExtensionSlot
-          slot={CatalogGroupRowSlot}
-          context={{
-            groupId: group.id,
-            groupName: group.name,
-            visibleGroupIds,
-          }}
-        />
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      width: "1px",
-      headClassName: "text-right",
-      cell: (group) => (
-        <GroupActions
-          group={group}
-          isLocked={getLock({ kind: "Group", entityId: group.id }).isLocked}
-          canManage={canManageGroup(group.id)}
-          onEdit={props.onEditGroup}
-          onDelete={props.onDeleteGroup}
-        />
-      ),
-    },
-  ];
+      {
+        ...teamColumn<Group>({
+          teams: (group) => getOwnership(group.id)?.teamNames ?? [],
+        }),
+        // The badge also says whether the team owns it or looks after it.
+        cell: (group) => (
+          <ResourceOwnerBadge
+            ownership={getOwnership(group.id)}
+            empty={<span className="text-muted-foreground">No owning team</span>}
+          />
+        ),
+      },
+      {
+        id: "oncall",
+        header: "On call",
+        priority: "low",
+        card: true,
+        width: "10rem",
+        cell: (group) => (
+          <ExtensionSlot
+            slot={CatalogGroupRowSlot}
+            context={{
+              groupId: group.id,
+              groupName: group.name,
+              visibleGroupIds,
+            }}
+          />
+        ),
+      },
+      {
+        id: "order",
+        header: "Order",
+        priority: "medium",
+        card: true,
+        width: "7rem",
+        numeric: true,
+        sortValue: (group) => orderIndexById.get(group.id) ?? group.sortOrder,
+        cell: (group) => {
+          const index = orderIndexById.get(group.id) ?? 0;
+          return (
+            <ReorderControls
+              groupName={group.name}
+              position={index + 1}
+              canReorder={canReorderGroups}
+              canMoveUp={index > 0}
+              canMoveDown={index < orderedGroups.length - 1}
+              disabled={isFiltered}
+              onMoveUp={() => moveGroup(group, "up")}
+              onMoveDown={() => moveGroup(group, "down")}
+            />
+          );
+        },
+      },
+    ],
+    actions: (group) =>
+      groupActions({
+        group,
+        canManage: canManageGroup(group.id),
+        isLocked: getLock({ kind: "Group", entityId: group.id }).isLocked,
+        onEdit: props.onEditGroup,
+        onDelete: props.onDeleteGroup,
+      }),
+  };
 
   if (totalCount === 0) {
     return (
@@ -370,7 +320,10 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
 
   return (
     <CreateActionOwnerContext.Provider value={createScope.value}>
-      {header}
+      <p className="mb-4 text-sm text-muted-foreground">
+        Everyone can see groups. Only the owning team or an administrator can
+        rename or delete one.
+      </p>
 
       {selectedVisible.length > 0 && (
         <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
@@ -408,87 +361,37 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
               clearSelection();
             }}
           >
-            <Trash className="mr-1.5 h-4 w-4" />
+            <ActionIcon kind="delete" className="mr-1.5 h-4 w-4" />
             Delete
           </Button>
         </div>
       )}
 
       <FollowStatesProvider items={followItems}>
-      <DataTable
-        noun={{ singular: "group", plural: "groups" }}
-        data={groups}
-        columns={columns}
-        getRowId={(group) => group.id}
-        searchable={false}
+        <DataTable
+          noun={{ singular: "group", plural: "groups" }}
+          data={groups}
+          columns={columns}
+          getRowId={(group) => group.id}
+          searchable={false}
           // The search sits above the tabs. "None yet" is handled above.
           narrowed
           onClearFilters={props.onClearFilters}
-        defaultSort={{ columnId: "order", direction: "asc" }}
-        getRowProps={(group) => ({ selected: selected.has(group.id) })}
-        renderMobileCard={(group) => {
-          const { members, available } = deriveMembers(group);
-          const { isLocked, provenance } = getLock({
-            kind: "Group",
-            entityId: group.id,
-          });
-          const index = orderIndexById.get(group.id) ?? 0;
-          return (
-            <Card
-              className="p-3"
-              data-state={selected.has(group.id) ? "selected" : undefined}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <Checkbox
-                    checked={selected.has(group.id)}
-                    disabled={!canManageGroup(group.id)}
-                    onCheckedChange={() => toggle(group.id)}
-                    aria-label={`Select ${group.name}`}
-                  />
-                  <ReorderControls
-                    groupName={group.name}
-                    position={index + 1}
-                    canReorder={canReorderGroups}
-                    canMoveUp={index > 0}
-                    canMoveDown={index < orderedGroups.length - 1}
-                    disabled={isFiltered}
-                    onMoveUp={() => moveGroup(group, "up")}
-                    onMoveDown={() => moveGroup(group, "down")}
-                  />
-                  <div className="min-w-0 flex-1">
-                    <GroupName
-                      wrap
-                      group={group}
-                      isLocked={isLocked}
-                      provenance={provenance}
-                      ownership={getOwnership(group.id)}
-                    />
-                  </div>
-                </div>
-                <GroupActions
-                  group={group}
-                  isLocked={isLocked}
-                  canManage={canManageGroup(group.id)}
-                  onEdit={props.onEditGroup}
-                  onDelete={props.onDeleteGroup}
-                />
-              </div>
-              <div className="mt-2">
-                <GroupMembers
-                  group={group}
-                  members={members}
-                  available={available}
-                  isLocked={isLocked}
-                  canRemoveSystem={canAccess}
-                  onAddToGroup={props.onAddToGroup}
-                  onRemoveFromGroup={props.onRemoveFromGroup}
-                />
-              </div>
-            </Card>
-          );
-        }}
-      />
+          defaultSort={{ columnId: "order", direction: "asc" }}
+          selection={{
+            selected,
+            onSelectedChange: setSelected,
+            canSelect: (group) => canManageGroup(group.id),
+          }}
+          toolbar={
+            canCreateGroup && createScope.visible ? (
+              <Button size="sm" onClick={onAddGroup}>
+                <Plus className="mr-2 h-4 w-4" />
+                New group
+              </Button>
+            ) : undefined
+          }
+        />
       </FollowStatesProvider>
     </CreateActionOwnerContext.Provider>
   );
@@ -555,39 +458,6 @@ function ReorderControls({
   );
 }
 
-/** Group name display (owner + GitOps badges), shared by row and card. Editing
- * is done through the shared GroupEditor dialog (the row's Edit action), so this
- * is display-only - matching Systems and Environments. */
-function GroupName({
-  group,
-  isLocked,
-  provenance,
-  ownership,
-  wrap = false,
-}: {
-  /** Let a long name wrap (phone cards) instead of cutting it with an ellipsis. */
-  wrap?: boolean;
-  group: Group;
-  isLocked: boolean;
-  provenance: ProvenanceLock["provenance"];
-  ownership: ResourceOwnership | undefined;
-}): React.ReactElement {
-  return (
-    <div className={cn("flex min-w-0 items-center gap-2", wrap && "flex-wrap")}>
-      <span
-        className={cn(
-          "font-medium text-foreground",
-          wrap ? "[overflow-wrap:anywhere]" : "truncate",
-        )}
-      >
-        {group.name}
-      </span>
-      <ResourceOwnerBadge ownership={ownership} />
-      {isLocked && provenance && <GitOpsSourceBadge provenance={provenance} />}
-    </div>
-  );
-}
-
 /** A group's member systems as a compact count-pill + assign-system menu. */
 function GroupMembers({
   group,
@@ -625,8 +495,8 @@ function GroupMembers({
   );
 }
 
-/** Save (when editing) / delete action cluster, shared by row and card. */
-function GroupActions({
+/** What can be done with a group: follow, team scope, edit, delete. */
+function groupActions({
   group,
   isLocked,
   canManage,
@@ -638,11 +508,11 @@ function GroupActions({
   canManage: boolean;
   onEdit: (group: Group) => void;
   onDelete: (id: string) => void;
-}): React.ReactElement {
-  const lockTitle = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
-  return (
-    <RowActions>
-      <RowActionSlotCell widthClass="w-[4rem]">
+}): RowActionSet {
+  const lockReason = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
+  return manageRowActions({
+    controls: (
+      <RowActionSlotCell widthClass="min-w-[4rem]">
         {/* Follow the group: covers every system in it (server-side). Hidden for
             guests; state comes from the tab's FollowStatesProvider. */}
         <FollowButton
@@ -660,26 +530,17 @@ function GroupActions({
           resourceName={group.name}
         />
       </RowActionSlotCell>
-      {/* Edit/delete need MANAGE on THIS group (the backend rejects otherwise). */}
-      {canManage && (
-        <RowAction
-          icon={Pencil}
-          label={`Edit ${group.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onEdit(group)}
-        />
-      )}
-      {canManage && (
-        <RowAction
-          icon={Trash}
-          tone="danger"
-          label={`Delete ${group.name}`}
-          disabled={isLocked}
-          title={lockTitle}
-          onClick={() => onDelete(group.id)}
-        />
-      )}
-    </RowActions>
-  );
+    ),
+    // Edit/delete need MANAGE on THIS group (the backend rejects otherwise).
+    edit: canManage
+      ? { kind: "edit", disabledReason: lockReason, onClick: () => onEdit(group) }
+      : undefined,
+    remove: canManage
+      ? {
+          kind: "delete",
+          disabledReason: lockReason,
+          onClick: () => onDelete(group.id),
+        }
+      : undefined,
+  });
 }

@@ -4,6 +4,23 @@
  * `bun test` without rendering a table.
  */
 
+import { countLabel } from "@checkstack/common";
+import type { ListNoun } from "./list-columns";
+
+/** "3 incidents", or "2 of 3 incidents" while a filter hides some. */
+export function listCount({
+  shown,
+  total,
+  noun,
+}: {
+  shown: number;
+  total: number;
+  noun: ListNoun;
+}): string {
+  const all = countLabel({ count: total, ...noun });
+  return shown === total ? all : `${shown.toLocaleString("en-US")} of ${all}`;
+}
+
 /** A value a column can be sorted by. `null`/`undefined` sort last. */
 export type SortValue = string | number | null | undefined;
 

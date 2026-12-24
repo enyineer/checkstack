@@ -1,10 +1,12 @@
 import { REFRESH_INTERVALS, requiredMessage } from "@checkstack/common";
 import React, { useId, useMemo, useState } from "react";
-import { Download, Trash } from "lucide-react";
+import { Download } from "lucide-react";
 import {
+  ActionIcon,
   Button,
   CopyButton,
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -199,16 +201,14 @@ const SettingsForm: React.FC<Omit<DashboardSettingsDialogProps, "open">> = ({
             className="gap-1.5 text-destructive hover:text-destructive"
             onClick={onDelete}
           >
-            <Trash className="h-4 w-4" />
+            <ActionIcon kind="delete" />
             Delete dashboard
           </Button>
         ) : (
           <span />
         )}
         <div className="flex gap-2">
-          <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <DialogCancel />
           <Button type="submit">Apply settings</Button>
         </div>
       </DialogFooter>

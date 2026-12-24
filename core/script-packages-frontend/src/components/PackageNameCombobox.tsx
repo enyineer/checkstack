@@ -154,7 +154,7 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
                     {item.name}
                   </code>
                   {item.version && (
-                    <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+                    <span className="shrink-0 font-mono text-xs text-muted-foreground">
                       {item.version}
                     </span>
                   )}

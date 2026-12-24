@@ -11,8 +11,8 @@ import {
   CardHeader,
   CardTitle,
   CopyableValue,
-  Input,
-  Label,
+  CancelButton,
+  SearchInput,
   QueryErrorState,
   Panel,
   Spinner,
@@ -303,18 +303,12 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                   Only guest-safe capabilities are listed. Capabilities that
                   show data to signed-in people only cannot be given to guests.
                 </p>
-                <div className="grid gap-1">
-                  <Label htmlFor="guest-capability-search" className="sr-only">
-                    Search capabilities
-                  </Label>
-                  <Input
-                    id="guest-capability-search"
-                    className="w-full sm:w-64"
-                    placeholder="Search by task"
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                  />
-                </div>
+                <SearchInput
+                  className="w-full sm:w-64"
+                  what="capabilities"
+                  value={search}
+                  onValueChange={setSearch}
+                />
               </div>
               <CapabilityMatrix
                 idPrefix="guest-cap"
@@ -329,13 +323,7 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                 }
               />
               <div className="flex justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  onClick={() => setCustomOpen(false)}
-                >
-                  Cancel
-                </Button>
+                <CancelButton onClick={() => setCustomOpen(false)} />
                 <Button
                   type="button"
                   onClick={reviewCustom}

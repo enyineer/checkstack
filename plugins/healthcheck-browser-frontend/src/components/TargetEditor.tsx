@@ -2,6 +2,7 @@ import React from "react";
 import {
   Button,
   Checkbox,
+  DeleteIconButton,
   Disclosure,
   Input,
   Label,
@@ -13,7 +14,7 @@ import {
   Panel,
 } from "@checkstack/ui";
 import { describeLocator, type Locator, type LocatorStrategy, type Target } from "@checkstack/healthcheck-browser-common";
-import { ArrowDown, ArrowUp, Crosshair, Plus, Trash } from "lucide-react";
+import { ArrowDown, ArrowUp, Crosshair, Plus } from "lucide-react";
 import {
   COMMON_ROLES,
   FIND_BY_OPTIONS,
@@ -255,16 +256,12 @@ export const TargetEditor: React.FC<{
                     <Button variant="ghost" size="sm" disabled={disabled} onClick={() => onChange(promoteFallback({ target, index }))}>
                       Make first
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-7 w-7"
-                      aria-label={`Remove fallback ${index + 1}`}
+                    <DeleteIconButton
+                      size="sm"
+                      label={`Remove fallback ${index + 1}`}
                       disabled={disabled}
                       onClick={() => onChange(joinTarget({ primary, fallbacks: fallbacks.filter((_, i) => i !== index) }))}
-                    >
-                      <Trash className="h-3.5 w-3.5" aria-hidden />
-                    </Button>
+                    />
                   </span>
                 </div>
                 <LocatorForm

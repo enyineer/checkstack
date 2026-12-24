@@ -1,6 +1,6 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link } from "react-router";
-import { Bell, Check, Trash, ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, Check, ChevronDown, ChevronUp } from "lucide-react";
 import {
   PageLayout,
   Button,
@@ -21,6 +21,7 @@ import {
   usePerformance,
   QueryBoundary,
   RowActionMenu,
+  DeleteIconButton,
   useIsMobile,
   Subheading,
   linkClass,
@@ -310,7 +311,7 @@ export const NotificationsPage = () => {
                             <Button
                               variant="secondary"
                               size="sm"
-                              className="h-5 gap-0.5 px-1.5 text-[10px]"
+                              className="h-5 gap-0.5 px-1.5 text-xs"
                               onClick={() => toggleExpanded(group.key)}
                               aria-expanded={isExpanded}
                               aria-controls={`thread-history-${group.key}`}
@@ -383,16 +384,18 @@ export const NotificationsPage = () => {
                                     label: "Mark as read",
                                     icon: Check,
                                     onClick: () => handleMarkThreadAsRead(group.key),
-                                    disabled: markAsReadMutation.isPending,
+                                    disabledReason: markAsReadMutation.isPending
+                                      ? "Saving..."
+                                      : undefined,
                                   },
                                 ]
                               : []),
                             {
-                              label: "Delete",
-                              icon: Trash,
-                              tone: "danger" as const,
+                              kind: "delete" as const,
                               onClick: () => handleDeleteThread(group.key),
-                              disabled: deleteMutation.isPending,
+                              disabledReason: deleteMutation.isPending
+                                ? "Deleting..."
+                                : undefined,
                             },
                           ]}
                         />
@@ -415,19 +418,13 @@ export const NotificationsPage = () => {
                             <Check className="h-4 w-4" />
                           </Button>
                         )}
-                        <Button
-                          variant="ghost"
-                          size="icon"
+                        <DeleteIconButton
                           onClick={() => {
                             handleDeleteThread(group.key);
                           }}
                           disabled={deleteMutation.isPending}
-                          title="Delete"
-                          aria-label="Delete"
-                          className="group/delete"
-                        >
-                          <Trash className="h-4 w-4 text-muted-foreground group-hover/delete:text-destructive" />
-                        </Button>
+                          label="Delete notification"
+                        />
                       </div>
                       )}
                     </div>

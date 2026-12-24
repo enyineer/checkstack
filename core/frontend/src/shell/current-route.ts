@@ -6,6 +6,7 @@ import {
   type AppRoute,
 } from "@checkstack/frontend-api";
 import { IA_SETTINGS } from "@checkstack/common";
+import { shellPageTraits } from "./shell-page-traits";
 
 const subscribe = (onChange: () => void) => pluginRegistry.subscribe(onChange);
 // `getAllRoutes()` is memoized per registry version, so it is a stable
@@ -29,19 +30,6 @@ export interface CurrentRoute {
   kiosk: boolean;
   /** A Settings page (time range and freshness are hidden there). */
   isSettings: boolean;
-}
-
-/** Scope + kiosk for the shell's own pages (no plugin route). */
-export function shellPageTraits({ pathname }: { pathname: string }): {
-  scope: { environment: boolean; time: boolean };
-  kiosk: boolean;
-} {
-  // Home ("/") supports wall mode; landings and Settings use the
-  // environment picker only.
-  return {
-    scope: { environment: true, time: false },
-    kiosk: pathname === "/" || pathname === "",
-  };
 }
 
 export function useCurrentRoute(): CurrentRoute {

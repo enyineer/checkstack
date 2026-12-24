@@ -70,8 +70,14 @@ export function GlobalScopeProvider({
     user: reportedDefaults.user,
     organization: reportedDefaults.organization,
   });
+  // A page without the switch keeps `env` out of its URL, but the sidebar's
+  // counts still follow the environment the user chose.
+  const [chosenEnvironment, setChosenEnvironment] = useState(url.environment);
+  useEffect(() => {
+    if (url.environment !== undefined) setChosenEnvironment(url.environment);
+  }, [url.environment]);
   const environmentId = effectiveEnvironmentId({
-    urlEnvironment: url.environment,
+    urlEnvironment: url.environment ?? chosenEnvironment,
     defaultEnvironmentId,
   });
 

@@ -48,7 +48,7 @@ const LogRow: React.FC<{ entry: LogEntry; showTime: boolean; wrap: boolean }> = 
         </span>
       </RowButton>
       {open && (
-        <div id={detailId} className="space-y-1 bg-surface-inset px-6 py-2 font-mono text-[11px]">
+        <div id={detailId} className="space-y-1 bg-surface-inset px-6 py-2 font-mono text-xs">
           {!wrap && <p className="whitespace-pre-wrap break-words text-foreground">{entry.message}</p>}
           {entry.traceId && (
             <p>

@@ -4,6 +4,7 @@ import { AlertTriangle, Check, ChevronDown, ChevronUp, RotateCcw, X } from "luci
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../../utils";
 import { Badge } from "../Badge";
 import { Button } from "../Button";
+import { CancelButton } from "../CancelButton";
 import { findFieldElement, focusField } from "../field-element";
 import { IssueRevealContext } from "./issue-reveal";
 import {
@@ -451,8 +452,12 @@ export interface EditorSaveBarProps {
   readOnlyReason?: string;
   /** The create-mode button label, e.g. "Schedule maintenance". */
   createLabel?: string;
-  /** The edit-mode button label (default "Save changes"). */
-  saveLabel?: string;
+  /**
+   * Edit mode only: another step comes before or after the save (a review, a
+   * code by mail), and the button says so: "Review changes". A plain save has
+   * no label to choose, it always says "Save changes".
+   */
+  nextStepLabel?: string;
   /**
    * Create mode only: keep Save disabled ("No changes") until the form is
    * dirty. For a settings page that edits existing state through the create kit.
@@ -493,7 +498,7 @@ export function EditorSaveBar({
   results = [],
   readOnlyReason,
   createLabel,
-  saveLabel,
+  nextStepLabel,
   requireChanges,
   onSave,
   onDiscard,
@@ -545,7 +550,7 @@ export function EditorSaveBar({
     dirty,
     failedCount: failed.length,
     ...(createLabel ? { createLabel } : {}),
-    ...(saveLabel ? { saveLabel } : {}),
+    ...(nextStepLabel ? { nextStepLabel } : {}),
     ...(requireChanges ? { requireChanges } : {}),
   });
   return (
@@ -642,9 +647,7 @@ export function EditorSaveBar({
         {extra}
         {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
         {onCancel && (
-          <Button variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
-          </Button>
+          <CancelButton onClick={onCancel} disabled={pending} />
         )}
         {dirty && onDiscard && (
           <Button variant="ghost" onClick={onDiscard} disabled={pending}>

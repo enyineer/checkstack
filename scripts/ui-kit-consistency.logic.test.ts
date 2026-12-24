@@ -167,6 +167,7 @@ describe("links, wrapping and stored values", () => {
     expect(count('<a className="text-primary hover:underline">x</a>', "unmarked-link")).toBe(1);
     expect(count('<a className="text-sm text-primary underline underline-offset-2">x</a>', "unmarked-link")).toBe(1);
     expect(count('<a className="text-link hover:underline">x</a>', "unmarked-link")).toBe(1);
+    expect(count('<a className="text-foreground hover:text-link hover:underline">x</a>', "unmarked-link")).toBe(1);
     expect(count('<a className="text-link underline underline-offset-2 hover:decoration-2">x</a>', "unmarked-link")).toBe(0);
     expect(count('<a className={linkClass}>x</a>', "unmarked-link")).toBe(0);
     expect(count('<p className="text-primary">x</p>', "unmarked-link")).toBe(0);
@@ -191,6 +192,71 @@ describe("links, wrapping and stored values", () => {
     expect(count("<Button {...more.triggerProps}>More</Button>", "disclosure-without-chevron")).toBe(1);
     expect(count("<Button {...more.triggerProps}>More<ChevronDown /></Button>", "disclosure-without-chevron")).toBe(0);
   });
+});
+
+describe("controls, columns and words", () => {
+  const cases: Record<string, { bad: string[]; good: string[] }> = {
+    "raw-action-icon": {
+      bad: [
+        'import { Trash } from "lucide-react";',
+        'import { Pencil, Plus } from "lucide-react";',
+        'import { Edit2 as Edit } from "lucide-react";',
+      ],
+      good: ['import { Plus } from "lucide-react";', '<DeleteIconButton label="Delete" />'],
+    },
+    "small-text": {
+      bad: ['<p className="text-[11px]">x</p>', '<p className="sm:text-[9px]">x</p>', "<text fontSize={10}>x</text>"],
+      good: ['<p className="text-xs">x</p>', '<p className="text-[13px]">x</p>', "<text fontSize={CHART_FONT_PX}>x</text>"],
+    },
+    "raw-cancel": {
+      bad: ['<Button variant="ghost" onClick={close}>\n  Cancel\n</Button>', "<Button>Cancel</Button>"],
+      good: ["<CancelButton onClick={close} />", "<Button>Cancel run</Button>"],
+    },
+    "save-words": {
+      bad: ["<Button>Save limit</Button>", '<SettingsForm saveLabel="Save policy" />'],
+      good: ["<Button>Save changes</Button>", "<Button>Create team</Button>"],
+    },
+    "raw-link-class": {
+      bad: ['<a className="text-link underline">x</a>', '<Link className="hover:underline" to="/">x</Link>'],
+      good: ["<a className={linkClass}>x</a>", '<Link className="font-medium" to="/">x</Link>'],
+    },
+    "raw-alert-icon": {
+      bad: [
+        'import { Info } from "lucide-react";\n<Alert tone="info">\n  <Info className="size-4" />\n</Alert>',
+        '<Alert><DynamicIcon name="Info" /></Alert>',
+      ],
+      good: [
+        'import { Info } from "lucide-react";\n<Alert tone="info"><AlertIcon><Info /></AlertIcon></Alert>',
+        "<Alert><AlertContent>x</AlertContent></Alert>",
+      ],
+    },
+    "big-number": {
+      bad: ['<div className="text-2xl font-bold tabular-nums">{count}</div>', '<KpiValue className="font-mono" value={1} />'],
+      good: ['<StatTile label="Jobs" value={3} />', '<h2 className="text-lg">Jobs</h2>'],
+    },
+    "view-all": {
+      bad: ['<Link to="/slos">View all</Link>'],
+      good: ['<SectionCardAction to="/slos">View all</SectionCardAction>'],
+    },
+    "search-words": {
+      bad: ['<Input placeholder="Search incidents..." />', '<DataTable searchPlaceholder="Find" />', '{ anyLabel: "All statuses" }'],
+      good: ['<SearchInput what="incidents" />', '<Input placeholder="payments" />'],
+    },
+    "header-words": {
+      bad: ['{ id: "actions", header: "Actions" }', '{ id: "team", header: "Owner" }', "<TableHead>Actions</TableHead>"],
+      good: ['{ id: "started", header: "Started" }', '<TableHead><span className="sr-only">Actions</span></TableHead>'],
+    },
+    "hidden-focus": {
+      bad: ['<button className="outline-none">x</button>'],
+      good: ['<button className={cn("outline-none", focusRing)}>x</button>', '<button className="p-1">x</button>'],
+    },
+  };
+  for (const [rule, { bad, good }] of Object.entries(cases)) {
+    test(rule, () => {
+      for (const source of bad) expect({ source, hits: count({ source, rule }) > 0 }).toEqual({ source, hits: true });
+      for (const source of good) expect({ source, hits: count({ source, rule }) }).toEqual({ source, hits: 0 });
+    });
+  }
 });
 
 describe("ratchet baselines", () => {

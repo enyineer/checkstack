@@ -440,7 +440,6 @@ export const SystemSettingsTab: React.FC<{
       {canEditAbout && (about.dirty || about.results.length > 0) && (
         <EditorSaveBar
           mode="edit"
-          saveLabel="Save changes"
           summary={[
             saveSummaryLine({ mode: "update", noun: "system", name: about.draft.name, fields: about.draft.fields }),
           ]}

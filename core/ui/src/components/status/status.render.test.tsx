@@ -184,10 +184,11 @@ describe("SystemChip", () => {
 });
 
 describe("KpiValue", () => {
-  it("renders value and muted unit in mono", () => {
+  it("renders value and muted unit in the normal typeface", () => {
     const { getByText, container } = render(<KpiValue value="128" unit="ms" />);
     expect(getByText("ms").className).toContain("unit");
-    expect(container.firstElementChild?.className).toContain("font-mono");
+    expect(container.firstElementChild?.className).toContain("numeric");
+    expect(container.innerHTML).not.toContain("font-mono");
     expect(container.querySelector("svg")).toBeNull();
   });
 
@@ -247,19 +248,5 @@ describe("FreshnessIndicator", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(button);
     expect(onToggle).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("KpiValue face", () => {
-  it("sets a word value in sans and a number in mono", async () => {
-    const { KpiValue } = await import("./KpiValue");
-    const { render, cleanup } = await import("@testing-library/react");
-    const word = render(<KpiValue size="card" value="Healthy" />);
-    expect(word.container.firstElementChild?.className).toContain("font-sans");
-    expect(word.container.firstElementChild?.className).not.toContain("font-mono");
-    cleanup();
-    const num = render(<KpiValue size="card" value="99.9%" />);
-    expect(num.container.firstElementChild?.className).toContain("font-mono");
-    cleanup();
   });
 });

@@ -191,7 +191,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
                 <legend className="mb-2 text-sm font-medium leading-none">
                   Roles
                 </legend>
-                <div className="flex flex-col gap-2 max-h-40 overflow-y-auto">
+                <div className="-m-1 flex max-h-40 flex-col gap-2 overflow-y-auto p-1">
                   {sortRolesForAssignment({ roles: assignableRoles }).map((role) => (
                     <div
                       key={role.id}

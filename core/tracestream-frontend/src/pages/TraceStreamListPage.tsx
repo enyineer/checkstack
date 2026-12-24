@@ -1,5 +1,6 @@
 import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import {
   useApi,
   usePluginClient,
@@ -15,7 +16,8 @@ import {
   StatusBadge,
   formatNumber,
   formatRelativeTime,
-  type DataTableColumn,
+  type ListColumns,
+  type ListFactColumn,
   QueryBoundary,
   NoValue,
 } from "@checkstack/ui";
@@ -26,7 +28,6 @@ import {
   type TraceStreamSummary,
   tracestreamRoutes,
 } from "@checkstack/tracestream-common";
-import { useNavigate } from "react-router";
 import { useStreamEnvironmentColumn } from "@checkstack/telemetry-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
@@ -41,9 +42,9 @@ const getStreamEnvironmentId = (stream: TraceStream) => stream.environmentId;
  * batched, RLAC-filtered `listStreamSummaries` query (never a per-row fetch).
  */
 export function TraceStreamListPage() {
+  const navigate = useNavigate();
   const client = usePluginClient(TracestreamApi);
   const accessApi = useApi(accessApiRef);
-  const navigate = useNavigate();
   const [createOpen, setCreateOpen] = useState(false);
 
   // Both queries are resource-agnostic (they span all streams), so they opt
@@ -104,27 +105,13 @@ export function TraceStreamListPage() {
     </Button>
   ) : undefined;
 
-  const baseColumns: DataTableColumn<TraceStream>[] = [
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (s) => s.name.toLowerCase(),
-      searchValue: (s) => s.name,
-      cell: (s) => (
-        <div className="min-w-0">
-          <span className="block font-medium text-foreground">{s.name}</span>
-          {s.description && (
-            <span className="block text-xs text-muted-foreground line-clamp-1">
-              {s.description}
-            </span>
-          )}
-        </div>
-      ),
-    },
+  const baseFacts: ListFactColumn<TraceStream>[] = [
     {
       id: "lastReceived",
       header: "Last received",
-      priority: "low",
+      priority: "medium",
+      card: true,
+      width: "8rem",
       sortValue: (s) => {
         const at = summaryById.get(s.id)?.lastReceivedAt;
         return at ? new Date(at).getTime() : 0;
@@ -142,6 +129,9 @@ export function TraceStreamListPage() {
       id: "traces",
       header: "Traces (24h)",
       priority: "low",
+      card: false,
+      width: "8rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.traces24h ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -153,7 +143,9 @@ export function TraceStreamListPage() {
     {
       id: "errors",
       header: "Error traces (24h)",
-      priority: "low",
+      priority: "medium",
+      card: true,
+      width: "10rem",
       sortValue: (s) => summaryById.get(s.id)?.errorTraces24h ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) =>
@@ -170,6 +162,10 @@ export function TraceStreamListPage() {
     {
       id: "services",
       header: "Services",
+      priority: "high",
+      card: false,
+      width: "7rem",
+      numeric: true,
       sortValue: (s) => summaryById.get(s.id)?.serviceCount ?? 0,
       cell: (s) =>
         metricCell(s.id, (summary) => (
@@ -180,9 +176,17 @@ export function TraceStreamListPage() {
     },
   ];
 
-  // Environment sits right after the name; its filter defaults to ALL (not the
+  // Environment comes first among the facts; its filter defaults to ALL (not the
   // top-bar environment) because managers must see every stream here.
-  const columns = baseColumns.toSpliced(1, 0, environmentColumn);
+  const columns: ListColumns<TraceStream> = {
+    name: {
+      text: (s) => s.name,
+      description: (s) => s.description,
+      to: (s) =>
+        resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }),
+    },
+    facts: [environmentColumn, ...baseFacts],
+  };
 
   return (
     <SettingsPageLayout
@@ -222,14 +226,11 @@ export function TraceStreamListPage() {
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
-          searchable
-          searchPlaceholder="Search streams..."
-          defaultSort={{ columnId: "name", direction: "asc" }}
           onRowClick={(s) =>
-            navigate(
-              resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }),
-            )
+            void navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }))
           }
+          searchable
+          defaultSort={{ columnId: "name", direction: "asc" }}
         />)}
       </QueryBoundary>
 

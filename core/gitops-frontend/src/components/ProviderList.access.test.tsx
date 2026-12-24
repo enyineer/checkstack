@@ -65,27 +65,31 @@ function renderList({
   });
 }
 
+const rowButtons = (view: Awaited<ReturnType<typeof renderList>>, verb: string) =>
+  view.queryAllByLabelText(new RegExp(`^${verb} `));
+
 describe("ProviderList: sync (operate) vs edit and delete (manage)", () => {
   it("shows no row actions to a reader", async () => {
     const view = await renderList({ rules: [READ] });
     expect((await view.findAllByText("acme/platform")).length).toBeGreaterThan(0);
-    expect(view.queryAllByLabelText("Trigger sync")).toHaveLength(0);
-    expect(view.queryAllByLabelText("Edit provider")).toHaveLength(0);
-    expect(view.queryAllByLabelText("Delete provider")).toHaveLength(0);
+    expect(rowButtons(view, "Sync now")).toHaveLength(0);
+    expect(rowButtons(view, "Edit")).toHaveLength(0);
+    expect(view.queryAllByLabelText(/^More actions for /)).toHaveLength(0);
   });
 
   it("lets an operator sync a provider but not edit or delete it", async () => {
     const view = await renderList({ rules: [OPERATE] });
-    expect((await view.findAllByLabelText("Trigger sync")).length).toBeGreaterThan(0);
-    expect(view.queryAllByLabelText("Edit provider")).toHaveLength(0);
-    expect(view.queryAllByLabelText("Delete provider")).toHaveLength(0);
+    expect((await view.findAllByLabelText(/^Sync now /)).length).toBeGreaterThan(0);
+    expect(rowButtons(view, "Edit")).toHaveLength(0);
+    expect(view.queryAllByLabelText(/^More actions for /)).toHaveLength(0);
   });
 
-  it("lets a manager sync, edit and delete", async () => {
+  it("lets a manager edit, and sync and delete from the menu", async () => {
     const view = await renderList({ rules: [MANAGE] });
-    expect((await view.findAllByLabelText("Trigger sync")).length).toBeGreaterThan(0);
-    expect(view.getAllByLabelText("Edit provider").length).toBeGreaterThan(0);
-    expect(view.getAllByLabelText("Delete provider").length).toBeGreaterThan(0);
+    expect((await view.findAllByLabelText(/^Edit /)).length).toBeGreaterThan(0);
+    fireEvent.click(view.getAllByLabelText(/^More actions for /)[0]!);
+    expect(await view.findByRole("menuitem", { name: /Sync now/ })).toBeTruthy();
+    expect(view.getByRole("menuitem", { name: /Delete/ })).toBeTruthy();
   });
 });
 
@@ -93,9 +97,14 @@ describe("ProviderList: deleting asks for confirmation first", () => {
   const deleteCalls = (view: Awaited<ReturnType<typeof renderList>>) =>
     view.calls.filter((call) => call.procedure === "deleteProvider");
 
+  const openDelete = async (view: Awaited<ReturnType<typeof renderList>>) => {
+    fireEvent.click((await view.findAllByLabelText(/^More actions for /))[0]!);
+    fireEvent.click(await view.findByRole("menuitem", { name: /Delete/ }));
+  };
+
   it("deletes the provider only after the user confirms", async () => {
     const view = await renderList({ rules: [MANAGE] });
-    fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
+    await openDelete(view);
     expect(deleteCalls(view)).toHaveLength(0);
     fireEvent.click(await view.findByRole("button", { name: "Delete provider" }));
     await waitFor(() =>
@@ -107,7 +116,7 @@ describe("ProviderList: deleting asks for confirmation first", () => {
 
   it("does nothing when the user cancels", async () => {
     const view = await renderList({ rules: [MANAGE] });
-    fireEvent.click((await view.findAllByLabelText("Delete provider"))[0]!);
+    await openDelete(view);
     fireEvent.click(await view.findByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(view.queryByRole("dialog")).toBeNull());
     expect(deleteCalls(view)).toHaveLength(0);
@@ -167,9 +176,9 @@ describe("ProviderList: the editor is a page", () => {
     expect(await view.findByText("New provider page")).toBeTruthy();
   });
 
-  it("opens the provider's page from Edit provider", async () => {
+  it("opens the provider's page from Edit", async () => {
     const view = await render();
-    fireEvent.click((await view.findAllByLabelText("Edit provider"))[0]!);
+    fireEvent.click((await view.findAllByLabelText(/^Edit /))[0]!);
     expect(await view.findByText("Edit provider page")).toBeTruthy();
   });
 });

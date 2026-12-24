@@ -139,7 +139,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
         </Subheading>
         <Badge
           variant="secondary"
-          className="hidden px-1.5 py-0 text-[10px] @[16rem]:inline-flex"
+          className="hidden px-1.5 py-0 text-xs @[16rem]:inline-flex"
         >
           Widget
         </Badge>
@@ -163,7 +163,7 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
                 onHeightModeChange(heightMode === "auto" ? "fixed" : "auto")
               }
               onMouseDown={(e) => e.stopPropagation()}
-              className="h-6 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+              className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground"
             >
               {heightMode === "auto" ? (
                 <MoveVertical className="h-3.5 w-3.5" />

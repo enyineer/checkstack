@@ -38,6 +38,7 @@ import {
   DataTableFilterBar,
   EMPTY_TABLE_FILTERS,
   type DataTableFilterState,
+  SectionCardAction,
   StackedTimeline,
   Sheet,
   SheetContent,
@@ -154,7 +155,7 @@ const BannerStat: React.FC<{
     </span>
     <span
       className={cn(
-        "mt-0.5 block text-[11px]",
+        "mt-0.5 block text-xs",
         warn ? statusKindStyles.degraded.text : "text-muted-foreground",
       )}
     >
@@ -519,6 +520,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                         filters={runFilters}
                         onFiltersChange={setRunFilters}
                         facets={[runSourceControl({ satellites })]}
+                        noun={{ singular: "run", plural: "runs" }}
                         searchable={false}
                       />
                     )}
@@ -633,15 +635,14 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               />
               <div className="text-center">
                 {canViewDetails && (
-                  <Link
+                  <SectionCardAction
                     to={resolveRoute(healthcheckRoutes.routes.historyDetail, {
                       systemId,
                       configId: item.configurationId,
                     })}
-                    className={cn(linkClass, "text-sm")}
                   >
-                    View all runs →
-                  </Link>
+                    View all runs
+                  </SectionCardAction>
                 )}
               </div>
             </div>

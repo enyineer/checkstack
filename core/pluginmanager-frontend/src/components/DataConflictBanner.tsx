@@ -8,6 +8,7 @@ import {
 import {
   Alert,
   AlertDescription,
+  AlertIcon,
   AlertTitle,
   Button,
 } from "@checkstack/ui";
@@ -45,7 +46,9 @@ export const DataConflictBanner: React.FC = () => {
           key={`${conflict.pluginId}/${conflict.previousPluginId}`}
           tone="warning"
         >
-          <AlertTriangle className="h-5 w-5" />
+          <AlertIcon>
+            <AlertTriangle className="h-5 w-5" />
+          </AlertIcon>
           <div className="min-w-0 flex-1">
             <AlertTitle>{conflict.title} has two sets of data</AlertTitle>
             <AlertDescription>

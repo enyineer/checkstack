@@ -24,7 +24,7 @@ The schedule belongs to you. It only changes how you are reached on your own cha
 3. Pick **From** and **Until** (24 hour time) and your **Time zone**. An end earlier than the start means the window crosses midnight, for example 22:00 to 07:00.
 4. Leave **Always deliver critical notifications** on unless you want critical ones held too.
 5. For each channel choose **Instantly**, **Hourly digest** or **Daily digest**. For a daily digest pick the time it should arrive. For an instant channel you can turn off **Hold during quiet hours** to exempt it.
-6. Click **Save schedule**.
+6. Click **Save changes**.
 
 Saving releases anything currently held within about a minute, so changing your mind never leaves notifications stuck.
 

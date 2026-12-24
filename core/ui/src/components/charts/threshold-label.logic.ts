@@ -15,8 +15,8 @@ export interface PlacedLabel {
   box: LabelBox;
 }
 
-const LABEL_HEIGHT = 11;
-const CHAR_PX = 5.8;
+const LABEL_HEIGHT = 13;
+const CHAR_PX = 7;
 /** Between the label and its line. */
 const LINE_GAP = 3;
 

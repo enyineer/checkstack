@@ -323,7 +323,6 @@ const SloEditorPageContent: React.FC = () => {
         <EditorSaveBar
           mode={mode}
           createLabel="Create SLO"
-          saveLabel="Save changes"
           summary={[`${targetSummary}.`, `Measures ${scopeSummary}.`]}
           issues={problems}
           dirty={editor.dirty}

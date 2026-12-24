@@ -32,11 +32,6 @@ export function removablePackage(feature: Feature): InstalledPlugin | undefined 
   return removable.find((p) => p.isPrimary) ?? removable[0];
 }
 
-/** Whether any row offers an action, so an all-empty Actions column is not drawn. */
-export function anyAction(features: readonly Feature[]): boolean {
-  return features.some((f) => removablePackage(f) !== undefined);
-}
-
 /** One line per package for the details disclosure: "Server package, v1.2.0". */
 export function packageDetailLines(
   feature: Feature,

@@ -1,6 +1,7 @@
 import React from "react";
 import { cn } from "../../utils";
 import { CardContent, CardHeader, CardTitle } from "../Card";
+import { KpiValue } from "../status/KpiValue";
 
 /**
  * The chart-card chrome as a class string, for surfaces that need the same
@@ -43,9 +44,7 @@ export const ChartCard: React.FC<ChartCardProps> = ({
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
           <div className="min-w-0">
             {heroValue !== undefined && (
-              <span className="block text-3xl font-bold leading-none tabular-nums text-foreground">
-                {heroValue}
-              </span>
+              <KpiValue value={heroValue} size="lg" className="leading-none" />
             )}
             <CardTitle
               className={cn(

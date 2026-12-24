@@ -5,6 +5,7 @@ import {
   AlertContent,
   AlertDescription,
   Button,
+  CancelButton,
   DynamicIcon,
   Input,
   Label,
@@ -249,14 +250,7 @@ export const SignInMethodsCard: React.FC = () => {
               </div>
             ))}
             <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                onClick={() => setFormFor(undefined)}
-              >
-                Cancel
-              </Button>
+              <CancelButton size="sm" onClick={() => setFormFor(undefined)} />
               <Button type="submit" size="sm" disabled={connecting !== undefined}>
                 Connect
               </Button>

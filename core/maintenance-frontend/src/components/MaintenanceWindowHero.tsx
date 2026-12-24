@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import type { MaintenanceStatus } from "@checkstack/maintenance-common";
+import { StatTile } from "@checkstack/ui";
 import { formatWindowDuration, windowLengthMs } from "../utils/duration";
 
 /**
@@ -53,11 +54,6 @@ export const MaintenanceWindowHero: React.FC<{
   const { figure, caption } = deriveWindowHero({ startAt, endAt, status, now });
 
   return (
-    <div>
-      <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-        {figure}
-      </p>
-      <p className="mt-1 text-xs text-muted-foreground">{caption}</p>
-    </div>
+    <StatTile variant="plain" label={caption} value={figure} />
   );
 };

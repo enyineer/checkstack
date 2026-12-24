@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
-import { AlertTriangle, Trash2, Upload } from "lucide-react";
+import { AlertTriangle, Upload } from "lucide-react";
 import {
+  ActionIcon,
   Alert,
   AlertContent,
   AlertDescription,
@@ -224,7 +225,7 @@ export function CertificatesSection({
                       aria-label={`Remove ${certificate.name}`}
                       onClick={() => void remove(certificate)}
                     >
-                      <Trash2 className="mr-1 h-4 w-4" aria-hidden />
+                      <ActionIcon kind="remove" className="mr-1 size-4" />
                       Remove
                     </Button>
                   </div>

@@ -7,6 +7,7 @@ import {
 import { isSecretFieldPath } from "@checkstack/common/host";
 import type { z } from "zod";
 import { SchemaForm } from "./DynamicForm/SchemaForm";
+import { isDirty } from "./DynamicForm/schemaForm.logic";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { useInitOnceForKey } from "../hooks/useInitOnceForKey";
 
@@ -29,8 +30,6 @@ export interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> {
   onSave: (value: z.output<S>) => void | Promise<unknown>;
   /** The save mutation is in flight. */
   pending?: boolean;
-  /** Label of the save button (default "Save changes"). Unused with `autoSave`. */
-  saveLabel?: string;
   /**
    * Save every valid change at once, with no save bar. For a set of a few
    * switches, where a separate Save step is only friction (final UX critique
@@ -69,6 +68,27 @@ export function storedSettingsSecrets({
   return stored.filter((path) => isSecretFieldPath({ schema, path }));
 }
 
+/**
+ * The draft after the stored value changed underneath it (another section of
+ * the page saved the same settings set): edited fields keep the edit, the
+ * others take the new value. Without it an untouched form would count as
+ * edited. Pure.
+ */
+export function followLoaded({
+  draft,
+  before,
+  next,
+}: {
+  draft: Record<string, unknown>;
+  before: Record<string, unknown>;
+  next: Record<string, unknown>;
+}): Record<string, unknown> {
+  const edited = Object.entries(draft).filter(([key, value]) =>
+    isDirty({ value: { value }, initialValue: { value: before[key] } }),
+  );
+  return { ...next, ...Object.fromEntries(edited) };
+}
+
 /** The form definition of a settings schema (sections come from `defineForm`). */
 function settingsForm<S extends z.ZodObject>(schema: S): FormDefinition<S> {
   return { schema, sections: [], toJsonSchema: () => toJsonSchema(schema) };
@@ -76,8 +96,8 @@ function settingsForm<S extends z.ZodObject>(schema: S): FormDefinition<S> {
 
 /**
  * A settings section rendered from a `defineSettings` schema with
- * `SchemaForm`: the loaded value seeds the form once (a background refetch
- * never overwrites edits), and saving follows the platform's one error model
+ * `SchemaForm`: the loaded value seeds the form (a later refetch updates the
+ * fields nobody edited and never overwrites an edit), and saving follows the platform's one error model
  * (an error summary on submit, inline errors after it, "Unsaved changes" with
  * Discard). Save stays off and reads "No changes" until something changed. Use it for every section that edits one settings set; a guard
  * (`scripts/settings-forms.test.ts`) fails when a `defineSettings` has no page
@@ -91,7 +111,6 @@ export function SettingsForm<S extends z.ZodObject>({
   value,
   onSave,
   pending = false,
-  saveLabel,
   id,
   idPrefix,
   saveBar = "static",
@@ -108,11 +127,15 @@ export function SettingsForm<S extends z.ZodObject>({
     [settings.default, value],
   );
   const [draft, setDraft] = useState<Record<string, unknown> | undefined>();
+  const [seen, setSeen] = useState<Record<string, unknown> | undefined>();
   useInitOnceForKey({
     value: loaded,
-    key: loaded ? "loaded" : undefined,
-    onInit: (next) =>
-    setDraft(next),
+    // By content: the caller may pass a new object on every render.
+    key: useMemo(() => JSON.stringify(loaded), [loaded]),
+    onInit: (next) => {
+      setDraft(draft && seen ? followLoaded({ draft, before: seen, next }) : next);
+      setSeen(next);
+    },
   });
 
   if (!loaded || !draft) {
@@ -143,7 +166,6 @@ export function SettingsForm<S extends z.ZodObject>({
           await onSave(parsed);
         }}
         pending={pending}
-        submitLabel={saveLabel}
         requireChanges
         keepExistingSecretFields={secrets.length > 0 ? secrets : undefined}
         saveBar={autoSave ? "none" : saveBar}

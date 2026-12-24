@@ -16,6 +16,13 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | `<Link className="text-primary hover:underline">` | `<Link className={linkClass}>` |
 | An icon-only `<button>` (close, remove, move up) | `IconButton` |
 | An icon-only delete button | `DeleteIconButton` |
+| A bin or pencil from `lucide-react` | `kind` in a row action, `ActionIcon` in a button with words |
+| A Cancel button | `CancelButton`; `DialogCancel` in a dialog footer |
+| A "Save limit" button under a settings form | `SettingsForm`, or `SettingsSaveBar` |
+| An icon as the first child of `Alert` | `<AlertIcon><Icon /></AlertIcon>` |
+| A figure in display size | `StatTile` (`variant="plain"` inside a card), or `KpiValue` without a label |
+| `text-[11px]` | `text-xs`; `CHART_FONT_PX` inside an SVG |
+| A "View all" link of a section | `SectionCardAction` in the `action` of `SectionCard` |
 | A bordered toolbar or trigger `<button>` | `Button variant="secondary"` |
 | A row of toggle buttons | `SegmentedControl` (`mode`, `count`, `wrap`) |
 | A selectable card (`role="radio"`, `aria-pressed`) | `OptionCardGroup` + `OptionCard` |
@@ -109,6 +116,12 @@ const [range, setRange] = useState<"day" | "week">("day");
 <DeleteIconButton label={`Delete ${team.name}`} size="sm" onClick={onDelete} />
 ```
 
+`ActionIcon` is the icon of a common action for a button that says what it does. It takes the same `kind` as a [row action](/checkstack/developer-guide/frontend/data-table/#row-actions).
+
+```tsx
+<Button variant="destructive"><ActionIcon kind="delete" />Delete team</Button>
+```
+
 `CopyButton` copies a value with the standard toast and a check mark for two seconds. `useCopyToClipboard({ noun })` returns `{ copy, copied }` for custom UI.
 
 ```tsx
@@ -168,7 +181,7 @@ Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name fo
 ## Search, chips and lists
 
 ```tsx
-<SearchInput value={query} onValueChange={setQuery} ariaLabel="Search systems" />
+<SearchInput value={query} onValueChange={setQuery} what="systems" />
 
 <Chip onRemove={() => remove(team.id)}>{team.name}</Chip>
 <Chip selected={on} onClick={toggle}>Errors</Chip>
@@ -176,6 +189,8 @@ Options accept `count`, `icon` and `ariaLabel` (a descriptive accessible name fo
 <Chip tone="danger" selected={on} onClick={toggle} icon={<Icon />}>Error</Chip>
 <PopoverTrigger asChild><Chip trailingIcon={<ChevronDown />}>3 systems</Chip></PopoverTrigger>
 ```
+
+`what` names what is searched, in the plural. The field writes "Search systems" from it, as placeholder and as accessible name.
 
 A `Chip` with `onClick` and `selected` is a toggle (`aria-pressed`); with `onClick` alone it is a plain button, so it can be a popover trigger. Give a chip that opens something a `trailingIcon` chevron: it stays visible when the label is cut off. `tone` tints the icon and the selected border from the status tokens.
 
@@ -232,7 +247,13 @@ A value that is shown once goes into [`ShownOnceDialog`](/checkstack/developer-g
 
 `ProgressBar` is a `role="progressbar"` meter; give `ariaLabel` and show the value as text next to it, because tone alone is not a signal. A stacked bar is `DistributionBar`.
 
-`Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. `KpiValue` has `size="lg"` (30px).
+`Badge` takes `size="sm"`, `mono` and `truncate`. It renders a `span`, so it can stand inside a sentence. 
+
+`StatTile` is a figure with a label: `value`, `note` (one muted line below), `tone`, `delta` and `sparkline`. Inside a card pass `variant="plain"`, which has no frame. `KpiValue` is the figure alone; it has `size="lg"` (30px). Both use the normal typeface with digits of equal width.
+
+```tsx
+<StatTile variant="plain" label="Waiting" value={12} note="Oldest: 3 minutes" />
+```
 
 ## The page frame
 

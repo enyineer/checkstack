@@ -6,7 +6,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * The clone is deliberately SHALLOW - name (suffixed), description and custom
  * fields only - so these tests assert both halves of that contract: the seeded
  * fields ARE carried over, and the full-page editor states plainly that
- * memberships, links, team access and health checks are not. "Clone" opens
+ * memberships, links, team access and health checks are not. "Duplicate" opens
  * the create page seeded from the source (`/systems/new?cloneFrom=<id>`,
  * `/systems/environments/new?cloneFrom=<id>`).
  *
@@ -15,8 +15,8 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * each clone depends on the record the previous test created.
  *
  * Selectors come from the real component source (`SystemsTab`,
- * `EnvironmentsTab`, `SystemCreatePage`, `EnvironmentEditorPage`, `RowAction` - whose
- * `label` becomes the button's aria-label, e.g. "Clone <name>").
+ * `EnvironmentsTab`, `SystemCreatePage`, `EnvironmentEditorPage`, `RowActions` - whose
+ * "More actions for <name>" menu holds "Duplicate").
  */
 test.describe.configure({ mode: "serial" });
 
@@ -78,15 +78,16 @@ test.describe("catalog cloning", () => {
     });
 
     await page
-      .getByRole("button", { name: `Clone ${SYSTEM_NAME}` })
+      .getByRole("button", { name: `More actions for ${SYSTEM_NAME}` })
       .click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
 
     await expect(page).toHaveURL(/\/systems\/new\?cloneFrom=/, { timeout: NAV });
     const editor = page.getByRole("main");
     // A clone opens as a CREATE, titled distinctly so it cannot be mistaken for
     // editing the original.
     await expect(
-      editor.getByRole("heading", { name: "Clone system" }),
+      editor.getByRole("heading", { name: "Duplicate system" }),
     ).toBeVisible({ timeout: NAV });
 
     // Suffixed so the copy cannot be confused with - or saved over - its source.
@@ -101,7 +102,7 @@ test.describe("catalog cloning", () => {
 
     // The editor states what did NOT come along, so nobody assumes the copy
     // inherited the source's checks or memberships.
-    await expect(editor.getByText(/Cloned from/)).toBeVisible();
+    await expect(editor.getByText(/Copied from/)).toBeVisible();
     await expect(
       editor.getByText(/health checks are not copied/i),
     ).toBeVisible();
@@ -135,9 +136,12 @@ test.describe("catalog cloning", () => {
     await editor.getByRole("button", { name: "Create environment" }).click();
     await expect(page).toHaveURL(/\/systems\/environments$/, { timeout: NAV });
 
-    await page.getByRole("button", { name: `Clone ${ENV_NAME}` }).click();
+    await page
+      .getByRole("button", { name: `More actions for ${ENV_NAME}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await expect(
-      editor.getByRole("heading", { name: "Clone environment" }),
+      editor.getByRole("heading", { name: "Duplicate environment" }),
     ).toBeVisible({ timeout: NAV });
     await expect(editor.locator("#environment-name")).toHaveValue(`${ENV_NAME} (copy)`);
 

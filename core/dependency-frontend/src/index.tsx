@@ -32,6 +32,7 @@ export default createFrontendPlugin({
         import("./components/DependencyMapPage").then((m) => ({
           default: m.DependencyMapPage,
         })),
+      scope: { environment: true },
       gate: dependencyMapGate,
     },
   ],

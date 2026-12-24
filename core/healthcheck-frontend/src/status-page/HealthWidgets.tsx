@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Button, formatPercent, Panel, StatusGlyph, statusKindStyles } from "@checkstack/ui";
+import { Button, formatPercent, Panel, StatTile, StatusGlyph, statusKindStyles } from "@checkstack/ui";
 import { countLabel } from "@checkstack/common";
 import {
   publicStatusToKind,
@@ -58,7 +58,7 @@ const StatusRow: React.FC<{
                 fractionDigits: 2,
               })}
             </div>
-            <div className="text-[11px] text-muted-foreground">uptime</div>
+            <div className="text-xs text-muted-foreground">uptime</div>
           </div>
         )}
         <PublicStatusPill status={status} />
@@ -103,7 +103,7 @@ export const GroupStatusRenderer: React.FC<RendererProps<GroupStatusDto>> = ({ d
               size="inline"
               onClick={() => setExpanded((v) => !v)}
               aria-expanded={expanded}
-              className="text-[11px] text-muted-foreground hover:text-foreground"
+              className="text-xs text-muted-foreground hover:text-foreground"
             >
               {expanded ? "Hide" : "Show"} systems
             </Button>
@@ -142,15 +142,14 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
         <>
           {/* Hero readout: the single most important figure leads the card. */}
           <div className="mb-4">
-            <div className="text-3xl font-bold tabular-nums text-foreground">
-              {formatPercent(data.uptimePct, {
+            <StatTile
+              variant="plain"
+              label={`Uptime over ${windowLabel}`}
+              value={formatPercent(data.uptimePct, {
                 alreadyPercent: true,
                 fractionDigits: 2,
               })}
-            </div>
-            <div className="mt-0.5 text-xs text-muted-foreground">
-              uptime over {windowLabel}
-            </div>
+            />
           </div>
           {/* Bars sit on a faint inset track so they read as inset segments. */}
           <div className="rounded-md bg-surface-inset p-1">
@@ -166,7 +165,7 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
               ))}
             </div>
           </div>
-          <div className="mt-1.5 flex justify-between text-[11px] text-muted-foreground">
+          <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
             <span>{shortDate(bars[0].date)}</span>
             <span>{shortDate(bars.at(-1)?.date ?? bars[0].date)}</span>
           </div>

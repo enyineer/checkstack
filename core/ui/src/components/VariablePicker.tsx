@@ -1,6 +1,6 @@
 import React from "react";
-import { ChevronRight, Code2, Search } from "lucide-react";
-import { Input } from "./Input";
+import { ChevronRight, Code2 } from "lucide-react";
+import { SearchInput } from "./SearchInput";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
@@ -135,19 +135,18 @@ export const VariablePicker: React.FC<VariablePickerProps> = ({
         align="start"
       >
         <div className="border-b border-border px-2 py-2">
-            <Input controlSize="sm"
+            <SearchInput
+              controlSize="sm"
               autoFocus
               value={query}
-              onChange={(e) => setQuery(e.target.value)}
+              onValueChange={setQuery}
               onKeyDown={handleKeyDownOnInput}
-              placeholder="Filter variables…"
-              leadingIcon={<Search />}
-              className="font-mono text-xs"
+              what="variables"
             />
         </div>
         {exampleLabel && (
           <p
-            className="border-b border-border px-3 py-1 text-[10px] text-muted-foreground"
+            className="border-b border-border px-3 py-1 text-xs text-muted-foreground"
             data-testid="variable-example-label"
           >
             Example values {exampleLabel}
@@ -227,21 +226,21 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
           <code className="flex-1 truncate font-mono">{leafName(node.path)}</code>
           {node.example !== undefined && (
             <span
-              className="max-w-[40%] truncate font-mono text-[10px] text-muted-foreground"
+              className="max-w-[40%] truncate font-mono text-xs text-muted-foreground"
               title={`${node.exampleLabel ?? "Example"}: ${node.example}`}
               data-testid="variable-example"
             >
               {node.example}
             </span>
           )}
-          <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
+          <span className="shrink-0 font-mono text-xs text-muted-foreground">
             {node.type}
           </span>
         </button>
       </div>
       {node.conditionalOnTriggers && node.conditionalOnTriggers.length > 0 && (
         <p
-          className="px-2 text-[10px] italic text-muted-foreground"
+          className="px-2 text-xs italic text-muted-foreground"
           style={{ paddingLeft: `${depth * 12 + 24}px` }}
         >
           Only when {node.conditionalOnTriggers.join(", ")}
@@ -249,7 +248,7 @@ const VariableTreeNode: React.FC<VariableTreeNodeProps> = ({
       )}
       {node.description && (
         <p
-          className="px-2 pb-1 text-[10px] text-muted-foreground"
+          className="px-2 pb-1 text-xs text-muted-foreground"
           style={{ paddingLeft: `${depth * 12 + 24}px` }}
         >
           {node.description}

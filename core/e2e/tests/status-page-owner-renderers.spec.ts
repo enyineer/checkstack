@@ -140,7 +140,7 @@ async function expectAllWidgets({ page }: { page: Page }): Promise<void> {
   await expect(group.getByText(HEALTHY)).toBeVisible();
   // uptime (healthcheck): the hero readout and bars
   const uptime = page.locator("section", { hasText: "Uptime history" });
-  await expect(uptime.getByText(/uptime over/)).toBeVisible();
+  await expect(uptime.getByText(/uptime over/i)).toBeVisible();
   await expect(uptime.getByRole("img").first()).toBeVisible();
   // incidents (incident): the active incident with its update, the resolved row
   const incidents = page.locator("section", { hasText: "Incidents" });

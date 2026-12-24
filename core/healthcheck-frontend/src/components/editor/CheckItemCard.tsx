@@ -6,7 +6,7 @@ import {
   type CollectorTestState,
 } from "@checkstack/healthcheck-common";
 import {
-  Button,
+  DeleteIconButton,
   DynamicForm,
   FormError,
   healthcheckScriptContext,
@@ -19,7 +19,6 @@ import {
 } from "@checkstack/ui";
 import { useScriptPackageTypeAcquisition, useSdkTypeInjection } from "@checkstack/script-packages-frontend";
 import { useSecretNames } from "@checkstack/secrets-frontend";
-import { Trash} from "lucide-react";
 import { RuleEditor } from "../rules/RuleEditor";
 
 export interface CheckItemCardProps {
@@ -184,15 +183,7 @@ export function CheckItemCard({
           )}
         </div>
         {removable && !readOnly && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="shrink-0 text-destructive hover:text-destructive"
-            onClick={onRemove}
-            aria-label={`Remove ${label}`}
-          >
-            <Trash className="h-4 w-4" />
-          </Button>
+          <DeleteIconButton onClick={onRemove} label={`Remove ${label}`} />
         )}
       </header>
       {fields}

@@ -1,12 +1,25 @@
+import type * as React from "react";
 import { Checkbox } from "../Checkbox";
 import { hasRowActions, RowActionCluster } from "../RowActions";
 import { ListName } from "./ListName";
 import { ListStatus } from "./ListStatus";
 import type { ListColumns } from "./list-columns";
-import type { DataTableColumn, ListSelection } from "./types";
+import type { ListSelection } from "./types";
+import type { SortValue } from "./helpers";
+import type { DataTableColumnFilter } from "./facets.logic";
+import type { ColumnPriority } from "./table-layout.logic";
 
-/** A column as the table draws it, whichever way the caller described it. */
-export interface DrawnColumn<TData> extends DataTableColumn<TData> {
+/** A column as the table draws it, made from the slots of {@link ListColumns}. */
+export interface DrawnColumn<TData> extends DataTableColumnFilter<TData> {
+  id: string;
+  header: React.ReactNode;
+  cell: (row: TData) => React.ReactNode;
+  width: string;
+  sortValue?: (row: TData) => SortValue;
+  searchValue?: (row: TData) => string;
+  headClassName?: string;
+  cellClassName?: string;
+  priority?: ColumnPriority;
   /** The name column: it takes the spare width and must stay readable. */
   isName?: boolean;
 }
@@ -104,26 +117,24 @@ export function drawnColumns<TData>({
   if (status) {
     drawn.push({
       id: status.id ?? "status",
-      header: status.header ?? "Status",
+      header: "Status",
       width: status.width ?? COLUMN_WIDTH,
       sortValue: status.sortValue,
       filterValue: status.filterValue,
       filterOptions: status.filterOptions,
       filterKind: status.filterKind,
       filterLabel: status.filterLabel,
-      filterAnyLabel: status.filterAnyLabel,
       cell: (row) => <ListStatus column={status} row={row} />,
     });
   }
 
   drawn.push({
     id: name.id ?? "name",
-    header: name.header ?? "Name",
+    header: name.nameOf ?? "Name",
     width: name.width ?? NAME_WIDTH,
     isName: true,
-    truncate: true,
     sortValue: name.text,
-    searchValue: name.text,
+    searchValue: (row) => [name.text(row), name.searchValue?.(row)].filter(Boolean).join(" "),
     cell: (row) => <ListName column={name} row={row} />,
   });
 

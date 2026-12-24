@@ -38,12 +38,10 @@ function measuredNeed({
  */
 export function useListLayout({
   columns,
-  cards,
   nameWidth = 0,
   rows,
 }: {
   columns: readonly LayoutColumn[];
-  cards: boolean;
   /** The narrowest readable name column, in px. */
   nameWidth?: number;
   /** The rows on screen; new rows are measured again. */
@@ -56,15 +54,15 @@ export function useListLayout({
     .map((column) => `${column.id}:${column.width ?? ""}:${column.priority ?? ""}`)
     .join("|");
   const layouts = React.useMemo(
-    () => listLayouts({ columns, cards }),
+    () => listLayouts({ columns }),
     // The key says everything the layouts read from the columns.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, cards],
+    [key],
   );
 
   // A phone starts with cards instead of drawing a table it throws away.
   const [index, setIndex] = React.useState(() =>
-    cards && window.innerWidth < CARDS_BELOW_PX ? layouts.length - 1 : 0,
+    window.innerWidth < CARDS_BELOW_PX ? layouts.length - 1 : 0,
   );
   const current = Math.min(index, layouts.length - 1);
 

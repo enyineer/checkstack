@@ -618,7 +618,6 @@ function MaintenanceEditorForm({
         <EditorSaveBar
           mode={mode}
           createLabel="Schedule maintenance"
-          saveLabel="Save changes"
           summary={maintenanceSaveSummary({ mode, draft, now })}
           issues={issues}
           dirty={dirty}

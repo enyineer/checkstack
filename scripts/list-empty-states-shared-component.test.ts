@@ -17,7 +17,7 @@ const EMPTY_STATE_FILES = [
   "core/auth-frontend/src/components/ApplicationsTab.tsx",
   "core/auth-frontend/src/components/api-tokens/ApiTokensPage.tsx",
   "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
+  "core/script-packages-frontend/src/components/AllowedPackagesTable.tsx",
   "core/notification-frontend/src/components/NoChannelsNotice.tsx",
   "core/voice-frontend/src/components/PronunciationsSection.tsx",
   "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",

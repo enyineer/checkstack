@@ -5,25 +5,25 @@ import {
   CacheApi,
 } from "@checkstack/cache-common";
 import {
-  Button,
   Alert,
-  AlertTitle,
+  AlertContent,
   AlertDescription,
+  AlertIcon,
+  AlertTitle,
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
   ConnectionTestPanel,
   FactList,
   PluginConfigForm,
+  SettingsSaveBar,
   Subheading,
   type Fact,
   useEditorForm,
 } from "@checkstack/ui";
 import {
   AlertTriangle,
-  Save,
   Info,
   HardDrive,
   Database,
@@ -105,6 +105,11 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         "The active cache backend is not installed.")
       : undefined;
   const isSaving = updateConfigMutation.isPending;
+  const saveBlockedReason = canUpdate
+    ? selectedPluginId
+      ? undefined
+      : "Select a cache plugin"
+    : "You may view the cache configuration but not change it";
 
   return (
     <div className="space-y-6">
@@ -118,24 +123,28 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
         <CardContent className="space-y-6">
           {unavailableReason !== undefined && (
             <Alert tone="danger">
-              <AlertTriangle className="h-5 w-5" />
-              <div>
+              <AlertIcon>
+                <AlertTriangle className="h-5 w-5" />
+              </AlertIcon>
+              <AlertContent>
                 <AlertTitle>Cache backend unavailable</AlertTitle>
                 <AlertDescription>
                   {unavailableReason} Reads miss and writes are dropped until
                   you install the backend again or save another one below.
                 </AlertDescription>
-              </div>
+              </AlertContent>
             </Alert>
           )}
 
           {warning && (
             <Alert tone="warning">
-              <AlertTriangle className="h-5 w-5" />
-              <div>
+              <AlertIcon>
+                <AlertTriangle className="h-5 w-5" />
+              </AlertIcon>
+              <AlertContent>
                 <AlertTitle>{warning.title}</AlertTitle>
                 <AlertDescription>{warning.description}</AlertDescription>
-              </div>
+              </AlertContent>
             </Alert>
           )}
 
@@ -169,13 +178,14 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
               idleHint="Check that Checkstack can reach the cache backend with these settings before you save."
             />
           )}
+          <SettingsSaveBar
+            dirty={editor.dirty}
+            pending={isSaving}
+            onSave={handleSave}
+            onDiscard={editor.reset}
+            blockedReason={saveBlockedReason}
+          />
         </CardContent>
-        <CardFooter className="flex justify-end gap-2">
-          <Button onClick={handleSave} disabled={!canUpdate || isSaving}>
-            <Save className="mr-2 h-4 w-4" />
-            {isSaving ? "Saving..." : "Save configuration"}
-          </Button>
-        </CardFooter>
       </Card>
 
       {/* Info Card */}

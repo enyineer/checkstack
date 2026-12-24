@@ -74,10 +74,10 @@ export const StepVariablesPanel: React.FC<StepVariablesPanelProps> = ({
                     <div className="flex flex-wrap items-baseline gap-x-2">
                       <code className="font-mono text-xs font-medium">{row.name}</code>
                       {row.type && (
-                        <span className="text-[11px] text-muted-foreground">{row.type}</span>
+                        <span className="text-xs text-muted-foreground">{row.type}</span>
                       )}
                       {row.sensitive && (
-                        <span className="text-[11px] text-muted-foreground">sensitive</span>
+                        <span className="text-xs text-muted-foreground">sensitive</span>
                       )}
                     </div>
                     <p

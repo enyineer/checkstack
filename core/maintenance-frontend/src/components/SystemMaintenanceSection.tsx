@@ -19,15 +19,14 @@ import {
   EmptyState,
   LoadingSpinner,
   QueryBoundary,
-  ClickableCard,
   DataTable,
-  formatDateTime,
-  type DataTableColumn,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
-import { Clock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import {
-  getMaintenanceStatusBadge,
   maintenanceStatusRank,
+  presentMaintenanceStatus,
 } from "../utils/badges";
 import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
@@ -43,8 +42,8 @@ type Props = SlotContext<typeof SystemTabSectionsSlot>;
  * `/systems/:systemId/maintenance` history page.
  */
 export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
-  const systemId = system.id;
   const navigate = useNavigate();
+  const systemId = system.id;
   const accessApi = useApi(accessApiRef);
   // Contract-derived: global maintenance managers AND team managers of this
   // system (the create procedure's `create.parent` gate).
@@ -72,63 +71,51 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
-  const openMaintenance = (maintenance: MaintenanceWithSystems): void => {
-    navigate(
-      `${resolveRoute(maintenanceRoutes.routes.detail, {
-        maintenanceId: maintenance.id,
-      })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId)}`,
-    );
-  };
+  const maintenanceHref = (maintenance: MaintenanceWithSystems): string =>
+    `${resolveRoute(maintenanceRoutes.routes.detail, {
+      maintenanceId: maintenance.id,
+    })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId)}`;
 
-  const columns: DataTableColumn<MaintenanceWithSystems>[] = [
-    {
-      id: "title",
-      header: "Title",
-      sortValue: (maintenance) => maintenance.title,
-      searchValue: (maintenance) => maintenance.title,
-      cell: (maintenance) => (
-        <div>
-          <p className="font-medium text-foreground">{maintenance.title}</p>
-          {maintenance.description && (
-            <p className="text-sm text-muted-foreground truncate max-w-xs">
-              {maintenance.description}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
+  const columns: ListColumns<MaintenanceWithSystems> = {
+    status: {
+      value: (maintenance) => {
+        const { status, label } = presentMaintenanceStatus(maintenance.status);
+        return { status, word: label };
+      },
       sortValue: (maintenance) => maintenanceStatusRank[maintenance.status],
-      cell: (maintenance) => getMaintenanceStatusBadge(maintenance.status),
+      width: "9rem",
     },
-    {
-      id: "start",
-      header: "Start",
-      sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
-      // The hero already carries the start time under the duration.
-      cell: (maintenance) => (
-        <MaintenanceScheduleHero
-          startAt={maintenance.startAt}
-          endAt={maintenance.endAt}
-        />
-      ),
+    name: {
+      id: "title",
+      text: (maintenance) => maintenance.title,
+      to: maintenanceHref,
+      description: (maintenance) => maintenance.description,
     },
-    {
-      id: "end",
-      header: "End",
-      sortValue: (maintenance) => new Date(maintenance.endAt).getTime(),
-      cell: (maintenance) => (
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Clock className="h-3 w-3" />
-          <span className="whitespace-nowrap">
-            {formatDateTime(maintenance.endAt)}
-          </span>
-        </div>
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "start",
+        header: "Starts",
+        priority: "high",
+        card: true,
+        width: "10rem",
+        sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
+        // The hero already carries the start time under the duration.
+        cell: (maintenance) => (
+          <MaintenanceScheduleHero
+            startAt={maintenance.startAt}
+            endAt={maintenance.endAt}
+          />
+        ),
+      },
+      timeColumn<MaintenanceWithSystems>({
+        id: "end",
+        header: "Ends",
+        mode: "datetime",
+        priority: "medium",
+        value: (maintenance) => maintenance.endAt,
+      }),
+    ],
+  };
 
   return (
     <div className="space-y-3" data-testid="system-maintenance-section">
@@ -158,8 +145,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
         data={sortMaintenances(data.items)}
         columns={columns}
         getRowId={(maintenance) => maintenance.id}
-        searchPlaceholder="Search maintenances..."
-        onRowClick={openMaintenance}
+        onRowClick={(maintenance) => void navigate(maintenanceHref(maintenance))}
         emptyState={
           scope === "visible" ? (
             <EmptyState
@@ -173,39 +159,6 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
             />
           )
         }
-        renderMobileCard={(maintenance) => (
-          <ClickableCard
-            ariaLabel={`Open ${maintenance.title}`}
-            className="relative overflow-hidden rounded-lg border border-border bg-card p-3 text-card-foreground"
-            onActivate={() => openMaintenance(maintenance)}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <p className="min-w-0 truncate font-medium text-foreground">
-                {maintenance.title}
-              </p>
-              {getMaintenanceStatusBadge(maintenance.status)}
-            </div>
-            {maintenance.description && (
-              <p className="mt-1 truncate pl-2 text-xs text-muted-foreground">
-                {maintenance.description}
-              </p>
-            )}
-            <div className="mt-3 pl-2">
-              <MaintenanceScheduleHero
-                startAt={maintenance.startAt}
-                endAt={maintenance.endAt}
-              />
-            </div>
-            <div className="mt-2 space-y-1 pl-2 text-xs text-muted-foreground">
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span>
-                  {formatDateTime(maintenance.endAt)}
-                </span>
-              </div>
-            </div>
-          </ClickableCard>
-        )}
       />
         )}
       </QueryBoundary>

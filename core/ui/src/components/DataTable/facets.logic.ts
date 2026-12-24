@@ -69,7 +69,11 @@ export interface DataTableFacetControl {
    * URL-safe (`status`, `severity`, `visibility`).
    */
   id: string;
-  /** Human label, e.g. `"Severity"`. Also drives the unconstrained option. */
+  /**
+   * What the filter narrows by, as a noun in the singular: `"Severity"`. The
+   * control words the rest from it ("Any severity", "Filter by severity").
+   * "All" is only for a scope switch ("All environments").
+   */
   label: string;
   /** Selectable values, in display order. */
   options: readonly DataTableFacetOption[];
@@ -88,11 +92,6 @@ export interface DataTableFacetControl {
   disabled?: boolean;
   /** Tooltip explaining WHY the control is disabled. */
   disabledReason?: string;
-  /**
-   * Label for the unconstrained option. Defaults to `Any <label lowercased>`,
-   * e.g. `"Any severity"`.
-   */
-  anyLabel?: string;
   /**
    * How to render the control.
    *
@@ -155,8 +154,6 @@ export interface DataTableColumnFilter<TData> {
    * icon or an element needs this.
    */
   filterLabel?: string;
-  /** Label for the unconstrained option; see {@link DataTableFacetControl.anyLabel}. */
-  filterAnyLabel?: string;
 }
 
 /**
@@ -215,7 +212,6 @@ export function columnDerivedFacets<TData>({
         (typeof column.header === "string" ? column.header : column.id),
       options: column.filterOptions ?? deriveFacetOptions({ rows, value }),
       kind: column.filterKind,
-      anyLabel: column.filterAnyLabel,
       value,
     });
   }

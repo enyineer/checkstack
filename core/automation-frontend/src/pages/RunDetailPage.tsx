@@ -30,6 +30,7 @@ import {
   NotFound,
   PageLayout,
   Card,
+  StatTile,
   CardContent,
   CardHeader,
   CardTitle,
@@ -347,12 +348,7 @@ const RunHeader: React.FC<{
   return (
     <Card className="relative overflow-hidden p-4">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-3xl font-bold leading-none tabular-nums text-foreground">
-            {duration}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">duration</p>
-        </div>
+        <StatTile variant="plain" label="Duration" value={duration} />
       </div>
       <div className="mt-4 flex flex-col gap-0.5 text-xs text-muted-foreground">
         <span>
@@ -404,11 +400,11 @@ const StepRow: React.FC<{
                 ? actionName(step.providerActionId)
                 : describeStepKind({ kind: step.actionKind })}
             </span>
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground">
               {describeStepPath(step.actionPath)}
             </span>
             {step.attempts > 1 && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {step.attempts} attempts
               </span>
             )}

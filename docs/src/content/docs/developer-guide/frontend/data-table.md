@@ -42,7 +42,6 @@ A list without a name, or a fact without `priority` or `card`, does not compile,
 
 ```tsx
 import { DataTable, ListEmptyState, teamColumn, timeColumn, type ListColumns } from "@checkstack/ui";
-import { Pencil, Trash2 } from "lucide-react";
 
 const columns: ListColumns<Service> = {
   status: { value: (s) => ({ status: s.status, word: STATUS_WORD[s.status] }) },
@@ -55,8 +54,8 @@ const columns: ListColumns<Service> = {
   actions: (s) =>
     canManage(s.id)
       ? {
-          primary: { label: "Edit", icon: Pencil, to: editHref(s.id) },
-          more: [{ label: "Delete", icon: Trash2, tone: "danger", onClick: () => remove(s) }],
+          primary: { kind: "edit", to: editHref(s.id) },
+          more: [{ kind: "delete", onClick: () => remove(s) }],
         }
       : undefined,
 };
@@ -70,17 +69,26 @@ const columns: ListColumns<Service> = {
 />;
 ```
 
-- `name` searches and sorts by its text. It takes the spare width and wraps to two lines. `to` makes it a link, `description` adds one muted line, `badge` sits next to it.
+- `name` searches and sorts by its text. It takes the spare width and wraps to two lines. `to` makes it a link, `description` adds one muted line, `badge` (a severity, "Managed in Git") sits next to it. The search reads `text` only; add what else it should find, such as the description, with `searchValue`. Set `identifier` when the name is an identifier such as a cache key: it is then set in monospace.
 - `status` takes a status and a word. Use `cell` instead of `value` for a status that needs its own component.
+- The columns of the slots are always headed "Status" and "Name", and the heading of the actions is there for screen readers only. A row that shows the name of something else says whose with `nameOf`: a run is headed "Automation".
 - `teamColumn` and `timeColumn` are the facts most lists share. Pass any field of a fact to override its default.
 - `actions` returns one `primary` action (an icon in the table, a labeled button on the card) and the rest in `more` (the "..." menu). Return `undefined` for a row without rights; the column disappears when no row has an action. `disabledReason` turns an action off and says why.
 
-`noun` names what the list holds. The table uses it for the search box ("Search services"), for "No services match" and for the accessible name of the list.
+`noun` names what the list holds, and the table writes every sentence about it: the search box ("Search services"), the count above the list ("12 services", "3 of 12 services" while filtered), "No services match" and the accessible name of the list. A filter starts with "Any" and its label ("Any region"). There is no prop for other words.
+
+Facts have one order: what the row belongs to, the owning team, then the time. A severity is not a status: show it as the `badge` of the name, or as a fact of its own.
+
+Write no column with the heading "Actions", "Owner" or "Title": `bun run check:ui-kit` fails on it.
 
 Strings sort locale-aware and case-insensitively (so `item 2` precedes `item 10`); numbers sort numerically; `null`/`undefined` always sort last. A header sorts from two rows up. Pass `sortable={false}` when `data` is one page of a longer list, where sorting would only order that page.
 
-> [!NOTE]
-> Some lists still pass an array of `DataTableColumn` with a hand-written `renderMobileCard`. `scripts/data-table-lists.test.ts` names each of them and fails on a new one. Such a table hides its `priority: "low"` columns first and then shows its cards; without `renderMobileCard` it scrolls sideways.
+> [!IMPORTANT]
+> A table setting (the sort, a filter in the address) is kept by column id. When you change a list, keep the ids: `name`, `status`, or the `id` you gave the slot.
+
+## With or without a card
+
+A list that is the only content of a page or tab stands on the page itself, without a card and without a second title. Put it into a `SectionCard` only when it is one of several sections. `scripts/data-table-lists.test.ts` fails on a lone list in a card.
 
 ## How the layout is chosen
 
@@ -144,7 +152,7 @@ When something outside the table narrows `data` (a system filter in the page, a 
 
 ## Sideways scrolling
 
-A list becomes cards instead of scrolling (see above). A raw `Table`, and a table with an array of columns and no cards, scrolls sideways inside a `TableScroller` when it is wider than its column. You do not wire anything up. It keeps one page scroll and makes the sideways scroll reachable on a long table:
+A list becomes cards instead of scrolling (see above). A raw `Table` scrolls sideways inside a `TableScroller` when it is wider than its column. You do not wire anything up. It keeps one page scroll and makes the sideways scroll reachable on a long table:
 
 - The horizontal scrollbar sticks to the bottom of the screen while the table's own bottom is off-screen, so a mouse user does not have to scroll to the end of the table first. Once the table ends, the scrollbar sits right under it.
 - The scroll area is a named, focusable region while it overflows, so keyboard users scroll it with the arrow keys.
@@ -175,12 +183,11 @@ In a `DataTable`, describe actions as data in the `actions` slot (see above). Ev
 <RowActionCluster
   name={row.name}
   set={{
-    primary: { label: "Edit", icon: Pencil, onClick: () => onEdit(row) },
+    primary: { kind: "edit", onClick: () => onEdit(row) },
     more: [
+      { label: "Pause", icon: Pause, onClick: () => onPause(row.id) },
       {
-        label: "Delete",
-        icon: Trash2,
-        tone: "danger",
+        kind: "delete",
         disabledReason: row.locked ? "Managed in Git" : undefined,
         onClick: () => onDelete(row.id),
       },
@@ -189,7 +196,7 @@ In a `DataTable`, describe actions as data in the `actions` slot (see above). Ev
 />
 ```
 
-Pass the lucide icon component (`icon={Trash2}`), not an element. The label is one verb ("Edit", "Pause"); the row's name is added for screen readers. `tone="danger"` tints an action red and never makes it a filled button. Pass `labeled` for a card, where a pointer cannot hover for a tooltip: the button then shows its label and an action that is off says why in words.
+For an action many lists have, name its `kind`: `edit`, `duplicate`, `open`, `resolve`, `delete`, `remove`, `revoke` or `uninstall`. The kit brings the icon, the word and the color, so "Edit" is the same pencil everywhere. An action of your own brings its `label`, one verb ("Pause"), and its `icon`, the lucide component and not an element. The row's name is added for screen readers. `tone: "danger"` tints an action red and never makes it a filled button. Pass `labeled` for a card, where a pointer cannot hover for a tooltip: the button then shows its label and an action that is off says why in words.
 
 ## Filtering
 
@@ -225,7 +232,7 @@ This colocates the DECLARATION, not the rendering. Every filter - column-derived
 
 Options are always derived from the **full** `data`, never from what is currently visible. Reading them off the filtered rows would let selecting one option delete every other option, stranding you with no way back.
 
-Use `filterLabel` when the control needs another label than the column's `header`.
+Use `filterLabel` when the control needs another label than the column's `header`. The first option is "Any" and that label ("Any severity"). "All" is kept for scopes ("All environments").
 
 ### Facets no column owns
 
@@ -282,8 +289,8 @@ A surface sometimes owns a control the facet model cannot apply: a row that belo
 
 ```tsx
 const controls: DataTableFacetControl[] = [
-  { id: "group", label: "Group", anyLabel: "All groups", options: groupOptions },
-  { id: "tag", label: "Tag", anyLabel: "All tags", options: tagOptions },
+  { id: "group", label: "Group", options: groupOptions },
+  { id: "tag", label: "Tag", options: tagOptions },
 ];
 
 <DataTableFilterBar
@@ -291,8 +298,12 @@ const controls: DataTableFacetControl[] = [
   onFiltersChange={filters.setState}
   onClear={filters.clear}
   facets={controls}
+  noun={{ singular: "system", plural: "systems" }}
+  count={{ shown: matching.length, total: systems.length }}
 />;
 ```
+
+`count` writes "12 systems", or "3 of 12 systems" while a filter hides some. A `DataTable` passes it to its own bar; a surface with a bar of its own passes it itself.
 
 Read the selections back with `parsedFacetValue` (or `filters.debounced.facets`) and apply them in your own `.logic.ts` matcher. A `DataTableFacet<TData>` *is* a control, so a table's facets keep working with the bar unchanged. Reach for this only when the accessor genuinely cannot be written - a single-valued dimension belongs in `facets`, applied by the table.
 

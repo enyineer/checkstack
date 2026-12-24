@@ -5,6 +5,8 @@ import {
   Input,
   Label,
   Button,
+  DeleteIconButton,
+  SettingsSaveBar,
   Panel,
   useEditorForm,
   SettingsSection,
@@ -14,7 +16,7 @@ import {
   MAX_TRACE_EXTRACTION_PATHS,
   type LogStream,
 } from "@checkstack/logstream-common";
-import { Plus, Trash} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   formToTraceExtraction,
   traceExtractionToForm,
@@ -95,18 +97,14 @@ function FieldRuleEditor({
                   )
                 }
               />
-              <Button
+              <DeleteIconButton
                 type="button"
-                variant="ghost"
-                size="icon"
                 disabled={disabled}
-                aria-label={`Remove ${meta.label} attribute path`}
+                label={`Remove ${meta.label} attribute path`}
                 onClick={() =>
                   setPaths(form.attributePaths.filter((r) => r.id !== row.id))
                 }
-              >
-                <Trash className="size-4" />
-              </Button>
+              />
             </div>
           ))}
         </div>
@@ -163,12 +161,13 @@ export function TraceExtractionSection({
 }: TraceExtractionSectionProps) {
   const client = usePluginClient(LogstreamApi);
   // Seeded once per stream id: a background refetch never clobbers edits.
-  const { form, setForm } = useEditorForm<LogStream, TraceExtractionFormState>({
+  const editor = useEditorForm<LogStream, TraceExtractionFormState>({
     data: stream,
     key: (s) => s.id,
     toForm: (s) => traceExtractionToForm(s.config.traceExtraction),
     initial: traceExtractionToForm(stream.config.traceExtraction),
   });
+  const { form, setForm } = editor;
   // Fresh ids for rows added after the initial seed (which uses index ids).
   const nextId = useRef(0);
   const mintId = () => `path-new-${nextId.current++}`;
@@ -183,10 +182,12 @@ export function TraceExtractionSection({
   const handleSave = () => {
     // `{}` (not undefined) clears any previously-saved rules, since the config
     // merge replaces the key with whatever we send.
-    updateMutation.mutate({
-      id: stream.id,
-      body: { config: { traceExtraction: formToTraceExtraction(form) ?? {} } },
-    });
+    void editor.submit((value) =>
+      updateMutation.mutateAsync({
+        id: stream.id,
+        body: { config: { traceExtraction: formToTraceExtraction(value) ?? {} } },
+      }),
+    );
   };
 
   return (
@@ -215,11 +216,13 @@ export function TraceExtractionSection({
         ))}
       </div>
       {canManage && (
-        <div className="mt-4 flex justify-end">
-          <Button type="button" onClick={handleSave} disabled={disabled}>
-            {updateMutation.isPending ? "Saving..." : "Save trace extraction"}
-          </Button>
-        </div>
+        <SettingsSaveBar
+          className="mt-4"
+          dirty={editor.dirty}
+          pending={updateMutation.isPending}
+          onSave={handleSave}
+          onDiscard={editor.reset}
+        />
       )}
     </SettingsSection>
   );

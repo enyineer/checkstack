@@ -12,6 +12,7 @@ import {
   RadioGroupItem,
   SectionCard,
   cn,
+  linkClass,
   formatRelativeTime,
   useDocumentStatusIcon,
   usePerformance,
@@ -487,7 +488,7 @@ export const PublicStatusPageView: React.FC<{
                 href="https://checkstack.dev"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-foreground hover:text-link hover:underline"
+                className={`font-medium ${linkClass}`}
               >
                 Checkstack
               </a>

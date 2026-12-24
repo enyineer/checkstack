@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   EmptyState,
+  linkClass,
   QueryBoundary,
   SegmentedControl,
   SettingsSection,
@@ -133,7 +134,7 @@ function ReviewBody({
             <TableHead>Component</TableHead>
             <TableHead>Checkstack system</TableHead>
             <TableHead>Why</TableHead>
-            <TableHead />
+            <TableHead><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -147,7 +148,7 @@ function ReviewBody({
                     href={claim.sourceUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="underline underline-offset-2"
+                    className={linkClass}
                   >
                     {claim.location}
                   </a>
@@ -188,7 +189,7 @@ function ReviewBody({
             <TableHead>Component</TableHead>
             <TableHead>Checkstack system</TableHead>
             <TableHead>Why</TableHead>
-            <TableHead />
+            <TableHead><span className="sr-only">Actions</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -223,7 +224,7 @@ function ReviewBody({
           <TableHead>Component</TableHead>
           <TableHead>Checkstack system</TableHead>
           <TableHead>Rejected by</TableHead>
-          <TableHead />
+          <TableHead><span className="sr-only">Actions</span></TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

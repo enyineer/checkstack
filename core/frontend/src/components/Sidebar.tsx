@@ -429,7 +429,7 @@ function SettingsEntry({
       }
     >
       <IaNodeIcon node={IaNodes.settings} className="shrink-0" />
-      <span className={compact ? "text-[11px] leading-[14px]" : undefined}>
+      <span className={compact ? "text-xs leading-[14px]" : undefined}>
         {t(IA_SETTINGS.label)}
       </span>
     </NavLink>
@@ -474,7 +474,7 @@ function RailNavList(): React.ReactElement {
                 className={railItemClass(active)}
               >
                 <IaNodeIcon node={root.id} />
-                <span className="text-[11px] leading-[14px]">{root.label}</span>
+                <span className="text-xs leading-[14px]">{root.label}</span>
                 <span className="absolute right-3 top-1.5">
                   <NodeBadge node={root.id} mode="rail" />
                 </span>
@@ -596,7 +596,7 @@ function SidebarContent({
                 ) : (
                   <PanelLeftClose className="h-4 w-4" aria-hidden="true" />
                 )}
-                <span className={rail ? "text-[11px] leading-[14px]" : undefined}>
+                <span className={rail ? "text-xs leading-[14px]" : undefined}>
                   {rail ? "Expand" : "Collapse"}
                 </span>
               </Button>

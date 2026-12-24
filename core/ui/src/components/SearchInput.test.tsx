@@ -9,7 +9,7 @@ describe("SearchInput", () => {
   it("is a named search field reporting each edit", () => {
     const onValueChange = mock((_value: string) => {});
     const { getByRole } = render(
-      <SearchInput value="" onValueChange={onValueChange} ariaLabel="Search systems" />,
+      <SearchInput value="" onValueChange={onValueChange} what="systems" />,
     );
     const input = getByRole("searchbox", { name: "Search systems" });
     // Bun + React quirk: a controlled input only reports a change once focused.
@@ -25,11 +25,11 @@ describe("SearchInput", () => {
   it("shows a clear button only while there is text, and clears", () => {
     const onValueChange = mock((_value: string) => {});
     const onClear = mock(() => {});
-    const empty = render(<SearchInput value="" onValueChange={onValueChange} ariaLabel="Search" />);
+    const empty = render(<SearchInput value="" onValueChange={onValueChange} what="systems" />);
     expect(empty.queryByRole("button", { name: "Clear search" })).toBeNull();
     cleanup();
     const filled = render(
-      <SearchInput value="db" onValueChange={onValueChange} onClear={onClear} ariaLabel="Search" />,
+      <SearchInput value="db" onValueChange={onValueChange} onClear={onClear} what="systems" />,
     );
     fireEvent.click(filled.getByRole("button", { name: "Clear search" }));
     expect(onValueChange).toHaveBeenCalledWith("");
@@ -39,7 +39,7 @@ describe("SearchInput", () => {
   it("clears on Escape without bubbling an empty field's Escape", () => {
     const onValueChange = mock((_value: string) => {});
     const { getByRole } = render(
-      <SearchInput value="db" onValueChange={onValueChange} ariaLabel="Search" />,
+      <SearchInput value="db" onValueChange={onValueChange} what="systems" />,
     );
     fireEvent.keyDown(getByRole("searchbox"), { key: "Escape" });
     expect(onValueChange).toHaveBeenCalledWith("");

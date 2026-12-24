@@ -74,12 +74,12 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
               collector.allowMultiple || alreadyAdded ? (
                 <span className="flex gap-1.5">
                   {collector.allowMultiple && (
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-xs">
                       Multiple
                     </Badge>
                   )}
                   {alreadyAdded && (
-                    <Badge variant="secondary" className="text-[10px]">
+                    <Badge variant="secondary" className="text-xs">
                       Added
                     </Badge>
                   )}

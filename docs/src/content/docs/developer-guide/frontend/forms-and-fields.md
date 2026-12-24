@@ -110,7 +110,6 @@ export function ProbeSettings({ initial, onSave }: ProbeSettingsProps) {
       onDiscard={() => setValue(initial)}
       onSubmit={async (parsed) => onSave(parsed)}
       keepExistingSecretFields={["apiToken"]}
-      submitLabel="Save probe"
     />
   );
 }

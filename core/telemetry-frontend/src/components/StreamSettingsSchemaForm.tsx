@@ -62,7 +62,6 @@ export function StreamSettingsSchemaForm<C extends object, CIn>({
         initialValue={initialValue}
         onDiscard={() => setForm(initialValue)}
         idPrefix={`stream-${stream.id}`}
-        submitLabel="Save changes"
         onSubmit={async (parsed: Record<string, unknown>) => {
           const update = settingsValueToStreamUpdate({ value: parsed, configKeys });
           await onSave({ ...update, config: configInputSchema.parse(update.config) });

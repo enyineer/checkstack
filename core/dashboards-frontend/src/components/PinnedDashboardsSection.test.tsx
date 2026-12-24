@@ -232,8 +232,8 @@ describe("PinnedDashboardsSection", () => {
     fireEvent.click(view.getByRole("button", { name: "Add dashboards" }));
     await pickDashboard("Database");
     fireEvent.click(view.getByRole("button", { name: "Pin dashboard" }));
-    await waitFor(() => view.getByRole("button", { name: "Save" }));
-    fireEvent.click(view.getByRole("button", { name: "Save" }));
+    await waitFor(() => view.getByRole("button", { name: "Save changes" }));
+    fireEvent.click(view.getByRole("button", { name: "Save changes" }));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([["setGlobalHomePins", { dashboardIds: ["b"] }]]),
     );

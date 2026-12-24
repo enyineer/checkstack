@@ -1,7 +1,7 @@
 import { resolveText } from "@checkstack/common";
 import React, { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Database, Save } from "lucide-react";
+import { Database, Plus } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -42,7 +42,7 @@ import {
 /**
  * Explore > Dashboards > Query: one data-source query, previewed without a
  * dashboard. Opened seeded by "Open as query" in the Signals explorer (or any
- * `buildExploreQueryHref` link); "Save to dashboard" creates a new dashboard
+ * `buildExploreQueryHref` link); "New dashboard" makes a new dashboard
  * holding this panel, through the same create dialog (system, owning team,
  * visibility) as the dashboards list.
  */
@@ -134,15 +134,15 @@ export function ExploreQueryPage(): React.ReactElement {
     <PageLayout
       title="Query"
       subtitle="Try a chart without building a dashboard, then save it to one."
-      actions={
+      createAction={
         canCreate ? (
           <Button
             variant="secondary"
             disabled={!panel || !isSavablePanel({ panel })}
             onClick={() => setSaveOpen(true)}
           >
-            <Save className="mr-1.5 h-4 w-4" />
-            Save to dashboard
+            <Plus className="mr-1.5 h-4 w-4" />
+            New dashboard
           </Button>
         ) : undefined
       }

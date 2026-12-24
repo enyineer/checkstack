@@ -1,5 +1,6 @@
 import * as React from "react";
 import { X } from "lucide-react";
+import { midSentence } from "@checkstack/common/host";
 import { cn } from "../../utils";
 import { Button } from "../Button";
 import { SearchInput } from "../SearchInput";
@@ -11,6 +12,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../Select";
+import { listCount } from "./helpers";
+import type { ListNoun } from "./list-columns";
 import { statusKindStyles } from "../status/status-styles";
 import {
   ANY_FACET_VALUE,
@@ -21,6 +24,12 @@ import {
   type DataTableFacetControl,
   type DataTableFilterState,
 } from "./facets.logic";
+
+/** "Any severity": the option of a filter that filters nothing. */
+const anyOption = (facet: DataTableFacetControl) => `Any ${midSentence({ text: facet.label })}`;
+/** The accessible name of a filter. */
+const filterName = (facet: DataTableFacetControl) =>
+  `Filter by ${midSentence({ text: facet.label })}`;
 
 /**
  * Which part of a list is shown ("Open", "Closed", "All"). Unlike a filter it
@@ -60,7 +69,8 @@ export function DataTableFilterBar<TView extends string = string>({
   onFiltersChange,
   facets,
   searchable = true,
-  searchPlaceholder,
+  noun,
+  count,
   onClear,
   className,
   children,
@@ -72,7 +82,10 @@ export function DataTableFilterBar<TView extends string = string>({
   facets: ReadonlyArray<DataTableFacetControl>;
   /** Hide the search box for a facet-only bar. */
   searchable?: boolean;
-  searchPlaceholder?: string;
+  /** What the list holds; the search box says "Search {plural}". */
+  noun: ListNoun;
+  /** How many rows are shown of how many, written at the end of the bar. */
+  count?: { shown: number; total: number; noun?: ListNoun };
   /**
    * Reset handler for the Clear button, which appears only while something is
    * actually filtered. Omit to suppress the button entirely (a surface that
@@ -106,8 +119,7 @@ export function DataTableFilterBar<TView extends string = string>({
         <SearchInput
           value={filters.query}
           onValueChange={(query) => onFiltersChange(withQuery(filters, query))}
-          placeholder={searchPlaceholder ?? "Search"}
-          ariaLabel={searchPlaceholder ?? "Search"}
+          what={noun.plural}
           className="w-full md:w-56"
         />
       )}
@@ -133,7 +145,7 @@ export function DataTableFilterBar<TView extends string = string>({
           >
             <SelectTrigger
               className={cn("w-full md:w-44", facet.triggerClassName)}
-              aria-label={`Filter by ${facet.label.toLowerCase()}`}
+              aria-label={filterName(facet)}
               title={facet.disabled ? facet.disabledReason : undefined}
             >
               <SelectValue />
@@ -142,7 +154,7 @@ export function DataTableFilterBar<TView extends string = string>({
               {/* Named rather than blank, so the unconstrained state is
                   something you can read and deliberately return to. */}
               <SelectItem value={ANY_FACET_VALUE}>
-                {facet.anyLabel ?? `Any ${facet.label.toLowerCase()}`}
+                {anyOption(facet)}
               </SelectItem>
               {facet.options.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
@@ -155,6 +167,15 @@ export function DataTableFilterBar<TView extends string = string>({
       )}
 
       {children}
+
+      {count && (
+        <span
+          aria-live="polite"
+          className="text-sm tabular-nums text-muted-foreground md:order-last md:ml-auto"
+        >
+          {listCount({ ...count, noun: count.noun ?? noun })}
+        </span>
+      )}
 
       {onClear && active && (
         <Button variant="ghost" size="sm" onClick={onClear}>
@@ -184,10 +205,7 @@ function FacetPills({
   onSelect: (value: string) => void;
 }): React.ReactElement {
   const options = [
-    {
-      value: ANY_FACET_VALUE,
-      label: facet.anyLabel ?? `All ${facet.label.toLowerCase()}`,
-    },
+    { value: ANY_FACET_VALUE, label: anyOption(facet) },
     ...facet.options,
   ];
 
@@ -195,7 +213,7 @@ function FacetPills({
     <div
       className="flex max-w-full flex-wrap items-center gap-1 rounded-md border border-border bg-surface-inset p-0.5"
       role="group"
-      aria-label={`Filter by ${facet.label.toLowerCase()}`}
+      aria-label={filterName(facet)}
     >
       {options.map((option) => {
         const active = option.value === selected;

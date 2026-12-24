@@ -2,23 +2,15 @@ import { countLabel } from "@checkstack/common";
 import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import {
-  Alert,
-  AlertDescription,
   Button,
   Card,
   CardContent,
   CardHeader,
-  CardHeaderRow,
   CardTitle,
-  Checkbox,
   DataTable,
-  type DataTableColumn,
-  RowAction,
-  RowActions,
-  SegmentedControl,
-  StatusBadge,
+  type ListColumns,
+  timeColumn,
   useConfirm,
-  DateTimeText,
   EmptyState,
   formatDateTime,
   LoadingSpinner,
@@ -116,182 +108,160 @@ export const LinkRequestsTab: React.FC = () => {
     );
   };
 
-  const columns: DataTableColumn<AccountLinkRequest>[] = [
-    ...(status === "pending" && decideMutation.allowed
-      ? [
-          {
-            id: "select",
-            header: "",
-            cell: (r: AccountLinkRequest) => (
-              <Checkbox
-                aria-label={`Select request for ${r.targetUserEmail}`}
-                checked={selectedIds.has(r.id)}
-                disabled={r.expired}
-                onCheckedChange={() =>
-                  setSelectedIds((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(r.id)) next.delete(r.id);
-                    else next.add(r.id);
-                    return next;
-                  })
-                }
-              />
-            ),
-          },
-        ]
-      : []),
-    {
-      id: "external",
-      header: "External sign-in",
-      searchValue: (r) => `${r.providerId} ${r.accountId} ${r.assertedEmail}`,
-      cell: (r) => (
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm font-medium">
-            <DefinitionName namespace="authProvider" id={r.providerId} />: <IdText value={r.accountId} />
-          </span>
-          <span className="text-xs text-muted-foreground">
-            asserts {r.assertedEmail}
-            {r.assertedName ? ` (${r.assertedName})` : ""}
-          </span>
-        </div>
-      ),
-    },
-    {
-      id: "target",
-      header: "Would sign in as",
-      searchValue: (r) => `${r.targetUserName} ${r.targetUserEmail}`,
-      cell: (r) => (
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm">{r.targetUserName}</span>
-          <span className="text-xs text-muted-foreground">
-            {r.targetUserEmail}
-          </span>
-        </div>
-      ),
-    },
-    {
-      id: "status",
-      header: "Status",
+  const columns: ListColumns<AccountLinkRequest> = {
+    status: {
+      value: (r) => ({
+        status: STATUS_PILL[r.status].status,
+        word: r.expired ? "Expired" : STATUS_PILL[r.status].label,
+      }),
+      // Newest first by default: the request's own age, not its status word.
       sortValue: (r) => new Date(r.createdAt).getTime(),
-      cell: (r) => (
-        <div className="flex flex-col gap-1">
-          <StatusBadge status={STATUS_PILL[r.status].status} size="sm" label={r.expired ? "Expired" : STATUS_PILL[r.status].label} />
-          <DateTimeText
-            value={r.updatedAt}
-            mode="datetime"
-            className="text-xs text-muted-foreground"
-          />
-        </div>
-      ),
     },
-    {
-      id: "actions",
-      header: "Actions",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (r) =>
-        r.status === "pending" && !r.expired && decideMutation.allowed ? (
-          <RowActions>
-            <RowAction
-              icon={Check}
-              label={`Approve sign-in for ${r.targetUserEmail}`}
-              onClick={() => void decide({ ids: [r.id], decision: "approve" })}
-            />
-            <RowAction
-              icon={X}
-              label={`Deny sign-in for ${r.targetUserEmail}`}
-              tone="danger"
-              onClick={() => void decide({ ids: [r.id], decision: "deny" })}
-            />
-          </RowActions>
-        ) : undefined,
+    name: {
+      id: "external",
+      nameOf: "External sign-in",
+      text: (r) => r.assertedEmail,
+      description: (r) => r.assertedName ?? undefined,
     },
-  ];
+    facts: [
+      {
+        id: "provider",
+        header: "Provider",
+        priority: "medium",
+        card: true,
+        width: "9rem",
+        searchValue: (r) => `${r.providerId} ${r.accountId}`,
+        cell: (r) => <DefinitionName namespace="authProvider" id={r.providerId} />,
+      },
+      {
+        id: "account",
+        header: "Account",
+        priority: "low",
+        card: false,
+        width: "10rem",
+        cell: (r) => <IdText value={r.accountId} />,
+      },
+      {
+        id: "target",
+        header: "Would sign in as",
+        priority: "high",
+        card: true,
+        width: "16rem",
+        searchValue: (r) => `${r.targetUserName} ${r.targetUserEmail}`,
+        cell: (r) => (
+          <div className="flex min-w-0 flex-col">
+            <span>{r.targetUserName}</span>
+            <span className="text-xs text-muted-foreground">
+              {r.targetUserEmail}
+            </span>
+          </div>
+        ),
+      },
+      timeColumn({
+        id: "updated",
+        header: "Updated",
+        value: (r) => r.updatedAt,
+        mode: "datetime",
+        width: "10rem",
+      }),
+    ],
+    actions: (r) =>
+      r.status === "pending" && !r.expired && decideMutation.allowed
+        ? {
+            primary: {
+              label: "Approve",
+              icon: Check,
+              tone: "success",
+              onClick: () => void decide({ ids: [r.id], decision: "approve" }),
+            },
+            more: [
+              {
+                label: "Deny",
+                icon: X,
+                tone: "danger",
+                onClick: () => void decide({ ids: [r.id], decision: "deny" }),
+              },
+            ],
+          }
+        : undefined,
+  };
 
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>Link requests</CardTitle>
-            <div className="flex items-center gap-2">
-              {selectedIds.size > 0 && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    disabled={decidable.length === 0}
-                    onClick={() =>
-                      void decide({ ids: decidable, decision: "deny" })
-                    }
-                  >
-                    Deny {decidable.length}
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={decidable.length === 0}
-                    onClick={() =>
-                      void decide({ ids: decidable, decision: "approve" })
-                    }
-                  >
-                    Approve {decidable.length}
-                  </Button>
-                </>
-              )}
-              <SegmentedControl<LinkRequestStatus>
-                ariaLabel="Request status"
-                size="sm"
-                value={status}
-                onValueChange={(value) => {
-                  setStatus(value);
-                  setSelectedIds(new Set());
-                }}
-                options={[
-                  { value: "pending", label: "Pending" },
-                  { value: "approved", label: "Approved" },
-                  { value: "denied", label: "Denied" },
-                ]}
-              />
-            </div>
-          </CardHeaderRow>
-        </CardHeader>
-        <CardContent>
-          <Alert tone="info" className="mb-4">
-            <AlertDescription>
-              Checkstack never connects a sign-in to an existing account
-              because the email matches. Approve a request only when you know
-              the external account belongs to that person.
-            </AlertDescription>
-          </Alert>
-          {requestsRead.state === "error" ? (
-            <QueryErrorState
-              error={requestsRead.error}
-              onRetry={() => void requestsRead.refetch()}
-              resource="link requests"
+      <p className="text-sm text-muted-foreground">
+        Checkstack never connects a sign-in to an existing account because the
+        email matches. Approve a request only when you know the external account
+        belongs to that person.
+      </p>
+      {requestsRead.state === "error" ? (
+        <QueryErrorState
+          error={requestsRead.error}
+          onRetry={() => void requestsRead.refetch()}
+          resource="link requests"
+        />
+      ) : requestsRead.state === "loading" ? (
+        <div className="flex justify-center py-4">
+          <LoadingSpinner />
+        </div>
+      ) : requestsRead.state === "ready" ? (
+        <DataTable
+          noun={{ singular: "link request", plural: "link requests" }}
+          data={requests}
+          columns={columns}
+          getRowId={(r) => r.id}
+          defaultSort={{ columnId: "status", direction: "desc" }}
+          view={{
+            ariaLabel: "Request status",
+            value: status,
+            onValueChange: (value) => {
+              setStatus(value);
+              setSelectedIds(new Set());
+            },
+            options: [
+              { value: "pending", label: "Pending" },
+              { value: "approved", label: "Approved" },
+              { value: "denied", label: "Denied" },
+            ],
+          }}
+          selection={
+            status === "pending" && decideMutation.allowed
+              ? {
+                  selected: selectedIds,
+                  onSelectedChange: setSelectedIds,
+                  canSelect: (r) => !r.expired,
+                }
+              : undefined
+          }
+          toolbar={
+            selectedIds.size > 0 ? (
+              <>
+                <Button
+                  variant="secondary"
+                  disabled={decidable.length === 0}
+                  onClick={() => void decide({ ids: decidable, decision: "deny" })}
+                >
+                  Deny {decidable.length}
+                </Button>
+                <Button
+                  disabled={decidable.length === 0}
+                  onClick={() =>
+                    void decide({ ids: decidable, decision: "approve" })
+                  }
+                >
+                  Approve {decidable.length}
+                </Button>
+              </>
+            ) : undefined
+          }
+          emptyState={
+            <EmptyState
+              footprint="inline"
+              title={`No ${status} link requests`}
+              description="Requests appear here when someone asks to link a sign-in method to an existing account."
             />
-          ) : requestsRead.state === "loading" ? (
-            <div className="flex justify-center py-4">
-              <LoadingSpinner />
-            </div>
-          ) : requestsRead.state === "ready" ? (
-          <DataTable
-            noun={{ singular: "link request", plural: "link requests" }}
-            data={requests}
-            columns={columns}
-            getRowId={(r) => r.id}
-            searchPlaceholder="Search requests..."
-            defaultSort={{ columnId: "status", direction: "desc" }}
-            emptyState={
-              <EmptyState
-                footprint="inline"
-                title={`No ${status} link requests`}
-                description="Requests appear here when someone asks to link a sign-in method to an existing account."
-              />
-            }
-          />
-          ) : undefined}
-        </CardContent>
-      </Card>
+          }
+        />
+      ) : undefined}
 
       <Card>
         <CardHeader>

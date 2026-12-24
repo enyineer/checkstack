@@ -9,6 +9,7 @@ import type {
 import { MaintenanceVisibilityEnum } from "@checkstack/maintenance-common";
 import {
   Button,
+  CancelButton,
   MarkdownEditor,
   Label,
   Select,
@@ -211,9 +212,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
       <FormError>{saveError}</FormError>
       <div className="flex gap-2 justify-end">
         {onCancel && (
-          <Button variant="secondary" size="sm" onClick={onCancel}>
-            Cancel
-          </Button>
+          <CancelButton size="sm" onClick={onCancel} />
         )}
         <Button
           size="sm"

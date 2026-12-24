@@ -3,7 +3,7 @@ import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
 import { useNavigate, useSearchParams } from "react-router";
-import { Trash, History } from "lucide-react";
+import { History } from "lucide-react";
 import {
   usePluginClient,
   readyData,
@@ -19,10 +19,6 @@ import {
   type AutomationListItem as Automation,
 } from "@checkstack/automation-common";
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardContent,
   Badge,
   StatusBadge,
   Toggle,
@@ -30,10 +26,8 @@ import {
   DataTableFilterBar,
   useDataTableFilters,
   parsedFacetValue,
-  type DataTableColumn,
   type DataTableFacet,
-  RowActions,
-  RowAction,
+  type ListColumns,
   LoadingSpinner,
   NoResultsState,
   useConfirm,
@@ -41,11 +35,10 @@ import {
   AccordionItem,
   AccordionTrigger,
   AccordionContent,
-  cn,
   Button,
   QueryBoundary,
-  ClickableCard,
   DateTimeText,
+  timeColumn,
 } from "@checkstack/ui";
 import {
   readSystemFilter,
@@ -59,15 +52,6 @@ import {
   groupAutomations,
   nextFoldedGroups,
 } from "./automation-grouping";
-
-/**
- * Left status-accent class for an automation's enabled/disabled state. Reuses
- * the colorblind-safe triad so the stripe encodes status by position + hue,
- * not by the toggle switch alone: an enabled automation reads `ok`, a disabled
- * one reads muted/`unknown`. Spelled out so Tailwind's JIT keeps the classes.
- */
-const automationAccent = (status: Automation["status"]): string =>
-  status === "enabled" ? "bg-status-ok" : "bg-status-unknown/60";
 
 /**
  * Lists every automation the operator can see, with quick enable / disable
@@ -90,7 +74,6 @@ const automationAccent = (status: Automation["status"]): string =>
 const AUTOMATION_STATUS_FACET: DataTableFacet<Automation> = {
   id: "status",
   label: "Status",
-  anyLabel: "All",
   kind: "pills",
   options: [
     { value: "enabled", label: "Enabled" },
@@ -100,10 +83,10 @@ const AUTOMATION_STATUS_FACET: DataTableFacet<Automation> = {
 };
 
 const AutomationListContent: React.FC = () => {
+  const navigate = useNavigate();
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
-  const navigate = useNavigate();
 
   // Create/page gate: whether the user may create a new automation at all
   // (global manage rule OR team-derived create capability).
@@ -243,319 +226,170 @@ const AutomationListContent: React.FC = () => {
     [allGroupKeys],
   );
 
-  const columns: DataTableColumn<Automation>[] = [
-    {
-      id: "status",
-      header: "",
-      // Fits the on/off switch plus the left accent padding.
-      width: "5rem",
-      cellClassName: "relative pl-4",
-      cell: (automation) => (
-        <>
-          {/* Status accent: enabled/disabled by position + hue, not toggle alone. */}
-          <span
-            className={cn(
-              "absolute inset-y-0 left-0 w-1",
-              automationAccent(automation.status),
-            )}
-            aria-hidden
+  const columns: ListColumns<Automation> = {
+    status: {
+      width: "7rem",
+      // Enabled sorts before disabled.
+      sortValue: (automation) => (automation.status === "enabled" ? 0 : 1),
+      cell: (automation) =>
+        canAccess(automation.id) ? (
+          <Toggle
+            checked={automation.status === "enabled"}
+            onCheckedChange={(enabled) =>
+              toggleMutation.mutate({
+                id: automation.id,
+                enabled,
+              })
+            }
+            ariaLabel={
+              automation.status === "enabled"
+                ? "Disable automation"
+                : "Enable automation"
+            }
           />
-          <div>
-            {canAccess(automation.id) ? (
-              <Toggle
-                checked={automation.status === "enabled"}
-                onCheckedChange={(enabled) =>
-                  toggleMutation.mutate({
-                    id: automation.id,
-                    enabled,
-                  })
-                }
-                ariaLabel={
-                  automation.status === "enabled"
-                    ? "Disable automation"
-                    : "Enable automation"
-                }
-              />
-            ) : (
-              <StatusBadge
-                status={automation.status === "enabled" ? "up" : "neutral"}
-                label={automation.status}
-              />
-            )}
-          </div>
+        ) : (
+          <StatusBadge
+            status={automation.status === "enabled" ? "up" : "neutral"}
+            label={automation.status}
+          />
+        ),
+    },
+    name: {
+      text: (automation) => automation.name,
+      to: (automation) =>
+        resolveRoute(automationRoutes.routes.edit, {
+          automationId: automation.id,
+        }),
+      description: (automation) => (
+        <>
+          <NeedsAttention automation={automation} />
+          {automation.description}
         </>
       ),
     },
-    {
-      id: "name",
-      header: "Name",
-      sortValue: (automation) => automation.name,
-      cell: (automation) => (
-        <div className="flex flex-col gap-0.5">
-          <span className="font-semibold text-foreground">
-            {automation.name}
-          </span>
-          <NeedsAttention automation={automation} />
-          {automation.description && (
-            <span className="text-xs text-muted-foreground">
-              {automation.description}
-            </span>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "triggers",
-      width: "14rem",
-      priority: "low",
-      header: "Triggers",
-      cell: (automation) => (
-        <div className="flex flex-wrap gap-1">
-          {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
-            <Badge
-              key={`${trigger.event}-${index}`}
-              variant="outline"
-              className="text-[10px] font-normal text-muted-foreground"
-            >
-              {names.triggerName(trigger.event)}
+    facts: [
+      {
+        id: "triggers",
+        header: "Triggers",
+        priority: "medium",
+        card: true,
+        width: "12rem",
+        cell: (automation) => (
+          <div className="flex flex-wrap gap-1">
+            {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
+              <Badge
+                key={`${trigger.event}-${index}`}
+                variant="outline"
+                className="text-xs font-normal text-muted-foreground"
+              >
+                {names.triggerName(trigger.event)}
+              </Badge>
+            ))}
+            {automation.definition.triggers.length > 3 && (
+              <Badge
+                variant="outline"
+                className="text-xs font-normal text-muted-foreground"
+              >
+                +{automation.definition.triggers.length - 3}
+              </Badge>
+            )}
+            <Badge variant="secondary" className="text-xs">
+              {automation.definition.mode}
             </Badge>
-          ))}
-          {automation.definition.triggers.length > 3 && (
-            <Badge
-              variant="outline"
-              className="text-[10px] font-normal text-muted-foreground"
-            >
-              +{automation.definition.triggers.length - 3}
-            </Badge>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "lastRun",
-      width: "11rem",
-      header: "Last run",
-      sortValue: (automation) =>
-        automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
-      cell: (automation) => <LastRunCell lastRun={automation.lastRun} />,
-    },
-    {
-      id: "updated",
-      width: "9rem",
-      priority: "low",
-      header: "Updated",
-      sortValue: (automation) => new Date(automation.updatedAt).getTime(),
-      cell: (automation) => (
-        <DateTimeText value={automation.updatedAt} className="text-xs text-muted-foreground" />
-      ),
-    },
-    {
-      id: "actions",
-      header: "Actions",
-      width: "6rem",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      // The row opens the automation; the DataTable leaves clicks on these
-      // controls (own-control guard) alone, so no stopPropagation wrapper.
-      cell: (automation) => (
-        <RowActions>
-          <RowAction
-            icon={History}
-            label="View runs"
-            onClick={() =>
-              navigate(
-                resolveRoute(automationRoutes.routes.runs, {
-                  automationId: automation.id,
-                }),
-              )
-            }
-          />
-          {canAccess(automation.id) && (
-            <RowAction
-              icon={Trash}
-              label="Delete automation"
-              tone="danger"
-              onClick={() => void requestDelete(automation.id)}
-            />
-          )}
-        </RowActions>
-      ),
-    },
-  ];
-
-  const renderMobileCard = (automation: Automation) => (
-    <ClickableCard
-      key={automation.id}
-      ariaLabel={`Open ${automation.name}`}
-      className="group relative overflow-hidden rounded-md border border-border bg-surface p-4 hover:border-border-strong"
-      onActivate={() =>
-        navigate(
-          resolveRoute(automationRoutes.routes.edit, {
-            automationId: automation.id,
-          }),
-        )
-      }
-    >
-      {/* Status accent: enabled/disabled by position + hue, not toggle alone. */}
-      <span
-        className={cn(
-          "absolute inset-y-0 left-0 w-1",
-          automationAccent(automation.status),
-        )}
-        aria-hidden
-      />
-      <div className="flex items-start justify-between gap-2 pl-2">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="truncate text-sm font-semibold text-foreground">
-            {automation.name}
-          </span>
-          {automation.description && (
-            <span className="truncate text-xs text-muted-foreground">
-              {automation.description}
-            </span>
-          )}
-          <NeedsAttention automation={automation} />
-        </div>
-        <div>
-          {canAccess(automation.id) ? (
-            <Toggle
-              checked={automation.status === "enabled"}
-              onCheckedChange={(enabled) =>
-                toggleMutation.mutate({
-                  id: automation.id,
-                  enabled,
-                })
-              }
-              ariaLabel={
-                automation.status === "enabled"
-                  ? "Disable automation"
-                  : "Enable automation"
-              }
-            />
-          ) : (
-            <StatusBadge
-              status={automation.status === "enabled" ? "up" : "neutral"}
-              label={automation.status}
-            />
-          )}
-        </div>
-      </div>
-      <div className="mt-2 pl-2">
-        <LastRunCell lastRun={automation.lastRun} />
-      </div>
-      <div className="mt-2 flex flex-wrap items-center gap-1 pl-2">
-        {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
-          <Badge
-            key={`${trigger.event}-${index}`}
-            variant="outline"
-            className="text-[10px] font-normal text-muted-foreground"
-          >
-            {names.triggerName(trigger.event)}
-          </Badge>
-        ))}
-        {automation.definition.triggers.length > 3 && (
-          <Badge
-            variant="outline"
-            className="text-[10px] font-normal text-muted-foreground"
-          >
-            +{automation.definition.triggers.length - 3}
-          </Badge>
-        )}
-        <Badge variant="secondary" className="text-[10px]">
-          {automation.definition.mode}
-        </Badge>
-      </div>
-      <div className="mt-1 pl-2 text-xs text-muted-foreground">
-        Updated{" "}
-        <DateTimeText value={automation.updatedAt} />
-      </div>
-      <div className="mt-3 pl-2">
-        <RowActions>
-          <RowAction
-            icon={History}
-            label="View runs"
-            onClick={() =>
-              navigate(
-                resolveRoute(automationRoutes.routes.runs, {
-                  automationId: automation.id,
-                }),
-              )
-            }
-          />
-          {canAccess(automation.id) && (
-            <RowAction
-              icon={Trash}
-              label="Delete automation"
-              tone="danger"
-              onClick={() => void requestDelete(automation.id)}
-            />
-          )}
-        </RowActions>
-      </div>
-    </ClickableCard>
-  );
+          </div>
+        ),
+      },
+      {
+        id: "lastRun",
+        header: "Last run",
+        priority: "high",
+        card: true,
+        width: "11rem",
+        sortValue: (automation) =>
+          automation.lastRun ? new Date(automation.lastRun.startedAt).getTime() : 0,
+        cell: (automation) => <LastRunCell lastRun={automation.lastRun} />,
+      },
+      timeColumn<Automation>({
+        id: "updated",
+        header: "Updated",
+        value: (automation) => automation.updatedAt,
+        priority: "low",
+        card: true,
+        width: "9rem",
+      }),
+    ],
+    // The name opens the automation; the row's own controls open its runs and
+    // delete it.
+    actions: (automation) => ({
+      primary: {
+        label: "View runs",
+        icon: History,
+        to: resolveRoute(automationRoutes.routes.runs, {
+          automationId: automation.id,
+        }),
+      },
+      more: canAccess(automation.id)
+        ? [{ kind: "delete", onClick: () => void requestDelete(automation.id) }]
+        : undefined,
+    }),
+  };
 
   return (
-    <>
-      <Card>
-        <CardHeader className="border-b">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <CardTitle className="text-base">All automations</CardTitle>
-            <DataTableFilterBar
-              filters={filters.state}
-              onFiltersChange={filters.setState}
-              facets={[AUTOMATION_STATUS_FACET]}
-              // The list groups into several tables, so there is no single one
-              // to search; the status facet is the whole control here.
-              searchable={false}
-              className="md:justify-end"
-            />
-          </div>
-        </CardHeader>
-        {systemFilter && (
-          <div className="flex items-center gap-2 border-b border-border px-4 py-2 text-sm">
-            <span className="text-muted-foreground">
-              Automations that ran for
-            </span>
-            <span className="font-medium">
-              {systemFilterLabel}
-            </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() =>
-                setSearchParams(withoutSystemFilter({ searchParams }), {
-                  replace: true,
-                })
-              }
-            >
-              Show all automations
-            </Button>
-          </div>
-        )}
-        <CardContent className="p-0">
-          <QueryBoundary
-            query={query}
-            resource="automations"
-            loading={<div className="p-6">
-              <LoadingSpinner />
-            </div>}
-            empty={({ scope }) => (
-              <AutomationsEmptyState
-                systemFilter={Boolean(systemFilter)}
-                canCreate={canCreate}
-                scope={scope}
-              />
-            )}
-            isEmpty={(data) => data.items.length === 0}
+    <div className="space-y-4">
+      <DataTableFilterBar
+        filters={filters.state}
+        onFiltersChange={filters.setState}
+        facets={[AUTOMATION_STATUS_FACET]}
+        noun={{ singular: "automation", plural: "automations" }}
+        // The list groups into several tables, so there is no single one
+        // to search; the status facet is the whole control here.
+        searchable={false}
+      />
+      {systemFilter && (
+        <div className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">
+            Automations that ran for
+          </span>
+          <span className="font-medium">{systemFilterLabel}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() =>
+              setSearchParams(withoutSystemFilter({ searchParams }), {
+                replace: true,
+              })
+            }
           >
-            {() => groups.length === 0 ? (
-              <NoResultsState resource="automations" embedded onClear={filters.clear} />
-            ) : (<Accordion
+            Show all automations
+          </Button>
+        </div>
+      )}
+      <QueryBoundary
+        query={query}
+        resource="automations"
+        loading={
+          <div className="p-6">
+            <LoadingSpinner />
+          </div>
+        }
+        empty={({ scope }) => (
+          <AutomationsEmptyState
+            systemFilter={Boolean(systemFilter)}
+            canCreate={canCreate}
+            scope={scope}
+          />
+        )}
+        isEmpty={(data) => data.items.length === 0}
+      >
+        {() =>
+          groups.length === 0 ? (
+            <NoResultsState resource="automations" onClear={filters.clear} />
+          ) : (
+            <Accordion
               mode="multiple"
               value={openGroups}
               onValueChange={onOpenGroupsChange}
-              className="w-full"
+              className="w-full overflow-hidden rounded-lg border border-border bg-card"
             >
               {groups.map((group) => (
                 <AccordionItem
@@ -574,7 +408,7 @@ const AutomationListContent: React.FC = () => {
                       >
                         {group.label}
                       </span>
-                      <Badge variant="secondary" className="text-[10px]">
+                      <Badge variant="secondary" className="text-xs">
                         {group.items.length}
                       </Badge>
                     </span>
@@ -585,36 +419,30 @@ const AutomationListContent: React.FC = () => {
                       data={group.items}
                       columns={columns}
                       getRowId={(automation) => automation.id}
-                      searchable={false}
-                      // Nested inside the page's opaque Card, so the default
-                      // bg-card surface would create a panel-in-panel; the
-                      // enclosing Card already provides the opaque background.
-                      surface={false}
-                      // One table per group: a fixed layout keeps the columns
-                      // aligned across groups instead of sizing to each
-                      // group's own contents.
-                      fixedLayout
                       onRowClick={(automation) =>
-                        navigate(
+                        void navigate(
                           resolveRoute(automationRoutes.routes.edit, {
                             automationId: automation.id,
                           }),
                         )
                       }
-                      getRowProps={() => ({
-                        className:
-                          "relative transition-colors hover:bg-surface-inset",
-                      })}
-                      renderMobileCard={renderMobileCard}
+                      searchable={false}
+                      // Nested inside the accordion's own opaque frame, so the
+                      // default bg-card surface would create a panel-in-panel.
+                      surface={false}
+                      // One table per group: a fixed layout keeps the columns
+                      // aligned across groups instead of sizing to each
+                      // group's own contents.
+                      fixedLayout
                     />
                   </AccordionContent>
                 </AccordionItem>
               ))}
-            </Accordion>)}
-          </QueryBoundary>
-        </CardContent>
-      </Card>
-    </>
+            </Accordion>
+          )
+        }
+      </QueryBoundary>
+    </div>
   );
 };
 

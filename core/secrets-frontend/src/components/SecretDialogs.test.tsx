@@ -162,7 +162,7 @@ describe("RotationPolicyDialog", () => {
       ),
     });
     typeInto(field("policy-days"), "90");
-    click(view.getByRole("button", { name: "Save policy" }));
+    click(view.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saved).toEqual([90]));
   });
 

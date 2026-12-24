@@ -55,7 +55,7 @@ const RecordGroup: React.FC<{
     <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-4 py-3">
       <Link
         to={group.editHref}
-        className="text-sm font-semibold text-foreground hover:text-link hover:underline"
+        className={cn(linkClass, "text-sm font-semibold")}
       >
         {group.automationName}
       </Link>

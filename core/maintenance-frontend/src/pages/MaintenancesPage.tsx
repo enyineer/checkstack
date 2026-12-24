@@ -1,6 +1,6 @@
 import { useAllMaintenances } from "../use-all-maintenances";
 import React, { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import {
   usePluginClient,
   accessApiRef,
@@ -41,22 +41,18 @@ import {
   DataTable,
   useDataTableFilters,
   parsedFacetValue,
-  type DataTableColumn,
+  type ListColumns,
   type DataTableFacetOption,
-  RowActions,
-  RowActionMenu,
-  RowAction,
+  ActionIcon,
   Checkbox,
   useConfirm,
   PageLayout,
-  StatusGlyph,
   resolveSystemLabel,
   QueryBoundary,
   Label,
-  useIsMobile,
   Panel,
 } from "@checkstack/ui";
-import { Plus, Wrench, Trash, Edit2, CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Plus, Wrench } from "lucide-react";
 import {
   maintenanceStatusRank,
   presentMaintenanceStatus,
@@ -86,16 +82,6 @@ const MAINTENANCE_STATUS_OPTIONS: readonly DataTableFacetOption[] =
     value: status,
     label: presentMaintenanceStatus(status).label,
   }));
-
-/** Status as glyph + word; only an active window carries the glyph. */
-const StatusCell: React.FC<{ status: MaintenanceWithSystems["status"] }> = ({
-  status,
-}) => (
-  <span className="inline-flex items-center gap-2 whitespace-nowrap">
-    <StatusGlyph status={maintenanceStatusToKind({ status })} />
-    {presentMaintenanceStatus(status).label}
-  </span>
-);
 
 /**
  * The Maintenance index (Incidents > Maintenance). One page for everyone: the
@@ -145,7 +131,6 @@ const MaintenancesPageContent: React.FC = () => {
       },
       { replace: true },
     );
-  const isMobile = useIsMobile();
   const systemFilter = readSystemFilter({ searchParams });
   const showAllSystems = () =>
     setSearchParams(withoutSystemFilter({ searchParams }), { replace: true });
@@ -215,8 +200,6 @@ const MaintenancesPageContent: React.FC = () => {
   const deletableSelected = [...selectedIds].filter((id) =>
     canManageMaintenance(id),
   );
-  const allSelected =
-    selectableIds.length > 0 && selectableIds.every((id) => selectedIds.has(id));
 
   // Prune the selection when the selectable set changes so a stale id can
   // never be submitted. Returning the SAME set lets React bail out.
@@ -226,22 +209,6 @@ const MaintenancesPageContent: React.FC = () => {
       return pruned.length === prev.size ? prev : new Set(pruned);
     });
   }, [selectableIds]);
-
-  const toggleOne = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  };
-
-  const toggleSelectAll = () => {
-    setSelectedIds(allSelected ? new Set() : new Set(selectableIds));
-  };
 
   // The editor is its own page: `?action=create` (the command palette, old
   // links), optionally carrying ?system= (or the legacy ?systemId=), forwards
@@ -378,165 +345,87 @@ const MaintenancesPageContent: React.FC = () => {
     />
   );
 
-  const rowActions = (maintenance: MaintenanceWithSystems) =>
-    canAccess(maintenance.id) ? (
-      <RowActions>
-        {canManageMaintenance(maintenance.id) && (
-          <RowAction
-            icon={Edit2}
-            label={`Edit ${maintenance.title}`}
-            onClick={() => handleEdit(maintenance)}
-          />
-        )}
-        {/* Only a running window can be ended from the list; a scheduled one
-            is edited or deleted instead. */}
-        {maintenance.status === "in_progress" && (
-          <RowAction
-            icon={CheckCircle2}
-            label={`Complete ${maintenance.title}`}
-            tone="success"
-            onClick={() => void handleComplete(maintenance.id)}
-          />
-        )}
-        {canManageMaintenance(maintenance.id) && (
-          <RowAction
-            icon={Trash}
-            label={`Delete ${maintenance.title}`}
-            tone="danger"
-            onClick={() => void handleDelete(maintenance.id)}
-          />
-        )}
-      </RowActions>
-    ) : null;
-
-  // A phone card spells its one main action out and keeps the rest in the
-  // menu, Delete last: as a row of icons, Delete sat right beside Complete.
-  const cardActions = (maintenance: MaintenanceWithSystems) => {
-    if (!canAccess(maintenance.id)) return null;
-    const canManage = canManageMaintenance(maintenance.id);
-    return (
-      <div className="ml-auto flex items-center gap-1">
-        {maintenance.status === "in_progress" && (
-          <Button
-            size="sm"
-            variant="secondary"
-            aria-label={`Complete ${maintenance.title}`}
-            onClick={() => void handleComplete(maintenance.id)}
-          >
-            Complete
-          </Button>
-        )}
-        {canManage && (
-          <RowActionMenu
-            label={`More actions for ${maintenance.title}`}
-            items={[
-              { label: "Edit", icon: Edit2, onClick: () => handleEdit(maintenance) },
-              {
-                label: "Delete",
-                icon: Trash,
-                tone: "danger",
-                onClick: () => void handleDelete(maintenance.id),
-              },
-            ]}
-          />
-        )}
-      </div>
-    );
-  };
-
-  const columns: DataTableColumn<MaintenanceWithSystems>[] = [
-    ...(canManageAny
-      ? [
-          {
-            id: "select",
-            width: "2rem",
-            // Select all lives in the table header, with the row checkboxes.
-            header: (
-              <Checkbox
-                checked={allSelected}
-                onCheckedChange={toggleSelectAll}
-                aria-label="Select all maintenances"
-              />
-            ),
-            cellClassName: "pr-0",
-            cell: (maintenance: MaintenanceWithSystems) =>
-              canAccess(maintenance.id) ? (
-                <Checkbox
-                  checked={selectedIds.has(maintenance.id)}
-                  onCheckedChange={() => toggleOne(maintenance.id)}
-                  aria-label={`Select maintenance ${maintenance.title}`}
-                />
-              ) : null,
-          },
-        ]
-      : []),
-    {
+  const columns: ListColumns<MaintenanceWithSystems> = {
+    status: {
       id: "status",
-      header: "Status",
+      value: (maintenance) => ({
+        status: maintenanceStatusToKind({ status: maintenance.status }),
+        word: presentMaintenanceStatus(maintenance.status).label,
+      }),
       sortValue: (maintenance) => maintenanceStatusRank[maintenance.status],
       filterValue: (maintenance) => maintenance.status,
       filterOptions: MAINTENANCE_STATUS_OPTIONS,
-      filterAnyLabel: "All statuses",
-      cell: (maintenance) => <StatusCell status={maintenance.status} />,
+      width: "9rem",
     },
-    {
+    name: {
       id: "title",
-      header: "Maintenance",
-      sortValue: (maintenance) => maintenance.title,
-      searchValue: (maintenance) =>
-        `${maintenance.title} ${maintenance.description ?? ""}`,
-      cell: (maintenance) => (
-        <div className="min-w-0">
-          <Link
-            to={detailHref(maintenance)}
-            title={maintenance.title}
-            className="font-medium text-foreground hover:underline"
-          >
-            {maintenance.title}
-          </Link>
-          {maintenance.description && (
-            <p className="max-w-md truncate text-xs text-muted-foreground">
-              {maintenance.description}
-            </p>
-          )}
-        </div>
-      ),
+      text: (maintenance) => maintenance.title,
+      searchValue: (maintenance) => maintenance.description,
+      to: detailHref,
+      description: (maintenance) => maintenance.description,
     },
-    {
-      id: "systems",
-      header: "Systems",
-      cellClassName: "text-sm text-muted-foreground",
-      searchValue: (maintenance) =>
-        summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
-      cell: (maintenance) =>
-        summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
-    },
-    {
-      id: "window",
-      header: "Window",
-      sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
-      cellClassName: "numeric whitespace-nowrap text-sm",
-      cell: (maintenance) => (
-        <div>
-          <div>{formatWindowRange(maintenance)}</div>
-          <div className="text-xs text-muted-foreground">
-            {formatWindowDuration(windowLengthMs(maintenance))}
+    facts: [
+      {
+        id: "systems",
+        header: "Systems",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        // The description is searchable too.
+        searchValue: (maintenance) =>
+          summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
+        cell: (maintenance) => (
+          <span className="text-muted-foreground">
+            {summarizeSystemNames({ systemIds: maintenance.systemIds, systems })}
+          </span>
+        ),
+      },
+      {
+        id: "window",
+        header: "Window",
+        priority: "high",
+        card: true,
+        width: "13rem",
+        sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
+        cell: (maintenance) => (
+          <div className="numeric whitespace-nowrap">
+            <div>{formatWindowRange(maintenance)}</div>
+            <div className="text-xs text-muted-foreground">
+              {formatWindowDuration(windowLengthMs(maintenance))}
+            </div>
           </div>
-        </div>
-      ),
+        ),
+      },
+    ],
+    actions: (maintenance) => {
+      const controls = followButton(maintenance);
+      if (!canAccess(maintenance.id)) return { controls };
+      const edit = canManageMaintenance(maintenance.id)
+        ? ({ kind: "edit", onClick: () => handleEdit(maintenance) } as const)
+        : undefined;
+      // Only a running window can be ended from the list; a scheduled one is
+      // edited or deleted instead.
+      const complete =
+        maintenance.status === "in_progress"
+          ? ({
+              label: "Complete",
+              icon: CheckCircle2,
+              tone: "success",
+              onClick: () => void handleComplete(maintenance.id),
+            } as const)
+          : undefined;
+      const remove = canManageMaintenance(maintenance.id)
+        ? ({ kind: "delete", onClick: () => void handleDelete(maintenance.id) } as const)
+        : undefined;
+      return {
+        controls,
+        primary: complete ?? edit,
+        more: [complete ? edit : undefined, remove].filter(
+          (action) => action !== undefined,
+        ),
+      };
     },
-    {
-      id: "actions",
-      header: "",
-      width: canManageAny ? "10rem" : "3rem",
-      cell: (maintenance: MaintenanceWithSystems) => (
-        <div className="flex items-center justify-end gap-1">
-          {followButton(maintenance)}
-          {rowActions(maintenance)}
-        </div>
-      ),
-    },
-  ];
+  };
 
   return (
     <PageLayout
@@ -589,51 +478,40 @@ const MaintenancesPageContent: React.FC = () => {
       >
         {() => (
         <>
-          {/* The bulk bar only exists while something is selected; a phone
-              has no table header, so it also carries "Select all". */}
-          {canManageAny && (selectedIds.size > 0 || isMobile) && (
+          {/* The bulk bar only exists while something is selected; the table
+              brings the checkboxes and "Select all". */}
+          {canManageAny && selectedIds.size > 0 && (
             <Panel padding="sm" className="mb-3 flex flex-wrap items-center justify-between gap-3 px-4">
-              <Label className="font-normal leading-normal flex items-center gap-2 text-sm">
-                <Checkbox
-                  checked={allSelected}
-                  onCheckedChange={toggleSelectAll}
-                  aria-label="Select all maintenances"
-                />
-                <span className="text-muted-foreground">
-                  {selectedIds.size > 0
-                    ? `${selectedIds.size} selected`
-                    : "Select all"}
-                </span>
-              </Label>
-              {selectedIds.size > 0 && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => void handleBulkComplete()}
-                    disabled={completableSelected.length === 0}
-                  >
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
-                    Complete
-                  </Button>
-                  <Button
-                    variant="destructive"
-                    size="sm"
-                    onClick={() => void handleBulkDelete()}
-                    disabled={deletableSelected.length === 0}
-                  >
-                    <Trash className="mr-2 h-4 w-4" />
-                    Delete
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setSelectedIds(new Set())}
-                  >
-                    Clear
-                  </Button>
-                </div>
-              )}
+              <span className="text-sm text-muted-foreground">
+                {selectedIds.size} selected
+              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleBulkComplete()}
+                  disabled={completableSelected.length === 0}
+                >
+                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                  Complete
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => void handleBulkDelete()}
+                  disabled={deletableSelected.length === 0}
+                >
+                  <ActionIcon kind="delete" className="mr-2 h-4 w-4" />
+                  Delete
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedIds(new Set())}
+                >
+                  Clear
+                </Button>
+              </div>
             </Panel>
           )}
 
@@ -657,11 +535,15 @@ const MaintenancesPageContent: React.FC = () => {
                   Show completed
                 </Label>
               }
-              searchPlaceholder="Search maintenance..."
-              getRowProps={(maintenance) => ({
-                selected: selectedIds.has(maintenance.id),
-                className: "hover:bg-surface-inset",
-              })}
+              selection={
+                canManageAny
+                  ? {
+                      selected: selectedIds,
+                      onSelectedChange: setSelectedIds,
+                      canSelect: (maintenance) => canAccess(maintenance.id),
+                    }
+                  : undefined
+              }
               // The system filter sits above the table, which cannot see it.
               narrowed={systemFilter !== undefined}
               noResultsHint={showCompleted ? undefined : "Completed windows are hidden."}
@@ -691,53 +573,6 @@ const MaintenancesPageContent: React.FC = () => {
                   }
                 />
               }
-              renderMobileCard={(maintenance) => (
-                <Panel
-                  data-state={
-                    selectedIds.has(maintenance.id) ? "selected" : undefined
-                  }
-                  className="data-[state=selected]:border-primary"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      {canAccess(maintenance.id) && (
-                        <Checkbox
-                          checked={selectedIds.has(maintenance.id)}
-                          onCheckedChange={() => toggleOne(maintenance.id)}
-                          aria-label={`Select maintenance ${maintenance.title}`}
-                        />
-                      )}
-                      <Link
-                        to={detailHref(maintenance)}
-                        className="min-w-0 truncate font-medium text-foreground hover:underline"
-                      >
-                        {maintenance.title}
-                      </Link>
-                    </div>
-                    <span className="shrink-0 text-sm">
-                      <StatusCell status={maintenance.status} />
-                    </span>
-                  </div>
-                  <p className="numeric mt-2 text-sm">
-                    {formatWindowRange(maintenance)}
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      {formatWindowDuration(windowLengthMs(maintenance))}
-                    </span>
-                  </p>
-                  {maintenance.systemIds.length > 0 && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      {summarizeSystemNames({
-                        systemIds: maintenance.systemIds,
-                        systems,
-                      })}
-                    </p>
-                  )}
-                  <div className="mt-3 flex items-center gap-1">
-                    {followButton(maintenance)}
-                    {cardActions(maintenance)}
-                  </div>
-                </Panel>
-              )}
             />
           </FollowStatesProvider>
         </>

@@ -101,7 +101,7 @@ export function formatBucketSpan({
 }
 
 /** Below this width the middle label would run into its neighbors. */
-const MIDDLE_LABEL_MIN_PX = 360;
+const MIDDLE_LABEL_MIN_PX = 420;
 
 /**
  * The labels under the bars: start, middle (when it fits) and end, dates for
@@ -230,7 +230,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
   return (
     <div className={cn("relative", className)}>
       {/* the scale: the top edge of the plot is the highest bar */}
-      <p className="mb-0.5 border-b border-dashed border-border text-[10px] leading-4 text-muted-foreground">
+      <p className="mb-0.5 border-b border-dashed border-border text-xs leading-4 text-muted-foreground">
         Highest: {peak}
       </p>
       <div
@@ -304,7 +304,7 @@ export const StackedTimeline: React.FC<StackedTimelineProps> = ({
       </div>
 
       {/* tick labels as HTML: start, middle when it fits, end and the zone */}
-      <div className="mt-1 flex justify-between gap-2 text-[10px] leading-none text-muted-foreground">
+      <div className="mt-1 flex justify-between gap-2 text-xs leading-none text-muted-foreground">
         {bucketAxisLabels({ bars, width: width ?? 0, preference: timeZone }).map(
           (label, i, all) => (
             <span key={`${i}-${label}`} className="whitespace-nowrap">

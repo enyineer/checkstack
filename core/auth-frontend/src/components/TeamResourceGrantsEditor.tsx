@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import {
   Label,
-  Button,
   FormError,
   Select,
   SelectContent,
@@ -11,8 +10,9 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  DeleteIconButton,
 } from "@checkstack/ui";
-import { ShieldCheck, AlertCircle, Trash} from "lucide-react";
+import { ShieldCheck, AlertCircle } from "lucide-react";
 import { readyData, unknownDefinitionLabel, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { extractErrorMessage, type TeamRole, loadErrorText } from "@checkstack/common";
@@ -117,10 +117,8 @@ const GrantTypeGroup: React.FC<{
                     canShare
                     ariaLabel={`Role on ${nameFor(g.resourceId)}`}
                   />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
+                  <DeleteIconButton
+                    label={`Remove access to ${nameFor(g.resourceId)}`}
                     onClick={() =>
                       removeAccess.mutate({
                         objectType: resourceType,
@@ -128,10 +126,7 @@ const GrantTypeGroup: React.FC<{
                         teamId,
                       })
                     }
-                    aria-label={`Remove access to ${nameFor(g.resourceId)}`}
-                  >
-                    <Trash className="h-4 w-4 text-destructive" />
-                  </Button>
+                  />
                 </div>
               ) : (
                 <Badge variant="secondary">{teamRoleLabel({ role: g.role })}</Badge>
@@ -309,7 +304,7 @@ export const TeamResourceGrantsEditor: React.FC<
             showSummary
           />
           <FormError>{addError}</FormError>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-xs text-muted-foreground">
             Pick a type, then search for the object, then the role the team
             holds on it. Use this for things that are not attached to a system
             (automations, dashboards without a system, secrets). Anyone who can

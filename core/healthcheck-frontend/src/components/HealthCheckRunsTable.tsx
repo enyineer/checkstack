@@ -1,30 +1,27 @@
 import React from "react";
 import {
   Pagination,
-  Spinner,
   Card,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
   type DataTableFacetControl,
   type DataTableFilterState,
   useKeptPrevious,
   cn,
+  formatDateTime,
+  linkClass,
+  timeColumn,
   useDateFormatters,
   NoValue,
 } from "@checkstack/ui";
+import { Satellite, Server, Layers } from "lucide-react";
 import { Link } from "react-router";
-import { ExternalLink, Satellite, Server, Layers } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { HealthStatusPill } from "./HealthStatusPill";
 import { decidingRuleText } from "./run-viewer.logic";
 import { runSubjectLabels } from "./run-subjects.logic";
-import {
-  runStatusWord,
-  statusToKind,
-  kindStyles,
-} from "./healthcheckDisplay.logic";
+import { runStatusWord, statusToKind } from "./healthcheckDisplay.logic";
 
 /**
  * Stacks the absolute datetime (primary line) over the relative "x ago" string
@@ -186,17 +183,6 @@ export interface HealthCheckRunsTableProps {
   facets?: ReadonlyArray<DataTableFacetControl>;
 }
 
-/** Keyboard activation for row-as-button semantics (Enter / Space). */
-function rowKeyHandler(
-  onActivate: () => void,
-): (event: React.KeyboardEvent) => void {
-  return (event) => {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    onActivate();
-  };
-}
-
 export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   runs,
   loading,
@@ -222,151 +208,139 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
     isFetching: loading,
   });
 
-  const interactive = onRowSelect !== undefined;
-
-  // The runs are server-paginated (sortOrder: "desc"), so no column carries a
-  // `sortValue` - a client-side sort would only reorder the visible page. The
-  // table stays in the order the API returned.
   const showCheck = subjects?.showCheck !== false;
-  const subjectColumns: DataTableColumn<HealthCheckRunDetailed>[] = subjects
-    ? [
-        ...(showCheck
-          ? [
-              {
-                id: "check",
-                header: "Health check",
-                cellClassName: "max-w-[16rem] truncate text-sm",
-                cell: (run: HealthCheckRunDetailed) => {
-                  const { check } = runSubjectLabels({ run, systemNames: subjects.systemNames });
-                  return run.configurationName ? (
-                    <Link
-                      to={resolveRoute(healthcheckRoutes.routes.edit, { configId: run.configurationId })}
-                      className="font-medium hover:underline"
-                      onClick={(event) => event.stopPropagation()}
-                      title={check}
-                    >
-                      {check}
-                    </Link>
-                  ) : (
-                    <span className="text-muted-foreground">{check}</span>
-                  );
-                },
-              },
-            ]
-          : []),
-        {
-          id: "system",
-          header: "System",
-          cellClassName: "max-w-[14rem] truncate text-sm",
-          cell: (run: HealthCheckRunDetailed) => {
-            const { system } = runSubjectLabels({ run, systemNames: subjects.systemNames });
-            return subjects.systemNames.has(run.systemId) ? (
-              <Link
-                to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })}
-                className="hover:underline"
-                onClick={(event) => event.stopPropagation()}
-                title={system}
-              >
-                {system}
-              </Link>
-            ) : (
-              <span className="text-muted-foreground">{system}</span>
-            );
-          },
-        },
-      ]
-    : [];
+  const showDecidedBy = runs.some(
+    (run) => run.result !== undefined && decidingRuleText(run),
+  );
 
-  const linkColumn: DataTableColumn<HealthCheckRunDetailed>[] = subjects
-    ? [
-        {
-          id: "link",
-          header: "",
-          width: "4rem",
-          cell: () => (
-            <ExternalLink className="h-4 w-4 text-muted-foreground" />
-          ),
-        },
-      ]
-    : [];
+  // What a run is called: the check it belongs to, else the system (a page
+  // about one check), else, where neither is shown (a drawer about one check
+  // on one system), the time it ran.
+  const nameColumn = (): ListColumns<HealthCheckRunDetailed>["name"] => {
+    if (!subjects) {
+      return {
+        id: "timestamp",
+        nameOf: "Started",
+        text: (run) => formatDateTime(run.timestamp),
+      };
+    }
+    if (showCheck) {
+      return {
+        id: "check",
+        nameOf: "Health check",
+        text: (run) => runSubjectLabels({ run, systemNames: subjects.systemNames }).check,
+        to: (run) =>
+          run.configurationName
+            ? resolveRoute(healthcheckRoutes.routes.edit, { configId: run.configurationId })
+            : undefined,
+      };
+    }
+    return {
+      id: "system",
+      nameOf: "System",
+      text: (run) => runSubjectLabels({ run, systemNames: subjects.systemNames }).system,
+      to: (run) =>
+        subjects.systemNames.has(run.systemId)
+          ? resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })
+          : undefined,
+    };
+  };
 
-  const columns: DataTableColumn<HealthCheckRunDetailed>[] = [
-    {
+  // The runs are server-paginated (sortOrder: "desc"), so the table never
+  // sorts: a client-side sort would only reorder the visible page.
+  const columns: ListColumns<HealthCheckRunDetailed> = {
+    status: {
       id: "status",
-      header: (
-        <span className="flex items-center gap-2">
-          Status
-          {loading && <Spinner size="sm" className="h-3 w-3" />}
-        </span>
-      ),
-      width: "6rem",
-      cellClassName: "relative",
-      cell: (run) => {
-        const kind = statusToKind({ status: run.status });
-        const selected = run.id === selectedRunId;
-        return (
-          <>
-            {selected && (
-              <span
-                className={cn(
-                  "absolute inset-y-0 left-0 w-1",
-                  kindStyles[kind].accent,
-                )}
-                aria-hidden
-              />
-            )}
-            <HealthStatusPill
-              status={kind}
-              label={runStatusWord({ status: run.status })}
-            />
-          </>
-        );
+      value: (run) => ({
+        status: statusToKind({ status: run.status }),
+        word: runStatusWord({ status: run.status }),
+      }),
+    },
+    name: nameColumn(),
+    facts: [
+      ...(subjects && showCheck
+        ? [
+            {
+              id: "system",
+              header: "System",
+              priority: "high",
+              card: true,
+              width: "12rem",
+              cell: (run: HealthCheckRunDetailed) => {
+                const { system } = runSubjectLabels({ run, systemNames: subjects.systemNames });
+                return subjects.systemNames.has(run.systemId) ? (
+                  <Link
+                    to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: run.systemId })}
+                    className={cn(linkClass, "line-clamp-2")}
+                    title={system}
+                  >
+                    {system}
+                  </Link>
+                ) : (
+                  <span className="text-muted-foreground">{system}</span>
+                );
+              },
+            } as const,
+          ]
+        : []),
+      {
+        id: "environment",
+        header: "Environment",
+        priority: "medium",
+        card: true,
+        width: "9rem",
+        cell: (run) => (
+          <RunEnvironmentChip
+            showEmpty
+            environmentId={run.environmentId}
+            label={
+              run.environmentId ? envNameById.get(run.environmentId) : undefined
+            }
+          />
+        ),
       },
-    },
-    ...subjectColumns,
-    // The rule (or transport error) that decided a non-passing run, when the
-    // list carries results (the manager Runs tab); blank for passing runs.
-    ...(runs.some((run) => run.result !== undefined && decidingRuleText(run))
-      ? [
-          {
-            id: "decidedBy",
-            header: "Decided by",
-            cellClassName: "max-w-[24rem] truncate text-xs text-muted-foreground",
-            cell: (run: HealthCheckRunDetailed) => {
-              const text = decidingRuleText(run);
-              return text ? <span title={text}>{text}</span> : undefined;
-            },
-          },
-        ]
-      : []),
-    {
-      id: "timestamp",
-      header: "Timestamp",
-      cellClassName: "text-sm text-muted-foreground",
-      cell: (run) => <RunTimestamp timestamp={run.timestamp} />,
-    },
-    {
-      id: "environment",
-      header: "Environment",
-      cell: (run) => (
-        <RunEnvironmentChip
-          showEmpty
-          environmentId={run.environmentId}
-          label={
-            run.environmentId ? envNameById.get(run.environmentId) : undefined
-          }
-        />
-      ),
-    },
-    {
-      id: "source",
-      header: "Location",
-      cell: (run) => (
-        <RunSourceChip sourceId={run.sourceId} sourceLabel={run.sourceLabel} />
-      ),
-    },
-    ...linkColumn,
-  ];
+      {
+        id: "source",
+        header: "Location",
+        priority: "low",
+        card: false,
+        width: "9rem",
+        cell: (run) => (
+          <RunSourceChip sourceId={run.sourceId} sourceLabel={run.sourceLabel} />
+        ),
+      },
+      // The rule (or transport error) that decided a non-passing run, when the
+      // list carries results (the manager Runs tab); blank for passing runs.
+      ...(showDecidedBy
+        ? [
+            {
+              id: "decidedBy",
+              header: "Decided by",
+              priority: "low",
+              card: false,
+              width: "14rem",
+              cell: (run: HealthCheckRunDetailed) => {
+                const text = decidingRuleText(run);
+                return text ? (
+                  <span className="line-clamp-2 text-muted-foreground" title={text}>
+                    {text}
+                  </span>
+                ) : undefined;
+              },
+            } as const,
+          ]
+        : []),
+      ...(subjects
+        ? [
+            timeColumn<HealthCheckRunDetailed>({
+              id: "started",
+              header: "Started",
+              value: (run) => run.timestamp,
+            }),
+          ]
+        : []),
+    ],
+  };
 
   return (
     <>
@@ -384,29 +358,12 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
         onFiltersChange={onFiltersChange}
         onClearFilters={onClearFilters}
         searchable={false}
-        getRowProps={(run) => {
-          const selected = run.id === selectedRunId;
-          if (!interactive) {
-            return {
-              className: cn(
-                selected && "bg-surface-inset",
-                isStale && "opacity-50",
-              ),
-            };
-          }
-          return {
-            className: cn(
-              "cursor-pointer transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              selected && "bg-surface-inset",
-              isStale && "opacity-50",
-            ),
-            role: "button",
-            tabIndex: 0,
-            "aria-current": selected ? "true" : undefined,
-            onClick: () => onRowSelect(run),
-            onKeyDown: rowKeyHandler(() => onRowSelect(run)),
-          };
-        }}
+        sortable={false}
+        onRowClick={onRowSelect}
+        getRowProps={(run) => ({
+          selected: run.id === selectedRunId,
+          className: cn(isStale && "opacity-50"),
+        })}
         emptyState={
           // Only surface the empty message once loading settles; during the
           // initial load the table shows just its header (no empty flash).
@@ -416,77 +373,6 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
             </Card>
           )
         }
-        renderMobileCard={(run) => {
-          const kind = statusToKind({ status: run.status });
-          const selected = run.id === selectedRunId;
-          return (
-            <div
-              role={interactive ? "button" : undefined}
-              tabIndex={interactive ? 0 : undefined}
-              aria-current={selected ? "true" : undefined}
-              className={cn(
-                "relative overflow-hidden rounded-lg border border-border/70 bg-card p-[var(--d-pad)]",
-                interactive &&
-                  "cursor-pointer transition-colors hover:bg-surface-inset focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                selected && "bg-surface-inset",
-                isStale && "opacity-50",
-              )}
-              onClick={interactive ? () => onRowSelect(run) : undefined}
-              onKeyDown={
-                interactive ? rowKeyHandler(() => onRowSelect(run)) : undefined
-              }
-            >
-              {/* Status accent stripe, only for a run that needs attention (a gray stripe on every other card read as a rendering artifact). */}
-              {(kind === "degraded" || kind === "down") && (
-                <span
-                  className={cn(
-                    "absolute inset-y-0 left-0 w-1",
-                    kindStyles[kind].accent,
-                  )}
-                  aria-hidden
-                />
-              )}
-              <div className="flex items-start justify-between gap-2 pl-2">
-                <HealthStatusPill
-                  status={kind}
-                  label={runStatusWord({ status: run.status })}
-                />
-                <span className="text-xs text-muted-foreground">
-                  <RunTimestamp timestamp={run.timestamp} align="end" />
-                </span>
-              </div>
-              {subjects && (
-                <div className="mt-2 truncate pl-2 text-sm">
-                  {(() => {
-                    const labels = runSubjectLabels({ run, systemNames: subjects.systemNames });
-                    return showCheck ? (
-                      <>
-                        <span className="font-medium">{labels.check}</span>
-                        <span className="text-muted-foreground"> on {labels.system}</span>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">{labels.system}</span>
-                    );
-                  })()}
-                </div>
-              )}
-              <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-2">
-                <RunEnvironmentChip
-                  environmentId={run.environmentId}
-                  label={
-                    run.environmentId
-                      ? envNameById.get(run.environmentId)
-                      : undefined
-                  }
-                />
-                <RunSourceChip
-                  sourceId={run.sourceId}
-                  sourceLabel={run.sourceLabel}
-                />
-              </div>
-            </div>
-          );
-        }}
       />
       {pagination && pagination.totalPages > 1 && (
         <div className="mt-4">

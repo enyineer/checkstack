@@ -65,7 +65,6 @@ const RUN_STATUS_BUCKETS: Record<RunStatusFilter, HealthCheckStatus[]> = {
 export const runVerdictControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
   label: "Verdict",
-  anyLabel: "All",
   kind: "pills",
   options: [
     { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
@@ -82,7 +81,6 @@ export const runVerdictControl: DataTableFacetControl = {
 export const runStatusControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
   label: "Verdict",
-  anyLabel: "All",
   kind: "pills",
   options: [
     { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
@@ -111,7 +109,6 @@ export function runRuleControl({
   return {
     id: RUN_FACET_ID.rule,
     label: "Failing rule",
-    anyLabel: "Any rule",
     kind: "select",
     options,
     triggerClassName: "w-64",
@@ -140,7 +137,6 @@ export function runSourceControl({
   return {
     id: RUN_FACET_ID.source,
     label: "Location",
-    anyLabel: "All",
     kind: "pills",
     options: [
       { value: "local", label: "Local" },

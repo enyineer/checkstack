@@ -1,5 +1,5 @@
 import React from "react";
-import { Flag, Trash2 } from "lucide-react";
+import { Flag } from "lucide-react";
 import {
   configOf,
   nodeTitle,
@@ -12,6 +12,7 @@ import {
   outputPortsOf,
 } from "@checkstack/voice-common";
 import {
+  ActionIcon,
   Button,
   DynamicForm,
   Input,
@@ -114,7 +115,7 @@ export function NodeInspector({
           aria-label={`Delete ${nodeLabel}`}
           onClick={onDelete}
         >
-          <Trash2 className="mr-1 h-4 w-4" aria-hidden />
+          <ActionIcon kind="delete" className="mr-1 h-4 w-4" />
           Delete
         </Button>
       </div>

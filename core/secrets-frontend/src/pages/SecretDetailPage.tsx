@@ -1,6 +1,6 @@
 import React from "react";
 import { useNavigate, useParams } from "react-router";
-import { CalendarClock, CheckCheck, RefreshCw, Trash} from "lucide-react";
+import { CalendarClock, CheckCheck, RefreshCw } from "lucide-react";
 import {
   accessApiRef,
   useApi,
@@ -19,6 +19,7 @@ import {
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import {
+  ActionIcon,
   NotFound,
   NoValue,
   Button,
@@ -210,7 +211,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
               setDeleteOpen(true);
             }}
           >
-            <Trash className="h-4 w-4" />
+            <ActionIcon kind="delete" />
             Delete
           </Button>
         )}

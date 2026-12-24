@@ -21,33 +21,45 @@ export interface ListNoun {
   plural: string;
 }
 
-/** The name of a row: the first column people read and the title of its card. */
+/**
+ * The name of a row: the first column people read and the title of its card. It
+ * is always headed "Name".
+ */
 export interface ListNameColumn<TData> {
   /** Column id, for a saved sort. Default `name`. */
   id?: string;
-  /** Default "Name". */
-  header?: string;
+  /**
+   * Whose name it is, for rows without a name of their own: a run shows the
+   * automation it belongs to, so its column is headed "Automation". Leave it
+   * out when it is the name of the row itself.
+   */
+  nameOf?: string;
   /**
    * The name as plain text. It is the title (two lines at most), what the
    * search and the sort use, and what a screen reader hears after "Edit".
    */
   text: (row: TData) => string;
+  /** The name is an identifier (a cache key), not a title: it is set in monospace. */
+  identifier?: boolean;
   /** Where the name leads. Omit it when the row opens in place (`onRowClick`). */
   to?: (row: TData) => string | undefined;
   /** One muted line under the name. */
   description?: (row: TData) => React.ReactNode;
-  /** A small mark behind the name: "Managed in Git", a severity. */
+  /** What the search finds besides the name: the description, an email address. */
+  searchValue?: (row: TData) => string | null | undefined;
+  /** A small mark behind the name: a severity, "Managed in Git". */
   badge?: (row: TData) => React.ReactNode;
   /** The least width of the column. Default 16rem. */
   width?: ColumnWidth;
 }
 
-/** The status of a row: the first column, and the line under the name on a card. */
+/**
+ * The status of a row: the first column, always headed "Status", and the line
+ * under the name on a card.
+ */
 export type ListStatusColumn<TData> = DataTableColumnFilter<TData> & {
   /** Column id, for a saved sort or filter. Default `status`. */
   id?: string;
-  /** Default "Status". */
-  header?: string;
   /** Sort by how bad it is, not by the word. */
   sortValue?: (row: TData) => SortValue;
   /** Default 8rem. */

@@ -1,10 +1,12 @@
 import React from "react";
 import {
+  ActionIcon,
   Button,
   cn,
+  DeleteIconButton,
+  IconButton,
   Input,
   Panel,
-  RowAction,
   SegmentedControl,
   Select,
   SelectContent,
@@ -23,7 +25,7 @@ import {
   RESULT_VERDICT_WORD,
 } from "@checkstack/common";
 import { describeRule } from "@checkstack/healthcheck-common";
-import { ArrowDown, ArrowUp, Copy, MoreHorizontal, Trash} from "lucide-react";
+import { ArrowDown, ArrowUp, MoreHorizontal } from "lucide-react";
 import { JsonPathInput, RuleValueInput, VerdictChip, inlineInput, inlineTrigger, type ControlA11y } from "./RuleControls";
 import {
   changeRuleField,
@@ -91,16 +93,18 @@ export function RowButtons({
   if (frame.readOnly) return null;
   return (
     <span className="ml-auto flex shrink-0 items-center gap-0.5">
-      <RowAction
+      <IconButton
         ref={(element) => frame.registerControl(`${frame.rowId}:moveUp`, element)}
-        icon={ArrowUp}
+        size="sm"
+        icon={<ArrowUp />}
         label={`Move ${noun} up (Alt+Up)`}
         disabled={!frame.canMoveUp}
         onClick={() => frame.onMove("up")}
       />
-      <RowAction
+      <IconButton
         ref={(element) => frame.registerControl(`${frame.rowId}:moveDown`, element)}
-        icon={ArrowDown}
+        size="sm"
+        icon={<ArrowDown />}
         label={`Move ${noun} down (Alt+Down)`}
         disabled={!frame.canMoveDown}
         onClick={() => frame.onMove("down")}
@@ -119,8 +123,14 @@ export function RowButtons({
       >
         <MoreHorizontal className="h-3.5 w-3.5" />
       </Button>
-      <RowAction icon={Copy} label={`Duplicate ${noun}`} disabled={!canDuplicate} onClick={frame.onDuplicate} />
-      <RowAction icon={Trash} label={`Delete ${noun}`} tone="danger" onClick={frame.onDelete} />
+      <IconButton
+        size="sm"
+        icon={<ActionIcon kind="duplicate" className="" />}
+        label={`Duplicate ${noun}`}
+        disabled={!canDuplicate}
+        onClick={frame.onDuplicate}
+      />
+      <DeleteIconButton size="sm" label={`Delete ${noun}`} onClick={frame.onDelete} />
     </span>
   );
 }

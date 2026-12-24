@@ -5,10 +5,8 @@ import {
   accessApiRef,
   mergeReads,
   readyData,
-  useGlobalScopeOptional,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { TriageApi } from "@checkstack/triage-common";
 import { Group, CatalogApi } from "../../api";
 import {
   CATALOG_CREATED_PARAM,
@@ -52,7 +50,7 @@ const CatalogLearnMore = () => (
     href={DOCS_SYSTEMS_AND_GROUPS}
     target="_blank"
     rel="noreferrer"
-    className="inline-flex items-center gap-0.5 underline underline-offset-2 hover:no-underline"
+    className={cn("inline-flex items-center gap-0.5", linkClass)}
   >
     Learn more
     <ExternalLink className="h-3 w-3" />
@@ -63,14 +61,12 @@ import { GroupEditor } from "../GroupEditor";
 import { useCatalogBrowseState } from "../../hooks/useCatalogBrowseState";
 import { groupDeleteLoses } from "./deleteCopy.logic";
 import { CatalogBrowseToolbar } from "../browse/CatalogBrowseToolbar";
-import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
 import {
   collectTagOptions,
   filterEnvironments,
   filterManagementLists,
 } from "../browse/filterEntities.logic";
-import { SystemsTab } from "./SystemsTab";
-import { resolveSystemStatuses } from "../systems/systemsTable.logic";
+import type { SystemsTabProps } from "./SystemsTab";
 import { GroupsTab } from "./GroupsTab";
 import { EnvironmentsTab } from "./EnvironmentsTab";
 import { catalogContract } from "@checkstack/catalog-common";
@@ -86,8 +82,19 @@ export type CatalogManagementSection = "systems" | "groups" | "environments";
  */
 export const CatalogManagement = ({
   section,
+  healthStatuses,
+  renderSystems,
 }: {
   section: CatalogManagementSection;
+  /** Check health per system, for the health filter of the `systems` section. */
+  healthStatuses?: CatalogHealthStatuses;
+  /**
+   * Draws the `systems` section. The Systems page brings it, because the list
+   * follows the environment of the top bar, which Groups and Environments do not.
+   */
+  renderSystems?: (
+    props: Omit<SystemsTabProps, "healthLoading" | "resolvedStatuses">,
+  ) => React.ReactNode;
 }) => {
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
@@ -156,44 +163,6 @@ export const CatalogManagement = ({
   const browse = useCatalogBrowseState();
   const tagOptions = useMemo(() => collectTagOptions(systems), [systems]);
 
-  // Bulk health reported by the optional CatalogBrowseHealthSlot filler (shared
-  // with the browse view). `null` until/unless a filler reports; powers the
-  // health filter and enables the toolbar's health control.
-  const [healthStatuses, setHealthStatuses] =
-    useState<CatalogHealthStatuses | null>(null);
-  const healthEnabled = healthStatuses !== null;
-  // Whether the shared health filler is still bulk-fetching, so the manage
-  // tabs can show a per-row placeholder instead of health badges popping in.
-  const [healthLoading, setHealthLoading] = useState(false);
-  const systemIds = useMemo(() => systems.map((s) => s.id), [systems]);
-
-  // The same one status per system the Systems table shows (issue verdict plus
-  // check health), so the Health column leads with the status word ("Down")
-  // even when an incident or SLO, not a check, took the system down.
-  const triageClient = usePluginClient(TriageApi);
-  const globalScope = useGlobalScopeOptional();
-  const issuesQuery = triageClient.getIssues.useGatedQuery(
-    {
-      scope: "all",
-      environmentId: globalScope?.environmentId ?? null,
-      includeAcknowledged: true,
-      includeSnoozed: true,
-    },
-    { enabled: section === "systems" },
-  );
-  const issuesData = readyData(issuesQuery);
-  const resolvedStatuses = useMemo(
-    () =>
-      resolveSystemStatuses({
-        systems,
-        statuses: healthStatuses ?? undefined,
-        verdicts: issuesData
-          ? new Map(issuesData.groups.map((g) => [g.systemId, g.status]))
-          : undefined,
-      }),
-    [systems, healthStatuses, issuesData],
-  );
-
   const filtered = useMemo(
     () =>
       filterManagementLists({
@@ -201,7 +170,7 @@ export const CatalogManagement = ({
         groups,
         // `applied` carries the debounced query, so typing stays smooth.
         state: { ...browse.applied, ...browse.view },
-        statuses: healthStatuses ?? undefined,
+        statuses: healthStatuses,
       }),
     [systems, groups, browse.applied, browse.view, healthStatuses],
   );
@@ -552,12 +521,6 @@ export const CatalogManagement = ({
 
       {hasContent && (
         <div className="mb-4">
-          {/* Headless health boundary (slot unfilled → renders nothing). */}
-          <CatalogBrowseHealth
-            systemIds={systemIds}
-            onStatuses={setHealthStatuses}
-            onLoading={setHealthLoading}
-          />
           {/* One toolbar: the filter state lives in the URL, so moving between
               Systems, Groups and Environments keeps the same search. */}
           <CatalogBrowseToolbar
@@ -566,38 +529,38 @@ export const CatalogManagement = ({
             onClear={sectionIsEmpty ? undefined : browse.filters.clear}
             groups={groups}
             tagOptions={tagOptions}
-            healthEnabled={healthEnabled}
+            healthEnabled={healthStatuses !== undefined}
             subject={section}
+            count={{
+              systems: { shown: visibleSystems.length, total: systems.length },
+              groups: { shown: visibleGroups.length, total: groups.length },
+              environments: { shown: visibleEnvironments.length, total: environments.length },
+            }[section]}
           />
         </div>
       )}
 
-      {section === "systems" && (
-        <SystemsTab
-          systems={visibleSystems}
-          totalCount={systems.length}
-          scope={systemsScope}
-          healthLoading={healthLoading}
-          resolvedStatuses={healthStatuses === null ? undefined : resolvedStatuses}
-          allGroups={groups}
-          systemGroupMap={systemGroupMap}
-          allEnvironments={environments}
-          systemEnvMap={systemEnvMap}
-          onAddToEnvironment={handleAddSystemEnvironment}
-          onRemoveFromEnvironment={handleRemoveSystemEnvironment}
-          onEditSystem={(s) =>
-            void navigate(catalogEditSystemHref({ systemId: s.id }))
-          }
-          onCloneSystem={(s) =>
-            void navigate(catalogCreateSystemHref({ cloneFrom: s.id }))
-          }
-          onDeleteSystem={handleDeleteSystem}
-          onBulkDeleteSystems={handleBulkDeleteSystems}
-          onAddToGroup={handleAddSystemToGroup}
-          onRemoveFromGroup={handleRemoveSystemFromGroup}
-          onClearFilters={browse.filters.clear}
-        />
-      )}
+      {section === "systems" &&
+        renderSystems?.({
+          systems: visibleSystems,
+          totalCount: systems.length,
+          scope: systemsScope,
+          allGroups: groups,
+          systemGroupMap,
+          allEnvironments: environments,
+          systemEnvMap,
+          onAddToEnvironment: handleAddSystemEnvironment,
+          onRemoveFromEnvironment: handleRemoveSystemEnvironment,
+          onEditSystem: (s) =>
+            void navigate(catalogEditSystemHref({ systemId: s.id })),
+          onCloneSystem: (s) =>
+            void navigate(catalogCreateSystemHref({ cloneFrom: s.id })),
+          onDeleteSystem: handleDeleteSystem,
+          onBulkDeleteSystems: handleBulkDeleteSystems,
+          onAddToGroup: handleAddSystemToGroup,
+          onRemoveFromGroup: handleRemoveSystemFromGroup,
+          onClearFilters: browse.filters.clear,
+        })}
 
       {section === "groups" && (
         <GroupsTab

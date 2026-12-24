@@ -4,6 +4,7 @@ import { AlertTriangle, Puzzle } from "lucide-react";
 import { countLabel } from "@checkstack/common";
 import {
   Badge,
+  linkClass,
   MarkdownBlock,
   Select,
   SelectContent,
@@ -88,7 +89,7 @@ function About({
             {docs.references?.map((reference) => (
               <li key={reference.field}>
                 <code className="font-mono text-xs">{reference.field}</code> refers to{" "}
-                <Link to={hrefForKind(reference.kind)} className="text-link underline underline-offset-2">
+                <Link to={hrefForKind(reference.kind)} className={linkClass}>
                   {reference.kind}
                 </Link>
                 . <span className="text-muted-foreground">{reference.description}</span>
@@ -104,7 +105,7 @@ function About({
             {docs.dependsOn?.map((name, index) => (
               <span key={name}>
                 {index > 0 && ", "}
-                <Link to={hrefForKind(name)} className="text-link underline underline-offset-2">
+                <Link to={hrefForKind(name)} className={linkClass}>
                   {name}
                 </Link>
               </span>

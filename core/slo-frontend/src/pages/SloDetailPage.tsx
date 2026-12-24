@@ -18,6 +18,7 @@ import { SLO_TIER_WORD, sloAccess, sloResourceTypes, sloRoutes } from "@checksta
 import { resolveRoute } from "@checkstack/common";
 import { SloApi } from "../api";
 import {
+  classifyBurnRate,
   describeBudgetRemaining,
   describeMeasures,
   sloIdentity,
@@ -25,7 +26,6 @@ import {
 import { useCheckNames } from "../useCheckNames";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
-import { BurnRateIndicator } from "../components/BurnRateIndicator";
 import { StreakCounter } from "../components/StreakCounter";
 import { AttributionChart } from "../components/AttributionChart";
 import { DowntimeTimeline } from "../components/DowntimeTimeline";
@@ -48,19 +48,26 @@ import {
   Skeleton,
   formatPercent,
   HIDDEN_SYSTEM_LABEL,
-  NoValue,
+  NO_VALUE,
+  StatTile,
+  ActionIcon,
+  type Tone,
 } from "@checkstack/ui";
 import {
   Clock,
-  Shield,
-  TrendingUp,
   Flame,
   Award,
   BarChart3,
-  Edit2,
   LineChart,
 } from "lucide-react";
 import { subDays } from "date-fns";
+
+const BURN_RATE_TONE: Record<ReturnType<typeof classifyBurnRate>, Tone> = {
+  unknown: "neutral",
+  good: "success",
+  warn: "neutral",
+  bad: "danger",
+};
 
 /**
  * A card fed by one read: hidden when the caller may not read it, the error
@@ -234,7 +241,7 @@ const SloDetailPageContent: React.FC = () => {
               )
             }
           >
-            <Edit2 className="h-4 w-4" />
+            <ActionIcon kind="edit" />
             Edit SLO
           </Button>
         ) : undefined
@@ -257,79 +264,50 @@ const SloDetailPageContent: React.FC = () => {
       )}
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Shield className="w-4 h-4" />
-              Current availability
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {status.currentAvailability === null
-                ? <NoValue />
-                : formatPercent(status.currentAvailability, {
-                    alreadyPercent: true,
-                    fractionDigits: 2,
-                  })}
-            </div>
-            <div className="text-sm text-muted-foreground mt-1">
-              Target: {objective.target}%
-            </div>
-          </CardContent>
-        </Card>
+        <StatTile
+          label="Current availability"
+          value={
+            status.currentAvailability === null
+              ? NO_VALUE
+              : formatPercent(status.currentAvailability, {
+                  alreadyPercent: true,
+                  fractionDigits: 2,
+                })
+          }
+          note={`Target: ${objective.target}%`}
+        />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <Clock className="w-4 h-4" />
-              Error budget
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              {describeBudgetRemaining({
-                remainingMinutes: status.errorBudgetRemainingMinutes,
-              }).value}
-              <span className="text-lg text-muted-foreground"> min left</span>
-            </div>
-            {status.errorBudgetRemainingMinutes <= 0 && (
-              <div className="mt-1 text-sm text-muted-foreground">
-                The budget is used up.
-              </div>
-            )}
+        <StatTile
+          label="Error budget"
+          value={`${
+            describeBudgetRemaining({
+              remainingMinutes: status.errorBudgetRemainingMinutes,
+            }).value
+          } min left`}
+          note={
+            status.errorBudgetRemainingMinutes <= 0
+              ? "The budget is used up."
+              : undefined
+          }
+          footer={
             <ErrorBudgetBar
               consumedPercent={100 - status.errorBudgetRemainingPercent}
-              warningThreshold={
-                objective.burnRateThresholds.warningPercent
-              }
-              criticalThreshold={
-                objective.burnRateThresholds.criticalPercent
-              }
+              warningThreshold={objective.burnRateThresholds.warningPercent}
+              criticalThreshold={objective.burnRateThresholds.criticalPercent}
               label="Budget consumption"
             />
-          </CardContent>
-        </Card>
+          }
+        />
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm text-muted-foreground flex items-center gap-2">
-              <TrendingUp className="w-4 h-4" />
-              Burn rate
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-3xl font-bold">
-              <BurnRateIndicator burnRate={status.burnRate} />
-            </div>
-            <div
-              className="text-xs text-muted-foreground mt-1"
-              title="How fast the error budget is being used"
-            >
-              1x uses the budget up exactly at the end of the window.
-            </div>
-          </CardContent>
-        </Card>
+        <StatTile
+          label="Burn rate"
+          value={
+            status.burnRate === null ? NO_VALUE : `${status.burnRate.toFixed(1)}x`
+          }
+          tone={BURN_RATE_TONE[classifyBurnRate({ burnRate: status.burnRate })]}
+          hoverTitle="How fast the error budget is being used"
+          note="1x uses the budget up exactly at the end of the window."
+        />
       </div>
 
       {/* Streak & Achievements Row */}

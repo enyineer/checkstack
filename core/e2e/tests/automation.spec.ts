@@ -38,7 +38,7 @@ async function createServiceAccount({
 }): Promise<void> {
   await page.goto("/settings/access/applications");
   await expect(
-    page.getByRole("heading", { name: "External applications" }),
+    page.getByRole("button", { name: "New application" }),
   ).toBeVisible({ timeout: 20_000 });
 
   await page.getByRole("button", { name: "New application" }).click();
@@ -296,7 +296,7 @@ test.describe("automations", () => {
   test("the runs page renders an empty state", async ({ page }) => {
     await page.goto("/automations");
     await listRow({ page, text: AUTOMATION_NAME })
-      .getByRole("button", { name: "View runs" })
+      .getByRole("link", { name: "View runs" })
       .click();
 
     await expect(
@@ -320,7 +320,10 @@ test.describe("automations", () => {
     const row = listRow({ page, text: AUTOMATION_NAME });
     await expect(row).toBeVisible({ timeout: 20_000 });
 
-    await row.getByRole("button", { name: "Delete automation" }).click();
+    await row
+      .getByRole("button", { name: `More actions for ${AUTOMATION_NAME}` })
+      .click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     // Confirmation modal.
     const confirm = page.getByRole("dialog");

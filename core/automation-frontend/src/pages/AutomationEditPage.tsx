@@ -860,7 +860,7 @@ const AutomationEditContent: React.FC = () => {
                 disabled={isSaving || validateMutation.isPending}
               >
                 <Save className="mr-1 h-4 w-4" />
-                Save
+                Save changes
               </Button>
             </>
           )}

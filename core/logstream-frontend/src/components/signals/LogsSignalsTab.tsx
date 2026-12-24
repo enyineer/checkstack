@@ -3,17 +3,16 @@ import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
   ChartCard,
-  Panel,
   DataTable,
   EmptyState,
   QueryErrorState,
   Skeleton,
   StackedTimeline,
-  StatusBadge,
   VirtualList,
   cn,
   formatNumber,
-  type DataTableColumn,
+  type ListColumns,
+  StatusBadge,
 } from "@checkstack/ui";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
@@ -31,8 +30,9 @@ import {
   type SignalsFilterOptions,
 } from "@checkstack/telemetry-common";
 import { NoStreamsState, SignalsScopeNotice } from "@checkstack/telemetry-frontend";
-import { countLabel, loadErrorText } from "@checkstack/common";
+import { loadErrorText } from "@checkstack/common";
 import { BellPlus, ScrollText } from "lucide-react";
+import { patternText } from "../../lib/pattern-text";
 import { mergeOlderEvents } from "../../lib/explore-filters";
 import {
   SEVERITY_STACK_LABELS,
@@ -50,7 +50,6 @@ import { LogEventRow } from "../LogEventRow";
 import { LinkedToPatternPanel } from "./LinkedToPatternPanel";
 import { CreatePatternAlertDialog } from "./CreatePatternAlertDialog";
 import { useCanCreatePatternAlert } from "../../hooks/usePatternAlertAccess";
-import { PatternTemplate } from "../PatternTemplate";
 
 const PAGE_LIMIT = 100;
 const TOP_PATTERNS = 10;
@@ -255,69 +254,58 @@ export function LogsSignalsTab({
     [options.stream],
   );
 
-  const patternColumns: DataTableColumn<PatternRow>[] = [
-    {
+  const patternColumns: ListColumns<PatternRow> = {
+    name: {
       id: "pattern",
-      header: "Pattern",
-      cell: (row) => (
-        <Button
-          variant="link"
-          size="inline"
-          className="min-w-0 text-left text-foreground"
-          onClick={() => setFilters({ pattern: row.pattern.id })}
-        >
-          <PatternTemplate template={row.pattern.template} />
-        </Button>
-      ),
+      text: (row) => patternText({ template: row.pattern.template }),
     },
-    {
-      id: "level",
-      header: "Level",
-      cell: (row) => (
-        <StatusBadge
-          status={logSeverityToKind({ band: row.pattern.band })}
-          label={severityBandLabel(row.pattern.band)}
-        />
-      ),
-    },
-    {
-      id: "stream",
-      header: "Stream",
-      cell: (row) => (
-        <span className="text-sm text-muted-foreground">
-          {streamNames.get(row.pattern.streamId) ?? "Unknown stream"}
-        </span>
-      ),
-    },
-    {
-      id: "lines",
-      header: "Lines",
-      headClassName: "text-right",
-      cellClassName: "text-right",
-      cell: (row) => (
-        <span className="numeric">{formatNumber(row.pattern.totalCount)}</span>
-      ),
-    },
-    ...(canCreateAlert
-      ? [
-          {
-            id: "actions",
-            header: "",
-            cell: (row: PatternRow) => (
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Alert when this pattern appears"
-                title="Alert when this pattern appears"
-                onClick={() => setAlertPattern(row.pattern)}
-              >
-                <BellPlus className="h-4 w-4" />
-              </Button>
-            ),
-          } satisfies DataTableColumn<PatternRow>,
-        ]
-      : []),
-  ];
+    facts: [
+      {
+        id: "level",
+        header: "Severity",
+        priority: "high",
+        card: true,
+        sortValue: (row) => row.pattern.severityMax,
+        cell: (row) => <StatusBadge status={logSeverityToKind({ band: row.pattern.band })} size="sm" label={severityBandLabel(row.pattern.band)} />,
+      },
+      {
+        id: "stream",
+        header: "Stream",
+        priority: "low",
+        card: true,
+        width: "10rem",
+        sortValue: (row) =>
+          streamNames.get(row.pattern.streamId) ?? "Unknown stream",
+        cell: (row) => (
+          <span className="text-sm text-muted-foreground">
+            {streamNames.get(row.pattern.streamId) ?? "Unknown stream"}
+          </span>
+        ),
+      },
+      {
+        id: "lines",
+        header: "Lines",
+        priority: "high",
+        card: true,
+        width: "6rem",
+        numeric: true,
+        sortValue: (row) => row.pattern.totalCount,
+        cell: (row) => (
+          <span className="numeric">{formatNumber(row.pattern.totalCount)}</span>
+        ),
+      },
+    ],
+    actions: (row) =>
+      canCreateAlert
+        ? {
+            primary: {
+              label: "Create alert",
+              icon: BellPlus,
+              onClick: () => setAlertPattern(row.pattern),
+            },
+          }
+        : undefined,
+  };
 
   const selectedPattern = filters.pattern
     ? (patternsData?.patterns ?? []).find(
@@ -396,40 +384,7 @@ export function LogsSignalsTab({
             data={patternRows}
             columns={patternColumns}
             getRowId={(row) => row.pattern.id}
-            renderMobileCard={(row) => (
-              <Panel>
-                <Button
-                  variant="link"
-                  size="inline"
-                  className="block w-full text-left text-foreground"
-                  onClick={() => setFilters({ pattern: row.pattern.id })}
-                >
-                  <PatternTemplate template={row.pattern.template} />
-                </Button>
-                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                  <StatusBadge
-                    status={logSeverityToKind({ band: row.pattern.band })}
-                    label={severityBandLabel(row.pattern.band)}
-                  />
-                  <span>
-                    {streamNames.get(row.pattern.streamId) ?? "Unknown stream"}
-                  </span>
-                  <span className="numeric">
-                    {countLabel({ count: row.pattern.totalCount, singular: "line" })}
-                  </span>
-                  {canCreateAlert && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setAlertPattern(row.pattern)}
-                    >
-                      <BellPlus className="h-4 w-4" />
-                      Alert
-                    </Button>
-                  )}
-                </div>
-              </Panel>
-            )}
+            onRowClick={(row) => setFilters({ pattern: row.pattern.id })}
           />
         </section>
       )}

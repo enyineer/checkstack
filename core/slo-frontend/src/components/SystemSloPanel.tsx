@@ -4,7 +4,7 @@ import { usePluginClient } from "@checkstack/frontend-api";
 import type { System } from "@checkstack/catalog-common";
 import { sloRoutes } from "@checkstack/slo-common";
 import { resolveRoute } from "@checkstack/common";
-import { Panel, QueryBoundary, SloScale, StatusGlyph, NoValue } from "@checkstack/ui";
+import { KpiValue, NO_VALUE, Panel, QueryBoundary, SloScale, StatusGlyph } from "@checkstack/ui";
 import { SloApi } from "../api";
 import { buildSloCards, type SloCardModel } from "./sloCards.logic";
 
@@ -18,7 +18,7 @@ interface Props {
   onLoadingChange?: (sourceId: string, loading: boolean) => void;
 }
 
-/** One SLO: glyph + name, the big mono availability, the error-budget ruler, a note. */
+/** One SLO: glyph + name, the big availability, the error-budget ruler, a note. */
 const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
   <Panel
     as="section"
@@ -35,12 +35,11 @@ const SloCard: React.FC<{ card: SloCardModel }> = ({ card }) => (
         {card.name} · {card.targetLabel}
       </span>
     </Link>
-    <div className="numeric font-mono text-2xl leading-8 text-foreground">
-      {card.value ?? <NoValue />}
-      {card.value !== null && (
-        <span className="text-[0.6em] text-muted-foreground">%</span>
-      )}
-    </div>
+    <KpiValue
+      size="lg"
+      value={card.value ?? NO_VALUE}
+      unit={card.value === null ? undefined : "%"}
+    />
     <SloScale
       remainingPercent={card.remainingPercent}
       status={card.status}

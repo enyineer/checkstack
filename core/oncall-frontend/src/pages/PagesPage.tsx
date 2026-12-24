@@ -14,13 +14,13 @@ import { oncallRoutes, type Page } from "@checkstack/oncall-common";
 import {
   Button,
   DataTable,
+  DateTimeText,
   EmptyState,
   LoadingSpinner,
+  linkClass,
   PageLayout,
   QueryBoundary,
-  formatRelativeTime,
-  type DataTableColumn,
-  Panel,
+  type ListColumns,
   useNow,
   NoValue,
 } from "@checkstack/ui";
@@ -59,84 +59,77 @@ const PagesPageContent: React.FC = () => {
     OncallApi.contract.createPolicy,
   );
 
-  const columns: DataTableColumn<Page>[] = [
-    {
-      id: "title",
-      header: "Page",
-      sortValue: (p) => p.title,
-      searchValue: (p) => `${p.title} ${p.systemName ?? ""}`,
-      cell: (p) => (
-        <div className="min-w-0">
-          <Link to={pageHref(p.id)} className="font-medium hover:underline">
-            {p.title}
-          </Link>
-          <div className="text-xs text-muted-foreground">
-            {p.systemName ? (
-              <Link
-                to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                  systemId: p.systemId,
-                })}
-                className="hover:underline"
-              >
-                {p.systemName}
-              </Link>
-            ) : (
-              "Unknown system"
+  const columns: ListColumns<Page> = {
+    status: {
+      sortValue: (p) => p.status,
+      width: "10rem",
+      cell: (p) => {
+        const countdown = escalationCountdown({ page: p, now });
+        return (
+          <div className="space-y-0.5">
+            <PageStatusBadge status={p.status} />
+            {p.status === "open" && (
+              <div className="text-xs text-muted-foreground">
+                {positionLabel({ page: p })}
+                {countdown ? `. ${countdown}` : ""}
+              </div>
             )}
           </div>
-        </div>
-      ),
+        );
+      },
     },
-    {
-      id: "status",
-      header: "Status",
-      sortValue: (p) => p.status,
-      cell: (p) => (
-        <div className="space-y-0.5">
-          <PageStatusBadge status={p.status} />
-          {p.status === "open" && (
-            <div className="whitespace-nowrap text-xs text-muted-foreground">
-              {positionLabel({ page: p })}
-              {escalationCountdown({ page: p, now })
-                ? `. ${escalationCountdown({ page: p, now })}`
-                : ""}
-            </div>
-          )}
-        </div>
-      ),
-    },
-    {
-      id: "answered",
-      header: "Answered",
-      cell: (p) => (
-        <span className="text-sm text-muted-foreground">
-          {acknowledgementLine({ page: p }) ?? <NoValue word="Nobody" />}
-        </span>
-      ),
-    },
-    {
-      id: "opened",
-      header: "Opened",
-      sortValue: (p) => p.openedAt.getTime(),
-      cell: (p) => (
-        <span className="whitespace-nowrap text-sm">
-          {formatRelativeTime(p.openedAt)}
-          {p.openedBy && (
-            <span className="text-muted-foreground">
-              {" "}
-              by {p.openedBy.name ?? "an unknown person"}
-            </span>
-          )}
-        </span>
-      ),
-    },
-    {
-      id: "actions",
-      header: "",
-      width: "16rem",
-      cell: (p) => <PageActions page={p} />,
-    },
-  ];
+    name: { id: "title", text: (p) => p.title, to: (p) => pageHref(p.id), width: "14rem" },
+    facts: [
+      {
+        id: "system",
+        header: "System",
+        priority: "medium",
+        card: true,
+        width: "8rem",
+        sortValue: (p) => p.systemName,
+        searchValue: (p) => p.systemName ?? "",
+        cell: (p) =>
+          p.systemName ? (
+            <Link
+              to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId: p.systemId })}
+              className={linkClass}
+            >
+              {p.systemName}
+            </Link>
+          ) : (
+            <NoValue word="Unknown system" />
+          ),
+      },
+      {
+        id: "answered",
+        header: "Answered",
+        priority: "low",
+        card: true,
+        width: "12rem",
+        cell: (p) => acknowledgementLine({ page: p }) ?? <NoValue word="Nobody" />,
+      },
+      {
+        id: "opened",
+        header: "Opened",
+        priority: "medium",
+        card: true,
+        width: "8rem",
+        sortValue: (p) => p.openedAt.getTime(),
+        cell: (p) => (
+          <>
+            <DateTimeText value={p.openedAt} />
+            {p.openedBy && (
+              <span className="text-muted-foreground">
+                {" "}
+                by {p.openedBy.name ?? "an unknown person"}
+              </span>
+            )}
+          </>
+        ),
+      },
+    ],
+    actions: (p) => ({ controls: <PageActions page={p} /> }),
+  };
 
   return (
     <PageLayout
@@ -164,7 +157,6 @@ const PagesPageContent: React.FC = () => {
             }}
             columns={columns}
             getRowId={(p) => p.id}
-            searchPlaceholder="Search pages..."
             emptyState={
               <EmptyState
                 icon={<BellRing className="size-10" />}
@@ -193,30 +185,6 @@ const PagesPageContent: React.FC = () => {
                   : {})}
               />
             }
-            renderMobileCard={(p) => (
-              <Panel className="space-y-2">
-                <Link
-                  to={pageHref(p.id)}
-                  className="font-medium hover:underline"
-                >
-                  {p.title}
-                </Link>
-                <div className="text-xs text-muted-foreground">
-                  {p.systemName ?? "Unknown system"} ·{" "}
-                  {formatRelativeTime(p.openedAt)}
-                </div>
-                <PageStatusBadge status={p.status} />
-                {p.status === "open" && (
-                  <div className="text-xs text-muted-foreground">
-                    {positionLabel({ page: p })}
-                    {escalationCountdown({ page: p, now })
-                      ? `. ${escalationCountdown({ page: p, now })}`
-                      : ""}
-                  </div>
-                )}
-                <PageActions page={p} />
-              </Panel>
-            )}
           />
         )}
       </QueryBoundary>

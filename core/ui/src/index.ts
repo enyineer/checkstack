@@ -62,6 +62,7 @@ export {
   type ConfirmDeleteOptions,
 } from "./components/confirmActions.logic";
 export * from "./components/CancelButton";
+export * from "./components/SettingsSaveBar";
 export {
   CountPill,
   type CountPillProps,
@@ -112,7 +113,6 @@ export {
   type ColumnPriority,
   type ColumnWidth,
   DataTable,
-  type DataTableColumn,
   type DataTableColumnFilter,
   type DataTableFacet,
   type DataTableFacetControl,
@@ -140,11 +140,13 @@ export {
   teamColumn,
   timeColumn,
 } from "./components/DataTable";
+export { ActionIcon, type ActionKind } from "./components/ActionIcon";
 export {
   RowAction,
   RowActionCluster,
   type RowActionCommand,
   type RowActionLink,
+  type RowActionLook,
   RowActionMenu,
   type RowActionMenuItem,
   type RowActionProps,

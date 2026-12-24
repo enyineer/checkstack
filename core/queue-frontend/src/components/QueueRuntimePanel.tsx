@@ -22,19 +22,31 @@ import {
   formatRelativeTime,
   QueryBoundary,
   Spinner,
+  StatTile,
+  formatNumber,
+  NO_VALUE,
+  type Tone,
 } from "@checkstack/ui";
-import { CountTile } from "./CountTile";
 import { JobsTableBody, PAGE_SIZE } from "./JobsTable";
-import {
-  Activity,
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Hourglass,
-  Loader2,
-} from "lucide-react";
+import { Activity } from "lucide-react";
 
 const REFRESH_INTERVAL_MS = 5000;
+
+/** Completed reads green and failed red; every other bucket is a plain count. */
+const stateTone = ({ state }: { state: JobStateDto }): Tone => {
+  const kind = jobStateToKind({ state });
+  if (kind === "up") return "success";
+  if (kind === "down") return "danger";
+  return "neutral";
+};
+
+const countValue = ({
+  loading,
+  value,
+}: {
+  loading: boolean;
+  value: number | undefined;
+}): string => (loading || value === undefined ? NO_VALUE : formatNumber(value));
 
 const EMPTY_TITLE: Record<JobStateDto, string> = {
   scheduled: "No scheduled jobs.",
@@ -174,35 +186,35 @@ export const QueueRuntimePanel = () => {
             />
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <CountTile
+              <StatTile
                 label="Pending"
-                value={isLoading ? undefined : stats?.pending}
-                icon={Clock}
-                status={jobStateToKind({ state: "pending" })}
+                value={countValue({ loading: isLoading, value: stats?.pending })}
+                note="jobs"
+                tone={stateTone({ state: "pending" })}
               />
-              <CountTile
+              <StatTile
                 label="Delayed"
-                value={isLoading ? undefined : stats?.delayed}
-                icon={Hourglass}
-                status={jobStateToKind({ state: "delayed" })}
+                value={countValue({ loading: isLoading, value: stats?.delayed })}
+                note="jobs"
+                tone={stateTone({ state: "delayed" })}
               />
-              <CountTile
+              <StatTile
                 label="Processing"
-                value={isLoading ? undefined : stats?.processing}
-                icon={Loader2}
-                status={jobStateToKind({ state: "active" })}
+                value={countValue({ loading: isLoading, value: stats?.processing })}
+                note="jobs"
+                tone={stateTone({ state: "active" })}
               />
-              <CountTile
+              <StatTile
                 label="Completed"
-                value={isLoading ? undefined : stats?.completed}
-                icon={CheckCircle2}
-                status={jobStateToKind({ state: "completed" })}
+                value={countValue({ loading: isLoading, value: stats?.completed })}
+                note="jobs"
+                tone={stateTone({ state: "completed" })}
               />
-              <CountTile
+              <StatTile
                 label="Failed"
-                value={isLoading ? undefined : stats?.failed}
-                icon={AlertTriangle}
-                status={jobStateToKind({ state: "failed" })}
+                value={countValue({ loading: isLoading, value: stats?.failed })}
+                note="jobs"
+                tone={stateTone({ state: "failed" })}
               />
             </div>
           )}

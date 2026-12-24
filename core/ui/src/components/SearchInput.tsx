@@ -1,17 +1,20 @@
 import * as React from "react";
 import { Search, X } from "lucide-react";
-import { cn, type ControlSize, touchTarget } from "../utils";
+import { cn, type ControlSize, focusRing, touchTarget } from "../utils";
 import { Input } from "./Input";
 
 export interface SearchInputProps
   extends Omit<
     React.InputHTMLAttributes<HTMLInputElement>,
-    "value" | "onChange" | "type" | "aria-label"
+    "value" | "onChange" | "type" | "aria-label" | "placeholder"
   > {
   value: string;
   onValueChange: (value: string) => void;
-  /** Accessible name. Required: a search field has no visible label. */
-  ariaLabel: string;
+  /**
+   * What is searched, in the plural: "systems". The field words the rest
+   * ("Search systems"), as placeholder and as accessible name.
+   */
+  what: string;
   /** `sm`: the dense height for toolbars and filter bars. */
   controlSize?: ControlSize;
   /** Called after the clear button empties the field (default: just clears). */
@@ -27,7 +30,7 @@ export interface SearchInputProps
  */
 export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
   (
-    { value, onValueChange, ariaLabel, controlSize, onClear, className, placeholder = "Search", ...rest },
+    { value, onValueChange, what, controlSize, onClear, className, ...rest },
     ref,
   ) => {
     const clear = () => {
@@ -42,8 +45,9 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           ref={ref}
           type="text"
           role="searchbox"
-          aria-label={ariaLabel}
-          placeholder={placeholder}
+          aria-label={`Search ${what}`}
+          // ui-kit-allow: search-words the field that writes these words
+          placeholder={`Search ${what}`}
           controlSize={controlSize}
           value={value}
           onChange={(event) => onValueChange(event.target.value)}
@@ -62,7 +66,8 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             aria-label="Clear search"
             onClick={clear}
             className={cn(
-              "absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(pointer:coarse)]:right-0",
+              "absolute right-1 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-sm text-muted-foreground hover:bg-hover hover:text-foreground [@media(pointer:coarse)]:right-0",
+              focusRing,
               touchTarget,
             )}
           >

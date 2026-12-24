@@ -2,10 +2,11 @@ import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import {
   Button,
-  Card,
   cn,
   DataTable,
-  type DataTableColumn,
+  type ListColumns,
+  StatTile,
+  timeColumn,
   LoadingSkeleton,
   QueryErrorState,
   Select,
@@ -14,9 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   EmptyState,
-  KpiValue,
   StatusBadge,
-  formatDateTime,
   FormGrid,
   FormRow,
   FormGridAction,
@@ -52,15 +51,6 @@ const ERROR_MESSAGE_MAX = 120;
  */
 const truncate = (value: string, max: number): string =>
   value.length > max ? `${value.slice(0, max - 1)}…` : value;
-
-/**
- * Format an attempt timestamp as local-time with a relative hint.
- * Mirrors `NotificationsPage`'s `formatDate` voice without depending
- * on it (a tiny helper, not worth a shared util yet).
- */
-const formatAttemptedAt = (raw: Date | string): string => {
-  return formatDateTime(raw);
-};
 
 const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
   <StatusBadge
@@ -118,46 +108,59 @@ export const DeliveryAttemptsSection = () => {
     [strategies],
   );
 
-  const columns: DataTableColumn<DeliveryAttempt>[] = [
-    {
-      id: "attemptedAt",
-      header: "Attempted at",
-      sortValue: (attempt) => new Date(attempt.attemptedAt).getTime(),
-      cellClassName: "whitespace-nowrap",
-      cell: (attempt) => formatAttemptedAt(attempt.attemptedAt),
-    },
-    {
-      id: "strategy",
-      header: "Channel",
-      sortValue: (attempt) => channelName(attempt.strategyQualifiedId),
-      cell: (attempt) => channelName(attempt.strategyQualifiedId),
-    },
-    {
-      id: "status",
-      header: "Status",
+  const columns: ListColumns<DeliveryAttempt> = {
+    status: {
       sortValue: (attempt) => attempt.status,
       cell: (attempt) => <AttemptStatus status={attempt.status} />,
     },
-    {
-      id: "duration",
-      header: "Duration",
-      sortValue: (attempt) => attempt.durationMs,
-      cellClassName: "whitespace-nowrap text-muted-foreground",
-      cell: (attempt) => formatAttemptDuration({ durationMs: attempt.durationMs }),
+    name: {
+      id: "strategy",
+      nameOf: "Channel",
+      text: (attempt) => channelName(attempt.strategyQualifiedId),
     },
-    {
-      id: "error",
-      header: "Error",
-      cellClassName: "max-w-md text-xs text-muted-foreground",
-      cell: (attempt) => (
-        <span title={attempt.errorMessage ?? undefined}>
-          {attempt.errorMessage
-            ? truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)
-            : <NoValue />}
-        </span>
-      ),
-    },
-  ];
+    facts: [
+      {
+        id: "duration",
+        header: "Duration",
+        priority: "medium",
+        card: true,
+        width: "7rem",
+        numeric: true,
+        sortValue: (attempt) => attempt.durationMs,
+        cell: (attempt) => (
+          <span className="text-muted-foreground">
+            {formatAttemptDuration({ durationMs: attempt.durationMs })}
+          </span>
+        ),
+      },
+      {
+        id: "error",
+        header: "Error",
+        priority: "low",
+        card: true,
+        width: "20rem",
+        cell: (attempt) => (
+          <span
+            className="text-xs text-muted-foreground"
+            title={attempt.errorMessage ?? undefined}
+          >
+            {attempt.errorMessage ? (
+              truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)
+            ) : (
+              <NoValue />
+            )}
+          </span>
+        ),
+      },
+      timeColumn<DeliveryAttempt>({
+        id: "attemptedAt",
+        header: "Attempted",
+        mode: "datetime",
+        width: "11rem",
+        value: (attempt) => attempt.attemptedAt,
+      }),
+    ],
+  };
 
   // No client-side `isAdmin` gate: the `getDeliveryAttempts` procedure
   // is locked behind `notificationAccess.admin` at the contract layer
@@ -186,7 +189,7 @@ export const DeliveryAttemptsSection = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All channels</SelectItem>
+              <SelectItem value="all">Any channel</SelectItem>
               {strategies.map((strategy) => (
                 <SelectItem key={strategy.qualifiedId} value={strategy.qualifiedId}>
                   {strategy.displayName}
@@ -206,7 +209,7 @@ export const DeliveryAttemptsSection = () => {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All</SelectItem>
+              <SelectItem value="all">Any status</SelectItem>
               <SelectItem value="failure">Failures</SelectItem>
               <SelectItem value="success">Successes</SelectItem>
             </SelectContent>
@@ -273,18 +276,13 @@ export const DeliveryAttemptsSection = () => {
         <>
           {/* Number-led summary: this page exists to surface failures, so
                 lead with the failure/success counts on the current page. */}
-          <div className="grid grid-cols-2 gap-3 rounded-lg border border-border bg-card p-[var(--d-pad)]">
-            <div>
-              <KpiValue
-                value={failures}
-                status={failures > 0 ? "down" : undefined}
-              />
-              <p className="mt-1 text-xs text-muted-foreground">failures</p>
-            </div>
-            <div>
-              <KpiValue value={successes} />
-              <p className="mt-1 text-xs text-muted-foreground">successes</p>
-            </div>
+          <div className="grid grid-cols-2 gap-3">
+            <StatTile
+              label="Failures"
+              value={failures}
+              tone={failures > 0 ? "danger" : "neutral"}
+            />
+            <StatTile label="Successes" value={successes} />
           </div>
 
           <DataTable
@@ -299,41 +297,6 @@ export const DeliveryAttemptsSection = () => {
                 attempt.status !== "success" && "bg-surface-inset",
               ),
             })}
-            renderMobileCard={(attempt) => {
-              const isFailure = attempt.status !== "success";
-              return (
-                <Card
-                  className={cn(
-                    "relative overflow-hidden p-3",
-                    isFailure && "border-status-down",
-                  )}
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <span
-                        className="text-sm font-medium [overflow-wrap:anywhere]"
-                        title={channelName(attempt.strategyQualifiedId)}
-                      >
-                        {channelName(attempt.strategyQualifiedId)}
-                      </span>
-                      <AttemptStatus status={attempt.status} />
-                    </div>
-                    <div className="mt-1 text-xs text-muted-foreground">
-                      {formatAttemptedAt(attempt.attemptedAt)} -{" "}
-                      {formatAttemptDuration({ durationMs: attempt.durationMs })}
-                    </div>
-                    {attempt.errorMessage && (
-                      <div
-                        className="mt-1 text-xs text-muted-foreground"
-                        title={attempt.errorMessage}
-                      >
-                        {truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)}
-                      </div>
-                    )}
-                  </div>
-                </Card>
-              );
-            }}
           />
         </>
       )}

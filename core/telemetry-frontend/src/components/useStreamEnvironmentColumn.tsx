@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import type { DataTableColumn } from "@checkstack/ui";
+import type { ListFactColumn } from "@checkstack/ui";
 import {
   buildEnvironmentFilterOptions,
   environmentCellLabel,
@@ -26,13 +26,15 @@ export function useStreamEnvironmentColumn<TStream>({
    * lookup only, so no list = no names.
    */
   environments: readonly { id: string; name: string }[] | undefined;
-}): DataTableColumn<TStream> {
+}): ListFactColumn<TStream> {
   return useMemo(() => {
     const environments = environmentList ?? [];
     return {
       id: "environment",
       header: "Environment",
       priority: "low",
+      card: true,
+      width: "10rem",
       sortValue: (stream) =>
         environmentCellLabel({
           environmentId: getEnvironmentId(stream),

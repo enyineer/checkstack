@@ -1,5 +1,4 @@
-import { DangerZone } from "@checkstack/ui";
-import { Trash } from "lucide-react";
+import { ActionIcon, DangerZone } from "@checkstack/ui";
 
 export interface StreamDangerZoneProps {
   /** The stream's name: shown in, and typed to confirm, the delete. */
@@ -34,7 +33,7 @@ export function StreamDangerZone({
     <DangerZone
       description={description}
       actionLabel="Delete stream"
-      actionIcon={<Trash className="size-4" />}
+      actionIcon={<ActionIcon kind="delete" />}
       pending={pending}
       onConfirm={onDelete}
       confirm={{
