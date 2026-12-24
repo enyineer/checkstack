@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Info, Scale } from "lucide-react";
 import {
   SettingsPageLayout,
@@ -7,50 +7,35 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  DataTable,
-  type ListColumns,
+  FactList,
+  LoadingSkeleton,
+  NoValue,
+  QueryErrorState,
+  SettingsLink,
   StatTile,
-  LoadingSpinner,
   StatusGlyph,
   Subheading,
-  Alert,
-  AlertDescription,
   linkClass,
   cn,
 } from "@checkstack/ui";
-import { extractErrorMessage, loadErrorText } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { AboutSectionsSlot } from "@checkstack/about-common";
-import { usePluginClient, readyData } from "@checkstack/frontend-api";
 import {
-  PluginManagerApi,
-  groupPackagesByFeature,
-  pluginIdFromPackageName,
-  type PluginFeature,
+  pluginManagerSettingsPage,
+  versionText,
 } from "@checkstack/pluginmanager-common";
 import { AboutHero } from "./AboutHero";
 
-interface PluginInfo {
-  name: string;
-  version: string;
-  type: "backend" | "frontend" | "common";
-}
-
+/** The answer of `GET /api/about`. */
 interface AboutInfo {
   /**
-   * The platform release version: what the GitHub release is tagged with, what
-   * the Docker image is tagged with, and what a release announcement names.
-   * Optional so a frontend talking to an older backend degrades to showing the
-   * core version alone rather than rendering "vundefined".
+   * The Checkstack release: what the GitHub release and the Docker image are
+   * tagged with, and what a release announcement names.
    */
-  releaseVersion?: string;
-  /**
-   * `@checkstack/backend`'s own package version. Moves only when that package
-   * changes, so it is usually BEHIND the release version - which is exactly
-   * why both are shown, explicitly labeled.
-   */
-  coreVersion: string;
-  plugins: PluginInfo[];
+  releaseVersion: string;
+  /** Names and versions come from the same helper as on the Plugins page. */
+  plugins: Array<{ title: string; version?: string; installed: boolean }>;
 }
 
 /** Where a release tag lives, so the shown number is verifiable in one click. */
@@ -63,67 +48,21 @@ const RELEASE_TAG_URL = "https://github.com/enyineer/checkstack/releases/tag/v";
 const PANEL_CLASS =
   "rounded-lg border border-border bg-card p-[var(--d-pad)]";
 
-const pluginColumns: ListColumns<PluginFeature<PluginInfo>> = {
-  name: { text: (feature) => feature.title, width: "14rem" },
-  facts: [
-    {
-      id: "version",
-      header: "Version",
-      priority: "high",
-      card: true,
-      numeric: true,
-      sortValue: (feature) => feature.version,
-      searchValue: (feature) => feature.version,
-      cell: (feature) => feature.version,
-    },
-  ],
-};
-
 export function AboutPage() {
-  const pluginClient = usePluginClient(PluginManagerApi);
   const [aboutInfo, setAboutInfo] = useState<AboutInfo | undefined>();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | undefined>();
+  const [error, setError] = useState<unknown>();
 
-  useEffect(() => {
-    const fetchAboutInfo = async () => {
-      try {
-        const response = await fetch("/api/about");
-        if (!response.ok) {
-          throw new Error(`Failed to fetch about info: ${response.status}`);
-        }
-        const data = (await response.json()) as AboutInfo;
-        setAboutInfo(data);
-      } catch (error) {
-        setError(extractErrorMessage(error, loadErrorText({ thing: "the version details" })));
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    void fetchAboutInfo();
+  const load = useCallback(async () => {
+    setError(undefined);
+    try {
+      const response = await fetch("/api/about");
+      if (!response.ok) throw new Error(response.statusText);
+      setAboutInfo((await response.json()) as AboutInfo);
+    } catch (error_) {
+      setError(error_);
+    }
   }, []);
-
-  const pluginIds = useMemo(
-    () => [
-      ...new Set(
-        (aboutInfo?.plugins ?? []).map((p) =>
-          pluginIdFromPackageName({ name: p.name }),
-        ),
-      ),
-    ],
-    [aboutInfo],
-  );
-  const titlesRead = pluginClient.getPluginTitles.useGatedQuery(
-    { pluginIds },
-    { enabled: pluginIds.length > 0 },
-  );
-  const titles = readyData(titlesRead)?.titles;
-  const features = useMemo(
-    () =>
-      groupPackagesByFeature({ packages: aboutInfo?.plugins ?? [], titles: titles ?? {} }),
-    [aboutInfo, titles],
-  );
+  useEffect(() => void load(), [load]);
 
   return (
     <SettingsPageLayout title="About this installation">
@@ -162,12 +101,12 @@ export function AboutPage() {
                 Allowed
               </Subheading>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
-                <li className="py-1.5 first:pt-0">Internal company use</li>
+                <li className="py-1.5 first:pt-0">Use inside your company</li>
                 <li className="py-1.5">Personal projects</li>
                 <li className="py-1.5">Research and education</li>
-                <li className="py-1.5">Modification and redistribution</li>
+                <li className="py-1.5">Changing it and passing it on</li>
                 <li className="py-1.5 last:pb-0">
-                  Building applications on top
+                  Building your own applications on top of it
                 </li>
               </ul>
             </div>
@@ -181,16 +120,16 @@ export function AboutPage() {
                 Not allowed
               </Subheading>
               <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
-                <li className="py-1.5 first:pt-0">Selling as a managed SaaS</li>
+                <li className="py-1.5 first:pt-0">Selling it as a managed service</li>
                 <li className="py-1.5 last:pb-0">
-                  Removing license protections
+                  Removing or bypassing its license checks
                 </li>
               </ul>
             </div>
           </div>
           <p className="text-xs text-muted-foreground mt-4">
-            Need a commercial license to provide Checkstack as a managed / SaaS
-            service?{" "}
+            Do you want to offer Checkstack as a managed service? You need a
+            commercial license.{" "}
             <a
               href="mailto:hi@enking.dev"
               className={linkClass}
@@ -210,66 +149,32 @@ export function AboutPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {loading && (
-            <div className="flex justify-center py-6">
-              <LoadingSpinner />
-            </div>
-          )}
-
-          {error && (
-            <Alert tone="danger">
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
-
-          {aboutInfo && (
+          {error ? (
+            <QueryErrorState
+              error={error}
+              resource="version"
+              onRetry={() => void load()}
+            />
+          ) : aboutInfo ? (
             <div className="space-y-6">
-              {/* Two versions, side by side and labeled. The RELEASE number
-                  leads because it is the one users can match against a GitHub
-                  release, a Docker tag, or a changelog; the core package
-                  version is the supporting detail that used to be shown alone
-                  and could not be reconciled with any of those. */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                {aboutInfo.releaseVersion ? (
-                  <StatTile
-                    label="Checkstack release"
-                    value={`v${aboutInfo.releaseVersion}`}
-                    note={
-                      <a
-                        href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={cn(linkClass, "text-xs")}
-                      >
-                        Release notes and Docker tag
-                      </a>
-                    }
-                  />
-                ) : (
-                  <StatTile
-                    label="Checkstack version"
-                    value={`v${aboutInfo.coreVersion}`}
-                  />
-                )}
-              </div>
-
-              {/* Plugin versions, one row per feature (backend and frontend
-                  packages of a plugin are one plugin). */}
-              {features.length > 0 && (
-                <div>
-                  <Subheading headingLevel={4} className="mb-3">
-                    Loaded plugins ({features.length})
-                  </Subheading>
-                  <DataTable
-                    noun={{ singular: "plugin", plural: "plugins" }}
-                    data={features}
-                    columns={pluginColumns}
-                    getRowId={(feature) => feature.pluginId}
-                    defaultSort={{ columnId: "name", direction: "asc" }}
-                  />
-                </div>
-              )}
+              <StatTile
+                label="Checkstack release"
+                value={`v${aboutInfo.releaseVersion}`}
+                note={
+                  <a
+                    href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={cn(linkClass, "text-xs")}
+                  >
+                    Release notes and Docker tag
+                  </a>
+                }
+              />
+              <AboutPlugins plugins={aboutInfo.plugins} />
             </div>
+          ) : (
+            <LoadingSkeleton kind="detail" />
           )}
         </CardContent>
       </Card>
@@ -279,5 +184,38 @@ export function AboutPage() {
         Built for reliability engineers everywhere
       </p>
     </SettingsPageLayout>
+  );
+}
+
+/** The installed plugins by name; the built-in ones are part of the release, so only their number. */
+function AboutPlugins({ plugins }: Pick<AboutInfo, "plugins">) {
+  const installed = plugins
+    .filter((plugin) => plugin.installed)
+    .toSorted((a, b) => a.title.localeCompare(b.title));
+  const builtIn = plugins.length - installed.length;
+  return (
+    <div className="space-y-3">
+      <Subheading headingLevel={4}>Plugins</Subheading>
+      <p className="text-sm text-muted-foreground">
+        {countLabel({ count: builtIn, singular: "plugin is", plural: "plugins are" })} part
+        of this release, and{" "}
+        {installed.length === 0
+          ? "no others are installed"
+          : countLabel({
+              count: installed.length,
+              singular: "other is installed",
+              plural: "others are installed",
+            })}
+        . The full list is under <SettingsLink page={pluginManagerSettingsPage} />.
+      </p>
+      {installed.length > 0 ? (
+        <FactList
+          facts={installed.map(({ title, version }) => ({
+            label: title,
+            value: versionText({ version }) ?? <NoValue />,
+          }))}
+        />
+      ) : undefined}
+    </div>
   );
 }

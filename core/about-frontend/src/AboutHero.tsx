@@ -3,8 +3,7 @@ import { AppMark, GithubIcon as Github } from "@checkstack/ui";
 
 /**
  * The page's masthead: a flat Porcelain panel (border, opaque surface, no
- * shadow, gradient or blur) with the Checkstack mark. No href targets or link text
- * change.
+ * shadow, gradient or blur) with the Checkstack mark.
  */
 export function AboutHero() {
   return (
@@ -18,15 +17,15 @@ export function AboutHero() {
               Checkstack
             </h3>
             <p className="text-sm text-muted-foreground">
-              The Modern Status Page &amp; Monitoring Platform
+              The modern status page and monitoring platform.
             </p>
           </div>
         </div>
 
         <p className="mt-4 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          Monitor your systems, keep users informed, and maintain trust.
-          Checkstack combines the power of a status page, uptime monitoring, and
-          incident management into a single, extensible platform.
+          Monitor your systems and keep your users informed. Checkstack brings
+          status pages, health checks and incidents together, and plugins add
+          more.
         </p>
 
         <div className="mt-5 flex flex-wrap gap-3">
