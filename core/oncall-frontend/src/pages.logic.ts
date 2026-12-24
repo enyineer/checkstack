@@ -140,11 +140,12 @@ export function escalationCountdown({
   plan?: StepPlan;
 }): string | null {
   if (page.status !== "open" || !page.nextEscalationAt) return null;
-  const isLast =
-    plan !== undefined &&
-    page.currentLevel === plan.steps - 1 &&
-    page.cycle >= plan.repeatCount;
-  const what = isLast ? "Last step, ends" : "Next step";
+  const atLastStep = plan !== undefined && page.currentLevel === plan.steps - 1;
+  const what = atLastStep
+    ? page.cycle >= plan.repeatCount
+      ? "Last step, ends"
+      : "Starts over"
+    : "Next step";
   const ms = page.nextEscalationAt.getTime() - now.getTime();
   if (ms <= 0) return `${what} now`;
   return `${what} in ${minutesText({ minutes: Math.ceil(ms / 60_000) })}`;

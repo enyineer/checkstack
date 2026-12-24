@@ -123,7 +123,7 @@ describe("escalationCountdown", () => {
     );
     expect(
       escalationLine({ page: open(4, 1), now, plan: { steps: 2, repeatCount: 1 } }),
-    ).toBe("Step 2 of 2. Next step in 4 min");
+    ).toBe("Step 2 of 2. Starts over in 4 min");
   });
   it("says now once due, and nothing for other statuses", () => {
     expect(escalationCountdown({ page: open(-1), now })).toBe("Next step now");

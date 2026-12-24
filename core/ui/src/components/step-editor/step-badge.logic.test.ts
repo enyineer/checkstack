@@ -3,17 +3,17 @@ import { describeStepBadge, formatStepDuration } from "./step-badge.logic";
 
 describe("formatStepDuration", () => {
   it("scales from milliseconds to minutes", () => {
-    expect(formatStepDuration({ ms: 0 })).toBe("0 seconds");
+    expect(formatStepDuration({ ms: 0 })).toBe("0 s");
     expect(formatStepDuration({ ms: 142.4 })).toBe("142 ms");
     expect(formatStepDuration({ ms: 1400 })).toBe("1.4 s");
-    expect(formatStepDuration({ ms: 12_000 })).toBe("12 seconds");
+    expect(formatStepDuration({ ms: 12_000 })).toBe("12 s");
     expect(formatStepDuration({ ms: 125_000 })).toBe("2 min 5 s");
-    expect(formatStepDuration({ ms: 120_000 })).toBe("2 minutes");
+    expect(formatStepDuration({ ms: 120_000 })).toBe("2 min");
   });
 
   it("treats bad input as zero", () => {
-    expect(formatStepDuration({ ms: -5 })).toBe("0 seconds");
-    expect(formatStepDuration({ ms: Number.NaN })).toBe("0 seconds");
+    expect(formatStepDuration({ ms: -5 })).toBe("0 s");
+    expect(formatStepDuration({ ms: Number.NaN })).toBe("0 s");
   });
 });
 
