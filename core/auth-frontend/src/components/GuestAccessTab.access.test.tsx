@@ -82,10 +82,10 @@ describe("GuestAccessTab", () => {
       effective: ["catalog.viewSystems", "healthcheck.viewStatus"],
     });
     const names = screen().getAllByRole("radio").map((radio) => radio.textContent ?? "");
-    for (const title of ["Nothing", "Published pages only", "Degraded systems", "Status overview", "Choose yourself"]) {
+    for (const title of ["Nothing", "Published pages only", "Systems and their health", "Status overview", "Choose yourself"]) {
       expect(names.some((name) => name.startsWith(title))).toBe(true);
     }
-    expect(screen().getByRole("radio", { name: /^Degraded systems/ }).getAttribute("aria-checked")).toBe("true");
+    expect(screen().getByRole("radio", { name: /^Systems and their health/ }).getAttribute("aria-checked")).toBe("true");
     expectDisabled(screen().getByRole("button", { name: "No changes" }));
   });
 

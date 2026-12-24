@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import {
   DataTable,
   type ListColumns,
@@ -19,6 +19,7 @@ import {
   Spinner,
   QueryErrorState,
   DialogCancel,
+  scrollShellTo,
   usePageCreateAction,
 } from "@checkstack/ui";
 import { Plus, Crown } from "lucide-react";
@@ -59,6 +60,15 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   // The open team lives in the URL (`?team=<id>`), so a team page can be linked
   // to (the "Who can manage this" editor does) and the back button works.
   const selectedTeamId = searchParams.get("team") ?? undefined;
+
+  // The list and the team share one address, so the shell keeps the scroll of
+  // the list. A team opened from far down starts at its top; "back" is left
+  // to the shell, which restores the place in the list.
+  const navigationType = useNavigationType();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (selectedTeamId && navigationType === "PUSH" && hash === "") scrollShellTo({ top: 0 });
+  }, [selectedTeamId, navigationType, hash]);
 
   // Team form state
   const [formName, setFormName] = useState("");

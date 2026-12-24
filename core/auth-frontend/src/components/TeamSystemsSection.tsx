@@ -252,8 +252,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            You can add systems your own team is Owner of. The role also counts
-            for everything attached to the system.
+            The list has the systems you may share. The role also counts for
+            everything attached to the system.
           </p>
         </div>
       </CardContent>

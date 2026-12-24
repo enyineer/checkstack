@@ -51,6 +51,8 @@ describe("access wording", () => {
   test("every sign-in method with a form says how people sign in", async () => {
     const texts: Record<string, string> = {
       credential: "People sign in with their email and a password.",
+      github: "People sign in with their GitHub account.",
+      saml: "People sign in with their company account (SAML).",
       ldap: "People sign in with their company directory account.",
     };
     for (const [id, text] of Object.entries(texts)) {

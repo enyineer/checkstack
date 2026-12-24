@@ -187,9 +187,9 @@ export function attachedThingsRuleText({
   kind?: InheritanceKind;
 } = {}): string {
   const base =
-    "Everything attached to this system (incidents, maintenances, health checks, SLOs, streams, dashboards, status pages and dependencies) follows the teams listed here, with the same role.";
+    "The same teams and roles count for everything attached to this system, such as incidents and health checks.";
   if (kind === "operational") {
     return `${base} Incidents and maintenances for several systems follow any one of them.`;
   }
-  return `${base} Something attached to several systems can be read through any one of them, and changed only by a team that holds the Editor role on every one.`;
+  return `${base} A health check attached to several systems can be changed only by a team that can change every one of them.`;
 }

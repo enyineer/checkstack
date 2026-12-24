@@ -4,7 +4,7 @@ import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ConfirmProvider, PageLayout, ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, getShellScrollElement, PageLayout, ToastProvider } from "@checkstack/ui";
 import { expectPresent } from "./access/test-dom";
 
 const realFrontendApiModule = { ...realFrontendApi };
@@ -51,6 +51,28 @@ describe("TeamsTab", () => {
     expect(screen().getAllByText("system").length).toBeGreaterThan(0);
     expectPresent(screen().getAllByText("Newcomers")[0]!);
     expect(screen().getAllByText("0").length).toBeGreaterThan(0);
+  });
+
+  it("starts a team at its top when it is opened from far down the list", async () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        { id: "t1", name: "Payments", memberCount: 4, systemCount: 3, isManager: false },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <TeamsTab canReadTeams canManageTeams={false} onDataChange={async () => {}} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    const scroller = getShellScrollElement();
+    scroller.scrollTop = 500;
+    expect(scroller.scrollTop).toBe(500);
+    fireEvent.click(screen().getAllByRole("link", { name: "Payments" })[0]!);
+    await waitFor(() => expect(scroller.scrollTop).toBe(0));
   });
 
   it("opens a team from its name and keeps edit and delete off for a plain member", () => {

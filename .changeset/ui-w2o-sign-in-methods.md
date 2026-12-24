@@ -1,5 +1,6 @@
 ---
 "@checkstack/auth-credential-backend": patch
+"@checkstack/auth-github-backend": patch
 "@checkstack/auth-ldap-backend": patch
 "@checkstack/auth-saml-backend": patch
 ---

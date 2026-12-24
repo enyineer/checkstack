@@ -413,8 +413,8 @@ export const SystemSettingsTab: React.FC<{
       {session && (
         <SettingsSection
           id="access"
-          title="Access"
-          description="Which teams look after this system, and what they can do."
+          title="Who can manage this"
+          description="The teams that look after this system, and what they can do."
         >
           <SystemAccessSection
             system={system}

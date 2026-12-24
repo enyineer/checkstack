@@ -436,7 +436,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   id: "saml",
   kind: "external",
   label: "SAML SSO",
-  description: "Enterprise single sign-on via SAML 2.0",
+  description: "People sign in with their company account (SAML).",
   icon: "Building",
   category: "enterprise",
   order: 20,

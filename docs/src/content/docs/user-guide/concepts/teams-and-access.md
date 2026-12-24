@@ -65,7 +65,7 @@ Manage it under **Settings > Organization > Teams and access > Visitors** (`/set
 |--------|-------------------|
 | Nothing | Nothing. Published status pages and wall links stop opening for people who are not signed in. |
 | Published pages only | Published status pages and wall screens shared by link. Nothing else. |
-| Degraded systems | Which systems are degraded and why: systems, health status, dependencies, anomalies and current issues. |
+| Systems and their health | All systems, how they are doing and what is wrong with them: systems, health status, dependencies, anomalies and current issues. |
 | Status overview | The full status picture: the above plus incidents, maintenances and SLOs, published status pages, public dashboards and wall screens. |
 
 **What this means** lists what a visitor sees with your choice, by area. **Choose yourself** offers only permissions visitors may have. To **see it as a visitor**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.

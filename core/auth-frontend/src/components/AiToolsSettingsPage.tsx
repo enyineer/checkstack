@@ -57,7 +57,7 @@ export const AiToolsSettingsPage: React.FC = () => {
           <div className="space-y-4">
             <SettingsSection
               id="connections"
-              title="Let AI tools connect"
+              title="Connections"
               description="Claude Code, Claude Desktop and similar tools sign in as a person and can never do more than that person can."
             >
               <SettingsForm

@@ -76,7 +76,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   );
 
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 basis-full sm:basis-0">
       <ResourcePicker
         // Remount per type so a search of the previous type never lingers.
         key={resourceType}

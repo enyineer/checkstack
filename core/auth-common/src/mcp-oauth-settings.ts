@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineForm, defineSettings, field, withConfigMeta } from "@checkstack/common";
+import { defineSettings, field, withConfigMeta } from "@checkstack/common";
 import { authAccess } from "./access";
 
 /**
@@ -263,12 +263,6 @@ export const mcpOAuthSettingsSchema = z.object({
   refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
     OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
   ),
-});
-
-// One section: the two switches and the limit are what an administrator comes
-// for. The limits and lifetimes nobody has to touch are under "Advanced".
-defineForm(mcpOAuthSettingsSchema, {
-  sections: [{ id: "server", title: "Connections" }],
 });
 
 export type McpOAuthSettings = z.infer<typeof mcpOAuthSettingsSchema>;

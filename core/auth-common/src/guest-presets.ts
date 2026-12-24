@@ -31,7 +31,7 @@ export const GUEST_ACCESS_PRESETS: readonly GuestAccessPreset[] = [
   },
   {
     id: "degraded-systems",
-    title: "Degraded systems",
+    title: "Systems and their health",
     description:
       "Visitors can see all systems, how they are doing and what is wrong with them.",
     capabilityIds: [
