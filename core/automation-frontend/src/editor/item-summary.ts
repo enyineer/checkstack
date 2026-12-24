@@ -322,7 +322,7 @@ function rowSentence(row: FilterCondition): string {
 }
 
 /** "Severity is high" inside a sentence; a word such as "URL" keeps its capitals. */
-function insideSentence(text: string): string {
+export function insideSentence(text: string): string {
   return /^[A-Z][^A-Z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
 }
 

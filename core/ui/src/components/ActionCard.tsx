@@ -38,7 +38,7 @@ export interface ActionCardProps {
   title: string;
   /** Operator-supplied description (the action's `id`/`description` field). */
   description?: string;
-  /** Plugin/category label rendered as a subdued badge. */
+  /** Kind label, a subdued badge. Not shown when it only repeats the title. */
   category?: string;
   /** Icon (PascalCase) shown to the left of the title - lucide or brand. */
   icon?: PluginIcon;
@@ -267,7 +267,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               <span className="min-w-0 max-w-full text-sm font-semibold truncate">
                 {title}
               </span>
-              {category && (
+              {category && category !== title && (
                 <Badge variant="outline" className="shrink-0 text-xs">
                   {category}
                 </Badge>
@@ -283,7 +283,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
               ))}
             </div>
             {(summary ?? description) && (
-              <p className="text-xs truncate text-muted-foreground">
+              <p className="line-clamp-2 text-xs text-muted-foreground sm:line-clamp-1">
                 {summary ?? description}
               </p>
             )}

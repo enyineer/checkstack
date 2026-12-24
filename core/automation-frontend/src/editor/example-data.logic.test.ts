@@ -158,7 +158,8 @@ describe("describeExampleSource", () => {
     });
     expect(source.tone).toBe("warning");
     expect(source.text).toContain("no longer stored");
-    expect(source.text).toContain("schema");
+    expect(source.text).toContain("made-up example");
+    expect(source.text).not.toContain("schema");
   });
 
   it("describes a picked run with its time and status", () => {

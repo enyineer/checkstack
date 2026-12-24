@@ -197,7 +197,6 @@ const ConditionCard: React.FC<{
         id={`condition-${stableKey}`}
         title={title}
         summary={summary}
-        category="Condition"
         icon="Funnel"
         onOpenSheet={panel.open}
         actions={menuItems}

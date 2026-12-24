@@ -60,4 +60,13 @@ describe("ActionCard step-editor features", () => {
     );
     expect(getByText("Card").closest("button")!.className).toContain("min-w-0");
   });
+
+  it("shows the kind only when it says more than the title", () => {
+    const { getAllByText, rerender, getByText } = render(
+      <ActionCard id="a" title="Delay" category="Delay" />,
+    );
+    expect(getAllByText("Delay")).toHaveLength(1);
+    rerender(<ActionCard id="a" title="Create incident" category="Action" />);
+    expect(getByText("Action")).toBeTruthy();
+  });
 });

@@ -185,7 +185,7 @@ export function describeExampleSource({
 }): { text: string; tone: ExampleSourceTone } {
   if (choice.kind === "schema") {
     return {
-      text: "Values are built from each trigger's schema. They are not real data.",
+      text: "These are made-up values, not real data.",
       tone: "info",
     };
   }
@@ -194,7 +194,7 @@ export function describeExampleSource({
   }
   if (result.missingRunId) {
     return {
-      text: "The run you picked is no longer stored, so its data cannot be used. The test tools use an example built from the trigger's schema instead.",
+      text: "The run you picked is no longer stored, so its data cannot be used. The test tools use a made-up example instead.",
       tone: "warning",
     };
   }
@@ -208,7 +208,7 @@ export function describeExampleSource({
     };
   }
   return {
-    text: "This automation has not run yet, so values are built from the trigger's schema. They are not real data.",
+    text: "This automation has not run yet, so these are made-up values, not real data.",
     tone: "info",
   };
 }

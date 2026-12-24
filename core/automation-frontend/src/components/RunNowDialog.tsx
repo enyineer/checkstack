@@ -26,7 +26,7 @@ import {
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
-import { summarizeTrigger } from "../editor/item-summary";
+import { insideSentence, summarizeTrigger } from "../editor/item-summary";
 import { describeTarget } from "../editor/outcomes.logic";
 import { useTargetNamesOf } from "../editor/target/TargetNamesContext";
 import {
@@ -112,10 +112,11 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   const options = triggerOptions({
     triggers,
     nameOf: (event) => infoOf(event)?.displayName ?? "A trigger that is no longer installed",
-    detailOf: (trigger) =>
-      trigger.target
-        ? describeTarget({ target: trigger.target, names: nameOfTarget })
-        : summarizeTrigger(trigger),
+    detailOf: (trigger) => {
+      if (trigger.target) return describeTarget({ target: trigger.target, names: nameOfTarget });
+      const summary = summarizeTrigger(trigger);
+      return summary && insideSentence(summary);
+    },
   });
 
   const searchSystems = async ({ query }: { query: string }) => {

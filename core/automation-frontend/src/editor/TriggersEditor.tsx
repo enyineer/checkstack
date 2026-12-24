@@ -348,7 +348,6 @@ const TriggerCard: React.FC<{
         id={`trigger-${stableKey}`}
         title={title}
         summary={summary}
-        category="Trigger"
         icon={outcome ? "Target" : "Zap"}
         onOpenSheet={panel.open}
         actions={menuItems}
