@@ -1392,7 +1392,7 @@ interface ListFactColumn<TData> extends DataTableColumnFilter<TData> { id: strin
 
 ### ListNameColumn
 ```ts
-interface ListNameColumn<TData> { id?: string; nameOf?: string; text: (row: TData) => string; to?: (row: TData) => string | undefined; description?: (row: TData) => React.ReactNode; searchValue?: (row: TData) => string | null | undefined; badge?: (row: TData) => React.ReactNode; width?: ColumnWidth; }
+interface ListNameColumn<TData> { id?: string; nameOf?: string; text: (row: TData) => string; identifier?: boolean; to?: (row: TData) => string | undefined; description?: (row: TData) => React.ReactNode; searchValue?: (row: TData) => string | null | undefined; badge?: (row: TData) => React.ReactNode; width?: ColumnWidth; }
 ```
 
 ### ListNoun

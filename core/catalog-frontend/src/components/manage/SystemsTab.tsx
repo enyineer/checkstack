@@ -122,16 +122,15 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
   const columns: ListColumns<System> = {
     status: {
       id: "health",
-      // Keep the state badges on ONE row (side by side), matching the browse and
-      // detail views.
-      width: "9rem",
+      width: "11rem",
       cell: (system) =>
         // Hold a placeholder until the shared health fetch settles, so the
         // status badges swap in instead of popping onto an empty cell.
         props.healthLoading ? (
           <Skeleton className="h-5 w-16 rounded" />
         ) : (
-          <div className="flex items-center gap-2">
+          // Wraps: four badges in one line would leave no room for the assignments.
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             {props.resolvedStatuses && (
               <StatusBadge
                 status={props.resolvedStatuses.get(system.id) ?? "nodata"}
@@ -151,6 +150,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
     },
     name: {
       text: (system) => system.name,
+      width: "14rem",
       description: (system) => system.description,
       badge: (system) => {
         const { isLocked, provenance } = getLock({
@@ -166,9 +166,10 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
       {
         id: "groups",
         header: "Groups",
-        priority: "medium",
+        // The one place to assign a group: never hidden, the list becomes cards instead.
+        priority: "high",
         card: true,
-        width: "12rem",
+        width: "10rem",
         cell: (system) => (
           <GroupChips
             system={system}
@@ -184,9 +185,10 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
       {
         id: "environments",
         header: "Environments",
-        priority: "low",
+        // Like Groups: the control itself lives here.
+        priority: "high",
         card: true,
-        width: "12rem",
+        width: "10rem",
         cell: (system) => (
           <EnvChips
             system={system}

@@ -39,6 +39,8 @@ export interface ListNameColumn<TData> {
    * search and the sort use, and what a screen reader hears after "Edit".
    */
   text: (row: TData) => string;
+  /** The name is an identifier (a cache key), not a title: it is set in monospace. */
+  identifier?: boolean;
   /** Where the name leads. Omit it when the row opens in place (`onRowClick`). */
   to?: (row: TData) => string | undefined;
   /** One muted line under the name. */

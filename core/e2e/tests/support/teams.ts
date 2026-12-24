@@ -45,7 +45,7 @@ export async function openTeam({
   teamName: string;
 }): Promise<void> {
   await listRow({ page, text: teamName })
-    .getByRole("button", { name: teamName, exact: true })
+    .getByRole("link", { name: teamName, exact: true })
     .click({ timeout: NAV });
   // The team opens inside the "Teams and access" page (its one h1), titled at
   // level 2.

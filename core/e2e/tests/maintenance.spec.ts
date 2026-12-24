@@ -296,8 +296,8 @@ test.describe("maintenance windows", () => {
 
     const row = listRow({ page, text: WINDOW_TITLE_EDITED });
     await expect(row).toBeVisible();
-    // The delete action is the last ghost button in the row's Actions cell.
-    await row.getByRole("button").last().click();
+    await row.getByRole("button", { name: /^More actions/ }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
 
     const confirm = page.getByRole("dialog", {
       name: `Delete ${WINDOW_TITLE_EDITED}?`,

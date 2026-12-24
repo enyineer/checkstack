@@ -15,18 +15,27 @@ export function ListName<TData>({
   const to = column.to?.(row);
   const description = column.description?.(row);
   // Two lines at most, and a name without a single space still breaks.
-  const nameClass = "line-clamp-2 font-medium [overflow-wrap:anywhere]";
+  const nameClass = cn(
+    "line-clamp-2 [overflow-wrap:anywhere]",
+    column.identifier ? "font-mono text-xs" : "font-medium",
+  );
+  const idDisplay = column.identifier ? "" : undefined;
   return (
     <div className="min-w-0">
       <div className="flex min-w-0 items-start gap-2">
         {to === undefined ? (
-          <span title={text} className={cn(nameClass, "min-w-0 text-foreground")}>
+          <span
+            title={text}
+            data-id-display={idDisplay}
+            className={cn(nameClass, "min-w-0 text-foreground")}
+          >
             {text}
           </span>
         ) : (
           <Link
             to={to}
             title={text}
+            data-id-display={idDisplay}
             className={cn(
               linkClass,
               "min-w-0 rounded-sm",

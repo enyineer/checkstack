@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, mock } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { z } from "zod";
 import { defineSettings } from "@checkstack/common";
-import { SettingsForm, storedSettingsSecrets } from "./SettingsForm";
+import { followLoaded, SettingsForm, storedSettingsSecrets } from "./SettingsForm";
 import { secret } from "@checkstack/common";
 
 const retention = defineSettings({
@@ -66,6 +66,30 @@ describe("SettingsForm", () => {
       enabled: false,
       retentionDays: 14,
     });
+  });
+
+  it("stays unedited when another section saves the same settings", () => {
+    const form = (retentionDays: number) => (
+      <SettingsForm
+        settings={retention}
+        value={{ enabled: true, retentionDays }}
+        onSave={() => {}}
+      />
+    );
+    const { getByRole, queryByRole, rerender } = render(form(14));
+    rerender(form(21));
+    expect(getByRole("button", { name: "No changes" })).toBeDefined();
+    expect(queryByRole("button", { name: "Save changes" })).toBeNull();
+  });
+
+  it("keeps an edit when the stored value changes underneath it", () => {
+    expect(
+      followLoaded({
+        draft: { enabled: false, retentionDays: 14 },
+        before: { enabled: true, retentionDays: 14 },
+        next: { enabled: true, retentionDays: 21 },
+      }),
+    ).toEqual({ enabled: false, retentionDays: 21 });
   });
 
   it("edits a time-keyed number (retentionDays) as a duration, stored in days", () => {

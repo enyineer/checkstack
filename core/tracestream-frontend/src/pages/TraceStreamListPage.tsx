@@ -1,5 +1,6 @@
 import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import {
   useApi,
   usePluginClient,
@@ -41,6 +42,7 @@ const getStreamEnvironmentId = (stream: TraceStream) => stream.environmentId;
  * batched, RLAC-filtered `listStreamSummaries` query (never a per-row fetch).
  */
 export function TraceStreamListPage() {
+  const navigate = useNavigate();
   const client = usePluginClient(TracestreamApi);
   const accessApi = useApi(accessApiRef);
   const [createOpen, setCreateOpen] = useState(false);
@@ -224,6 +226,9 @@ export function TraceStreamListPage() {
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
+          onRowClick={(s) =>
+            void navigate(resolveRoute(tracestreamRoutes.routes.detail, { streamId: s.id }))
+          }
           searchable
           defaultSort={{ columnId: "name", direction: "asc" }}
         />)}

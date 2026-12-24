@@ -1,5 +1,6 @@
 import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import {
   readyData,
   useApi,
@@ -43,6 +44,7 @@ const getStreamEnvironmentId = (stream: MetricStream) => stream.environmentId;
  * user through shipping their first metrics.
  */
 export function MetricStreamListPage() {
+  const navigate = useNavigate();
   const client = usePluginClient(MetricstreamApi);
   const accessApi = useApi(accessApiRef);
   const [createOpen, setCreateOpen] = useState(false);
@@ -257,6 +259,9 @@ export function MetricStreamListPage() {
           data={page.streams}
           columns={columns}
           getRowId={(s) => s.id}
+          onRowClick={(s) =>
+            void navigate(resolveRoute(metricstreamRoutes.routes.detail, { streamId: s.id }))
+          }
           searchable
           defaultSort={{ columnId: "name", direction: "asc" }}
         />)}

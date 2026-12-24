@@ -62,7 +62,7 @@ const PagesPageContent: React.FC = () => {
   const columns: ListColumns<Page> = {
     status: {
       sortValue: (p) => p.status,
-      width: "12rem",
+      width: "10rem",
       cell: (p) => {
         const countdown = escalationCountdown({ page: p, now });
         return (
@@ -78,14 +78,14 @@ const PagesPageContent: React.FC = () => {
         );
       },
     },
-    name: { id: "title", text: (p) => p.title, to: (p) => pageHref(p.id) },
+    name: { id: "title", text: (p) => p.title, to: (p) => pageHref(p.id), width: "14rem" },
     facts: [
       {
         id: "system",
         header: "System",
         priority: "medium",
         card: true,
-        width: "10rem",
+        width: "8rem",
         sortValue: (p) => p.systemName,
         searchValue: (p) => p.systemName ?? "",
         cell: (p) =>
@@ -113,7 +113,7 @@ const PagesPageContent: React.FC = () => {
         header: "Opened",
         priority: "medium",
         card: true,
-        width: "10rem",
+        width: "8rem",
         sortValue: (p) => p.openedAt.getTime(),
         cell: (p) => (
           <>

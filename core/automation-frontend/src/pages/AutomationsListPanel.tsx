@@ -2,7 +2,7 @@ import React from "react";
 import { AutomationsEmptyState } from "../components/AutomationsEmptyState";
 import { useRunNames } from "./use-run-names";
 import { RunStatusPill } from "./run-status-pill";
-import { useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { History } from "lucide-react";
 import {
   usePluginClient,
@@ -83,6 +83,7 @@ const AUTOMATION_STATUS_FACET: DataTableFacet<Automation> = {
 };
 
 const AutomationListContent: React.FC = () => {
+  const navigate = useNavigate();
   const client = usePluginClient(AutomationApi);
   const names = useRunNames();
   const accessApi = useApi(accessApiRef);
@@ -270,9 +271,9 @@ const AutomationListContent: React.FC = () => {
       {
         id: "triggers",
         header: "Triggers",
-        priority: "low",
+        priority: "medium",
         card: true,
-        width: "14rem",
+        width: "12rem",
         cell: (automation) => (
           <div className="flex flex-wrap gap-1">
             {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
@@ -418,6 +419,13 @@ const AutomationListContent: React.FC = () => {
                       data={group.items}
                       columns={columns}
                       getRowId={(automation) => automation.id}
+                      onRowClick={(automation) =>
+                        void navigate(
+                          resolveRoute(automationRoutes.routes.edit, {
+                            automationId: automation.id,
+                          }),
+                        )
+                      }
                       searchable={false}
                       // Nested inside the accordion's own opaque frame, so the
                       // default bg-card surface would create a panel-in-panel.

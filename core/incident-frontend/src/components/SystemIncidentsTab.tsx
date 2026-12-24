@@ -1,6 +1,6 @@
 import { useAllIncidents } from "../use-all-incidents";
 import React from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   accessApiRef,
   useApi,
@@ -47,6 +47,7 @@ type Props = SlotContext<typeof SystemTabsSlot>;
  * maintenance plugin adds its own section below this list.
  */
 export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
+  const navigate = useNavigate();
   const accessApi = useApi(accessApiRef);
   // Contract-derived: a global incident manager AND a team manager of this
   // system (the create procedure's `create.parent` gate) may report.
@@ -122,6 +123,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
         data={sortIncidentHistory(data.items)}
         columns={columns}
         getRowId={(incident) => incident.id}
+        onRowClick={(incident) => void navigate(incidentHref(incident))}
         emptyState={
           scope === "visible" ? (
             <EmptyState

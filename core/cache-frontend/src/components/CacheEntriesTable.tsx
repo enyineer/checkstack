@@ -90,6 +90,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
     name: {
       id: "key",
       text: (entry) => entry.key,
+      identifier: true,
     },
     facts: [
       {

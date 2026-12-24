@@ -1,6 +1,6 @@
 import { useAllMaintenances } from "../use-all-maintenances";
 import React from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import {
   accessApiRef,
   useApi,
@@ -42,6 +42,7 @@ type Props = SlotContext<typeof SystemTabSectionsSlot>;
  * `/systems/:systemId/maintenance` history page.
  */
 export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
+  const navigate = useNavigate();
   const systemId = system.id;
   const accessApi = useApi(accessApiRef);
   // Contract-derived: global maintenance managers AND team managers of this
@@ -144,6 +145,7 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
         data={sortMaintenances(data.items)}
         columns={columns}
         getRowId={(maintenance) => maintenance.id}
+        onRowClick={(maintenance) => void navigate(maintenanceHref(maintenance))}
         emptyState={
           scope === "visible" ? (
             <EmptyState

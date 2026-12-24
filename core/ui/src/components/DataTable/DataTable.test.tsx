@@ -66,6 +66,15 @@ describe("DataTable layout", () => {
 });
 
 describe("DataTable words", () => {
+  it("marks a name that is an identifier, so it reads as one", () => {
+    const { getByTitle } = render(
+      table({ columns: { ...columns, name: { text: () => "auth:user-roles:1", identifier: true } }, data: data.slice(0, 1) }),
+    );
+    const name = getByTitle("auth:user-roles:1");
+    expect(name.dataset.idDisplay).toBe("");
+    expect(name.className).toContain("font-mono");
+  });
+
   it("builds the search field, the filters and the count from the noun", () => {
     const { getByRole, getByText } = render(table({ searchable: true, facets }));
     const search = getByRole("searchbox", { name: "Search SLOs" });

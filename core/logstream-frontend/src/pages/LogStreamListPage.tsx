@@ -1,5 +1,6 @@
 import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { useState, type ReactNode } from "react";
+import { useNavigate } from "react-router";
 import {
   useApi,
   usePluginClient,
@@ -40,6 +41,7 @@ const getStreamEnvironmentId = (stream: LogStream) => stream.environmentId;
  * user through shipping their first logs.
  */
 export function LogStreamListPage() {
+  const navigate = useNavigate();
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
   const [createOpen, setCreateOpen] = useState(false);
@@ -229,6 +231,9 @@ export function LogStreamListPage() {
           data={streams}
           columns={columns}
           getRowId={(s) => s.id}
+          onRowClick={(s) =>
+            void navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }))
+          }
           searchable
           defaultSort={{ columnId: "name", direction: "asc" }}
         />)}

@@ -107,7 +107,7 @@ test.describe("Cache admin", () => {
     // activity) or an idle note (empty, or an unsupported-listing backend).
     // Accept either so the test does not depend on cache population timing.
     const idle = page.getByText(/No cache entries\.|Listing not supported/);
-    const entriesHeader = page.getByRole("columnheader", { name: "Key" });
+    const entriesHeader = page.getByRole("columnheader", { name: "Name", exact: true });
     await expect(idle.or(entriesHeader).first()).toBeVisible({
       timeout: NAV_TIMEOUT,
     });

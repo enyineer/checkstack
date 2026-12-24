@@ -2,7 +2,7 @@
 "@checkstack/ui": major
 ---
 
-One look and one wording for actions, columns, search, settings forms and figures. New: `ActionIcon`, `SettingsSaveBar`, `kind` on row actions, `searchValue` on the name of a list, `count` on `DataTableFilterBar`, `note` and `variant="plain"` on `StatTile`. `DataTable` writes the search box, the filters, the count and the empty text from its `noun`. Every focusable element shows the same ring, and a switch that cannot be moved no longer looks like one that is off. A `SegmentedControl` that does not fit turns into a dropdown on touch screens too.
+One look and one wording for actions, columns, search, settings forms and figures. New: `ActionIcon`, `SettingsSaveBar`, `kind` on row actions, `searchValue` and `identifier` on the name of a list, `count` on `DataTableFilterBar`, `note` and `variant="plain"` on `StatTile`. `DataTable` writes the search box, the filters, the count and the empty text from its `noun`. Every focusable element shows the same ring, and a switch that cannot be moved no longer looks like one that is off. A `SegmentedControl` that does not fit turns into a dropdown on touch screens too, also beside other controls in a row. `SettingsForm` no longer counts as edited when another section saves the same settings.
 
 BREAKING CHANGES:
 

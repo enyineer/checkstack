@@ -370,7 +370,7 @@ const MaintenancesPageContent: React.FC = () => {
         header: "Systems",
         priority: "medium",
         card: true,
-        width: "14rem",
+        width: "10rem",
         // The description is searchable too.
         searchValue: (maintenance) =>
           summarizeSystemNames({ systemIds: maintenance.systemIds, systems }),
@@ -385,7 +385,7 @@ const MaintenancesPageContent: React.FC = () => {
         header: "Window",
         priority: "high",
         card: true,
-        width: "14rem",
+        width: "13rem",
         sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
         cell: (maintenance) => (
           <div className="numeric whitespace-nowrap">

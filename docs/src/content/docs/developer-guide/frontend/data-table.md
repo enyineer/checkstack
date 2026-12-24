@@ -69,7 +69,7 @@ const columns: ListColumns<Service> = {
 />;
 ```
 
-- `name` searches and sorts by its text. It takes the spare width and wraps to two lines. `to` makes it a link, `description` adds one muted line, `badge` (a severity, "Managed in Git") sits next to it. The search reads `text` only; add what else it should find, such as the description, with `searchValue`.
+- `name` searches and sorts by its text. It takes the spare width and wraps to two lines. `to` makes it a link, `description` adds one muted line, `badge` (a severity, "Managed in Git") sits next to it. The search reads `text` only; add what else it should find, such as the description, with `searchValue`. Set `identifier` when the name is an identifier such as a cache key: it is then set in monospace.
 - `status` takes a status and a word. Use `cell` instead of `value` for a status that needs its own component.
 - The columns of the slots are always headed "Status" and "Name", and the heading of the actions is there for screen readers only. A row that shows the name of something else says whose with `nameOf`: a run is headed "Automation".
 - `teamColumn` and `timeColumn` are the facts most lists share. Pass any field of a fact to override its default.

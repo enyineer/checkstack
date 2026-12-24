@@ -233,6 +233,14 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     }),
   };
 
+  // Creating a team does not wait for the list.
+  const newTeam = canManageTeams ? (
+    <Button onClick={handleCreateTeam}>
+      <Plus className="h-4 w-4 mr-2" />
+      New team
+    </Button>
+  ) : undefined;
+
   return (
     <>
       {selectedTeamId && canReadTeams ? (
@@ -259,14 +267,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               columns={columns}
               getRowId={(team) => team.id}
               defaultSort={{ columnId: "team", direction: "asc" }}
-              toolbar={
-                canManageTeams && createScope.visible ? (
-                  <Button onClick={handleCreateTeam}>
-                    <Plus className="h-4 w-4 mr-2" />
-                    New team
-                  </Button>
-                ) : undefined
-              }
+              toolbar={createScope.visible ? newTeam : undefined}
               emptyState={
                 <EmptyState
                   title="No teams yet"
@@ -284,9 +285,12 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               }
             />
           ) : (
-            <div className="flex justify-center py-8">
-              <LoadingSpinner />
-            </div>
+            <>
+              <div className="flex justify-end">{newTeam}</div>
+              <div className="flex justify-center py-8">
+                <LoadingSpinner />
+              </div>
+            </>
           )
         ) : (
           <p className="text-muted-foreground">
