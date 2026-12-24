@@ -97,6 +97,8 @@ import * as schema from "./schema";
 import {
   groupRunsByAutomation,
 } from "./system-runs.logic";
+import { namesById } from "./outcomes/target-resolver";
+import { explainWithNames } from "./explain/reader-names";
 import { hasFailedStep, loadRunProblems, type ActionName, type RunProblem } from "./run-problem";
 import {
   resolveAutomationSecretReferenceAccess,
@@ -444,6 +446,22 @@ export function createAutomationRouter(deps: RouterDeps) {
         ? triggerRegistry.getTrigger(id)?.label
         : actionRegistry.getAction(id)?.label;
     return name === undefined ? id : resolveText(name);
+  }
+
+  /** Names for an explanation, only of what the caller may see. */
+  function readerNames({
+    user,
+  }: {
+    user?: AuthUser;
+  }): Parameters<typeof explainWithNames>[0]["loadNames"] {
+    return async ({ kind, ids }) => {
+      const provider = targets?.targetRegistry.getProvider(
+        kind === "system" ? "systems" : "environments",
+      );
+      const reader = targets ? await targets.readerFor(user) : undefined;
+      if (!provider || !reader) return new Map();
+      return namesById(await provider.describe({ ids, reader }));
+    };
   }
 
   /** Recent transitions of one entity instance, newest first (checkEvent). */
@@ -1352,7 +1370,7 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     // ─── Explain / test ──────────────────────────────────────────────────
 
-    explainRun: os.explainRun.handler(async ({ input }) => {
+    explainRun: os.explainRun.handler(async ({ input, context }) => {
       const [automation, loaded] = await Promise.all([
         automationStore.getById(input.automationId),
         loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
@@ -1372,18 +1390,23 @@ export function createAutomationRouter(deps: RouterDeps) {
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
         subject: loaded.run.subject ?? undefined,
       });
-      return explainRun({
-        run: loaded.run,
-        steps: loaded.steps,
-        definition: automation.definition,
-        artifacts: buildReplayArtifacts(loaded.artifactRows),
-        filters: dispatchDeps.filters,
-        state,
-        displayName: displayNameOf,
+      return explainWithNames({
+        loadNames: readerNames(context),
+        explain: (names) =>
+          explainRun({
+            run: loaded.run,
+            steps: loaded.steps,
+            definition: automation.definition,
+            artifacts: buildReplayArtifacts(loaded.artifactRows),
+            filters: dispatchDeps.filters,
+            state,
+            displayName: displayNameOf,
+            names,
+          }),
       });
     }),
 
-    checkEvent: os.checkEvent.handler(async ({ input }) => {
+    checkEvent: os.checkEvent.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
         throw notFound({ what: "Automation", id: input.automationId });
@@ -1456,16 +1479,21 @@ export function createAutomationRouter(deps: RouterDeps) {
           payload: picked.payload,
         }),
       });
-      return await checkEvent({
-        definition: automation.definition,
-        triggerId: input.triggerId,
-        payload: picked.payload,
-        source: picked.source,
-        eventAt: picked.eventAt,
-        filters: dispatchDeps.filters,
-        getTrigger: (event) => triggerRegistry.getTrigger(event),
-        state,
-        outcomeChecks,
+      return await explainWithNames({
+        loadNames: readerNames(context),
+        explain: (names) =>
+          checkEvent({
+            definition: automation.definition,
+            triggerId: input.triggerId,
+            payload: picked.payload,
+            source: picked.source,
+            eventAt: picked.eventAt,
+            filters: dispatchDeps.filters,
+            getTrigger: (event) => triggerRegistry.getTrigger(event),
+            state,
+            outcomeChecks,
+            names,
+          }),
       });
     }),
 

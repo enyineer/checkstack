@@ -37,7 +37,7 @@ describe("explainFilter", () => {
     expect(result.passed).toBe(false);
     expect(result.clauses[0]).toMatchObject({
       passed: false,
-      actual: '"low"',
+      actual: "low",
     });
     expect(result.clauses[1]?.passed).toBe(true);
   });
@@ -48,7 +48,7 @@ describe("explainFilter", () => {
       scope: scopeOf({}),
       filters,
     });
-    expect(missing.clauses[0]?.actual).toBe("(not set)");
+    expect(missing.clauses[0]?.actual).toBe("empty");
     const broken = explainFilter({
       filter: "trigger.payload.a ==",
       scope: scopeOf({}),
@@ -62,12 +62,12 @@ describe("explainFilter", () => {
 describe("suggestFix", () => {
   it("recognizes common failures and ignores unknown ones", () => {
     expect(suggestFix({ error: "HTTP 403 Forbidden" })?.reason).toContain(
-      "refused the credentials",
+      "did not accept the sign-in",
     );
     expect(suggestFix({ error: "ECONNREFUSED 10.0.0.1:443" })).toBeDefined();
     expect(
       suggestFix({ error: "Service account \"x\" is not permitted to run \"a.b\": missing access rule(s) r" })?.suggestion,
-    ).toContain("access rule");
+    ).toContain("a role that allows it");
     expect(suggestFix({ error: "something odd happened" })).toBeUndefined();
   });
 });
@@ -128,8 +128,9 @@ describe("explainRun", () => {
     expect(result.verdict).toBe("failed");
     expect(result.headline).toContain("Name of jira.create");
     const failed = result.items.find((i) => i.tone === "error");
-    expect(failed?.suggestion).toContain("id, key or URL");
-    expect(result.items[0]?.title).toContain("Name of incident.created");
+    expect(failed?.suggestion).toContain("what it points at");
+    expect(result.items[0]?.title).toBe('Started by "Name of incident.created"');
+    expect(failed?.error).toBe("HTTP 404 not found");
     expect(result.items.some((i) => i.kind === "filter" && i.tone === "ok")).toBe(true);
   });
 
@@ -150,9 +151,9 @@ describe("explainRun", () => {
       filters,
       displayName,
     });
-    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    const gate = result.items.find((i) => String(i.title).includes("ended the run"));
     expect(gate?.tone).toBe("warn");
-    expect(gate?.clauses?.[0]).toMatchObject({ passed: false, actual: '"high"' });
+    expect(gate?.clauses?.[0]).toMatchObject({ passed: false, actual: "high" });
   });
 
   it("explains a structured condition step clause by clause, at the step's time", () => {
@@ -194,13 +195,58 @@ describe("explainRun", () => {
       filters,
       displayName,
     });
-    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    const gate = result.items.find((i) => String(i.title).includes("ended the run"));
     expect(gate?.clauses?.map((c) => [c.depth, c.passed, c.actual])).toEqual([
-      [0, false, "0 of 2 hold"],
+      [0, false, "0 of 2"],
       [1, false, "3"],
       [1, false, "Sat 12:00 (UTC)"],
     ]);
-    expect(gate?.clauses?.[2]?.detail).toContain("the time the step started");
+    expect(gate?.clauses?.[2]?.detail).toEqual([
+      "Checked at ",
+      { time: new Date("2026-01-03T12:00:00Z") },
+      ". This day of the week is not one of them.",
+    ]);
+  });
+});
+
+describe("explainRun: a run that went on after a failed step", () => {
+  const explainSteps = (steps: AutomationRunStep[]) =>
+    explainRun({
+      run: { ...run, status: "success", failedSteps: 0, subject: { systems: ["s1"] } },
+      steps,
+      definition,
+      artifacts: {},
+      filters,
+      displayName,
+      names: () => "Orders API",
+    });
+
+  it("never says it succeeded, and names the step", () => {
+    const result = explainSteps([
+      step({ actionPath: "actions[0]", status: "failed", errorMessage: "HTTP 401" }),
+      step({ actionPath: "actions[1]", status: "success" }),
+      step({ actionPath: "actions[2]", status: "skipped", errorMessage: "disabled" }),
+    ]);
+    expect(result.verdict).toBe("finished_with_errors");
+    expect(result.headline).toBe(
+      "The run finished, but 1 step failed: Name of jira.create. 1 worked, 1 was skipped.",
+    );
+    expect(result.items.at(-1)).toMatchObject({ tone: "info", detail: "This step is switched off." });
+  });
+
+  it("says that nothing failed only when nothing failed", () => {
+    const result = explainSteps([step({ status: "success" })]);
+    expect(result.verdict).toBe("succeeded");
+    expect(result.headline).toBe("The run finished and nothing failed. 1 worked.");
+    expect(result.items[0]?.title).toBe('Started by "Name of incident.created" for Orders API');
+  });
+
+  it("says a condition ended the run, not that it failed", () => {
+    const result = explainSteps([
+      step({ status: "failed", actionKind: "condition", providerActionId: null, errorMessage: "condition gate failed" }),
+    ]);
+    expect(result.verdict).toBe("succeeded");
+    expect(result.headline).toContain("a condition was not met. This is not an error.");
   });
 });
 
@@ -235,7 +281,7 @@ describe("explainRun with the run's state", () => {
       filters,
       displayName,
       state,
-    }).items.find((i) => i.title.includes("stopped the run"));
+    }).items.find((i) => String(i.title).includes("ended the run"));
 
   it("reads health and variables from the run's saved scope", () => {
     const gate = gateOf({
@@ -246,9 +292,9 @@ describe("explainRun with the run's state", () => {
       },
     });
     const [, held, ticket] = gate?.clauses ?? [];
-    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 10 min' });
-    expect(held?.detail).toContain("run's saved state");
-    expect(ticket).toMatchObject({ passed: false, actual: '"OPS-2"' });
+    expect(held).toMatchObject({ passed: true, actual: "unhealthy for 10 min" });
+    expect(held?.detail).toContain("the values the run saw");
+    expect(ticket).toMatchObject({ passed: false, actual: "OPS-2" });
   });
 
   it("says when health was read live because the saved scope is gone", () => {
@@ -256,8 +302,8 @@ describe("explainRun with the run's state", () => {
       source: "live",
       values: { health: { systems: { "sys-1": { status: "degraded", in_status_for_ms: 0 } } } },
     });
-    expect(gate?.clauses?.[1]).toMatchObject({ passed: false, actual: '"degraded" for 0 s' });
-    expect(gate?.clauses?.[1]?.detail).toContain("read live now");
+    expect(gate?.clauses?.[1]).toMatchObject({ passed: false, actual: "degraded for 0 s" });
+    expect(gate?.clauses?.[1]?.detail).toContain("This is the health now.");
   });
 
   it("explains a finished run with the values the step recorded", () => {
@@ -287,12 +333,11 @@ describe("explainRun with the run's state", () => {
         values: { health: { systems: { "sys-1": { status: "healthy", in_status_for_ms: 0 } } } },
       },
     });
-    const gate = result.items.find((i) => i.title.includes("stopped the run"));
+    const gate = result.items.find((i) => String(i.title).includes("ended the run"));
     const [, held, ticket] = gate?.clauses ?? [];
-    expect(held).toMatchObject({ passed: true, actual: '"unhealthy" for 15 min' });
-    expect(held?.detail).toContain("as the step saw them");
-    expect(ticket).toMatchObject({ passed: false, actual: '"OPS-3"' });
-    expect(gate?.detail).toContain("the ones the step read");
+    expect(held).toMatchObject({ passed: true, actual: "unhealthy for 15 min" });
+    expect(held?.detail).toContain("the values the step saw");
+    expect(ticket).toMatchObject({ passed: false, actual: "OPS-3" });
   });
 
   it("falls back to the run's state for an old step without recorded values", () => {
@@ -300,8 +345,7 @@ describe("explainRun with the run's state", () => {
       source: "live",
       values: { health: { systems: { "sys-1": { status: "unhealthy", in_status_for_ms: 600_000 } } } },
     });
-    expect(gate?.detail).not.toContain("the ones the step read");
-    expect(gate?.clauses?.[1]?.detail).toContain("read live now");
+    expect(gate?.clauses?.[1]?.detail).toContain("This is the health now.");
   });
 
   it("flags recorded values that no longer reproduce the stop (redacted)", () => {
@@ -323,9 +367,9 @@ describe("explainRun with the run's state", () => {
       filters,
       displayName,
     });
-    const gate = result.items.find((i) => i.title.includes("stopped the run"));
-    expect(gate?.clauses?.[0]?.actual).toBe('"[redacted]"');
-    expect(gate?.detail).toContain("probably redacted");
+    const gate = result.items.find((i) => String(i.title).includes("ended the run"));
+    expect(gate?.clauses?.[0]?.actual).toBe("[redacted]");
+    expect(gate?.detail).toContain("probably hidden as a secret");
   });
 
   it("calls out a time window edge that fell while the step ran", () => {
@@ -346,10 +390,9 @@ describe("explainRun with the run's state", () => {
       filters,
       displayName,
     });
-    const clause = result.items.find((i) => i.title.includes("stopped the run"))?.clauses?.[0];
+    const clause = result.items.find((i) => String(i.title).includes("ended the run"))?.clauses?.[0];
     expect(clause?.passed).toBe(true);
-    expect(clause?.detail).toContain("the time the step started");
-    expect(clause?.detail).toContain("A window edge fell while the step ran");
+    expect(JSON.stringify(clause?.detail)).toContain("This time ended while the step ran");
   });
 });
 
@@ -377,7 +420,7 @@ describe("checkEvent", () => {
     });
     expect(result.wouldFire).toBe(false);
     const filter = result.triggers[0]?.items.find((i) => i.kind === "filter");
-    expect(filter?.clauses?.[0]).toMatchObject({ passed: false, actual: '"low"' });
+    expect(filter?.clauses?.[0]).toMatchObject({ passed: false, actual: "low" });
   });
 
   it("explains a failing pre-run condition after a matching trigger", async () => {
@@ -387,7 +430,7 @@ describe("checkEvent", () => {
     });
     expect(result.triggers[0]?.matched).toBe(true);
     expect(result.wouldFire).toBe(false);
-    expect(result.conditions[0]?.title).toContain("does not hold");
+    expect(result.conditions[0]?.title).toContain("is not met");
     expect(result.headline).toContain("condition");
   });
 
@@ -409,11 +452,11 @@ describe("checkEvent", () => {
     });
     expect(result.wouldFire).toBe(false);
     const condition = result.conditions[0];
-    expect(condition?.title).toBe("Condition 1 does not hold");
+    expect(condition?.title).toBe("Condition 1 is not met");
     expect(condition?.clauses?.map((c) => [c.depth, c.expression, c.actual])).toEqual([
-      [0, "At least one of these must hold", "0 of 2 hold"],
-      [1, "trigger.payload.count is above 10", "4"],
-      [1, 'System "sys-1" is unhealthy', "(no health data for this system)"],
+      [0, "At least one of these", "0 of 2"],
+      [1, "count is above 10", "4"],
+      [1, "a system you cannot see is unhealthy", "no data"],
     ]);
   });
 
@@ -431,8 +474,8 @@ describe("checkEvent", () => {
       },
     });
     expect(result.wouldFire).toBe(true);
-    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ passed: true, actual: '"unhealthy" for 1 min' });
-    expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("live at the time of this check");
+    expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ passed: true, actual: "unhealthy for 1 min" });
+    expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("This is the health now.");
   });
 
   it("checks a time condition at the time a recorded event happened", async () => {
@@ -448,7 +491,11 @@ describe("checkEvent", () => {
     });
     expect(result.conditions[0]?.tone).toBe("ok");
     expect(result.conditions[0]?.clauses?.[0]).toMatchObject({ actual: "Sun 09:00 (UTC)" });
-    expect(result.conditions[0]?.clauses?.[0]?.detail).toContain("the time the event happened");
+    expect(result.conditions[0]?.clauses?.[0]?.detail).toEqual([
+      "Checked at ",
+      { time: new Date("2026-01-04T09:00:00Z") },
+      ".",
+    ]);
   });
 
   it("reports an unknown trigger id", async () => {

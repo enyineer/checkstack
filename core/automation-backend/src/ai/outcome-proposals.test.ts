@@ -52,7 +52,7 @@ const PREVIEW = {
       ids: ["grp_pay"],
       systemCount: 14,
       unknownIds: [],
-      summary: "Include group Payments: 14 systems.",
+      summary: "Group Payments: 14 systems.",
       names: [{ id: "grp_pay", name: "Payments" }],
     },
     {

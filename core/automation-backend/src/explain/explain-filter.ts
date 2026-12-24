@@ -87,9 +87,51 @@ function readPath({
 }
 
 export function describeValue(value: unknown): string {
-  if (value === undefined) return "(not set)";
-  if (typeof value === "string") return JSON.stringify(value);
+  if (value === undefined) return "empty";
+  if (value === null || value === "") return "empty";
+  if (typeof value === "string") return value;
   return JSON.stringify(value) ?? String(value);
+}
+
+const OPERATOR_WORDS: Readonly<Record<string, string>> = {
+  "==": "is",
+  "!=": "is not",
+  ">": "is above",
+  ">=": "is at least",
+  "<": "is below",
+  "<=": "is at most",
+};
+
+/** `field op value`: what the condition builder writes for one comparison. */
+const COMPARISON = /^([A-Za-z_][\w.]*) (==|!=|>=|<=|>|<) ("[^"\\]*"|'[^'\\]*'|-?\d+(?:\.\d+)?|true|false)$/;
+const PATH = /^[A-Za-z_][\w.]*$/;
+
+/** `trigger.payload.newStatus` -> `new status`: the last part of a path, as words. */
+export function readableValue(path: string): string {
+  if (!PATH.test(path)) return path;
+  return (path.split(".").at(-1) ?? path)
+    .replaceAll("_", " ")
+    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+}
+
+/**
+ * One part of a filter in words ("severity is high"), with the expression it
+ * stands for. Anything but a plain comparison stays as the author wrote it.
+ */
+export function readableExpression(expression: string): { expression: string; code?: string } {
+  const match = COMPARISON.exec(expression.trim());
+  if (!match) return { expression };
+  const [, path = "", operator = "", literal = ""] = match;
+  const field = readableValue(path);
+  const value = literal.replaceAll(/^["']|["']$/g, "");
+  const words =
+    literal === "true"
+      ? `${field}: ${operator === "==" ? "yes" : "no"}`
+      : literal === "false"
+        ? `${field}: ${operator === "==" ? "no" : "yes"}`
+        : `${field} ${OPERATOR_WORDS[operator]} ${value === "" ? "empty" : value}`;
+  return { expression: words, code: expression };
 }
 
 export interface FilterExplanation {
@@ -125,9 +167,9 @@ export function explainFilter({
           ? undefined
           : describeValue(readPath({ path, scope }));
       try {
-        return { expression, passed: evaluateOne(expression), actual };
+        return { ...readableExpression(expression), passed: evaluateOne(expression), actual };
       } catch (error) {
-        return { expression, actual, error: extractErrorMessage(error) };
+        return { ...readableExpression(expression), actual, error: extractErrorMessage(error) };
       }
     },
   );

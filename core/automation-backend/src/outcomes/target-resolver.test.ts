@@ -323,7 +323,7 @@ describe("summarizeTargetPart", () => {
         },
         names: new Map([["g1", "Payments"]]),
       }),
-    ).toBe("Include groups Payments, 1 other group: 12 systems.");
+    ).toBe("Groups Payments, 1 other group: 12 systems.");
   });
 
   it("describes scope, exclusion and skipped parts", () => {
@@ -335,28 +335,28 @@ describe("summarizeTargetPart", () => {
         part: { ...base, dimension: "environments", role: "scope", systemCount: 1 },
         names,
       }),
-    ).toBe("Limit to environment Prod: 1 system linked.");
+    ).toBe("Only in environment Prod: 1 system.");
     expect(
       summarizeTargetPart({
         providers: { getProvider: () => undefined },
         part: { ...base, dimension: "environments", role: "exclude", systemCount: 0 },
         names,
       }),
-    ).toBe("Exclude environment Prod: those environment slices are skipped.");
+    ).toBe("Without environment Prod.");
     expect(
       summarizeTargetPart({
         providers: { getProvider: () => undefined },
         part: { ...base, dimension: "systems", role: "exclude", systemCount: 1 },
         names,
       }),
-    ).toBe("Exclude system Prod: 1 system removed.");
+    ).toBe("Without system Prod: 1 system left out.");
     expect(
       summarizeTargetPart({
         providers: { getProvider: () => undefined },
         part: { ...base, dimension: "teams", role: "include", systemCount: 0, applied: false },
         names,
       }),
-    ).toBe("Team Prod: not applied (see issues).");
+    ).toBe("Team Prod: not used, see the problems.");
   });
 });
 

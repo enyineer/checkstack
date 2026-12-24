@@ -220,6 +220,7 @@ export * from "./run-result";
 export * from "./action-kinds";
 export * from "./field-help";
 export * from "./explain-schemas";
+export * from "./explanation-text";
 export * from "./sample-event";
 export * from "./tour";
 export * from "./ai-tools";

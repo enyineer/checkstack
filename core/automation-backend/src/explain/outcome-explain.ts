@@ -3,18 +3,15 @@
  * `explainRun`: the outcome gate (`dispatch/outcome-gate.ts`) step by step,
  * in plain words, WITHOUT settling a latch or starting anything:
  *
- *   Target   -> is the member in the target, and why ("In group Payments",
- *               "Excluded by exclude.systems"), as the run-as account sees it;
- *   Outcome edge -> did the outcome start to hold (`!holds(prev) && holds(next)`)
- *               or did the event outcome match;
- *   Behavior -> each fires for the member; first / all count the target's
- *               instances (holding / total) and read the latch.
+ *   whether the trigger covers the system, and why (as the run-as account
+ *   sees it); whether the outcome just became true, or the event matched; and
+ *   for "first" / "all" how many of the chosen systems are affected.
  *
  * The filter and the conditions follow in `checkEvent` as for any trigger.
  * Every read goes through the providers and the durable entity `read`, like
  * dispatch, so the answer is the one dispatch would reach on any pod.
  */
-import { SYSTEM_ACTOR, extractErrorMessage, resolveText } from "@checkstack/common";
+import { SYSTEM_ACTOR, countLabel, extractErrorMessage, resolveText } from "@checkstack/common";
 import { selectionIds } from "@checkstack/automation-common";
 import type {
   EntityChanged,
@@ -41,6 +38,9 @@ export const OUTCOME_CHECK_MEMBERS_MAX = 50;
 
 /** Most ids per dimension named one by one in a membership reason. */
 const NAMED_IDS_MAX = 50;
+
+/** What a thing is called when the account the automation runs as may not see it. */
+const HIDDEN = "one the automation may not see";
 
 const UNION: ReadonlyArray<TargetDimension> = ["systems", "groups", "teams"];
 
@@ -143,7 +143,7 @@ export async function explainMembership({
   const allowed = new Set(outcome.targetDimensions);
   const envName = async (id: string) => {
     const names = await namesFor({ outcomeDeps, dimension: "environments", ids: [id], reader });
-    return names.get(id) ?? id;
+    return names.get(id) ?? "an environment the automation may not see";
   };
 
   const includeEnvironments = target.environments ?? [];
@@ -151,13 +151,13 @@ export async function explainMembership({
   if (anchor.environmentId === undefined) {
     if (includeEnvironments.length > 0) {
       return out(
-        "The instance is not an environment slice, and the target is limited to environments.",
+        "This change is not about an environment, and the trigger is limited to some.",
       );
     }
   } else {
     if (excludeEnvironments.includes(anchor.environmentId)) {
       return out(
-        `Excluded by exclude.environments (${await envName(anchor.environmentId)}).`,
+        `${await envName(anchor.environmentId)} is left out in the trigger.`,
       );
     }
     if (
@@ -165,14 +165,14 @@ export async function explainMembership({
       !includeEnvironments.includes(anchor.environmentId)
     ) {
       return out(
-        `Environment ${await envName(anchor.environmentId)} is not one of the targeted environments.`,
+        `${await envName(anchor.environmentId)} is not one of the chosen environments.`,
       );
     }
   }
 
   const reasons: string[] = [];
   const matchedSystems: string[] = [];
-  let lastMiss = "None of the instance's systems is in the target.";
+  let lastMiss = "It is not one of the chosen systems.";
   for (const systemId of new Set(anchor.systemIds)) {
     const includedBy: string[] = [];
     let hasUnion = false;
@@ -184,7 +184,7 @@ export async function explainMembership({
       if (hits.length === 0) continue;
       const names = await namesFor({ outcomeDeps, dimension, ids: hits, reader });
       includedBy.push(
-        `${NOUN[dimension]} ${hits.map((id) => names.get(id) ?? id).join(", ")}`,
+        `${NOUN[dimension]} ${hits.map((id) => names.get(id) ?? HIDDEN).join(", ")}`,
       );
     }
     let scopeNote: string | undefined;
@@ -193,14 +193,14 @@ export async function explainMembership({
       : undefined;
     if (envHits !== undefined) {
       if (envHits.length === 0) {
-        lastMiss = "The system is not linked to any targeted environment.";
+        lastMiss = "The system is in none of the chosen environments.";
         continue;
       }
       const names = await namesFor({ outcomeDeps, dimension: "environments", ids: envHits, reader });
-      scopeNote = `environment ${envHits.map((id) => names.get(id) ?? id).join(", ")}`;
+      scopeNote = `environment ${envHits.map((id) => names.get(id) ?? HIDDEN).join(", ")}`;
     }
     if (hasUnion && includedBy.length === 0) {
-      lastMiss = "The system is not in any targeted system, group or team.";
+      lastMiss = "It is not one of the chosen systems, groups or teams.";
       continue;
     }
     if (!hasUnion && envHits === undefined) continue;
@@ -215,7 +215,7 @@ export async function explainMembership({
       });
       if (!hits || hits.length === 0) continue;
       const names = await namesFor({ outcomeDeps, dimension, ids: hits, reader });
-      excludedBy = `Excluded by exclude.${dimension} (${hits.map((id) => names.get(id) ?? id).join(", ")}).`;
+      excludedBy = `Left out in the trigger, by ${NOUN[dimension]} ${hits.map((id) => names.get(id) ?? HIDDEN).join(", ")}.`;
       break;
     }
     if (excludedBy) {
@@ -224,13 +224,13 @@ export async function explainMembership({
     }
     matchedSystems.push(systemId);
     const parts = [...includedBy, ...(scopeNote ? [scopeNote] : [])];
-    reasons.push(`In ${parts.join(", in ")}.`);
+    reasons.push(`Chosen by ${parts.join(" and ")}.`);
   }
   if (matchedSystems.length === 0) return out(lastMiss);
 
   const systemsProvider = outcomeDeps.targets.getProvider("systems");
   if (!systemsProvider) {
-    return out("No systems provider: readability cannot be checked.");
+    return out("Checkstack could not check which systems the automation may see.");
   }
   const readable = new Set(
     await systemsProvider.filterReadable({ ids: matchedSystems, reader }),
@@ -238,7 +238,7 @@ export async function explainMembership({
   const visible = matchedSystems.filter((id) => readable.has(id));
   if (visible.length === 0) {
     return out(
-      "The automation's run-as service account cannot read this system, so it does not count.",
+      "The account the automation runs as may not see this system, so it does not count.",
     );
   }
   return { inTarget: true, reason: reasons.join(" "), systemIds: visible };
@@ -290,19 +290,19 @@ export async function explainOutcomeTrigger({
   const outcome = outcomeDeps?.outcomes.getOutcome(trigger.event);
   if (!outcomeDeps || !outcome) {
     return fail(
-      `Target: outcome "${trigger.event}" is not available on this instance`,
-      "The plugin that provides it may not be installed.",
+      "This trigger is no longer available",
+      "The plugin that brings it may not be installed.",
     );
   }
   const target = trigger.target;
   if (!target) {
-    return fail("Target: the outcome trigger has no target", undefined, "Pick the systems, groups, environments or teams it is about.");
+    return fail("No systems are chosen in the trigger", undefined, "Pick the systems, groups, environments or teams it is about.");
   }
   if (!automation.runAs) {
     return fail(
-      "Target: the automation has no run-as service account",
-      "Membership is checked as the run-as account, so nothing can match.",
-      "Pick a service account the automation runs as.",
+      "The automation has no account to run as",
+      "It only reacts to systems that account may see.",
+      "Pick one under \"Runs as\".",
     );
   }
 
@@ -321,12 +321,12 @@ export async function explainOutcomeTrigger({
     });
     if (resolved.issues.length > 0) {
       return fail(
-        "Target: the target cannot be used",
+        "The chosen systems cannot be used",
         resolved.issues.map((issue) => issue.message).join(" "),
-        "Fix the target in the editor; previewTarget shows what it matches.",
+        "Choose the systems again in the trigger.",
       );
     }
-    const targetSummary = `The target matches ${resolved.systemIds.length} system(s) the run-as account can read${resolved.hiddenSystemIds.length > 0 ? ` (${resolved.hiddenSystemIds.length} hidden from it)` : ""}.`;
+    const targetSummary = `The trigger covers ${countLabel({ count: resolved.systemIds.length, singular: "system" })}${resolved.hiddenSystemIds.length > 0 ? `, and ${resolved.hiddenSystemIds.length} more that the automation may not see` : ""}.`;
 
     let matched = true;
     if (source.kind === "change") {
@@ -363,12 +363,12 @@ export async function explainOutcomeTrigger({
         kind: "trigger",
         tone: membership.inTarget ? "ok" : "error",
         title: membership.inTarget
-          ? `Target: ${memberName || changed.id} is in the target`
-          : `Target: ${memberName || changed.id} is not in the target`,
+          ? `The trigger covers ${memberName || "what changed"}`
+          : `The trigger does not cover ${memberName || "what changed"}`,
         detail: `${membership.reason} ${targetSummary}`,
         suggestion: membership.inTarget
           ? undefined
-          : "Add the system (or a group, environment or team it is in) to the target, or remove the exclusion.",
+          : "Choose the system in the trigger, or a group, environment or team it is in.",
       });
       if (!membership.inTarget) matched = false;
 
@@ -384,8 +384,8 @@ export async function explainOutcomeTrigger({
         items.push({
           kind: "trigger",
           tone: hit ? "ok" : "error",
-          title: hit ? `Outcome: "${label}" matches this change` : `Outcome: this change is not "${label}"`,
-          detail: hit ? undefined : `The outcome's parameters are ${JSON.stringify(params ?? {})}.`,
+          title: hit ? `"${label}" happened` : `This change is not "${label}"`,
+          detail: hit ? undefined : "Compare the trigger's settings with the change.",
         });
         if (!hit) matched = false;
       } else {
@@ -404,15 +404,15 @@ export async function explainOutcomeTrigger({
           tone: edgeOk ? "ok" : behavior === "each" ? "error" : "info",
           title:
             verdict === "rising"
-              ? `Outcome edge: "${label}" started to hold`
+              ? `"${label}" just became true`
               : verdict === "falling"
-                ? `Outcome edge: "${label}" stopped holding (this re-arms and cancels a pending wait)`
+                ? `"${label}" is no longer the case`
                 : verdict === "unchanged"
                   ? after
-                    ? `Outcome edge: "${label}" already held before this change`
-                    : `Outcome edge: "${label}" does not hold`
-                  : `Outcome edge: could not tell whether "${label}" holds`,
-          detail: `Before the change: ${before === undefined ? "unknown" : before ? "holds" : "does not hold"}. After: ${after === undefined ? "unknown" : after ? "holds" : "does not hold"}. A trigger fires on the change from not holding to holding.`,
+                    ? `"${label}" was already the case before this change`
+                    : `"${label}" is not the case`
+                  : `Checkstack could not tell whether "${label}" is the case`,
+          detail: edgeOk ? undefined : "A trigger starts a run in the moment something becomes true.",
         });
         if (behavior === "each" && !edgeOk) matched = false;
       }
@@ -420,11 +420,11 @@ export async function explainOutcomeTrigger({
       items.push({
         kind: "trigger",
         tone: behavior === "each" ? "warn" : "info",
-        title: "Target: the event names no member",
+        title: "The event names no system",
         detail: `${source.note} ${targetSummary}`,
         suggestion:
           behavior === "each"
-            ? "Pick a member to check the event it would see (its current state and last change)."
+            ? "Pick a system below to check the event it would cause."
             : undefined,
       });
       if (behavior === "each") matched = false;
@@ -436,8 +436,8 @@ export async function explainOutcomeTrigger({
         kind: "trigger",
         tone: matched ? "ok" : "info",
         title: matched
-          ? "Behavior each: fires for this member"
-          : "Behavior each: fires once per member whose outcome starts to hold",
+          ? "It starts a run for this system"
+          : "It starts one run for each system",
       });
     } else {
       const verdict = await evaluateAggregate({
@@ -475,23 +475,25 @@ export async function explainOutcomeTrigger({
         items.push({
           kind: "trigger",
           tone: wouldFire ? "ok" : verdict.met ? "info" : "error",
-          title: `Behavior ${behavior}: ${verdict.holding} of ${verdict.total} targeted instances hold`,
+          title: `${verdict.holding} of ${countLabel({ count: verdict.total, singular: "system" })} affected`,
           detail: verdict.met
             ? latched
-              ? `Behavior ${behavior} is met, but it already fired for this period (latched). It fires again after it stops being met.`
-              : `Behavior ${behavior} is met and not latched: it fires.`
-            : behavior === "first"
-              ? "None holds, so first is not met."
-              : verdict.total === 0
-                ? "The target has no instances, so all is never met."
-                : "Not every instance holds, so all is not met.",
+              ? behavior === "first"
+                ? "It already started a run for this. It starts again after all of them recovered."
+                : "It already started a run for this. It starts again after one of them recovered and all are affected again."
+              : "It starts a run."
+            : verdict.total === 0
+              ? "None of the chosen systems has data yet."
+              : behavior === "first"
+                ? "It starts a run when the first of them is affected."
+                : "It starts a run when all of them are affected.",
         });
         if (!wouldFire) matched = false;
       } else {
         items.push({
           kind: "trigger",
           tone: "error",
-          title: `Behavior ${behavior}: cannot be evaluated`,
+          title: "The systems could not be counted",
           detail: verdict.reason,
         });
         matched = false;
@@ -499,7 +501,7 @@ export async function explainOutcomeTrigger({
     }
     return { matched, items, outcome: check };
   } catch (error) {
-    return fail("Target: the outcome check failed", extractErrorMessage(error));
+    return fail("The check failed", extractErrorMessage(error));
   }
 }
 
@@ -546,7 +548,7 @@ async function memberVerdicts({
       systemIds: [...anchor.systemIds],
       inTarget: true,
       holds: holdsOf(outcome, state, params),
-      reason: "In the target.",
+      reason: "Chosen in the trigger.",
     });
   }
   const names = await namesFor({
@@ -556,7 +558,7 @@ async function memberVerdicts({
     reader,
   });
   for (const verdict of verdicts) {
-    const name = verdict.systemIds.map((s) => names.get(s) ?? s).join(", ");
+    const name = verdict.systemIds.map((s) => names.get(s) ?? HIDDEN).join(", ");
     if (name) verdict.name = name;
   }
   return verdicts;

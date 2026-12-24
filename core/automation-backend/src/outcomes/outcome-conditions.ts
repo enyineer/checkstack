@@ -328,6 +328,11 @@ function failedSnapshot({
   };
 }
 
+/** The status word of a state ("unhealthy"), when it has one. Never raw data. */
+export function stateWord(state: string | undefined): string | undefined {
+  return /^\{.*"status":"([^"]+)"/.exec(state ?? "")?.[1];
+}
+
 function shortState(state: OutcomeEntityState): string {
   let text: string;
   try {

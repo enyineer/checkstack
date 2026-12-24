@@ -10,7 +10,9 @@ import { buildInitialScope } from "../dispatch/scope";
 import { resolveRunSubject } from "../dispatch/run-subject";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import type { RegisteredTrigger } from "@checkstack/automation-backend-api";
+import { shortError } from "../run-problem";
 import { explainFilter } from "./explain-filter";
+import type { ReaderName } from "./reader-names";
 import {
   describeHealthSource,
   explainCondition,
@@ -33,6 +35,8 @@ export interface CheckEventArgs {
    * `health` is used: pre-run gates never see step outputs.
    */
   state?: ExplainStateScope;
+  /** Names of the systems a condition mentions, as the reader may see them. */
+  names?: ReaderName;
   /**
    * Outcome triggers, by trigger id: the outcome gate explained step by step
    * (target -> outcome edge -> behavior), computed by the caller with the
@@ -65,13 +69,13 @@ export async function checkEvent(
 
   let headline: string;
   if (triggers.length === 0) {
-    headline = "The automation has no matching trigger to check.";
+    headline = "This automation has no trigger to check.";
   } else if (anyMatched) {
     headline = conditionsHold
       ? "This event would start the automation."
-      : "A trigger accepts this event, but a condition stops the run before it starts.";
+      : "A trigger matches this event, but a condition keeps the run from starting.";
   } else {
-    headline = "This event would not start the automation: no trigger accepts it.";
+    headline = "This event would not start the automation: no trigger matches it.";
   }
 
   return {
@@ -141,17 +145,19 @@ async function checkTrigger({
       error = extractErrorMessage(error_);
     }
     if (pass) {
-      items.push({ kind: "trigger", tone: "ok", title: "The trigger's own settings accept this event" });
+      items.push({ kind: "trigger", tone: "ok", title: "The event fits the trigger's settings" });
     } else {
       matched = false;
       items.push({
         kind: "trigger",
         tone: "error",
-        title: "The trigger's own settings reject this event",
+        title: "The event does not fit the trigger's settings",
         detail:
-          error ??
-          `This trigger only fires when its configured threshold or condition is met (${JSON.stringify(trigger.config ?? {})}).`,
-        suggestion: "Check the trigger's settings against the event's values.",
+          error === undefined
+            ? "The trigger only starts a run when the limits you set in it are met."
+            : shortError(error),
+        error,
+        suggestion: "Compare the trigger's settings with the values of the event.",
       });
     }
   }
@@ -171,34 +177,35 @@ async function checkTrigger({
         tone: "error",
         title:
           result.passed === undefined
-            ? "The filter could not be evaluated"
+            ? "The filter could not be checked"
             : "The filter does not match",
         detail:
-          result.error ??
-          "Every part joined by && must hold. The parts that do not are marked below with the value the event actually had.",
-        suggestion:
-          "Change the filter, or check the event's real values on a run page (Run now shows a sample).",
+          result.error === undefined
+            ? "All parts must be met. Below you see what the event had."
+            : shortError(result.error),
+        error: result.error,
+        suggestion: "Change the filter if this event should start a run.",
         clauses: result.clauses,
       });
     }
   } else {
-    items.push({ kind: "filter", tone: "info", title: "No filter: every event of this type matches" });
+    items.push({ kind: "filter", tone: "info", title: "No filter: every event of this kind matches" });
   }
 
   if (trigger.for) {
     items.push({
       kind: "trigger",
       tone: "info",
-      title: `Waits ${String(trigger.for)} before firing`,
-      detail: "The condition must still hold after the wait. This check does not simulate time.",
+      title: "Waits before it starts a run",
+      detail: "It must still be the case after the wait. This check does not wait.",
     });
   }
   if (trigger.window) {
     items.push({
       kind: "trigger",
       tone: "info",
-      title: "Has a count window",
-      detail: `It fires only after ${countLabel({ count: trigger.window.count, singular: "match", plural: "matches" })} within ${trigger.window.minutes} minutes. This check does not count history.`,
+      title: "Needs several events",
+      detail: `It starts a run only after ${countLabel({ count: trigger.window.count, singular: "match", plural: "matches" })} within ${trigger.window.minutes} minutes. This check does not count earlier events.`,
     });
   }
 
@@ -225,8 +232,8 @@ function checkConditions({
   // for a recorded event that is when it happened, otherwise now.
   const clock: ExplainClock =
     args.eventAt && (args.source === "last-run" || args.source === "run")
-      ? { now: args.eventAt, label: "the time the event happened" }
-      : { now: new Date(), label: "the current time" };
+      ? { now: args.eventAt }
+      : { now: new Date() };
   return args.definition.conditions.map((condition, index) => {
     const label = `Condition ${index + 1}`;
     const result = explainCondition({
@@ -237,23 +244,22 @@ function checkConditions({
       healthNote: args.state
         ? describeHealthSource({ source: args.state.source, subject: "check" })
         : undefined,
+      names: args.names,
     });
     if (result.passed === undefined) {
       return {
         kind: "condition" as const,
         tone: "error" as const,
-        title: `${label} could not be evaluated`,
-        detail: result.error,
+        title: `${label} could not be checked`,
+        detail: result.error === undefined ? undefined : shortError(result.error),
+        error: result.error,
         clauses: result.clauses,
       };
     }
     return {
       kind: "condition" as const,
       tone: result.passed ? ("ok" as const) : ("error" as const),
-      title: result.passed ? `${label} holds` : `${label} does not hold`,
-      detail: result.passed
-        ? undefined
-        : "The parts that do not hold are marked below with the value they actually had.",
+      title: result.passed ? `${label} is met` : `${label} is not met`,
       clauses: result.clauses,
     };
   });

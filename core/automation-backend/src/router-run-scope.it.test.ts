@@ -359,7 +359,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
       const partly = (await list()).items.find((run) => run.id === "partly");
       expect(partly?.failedSteps).toBe(1);
-      expect(partly?.problem).toContain("The other system refused the credentials.");
+      expect(partly?.problem).toContain("The other app did not accept the sign-in.");
       const { run } = await call(
         router.getRun,
         { id: "partly", automationId: AUTOMATION_A },

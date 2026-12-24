@@ -9,7 +9,7 @@ const filters = createDefaultFilterRegistry();
 
 // Tuesday 2026-01-06 14:30 UTC (15:30 in Europe/Berlin).
 const NOW = new Date("2026-01-06T14:30:00Z");
-const clock = { now: NOW, label: "the current time" };
+const clock = { now: NOW };
 
 const scope: Record<string, unknown> = {
   trigger: { id: "t", event: "e", payload: { severity: "high", latency: 750, open: true } },
@@ -25,7 +25,7 @@ const scope: Record<string, unknown> = {
 };
 
 const explain = (condition: Condition) =>
-  explainCondition({ condition, scope, filters, clock });
+  explainCondition({ condition, scope, filters, clock, names: () => "Orders API" });
 
 describe("explainCondition: numeric_state", () => {
   it("passes with the actual value and the expected range", () => {
@@ -35,10 +35,9 @@ describe("explainCondition: numeric_state", () => {
     expect(result.passed).toBe(true);
     expect(result.clauses).toEqual([
       {
-        expression: "trigger.payload.latency is above 500 and below 800",
+        expression: "latency is above 500 and below 800",
         passed: true,
         actual: "750",
-        expected: "above 500 and below 800",
         depth: 0,
       },
     ]);
@@ -47,13 +46,13 @@ describe("explainCondition: numeric_state", () => {
   it("fails with the actual value", () => {
     const result = explain({ numeric_state: { value: "health.system.p95_latency_ms", above: 900 } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]).toMatchObject({ passed: false, actual: "700", expected: "above 900" });
+    expect(result.clauses[0]).toMatchObject({ passed: false, actual: "700" });
   });
 
   it("says a non-numeric value never matches", () => {
     const result = explain({ numeric_state: { value: "trigger.payload.severity", below: 1 } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]?.actual).toContain('"high" (not a number');
+    expect(result.clauses[0]?.actual).toContain("high (not a number");
   });
 
   it("reports an expression that cannot be evaluated", () => {
@@ -73,10 +72,10 @@ describe("explainCondition: time", () => {
     expect(result.clauses[0]).toMatchObject({
       passed: true,
       actual: "Tue 15:30 (Europe/Berlin)",
-      expected: "from 09:00 to 17:00 (Europe/Berlin)",
+      expression: "Time is from 09:00 to 17:00 (Europe/Berlin)",
     });
-    expect(result.clauses[0]?.detail).toContain("the current time (Jan 6, 2026, 2:30:00 PM UTC)");
-    expect(result.clauses[0]?.detail).toContain("Europe/Berlin timezone");
+    // The moment travels as data: the reader's browser writes it.
+    expect(result.clauses[0]?.detail).toEqual(["Checked at ", { time: clock.now }, "."]);
   });
 
   it("fails outside an overnight window and says why", () => {
@@ -84,16 +83,16 @@ describe("explainCondition: time", () => {
     expect(result.passed).toBe(false);
     expect(result.clauses[0]).toMatchObject({
       actual: "Tue 14:30 (UTC)",
-      expected: "from 22:00 to 06:00 (across midnight) (UTC)",
+      expression: "Time is from 22:00 to 06:00 (across midnight) (UTC)",
     });
-    expect(result.clauses[0]?.detail).toContain("outside the window");
+    expect(JSON.stringify(result.clauses[0]?.detail)).toContain("It was outside this time.");
   });
 
   it("fails on a weekday that is not allowed", () => {
     const result = explain({ time: { weekday: [6, 0] } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]?.expected).toBe("on Sun, Sat (UTC)");
-    expect(result.clauses[0]?.detail).toContain("weekday is not allowed");
+    expect(result.clauses[0]?.expression).toBe("Time is on Sun, Sat (UTC)");
+    expect(JSON.stringify(result.clauses[0]?.detail)).toContain("not one of them");
   });
 });
 
@@ -104,16 +103,15 @@ describe("explainCondition: state", () => {
     });
     expect(result.passed).toBe(true);
     expect(result.clauses[0]).toMatchObject({
-      expression: 'System "sys-1" is unhealthy for at least 1 min',
-      actual: '"unhealthy" for 2 min',
-      expected: "unhealthy for at least 1 min",
+      expression: "Orders API is unhealthy for at least 1 min",
+      actual: "unhealthy for 2 min",
     });
   });
 
   it("fails on the wrong status with the actual status", () => {
     const result = explain({ state: { entity: "sys-2", status: "unhealthy" } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]).toMatchObject({ actual: '"healthy" for 1 h', expected: "unhealthy" });
+    expect(result.clauses[0]).toMatchObject({ actual: "healthy for 1 h" });
   });
 
   it("fails when the status has not held long enough", () => {
@@ -121,13 +119,13 @@ describe("explainCondition: state", () => {
       state: { entity: "sys-1", status: "unhealthy", for: { minutes: 5 } },
     });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]?.detail).toContain("not held it long enough");
+    expect(result.clauses[0]?.detail).toContain("not lasted long enough");
   });
 
   it("fails when the system has no health data", () => {
     const result = explain({ state: { entity: "nope", status: "healthy" } });
     expect(result.passed).toBe(false);
-    expect(result.clauses[0]?.actual).toBe("(no health data for this system)");
+    expect(result.clauses[0]?.actual).toBe("no data");
   });
 });
 
@@ -136,7 +134,7 @@ describe("explainCondition: text", () => {
     const result = explain('trigger.payload.severity == "low" && trigger.payload.open == true');
     expect(result.passed).toBe(false);
     expect(result.clauses).toHaveLength(2);
-    expect(result.clauses[0]).toMatchObject({ passed: false, actual: '"high"', depth: 0 });
+    expect(result.clauses[0]).toMatchObject({ passed: false, expression: "severity is low", code: 'trigger.payload.severity == "low"', actual: "high", depth: 0 });
   });
 });
 
@@ -159,12 +157,12 @@ describe("explainCondition: nesting", () => {
     expect(
       result.clauses.map((c) => [c.depth, c.expression, c.passed, c.actual]),
     ).toEqual([
-      [0, "All of these must hold", false, "1 of 2 hold"],
-      [1, "trigger.payload.latency is above 500", true, "750"],
-      [1, "At least one of these must hold", false, "0 of 2 hold"],
-      [2, 'System "sys-2" is unhealthy', false, '"healthy" for 1 h'],
-      [2, "Not: the part below must NOT hold", false, "it holds"],
-      [3, 'trigger.payload.severity == "high"', true, '"high"'],
+      [0, "All of these", false, "1 of 2"],
+      [1, "latency is above 500", true, "750"],
+      [1, "At least one of these", false, "0 of 2"],
+      [2, "Orders API is unhealthy", false, "healthy for 1 h"],
+      [2, "This must not be the case", false, undefined],
+      [3, "severity is high", true, "high"],
     ]);
   });
 
@@ -224,7 +222,7 @@ describe("explainCondition: parity with evaluateCondition", () => {
     it(name, () => {
       setSystemTime(NOW);
       const expected = evaluateCondition(condition, scope, filters);
-      const result = explainCondition({ condition, scope, filters, clock });
+      const result = explainCondition({ condition, scope, filters, clock, names: () => "Orders API" });
       expect(result.passed).toBe(expected);
       // The engine's read-tracking view must not change the verdict.
       expect(
