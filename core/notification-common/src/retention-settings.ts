@@ -12,13 +12,14 @@ export const RetentionSettingsSchema = z.object({
   enabled: field
     .boolean({
       label: "Delete old notifications automatically",
-      description: "Turn off to keep every notification.",
+      description: "While this is off, every notification is kept.",
     })
     .default(false),
   retentionDays: field
     .number({
       label: "Keep notifications for",
-      description: "Older notifications are deleted.",
+      description: "Notifications older than this are deleted.",
+      hiddenWhen: { enabled: ["false"] },
       unit: "days",
       min: 1,
       max: 365,

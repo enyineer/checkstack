@@ -17,7 +17,7 @@ const pushoverConfigSchemaV1 = defineForm(
   z.object({
     apiToken: field.ui(secret().max(512), {
       label: "API token",
-      description: "Pushover application API token",
+      description: "The token of the Pushover application that sends for everyone.",
       help: {
         summary:
           "On pushover.net choose Create an Application/API Token, then copy the API Token/Key of the new application.",
@@ -45,7 +45,7 @@ const pushoverUserConfigSchema = defineForm(
   z.object({
     userKey: field.ui(secret().max(512), {
       label: "User key",
-      description: "Pushover user key",
+      description: "Pushover shows it on its start page after you sign in.",
       help: {
         summary: "Shown at the top right of your pushover.net dashboard as Your User Key.",
       },
@@ -70,8 +70,6 @@ type PushoverUserConfig = z.infer<typeof pushoverUserConfigSchema>;
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Register a Pushover Application
-
 1. Go to [Pushover](https://pushover.net/) and sign in
 2. Scroll to the bottom and click **Create an Application/API Token**
 3. Fill in the application details:
@@ -79,17 +77,15 @@ const adminInstructions = `
    - **Type**: Application
    - **Description**: (optional)
 4. Click **Create Application**
-5. Copy the **API Token/Key** and paste it in the field above
+5. Copy the **API Token/Key** and paste it into **API token**
 
 > **Note**: The API token is shared across all users. Each user provides their own User Key.
 `.trim();
 
 const userInstructions = `
-## Get Your Pushover User Key
-
 1. Go to [Pushover](https://pushover.net/) and sign in (or create an account)
 2. Your **User Key** is displayed on the main page after login
-3. Copy the key and paste it in the field above
+3. Copy the key and paste it into **User key**
 
 > **Tip**: Make sure you have the Pushover app installed on your device to receive notifications.
 `.trim();

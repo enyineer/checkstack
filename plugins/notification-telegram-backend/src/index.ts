@@ -34,7 +34,7 @@ const telegramConfigSchemaV1 = defineForm(
   z.object({
     botToken: field.ui(secret().max(512), {
       label: "Bot token",
-      description: "Telegram bot API token from @BotFather",
+      description: "The token @BotFather gives you when you create the bot.",
       help: {
         summary: "Send /newbot to @BotFather in Telegram. It replies with the token.",
       },
@@ -81,7 +81,7 @@ const telegramUserConfigSchema = defineForm(
   z.object({
     chatId: field.ui(z.string().min(1).max(128), {
       label: "Chat ID",
-      description: "Your Telegram chat ID",
+      description: "The number of your own chat, for example 123456789. The bot sends your notifications there.",
       help: {
         summary: "Start a chat with the Checkstack bot, then message @userinfobot to see your numeric ID.",
       },
@@ -112,8 +112,6 @@ const adminInstructions = ({
   publicBaseUrl: string | undefined;
 }): string =>
   `
-## Setup a Telegram Bot
-
 1. Open [@BotFather](https://t.me/BotFather) in Telegram
 2. Send \`/newbot\` and follow the prompts to create your bot
 3. Copy the **Bot Token** (format: \`123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11\`)
@@ -125,7 +123,7 @@ const adminInstructions = ({
 
 Incident notifications can carry an **Acknowledge** button. Telegram sends the click to a webhook, so register it once:
 
-1. Choose a random **Webhook secret** (1-256 characters: letters, digits, \`_\` or \`-\`) and enter it in the field above
+1. Choose a random **Webhook secret** (1-256 characters: letters, digits, \`_\` or \`-\`) and enter it in **Webhook secret**
 2. Run this once, replacing the placeholders:
 
 \`\`\`bash
@@ -141,12 +139,10 @@ Checkstack must be reachable from the internet over HTTPS. Without a webhook sec
 `.trim();
 
 const userInstructions = `
-## Get Your Telegram Chat ID
-
 1. Start a chat with your organization's notification bot
 2. Send any message to the bot
 3. Open [@userinfobot](https://t.me/userinfobot) and send \`/start\` to get your Chat ID
-4. Enter your Chat ID in the field above and save
+4. Enter it in **Chat ID** and save
 
 > **Note**: Make sure you've messaged the notification bot before sending a notification, or the bot won't be able to reach you.
 `.trim();
@@ -331,7 +327,7 @@ function createTelegramStrategy({
           z.object({
             chatId: field.ui(z.string().min(1).max(128), {
               label: "Chat ID",
-              description: "Chat ID of the team's Telegram group",
+              description: "The number of the team's group. It starts with -100.",
               placeholder: "-1001234567890",
               section: "chat",
             }),
@@ -350,7 +346,7 @@ function createTelegramStrategy({
       describe: ({ address }) => `Telegram chat ${address.chatId}`,
       toRecipient: ({ address }) => ({ contact: address.chatId, userConfig: address }),
       instructions:
-        "Add the Checkstack bot to the team's Telegram group and enter the group's chat ID (it starts with -100). The verification code is posted to the group.",
+        "Add the Checkstack bot to the team's Telegram group and enter the group's chat ID.",
     },
 
     async send(

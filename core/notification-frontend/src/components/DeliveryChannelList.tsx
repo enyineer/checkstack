@@ -6,7 +6,7 @@ import { channelRows, type DeliveryStrategy } from "./deliveryChannels.logic";
 
 /**
  * The delivery channels as a compact list: one row per installed strategy with
- * its icon, name, one-line description and status, and a link to its setup
+ * its icon, name, one-line description, whether it works, and a link to its setup
  * page (`Set up` while required settings are missing, otherwise `Edit`). No
  * settings are edited here.
  */
@@ -36,6 +36,11 @@ export function DeliveryChannelList({
             <div className="min-w-0 flex-1 basis-48">
               <p className="font-medium">{row.name}</p>
               <p className="text-sm text-muted-foreground">{row.description}</p>
+              {row.reason && (
+                <p className="mt-1 text-sm text-destructive [overflow-wrap:anywhere]">
+                  Last delivery: {row.reason}
+                </p>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <StatusBadge

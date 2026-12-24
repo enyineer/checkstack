@@ -195,7 +195,7 @@ export const teamChannelProcedures = {
 
   listTeamChannelStrategies: proc({
     ai: {
-      label: "List team channel strategies",
+      label: "List delivery channels for teams",
       effect: "read",
       description:
         "List the delivery channels (Slack, Discord, email, webhook, Telegram and so on) a team can send its alerts to on this instance, with the address schema of each. Use before {{tool:notification.proposeTeamChannel}}.",

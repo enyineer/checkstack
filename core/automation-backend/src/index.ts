@@ -6,6 +6,7 @@ import {
   secretReferenceExtensionPoint,
 } from "@checkstack/secrets-backend-api";
 import { createAutomationSecretReferenceContributor } from "./secret-usage-contributor";
+import { createAutomationConnectionUsage } from "./connection-usage";
 import { runUpgradeStep, OUTWARD_STALE_AFTER_SECONDS, createBackendPlugin, coreHooks, coreServices, runOnce, type EmitHookFn, type SafeDatabase, type WorkerHandle, containsPattern, namesToResources } from "@checkstack/backend-api";
 import { createAutomationNotificationAccessResolver } from "./notification-access";
 import {
@@ -113,7 +114,10 @@ import { createRunStore } from "./dispatch/run-state";
 import { automationHooks } from "@checkstack/automation-backend-api";
 import { createRunStateStore } from "./dispatch/run-state-store";
 import { createRunSecretRegistry } from "./dispatch/run-secret-registry";
-import { connectionStoreRef } from "@checkstack/integration-backend-api";
+import {
+  connectionStoreRef,
+  connectionUsageExtensionPoint,
+} from "@checkstack/integration-backend-api";
 import {
   startStalledSweeper,
   type StalledSweeper,
@@ -536,6 +540,10 @@ export default createBackendPlugin({
         // Report `${{ secrets.NAME }}` references to the secrets platform.
         env.getExtensionPoint(secretReferenceExtensionPoint).register(
           createAutomationSecretReferenceContributor({ db: typedDb }),
+        );
+        // Say which automations use a connection before one is deleted.
+        env.getExtensionPoint(connectionUsageExtensionPoint).register(
+          createAutomationConnectionUsage({ db: typedDb }),
         );
 
         // Resolve/search automations by name for the Teams admin UI (team

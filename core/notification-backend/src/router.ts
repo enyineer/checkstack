@@ -21,6 +21,7 @@ import {
   clickerPrincipalFromParam,
   parseChatLinkContext,
 } from "./chat-link";
+import { isChannelConfigured, loadDeliveryStates } from "./channel-state";
 import { notificationOAuthStatePurpose } from "./oauth-callback-handler";
 import {
   notificationContract,
@@ -1762,6 +1763,12 @@ export const createNotificationRouter = ({
 
       // One read for the enabled flag, settings and layout of every channel.
       const settings = await strategyService.getStrategySettings({ strategies });
+      const deliveries = await loadDeliveryStates({
+        database,
+        logger,
+        strategyIds: strategies.map((strategy) => strategy.qualifiedId),
+        now: new Date(),
+      });
 
       const result = await Promise.all(
         strategies.map(async (strategy) => {
@@ -1814,6 +1821,8 @@ export const createNotificationRouter = ({
             userConfigSchema,
             layoutConfigSchema,
             enabled: meta.enabled,
+            configured: isChannelConfigured({ strategy, stored: stored?.config }),
+            delivery: deliveries.get(strategy.qualifiedId) ?? { state: "unknown" as const },
             config: toConfigRecord(config),
             storedSecretFields,
             layoutConfig: toConfigRecord(layoutConfig),

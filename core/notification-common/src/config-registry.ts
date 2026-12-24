@@ -8,5 +8,5 @@ import { defineConfigRegistry } from "@checkstack/common";
 export const notificationStrategyRegistry = defineConfigRegistry({
   plugin: pluginMetadata,
   id: "strategies",
-  label: "Delivery strategy",
+  label: "Delivery channel",
 });

@@ -46,6 +46,8 @@ export const IntegrationProviderInfoSchema = z.object({
   ownerPluginId: z.string(),
   /** JSON Schema for connection config (for DynamicForm in connection management) */
   connectionSchema: z.record(z.string(), z.unknown()).optional(),
+  /** What uses its connections, as a plural phrase: "Automations", "On-call schedules" */
+  usedBy: z.string(),
   /** Optional documentation to help users configure their endpoints */
   documentation: ProviderDocumentationSchema,
 });
@@ -103,6 +105,25 @@ export const ConnectionSummarySchema = z.object({
   providerId: z.string(),
   name: z.string(),
 });
+
+/** What uses a connection: asked before it is deleted. */
+export const ConnectionUsageSchema = z.object({
+  /** Only what the caller may read. */
+  uses: z.array(
+    z.object({
+      /** What it is: "Automation", "On-call schedule". */
+      kindLabel: z.string(),
+      name: z.string(),
+      /** Where it is changed. */
+      href: z.string().optional(),
+    }),
+  ),
+  /** How many more things use it that the caller may not see. */
+  hiddenCount: z.number().int(),
+  /** False when a plugin could not answer: more may use it than listed. */
+  complete: z.boolean(),
+});
+export type ConnectionUsage = z.infer<typeof ConnectionUsageSchema>;
 
 /**
  * The integration providers, whose connection config a contract carries

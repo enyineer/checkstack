@@ -74,7 +74,7 @@ const requestConfigSchema = z.object({
   method: field
     .enum(["GET", "POST", "PUT", "DELETE", "HEAD"], {
       label: "Method",
-      description: "HTTP method",
+      description: "GET only reads. POST and PUT send data.",
       labels: { GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE", HEAD: "HEAD" },
     })
     .default("GET"),

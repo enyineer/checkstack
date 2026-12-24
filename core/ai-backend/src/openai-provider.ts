@@ -185,6 +185,7 @@ export function createOpenAiCompatibleProvider({
     description:
       "Use OpenAI, Azure, OpenRouter or a model on your own server for the assistant and AI steps.",
     icon: "Sparkles",
+    usedBy: "The assistant, automations and voice calls",
     config: new Versioned({
       version: 1,
       schema: OpenAiCompatibleConnectionSchema,

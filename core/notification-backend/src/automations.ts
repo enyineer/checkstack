@@ -214,7 +214,7 @@ export const notificationSendAction = defineAction({
   id: "send",
   label: "Send notification",
   description:
-    "Send a transactional notification to a specific user via all enabled strategies",
+    "Send a transactional notification to a specific user on every delivery channel that is on",
   category: "Notifications",
   icon: "BellRing",
   config: new Versioned({
@@ -237,7 +237,7 @@ export const notificationSendAction = defineAction({
     }
     if (problems.length > 0) return dryRunProblems({ problems });
     return dryRunPlan({
-      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} through their enabled delivery strategies.`,
+      summary: `Would send "${config.title}" (${config.importance ?? "info"}) to user ${config.userId} through the delivery channels they use.`,
       payload: planNotificationSend({ config }),
       externalId: config.userId,
       artifact: { userId: config.userId, deliveredCount: 0, results: [] },

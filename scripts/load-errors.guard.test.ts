@@ -69,10 +69,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/automation-frontend/src/editor/target/TargetPicker.tsx",
     "core/automation-frontend/src/pages/PlaygroundPanel.tsx",
   ],
-  "W2-K": [
-    "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
-    "core/notification-frontend/src/components/team/TeamChannelSetupForm.tsx",
-  ],
   "W2-L": [
     "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
   ],
@@ -153,14 +149,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/automation-frontend/src/pages/RunDetailPage.tsx",
     "core/automation-frontend/src/pages/RunsPage.tsx",
     "core/automation-frontend/src/pages/TemplatesPanel.tsx",
-  ],
-  "W2-K": [
-    "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
-    "core/integration-frontend/src/pages/IntegrationsLandingPage.tsx",
-    "core/notification-frontend/src/pages/DeliveryChannelSetupPage.tsx",
-    "core/notification-frontend/src/pages/NotificationRoutingPage.tsx",
-    "core/notification-frontend/src/pages/NotificationSettingsPage.tsx",
-    "core/notification-frontend/src/pages/team/TeamChannelSetupPage.tsx",
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",

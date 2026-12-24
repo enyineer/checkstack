@@ -50,9 +50,14 @@ describe("Satellite offline problem", () => {
     expect(sim.problems()[0]!.state).toBe("closed");
     expect(sent.map((s) => s.title)).toEqual([
       "Satellite offline: edge-eu",
-      "Satellite online: edge-eu",
+      "Satellite edge-eu is back online",
     ]);
     expect(sent[1]!.importance).toBe("info");
+    // Plain words, and no region code (AI-46).
+    for (const { title, body } of sent) {
+      expect(`${title} ${body}`).not.toMatch(/eu-west-1|heartbeat|executing/i);
+      expect(title.split(": ").length).toBeLessThanOrEqual(2);
+    }
   });
 
   it("a routine reconnect with nothing open notifies nobody", async () => {

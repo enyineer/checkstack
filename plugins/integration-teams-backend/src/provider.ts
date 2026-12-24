@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { ConnectionOption, GetConnectionOptionsParams, IntegrationProvider } from "@checkstack/integration-backend-api";
 import {
   defineForm,
+  countLabel,
   extractErrorMessage,
   field,
   type ConnectionTestOutcome,
@@ -49,7 +50,7 @@ export const TeamsConnectionSchema = defineForm(
         .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
       {
         label: "Tenant ID",
-        description: "Azure AD tenant ID (GUID or domain)",
+        description: "Says which Microsoft organization the app belongs to: an ID or a domain name.",
         help: {
           summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
         },
@@ -59,7 +60,7 @@ export const TeamsConnectionSchema = defineForm(
     ),
     clientId: field.ui(configString({}).min(1).max(255), {
       label: "Client ID",
-      description: "Azure AD application (client) ID",
+      description: "The ID of the app you registered for Checkstack in Microsoft Entra ID.",
       help: {
         summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
       },
@@ -68,7 +69,7 @@ export const TeamsConnectionSchema = defineForm(
     }),
     clientSecret: field.ui(secret({ id: "clientSecret" }).max(4096), {
       label: "Client secret",
-      description: "Azure AD client secret",
+      description: "The value of a client secret of that app. Microsoft shows it once.",
       help: {
         summary:
           "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
@@ -80,7 +81,7 @@ export const TeamsConnectionSchema = defineForm(
     sections: [
       {
         id: "app",
-        title: "Azure AD application",
+        title: "Microsoft Entra ID application",
         description: "The app registration Checkstack uses to post to Microsoft Teams channels.",
       },
     ],
@@ -202,21 +203,21 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
 
   documentation: {
     setupGuide: `
-## Register an Azure AD Application
+## Register an app in Microsoft Entra ID
 
-1. Go to [Azure Portal](https://portal.azure.com/) → **Microsoft Entra ID**
-2. **App registrations** → **New registration**, register the app
+1. Go to [Azure Portal](https://portal.azure.com/) > **Microsoft Entra ID**
+2. **App registrations** > **New registration**, register the app
 
 ## Configure API Permissions
 
-1. **API permissions** → **Add a permission** → **Microsoft Graph**
+1. **API permissions** > **Add a permission** > **Microsoft Graph**
 2. **Application permissions** (not Delegated)
 3. Add: \`Team.ReadBasic.All\`, \`Channel.ReadBasic.All\`, \`ChannelMessage.Send\`
 4. **Grant admin consent**
 
 ## Create Client Secret
 
-1. **Certificates & secrets** → **New client secret**
+1. **Certificates & secrets** > **New client secret**
 2. Copy the secret value immediately
     `.trim(),
   },
@@ -272,7 +273,7 @@ export const teamsProvider: IntegrationProvider<TeamsConnectionConfig> = {
       }
       return {
         ok: true,
-        message: `Connected. Found ${teamsResult.teams.length} team(s).`,
+        message: `Connected. Found ${countLabel({ count: teamsResult.teams.length, singular: "team" })}.`,
       };
     } catch (error) {
       return {

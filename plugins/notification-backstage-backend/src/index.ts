@@ -189,6 +189,9 @@ function createBackstageStrategy({
       instructions: teamInstructions,
     },
 
+    // Both are optional fields so that a half-filled form can be saved.
+    isConfigured: ({ config }) => Boolean(baseOf(config) && config.token),
+
     adminInstructions,
     userInstructions,
 

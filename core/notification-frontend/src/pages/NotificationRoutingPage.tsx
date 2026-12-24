@@ -1,6 +1,5 @@
 import { CHANGES_SAVED } from "@checkstack/common";
 import {
-  LoadingSpinner,
   QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
@@ -49,7 +48,7 @@ function DeliveryChannelsSection() {
       <QueryBoundary
         query={strategiesRead}
         resource="delivery channels"
-        loading={<LoadingSpinner />}
+        kind="table"
         empty={
           <p className="text-sm text-muted-foreground">
             No notification channels are installed yet. Install a notification

@@ -16,7 +16,7 @@ export const BackstageAddressSchema = defineForm(
         .regex(/^user:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected user:<namespace>/<name>"),
       {
         label: "Backstage user",
-        description: "Your Backstage user entity ref",
+        description: "Your name in the Backstage catalog, for example user:default/ada",
         placeholder: "user:default/jane.doe",
         section: "user",
       },
@@ -246,7 +246,7 @@ export const BackstageTeamAddressSchema = defineForm(
         .regex(/^group:[a-z0-9-]+\/[a-z0-9._-]+$/, "Expected group:<namespace>/<name>"),
       {
         label: "Backstage group",
-        description: "The team's Backstage group entity ref",
+        description: "The team in the Backstage catalog, for example group:default/payments",
         placeholder: "group:default/payments",
         section: "group",
       },

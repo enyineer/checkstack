@@ -44,7 +44,7 @@ const lookupConfigSchema = z.object({
   recordType: field
     .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "SRV", "CAA", "PTR"], {
       label: "Record type",
-      description: "DNS record type",
+      description: "What to ask the DNS server for.",
       labels: {
         A: { label: "A", description: "IPv4 address" },
         AAAA: { label: "AAAA", description: "IPv6 address" },

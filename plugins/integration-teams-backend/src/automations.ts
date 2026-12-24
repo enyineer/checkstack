@@ -57,7 +57,7 @@ export const teamsPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": TEAMS_RESOLVERS.CONNECTION_OPTIONS,
     "x-help": {
-      summary: "The saved Microsoft Teams login this step posts with.",
+      summary: "The saved Microsoft Teams connection this step posts with.",
       details:
         "Connections are set up once under Settings. The team and channel lists load through it, so choose it first.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),

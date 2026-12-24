@@ -521,7 +521,8 @@ export function EditorSaveBar({
   const jump = React.useRef(onJump);
   jump.current = onJump;
   const attempt = React.useCallback(() => {
-    setAttempted(true);
+    // A save that nothing blocks starts the next step of a wizard quietly.
+    setAttempted(firstIssue.current !== undefined);
     if (firstIssue.current !== undefined) jump.current(firstIssue.current);
   }, []);
   React.useEffect(() => {

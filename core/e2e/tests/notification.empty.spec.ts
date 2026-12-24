@@ -139,7 +139,7 @@ test.describe("notifications & subscriptions", () => {
       page.getByRole("heading", { name: "Discord", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("switch", { name: /Enable this channel/ }),
+      page.getByRole("switch", { name: /Use this channel/ }),
     ).not.toBeChecked();
     await expect(
       page.getByRole("button", { name: "Run test" }),

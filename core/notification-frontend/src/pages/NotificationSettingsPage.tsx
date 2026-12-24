@@ -2,7 +2,6 @@ import { doneText, CHANGES_SAVED } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation } from "react-router";
 import {
-  LoadingSpinner,
   QueryBoundary,
   SettingsPageLayout,
   SettingsSection,
@@ -177,7 +176,7 @@ function UserChannelsSection() {
       <QueryBoundary
         query={channelsRead}
         resource="your channels"
-        loading={<LoadingSpinner />}
+        kind="cards"
         empty={<NoChannelsNotice />}
       >
         {(userChannels) => {
