@@ -450,10 +450,3 @@ export const teamChannelProcedures = {
     .input(z.object({ teamId: TeamIdSchema }))
     .output(z.array(MyFollowSchema)),
 };
-
-/**
- * Query parameter of a team channel button's link URL naming the clicking chat
- * account (`<strategyId>:<externalUserId>`) the link code is bound to. Shared
- * by the backend that builds the URL and the settings page that reads it.
- */
-export const CHAT_LINK_CLICKER_PARAM = "linkClicker";

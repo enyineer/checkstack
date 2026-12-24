@@ -57,6 +57,7 @@ export const notificationsSettingsPage = defineSettingsPage({
       order: 1,
     },
     {
+      // `CHAT_ACCOUNTS_SECTION`: links in chat messages open this section.
       id: "chat-accounts",
       label: "Linked chat accounts",
       description:

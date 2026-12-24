@@ -1,5 +1,6 @@
 import { doneText, CHANGES_SAVED } from "@checkstack/common";
 import { useEffect, useMemo, useState } from "react";
+import { Navigate, useLocation } from "react-router";
 import {
   LoadingSpinner,
   QueryBoundary,
@@ -20,7 +21,9 @@ import {
   useSettingsSectionShown,
 } from "@checkstack/frontend-api";
 import {
+  CHAT_ACCOUNTS_SECTION,
   NotificationApi,
+  chatLinkPath,
   pluginMetadata as notificationPluginMetadata,
 } from "@checkstack/notification-common";
 import { TipBanner } from "@checkstack/tips-frontend";
@@ -32,6 +35,10 @@ import { FollowingSection } from "../components/FollowingSection";
 import { NoChannelsNotice } from "../components/NoChannelsNotice";
 import { DeliveryScheduleSection } from "../components/DeliveryScheduleSection";
 import { ChatAccountsSection } from "../components/ChatAccountsSection";
+import {
+  readLinkClicker,
+  readLinkRequestId,
+} from "../components/deliverySchedule.logic";
 
 /**
  * Settings > Personal > Notification settings: how you are reached (your channels)
@@ -41,8 +48,24 @@ import { ChatAccountsSection } from "../components/ChatAccountsSection";
 export const NotificationSettingsPage = () => {
   const showChannels = useSettingsSectionShown("channels");
   const showSchedule = useSettingsSectionShown("schedule");
-  const showChatAccounts = useSettingsSectionShown("chat-accounts");
+  const showChatAccounts = useSettingsSectionShown(CHAT_ACCOUNTS_SECTION);
   const showSubscriptions = useSettingsSectionShown("subscriptions");
+  const { search } = useLocation();
+  const linkRequest = readLinkRequestId({ search });
+
+  // Chat messages from before the section was part of the link still point at
+  // this page: the code is asked for in "Linked chat accounts".
+  if (linkRequest && !showChatAccounts) {
+    return (
+      <Navigate
+        replace
+        to={chatLinkPath({
+          challengeId: linkRequest,
+          clicker: readLinkClicker({ search }),
+        })}
+      />
+    );
+  }
 
   return (
     <SettingsPageLayout title="Notifications">
