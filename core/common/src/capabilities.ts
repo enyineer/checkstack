@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import { pluginError } from "./plugin-errors";
 import { type AccessRule } from "./access-utils";
 import { resolveText, type Text } from "./text";
@@ -151,7 +152,7 @@ export function defineCapabilities<LocalKey extends string>({
   plugin: Pick<PluginMetadata, "pluginId" | "title">;
   capabilities: Record<LocalKey, CapabilityInput<LocalKey>>;
 }): Record<LocalKey, CapabilityDefinition> {
-  const { pluginId } = plugin;
+  const pluginId = declaringPluginId({ plugin, what: "defineCapabilities", args: { capabilities } });
   const result = {} as Record<LocalKey, CapabilityDefinition>;
   for (const key of Object.keys(capabilities) as LocalKey[]) {
     if (!CAPABILITY_KEY_PATTERN.test(key)) {

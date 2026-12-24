@@ -2103,7 +2103,7 @@ function createClientDefinition<TContract extends AnyContractRouter>({ plugin, c
 
 ### createRoutes
 ```ts
-function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>({ plugin: { pluginId }, routes, mount: declaredMount, }: { plugin: { readonly pluginId: P; }; routes: T; mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
+function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>({ plugin, routes, mount: declaredMount, }: { plugin: { readonly pluginId: P; }; routes: T; mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
 ```
 
 ### decideProcedureAccess
@@ -2114,6 +2114,11 @@ function decideProcedureAccess({ plan, facts, }: { plan: ProcedureAccessPlan; fa
 ### declaredId
 ```ts
 function declaredId({ plugin, id, what, }: { plugin: DeclaringPlugin; id: string; what: string; }): QualifiedId
+```
+
+### declaringPluginId
+```ts
+function declaringPluginId({ plugin, what, argument, args, }: { plugin: Pick<PluginMetadata, "pluginId"> | undefined; what: string; argument?: "plugin" | "pluginMetadata"; args?: Record<string, unknown>; }): string
 ```
 
 ### defineAccessRule

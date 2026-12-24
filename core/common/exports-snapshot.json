@@ -425,6 +425,7 @@
       "createRoutes": "function",
       "decideProcedureAccess": "function",
       "declaredId": "function",
+      "declaringPluginId": "function",
       "defineAccessRule": "function",
       "defineAiToolRef": "function",
       "defineCapabilities": "function",

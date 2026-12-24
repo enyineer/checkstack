@@ -440,6 +440,7 @@ export {
   toRegistryMetaDto,
 } from "./registry-meta";
 export * from "./core-plugin";
+export { declaringPluginId } from "./plugin-arguments";
 export {
   type DeclaringPlugin,
   MAX_QUALIFIED_ID_CHARS,

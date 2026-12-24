@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 /**
  * Notification target types: the kinds of resource people can FOLLOW
  * (a catalog system, a catalog group, an incident, a satellite, ...).
@@ -95,15 +96,20 @@ export interface NotificationTargetInput<TResource, TLocal extends string = stri
 export function defineNotificationTarget<TResource, const TLocal extends string>(
   input: NotificationTargetInput<TResource, TLocal>,
 ): NotificationTarget<TResource, `${string}.${TLocal}`> {
+  const pluginId = declaringPluginId({
+    plugin: input.plugin,
+    what: "defineNotificationTarget",
+    args: { id: input.id },
+  });
   if (input.id.includes(".")) {
     throw new Error(
       `Notification target id must not contain '.', got ${JSON.stringify(input.id)}`,
     );
   }
-  const targetTypeId: `${string}.${TLocal}` = `${input.plugin.pluginId}.${input.id}`;
+  const targetTypeId: `${string}.${TLocal}` = `${pluginId}.${input.id}`;
   return {
     id: targetTypeId,
-    ownerPlugin: input.plugin.pluginId,
+    ownerPlugin: pluginId,
     localId: input.id,
     resourceKind: input.resourceKind,
     keyOf: input.keyOf,

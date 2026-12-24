@@ -319,6 +319,23 @@ Fix: add `operationType` to `proc({ ... })`.
 
 Fix: emit what the schema accepts. A schema with a `.transform()` to another type cannot be used for a hook, because the payload is parsed again on delivery.
 
+### CSP317
+
+**A helper called without an argument it needs.** Most often `plugin`: every `define*` and `create*` helper takes one object with named arguments, and `plugin` is your plugin's metadata. A plugin in plain JavaScript, or one built against an older version, gets here because no type check caught the call.
+
+Fix: pass the argument the message names.
+
+```ts
+export const readItems = defineAccessRule({
+  plugin: pluginMetadata,
+  resource: "item",
+  level: "read",
+  label: "Item",
+  labelPlural: "Items",
+  description: "Read items",
+});
+```
+
 ## Resources and contracts
 
 The host checks every contract after `init`, before it serves the plugin.

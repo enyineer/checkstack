@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import type { NotificationSubject } from "./schemas";
 
 /**
@@ -48,7 +49,7 @@ export function createSubjectKindBuilder({
   url?: string;
   status?: NotificationSubject["status"];
 }) => NotificationSubject {
-  const kind = `${plugin.pluginId}.${id}`;
+  const kind = `${declaringPluginId({ plugin, what: "createSubjectKindBuilder", args: { id } })}.${id}`;
   return (props) => ({
     kind,
     id: props.id,
@@ -89,6 +90,6 @@ export function createCollapseKeyBuilder({
   /** The entity's local kind; keys start with `<pluginId>.<id>`. */
   id: string;
 }): (...entityIds: [string, ...string[]]) => string {
-  const prefix = `${plugin.pluginId}.${id}`;
+  const prefix = `${declaringPluginId({ plugin, what: "createCollapseKeyBuilder", args: { id } })}.${id}`;
   return (...entityIds) => `${prefix}.${entityIds.join(".")}`;
 }

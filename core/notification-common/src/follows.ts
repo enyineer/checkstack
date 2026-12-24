@@ -21,7 +21,7 @@
  * Follow button (frontend), so "who gets this?" and "what does the button
  * say?" can never disagree.
  */
-import { resolveText, type Text } from "@checkstack/common";
+import { resolveText, type Text, declaringPluginId } from "@checkstack/common";
 import { z } from "zod";
 import type { NotificationTarget } from "./targets";
 
@@ -231,7 +231,11 @@ export interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends Al
 export function defineAlertType<TAbout extends AnyNotificationTarget>(
   input: AlertTypeInput<TAbout>,
 ): AlertType<TAbout> {
-  const { pluginId } = input.plugin;
+  const pluginId = declaringPluginId({
+    plugin: input.plugin,
+    what: "defineAlertType",
+    args: { id: input.id, about: input.about },
+  });
   if (input.id.includes(".")) {
     throw new Error(
       `Alert type id must not contain '.', got ${JSON.stringify(input.id)}`,

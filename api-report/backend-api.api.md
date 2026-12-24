@@ -867,7 +867,7 @@ function createOwnedRegistry<TDefinition>(options: CreateOwnedRegistryOptions<TD
 
 ### createServiceRef
 ```ts
-function createServiceRef<T>({ plugin, id: localId, }: CreateServiceRefInput): ServiceRef<T>
+function createServiceRef<T>(input: CreateServiceRefInput): ServiceRef<T>
 ```
 
 ### createSingleOwnerExtensionPoint
