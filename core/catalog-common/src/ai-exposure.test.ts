@@ -67,6 +67,9 @@ describe("catalog-common AI exposure", () => {
     expect(exposed("removeSystemLink").effect).toBe("destructive");
     expect(exposed("removeSystemContact").effect).toBe("destructive");
     expect(exposed("deleteEnvironment").effect).toBe("destructive");
+    expect(exposed("bulkDeleteSystems").effect).toBe("destructive");
+    expect(exposed("bulkDeleteGroups").effect).toBe("destructive");
+    expect(exposed("bulkDeleteEnvironments").effect).toBe("destructive");
   });
 
   it("has no hand-tool coverage", () => {

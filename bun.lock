@@ -1210,6 +1210,7 @@
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "@types/react-dom": "^19.0.0",
         "react-dom": "^19.2.0",

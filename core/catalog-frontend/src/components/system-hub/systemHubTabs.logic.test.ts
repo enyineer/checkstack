@@ -1,11 +1,11 @@
 import { describe, expect, it } from "bun:test";
-import type { SystemTabState } from "@checkstack/catalog-common";
+import { SystemTabIds, type SystemTabState } from "@checkstack/catalog-common";
 import {
   buildHubTabBar,
   mergeTabState,
   resolveActiveTab,
   sanitizeHubTabs,
-  shouldShowTabEmptyState,
+  tabEmptiness,
   tabIntentFromSearch,
   type HubTabDescriptor,
 } from "./systemHubTabs.logic";
@@ -81,6 +81,7 @@ describe("mergeTabState", () => {
     expect(merged).toEqual({
       visible: true,
       pending: false,
+      denied: false,
       count: { total: 5, problems: 1 },
     });
   });
@@ -120,7 +121,12 @@ describe("mergeTabState", () => {
       ],
       canManageSystem: false,
     });
-    expect(hidden).toEqual({ visible: false, pending: false, count: undefined });
+    expect(hidden).toEqual({
+      visible: false,
+      pending: false,
+      denied: false,
+      count: undefined,
+    });
     const shown = mergeTabState({
       tab: signals,
       ownState: undefined,
@@ -207,92 +213,119 @@ describe("resolveActiveTab", () => {
   });
 });
 
-describe("shouldShowTabEmptyState", () => {
-  const empty = { visible: false, loading: false };
-  const base = {
-    tab: checks,
-    hasEmptyState: true,
-    ownState: empty,
-    sections: [],
-    canManageSystem: true,
+/** Every tab a plugin adds: a link can open any of them on any system. */
+const contributedTabs = Object.values(SystemTabIds)
+  .filter((id) => id !== SystemTabIds.overview && id !== SystemTabIds.settings)
+  .map(
+    (id): HubTabDescriptor => ({
+      id,
+      label: id,
+      order: 10,
+      kind: id === SystemTabIds.signals ? "container" : "owned",
+    }),
+  );
+
+describe("a link to a tab with nothing in it", () => {
+  const nothing: SystemTabState = { visible: false, count: 0, loading: false };
+  const denied: SystemTabState = { visible: false, loading: false, denied: true };
+  const open = ({ tab, state }: { tab: HubTabDescriptor; state: SystemTabState }) => {
+    const own = tab.kind === "owned";
+    const sections = own ? [] : [{ tabId: tab.id, state }];
+    const bar = buildHubTabBar({
+      tabs: contributedTabs.filter((t) => t.id === tab.id),
+      ownStates: own ? { [tab.id]: state } : {},
+      sections,
+      canManageSystem: false,
+      requested: tab.id,
+    });
+    return {
+      active: resolveActiveTab({
+        requested: tab.id,
+        visibleIds: bar.items.map((item) => item.id),
+        settled: bar.settled,
+      }),
+      emptiness: tabEmptiness({ tab, ownState: own ? state : undefined, sections }),
+    };
   };
 
-  it("shows for a manager when everything settled empty", () => {
-    expect(shouldShowTabEmptyState(base)).toBe(true);
+  for (const tab of contributedTabs) {
+    it(`${tab.id}: opens with its empty state`, () => {
+      expect(open({ tab, state: nothing })).toEqual({
+        active: { kind: "show", tabId: tab.id },
+        emptiness: "empty",
+      });
+    });
+
+    it(`${tab.id}: leads to Overview for who may not read it`, () => {
+      expect(open({ tab, state: denied })).toEqual({
+        active: { kind: "redirect", tabId: "overview" },
+        emptiness: undefined,
+      });
+    });
+  }
+
+  it("is in the bar only while it is open", () => {
+    const { items } = buildHubTabBar({
+      tabs: [incidents],
+      ownStates: { incidents: nothing },
+      sections: [],
+      canManageSystem: false,
+    });
+    expect(items.map((item) => item.id)).toEqual(["overview", "settings"]);
   });
 
-  it("never shows without a declared empty state or without manage rights", () => {
-    expect(shouldShowTabEmptyState({ ...base, hasEmptyState: false })).toBe(false);
-    expect(shouldShowTabEmptyState({ ...base, canManageSystem: false })).toBe(false);
-  });
-
-  it("keeps the body while loading or while a report is missing", () => {
+  it("never offers a manager a tab they may not read as empty", () => {
     expect(
-      shouldShowTabEmptyState({
-        ...base,
-        ownState: { visible: false, loading: true },
-      }),
-    ).toBe(false);
-    expect(shouldShowTabEmptyState({ ...base, ownState: undefined })).toBe(false);
-    expect(
-      shouldShowTabEmptyState({
-        ...base,
-        sections: [{ tabId: "checks", state: undefined }],
-      }),
+      mergeTabState({
+        tab: checks,
+        ownState: denied,
+        sections: [],
+        canManageSystem: true,
+      }).visible,
     ).toBe(false);
   });
+});
 
-  it("keeps the body when the tab or a section of it has content", () => {
+describe("tabEmptiness", () => {
+  const empty: SystemTabState = { visible: false, loading: false };
+  const base = { tab: checks, ownState: empty, sections: [] };
+
+  it("shows the body while loading or while a report is missing", () => {
+    expect(tabEmptiness({ ...base, ownState: { visible: false, loading: true } })).toBeUndefined();
+    expect(tabEmptiness({ ...base, ownState: undefined })).toBeUndefined();
     expect(
-      shouldShowTabEmptyState({
-        ...base,
-        ownState: { visible: true, count: 2, loading: false },
-      }),
-    ).toBe(false);
+      tabEmptiness({ ...base, sections: [{ tabId: "checks", state: undefined }] }),
+    ).toBeUndefined();
+  });
+
+  it("shows the body when the tab or a section of it has content", () => {
     expect(
-      shouldShowTabEmptyState({
+      tabEmptiness({ ...base, ownState: { visible: true, count: 2, loading: false } }),
+    ).toBeUndefined();
+    expect(
+      tabEmptiness({
         ...base,
         sections: [{ tabId: "checks", state: { visible: true, loading: false } }],
       }),
-    ).toBe(false);
+    ).toBeUndefined();
   });
 
-  it("shows the empty state of a container tab once every section is empty", () => {
-    const sectionOf = (state: SystemTabState | undefined) => [
-      { tabId: "signals", state },
-    ];
+  it("says 'you can see' when the answer leaves things out", () => {
+    expect(tabEmptiness({ ...base, ownState: { ...empty, partial: true } })).toBe("nothing-visible");
     expect(
-      shouldShowTabEmptyState({
+      tabEmptiness({
         ...base,
-        tab: signals,
-        ownState: undefined,
-        sections: sectionOf({ visible: false, loading: false }),
+        sections: [{ tabId: "checks", state: { ...empty, denied: true } }],
       }),
-    ).toBe(true);
-    expect(
-      shouldShowTabEmptyState({
-        ...base,
-        tab: signals,
-        ownState: undefined,
-        sections: sectionOf({ visible: true, loading: false }),
-      }),
-    ).toBe(false);
-    expect(
-      shouldShowTabEmptyState({
-        ...base,
-        tab: signals,
-        ownState: undefined,
-        sections: sectionOf(undefined),
-      }),
-    ).toBe(false);
+    ).toBe("nothing-visible");
   });
 
   it("ignores sections of other tabs", () => {
     expect(
-      shouldShowTabEmptyState({
+      tabEmptiness({
         ...base,
         sections: [{ tabId: "incidents", state: { visible: true, loading: false } }],
       }),
-    ).toBe(true);
+    ).toBe("empty");
   });
 });

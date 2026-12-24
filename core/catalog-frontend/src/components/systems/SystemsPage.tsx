@@ -225,7 +225,7 @@ const SystemsBrowse: React.FC<{
             className="h-auto px-0"
             onClick={() => void coverageQuery.refetch()}
           >
-            Retry
+            Try again
           </Button>
         </p>
       );
@@ -311,18 +311,16 @@ const SystemsBrowse: React.FC<{
           density={view === "grouped" ? browse.view.density : undefined}
           onDensityChange={view === "grouped" ? browse.setDensity : undefined}
           count={view === "table" ? { shown: rows.length, total: systems.length } : undefined}
-        />
-        <div className="flex justify-end">
+        >
           <SegmentedControl
             ariaLabel="Systems view"
-            size="sm"
             options={VIEW_OPTIONS}
             value={view}
             onValueChange={(value) =>
               setParam(SYSTEMS_PARAM.view, value === "grouped" ? "grouped" : null)
             }
           />
-        </div>
+        </CatalogBrowseToolbar>
         {isEmpty ? (
           <NoResultsState resource="systems" onClear={browse.filters.clear} />
         ) : (
@@ -406,7 +404,7 @@ const SystemsPageContent: React.FC = () => {
       aria-pressed={configure}
       onClick={() => setConfigure(!configure)}
     >
-      {configure ? "Done" : "Configure"}
+      {configure ? "Done" : "Edit list"}
     </Button>
   ) : undefined;
   // Hidden while the empty catalog's own "New system" is on screen.
@@ -424,7 +422,7 @@ const SystemsPageContent: React.FC = () => {
       title="Systems"
       subtitle={
         configure
-          ? "Configure systems: edit, duplicate, delete, and assign groups and environments."
+          ? "Edit, duplicate or delete systems, and set their groups and environments."
           : "Every system, worst first."
       }
       actions={actions}

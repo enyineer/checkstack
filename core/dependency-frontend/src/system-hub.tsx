@@ -73,8 +73,9 @@ export const dependencySystemHubExtensions = [
     configurable: true,
     emptyState: {
       title: "No dependencies yet",
+      things: "dependencies",
       description:
-        "Dependencies say which systems this one relies on, so an outage upstream shows up here and downstream. Add the first one to map its impact.",
+        "Say which systems this one needs. When one of them fails, you see here that this system is affected.",
       action: addDependencyAction,
     },
     // Enrichment of the body (neighbor names, live dots, the manager's

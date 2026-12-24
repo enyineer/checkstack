@@ -69,6 +69,7 @@ export const sloSystemHubExtensions = [
     configurable: true,
     emptyState: {
       title: "No SLOs yet",
+      things: "SLOs",
       description:
         "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
       action: addSloAction,

@@ -1,6 +1,8 @@
 import { Link } from "react-router";
-import { CollapsibleDetailCard } from "@checkstack/ui";
+import { CollapsibleDetailCard, StatusBadge } from "@checkstack/ui";
 import { ChevronRight, type LucideIcon } from "lucide-react";
+import type { LinkedStreamStatus } from "@checkstack/telemetry-common";
+import { conspicuousStreamIds, linkedStreamsSummary } from "./linkedStreams.logic";
 
 /** One linked stream row (stream id + display name). */
 export interface LinkedStreamItem {
@@ -19,6 +21,11 @@ export interface LinkedStreamsCardProps {
    * chrome). Callers can mount it unconditionally.
    */
   streams: LinkedStreamItem[];
+  /**
+   * What stood out in the streams lately (`listLinkedStreamStatuses`). Leave it
+   * out while it is unknown: the card then says nothing about it.
+   */
+  statuses?: readonly LinkedStreamStatus[];
   /** Builds the detail-page href for a stream id (via the plugin's routes). */
   buildHref: (streamId: string) => string;
 }
@@ -33,7 +40,7 @@ export interface LinkedStreamsCardProps {
  * centring, chevron behavior) and carry their own opaque background.
  *
  * Collapsed by default: linked streams are secondary detail, so the card is a
- * compact "<title> N" summary until opened, keeping the overview column short.
+ * compact "Logs 2, 1 unusual in the last 24 hours" line until opened, keeping the overview column short.
  *
  * Purely presentational: the caller fetches `listStreamsForSystem` (RLAC
  * post-filtered to readable streams) and passes the result plus a
@@ -43,12 +50,18 @@ export function LinkedStreamsCard({
   title,
   icon,
   streams,
+  statuses,
   buildHref,
 }: LinkedStreamsCardProps) {
   if (streams.length === 0) return null;
 
+  const conspicuous = statuses && conspicuousStreamIds({ statuses });
   return (
-    <CollapsibleDetailCard icon={icon} title={title} count={streams.length}>
+    <CollapsibleDetailCard
+      icon={icon}
+      title={title}
+      count={linkedStreamsSummary({ streams, conspicuous })}
+    >
       <ul className="divide-y divide-border/60 border-t border-border/60">
         {streams.map((stream) => (
           <li key={stream.id}>
@@ -59,6 +72,14 @@ export function LinkedStreamsCard({
               <span className="min-w-0 truncate font-medium">
                 {stream.name}
               </span>
+              {conspicuous?.has(stream.id) && (
+                <StatusBadge
+                  status="degraded"
+                  label="Unusual"
+                  size="sm"
+                  className="ml-auto"
+                />
+              )}
               <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </Link>
           </li>

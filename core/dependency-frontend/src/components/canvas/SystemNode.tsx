@@ -23,7 +23,7 @@ export interface SystemNodeData extends Record<string, unknown> {
 
 export type SystemNode = Node<SystemNodeData, "system">;
 
-const ownStatusLabel: Record<string, string> = {
+const statusLabel: Record<string, string> = {
   operational: "Up",
   degraded: "Degraded",
   down: "Down",
@@ -31,15 +31,15 @@ const ownStatusLabel: Record<string, string> = {
 };
 
 const derivedStateLabel: Record<string, string> = {
-  info: "↑ Upstream issue",
-  degraded: "↑ Upstream degraded",
-  down: "↑ Upstream down",
+  info: "A dependency has a problem",
+  degraded: "A dependency is degraded",
+  down: "A dependency is down",
 };
 
 /**
  * Custom React Flow node representing a system in the dependency graph,
- * styled as a flat Porcelain card: a status badge (glyph + word) keyed to the
- * worst of own + derived status, with the own status as its word, and the two
+ * styled as a flat Porcelain card: a status badge (glyph + word) for the worst
+ * of own + derived status, the same word the list and the page show, and the two
  * directional dependency counts promoted to number-led heroes. Color-coded
  * handles preserve directionality.
  */
@@ -53,8 +53,6 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
     derivedState: data.derivedState,
   });
   const hasConnections = data.upstreamCount > 0 || data.downstreamCount > 0;
-
-  const ownStatus = data.status ?? "nodata";
 
   return (
     <>
@@ -82,11 +80,10 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
             <span className="truncate text-sm font-medium text-foreground">
               {data.label}
             </span>
-            {/* Status: glyph of the worst of own + derived status, own word.
-                Static by design (no ping halo). */}
+            {/* Static by design (no ping halo). */}
             <StatusBadge
               status={nodeStatusKind({ status: effectiveStatus })}
-              label={ownStatusLabel[ownStatus]}
+              label={statusLabel[effectiveStatus]}
               size="sm"
               className="text-xs"
             />

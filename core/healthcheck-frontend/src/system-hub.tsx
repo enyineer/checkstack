@@ -74,6 +74,7 @@ export const healthCheckSystemHubExtensions = [
     configurable: true,
     emptyState: {
       title: "No health checks yet",
+      things: "health checks",
       description:
         "Health checks probe this system on a schedule and report whether it is up. Add the first one to start monitoring it.",
       action: addCheckAction,

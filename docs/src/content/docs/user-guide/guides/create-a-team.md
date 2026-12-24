@@ -88,7 +88,7 @@ What the user should NOT see:
 
 From here you can:
 
-- Grant the team access to many systems at once: on **Systems**, click **Configure**, select the rows and use **Scope to team** in the bulk bar (or wire one team across many resources from the team's page under **Settings > Organization > Teams and access > Teams**).
+- Grant the team access to many systems at once: on **Systems**, click **Edit list**, select the rows and use **Scope to team** in the bulk bar (or wire one team across many resources from the team's page under **Settings > Organization > Teams and access > Teams**).
 - Demote a manager back to regular member if their workflow changes.
 - Delete the team to revoke every grant attached to it. Members retain any roles they hold from other sources.
 

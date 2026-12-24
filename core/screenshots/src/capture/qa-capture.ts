@@ -135,7 +135,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.catalog, name: "systems-table", route: "/systems", state: "Systems, table view", variants: D });
   add({ area: A.catalog, name: "systems-grouped", route: "/systems", state: "Systems, grouped view", pre: clickText(/^Grouped$/) });
   add({ area: A.catalog, name: "systems-preview-drawer", route: "/systems", state: "System preview drawer open", pre: async (p) => { await p.getByRole("button", { name: /^Preview checkout-api/ }).first().click(); await p.waitForTimeout(1200); } });
-  add({ area: A.catalog, name: "systems-configure", route: "/systems", state: "Systems > Configure", pre: clickText(/^Configure$/) });
+  add({ area: A.catalog, name: "systems-configure", route: "/systems", state: "Systems > Edit list", pre: clickText(/^Edit list$/) });
   add({ area: A.catalog, name: "systems-new", route: "/systems/new", state: "New system form (empty)" });
   add({ area: A.catalog, name: "groups", route: "/systems/groups", state: "Groups" });
   add({ area: A.catalog, name: "environments", route: "/systems/environments", state: "Environments" });

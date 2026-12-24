@@ -19,6 +19,8 @@ export const tracestreamSystemHubExtensions = [
       input: ({ systemId }) => ({ systemId }),
       state: ({ data }) => ({ count: data?.streams.length ?? 0 }),
     },
+    // What stood out lately: without it the card shows only the number.
+    optionalReads: [TracestreamApi.contract.listLinkedStreamStatuses],
     load: () =>
       import("./components/TraceSystemLinksCard").then((m) => ({
         default: m.TraceSystemLinksCard,

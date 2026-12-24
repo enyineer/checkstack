@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { Group, System } from "@checkstack/catalog-common";
 import {
+  splitGroupChips,
   buildSystemsTableRows,
   catalogHealthToStatus,
   overlayVerdicts,
@@ -171,5 +172,22 @@ describe("resolveSystemStatuses", () => {
       verdicts: new Map([["a", "down"]]),
     });
     expect(map.get("a")).toBe("down");
+  });
+});
+
+describe("splitGroupChips", () => {
+  const groups = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({ name: `Group ${String(index).padStart(2, "0")}` }));
+
+  it("never needs more than four chips, however many groups there are", () => {
+    for (const count of [0, 1, 3, 4, 5, 14, 200]) {
+      const { shown, moreCount } = splitGroupChips({ groups: groups(count) });
+      expect(shown.length + (moreCount > 0 ? 1 : 0)).toBeLessThanOrEqual(4);
+      expect(shown.length + moreCount).toBe(count);
+    }
+  });
+
+  it("folds 14 groups into three and '+11 more'", () => {
+    expect(splitGroupChips({ groups: groups(14) }).moreCount).toBe(11);
   });
 });

@@ -113,10 +113,10 @@ export function getBadgeStatus({
 export function getBadgeLabel({ state }: { state: DerivedState }): string {
   switch (state) {
     case "down": {
-      return "Upstream down";
+      return "Dependency down";
     }
     case "degraded": {
-      return "Upstream degraded";
+      return "Dependency degraded";
     }
     default: {
       return "Dependency info";

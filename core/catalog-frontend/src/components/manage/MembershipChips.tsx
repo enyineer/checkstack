@@ -19,22 +19,25 @@ export interface MembershipChipsProps {
   noun: { one: string; many: string };
   /** Currently-assigned members. */
   assigned: MembershipItem[];
+  /** The text of the pill when it is not the count ("+11 more"). */
+  triggerText?: string;
   /** Items still addable (caller pre-filters, e.g. excludes current members). */
-  available: MembershipItem[];
+  available?: MembershipItem[];
   /** Show the "add" control at all (coarse: can this row's parent be managed). */
-  canAdd: boolean;
+  canAdd?: boolean;
   /** Per-item removal gate (removal is authorized per member by the backend). */
-  canRemove: (item: MembershipItem) => boolean;
+  canRemove?: (item: MembershipItem) => boolean;
   /** Freeze membership (e.g. a GitOps-managed parent). Hides add + remove. */
   isLocked?: boolean;
   /** Tooltip/title shown while locked. */
   lockReason?: string;
-  onAdd: (id: string) => void;
-  onRemove: (id: string) => void;
+  /** Leave out `onAdd` and `onRemove` for a list that is only read. */
+  onAdd?: (id: string) => void;
+  onRemove?: (id: string) => void;
   /** a11y label for a chip's remove button. */
-  removeLabel: (item: MembershipItem) => string;
+  removeLabel?: (item: MembershipItem) => string;
   /** a11y label for the add trigger. */
-  addLabel: string;
+  addLabel?: string;
   /** Empty-state text for the add section (when nothing is left to add). */
   emptyAddLabel?: string;
 }
@@ -44,6 +47,8 @@ const capitalize = (s: string): string =>
 
 const byLabel = (a: MembershipItem, b: MembershipItem): number =>
   a.label.localeCompare(b.label, undefined, { sensitivity: "base" });
+
+const NOTHING_TO_ADD: MembershipItem[] = [];
 
 /** Above this many addable items, the add list gets a search box. */
 const SEARCH_THRESHOLD = 6;
@@ -59,8 +64,9 @@ const SEARCH_THRESHOLD = 6;
 export function MembershipChips({
   noun,
   assigned,
-  available,
-  canAdd,
+  triggerText,
+  available = NOTHING_TO_ADD,
+  canAdd = false,
   canRemove,
   isLocked = false,
   lockReason,
@@ -77,7 +83,7 @@ export function MembershipChips({
   const [mounted, setMounted] = useState(false);
   const [query, setQuery] = useState("");
   const count = assigned.length;
-  const canReallyAdd = canAdd && !isLocked;
+  const canReallyAdd = canAdd && onAdd !== undefined && !isLocked;
   const countLabel = `${count} ${count === 1 ? noun.one : noun.many}`;
 
   // Both lists are shown name-sorted, but only inside the (lazily-mounted)
@@ -107,8 +113,9 @@ export function MembershipChips({
   // Empty-but-addable renders a dashed "+ Noun" chip; a non-empty membership
   // renders the "N noun" count chip. Both share one Chip so the lazy-mount and
   // Popover-mounted variants look identical.
-  const triggerLabel = count === 0 ? capitalize(noun.one) : countLabel;
-  const triggerChevron = count === 0 ? undefined : <ChevronDown aria-hidden />;
+  const triggerLabel =
+    count === 0 ? capitalize(noun.one) : (triggerText ?? countLabel);
+  const triggerChevron = count === 0 || triggerText ? undefined : <ChevronDown aria-hidden />;
   const triggerAriaLabel = count === 0 ? addLabel : `${countLabel}, show list`;
 
   if (!mounted) {
@@ -152,17 +159,18 @@ export function MembershipChips({
             </p>
             {isLocked && (
               <p className="mb-1.5 px-1 text-xs text-muted-foreground">
-                {lockReason ?? "Managed by GitOps"}
+                {lockReason ?? "Managed in Git"}
               </p>
             )}
             <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
               {sortedAssigned.map((item) => {
-                const removable = !isLocked && canRemove(item);
+                const removable =
+                  onRemove !== undefined && !isLocked && canRemove?.(item);
                 return (
                   <Chip
                     key={item.id}
                     onRemove={removable ? () => onRemove(item.id) : undefined}
-                    removeLabel={removeLabel(item)}
+                    removeLabel={removeLabel?.(item)}
                   >
                     {item.label}
                   </Chip>
@@ -203,7 +211,7 @@ export function MembershipChips({
                       <ListboxOption
                         key={item.id}
                         icon={<Plus className="h-3 w-3" aria-hidden />}
-                        onSelect={() => onAdd(item.id)}
+                        onSelect={() => onAdd?.(item.id)}
                       >
                         {item.label}
                       </ListboxOption>

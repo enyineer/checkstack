@@ -72,8 +72,8 @@ describe("getBadgeStatus", () => {
 
 describe("getBadgeLabel", () => {
   test("maps each derived state to a label", () => {
-    expect(getBadgeLabel({ state: "down" })).toBe("Upstream down");
-    expect(getBadgeLabel({ state: "degraded" })).toBe("Upstream degraded");
+    expect(getBadgeLabel({ state: "down" })).toBe("Dependency down");
+    expect(getBadgeLabel({ state: "degraded" })).toBe("Dependency degraded");
     expect(getBadgeLabel({ state: "info" })).toBe("Dependency info");
   });
 });

@@ -22,6 +22,7 @@ import { Button, EmptyState, Skeleton, cn } from "@checkstack/ui";
 import { useHubReadAccess } from "./hubReadGate";
 import { setupShortcuts } from "./setupMonitoring.logic";
 import { overviewPending } from "./overviewPending.logic";
+import { fullWidthCards } from "./overviewLayout.logic";
 
 /** A card that says it loads, and never stops, is revealed anyway after this long. */
 const CARD_GRACE_MS = 8000;
@@ -161,6 +162,14 @@ export const SystemOverviewTab: React.FC<{
     graceElapsed,
   });
 
+  const fullWidth = fullWidthCards({
+    cards: ordered.map((card) => ({
+      id: card.id,
+      width: card.metadata?.width ?? "half",
+    })),
+    rendered,
+  });
+
   const tabHref = useCallback(
     (tabId: string) =>
       resolveRoute(catalogRoutes.routes.systemTab, {
@@ -196,7 +205,7 @@ export const SystemOverviewTab: React.FC<{
                 data-card={extension.id}
                 className={cn(
                   "min-w-0 empty:hidden",
-                  extension.metadata?.width === "full" && "md:col-span-2",
+                  fullWidth.has(extension.id) && "md:col-span-2",
                 )}
               >
                 {extension.metadata?.gate ? (

@@ -131,7 +131,7 @@ describe("System hub rail", () => {
       ],
     });
     expect(
-      await view.findByText("Could not load the downstream systems."),
+      await view.findByText("Could not load the systems that use this one."),
     ).toBeTruthy();
     expect(view.queryByText("Nothing depends on this system")).toBeNull();
   });
@@ -158,7 +158,7 @@ describe("System hub rail", () => {
     await settle();
     expect(view.queryByText("Recent changes")).toBeNull();
     expect(view.queryByText("No recent changes")).toBeNull();
-    expect(view.queryByText("Affected downstream")).toBeNull();
+    expect(view.queryByText("Used by")).toBeNull();
     expect(
       catalogCalls({ calls: view.calls, procedure: "getSystemActivity" }),
     ).toBe(0);
@@ -219,7 +219,7 @@ describe("System hub settings tab", () => {
         }),
       ],
     });
-    expect(await view.findByText("No links")).toBeTruthy();
+    expect(await view.findByText("No links yet")).toBeTruthy();
     expect(await view.findByText("Not part of any group")).toBeTruthy();
   });
 });

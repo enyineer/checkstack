@@ -914,12 +914,14 @@ defineSystemTab({
     // `visible` defaults to `count > 0`; `loading` is the initial load.
     state: ({ data }) => ({ count: data?.items.length ?? 0 }),
   },
-  // Optional: shown to managers while the tab is empty. `action` is the
+  // Required: what an empty tab says. `things` names them in the plural for
+  // "No services you can see". The optional `action` is the
   // SystemActionsSlot extension used as the call to action: a reference, so a
   // typo is a type error. Contribute the same value in `extensions`.
   configurable: true,
   emptyState: {
     title: "No data yet",
+    things: "data",
     description: "What this tab shows once there is something.",
     action: addDataAction,
   },
@@ -930,18 +932,18 @@ defineSystemTab({
 
 `defineSystemTabSection` is the same for a section of a container tab (`tabId`, `order`, `title` instead of the tab fields). A read that is not one plain query (a paginated list) passes `source: { access, useData, state }` instead: `access` is the contract procedure the data comes from (the read gate is still derived from it) and `useData(input)` is a hook returning a `GatedRead` (for example `useAllPagesQuery`). The hub gates the tab with that derived rule, and the generated state hook never queries for an empty system id.
 
-Both helpers add the source procedure to the extension's `reads` automatically, so the host never mounts a tab whose source the caller may not read; pass `reads` / `optionalReads` for the body's other reads. The tab state follows the source read (`systemTabStateOfRead`): a `denied` read hides the tab, a FAILED read keeps it visible with no count so its body can say the data could not be loaded (a hidden tab would read as "nothing here"), and only a `ready` read goes through `state`.
+Both helpers add the source procedure to the extension's `reads` automatically, so the host never mounts a tab whose source the caller may not read; pass `reads` / `optionalReads` for the body's other reads. The tab state follows the source read (`systemTabStateOfRead`): a `denied` read hides the tab, also from a manager, a FAILED read keeps it visible with no count so its body can say the data could not be loaded (a hidden tab would read as "nothing here"), and only a `ready` read goes through `state`.
 
 Tab ids match `/^[a-z][a-z0-9-]{1,31}$/` (`isValidSystemTabId`); order tabs with `orderSystemTabs` and hide unavailable ones with `isSystemTabVisible`. The data behind the overview comes from the [system hub](/checkstack/developer-guide/backend/system-hub/).
 
 How the page (`SystemHubPage` in `catalog-frontend`) uses the slots:
 
 - **Tab bar.** Each tab's generated state hook (and each section's) runs in its own probe component. A tab shows when it, or any of its sections, reports `visible: true`, or when the caller manages the system and the tab is `configurable`. Counts are summed; `problemCount` renders red. The bar stays on skeleton chips until every probe has settled (bounded by a short grace period), so tabs do not pop in one by one. An unknown or hidden tab in the URL redirects (replace) to Overview.
-- **Empty configurable tabs.** A `configurable` tab that settled empty (its own state and every section) is, for a manager, replaced by a shared "add the first X" empty state when its metadata declares `emptyState`, so no tab renders blank. The call to action is borrowed from a `SystemActionsSlot` extension the tab references (`emptyState.action`), so its label, target and access gate come from the action's own `useProcedureAccess` check and cannot drift. With no visible action the text renders alone. A tab whose body already has a proper empty state (Incidents) omits `emptyState`. A tab link that carries a tab intent (`?action=...`) skips the empty state so the target tab can open its form directly; the Dependencies tab uses this for "New dependency".
+- **Empty tabs.** Every tab declares `emptyState`, so no tab renders blank. A tab that settled empty (its own state and every section) shows it in place of its body. When the answer held only what the caller may see, the title is "No {things} you can see", never a claim that there is nothing. The call to action is borrowed from a `SystemActionsSlot` extension the tab references (`emptyState.action`), so its label, target and access gate come from the action's own `useProcedureAccess` check and cannot drift. With no visible action the text renders alone. A tab link that carries a tab intent (`?action=...`) skips the empty state so the target tab can open its form directly; the Dependencies tab uses this for "New dependency".
 - **Deep links into a tab.** `?kind=<title>` scrolls to and focuses the section whose `title` matches (case-insensitive), e.g. `/systems/<id>/incidents?kind=maintenance` lands on the Maintenance section.
 - **Automations tab.** `automation-frontend` contributes the Automations tab (`SystemTabIds.automations`): the automations that acted on the system, newest first, each with its latest runs linking to the run page. It is not `configurable`, so it only shows when there is something to see.
 - **Banner and header.** The status banner reads `catalog.getSystemSituation` and, when the caller may read triage issues (the `triage.issues` rule or a team grant on the system), the triage group's status (so acknowledgement and the banner agree); the read is gated on `useProcedureAccess(triageContract.getIssues)`, so a team member with a grant on the system and no global rules gets the same status. Every `SystemActionsSlot` entry's `useAction` runs in a probe; the highest-`precedence` visible, enabled `primary` action becomes the banner button, `menu` actions fill the header overflow menu grouped `respond`, `monitor`, `manage`, `danger`.
-- **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together. A card that loads data reports `onLoadingChange(sourceId, true)` and `false` when it is done, and is waited for; a card that never reports counts as settled once it renders something. The health check card draws one 96-tick `HeartbeatStrip` per check from ONE `healthcheck.getSystemCheckHeartbeats` read (hatched ticks from `maintenance.getMaintenanceWindowsForRange`); the SLO card shows one card per objective with a `SloScale` error-budget ruler. Rail rows (Depends on, Affected downstream, Recent changes) use `StatusRow` from `@checkstack/ui`: status glyph, truncating label, right-aligned mono meta from `statusMetaText`.
+- **Overview.** `SystemOverviewCardsSlot` cards render in a grid (`full` / `half` width) and reveal together. A card that loads data reports `onLoadingChange(sourceId, true)` and `false` when it is done, and is waited for; a card that never reports counts as settled once it renders something. The health check card draws one 96-tick `HeartbeatStrip` per check from ONE `healthcheck.getSystemCheckHeartbeats` read (hatched ticks from `maintenance.getMaintenanceWindowsForRange`); the SLO card shows one card per objective with a `SloScale` error-budget ruler. Rail rows (Depends on, Used by, Recent changes) use `StatusRow` from `@checkstack/ui`: status glyph, truncating label, right-aligned mono meta from `statusMetaText`.
 - **Outage banner.** A bordered box with a 3px status-colored top rule and a two-column fact grid (Down for, Failing, Response, Reach) built by `buildOutageBanner`, then Acknowledge and the one filled primary action.
 - **Settings.** `SystemSettingsSectionsSlot` sections render under their `title` after the built-in About, Contacts, Links, Groups, Ownership and access, and Notifications sections, gated by `gate`.
 
@@ -954,7 +956,7 @@ Contributions in the tree, as a reference:
 | `incident-frontend` | Incidents tab, open-incidents card, "Open INC-n" and "Declare incident" (primary) and "Declare incident" (menu) |
 | `maintenance-frontend` | Maintenance section of the Incidents tab, "Open maintenance" (primary), "Schedule maintenance" |
 | `anomaly-frontend` | Anomalies tab |
-| `catalog-frontend` | Signals container tab, "Assistant memory" settings section |
+| `catalog-frontend` | Logs and metrics container tab, "Assistant memory" settings section |
 | `logstream` / `metricstream` / `tracestream-frontend` | Sections of the Signals tab |
 | `dependency-frontend` | Dependencies tab (inline editor for managers), "Depends on" rail section |
 | `dashboards-frontend` | Dashboards tab |

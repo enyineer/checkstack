@@ -7,6 +7,8 @@ import {
   useNodesState,
   useEdgesState,
   useReactFlow,
+  useNodesInitialized,
+  useStoreApi,
   ReactFlowProvider,
   type NodeChange,
   type Connection,
@@ -50,13 +52,14 @@ import {
   ActionIcon,
   Button,
   CancelButton,
-  Disclosure,
   EmptyState,
   Panel as SurfacePanel,
   LoadingSpinner,
   PageLayout,
   QueryErrorState,
+  useConfirm,
   useToast,
+  SegmentedControl,
   useIsMobile,
   cn,
 } from "@checkstack/ui";
@@ -76,23 +79,47 @@ import {
   type DependencyEdge,
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
-import { impactLegendSwatch } from "./canvas/dependencyEdge.logic";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
-import { Link } from "react-router";
+import { userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { Link, useSearchParams } from "react-router";
 import {
-  autoLayout,
   centerLayout,
   combineStatus,
   FIT_VIEW_OPTIONS,
   layoutSaveStatusText,
   nodeStatusFromKind,
-  sugiyamaLayout,
   type DependencyEdgeInput,
   type NodePositionMap,
+  type SavedNodePosition,
 } from "./dependencyDisplay.logic";
+import {
+  FIRST_VIEW_PADDING,
+  READABLE_ZOOM,
+  VIEW_PARAM,
+  connectedSystemIds,
+  dependencyListRows,
+  firstViewIds,
+  mapLayout,
+  placedPositions,
+  resetMapLayout,
+  resolveView,
+  type DependencyView,
+} from "./dependencyMap.logic";
+import { cycleSystemIds } from "./dependencyEditor.logic";
+import { DependencyList } from "./DependencyList";
+import { DependencyMapLegend } from "./DependencyMapLegend";
+import { UnconnectedSystems } from "./UnconnectedSystems";
 
 const nodeTypes = { system: SystemNodeComponent };
 const edgeTypes = { dependency: DependencyEdgeComponent };
+
+/** The status a box shows: its own or what a failing dependency does to it. */
+const shownStatus = ({ status, derivedState }: SystemNodeData) =>
+  combineStatus({ status, derivedState });
+
+const VIEW_OPTIONS: readonly { value: DependencyView; label: string }[] = [
+  { value: "map", label: "Map" },
+  { value: "list", label: "List" },
+];
 
 function DependencyMapContent() {
   const isMobile = useIsMobile();
@@ -102,6 +129,21 @@ function DependencyMapContent() {
   const triageClient = usePluginClient(TriageApi);
   const globalScope = useGlobalScopeOptional();
   const { fitView } = useReactFlow();
+  const store = useStoreApi();
+  const nodesMeasured = useNodesInitialized();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const view = resolveView({ param: searchParams.get(VIEW_PARAM), isMobile });
+  const setView = (next: DependencyView) =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set(VIEW_PARAM, next);
+        return params;
+      },
+      { replace: true },
+    );
+  // Systems nothing connects stay off the map until asked for.
+  const [showUnconnectedChoice, setShowUnconnected] = useState(false);
   // GitOps owns the *source* system's `dependencies` extension. We use the
   // bulk hook to gate edge mutations per edge based on the source's lock.
   const { getLock: getSystemLock } = useProvenanceLocks();
@@ -136,6 +178,9 @@ function DependencyMapContent() {
   const depsRead = depClient.listDependencies.useGatedQuery();
   const depsData = readyData(depsRead);
   const refetchDeps = depsRead.refetch;
+  // With no dependency at all there is nothing else to draw or to connect.
+  const showUnconnected =
+    showUnconnectedChoice || depsData?.dependencies.length === 0;
   // The canvas needs both; a failed or denied read never renders an empty map.
   const mapRead = mergeReads<unknown, null>({
     reads: [systemsRead, depsRead],
@@ -192,27 +237,29 @@ function DependencyMapContent() {
 
   // Fetch real health statuses for all systems — kept fresh via SignalAutoInvalidator
   // (foreignSignals declares SYSTEM_STATUS_CHANGED on the dependency plugin).
-  const healthData = readyData(
-    healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
-      { systemIds },
-      { enabled: systemIds.length > 0 },
-    ),
+  // false-all-clear-safe: a failed read shows "No data" on the boxes, never an empty map.
+  const healthRead = healthCheckClient.getBulkSystemHealthStatus.useGatedQuery(
+    { systemIds },
+    { enabled: systemIds.length > 0 },
   );
+  const healthData = readyData(healthRead);
 
   // The triage verdict (open incidents, breaching SLOs, ...): the same status
   // the Systems list and Home show, so a box never reads "Up" while the rest
   // of the app says "Down".
-  const issuesData = readyData(
-    triageClient.getIssues.useGatedQuery(
-      {
-        systemIds,
-        environmentId: globalScope?.environmentId ?? null,
-        includeAcknowledged: true,
-        includeSnoozed: true,
-      },
-      { enabled: systemIds.length > 0 },
-    ),
+  // false-all-clear-safe: a failed read leaves the measured health (or "No data") on the boxes, never an empty map.
+  const issuesRead = triageClient.getIssues.useGatedQuery(
+    {
+      systemIds,
+      environmentId: globalScope?.environmentId ?? null,
+      includeAcknowledged: true,
+      includeSnoozed: true,
+    },
+    { enabled: systemIds.length > 0 },
   );
+  const issuesData = readyData(issuesRead);
+  const statusesSettled =
+    healthRead.state !== "loading" && issuesRead.state !== "loading";
   const verdicts = useMemo(
     () =>
       issuesData
@@ -237,27 +284,22 @@ function DependencyMapContent() {
     return map;
   }, [systemsData]);
 
-  // UUID regex for parsing cycle errors
-  const UUID_REGEX =
-    /[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}/gi;
-
   // Create dependency mutation (for drag-to-connect)
   const toast = useToast();
   const createMutation = depClient.createDependency.useMutation({
     toast: { ok: doneText({ thing: "Dependency", done: "created" }) },
     onError: (error) => {
-      const message = extractErrorMessage(error, "Could not create the dependency.");
-
-      // Check for cycle error and resolve names
-      if (message.includes("circular chain")) {
-        const ids = message.match(UUID_REGEX) ?? [];
-        const names = ids.map(
-          (id) => systemNameMap.get(id) ?? "Unknown system",
-        );
-        toast.error(`Circular dependency: ${names.join(" → ")}`);
-      } else {
-        toast.error(message);
-      }
+      const names = cycleSystemIds({ error }).map(
+        (id) => systemNameMap.get(id) ?? "Unknown system",
+      );
+      toast.error(
+        names.length > 0
+          ? `These systems would depend on each other in a circle: ${names.join(" → ")}`
+          : userFacingErrorText({
+              error,
+              fallback: "Could not create the dependency.",
+            }),
+      );
     },
   });
 
@@ -276,6 +318,23 @@ function DependencyMapContent() {
       setSelectedEdge(undefined);
     },
   });
+
+  const confirm = useConfirm();
+  const nameOf = (id: string) => systemNameMap.get(id) ?? "Unknown system";
+  const handleDeleteEdge = async (edge: {
+    id: string;
+    sourceSystemId: string;
+    targetSystemId: string;
+  }) => {
+    const confirmed = await confirm.confirmDelete({
+      type: "dependency",
+      name: `${nameOf(edge.sourceSystemId)} on ${nameOf(edge.targetSystemId)}`,
+      loses: "Both systems stay. A failure of one no longer shows on the other.",
+    });
+    if (confirmed) {
+      deleteMutation.mutate({ id: edge.id, systemId: edge.sourceSystemId });
+    }
+  };
 
   // Handle edge connection (drag from source handle to target handle)
   const { mutate: createDependency } = createMutation;
@@ -304,7 +363,7 @@ function DependencyMapContent() {
       }).isLocked;
       if (sourceLocked) {
         toast.error(
-          "Source system is managed by GitOps - declare the dependency in its YAML.",
+          "This system is managed in Git. Add the dependency in the repository.",
         );
         return;
       }
@@ -322,6 +381,8 @@ function DependencyMapContent() {
   // Track node positions for saving and for preserving in-memory positions
   const nodesRef = useRef(nodes);
   nodesRef.current = nodes;
+  const savedPositionsRef = useRef<SavedNodePosition[]>([]);
+  savedPositionsRef.current = posData?.positions ?? [];
 
   // Build nodes from systems, positions, warnings, and health data.
   // Position resolution priority:
@@ -330,12 +391,12 @@ function DependencyMapContent() {
   //   3. Auto-layout fallback for brand-new systems with no position at all
 
   useEffect(() => {
-    if (!systemsData?.systems || !posData) return;
+    // Without the dependencies every box would be laid out as unconnected.
+    if (!systemsData?.systems || !posData || !depsData) return;
 
-    const savedPositions = posData?.positions ?? [];
     const warnings = warningsData?.warnings ?? {};
     const healthStatuses = healthData?.statuses ?? {};
-    const deps = depsData?.dependencies ?? [];
+    const deps = depsData.dependencies;
 
     // Compute per-system dependency counts
     const upstreamCountMap = new Map<string, number>();
@@ -353,19 +414,14 @@ function DependencyMapContent() {
 
     // In-memory positions (user dragged but hasn't saved) count as "placed" so
     // autoLayout never moves them - alongside the persisted saved positions.
-    const placed = new Map<string, { x: number; y: number }>();
-    for (const p of savedPositions) placed.set(p.systemId, { x: p.x, y: p.y });
-    for (const node of nodesRef.current) placed.set(node.id, node.position);
-
     // Edge-aware layout: keep every placed box, arrange only new ones (a tidy
     // layered block in free space when some boxes are already placed).
-    const positionMap = autoLayout({
+    const positionMap = mapLayout({
       systemIds: systemsData.systems.map((s) => s.id),
-      savedPositions: [...placed].map(([systemId, p]) => ({
-        systemId,
-        x: p.x,
-        y: p.y,
-      })),
+      placed: placedPositions({
+        saved: posData.positions,
+        nodes: nodesRef.current,
+      }),
       edges: deps.map((d) => ({
         source: d.sourceSystemId,
         target: d.targetSystemId,
@@ -405,6 +461,11 @@ function DependencyMapContent() {
         id: system.id,
         type: "system" as const,
         position: pos,
+        // Kept in the state, but not drawn.
+        hidden:
+          !showUnconnected &&
+          !upstreamCountMap.has(system.id) &&
+          !downstreamCountMap.has(system.id),
         data: nodeData,
       };
     });
@@ -419,6 +480,7 @@ function DependencyMapContent() {
     depsData,
     canManageSystem,
     setNodes,
+    showUnconnected,
   ]);
 
   // Build edges separately — only depends on dependency data
@@ -480,10 +542,13 @@ function DependencyMapContent() {
   // Save positions — reads from nodesRef to avoid stale closure
   const { mutate: savePositions } = saveMutation;
   const handleSave = useCallback(() => {
-    const positions: NodePosition[] = nodesRef.current.map((n) => ({
-      systemId: n.id,
-      x: Math.round(n.position.x),
-      y: Math.round(n.position.y),
+    const positions: NodePosition[] = placedPositions({
+      saved: savedPositionsRef.current,
+      nodes: nodesRef.current,
+    }).map(({ systemId, x, y }) => ({
+      systemId,
+      x: Math.round(x),
+      y: Math.round(y),
     }));
 
     savePositions({ positions });
@@ -510,14 +575,16 @@ function DependencyMapContent() {
           return pos ? { ...node, position: pos } : node;
         }),
       );
-      const positions: NodePosition[] = nodesRef.current.map((node) => {
-        const pos = positionMap.get(node.id) ?? node.position;
-        return {
-          systemId: node.id,
-          x: Math.round(pos.x),
-          y: Math.round(pos.y),
-        };
-      });
+      const positions: NodePosition[] = nodesRef.current
+        .filter((node) => !node.hidden)
+        .map((node) => {
+          const pos = positionMap.get(node.id) ?? node.position;
+          return {
+            systemId: node.id,
+            x: Math.round(pos.x),
+            y: Math.round(pos.y),
+          };
+        });
       savePositions({ positions });
       // Refit once React Flow has committed the new positions.
       setTimeout(() => fitView(FIT_VIEW_OPTIONS), 50);
@@ -528,7 +595,7 @@ function DependencyMapContent() {
   // Reset layout: re-run the Sugiyama arrangement for ALL boxes, overriding any
   // saved positions.
   const handleResetLayout = useCallback(() => {
-    applyLayout(sugiyamaLayout({ systemIds, edges: layoutEdges }));
+    applyLayout(resetMapLayout({ systemIds, edges: layoutEdges }));
   }, [applyLayout, systemIds, layoutEdges]);
 
   // Center on box: rebuild the layout around the selected system.
@@ -542,6 +609,39 @@ function DependencyMapContent() {
       }),
     );
   }, [applyLayout, selectedNodeId, systemIds, layoutEdges]);
+
+  // The first view, once per opened map: what fails, at a readable size.
+  const firstViewDone = useRef(false);
+  useEffect(() => {
+    if (view === "list") {
+      firstViewDone.current = false;
+      return;
+    }
+    if (firstViewDone.current || !nodesMeasured || !statusesSettled) return;
+    const { width, height } = store.getState();
+    const ids = firstViewIds({
+      boxes: nodes
+        .filter((node) => !node.hidden)
+        .map((node) => ({
+          id: node.id,
+          status: shownStatus(node.data),
+          x: node.position.x,
+          y: node.position.y,
+          width: node.measured?.width ?? 0,
+          height: node.measured?.height ?? 0,
+        })),
+      edges: layoutEdges,
+      canvas: { width, height },
+    });
+    if (ids.length === 0) return;
+    firstViewDone.current = true;
+    void fitView({
+      nodes: ids.map((id) => ({ id })),
+      padding: FIRST_VIEW_PADDING,
+      minZoom: READABLE_ZOOM,
+      maxZoom: 1,
+    });
+  }, [view, nodesMeasured, statusesSettled, nodes, layoutEdges, store, fitView]);
 
   // Cleanup timeout on unmount
   useEffect(() => {
@@ -593,12 +693,50 @@ function DependencyMapContent() {
     );
   }
   const hasNoDependencies = (depsData?.dependencies.length ?? 0) === 0;
+  const connectedIds = connectedSystemIds({ edges: layoutEdges });
+  const unconnected = (systemsData?.systems ?? [])
+    .filter((system) => !connectedIds.has(system.id))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+  const viewSwitch = (
+    <SegmentedControl
+      ariaLabel="View"
+      size="sm"
+      options={VIEW_OPTIONS}
+      value={view}
+      onValueChange={setView}
+    />
+  );
+
+  if (view === "list") {
+    return (
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+        {viewSwitch}
+        {hasNoDependencies ? (
+          <p className="text-sm text-muted-foreground">No dependencies yet</p>
+        ) : (
+          <DependencyList
+            rows={dependencyListRows({
+              systems: nodes.map((node) => ({
+                id: node.id,
+                name: node.data.label,
+                status: shownStatus(node.data),
+              })),
+              edges: layoutEdges,
+            })}
+            nameOf={nameOf}
+          />
+        )}
+        <UnconnectedSystems systems={unconnected} canManage={canManageSystem} />
+      </div>
+    );
+  }
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col gap-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto">
       {/* The toolbar sits above the canvas so it never covers a box (UX
           critic M7). Layout saves on its own: a status, no Save button. */}
       <div className="flex flex-wrap items-center gap-2">
+        {viewSwitch}
         <Button
           variant="secondary"
           size="sm"
@@ -633,13 +771,13 @@ function DependencyMapContent() {
           }
         >
           <Crosshair className="h-4 w-4 mr-1" />
-          Center on box
+          Center on system
         </Button>
         <Button
           variant="secondary"
           size="sm"
           onClick={handleResetLayout}
-          title="Re-arrange every box with the automatic layered layout"
+          title="Arrange all systems automatically"
         >
           <Network className="h-4 w-4 mr-1" />
           Reset layout
@@ -656,7 +794,7 @@ function DependencyMapContent() {
           </span>
         )}
       </div>
-      <div className="flex-1 min-h-0 rounded-lg border border-border overflow-hidden bg-surface-inset">
+      <div className="min-h-80 flex-1 rounded-lg border border-border overflow-hidden bg-surface-inset">
         <ReactFlow<SystemNode, DependencyEdge>
           nodes={nodes}
           edges={edges}
@@ -688,8 +826,6 @@ function DependencyMapContent() {
           }}
           nodeTypes={nodeTypes}
           edgeTypes={edgeTypes}
-          fitView
-          fitViewOptions={FIT_VIEW_OPTIONS}
           minZoom={0.2}
           maxZoom={2}
           proOptions={{ hideAttribution: true }}
@@ -708,10 +844,7 @@ function DependencyMapContent() {
               className="!bg-card !border-border !shadow-float"
               nodeColor={(n) => {
                 const data = n.data as SystemNodeData;
-                const status = combineStatus({
-                  status: data.status,
-                  derivedState: data.derivedState,
-                });
+                const status = shownStatus(data);
                 if (status === "down") return "hsl(var(--status-down))";
                 if (status === "degraded") return "hsl(var(--status-degraded))";
                 if (status === "nodata") return "hsl(var(--muted-foreground))";
@@ -721,104 +854,11 @@ function DependencyMapContent() {
             />
           )}
 
-          {/* Top-left legend: the zoom controls own the bottom-left corner, so
-              the two can never overlap. */}
-          <Panel position="top-left">
-            <SurfacePanel
-              className={cn(
-                "shadow-float max-w-[calc(100vw-2rem)] sm:max-w-64",
-              )}
-            >
-              {/* Collapsed by default on every width: open it covered the
-                bottom-left nodes of the map (UX re-check N8). */}
-              <Disclosure label="Legend">
-
-                {/* Direction legend */}
-                <div className="space-y-1.5 mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-sm bg-muted-foreground/40 border-2 border-background shrink-0" />
-                    <span className="text-xs text-muted-foreground">
-                      Used by (incoming)
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-3 h-3 rounded-sm bg-link border-2 border-background shrink-0" />
-                    <span className="text-xs text-muted-foreground">
-                      Depends on (outgoing)
-                    </span>
-                  </div>
-                </div>
-
-                {/* Impact legend */}
-                <p className="text-xs font-semibold text-muted-foreground mb-2">
-                  Impact
-                </p>
-                <div className="space-y-1.5">
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={cn(
-                        "w-6 h-0.5",
-                        impactLegendSwatch.informational,
-                      )}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      Informational
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={cn("w-6 h-0.5", impactLegendSwatch.degraded)}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      Degraded
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div
-                      className={cn("w-6 h-0.5", impactLegendSwatch.critical)}
-                    />
-                    <span className="text-xs text-muted-foreground">
-                      Critical
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-[1px] border-t border-dashed border-muted-foreground/50" />
-                    <span className="text-xs text-muted-foreground">
-                      Multi-hop
-                    </span>
-                  </div>
-                </div>
-                <Disclosure className="mt-2.5" label="How multi-hop works">
-                  <div className="mt-2 space-y-2 text-xs text-muted-foreground leading-relaxed">
-                    <p>
-                      A <strong className="text-foreground">multi-hop</strong>{" "}
-                      edge looks through its target's own dependencies. A{" "}
-                      <strong className="text-foreground">single-hop</strong>{" "}
-                      edge only reacts to its direct target's status.
-                    </p>
-                    <div className="space-y-1 font-mono text-xs">
-                      <p className="text-destructive">
-                        A ⟶<sup>multi</sup> B ⟶ C<sub>down</sub> → A warned
-                      </p>
-                      <p className="text-status-up-text">
-                        A ⟶<sup>single</sup> B ⟶ C<sub>down</sub> → A safe
-                      </p>
-                    </div>
-                    <p>
-                      B is operational in both cases. Multi-hop sees through B
-                      to C's failure; single-hop only sees B directly.
-                    </p>
-                  </div>
-                </Disclosure>
-              </Disclosure>
-            </SurfacePanel>
-          </Panel>
-
           {hasNoDependencies && (
             <Panel position="top-center">
               <p className="rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground shadow-float">
-                No dependencies yet. Drag from the dot on the right of a box to
-                another box, or add one from a system's Dependencies tab.
+                No dependencies yet. Drag from the dot on the right of a system
+                to another one, or add one from a system's Dependencies tab.
               </p>
             </Panel>
           )}
@@ -841,20 +881,19 @@ function DependencyMapContent() {
                     <div className="space-y-1">
                       <p className="text-sm font-semibold text-foreground">
                         {edgeSourceLocked
-                          ? "Dependency (GitOps)"
+                          ? "Dependency"
                           : "Edit dependency"}
                       </p>
                       <p className="text-xs text-muted-foreground">
                         {systemNameMap.get(selectedEdge.sourceSystemId) ??
                           "Unknown system"}
-                        {" → "}
+                        {" depends on "}
                         {systemNameMap.get(selectedEdge.targetSystemId) ??
                           "Unknown system"}
                       </p>
                       {edgeSourceLocked && (
                         <p className="text-xs text-warning">
-                          The source system is managed by GitOps. Edit the
-                          dependency in its YAML.
+                          Managed in Git. Change it in the repository.
                         </p>
                       )}
                     </div>
@@ -882,15 +921,10 @@ function DependencyMapContent() {
                         type="button"
                         variant="destructive"
                         size="sm"
-                        onClick={() =>
-                          deleteMutation.mutate({
-                            id: selectedEdge.id,
-                            systemId: selectedEdge.sourceSystemId,
-                          })
-                        }
+                        onClick={() => void handleDeleteEdge(selectedEdge)}
                         disabled={deleteMutation.isPending || edgeSourceLocked}
                         title={
-                          edgeSourceLocked ? "Managed by GitOps" : undefined
+                          edgeSourceLocked ? "Managed in Git. Change it in the repository." : undefined
                         }
                       >
                         <ActionIcon kind="delete" className="h-3.5 w-3.5 mr-1" />
@@ -922,7 +956,7 @@ function DependencyMapContent() {
                             updateMutation.isPending || edgeSourceLocked
                           }
                           title={
-                            edgeSourceLocked ? "Managed by GitOps" : undefined
+                            edgeSourceLocked ? "Managed in Git. Change it in the repository." : undefined
                           }
                         >
                           {updateMutation.isPending ? "Saving..." : "Save changes"}
@@ -935,6 +969,21 @@ function DependencyMapContent() {
             })()}
         </ReactFlow>
       </div>
+      <DependencyMapLegend />
+      {!hasNoDependencies && (
+        <UnconnectedSystems
+          systems={unconnected}
+          canManage={canManageSystem}
+          mapToggle={{
+            shown: showUnconnectedChoice,
+            onToggle: () => {
+              setShowUnconnected((shown) => !shown);
+              // Refit once React Flow has drawn or removed them.
+              setTimeout(() => void fitView(FIT_VIEW_OPTIONS), 50);
+            },
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -948,7 +997,7 @@ const DependencyMapPageContent = () => {
   return (
     <PageLayout
       title="Dependency map"
-      subtitle="How your systems depend on each other. Drag a box to move it."
+      subtitle="How your systems depend on each other."
       fillHeight
       actions={<FollowButton everything alertType={dependencyAlertType} />}
     >

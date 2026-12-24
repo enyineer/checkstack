@@ -137,12 +137,12 @@ const systemUpdateMetadataConfigSchema = z.object({
     meta: {
       "x-enum-labels": {
         merge: { label: "Merge", description: "Set these keys and keep the others." },
-        replace: { label: "Replace", description: "Overwrite the whole metadata object." },
+        replace: { label: "Replace", description: "Remove all other keys first." },
       },
       "x-help": {
         summary: "Whether the keys below are added to the existing metadata or replace all of it.",
         details:
-          "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when this step owns the whole metadata object.",
+          "merge only touches the keys you list and keeps the rest. replace deletes every key you do not list, so use it only when nothing else writes metadata.",
         example: "merge",
       },
     },
@@ -153,7 +153,7 @@ const systemUpdateMetadataConfigSchema = z.object({
     schema: z.record(z.string(), z.unknown()),
     meta: {
       "x-help": {
-        summary: "The keys and values to write, as a JSON object.",
+        summary: "The keys and values to write, as JSON.",
         details:
           "Values may contain {{ }} templates; a templated value is stored as text. With merge, a key you leave out keeps its current value.",
         example: '{ "incident_severity": "{{ trigger.payload.severity }}" }',

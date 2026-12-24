@@ -2,14 +2,12 @@ import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import { manageRowActions } from "./manage-row-actions";
 import {
-  ActionIcon,
   Button,
   IconButton,
   DataTable,
   type ListColumns,
-  CreateActionOwnerContext,
   EmptyState,
-  useCreateActionScope,
+  usePageCreateAction,
   type RowActionSet,
   teamColumn,
 } from "@checkstack/ui";
@@ -39,6 +37,7 @@ import { followRef } from "@checkstack/notification-common";
 import { Plus, FolderTree, ChevronUp, ChevronDown } from "lucide-react";
 import type { Group, System } from "../../api";
 import { AssignMenu } from "./AssignMenu";
+import { BulkBar } from "./BulkBar";
 import { MembershipChips } from "./MembershipChips";
 
 export interface GroupsTabProps {
@@ -62,6 +61,8 @@ export interface GroupsTabProps {
   /** Persist a new browse order (full ordered list of group ids). */
   onReorderGroups: (orderedIds: string[]) => void;
   onAddToGroup: (systemId: string, groupId: string) => void;
+  /** Several at once, with one message. */
+  onAddManyToGroups: (pairs: { systemId: string; groupId: string }[]) => void;
   onRemoveFromGroup: (groupId: string, systemId: string) => void;
   onClearFilters: () => void;
 }
@@ -182,7 +183,6 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
     return { members, available };
   };
 
-  const createScope = useCreateActionScope();
   // Handed to the row slot so a filler reads for the whole table in ONE query
   // (referentially stable: it keys the slot's per-row memo).
   const visibleGroupIds = useMemo(() => groups.map((g) => g.id), [groups]);
@@ -292,14 +292,22 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
       }),
   };
 
+  usePageCreateAction(
+    canCreateGroup && (
+      <Button onClick={onAddGroup}>
+        <Plus className="mr-2 h-4 w-4" />
+        New group
+      </Button>
+    ),
+  );
+
   if (totalCount === 0) {
     return (
-      <CreateActionOwnerContext.Provider value={createScope.value}>
         <EmptyState
           ownsCreateAction
           icon={<FolderTree className="size-10" />}
           title="No groups yet"
-          description="Groups roll up the health of related systems into one status. Use one per team, product or environment."
+          description="Groups roll up the health of related systems into one status. Use one per team or product. Use environments for production and staging."
           steps={[
             "Click New group and name it after the team or product.",
             "Add systems to it here or from the Systems page.",
@@ -314,34 +322,38 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             ) : undefined
           }
         />
-      </CreateActionOwnerContext.Provider>
     );
   }
 
   return (
-    <CreateActionOwnerContext.Provider value={createScope.value}>
+    <>
       <p className="mb-4 text-sm text-muted-foreground">
-        Everyone can see groups. Only the owning team or an administrator can
-        rename or delete one.
+        Visible to everyone who can see the catalog, unless set to private. Only
+        the owning team or an administrator can rename or delete a group.
       </p>
 
       {selectedVisible.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
-          <span className="text-sm font-medium">
-            {selectedVisible.length} selected
-          </span>
+        <BulkBar
+          selectedCount={selectedVisible.length}
+          // The rows that go leave the selection; the ones that stay keep it.
+          onDelete={() => props.onBulkDeleteGroups(selectedVisible)}
+        >
           <AssignMenu
             triggerLabel="Add a system to the selected groups"
             trigger={<span>Add system</span>}
             items={manageableSystems.map((s) => ({ id: s.id, label: s.name }))}
             emptyLabel="No systems you can manage"
             onSelect={(systemId) => {
-              for (const groupId of selectedVisible) {
-                const group = groups.find((g) => g.id === groupId);
-                if (!group?.systemIds?.includes(systemId)) {
-                  props.onAddToGroup(systemId, groupId);
-                }
-              }
+              props.onAddManyToGroups(
+                selectedVisible
+                  .filter(
+                    (groupId) =>
+                      !groups
+                        .find((g) => g.id === groupId)
+                        ?.systemIds?.includes(systemId),
+                  )
+                  .map((groupId) => ({ systemId, groupId })),
+              );
               clearSelection();
             }}
           />
@@ -353,18 +365,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             }))}
             onDone={clearSelection}
           />
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              props.onBulkDeleteGroups(selectedVisible);
-              clearSelection();
-            }}
-          >
-            <ActionIcon kind="delete" className="mr-1.5 h-4 w-4" />
-            Delete
-          </Button>
-        </div>
+        </BulkBar>
       )}
 
       <FollowStatesProvider items={followItems}>
@@ -383,17 +384,9 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             onSelectedChange: setSelected,
             canSelect: (group) => canManageGroup(group.id),
           }}
-          toolbar={
-            canCreateGroup && createScope.visible ? (
-              <Button size="sm" onClick={onAddGroup}>
-                <Plus className="mr-2 h-4 w-4" />
-                New group
-              </Button>
-            ) : undefined
-          }
         />
       </FollowStatesProvider>
-    </CreateActionOwnerContext.Provider>
+    </>
   );
 }
 
@@ -433,7 +426,8 @@ function ReorderControls({
   }
   return (
     <div className="flex items-center gap-1">
-      <div className="flex flex-col">
+      {/* Side by side on a phone, where each arrow is finger sized. */}
+      <div className="flex sm:flex-col">
         <IconButton
           size="xs"
           disabled={disabled || !canMoveUp}
@@ -485,7 +479,7 @@ function GroupMembers({
       canAdd
       canRemove={(item) => canRemoveSystem(item.id)}
       isLocked={isLocked}
-      lockReason="Managed by GitOps"
+      lockReason={MANAGED_IN_GIT_TITLE}
       onAdd={(systemId) => onAddToGroup(systemId, group.id)}
       onRemove={(systemId) => onRemoveFromGroup(group.id, systemId)}
       removeLabel={(item) => `Remove ${item.label} from ${group.name}`}

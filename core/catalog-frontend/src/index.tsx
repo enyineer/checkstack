@@ -70,7 +70,7 @@ import { catalogTourContribution } from "@checkstack/catalog-common";
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
-/** Who may add a telemetry source is who may start feeding signals. */
+/** Offered to who may add a telemetry source. */
 function useAddTelemetrySourceAction(): SystemActionState {
   const accessApi = useApi(accessApiRef);
   const { allowed } = accessApi.useGateAccess({
@@ -294,20 +294,21 @@ export const catalogPlugin = createFrontendPlugin({
       // The team list loads only once the dialog opens.
       optionalReads: [AuthApi.contract.getTeams],
     }),
-    // The "Signals" tab is a container: the stream plugins (logs, metrics,
+    // The logs, metrics and traces tab is a container: the stream plugins (logs, metrics,
     // traces) each add a section; the tab shows when any of them has content.
     ext.metadata(SystemTabsSlot, {
       id: "system-tab.signals",
       metadata: {
         id: SystemTabIds.signals,
-        label: "Signals",
+        label: "Logs and metrics",
         order: 60,
         kind: "container",
         configurable: true,
         emptyState: {
-          title: "No signals linked yet",
+          title: "No logs, metrics or traces yet",
+          things: "logs, metrics or traces",
           description:
-            "No logs, metrics or traces are linked to this system. Open a stream's settings and add this system under Linked systems to see its signals here.",
+            "Open the settings of a stream and add this system under Linked systems. Its data then shows here.",
           action: addTelemetrySourceAction,
         },
       },

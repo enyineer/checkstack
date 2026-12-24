@@ -385,10 +385,10 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         return `Private: only ${summary.teams.join(", ")} can view or change this.`;
       }
       case "managed": {
-        return `Everyone who can view this kind of item can view it. ${summary.managingTeams.join(", ")} can change it.`;
+        return `Everyone whose role allows it can view it. ${summary.managingTeams.join(", ")} can change it.`;
       }
       case "readonly-grants": {
-        return "Everyone who can view this kind of item can view it. The teams added so far can view or respond to it, but none can change it yet.";
+        return "Everyone whose role allows it can view it. The teams added so far can view or respond to it, but none can change it yet.";
       }
     }
   })();
@@ -494,10 +494,9 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         type="button"
         onClick={handleAddTeam}
         disabled={!selectedTeamId || adding}
-        size="icon"
-        aria-label="Add team"
       >
-        <Plus className="h-4 w-4" />
+        <Plus className="mr-1.5 h-4 w-4" aria-hidden />
+        Add team
       </Button>
     </div>
   );
@@ -588,8 +587,8 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
         </p>
       )}
       <p className="text-xs text-muted-foreground">
-        Every team added here can <strong>view</strong> {subject}, even members
-        who don&apos;t have the global read permission. The role decides the
+        Every team added here can <strong>view</strong> {subject}, even
+        members whose own role would not let them see it. The role decides the
         rest: a <strong>Responder</strong> can act on it, an{" "}
         <strong>Editor</strong> can change it, an <strong>Owner</strong> can
         also share it with other teams. Anyone who can already read it still
