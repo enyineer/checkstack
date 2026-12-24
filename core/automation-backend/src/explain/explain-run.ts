@@ -16,6 +16,8 @@ import {
   CloseArtifactStepResultSchema,
   explain,
   failedRunSteps,
+  isRunOver,
+  settleWaits,
   joinExplanation,
   runResult,
   FindArtifactStepResultSchema,
@@ -139,7 +141,8 @@ const VERDICT_BY_RESULT: Record<
  * failed and what to try. Pure so it is tested without a database.
  */
 export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
-  const { run, steps, definition, filters, displayName, names = noNames } = args;
+  const { run, definition, filters, displayName, names = noNames } = args;
+  const steps = settleWaits({ runStatus: run.status, steps: args.steps });
   const items: ItemDraft[] = [];
   const triggerName = displayName({ kind: "trigger", id: run.triggerEventId });
   const trigger = findTrigger({ definition, run });
@@ -367,6 +370,9 @@ function explainStep({
       };
     }
     case "waiting": {
+      if (isRunOver(args.run.status)) {
+        return { ...base, tone: "info", title: `${title} was still waiting when the run ended` };
+      }
       return {
         ...base,
         tone: "info",

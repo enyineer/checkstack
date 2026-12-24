@@ -92,14 +92,18 @@ export function describeStepPath(actionPath: string): string {
  */
 export function stepNote({
   step,
+  runOver = false,
 }: {
   step: Pick<AutomationRunStep, "status" | "errorMessage">;
+  runOver?: boolean;
 }): { text: string; tone: "danger" | "neutral" } | undefined {
   if (step.errorMessage === CONDITION_GATE_MESSAGE) {
     return { text: "The condition was not met, so the run ended here on purpose.", tone: "neutral" };
   }
   if (step.status === "failed") return { text: "Failed", tone: "danger" };
-  if (step.status === "waiting") return { text: "Waiting", tone: "neutral" };
+  if (step.status === "waiting") {
+    return { text: runOver ? "It was still waiting when the run ended" : "Waiting", tone: "neutral" };
+  }
   if (step.status !== "skipped") return undefined;
   return {
     text:

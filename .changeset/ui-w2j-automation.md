@@ -8,6 +8,7 @@ Automations say what they do and what went wrong, in plain words:
 
 - A run that went on after a failed step ends as "Finished with errors", never as succeeded, and names the step and the reason. The runs lists show the reason of every failed run.
 - The Automations tab of a system also lists runs started by an incident, a problem or another event about that system. Existing runs are matched on upgrade.
+- A delay or a wait that is over is no longer shown as waiting in a run that finished.
 - "What happened" on a run's page uses names and your local time instead of ids and time codes.
 - In the editor each card says in a sentence what it does. A problem shows on the one card that has it, and right away for a saved automation.
 - Saving is one bar at the bottom of the editor that links to each problem. The on/off switch, "Run now" and the tabs Edit, Runs and Results are at the top. Who it runs as is no longer hidden under "Advanced".

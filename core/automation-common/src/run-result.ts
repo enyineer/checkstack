@@ -79,3 +79,33 @@ export function failedRunSteps<
     return true;
   });
 }
+
+const topLevelIndex = (actionPath: string): number =>
+  Number(/^actions\[(\d+)\]/.exec(actionPath)?.[1] ?? -1);
+
+/**
+ * The steps as a reader should see them. The engine records a delay or a wait
+ * as "waiting" and never touches that row again, so a step the run has gone
+ * past still says so. It counts as done: the run succeeded, or a later step
+ * of the automation started.
+ */
+export function settleWaits<TStep extends { actionPath: string; status: StepStatus }>({
+  runStatus,
+  steps,
+}: {
+  runStatus: RunStatus;
+  steps: readonly TStep[];
+}): TStep[] {
+  const furthest = Math.max(-1, ...steps.map((step) => topLevelIndex(step.actionPath)));
+  return steps.map((step) =>
+    step.status === "waiting" &&
+    (runStatus === "success" || topLevelIndex(step.actionPath) < furthest)
+      ? { ...step, status: "success" }
+      : step,
+  );
+}
+
+/** Whether a run is over, for better or worse. */
+export function isRunOver(status: RunStatus): boolean {
+  return !["pending", "running", "waiting"].includes(status);
+}

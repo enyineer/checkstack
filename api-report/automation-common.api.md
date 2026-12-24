@@ -1400,6 +1400,11 @@ function findAutomationTemplate<T extends { id: string; legacyIds?: string[]; }>
 function isBuiltinTargetDimension(dimension: string): dimension is BuiltinTargetDimension
 ```
 
+### isRunOver
+```ts
+function isRunOver(status: RunStatus): boolean
+```
+
 ### isSubjectTarget
 ```ts
 function isSubjectTarget(target: { subject?: boolean; } | undefined): boolean
@@ -1493,6 +1498,11 @@ function selectionDimensions(selection: TargetSelection | undefined): TargetDime
 ### selectionIds
 ```ts
 function selectionIds({ selection, dimension, }: { selection: TargetSelection | undefined; dimension: TargetDimension; }): string[]
+```
+
+### settleWaits
+```ts
+function settleWaits<TStep extends { actionPath: string; status: StepStatus; }>({ runStatus, steps, }: { runStatus: RunStatus; steps: readonly TStep[]; }): TStep[]
 ```
 
 ### subjectAvailableFor

@@ -47,5 +47,8 @@ describe("stepNote", () => {
       stepNote({ step: { status: "failed", errorMessage: "condition gate failed" } })?.tone,
     ).toBe("neutral");
     expect(stepNote({ step: { status: "success" } })).toBeUndefined();
+    expect(stepNote({ step: { status: "waiting" }, runOver: true })?.text).toBe(
+      "It was still waiting when the run ended",
+    );
   });
 });

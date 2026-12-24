@@ -26,6 +26,8 @@ import {
   AutomationApi,
   CONDITION_GATE_MESSAGE,
   describeStepKind,
+  isRunOver,
+  settleWaits,
 } from "@checkstack/automation-common";
 import type { AutomationRunStep, StepStatus } from "@checkstack/automation-common";
 import {
@@ -263,8 +265,13 @@ const RunDetailContent: React.FC = () => {
                   This run did nothing.
                 </p>
               ) : (
-                data.steps.map((step) => (
-                  <StepRow key={step.id} step={step} actionName={names.actionName} />
+                settleWaits({ runStatus: data.run.status, steps: data.steps }).map((step) => (
+                  <StepRow
+                    key={step.id}
+                    step={step}
+                    runOver={isRunOver(data.run.status)}
+                    actionName={names.actionName}
+                  />
                 ))
               )}
             </CardContent>
@@ -315,14 +322,15 @@ const RunDetailContent: React.FC = () => {
 const StepRow: React.FC<{
   actionName: (actionId: string) => string;
   step: AutomationRunStep;
-}> = ({ step, actionName }) => {
+  runOver: boolean;
+}> = ({ step, runOver, actionName }) => {
   // A condition that ended the run did its job: it is shown like a pause, not
   // like a failure.
   const shown: StepStatus = step.errorMessage === CONDITION_GATE_MESSAGE ? "waiting" : step.status;
   const Icon = shown === step.status ? STEP_STATUS_ICON[shown] : StopCircle;
   const colorClass = STEP_STATUS_COLOR[shown];
   const accentClass = STEP_STATUS_ACCENT[shown];
-  const note = stepNote({ step });
+  const note = stepNote({ step, runOver });
 
   return (
     <div className="relative overflow-hidden rounded-md border border-border bg-surface">

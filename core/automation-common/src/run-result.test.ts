@@ -5,6 +5,7 @@ import {
   failedRunSteps,
   runResult,
   runResultToKind,
+  settleWaits,
 } from "./run-result";
 import { RunResultSchema, type StepStatus } from "./schemas";
 
@@ -72,5 +73,25 @@ describe("failedRunSteps", () => {
         step("actions[0].repeat[0]", "action", "failed", "b"),
       ]),
     ).toEqual(["actions[0].repeat[0]"]);
+  });
+});
+
+describe("settleWaits", () => {
+  const wait = { actionPath: "actions[0]", status: "waiting" as const };
+  const statuses = (args: Parameters<typeof settleWaits>[0]) =>
+    settleWaits(args).map((step) => step.status);
+
+  it("does not say a finished run is still waiting", () => {
+    expect(statuses({ runStatus: "success", steps: [wait] })).toEqual(["success"]);
+  });
+
+  it("counts a wait as done once a later step started", () => {
+    const later = { actionPath: "actions[1]", status: "failed" as const };
+    expect(statuses({ runStatus: "failed", steps: [wait, later] })).toEqual(["success", "failed"]);
+  });
+
+  it("keeps a wait the run did not get past", () => {
+    expect(statuses({ runStatus: "waiting", steps: [wait] })).toEqual(["waiting"]);
+    expect(statuses({ runStatus: "cancelled", steps: [wait] })).toEqual(["waiting"]);
   });
 });

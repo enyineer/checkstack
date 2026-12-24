@@ -66,7 +66,8 @@ test("a run with a failed step finishes with errors", async ({ page }) => {
           {
             id: "resolve",
             action: "incident.resolve",
-            config: { incidentId: "{{ trigger.payload.incidentId }}" },
+            // Resolving an incident that is gone fails.
+            config: { incidentId: "gone" },
             continue_on_error: true,
           },
           { id: "say", action: "automation.log", config: { message: "Done", level: "info" } },
