@@ -1,7 +1,7 @@
 import React from "react";
-import { loadErrorText } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { Skeleton } from "@checkstack/ui";
+import {
+  QueryErrorState, Skeleton } from "@checkstack/ui";
 import { OncallApi } from "../api";
 import { chunkContaining, onCallNowText } from "../onCallView.logic";
 
@@ -33,9 +33,7 @@ export const ScheduleOnCallNow: React.FC<{
   if (read.state === "denied") return null;
   if (read.state === "error") {
     return (
-      <span className="text-xs text-muted-foreground" role="status">
-        {loadErrorText({ thing: "who is on call" })}
-      </span>
+      <QueryErrorState compact className="text-xs" error={read.error} resource="who is on call" onRetry={() => void read.refetch()} />
     );
   }
   const data = readyData(read);

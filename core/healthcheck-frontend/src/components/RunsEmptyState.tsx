@@ -10,7 +10,7 @@ export function RunsEmptyState({
   onClear?: () => void;
 }): ReactElement {
   return filtered ? (
-    <NoResultsState resource="runs" {...(onClear ? { onClear } : {})} />
+    <NoResultsState resource="runs" onClear={onClear} active={{ search: false, filters: true }} />
   ) : (
     <ListEmptyState
       resource="runs"

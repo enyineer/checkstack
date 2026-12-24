@@ -10,6 +10,6 @@ import type { JobSpec } from "@checkstack/backend-api";
  */
 export const findabilitySweepJob = {
   id: "findability-sweep",
-  label: "Delete old search and navigation statistics",
+  label: "Delete old search statistics",
   cron: "17 * * * *",
 } satisfies JobSpec;

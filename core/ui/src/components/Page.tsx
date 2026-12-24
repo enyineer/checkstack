@@ -38,6 +38,11 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   leading?: React.ReactNode;
   /** Buttons at the right of the title (below it on a phone), main one first. */
   actions?: React.ReactNode;
+  /**
+   * The "..." menu. It stays in the first row of the buttons, also when those
+   * need a second row on a phone.
+   */
+  moreActions?: React.ReactNode;
   /** The page object's status, shown as glyph + word right after the title. */
   status?: PageHeaderStatus;
   /**
@@ -55,6 +60,7 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       subtitle,
       leading,
       actions,
+      moreActions,
       status,
       meta,
       ...props
@@ -102,14 +108,19 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
             <div className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{meta}</div>
           )}
         </div>
-        {actions && (
+        {(actions || moreActions) && (
           // `max-w-full` + `flex-wrap`: a toolbar wider than the page wraps
           // its buttons instead of overflowing. Pages usually pass their
           // buttons inside their own `<div className="flex ...">`; the
           // `[&>div]:flex-wrap` makes that wrapper wrap too, so no page has
           // to remember it for the header to work on a phone.
-          <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2 empty:hidden [&>div]:flex-wrap">
-            {actions}
+          // The menu is a sibling of the wrapping buttons, so it never wraps
+          // onto a row of its own.
+          <div className="flex max-w-full shrink-0 items-start gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&>div]:flex-wrap">
+              {actions}
+            </div>
+            {moreActions && <div className="shrink-0 empty:hidden">{moreActions}</div>}
           </div>
         )}
       </div>

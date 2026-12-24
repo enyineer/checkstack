@@ -81,3 +81,14 @@ export const LoneSection: Story = {
     </SettingsPageLayout>
   ),
 };
+
+/** `keepTitle`: the title says something the page title does not. */
+export const LoneSectionWithTitle: Story = {
+  render: () => (
+    <SettingsPageLayout title="Link requests">
+      <SettingsSection id="history" title="Account history" keepTitle>
+        <p className="text-sm text-muted-foreground">Nothing happened yet.</p>
+      </SettingsSection>
+    </SettingsPageLayout>
+  ),
+};

@@ -92,3 +92,14 @@ export const CompactNotAllowed: Story = {
     error: http({ status: 403, message: "Forbidden" }),
   },
 };
+
+/** `hint`: what the failure means for the rest of the page. */
+export const WithHint: Story = {
+  args: {
+    compact: true,
+    resource: "alerts",
+    hint: "The status reflects health checks only.",
+    error: http({ status: 500, message: "Internal Server Error" }),
+    onRetry,
+  },
+};

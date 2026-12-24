@@ -271,7 +271,7 @@ return (
 </SettingsPageLayout>
 ```
 
-A `SettingsSection` is already a card. Never put a `Card` directly inside one. When a page shows one section and its own description, the section leaves out its title and description, so nothing is said twice.
+A `SettingsSection` is already a card. Never put a `Card` on a settings page; group fields inside a section with a `Panel`. When a page shows one section and its own description, the section leaves out its title and description, so nothing is said twice. Pass `keepTitle` when the title says something the page title does not.
 
 ### The button of a tab
 

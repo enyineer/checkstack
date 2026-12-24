@@ -5,9 +5,10 @@ import {
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
-import { resolveRoute, type StatusKind, loadErrorText } from "@checkstack/common";
+import { resolveRoute, type StatusKind } from "@checkstack/common";
 import {
   SectionCard,
+  SectionCardError,
   SectionCardAction,
   SectionCardBlock,
   SectionCardList,
@@ -73,16 +74,11 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
   if (read.state === "error") {
     return (
       <SectionCard title={TITLE}>
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void read.refetch()}>
-              Try again
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the changes" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={read.error}
+          resource="the changes"
+          onRetry={() => void read.refetch()}
+        />
       </SectionCard>
     );
   }

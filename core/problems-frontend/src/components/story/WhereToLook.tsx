@@ -1,8 +1,8 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { Link } from "react-router";
 import { useText } from "@checkstack/frontend-api";
 import {
+  QueryErrorState,
   Skeleton,
   Panel,
   Subheading,
@@ -20,9 +20,12 @@ export const WhereToLook: React.FC<{
   state: "loading" | "ready" | "error" | "idle";
   links: ResolvedStoryLink[];
   incomplete: boolean;
+  /** Why the links failed; a partial answer has no error of its own. */
+  error?: unknown;
+  onRetry: () => void;
   /** How many "related" links the story has (before the viewer's access hides some). */
   expected: number;
-}> = ({ state, links, incomplete, expected }) => {
+}> = ({ state, links, incomplete, error, onRetry, expected }) => {
   const t = useText();
   if (expected === 0) return null;
   const hasAny = links.length > 0;
@@ -46,9 +49,7 @@ export const WhereToLook: React.FC<{
         </ul>
       )}
       {(state === "error" || incomplete) && (
-        <p className="mt-1 text-xs text-muted-foreground" role="status">
-          {loadErrorText({ thing: "some links" })}
-        </p>
+        <QueryErrorState compact className="mt-1 text-xs" error={error} resource="some links" onRetry={onRetry} />
       )}
     </Panel>
   );

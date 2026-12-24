@@ -34,7 +34,7 @@ import {
   coerceNumberInput,
   selectPlaceholder,
 } from "./utils";
-import { extractErrorMessage, loadErrorText } from "@checkstack/common";
+import { QueryErrorState } from "../QueryErrorState";
 
 /**
  * Field component for dynamically resolved options.
@@ -83,7 +83,10 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
 
   const [options, setOptions] = React.useState<ResolverOption[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [error, setError] = React.useState<string | undefined>();
+  const [failure, setFailure] = React.useState<{ error: unknown; resource: string } | undefined>();
+  // Counts "Try again", which runs the fetch effect once more.
+  const [attempt, setAttempt] = React.useState(0);
+  const retry = React.useCallback(() => setAttempt((count) => count + 1), []);
   const [searchQuery, setSearchQuery] = React.useState("");
   const [open, setOpen] = React.useState(false);
   const listboxId = React.useId();
@@ -120,17 +123,17 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   React.useEffect(() => {
     const resolver = optionsResolversRef.current[resolverName];
     if (!resolver) {
-      const message = `Resolver "${resolverName}" not found`;
-      setError(message);
+      const error = new Error(`Resolver "${resolverName}" not found`);
+      setFailure({ error, resource: "the options" });
       setLoading(false);
-      onOptionsLoadedRef.current?.({ options: [], error: message });
+      onOptionsLoadedRef.current?.({ options: [], failure: { error, retry } });
       return;
     }
 
     let cancelled = false;
     const controller = new AbortController();
     setLoading(true);
-    setError(undefined);
+    setFailure(undefined);
 
     // Use refs to get the current resolvers + form values without adding them
     // to the dependencies (see the refs above).
@@ -146,12 +149,14 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
           onOptionsLoadedRef.current?.({ options: page.items });
         }
       })
-      .catch((error_) => {
+      .catch((error: unknown) => {
         if (!cancelled) {
-          const message = extractErrorMessage(error_, loadErrorText({ thing: "the options" }));
-          setError(message);
+          setFailure({ error, resource: "the options" });
           setLoading(false);
-          onOptionsLoadedRef.current?.({ options: [], error: message });
+          onOptionsLoadedRef.current?.({
+            options: [],
+            failure: { error, retry },
+          });
         }
       });
 
@@ -166,7 +171,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
     // An unrelated field re-rendering the form still does NOT refetch (the
     // resolvers object identity is read via ref above, and the key is a stable
     // fingerprint the host memoizes).
-  }, [resolverName, dependencyValues, resolversDependencyKey]);
+  }, [resolverName, dependencyValues, resolversDependencyKey, attempt, retry]);
 
   // Server-side search: when the resolver reported a partial list, typing asks
   // the resolver (debounced, previous request aborted) instead of filtering
@@ -214,9 +219,7 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
         setOptions((shown) => mergeOptionPages({ shown, next: page.items }));
         setNextCursor(page.nextCursor);
       })
-      .catch((error_) =>
-        setError(extractErrorMessage(error_, loadErrorText({ thing: "more options" }))),
-      )
+      .catch((error: unknown) => setFailure({ error, resource: "more options" }))
       .finally(() => setLoadingMore(false));
   }, [resolverName, nextCursor, searchQuery]);
 
@@ -239,20 +242,26 @@ export const DynamicOptionsField: React.FC<DynamicOptionsFieldProps> = ({
   const cleanDesc = getCleanDescription(description);
   // Loading and failed share the size and the opaque fill of the control they
   // stand in for, so nothing jumps when the options arrive.
-  if (loading || error) {
+  if (loading || failure) {
     return (
       <div
         id={id}
-        role={error ? "alert" : "status"}
+        role={failure ? undefined : "status"}
         className={cn(
           controlHeight,
           selectTriggerClass,
           "justify-start",
-          error && "h-auto min-h-8 border-destructive text-destructive",
+          failure && "h-auto min-h-8 border-destructive",
         )}
       >
-        {error ? (
-          <span className="[&]:line-clamp-none">{error}</span>
+        {failure ? (
+          <QueryErrorState
+            compact
+            error={failure.error}
+            resource={failure.resource}
+            onRetry={retry}
+            className="min-w-0 text-left"
+          />
         ) : (
           <>
             <Spinner size="sm" className="text-muted-foreground" />

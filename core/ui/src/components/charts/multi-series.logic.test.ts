@@ -4,6 +4,7 @@ import {
   bandPath,
   barsPath,
   downsampleM4,
+  layoutPointerX,
   linePath,
   nearestSortedIndex,
   nextHiddenSet,
@@ -39,6 +40,22 @@ describe("downsampleM4", () => {
     const out = downsampleM4({ points: pts(ys), columns: 100 });
     expect(out.some((q) => q.y === null)).toBe(true);
     expect(out.filter((q) => q.y !== null).every((q) => q.x < 1000 || q.x >= 3000)).toBe(true);
+  });
+});
+
+describe("layoutPointerX", () => {
+  it("reads the pointer in the chart's own pixels on a zoomed wall screen", () => {
+    // A 400 px chart at left 100, drawn 1.5 times as large: 600 px on screen.
+    const rect = { left: 100, width: 600 };
+    expect(layoutPointerX({ clientX: 100, rect, layoutWidth: 400 })).toBe(0);
+    expect(layoutPointerX({ clientX: 400, rect, layoutWidth: 400 })).toBe(200);
+    expect(layoutPointerX({ clientX: 700, rect, layoutWidth: 400 })).toBe(400);
+  });
+
+  it("changes nothing without a zoom, or without a layout", () => {
+    const rect = { left: 20, width: 400 };
+    expect(layoutPointerX({ clientX: 120, rect, layoutWidth: 400 })).toBe(100);
+    expect(layoutPointerX({ clientX: 120, rect, layoutWidth: 0 })).toBe(100);
   });
 });
 

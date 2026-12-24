@@ -10,11 +10,6 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   ConnectionTestPanel,
   SettingsSaveBar,
   PluginConfigForm,
@@ -22,6 +17,7 @@ import {
   Disclosure,
   cn,
   useEditorForm,
+  SettingsSection,
 } from "@checkstack/ui";
 import { AlertTriangle } from "lucide-react";
 import { queueSwitchNote } from "./queueWording.logic";
@@ -89,12 +85,12 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Queue settings</CardTitle>
-        <CardDescription>Choose where jobs wait for their turn.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
+    <SettingsSection
+      id="queue-settings"
+      title="Queue settings"
+      description="Choose where jobs wait for their turn."
+    >
+      <div className="space-y-6">
         {handoverWarnings.length > 0 && (
           <Alert tone="warning">
             <AlertIcon>
@@ -163,7 +159,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
           onDiscard={editor.reset}
           blockedReason={saveBlockedReason}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };

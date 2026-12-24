@@ -162,7 +162,7 @@ export const navigationContract = {
   getFindabilityStatus: proc({
     docs: {
       summary: "Tell the app shell whether to count searches and page visits",
-      description: "Lets the shell skip counting when the search and navigation statistics are off. Agents read the full settings with `navigation.getFindabilitySettings`.",
+      description: "Lets the shell skip counting when the search statistics are off. Agents read the full settings with `navigation.getFindabilitySettings`.",
     },
     ai: {
       exclude:
@@ -177,7 +177,7 @@ export const navigationContract = {
     docs: {
       summary: "Record a batch of search and navigation counts from the app shell",
       sideEffects: [
-        "Adds the counts while the search and navigation statistics are on.",
+        "Adds the counts while the search statistics are on.",
       ],
       notes: [
         "Returns `accepted` to say whether the batch was taken.",
@@ -186,7 +186,7 @@ export const navigationContract = {
     },
     ai: {
       exclude:
-        "Counts the app shell sends in batches while the search and navigation statistics are on; it is not a user action an agent should take.",
+        "Counts the app shell sends in batches while the search statistics are on; it is not a user action an agent should take.",
     },
     operationType: "mutation",
     userType: "user",
@@ -199,10 +199,10 @@ export const navigationContract = {
 
   getFindabilityReport: proc({
     ai: {
-      label: "Get search and navigation statistics",
+      label: "Get search statistics",
       effect: "read",
       description:
-        "Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
+        "Read the search statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which searches led nowhere. Aggregate counts only, for the last N days.",
     },
     userType: "user",
     access: [navigationAccess.findability],
@@ -213,10 +213,10 @@ export const navigationContract = {
 
   clearFindabilityData: proc({
     ai: {
-      label: "Delete search and navigation statistics",
+      label: "Delete search statistics",
       effect: "destructive",
       description:
-        "Delete every stored count of the search and navigation statistics. The settings stay as they are. Cannot be undone.",
+        "Delete every stored count of the search statistics. The settings stay as they are. Cannot be undone.",
     },
     userType: "user",
     access: [navigationAccess.findability],

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  resourceThing,
   GLOSSARY,
   doneText,
   editorTitle,
@@ -120,5 +121,13 @@ describe("editorTitle", () => {
   test("is the kind while there is no name yet", () => {
     for (const name of [undefined, null, "  "])
       expect(editorTitle({ kind: "on-call schedule", mode: "edit", name })).toBe("On-call schedule");
+  });
+});
+
+describe("resourceThing", () => {
+  test("adds an article only where one is missing", () => {
+    expect(resourceThing({ resource: "systems" })).toBe("the systems");
+    for (const resource of ["your teams", "some links", "more options", "whether AI tools can connect", "where it is kept"])
+      expect(resourceThing({ resource })).toBe(resource);
   });
 });

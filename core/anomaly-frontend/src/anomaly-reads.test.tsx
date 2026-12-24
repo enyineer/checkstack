@@ -53,7 +53,7 @@ describe("Anomalies landing stat", () => {
       ui: <AnomalyLandingStat />,
       apis: [mockApi(AnomalyApi, { getAnomalyCounts: backendDown })],
     });
-    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
+    expect(await view.findByText(/^Could not load the anomalies\./)).toBeTruthy();
     expect(view.queryByText("No open anomalies")).toBeNull();
   });
 
@@ -100,7 +100,7 @@ describe("System hub anomalies tab body", () => {
         mockApi(HealthCheckApi, { getSystemAssociations: async () => [] }),
       ],
     });
-    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
+    expect(await view.findByText(/^Could not load the anomalies\./)).toBeTruthy();
   });
 
   it("says what is unusual in words, with visible buttons outside the link", async () => {
@@ -176,7 +176,7 @@ describe("Follow menu anomaly field list", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
+    expect(await view.findByText(/^Could not load the anomalies\./)).toBeTruthy();
     expect(view.queryByText(/No anomalies yet/)).toBeNull();
   });
 

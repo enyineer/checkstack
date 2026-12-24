@@ -20,6 +20,15 @@ describe("QueryErrorState", () => {
     expect(view.container.textContent).not.toContain("Internal Server Error");
   });
 
+  it("adds what the failure means for the rest of the page", () => {
+    const hint = "The status reflects health checks only.";
+    for (const compact of [true, false]) {
+      const view = render(<QueryErrorState compact={compact} error={http(500, "x")} resource="alerts" hint={hint} />);
+      expect(view.container.textContent).toContain(`Try again in a moment. ${hint}`);
+      cleanup();
+    }
+  });
+
   it("does not name the product under a public page's own title", () => {
     const error = new TypeError("Failed to fetch");
     const inside = render(<QueryErrorState error={error} resource="systems" />);

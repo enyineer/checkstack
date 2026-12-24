@@ -30,6 +30,7 @@ import {
   type ListColumns,
   LoadingSkeleton,
   NoResultsState,
+  activeNarrowing,
   useConfirm,
   Accordion,
   AccordionItem,
@@ -364,7 +365,11 @@ const AutomationListContent: React.FC = () => {
       >
         {() =>
           groups.length === 0 ? (
-            <NoResultsState resource="automations" onClear={filters.clear} />
+            <NoResultsState
+              resource="automations"
+              onClear={filters.clear}
+              active={activeNarrowing({ state: filters.state })}
+            />
           ) : (
             <Accordion
               mode="multiple"
@@ -410,7 +415,7 @@ const AutomationListContent: React.FC = () => {
                       searchable={false}
                       // Nested inside the accordion's own opaque frame, so the
                       // default bg-card surface would create a panel-in-panel.
-                      surface={false}
+                      surface="flush"
                       // One table per group: a fixed layout keeps the columns
                       // aligned across groups instead of sizing to each
                       // group's own contents.

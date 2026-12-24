@@ -129,7 +129,7 @@ does not run: once the rest is filled in, the footer says so and leads you to
 the system picker. On an existing check with nothing changed it reads **No
 changes**. When a part fails (for example one system's
 settings), the others are saved, the footer shows which part failed and
-**Retry** saves only what is left. Retrying never creates a second check.
+**Try again** saves only what is left. Trying again never creates a second check.
 `Ctrl`/`Cmd` + `S` saves. Leaving with unsaved changes asks first, whether you
 close the tab or follow a link in the app, on a new check as soon as you pick
 a type.

@@ -3,6 +3,7 @@ import {
   canScrollTo,
   createScrollPositionStore,
   decideScrollAction,
+  mayRestoreFirstEntry,
   scrollPositionKey,
   parseSavedPositions,
   withSavedPosition,
@@ -128,6 +129,20 @@ describe("saved positions", () => {
     const store = createScrollPositionStore({ storage });
     store.set({ key: "k", top: 7 });
     expect(store.get("k")).toBe(7);
+  });
+});
+
+describe("mayRestoreFirstEntry", () => {
+  it("starts an address that is opened again at the top, a reload where it was", () => {
+    const first = { previousPathname: undefined };
+    expect(mayRestoreFirstEntry({ ...first, pageLoad: "navigate" })).toBe(false);
+    expect(mayRestoreFirstEntry({ ...first, pageLoad: "reload" })).toBe(true);
+    expect(mayRestoreFirstEntry({ ...first, pageLoad: "back_forward" })).toBe(true);
+    expect(mayRestoreFirstEntry({ ...first, pageLoad: undefined })).toBe(true);
+  });
+
+  it("leaves back/forward inside the app alone", () => {
+    expect(mayRestoreFirstEntry({ previousPathname: "/a", pageLoad: "navigate" })).toBe(true);
   });
 });
 

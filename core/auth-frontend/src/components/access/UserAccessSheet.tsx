@@ -6,7 +6,6 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  FormError,
   Panel,
   QueryErrorState,
   Spinner,
@@ -316,9 +315,7 @@ const UserTeamRow: React.FC<{
         {manager && <Badge variant="outline">Team manager</Badge>}
       </p>
       {relationsRead.state === "error" ? (
-        <FormError className="mt-1 text-xs">
-          {loadErrorText({ thing: "the roles of the team" })}
-        </FormError>
+        <QueryErrorState compact className="mt-1 text-xs" error={relationsRead.error} resource="the roles of the team" onRetry={() => void relationsRead.refetch()} />
       ) : relationsRead.state === "ready" ? groups.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
           The team does not look after anything yet.

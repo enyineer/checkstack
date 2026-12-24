@@ -118,7 +118,7 @@ Pass `selection`. The table draws the checkboxes, on cards too:
 
 ## The row above the table
 
-It always has the same order: the view switch, search, filters, "Clear filters".
+It always has the same order: the view switch, search, filters, and a button that clears them. The button names what is active: "Clear search", "Clear filters" or "Clear search and filters".
 
 `view` switches between sets of rows ("Open", "Closed", "All"). Use it instead of a `SegmentedControl` in the page header, which is far from the rows it changes; `scripts/data-table-lists.test.ts` fails on that.
 
@@ -142,12 +142,16 @@ It always has the same order: the view switch, search, filters, "Clear filters".
 The table tells the two apart, so you write only the first:
 
 - **No rows, no filter**: `emptyState`. The search box and the filters are gone, because there is nothing to search. The view switch, `filterExtras` and `toolbar` stay, because they may bring rows back.
-- **A filter matches nothing**: "No services match" with a "Clear filters" button. Never write this yourself. `noResultsHint` adds one line about what else hides rows, for example "Resolved incidents are hidden."
+- **A filter matches nothing**: "No services match" with a button that names what it clears. Never write this yourself. `noResultsHint` adds one line about what else hides rows, for example "Resolved incidents are hidden."
 
 When something outside the table narrows `data` (a system filter in the page, a search above some tabs), pass `narrowed`, and `onClearFilters` to undo it. Otherwise the table takes an empty `data` for "none yet". A list that is not a table shows the same state with `NoResultsState`:
 
 ```tsx
-<NoResultsState resource="systems" onClear={filters.clear} />
+<NoResultsState
+  resource="systems"
+  onClear={filters.clear}
+  active={{ search: query !== "", filters: status !== "all" }}
+/>
 ```
 
 ## Sideways scrolling
@@ -200,7 +204,7 @@ For an action many lists have, name its `kind`: `edit`, `duplicate`, `open`, `re
 
 ## Filtering
 
-A facet is a "narrow by one dimension" control - status, severity, type, team. The table renders them beside the search box, applies them, and offers "Clear filters" once anything is constrained.
+A facet is a "narrow by one dimension" control - status, severity, type, team. The table renders them beside the search box, applies them, and offers to clear them once anything is constrained.
 
 ### Filterable columns (the default)
 
@@ -344,7 +348,13 @@ For a list surface that is not a table at all, render `DataTableFilterBar` direc
 
 ## Surface and toolbar
 
-The table is wrapped in an opaque, bordered `bg-card` panel by default, so it stays readable over any page background. Pass `surface={false}` when it is nested inside a page's own opaque Card - that both drops the panel-in-panel and insets the filter bar with a separating rule, so a full-bleed table's controls are not flush against the card's edges.
+The table is wrapped in an opaque, bordered `bg-card` panel by default, so it stays readable over any page background. Inside another box, say which kind of box it is:
+
+| `surface` | Use it |
+| --- | --- |
+| `true` (default) | On the page itself |
+| `false` | Inside a section or card WITH padding, such as a `SettingsSection`. The search bar and the cards line up with the rest of the section. |
+| `"flush"` | Inside a card WITHOUT padding, which the table fills from edge to edge. The search bar and the cards bring their own distance. |
 
 Use `toolbar` for ACTIONS beside the filters - an "Add" button, an export. It is right-aligned, away from the controls.
 

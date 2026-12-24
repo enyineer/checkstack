@@ -12,7 +12,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 
 | You were about to write | Use instead |
 |---|---|
-| `<button className="text-link underline">Retry</button>` | `<Button variant="link" size="inline">` |
+| `<button className="text-link underline">Choose none</button>` | `<Button variant="link" size="inline">` |
 | `<Link className="text-primary hover:underline">` | `<Link className={linkClass}>` |
 | An icon-only `<button>` (close, remove, move up) | `IconButton` |
 | An icon-only delete button | `DeleteIconButton` |
@@ -99,8 +99,8 @@ const [range, setRange] = useState<"day" | "week">("day");
 
 ```tsx
 <p className="text-xs text-muted-foreground">
-  The teams could not be loaded.{" "}
-  <Button variant="link" size="inline" onClick={refetch}>Retry</Button>
+  All systems are chosen.{" "}
+  <Button variant="link" size="inline" onClick={clear}>Choose none</Button>
 </p>
 ```
 
@@ -279,7 +279,7 @@ Every page starts with `PageLayout` (or `SettingsPageLayout` under Settings). Th
 | `status` | The object's status: a status (`"down"`), or `{ kind, label }` when its states have their own words. The only place for it on a detail page. |
 | `meta` | One line of facts under the name |
 | `createAction` | The main button. Hidden while an empty state with `ownsCreateAction` carries it. A tab reports its own with `usePageCreateAction`. |
-| `actions`, `moreActions` | Further buttons, then the "..." menu |
+| `actions`, `moreActions` | Further buttons, then the "..." menu. On a phone the menu stays beside the main button. |
 | `allowed` with `loading` | The access verdict. The types take both or neither. A refused page shows its title and `AccessDenied`, without facts or buttons. |
 
 `NotFound` REPLACES the page of an object that is not there. `backTo` is required. Render it for a refused read of that one object too: the text is the same, so nobody learns that an object exists which they may not see.

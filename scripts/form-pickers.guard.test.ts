@@ -35,9 +35,6 @@ const columnsInOptions = (source: string) =>
     /\bflex-col\b/.test(item),
   );
 
-/** Outside of this batch; its owner moves the summary into `description`. */
-const COLUMN_REMAINING = new Set(["core/auth-frontend/src/components/TeamRolePicker.tsx"]);
-
 describe("form pickers", () => {
   test("the guard sees a typed id and a column in an option", () => {
     expect(typedIds("fallbackTeamId: field.text({})")).toEqual(["fallbackTeamId"]);
@@ -56,6 +53,6 @@ describe("form pickers", () => {
     const found = filesOf(["core/*/src/**/*.tsx", "plugins/*/src/**/*.tsx"]).filter(
       (file) => columnsInOptions(read(file)).length > 0,
     );
-    expect(found.filter((file) => !COLUMN_REMAINING.has(file))).toEqual([]);
+    expect(found).toEqual([]);
   });
 });

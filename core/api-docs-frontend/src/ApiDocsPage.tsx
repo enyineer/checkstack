@@ -3,10 +3,6 @@ import { useSearchParams } from "react-router";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   CopyableValue,
   SearchInput,
   QueryErrorState,
@@ -28,12 +24,9 @@ import {
   EmptyState,
   Panel,
   Spinner,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  DataTable,
+  type ListColumns,
+  SettingsSection,
 } from "@checkstack/ui";
 import { readyData, usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
@@ -54,6 +47,33 @@ import {
 import { useCallerAccess } from "./use-caller-access";
 import { accessKindForUserType } from "./apiDocsStatus.logic";
 import { countLabel, trimTrailingSlashes } from "@checkstack/common";
+
+const ERROR_CODE_COLUMNS: ListColumns<ApiOverview["errorCodes"][number]> = {
+  name: { nameOf: "Code", text: (error) => error.code, identifier: true, width: "12rem" },
+  facts: [
+    {
+      id: "status",
+      header: "HTTP",
+      priority: "high",
+      card: true,
+      width: "5rem",
+      sortValue: (error) => error.status,
+      cell: (error) => <span className="tabular-nums">{error.status}</span>,
+    },
+    {
+      id: "meaning",
+      header: "Meaning",
+      priority: "high",
+      card: true,
+      width: "20rem",
+      cell: (error) => (
+        <MarkdownBlock size="sm" prose={false}>
+          {error.meaning}
+        </MarkdownBlock>
+      ),
+    },
+  ],
+};
 
 type View = "overview" | "endpoints";
 
@@ -196,11 +216,8 @@ function OverviewView({
   const baseUrl = config.baseUrl || globalThis.location.origin;
   return (
     <div className="space-y-4">
-      <Card className="bg-card">
-        <CardHeader>
-          <CardTitle>Base URL</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <SettingsSection id="base-url" title="Base URL">
+        <div className="space-y-3">
           <CopyableValue value={`${trimTrailingSlashes(baseUrl)}/rest`} noun="REST base URL" />
           <p className="text-sm text-muted-foreground">
             {countLabel({ count: overview.totals.endpoints, singular: "endpoint" })} in {countLabel({ count: overview.plugins.length, singular: "plugin" })};{" "}
@@ -212,15 +229,12 @@ function OverviewView({
             </a>{" "}
             is served at <code className="font-mono">/api/openapi.json</code> (it needs your session or key).
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
       {overview.sections.map((section) => (
-        <Card key={section.id} className="bg-card">
-          <CardHeader>
-            <CardTitle>{section.title}</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm text-muted-foreground">
+        <SettingsSection id="FIXME" title={section.title}>
+          <div className="text-sm text-muted-foreground">
             <div className="min-w-0 break-words [&_pre]:overflow-auto [&_table]:block [&_table]:overflow-auto">
               <MarkdownBlock size="sm">{section.body}</MarkdownBlock>
             </div>
@@ -232,69 +246,47 @@ function OverviewView({
                 />
               </div>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
       ))}
 
-      <Card className="bg-card">
-        <CardHeader>
-          <CardTitle>Error codes</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Table scrollAriaLabel="Error codes" density="compact">
-            <TableHeader>
-              <TableRow>
-                <TableHead>Code</TableHead>
-                <TableHead>HTTP</TableHead>
-                <TableHead>Meaning</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {overview.errorCodes.map((error) => (
-                <TableRow key={error.code}>
-                  <TableCell className="font-mono text-xs">{error.code}</TableCell>
-                  <TableCell className="tabular-nums">{error.status}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    <MarkdownBlock size="sm" prose={false}>{error.meaning}</MarkdownBlock>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <SettingsSection id="error-codes" title="Error codes">
+        <DataTable
+          data={overview.errorCodes}
+          columns={ERROR_CODE_COLUMNS}
+          noun={{ singular: "error code", plural: "error codes" }}
+          getRowId={(error) => error.code}
+          searchable={false}
+          surface={false}
+        />
+      </SettingsSection>
 
-      <Card className="bg-card">
-        <CardHeader>
-          <CardTitle>Plugins</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {overview.plugins.map((plugin) => (
-              <li key={plugin.id} className="min-w-0">
-                <Button
-                  variant="secondary"
-                  onClick={() => onPickPlugin(plugin.id)}
-                  className="h-auto w-full justify-between gap-2 px-3 py-2 text-left font-normal"
-                >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{plugin.title}</span>
-                    <span className="block truncate font-mono text-xs text-muted-foreground">
-                      <IdText value={`/rest/${plugin.id}/v${plugin.version}`} />
-                    </span>
+      <SettingsSection id="plugins" title="Plugins">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          {overview.plugins.map((plugin) => (
+            <li key={plugin.id} className="min-w-0">
+              <Button
+                variant="secondary"
+                onClick={() => onPickPlugin(plugin.id)}
+                className="h-auto w-full justify-between gap-2 px-3 py-2 text-left font-normal"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium">{plugin.title}</span>
+                  <span className="block truncate font-mono text-xs text-muted-foreground">
+                    <IdText value={`/rest/${plugin.id}/v${plugin.version}`} />
                   </span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                    {plugin.externalEndpointCount} of {plugin.endpointCount} open to keys
-                  </span>
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs text-muted-foreground">
-            Open to keys means an application key can call the endpoint. The total above counts every endpoint, including those only signed-in users can call.
-          </p>
-        </CardContent>
-      </Card>
+                </span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {plugin.externalEndpointCount} of {plugin.endpointCount} open to keys
+                </span>
+              </Button>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 text-xs text-muted-foreground">
+          Open to keys means an application key can call the endpoint. The total above counts every endpoint, including those only signed-in users can call.
+        </p>
+      </SettingsSection>
     </div>
   );
 }

@@ -1,4 +1,3 @@
-import { loadErrorText } from "@checkstack/common";
 import React, {
   useState,
   useEffect,
@@ -16,6 +15,7 @@ import {
   type PaletteSlotResult,
 } from "@checkstack/frontend-api";
 import {
+  QueryErrorState,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -48,7 +48,7 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
   const {
     results: backendResults,
     loading,
-    failed: searchFailed,
+    failure: searchFailure,
     retry: retrySearch,
     setQuery: setSearchQuery,
     reset,
@@ -281,10 +281,12 @@ export const SearchDialog: React.FC<SearchDialogProps> = ({
         >
           {loading ? (
             <PaletteEmptyState message="Searching..." isLowPower={isLowPower} />
-          ) : flatResults.length === 0 && searchFailed ? (
-            <PaletteEmptyState
-              message={loadErrorText({ thing: "the results" })}
-              isLowPower={isLowPower}
+          ) : flatResults.length === 0 && searchFailure ? (
+            <QueryErrorState
+              compact
+              className="px-4 py-10 text-center"
+              error={searchFailure}
+              resource="the results"
               onRetry={retrySearch}
             />
           ) : flatResults.length === 0 ? (

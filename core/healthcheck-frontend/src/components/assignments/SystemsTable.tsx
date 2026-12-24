@@ -1,22 +1,11 @@
 import React from "react";
 import {
-  Button,
-  DeleteIconButton,
+  DataTable,
   EmptyHint,
-  FactList,
-  Panel,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   Toggle,
-  cn,
-  touchTargetHeight,
-  useIsMobile,
+  type ListColumns,
 } from "@checkstack/ui";
-import { Lock } from "lucide-react";
+import { Lock, Settings } from "lucide-react";
 import { overrideLabel, type AssignmentRow, type SystemRowView } from "./staged-systems.logic";
 
 export interface SystemsTableProps {
@@ -77,168 +66,101 @@ export function SystemsTable({
   onChange,
   onRemove,
 }: SystemsTableProps): React.ReactElement {
-  const isMobile = useIsMobile();
-  if (rows.length === 0) {
-    return (
-      <EmptyHint>No systems yet. A check runs only on the systems you add here.</EmptyHint>
-    );
-  }
-  if (isMobile) {
-    // One card per system: the five table columns do not fit a phone.
-    return (
-      <ul className="space-y-2" aria-label="Systems this check runs on">
-        {rows.map(({ row, raw, unsaved, overrides }) => {
-          const reason = readOnlyReason(row.systemId);
-          return (
-            <Panel as="li" key={row.systemId}>
-              <div className="flex items-center gap-3">
-                <Toggle
-                  checked={row.enabled}
-                  disabled={reason !== undefined}
-                  ariaLabel={`Run on ${row.systemName}`}
-                  onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
-                />
-                <Button
-                  variant="ghost"
-                  size="inline"
-                  className={cn("flex min-w-0 flex-1 items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline", touchTargetHeight)}
-                  onClick={() => onOpen(row.systemId)}
-                >
-                  {reason !== undefined && <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-label={reason} />}
-                  <span className="min-w-0 break-words">{row.systemName}</span>
-                  {unsaved && (
-                    <span className="h-2 w-2 shrink-0 rounded-sm bg-foreground" role="img" aria-label="Unsaved" title="Unsaved" />
-                  )}
-                </Button>
-                {reason === undefined && (
-                  <DeleteIconButton
-                    label={`Remove ${row.systemName}`}
-                    onClick={() => onRemove(row.systemId)}
-                  />
-                )}
-              </div>
-              <FactList
-                className="mt-2"
-                facts={[
-                  {
-                    label: "Environments",
-                    value: describeEnvironments({
-                      row,
-                      systemEnvironmentIds: systemEnvironmentIds(row.systemId),
-                      environmentName,
-                    }),
-                  },
-                  { label: "Locations", value: describeLocations({ row, satelliteName }) },
-                  {
-                    label: "Settings",
-                    value: (
-                      <span className={overrides.length > 0 ? "text-foreground" : "text-muted-foreground"}>
-                        {overrideLabel(overrides)}
-                      </span>
-                    ),
-                  },
-                ]}
-              />
-            </Panel>
-          );
-        })}
-      </ul>
-    );
-  }
+  const columns: ListColumns<SystemRowView> = {
+    name: {
+      text: ({ row }) => row.systemName,
+      badge: ({ row, unsaved }) => {
+        const reason = readOnlyReason(row.systemId);
+        if (reason === undefined && !unsaved) return null;
+        return (
+          <span className="flex items-center gap-2">
+            {reason !== undefined && (
+              <span title={reason}>
+                <Lock className="h-3.5 w-3.5 text-muted-foreground" role="img" aria-label={reason} />
+              </span>
+            )}
+            {unsaved && (
+              <span className="h-2 w-2 rounded-sm bg-foreground" role="img" aria-label="Unsaved" title="Unsaved" />
+            )}
+          </span>
+        );
+      },
+    },
+    facts: [
+      {
+        id: "runs",
+        header: "Runs",
+        priority: "high",
+        card: true,
+        width: "4rem",
+        cell: ({ row, raw }) => (
+          <Toggle
+            checked={row.enabled}
+            disabled={readOnlyReason(row.systemId) !== undefined}
+            ariaLabel={`Run on ${row.systemName}`}
+            onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
+          />
+        ),
+      },
+      {
+        id: "environments",
+        header: "Environments",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">
+            {describeEnvironments({
+              row,
+              systemEnvironmentIds: systemEnvironmentIds(row.systemId),
+              environmentName,
+            })}
+          </span>
+        ),
+      },
+      {
+        id: "locations",
+        header: "Locations",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        cell: ({ row }) => (
+          <span className="text-muted-foreground">{describeLocations({ row, satelliteName })}</span>
+        ),
+      },
+      {
+        id: "settings",
+        header: "Settings",
+        priority: "low",
+        card: false,
+        width: "10rem",
+        cell: ({ overrides }) => (
+          <span className={overrides.length > 0 ? "text-foreground" : "text-muted-foreground"}>
+            {overrideLabel(overrides)}
+          </span>
+        ),
+      },
+    ],
+    actions: ({ row }) => ({
+      primary: { label: "Settings", icon: Settings, onClick: () => onOpen(row.systemId) },
+      more:
+        readOnlyReason(row.systemId) === undefined
+          ? [{ kind: "remove", onClick: () => onRemove(row.systemId) }]
+          : [],
+    }),
+  };
   return (
-    <Panel padding="none" className="overflow-hidden">
-      <Table scrollAriaLabel="Systems this check runs on">
-        <TableHeader className="bg-surface-inset">
-          <TableRow className="hover:bg-transparent">
-            <TableHead scope="col" className="w-16 font-medium">
-              Runs
-            </TableHead>
-            <TableHead scope="col" className="font-medium">
-              System
-            </TableHead>
-            <TableHead scope="col" className="font-medium">
-              Environments
-            </TableHead>
-            <TableHead scope="col" className="font-medium">
-              Locations
-            </TableHead>
-            <TableHead scope="col" className="font-medium">
-              Settings
-            </TableHead>
-            <TableHead scope="col" className="w-12">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map(({ row, raw, unsaved, overrides }) => {
-            const reason = readOnlyReason(row.systemId);
-            return (
-              // clickable-ok: pointer shortcut for the row; the keyboard path is the system-name button in the second cell
-              <TableRow
-                key={row.systemId}
-                className="cursor-pointer"
-                onClick={() => onOpen(row.systemId)}
-              >
-                {/* clickable-ok: stop-propagation wrapper so the toggle does not open the row; it adds no action */}
-                <TableCell onClick={(event) => event.stopPropagation()}>
-                  <Toggle
-                    checked={row.enabled}
-                    disabled={reason !== undefined}
-                    ariaLabel={`Run on ${row.systemName}`}
-                    onCheckedChange={(enabled) => onChange({ ...raw, enabled })}
-                  />
-                </TableCell>
-                <TableCell>
-                  <Button
-                    variant="ghost"
-                    size="inline"
-                    className={cn(
-                      "flex items-center justify-start gap-2 text-left font-medium hover:bg-transparent hover:underline",
-                      touchTargetHeight,
-                    )}
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onOpen(row.systemId);
-                    }}
-                  >
-                    {reason !== undefined && <Lock className="h-3.5 w-3.5 text-muted-foreground" aria-label={reason} />}
-                    {row.systemName}
-                    {unsaved && (
-                      <span
-                        className="h-2 w-2 rounded-sm bg-foreground"
-                        role="img"
-                        aria-label="Unsaved"
-                        title="Unsaved"
-                      />
-                    )}
-                  </Button>
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {describeEnvironments({
-                    row,
-                    systemEnvironmentIds: systemEnvironmentIds(row.systemId),
-                    environmentName,
-                  })}
-                </TableCell>
-                <TableCell className="text-muted-foreground">{describeLocations({ row, satelliteName })}</TableCell>
-                <TableCell className={cn(overrides.length > 0 ? "text-foreground" : "text-muted-foreground")}>
-                  {overrideLabel(overrides)}
-                </TableCell>
-                {/* clickable-ok: stop-propagation wrapper so Remove does not open the row; it adds no action */}
-                <TableCell className="text-right" onClick={(event) => event.stopPropagation()}>
-                  {reason === undefined && (
-                    <DeleteIconButton
-                      label={`Remove ${row.systemName}`}
-                      onClick={() => onRemove(row.systemId)}
-                    />
-                  )}
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
-    </Panel>
+    <DataTable
+      data={[...rows]}
+      columns={columns}
+      noun={{ singular: "system", plural: "systems" }}
+      getRowId={({ row }) => row.systemId}
+      searchable={false}
+      sortable={false}
+      onRowClick={({ row }) => onOpen(row.systemId)}
+      emptyState={
+        <EmptyHint>No systems yet. A check runs only on the systems you add here.</EmptyHint>
+      }
+    />
   );
 }

@@ -6,7 +6,7 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import {
   CatalogApi,
   SystemRailSectionsSlot,
@@ -19,7 +19,8 @@ import {
   sinceFromGroups,
   verdictsFromGroups,
 } from "@checkstack/triage-common";
-import { StatusRow, linkClass, statusMetaText } from "@checkstack/ui";
+import {
+  QueryErrorState, StatusRow, linkClass, statusMetaText } from "@checkstack/ui";
 import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 
 type Props = SlotContext<typeof SystemRailSectionsSlot>;
@@ -86,9 +87,7 @@ export const DependsOnRailSection: React.FC<Props> = ({ system }) => {
 
   if (depsRead.state === "error") {
     return (
-      <p className="text-sm text-muted-foreground">
-        {loadErrorText({ thing: "the dependencies" })}
-      </p>
+      <QueryErrorState compact error={depsRead.error} resource="the dependencies" onRetry={() => void depsRead.refetch()} />
     );
   }
   if (depsRead.state !== "ready" || upstream.length === 0) return null;

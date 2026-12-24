@@ -52,7 +52,7 @@ export function issueCountsBySection<Id extends string>({
 }
 
 /**
- * The save button. Edit: "Save changes" while dirty, "Retry" after a failed step,
+ * The save button. Edit: "Save changes" while dirty, "Try again" after a failed step,
  * "No changes" (disabled) otherwise. Create: always enabled, with the page's
  * own label (e.g. "Schedule maintenance"), also after a failed attempt. A
  * create-mode page that edits something that already exists (a settings page
@@ -80,7 +80,7 @@ export function editorSaveState({
     }
     return { label: createLabel, enabled: true };
   }
-  if (failedCount > 0) return { label: "Retry", enabled: true };
+  if (failedCount > 0) return { label: "Try again", enabled: true };
   return dirty ? { label: nextStepLabel ?? "Save changes", enabled: true } : { label: "No changes", enabled: false };
 }
 

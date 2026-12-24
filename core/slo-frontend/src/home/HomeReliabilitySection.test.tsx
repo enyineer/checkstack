@@ -220,7 +220,7 @@ describe("Home reliability section", () => {
         recurring: [{ key: "k", title: "checkout-db latency", opens: 4, lastOpenedAt: new Date().toISOString(), href: "/p" }],
       }),
     });
-    await view.findByText("Could not load the SLOs.");
+    await view.findByText(/^Could not load the SLOs\./);
     expect(view.getByText("Try again")).toBeTruthy();
     expect(view.getByText("Opened 4x · checkout-db latency")).toBeTruthy();
   });

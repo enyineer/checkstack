@@ -36,7 +36,7 @@ describe("ArtifactsTable", () => {
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((header) => header.textContent);
-    expect(headers).toEqual(["Details", "Status", "What", "About", "Created", "Actions"]);
+    expect(headers).toEqual(["Status", "What", "About", "Created", "Actions"]);
     expect(
       within(table).getByRole("link", { name: "checkout-api" }).getAttribute("href"),
     ).toBe("/systems/sys-1");
@@ -59,27 +59,16 @@ describe("ArtifactsTable", () => {
     ).not.toBeNull();
   });
 
-  it("expands a row to its data and collapses it again", () => {
-    const { getByRole } = renderTable([row()]);
-    const table = getByRole("table");
-    const toggle = within(table).getByRole("button", { name: "Show details of Incident" });
-    expect(toggle.getAttribute("aria-expanded")).toBe("false");
-    expect(within(table).queryByText("inc-42")).toBeNull();
+  it("opens what the step returned and closes it again", () => {
+    const { getByRole, queryByRole, queryByText } = renderTable([row()]);
+    expect(queryByText("inc-42")).toBeNull();
 
-    fireEvent.click(toggle);
-    expect(toggle.getAttribute("aria-expanded")).toBe("true");
-    expect(within(table).getByRole("term").textContent).toBe("Incident");
-    expect(within(table).getByText("inc-42")).toBeTruthy();
+    fireEvent.click(within(getByRole("table")).getByRole("button", { name: /^Show details/ }));
+    const dialog = getByRole("dialog", { name: "Incident" });
+    expect(within(dialog).getByText("inc-42")).toBeTruthy();
 
-    fireEvent.click(within(table).getByRole("button", { name: "Hide details of Incident" }));
-    expect(within(table).queryByText("inc-42")).toBeNull();
-  });
-
-  it("offers a card list for small screens", () => {
-    const { getByRole } = renderTable([row()]);
-    const list = getByRole("list", { name: "Results" });
-    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
-    expect(within(list).getByRole("link", { name: "checkout-api" })).toBeTruthy();
+    fireEvent.click(within(dialog).getAllByRole("button", { name: "Close" })[0]!);
+    expect(queryByRole("dialog")).toBeNull();
   });
 });
 

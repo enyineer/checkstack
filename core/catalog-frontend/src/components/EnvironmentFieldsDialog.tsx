@@ -6,12 +6,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  FactList,
+  Panel,
   DialogCancel,
 } from "@checkstack/ui";
 import type { Environment } from "../api";
@@ -52,33 +48,23 @@ export const EnvironmentFieldsDialog: React.FC<
             This environment has no custom fields.
           </p>
         ) : (
-          <div className="overflow-clip rounded-md border border-border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Key</TableHead>
-                  <TableHead>Value</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {entries.map((entry) => (
-                  <TableRow key={entry.key}>
-                    <TableCell className="align-top">
-                      <code
-                        className="font-mono text-xs"
-                        title={`{{ environment.${entry.key} }}`}
-                      >
-                        {entry.key}
-                      </code>
-                    </TableCell>
-                    <TableCell className="[overflow-wrap:anywhere] font-mono text-xs">
-                      {entry.value}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <Panel>
+            <FactList
+              divided
+              mono
+              size="sm"
+              labelWidth="10rem"
+              facts={entries.map((entry) => ({
+                key: entry.key,
+                label: (
+                  <code className="[overflow-wrap:anywhere]" title={`{{ environment.${entry.key} }}`}>
+                    {entry.key}
+                  </code>
+                ),
+                value: <span className="[overflow-wrap:anywhere]">{entry.value}</span>,
+              }))}
+            />
+          </Panel>
         )}
         <DialogFooter>
           <DialogCancel onClick={onClose}>Close</DialogCancel>

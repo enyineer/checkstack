@@ -1,6 +1,7 @@
-import { countLabel, loadErrorText } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import React, { useState } from "react";
 import {
+  QueryErrorState,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -149,11 +150,7 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                   <SelectValue placeholder="Choose a team" />
                 </SelectTrigger>
                 <SelectContent>
-                  {teamsRead.state === "error" ? (
-                    <SelectItem value="_none" disabled>
-                      {loadErrorText({ thing: "the teams" })}
-                    </SelectItem>
-                  ) : teamsRead.state === "ready" ? teams.length === 0 ? (
+                  {teamsRead.state === "ready" ? teams.length === 0 ? (
                     <SelectItem value="_none" disabled>
                       No teams available
                     </SelectItem>
@@ -172,6 +169,14 @@ export const ScopeToTeamDialog: React.FC<ScopeToTeamDialogProps> = ({
                   )}
                 </SelectContent>
               </Select>
+              {teamsRead.state === "error" && (
+                <QueryErrorState
+                  compact
+                  error={teamsRead.error}
+                  resource="the teams"
+                  onRetry={() => void teamsRead.refetch()}
+                />
+              )}
             </div>
 
             <div className="space-y-1.5">

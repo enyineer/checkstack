@@ -9,38 +9,40 @@
  *    `LoadingSkeleton`). `LoadingSpinner` is for buttons and small panels.
  * 3. Every connection test answers through `runConnectionTest` or
  *    `toConnectionTestResult`, which put a system code into words.
- *
- * REMAINING lists the files that a later batch of the UI fix plan owns, per
- * batch. A list only gets shorter: a file that is clean must leave it, and no
- * file may be added.
+ * 4. A failed read is said by `QueryErrorState` (or `SectionCardError` in a
+ *    section of Home), never by a "Could not load" line or a "Retry" button of
+ *    the page's own.
  */
 import { describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
-import { loadsPageWithSpinner, printsRawText, withoutComments } from "./load-errors.logic";
+import { loadsPageWithSpinner, ownLoadErrors, printsRawText, withoutComments } from "./load-errors.logic";
 
 const ROOT = path.resolve(import.meta.dir, "..");
-
-type FilesByBatch = Record<string, readonly string[]>;
-
-const REMAINING_RAW_TEXT: FilesByBatch = {
-  "W1-C": [
-    "core/ui/src/components/DynamicForm/DynamicOptionsField.tsx",
-  ],
-  "W1-F": [
-    "core/navigation-frontend/src/components/StarToggle.tsx",
-    "core/navigation-frontend/src/components/StarredRecentBand.tsx",
-  ],
-};
-
-const REMAINING_PAGE_SPINNERS: FilesByBatch = {
-};
 
 /**
  * The setup screen for a wrong `BASE_URL`: its message is written in
  * `runtime-config.tsx` for the person who installs Checkstack.
  */
 const OWN_WORDS = ["core/frontend/src/App.tsx"];
+
+/** Something else than a failed read, or a place where the shared message cannot stand. */
+const OWN_MESSAGE: Readonly<Record<string, string>> = {
+  "core/ui/src/components/QueryErrorState.tsx": "The shared message itself.",
+  "core/ui/src/components/status/FreshnessIndicator.tsx":
+    "The mark in the top bar for any failed read of the page; the place that failed has the message.",
+  "core/ai-frontend/src/components/ChatNotice.tsx": "Asks the assistant the same question again; nothing was loaded.",
+  "core/auth-frontend/src/components/AuthErrorPage.tsx": "Signs in again.",
+  "core/dashboards-frontend/src/components/WallDashboardPicker.tsx": "A name inside a sentence.",
+  "core/frontend-api/src/components/LazyContribution.tsx":
+    "A part whose code did not arrive needs a new page, and this package cannot use @checkstack/ui.",
+  "core/status-page-frontend/src/components/public/MailLinkNotice.tsx": "Confirms or ends a subscription again.",
+  "core/status-page-frontend/src/public-kit/PublicShell.tsx":
+    "The whole public page is missing; its readers do not know what Checkstack is.",
+  "core/triage-frontend/src/components/HomeVerdictBar.tsx":
+    "The verdict of Home: it says that the answer is unknown, in the place of the answer.",
+  "plugins/healthcheck-browser-frontend/src/components/SnapshotPicker.tsx": "Runs the browser steps again.",
+};
 
 function walk({ dir, found }: { dir: string; found: string[] }): string[] {
   if (!fs.existsSync(dir)) return found;
@@ -67,37 +69,44 @@ const screens = packages
   .filter((file) => file.endsWith(".tsx"))
   .map((file) => ({ file: path.relative(ROOT, file), source: code(file) }));
 
-function expectOnly({ hits, remaining }: { hits: string[]; remaining: FilesByBatch }): void {
-  const listed = Object.values(remaining).flat();
-  expect(hits.filter((file) => !listed.includes(file))).toEqual([]);
-  // A clean file has to leave the list.
-  expect(listed.filter((file) => !hits.includes(file))).toEqual([]);
-}
-
 describe("loading and failing look the same everywhere", () => {
   it("finds the patterns it looks for", () => {
     expect(printsRawText({ source: "<p>{extractErrorMessage(error)}</p>" })).toBe(true);
     expect(printsRawText({ source: "<p>{read.error.message}</p>" })).toBe(true);
     expect(printsRawText({ source: "<QueryErrorState error={read.error} />" })).toBe(false);
+    expect(ownLoadErrors({ source: "<Button>Try again</Button>" })).toEqual(["Try again"]);
+    expect(ownLoadErrors({ source: '<p>{loadErrorText({ thing: "x" })} So.</p>' })).toHaveLength(1);
+    expect(ownLoadErrors({ source: '<p>{bad ? "Couldn\'t load it" : null}</p>' })).toHaveLength(1);
+    expect(ownLoadErrors({ source: "<p>Couldn&apos;t load SLOs</p>" })).toHaveLength(1);
+    expect(ownLoadErrors({ source: '<p>{x && <A title={loadErrorText({ thing: "x" })} />}</p>' })).toEqual([]);
+    expect(ownLoadErrors({ source: '<QueryErrorState error={e} resource="x" onRetry={r} />' })).toEqual([]);
     expect(screens.length).toBeGreaterThan(300);
   });
 
   it("no screen prints the raw text of an error", () => {
-    expectOnly({
-      hits: screens
+    expect(
+      screens
         .filter(({ file, source }) => printsRawText({ source }) && !OWN_WORDS.includes(file))
         .map(({ file }) => file),
-      remaining: REMAINING_RAW_TEXT,
-    });
+    ).toEqual([]);
   });
 
   it("no page loads with a spinner", () => {
-    expectOnly({
-      hits: screens
+    expect(
+      screens
         .filter(({ file, source }) => loadsPageWithSpinner({ file, source }))
         .map(({ file }) => file),
-      remaining: REMAINING_PAGE_SPINNERS,
-    });
+    ).toEqual([]);
+  });
+
+  it("no screen has its own message for a failed read", () => {
+    const hits = screens
+      .map(({ file, source }) => ({ file, own: ownLoadErrors({ source }) }))
+      .filter(({ own }) => own.length > 0);
+    expect(hits.filter(({ file }) => !(file in OWN_MESSAGE))).toEqual([]);
+    // An exception that is no longer one leaves the list.
+    const files = new Set(hits.map(({ file }) => file));
+    expect(Object.keys(OWN_MESSAGE).filter((file) => !files.has(file))).toEqual([]);
   });
 
   it("every connection test puts a failure into words", () => {

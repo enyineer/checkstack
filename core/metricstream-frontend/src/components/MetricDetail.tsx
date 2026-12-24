@@ -1,6 +1,7 @@
 import { usePluginClient } from "@checkstack/frontend-api";
-import { Badge, FormError, Skeleton } from "@checkstack/ui";
-import { countLabel, loadErrorText } from "@checkstack/common";
+import {
+  QueryErrorState, Badge, Skeleton } from "@checkstack/ui";
+import { countLabel } from "@checkstack/common";
 import {
   MetricstreamApi,
   type MetricSeriesInfo,
@@ -42,7 +43,7 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
           Label keys
         </p>
         {keysRead.state === "error" ? (
-          <FormError>{loadErrorText({ thing: "the label keys" })}</FormError>
+          <QueryErrorState compact error={keysRead.error} resource="the label keys" onRetry={() => void keysRead.refetch()} />
         ) : keysRead.state === "ready" ? keysRead.data.keys.length === 0 ? (
           <p className="text-sm text-muted-foreground">No labels on this metric.</p>
         ) : (
@@ -65,7 +66,7 @@ export function MetricDetail({ streamId, metricName }: MetricDetailProps) {
           Sample series
         </p>
         {seriesRead.state === "error" ? (
-          <FormError>{loadErrorText({ thing: "the series" })}</FormError>
+          <QueryErrorState compact error={seriesRead.error} resource="the series" onRetry={() => void seriesRead.refetch()} />
         ) : seriesRead.state === "ready" ? seriesRead.data.series.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             No series recorded yet.

@@ -6,7 +6,7 @@ description: "What opt-in anonymous usage reporting sends to the Checkstack main
 Usage reporting is an opt-in feature that sends anonymous product usage data to the Checkstack maintainers once a day, so they can see which features matter and where the product breaks. Nothing is sent until a platform administrator chooses a level. It is anonymous, it is never sold or shared, and no feature depends on it.
 
 > [!NOTE]
-> Usage reporting is not the OpenTelemetry telemetry feature (telemetry sources and streams), and it is not the [search and navigation statistics](/checkstack/user-guide/reference/findability-telemetry/), which never leave your server.
+> Usage reporting is not the OpenTelemetry telemetry feature (telemetry sources and streams), and it is not the [search statistics](/checkstack/user-guide/reference/findability-telemetry/), which never leave your server.
 
 ## The promise
 

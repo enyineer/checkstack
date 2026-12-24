@@ -1,27 +1,24 @@
 import React from "react";
 import { Link } from "react-router";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { Info } from "lucide-react";
 import {
-  StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  cn,
+  DataTable,
   DateTimeText,
-  IconButton,
-  Panel,
-  linkClass,
+  Dialog,
+  DialogCancel,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
   NoValue,
+  StatusBadge,
+  linkClass,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
 import type { ArtifactKeyDisplay, ArtifactRow } from "../pages/artifacts.logic";
 import { ArtifactDataView } from "./ArtifactDataView";
-
-const RelativeTime: React.FC<{ date: Date }> = ({ date }) => (
-  <DateTimeText value={date} mode="relative" />
-);
 
 const KeyCell: React.FC<{ display: ArtifactKeyDisplay }> = ({ display }) => {
   if (display.kind === "link") {
@@ -42,152 +39,71 @@ const StateCell: React.FC<{ row: ArtifactRow }> = ({ row }) => (
     <StatusBadge status="neutral" size="sm" label={row.state === "open" ? "Open" : "Closed"} />
     {row.closedAt && (
       <span className="text-xs text-muted-foreground">
-        <RelativeTime date={row.closedAt} />
+        <DateTimeText value={row.closedAt} mode="relative" />
       </span>
     )}
   </span>
 );
 
-const ExpandButton: React.FC<{
-  row: ArtifactRow;
-  expanded: boolean;
-  onToggle: () => void;
-  controls: string;
-}> = ({ row, expanded, onToggle, controls }) => {
-  const Icon = expanded ? ChevronDown : ChevronRight;
-  return (
-    <IconButton
-      onClick={onToggle}
-      aria-expanded={expanded}
-      aria-controls={controls}
-      label={`${expanded ? "Hide" : "Show"} details of ${row.typeLabel}`}
-      icon={<Icon aria-hidden="true" />}
-    />
-  );
-};
-
 /**
  * The list of results: status with closed time, what it is, what it is about
- * (a system links to its page), created time and the run. A row expands to its
- * details. A table from `sm` up, stacked cards below, so it
- * stays usable on a phone.
+ * (a system links to its page), created time and the run. "Show details" opens
+ * what the step returned.
  */
 export const ArtifactsTable: React.FC<{ rows: readonly ArtifactRow[] }> = ({
   rows,
 }) => {
-  const [expanded, setExpanded] = React.useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const toggle = React.useCallback((id: string) => {
-    setExpanded((previous) => {
-      const next = new Set(previous);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }, []);
+  const [openId, setOpenId] = React.useState<string>();
+  const open = rows.find((row) => row.id === openId);
+
+  const columns: ListColumns<ArtifactRow> = {
+    status: { cell: (row) => <StateCell row={row} />, width: "10rem" },
+    name: { nameOf: "What", text: (row) => row.typeLabel },
+    facts: [
+      {
+        id: "about",
+        header: "About",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (row) => <KeyCell display={row.key} />,
+      },
+      timeColumn({ id: "created", header: "Created", value: (row) => row.createdAt }),
+    ],
+    actions: (row) => ({
+      primary: { label: "Show details", icon: Info, onClick: () => setOpenId(row.id) },
+      controls: (
+        <Link to={row.runHref} className={linkClass}>
+          Open run
+        </Link>
+      ),
+    }),
+  };
 
   return (
     <>
-      <div className="hidden sm:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-10">
-                <span className="sr-only">Details</span>
-              </TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>What</TableHead>
-              <TableHead>About</TableHead>
-              <TableHead>Created</TableHead>
-              <TableHead>
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => {
-              const isExpanded = expanded.has(row.id);
-              const detailId = `artifact-data-${row.id}`;
-              return (
-                <React.Fragment key={row.id}>
-                  <TableRow className={cn(isExpanded && "border-b-0")}>
-                    <TableCell className="w-10">
-                      <ExpandButton
-                        row={row}
-                        expanded={isExpanded}
-                        onToggle={() => toggle(row.id)}
-                        controls={detailId}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <StateCell row={row} />
-                    </TableCell>
-                    <TableCell className="font-medium">{row.typeLabel}</TableCell>
-                    <TableCell>
-                      <KeyCell display={row.key} />
-                    </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
-                      <RelativeTime date={row.createdAt} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Link to={row.runHref} className={cn(linkClass, "text-xs")}>
-                        Open run
-                      </Link>
-                    </TableCell>
-                  </TableRow>
-                  {isExpanded && (
-                    <TableRow id={detailId}>
-                      <TableCell colSpan={6}>
-                        <ArtifactDataView data={row.data} schema={row.schema} />
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </React.Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      <ul className="flex flex-col gap-2 sm:hidden" aria-label="Results">
-        {rows.map((row) => {
-          const isExpanded = expanded.has(row.id);
-          const detailId = `artifact-data-mobile-${row.id}`;
-          return (
-            <Panel as="li" key={row.id}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-sm font-medium">{row.typeLabel}</p>
-                  <p className="text-sm">
-                    <KeyCell display={row.key} />
-                  </p>
-                </div>
-                <ExpandButton
-                  row={row}
-                  expanded={isExpanded}
-                  onToggle={() => toggle(row.id)}
-                  controls={detailId}
-                />
-              </div>
-              <div className="mt-2 flex flex-col gap-1 text-xs text-muted-foreground">
-                <StateCell row={row} />
-                <span>
-                  Created <RelativeTime date={row.createdAt} />
-                </span>
-                <Link to={row.runHref} className={linkClass}>
-                  Open run
-                </Link>
-              </div>
-              {isExpanded && (
-                <div id={detailId} className="mt-3">
-                  <ArtifactDataView data={row.data} schema={row.schema} />
-                </div>
-              )}
-            </Panel>
-          );
-        })}
-      </ul>
+      <DataTable
+        data={[...rows]}
+        columns={columns}
+        noun={{ singular: "result", plural: "results" }}
+        getRowId={(row) => row.id}
+        surface="flush"
+        // One page of a longer list: searching or sorting would only cover it.
+        searchable={false}
+        sortable={false}
+      />
+      <Dialog open={open !== undefined} onOpenChange={(next) => !next && setOpenId(undefined)}>
+        <DialogContent size="md">
+          <DialogHeader>
+            <DialogTitle>{open?.typeLabel ?? "Result"}</DialogTitle>
+            <DialogDescription>What the step returned.</DialogDescription>
+          </DialogHeader>
+          {open && <ArtifactDataView data={open.data} schema={open.schema} />}
+          <DialogFooter>
+            <DialogCancel onClick={() => setOpenId(undefined)}>Close</DialogCancel>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </>
   );
 };

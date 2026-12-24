@@ -19,7 +19,7 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three gro
 | **Automations** | Automations, Assistant memory, Assistant skills |
 | **Settings > Personal** | Profile, Notification settings, Appearance, API tokens, Developer tools |
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
-| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Search and navigation statistics |
+| **Settings > Platform** | Queue and cache, Plugins, Satellites, Script packages, Search statistics |
 
 The assistant is not a sidebar entry: open it from the top bar (`Ctrl+J` / `Cmd+J`) or go to `/assistant`. **About this installation** (version, updates and usage reports) is in the account menu and at `/settings/about`. The user guide opens from **Help > Documentation** in the account menu. See [Navigating the app](/checkstack/user-guide/concepts/navigating-the-app/) for the top bar, Starred and Recent.
 

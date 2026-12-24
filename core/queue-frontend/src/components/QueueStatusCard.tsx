@@ -6,17 +6,13 @@ import {
   AlertDescription,
   AlertIcon,
   AlertTitle,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Disclosure,
   QueryErrorState,
   StatTile,
   StatusBadge,
   formatNumber,
   formatRelativeTime,
+  SettingsSection,
 } from "@checkstack/ui";
 import { AlertTriangle } from "lucide-react";
 import { queueState, type QueueNotice } from "./queueWording.logic";
@@ -75,15 +71,17 @@ export const QueueStatusCard = ({
   const state = stats && queueState({ pending: stats.pending, severity });
   return (
     <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Queue</CardTitle>
-          <CardDescription>
-            Checks, alerts and automations wait here for their turn.
-            {backendName !== undefined && ` You use: ${backendName}.`}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
+      <SettingsSection
+        id="queue-status"
+        title="Queue"
+        description={
+          <>
+              Checks, alerts and automations wait here for their turn.
+              {backendName !== undefined && ` You use: ${backendName}.`}
+          </>
+        }
+      >
+          <div className="space-y-4">
           {broken ? (
             <StatusBadge status="down" label="Not working" />
           ) : error === undefined ? (
@@ -119,8 +117,8 @@ export const QueueStatusCard = ({
           ) : (
             <QueryErrorState error={error} onRetry={onRetry} resource="queue status" />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
       {notice && (
         <Alert tone={notice.tone}>
           <AlertIcon>

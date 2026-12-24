@@ -937,7 +937,7 @@ export function auditSettingsChangeGates({
         pluginId,
         pageId,
         sectionId: id,
-        message: `${where} is ${problem}, so a read-only caller sees it. Organization and Platform settings show only what you can change: gate on the manage-level rule, the contract procedure that writes, or a team capability.`,
+        message: `${where} is ${problem}, so a read-only caller sees it. Organization and Platform settings show only what you can change: gate on the manage-level rule, the contract procedure that writes, or on a right a team can give.`,
       });
     }
   }

@@ -67,7 +67,7 @@ describe("Signals landing stat", () => {
       apis: [mockApi(MetricstreamApi, { listStreams: backendDown })],
     });
     expect(
-      await view.findByText("Could not load the metric streams."),
+      await view.findByText(/^Could not load the metric streams\./),
     ).toBeTruthy();
   });
 

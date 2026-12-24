@@ -19,14 +19,14 @@ export const findabilitySettings = defineSettings({
   names: { get: "getFindabilitySettings", update: "setFindabilitySettings" },
   ai: {
     get: {
-      title: "Get search and navigation statistics settings",
+      title: "Get search statistics settings",
       description:
-        "Get the settings of the search and navigation statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
+        "Get the settings of the search statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.",
     },
     update: {
-      title: "Update search and navigation statistics settings",
+      title: "Update search statistics settings",
       description:
-        "Turn the search and navigation statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
+        "Turn the search statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set the retention in days. Only the fields you pass change.",
     },
   },
 });

@@ -1,10 +1,10 @@
 import React from "react";
 import { Check } from "lucide-react";
-import { userFacingErrorText, loadErrorText } from "@checkstack/common";
 
 import { cn, focusRing, touchTargetHeight } from "../utils";
 import { Chip } from "./Chip";
 import { Input } from "./Input";
+import { QueryErrorState } from "./QueryErrorState";
 import { Popover, PopoverAnchor, PopoverContent } from "./Popover";
 import {
   appendPage,
@@ -148,7 +148,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
   const [items, setItems] = React.useState<PickableResource[]>([]);
   const [hasMore, setHasMore] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | undefined>();
+  const [error, setError] = React.useState<{ error: unknown; retry: () => void } | undefined>();
   const [active, setActive] = React.useState(0);
   const [selected, setSelected] = React.useState<SelectedResource[]>([]);
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -195,7 +195,7 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
         if (offset === 0) setActive(0);
       } catch (loadError) {
         if (request !== requestRef.current) return;
-        setError(userFacingErrorText({ error: loadError }));
+        setError({ error: loadError, retry: () => void load({ nextQuery, offset }) });
       } finally {
         if (request === requestRef.current) setLoading(false);
       }
@@ -361,9 +361,13 @@ export const ResourcePicker: React.FC<ResourcePickerProps> = (props) => {
             </p>
           )}
           {error && (
-            <p role="alert" className="px-2 py-1.5 text-sm text-destructive">
-              {loadErrorText({ thing: "the list" })} {error}
-            </p>
+            <QueryErrorState
+              compact
+              className="px-2 py-1.5"
+              error={error.error}
+              resource="the list"
+              onRetry={error.retry}
+            />
           )}
           {loading && <p className="px-2 py-1.5 text-sm text-muted-foreground">Loading…</p>}
           {hasMore && !loading && (

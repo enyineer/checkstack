@@ -1,4 +1,4 @@
-import { countLabel, loadErrorText } from "@checkstack/common";
+import { countLabel } from "@checkstack/common";
 import React from "react";
 import { Link } from "react-router";
 import {
@@ -20,8 +20,8 @@ import {
   MetaLine,
   Pagination,
   QueryErrorState,
-  SectionCardAction,
   SectionCardList,
+  SectionCardError,
   SectionCardMessage,
   SectionCardRow,
   SectionCardSkeletonRows,
@@ -136,16 +136,11 @@ export function ProblemsList({
   if (read.state === "error") {
     if (embedded) {
       return (
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void read.refetch()}>
-              Retry
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the problems" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={read.error}
+          resource="the problems"
+          onRetry={() => void read.refetch()}
+        />
       );
     }
     return (

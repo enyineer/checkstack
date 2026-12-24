@@ -17,20 +17,12 @@ import {
 import { STATUS_RANK, STATUS_WORD, resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  Skeleton,
   Badge,
   DataTable,
   type ListColumns,
   type DataTableFacetControl,
   type DataTableFilterState,
   type RowActionSet,
-  Card,
   cn,
   linkClass,
   timeColumn,
@@ -284,89 +276,6 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       defaultSort={{ columnId: "name", direction: "asc" }}
     />
     </FollowStatesProvider>
-  );
-};
-
-interface HealthCheckListSkeletonProps {
-  /**
-   * Number of placeholder rows to render. Defaults to 4 so the skeleton
-   * roughly matches a typical first-page configuration list.
-   */
-  rows?: number;
-}
-
-/**
- * HealthCheckListSkeleton mirrors the shape of {@link HealthCheckList} so
- * the page doesn't jump on load. Renders the same table chrome with
- * `Skeleton` placeholders in each cell on desktop, and a stacked card
- * skeleton on mobile to mirror the {@link HealthCheckList} mobile cards.
- */
-export const HealthCheckListSkeleton: React.FC<
-  HealthCheckListSkeletonProps
-> = ({ rows = 4 }) => {
-  return (
-    <>
-      <div className="hidden rounded-md border bg-card sm:block">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Status</TableHead>
-              <TableHead>Name</TableHead>
-              <TableHead>Type</TableHead>
-              <TableHead>Schedule</TableHead>
-              <TableHead className="text-right">
-                <span className="sr-only">Actions</span>
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {Array.from({ length: rows }, (_, index) => (
-              <TableRow key={index}>
-                <TableCell>
-                  <Skeleton className="h-4 w-16" />
-                </TableCell>
-                <TableCell>
-                  <Skeleton className="h-4 w-32" />
-                </TableCell>
-                <TableCell>
-                  <Skeleton className="h-4 w-24" />
-                </TableCell>
-                <TableCell>
-                  <Skeleton className="h-4 w-16" />
-                </TableCell>
-                <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Skeleton className="h-7 w-7" />
-                    <Skeleton className="h-7 w-7" />
-                    <Skeleton className="h-7 w-7" />
-                  </div>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
-      <div className="flex flex-col gap-2 sm:hidden">
-        {Array.from({ length: rows }, (_, index) => (
-          <Card key={index} className="p-3">
-            <div className="flex items-center justify-between gap-2">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-4 w-16" />
-            </div>
-            <div className="mt-2 flex items-center gap-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-3 w-12" />
-            </div>
-            <div className="mt-3 flex justify-end gap-1">
-              <Skeleton className="h-7 w-7" />
-              <Skeleton className="h-7 w-7" />
-              <Skeleton className="h-7 w-7" />
-            </div>
-          </Card>
-        ))}
-      </div>
-    </>
   );
 };
 

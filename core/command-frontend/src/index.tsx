@@ -242,7 +242,7 @@ export function useDebouncedSearch(delayMs: number = 300): {
    * The backend search failed: "No results" would be a lie, so the palette
    * says the search could not run instead.
    */
-  failed: boolean;
+  failure: Error | undefined;
   /** Re-run the failed backend search. */
   retry: () => void;
   setQuery: (query: string) => void;
@@ -271,7 +271,7 @@ export function useDebouncedSearch(delayMs: number = 300): {
     // index and client-side sources still fill the palette.
     results: search.state === "ready" ? search.data : [],
     loading: search.state === "loading",
-    failed: search.state === "error",
+    failure: search.state === "error" ? search.error : undefined,
     retry,
     setQuery,
     reset,

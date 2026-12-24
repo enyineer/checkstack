@@ -2,14 +2,11 @@ import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { QueueApi, type JobStateDto } from "@checkstack/queue-common";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   EmptyState,
   QueryBoundary,
   SegmentedControl,
   Spinner,
+  SettingsSection,
 } from "@checkstack/ui";
 import { JobsTableBody, PAGE_SIZE } from "./JobsTable";
 import { JOB_STATE_LABEL } from "./queueWording.logic";
@@ -52,11 +49,8 @@ const JobsTable = ({ state }: { state: JobStateDto }) => {
 export const JobsCard = () => {
   const [state, setState] = useState<(typeof SHOWN_STATES)[number]>("scheduled");
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Jobs</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsSection id="jobs" title="Jobs">
+      <div className="space-y-3">
         {/* A segmented control, not tabs: the page already has section tabs. */}
         <SegmentedControl
           ariaLabel="Job state"
@@ -65,7 +59,7 @@ export const JobsCard = () => {
           onValueChange={setState}
         />
         <JobsTable key={state} state={state} />
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };

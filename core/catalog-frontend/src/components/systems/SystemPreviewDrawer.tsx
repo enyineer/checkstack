@@ -7,7 +7,7 @@ import {
   usePluginClient,
   readyData,
 } from "@checkstack/frontend-api";
-import { STATUS_WORD, resolveRoute, loadErrorText } from "@checkstack/common";
+import { STATUS_WORD, resolveRoute } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -20,6 +20,7 @@ import {
 import { TriageApi } from "@checkstack/triage-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
+  QueryErrorState,
   Button,
   CountPill,
   Sheet,
@@ -127,9 +128,7 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       {tabs.probes}
       {hubActions.probes}
       {situationRead.state === "error" && (
-        <p className="text-sm text-muted-foreground">
-          {loadErrorText({ thing: "the system status" })}
-        </p>
+        <QueryErrorState compact error={situationRead.error} resource="the system status" onRetry={() => void situationRead.refetch()} />
       )}
       {situationRead.state === "loading" ? (
         <Skeleton className="h-5 w-1/2" />

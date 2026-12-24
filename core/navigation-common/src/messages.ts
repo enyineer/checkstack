@@ -2,13 +2,13 @@ import { defineMessages } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 
 /**
- * Translatable labels of the "Search and navigation statistics" settings page. Keys are
+ * Translatable labels of the "Search statistics" settings page. Keys are
  * `navigation.<name>`.
  */
 export const navigationMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    findability: "Search and navigation statistics",
+    findability: "Search statistics",
     findabilityDescription:
       "Count which searches find nothing and which pages are hard to reach. Off by default. Who searched is not stored, and nothing leaves this server.",
     collection: "What is counted",

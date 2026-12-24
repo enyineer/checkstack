@@ -256,8 +256,28 @@ export function isFacetConstrained(value: string | undefined): boolean {
  * a page tell "no rows match" apart from "there is nothing here yet".
  */
 export function hasActiveTableFilters(state: DataTableFilterState): boolean {
-  if (state.query.trim().length > 0) return true;
-  return Object.values(state.facets).some((value) => isFacetConstrained(value));
+  const { search, filters } = activeNarrowing({ state });
+  return search || filters;
+}
+
+/** What narrows a list right now, so a button can name what it clears. */
+export interface ActiveNarrowing {
+  search: boolean;
+  filters: boolean;
+}
+
+/** The {@link ActiveNarrowing} of a list's filter state. */
+export function activeNarrowing({ state }: { state: DataTableFilterState }): ActiveNarrowing {
+  return {
+    search: state.query.trim().length > 0,
+    filters: Object.values(state.facets).some((value) => isFacetConstrained(value)),
+  };
+}
+
+/** "Clear search", "Clear filters" or "Clear search and filters". */
+export function clearNarrowingLabel({ search, filters }: ActiveNarrowing): string {
+  if (search && filters) return "Clear search and filters";
+  return search ? "Clear search" : "Clear filters";
 }
 
 /**

@@ -64,6 +64,25 @@ describe("EditorSaveBar problems", () => {
   });
 });
 
+describe("EditorSaveBar on a phone", () => {
+  it("shortens Discard to one word and keeps its full name", () => {
+    const view = render(
+      <EditorSaveBar
+        mode="edit"
+        issues={[]}
+        dirty
+        pending={false}
+        onSave={() => {}}
+        onDiscard={() => {}}
+        onCancel={() => {}}
+        onJump={() => {}}
+      />,
+    );
+    const discard = view.getByRole("button", { name: "Discard changes" });
+    expect(discard.querySelector(".max-sm\\:sr-only")?.textContent).toBe(" changes");
+  });
+});
+
 describe("EditorSaveBar slots", () => {
   it("draws the page's publish button last", () => {
     const view = render(bar({ publish: <button type="button">Publish</button> }));

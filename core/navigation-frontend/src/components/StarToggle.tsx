@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { usePageContext, usePluginClient } from "@checkstack/frontend-api";
 import { NavigationApi, navTargetKey } from "@checkstack/navigation-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { Button, cn, useToast } from "@checkstack/ui";
 import { useCurrentTarget, useStarred } from "../hooks";
 
@@ -16,7 +16,7 @@ export function StarToggle() {
   const client = usePluginClient(NavigationApi);
   const toast = useToast();
   const onError = (error: unknown) =>
-    toast.error(extractErrorMessage(error, "Could not update starred"));
+    toast.error(userFacingErrorText({ error: error }));
   const star = client.star.useMutation({ onError });
   const unstar = client.unstar.useMutation({ onError });
 

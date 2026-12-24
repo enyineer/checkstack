@@ -1,6 +1,6 @@
 import React from "react";
 import { Link } from "react-router";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import {
   accessApiRef,
   readyData,
@@ -13,6 +13,7 @@ import {
   type BackendConfigDto,
 } from "@checkstack/secrets-common";
 import {
+  QueryErrorState,
   Button,
   DynamicIcon,
   StatusGlyph,
@@ -42,19 +43,7 @@ export const StorageStatusStrip: React.FC<{
   if (read.state === "error") {
     return (
       <section id="section-storage" aria-label="Where secrets are kept" className={STRIP_CLASS}>
-        <StatusGlyph status="nodata" size={10} />
-        <span>
-          <strong>Kept in:</strong> {loadErrorText({ thing: "the storage status" })}
-        </span>
-        <div className="flex-1" />
-        <Button
-          type="button"
-          variant="link"
-          size="sm"
-          onClick={() => void read.refetch()}
-        >
-          Try again
-        </Button>
+        <QueryErrorState compact error={read.error} resource="the storage status" onRetry={() => void read.refetch()} />
       </section>
     );
   }

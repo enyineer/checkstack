@@ -43,8 +43,8 @@ describe("editorSaveState", () => {
     });
   });
 
-  it("offers Retry after a failed step in edit, keeps the create label in create", () => {
-    expect(editorSaveState({ mode: "edit", dirty: false, failedCount: 1 }).label).toBe("Retry");
+  it("offers another try after a failed step in edit, keeps the create label in create", () => {
+    expect(editorSaveState({ mode: "edit", dirty: false, failedCount: 1 }).label).toBe("Try again");
     expect(
       editorSaveState({ mode: "create", dirty: true, failedCount: 2, createLabel: "Save and start" }).label,
     ).toBe("Save and start");

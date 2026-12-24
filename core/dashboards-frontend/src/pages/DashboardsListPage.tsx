@@ -139,6 +139,7 @@ export const DashboardsListPage: React.FC = () => {
                 <NoResultsState
                   resource="dashboards"
                   onClear={() => setSearch("")}
+                  active={{ search: true, filters: false }}
                 />
               ) : (
                 groups.map((group) => (

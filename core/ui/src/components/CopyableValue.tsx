@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import { CopyButton } from "./CopyButton";
-import { Alert, AlertDescription } from "./Alert";
 import { CODE_LINES_CLASS, CODE_SURFACE_CLASS } from "./codeSurface";
 import { cn, focusRing } from "../utils";
 
@@ -19,18 +18,6 @@ export interface CopyableValueProps {
    * `"Value"`.
    */
   noun?: string;
-  /**
-   * When true, render a warning callout above the value (the value is
-   * auto-selected on mount so it can be copied straight away via the keyboard).
-   * A result that is shown once belongs in a `ShownOnceDialog`, which also
-   * brings the title, the button and the question before it is lost.
-   */
-  shownOnce?: boolean;
-  /**
-   * Message shown in the warning callout when `shownOnce` is true. Defaults to a
-   * generic "copy it now" warning.
-   */
-  warningMessage?: string;
   /**
    * When true, keep the value's line breaks and indentation (a config file, a
    * multi-line command). Long lines wrap on a phone and scroll from `sm` up.
@@ -64,21 +51,18 @@ export interface CopyableValueProps {
  * A monospace value in the same box as `CodeBlock`, with a copy button inside
  * and toast feedback.
  *
- * Generalizes the duplicated secret/value-copy patterns (auth application
- * secrets, status-page DNS records). With `shownOnce` it renders a warning
- * callout and auto-selects the value on mount so keyboard users can copy it
- * immediately.
+ * A value that is shown only once (a token, a secret) belongs in a
+ * `ShownOnceDialog`, which brings the title, the warning, the button and the
+ * question before it is lost.
  */
 export const CopyableValue: React.FC<CopyableValueProps> = ({
   value,
   noun = "Value",
-  shownOnce = false,
-  warningMessage = "Copy it now. You will not see it again.",
   multiline = false,
   truncate = false,
   maxHeight,
   inline = false,
-  selectOnMount = shownOnce,
+  selectOnMount = false,
   onCopied,
   className,
 }) => {
@@ -98,11 +82,6 @@ export const CopyableValue: React.FC<CopyableValueProps> = ({
 
   return (
     <div className={cn(inline ? "inline-flex max-w-full" : "space-y-2", className)}>
-      {shownOnce && (
-        <Alert tone="warning">
-          <AlertDescription>{warningMessage}</AlertDescription>
-        </Alert>
-      )}
       <div
         className={cn(
           CODE_SURFACE_CLASS,

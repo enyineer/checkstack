@@ -23,7 +23,6 @@ import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { Tip, TipBanner } from "@checkstack/tips-frontend";
 import {
   HealthCheckList,
-  HealthCheckListSkeleton,
 } from "../components/HealthCheckList";
 import {
   healthCheckFacetIds,
@@ -501,7 +500,7 @@ const HealthChecksPageContent = ({
         // read feeds the list.
         query={systemFilterActive ? listReads.system : listReads.all}
         resource="health checks"
-        loading={<HealthCheckListSkeleton />}
+        kind="table"
         isEmpty={() => !systemFilterActive && configurations.length === 0}
         empty={({ scope }) => (
         <ListEmptyState

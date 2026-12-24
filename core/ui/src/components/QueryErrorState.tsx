@@ -43,6 +43,11 @@ export interface QueryErrorStateProps {
    */
   title?: string;
   /**
+   * What the failure means for the rest of the page, in one sentence: "The
+   * status reflects health checks only."
+   */
+  hint?: string;
+  /**
    * `compact`: one line with an inline "Try again" link, for a popover, a
    * picker or a card row where the full Alert is too heavy. It has no
    * "Details". Default is the full Alert.
@@ -88,6 +93,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
   onRetry,
   resource,
   title: ownTitle,
+  hint,
   compact = false,
   className,
 }) => {
@@ -111,6 +117,7 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
       <p role="alert" className={cn("text-sm text-destructive", className)}>
         {resource || ownTitle ? `${title} ` : ""}
         {text}
+        {hint && ` ${hint}`}
         {onRetry && (
           <>
             {" "}
@@ -134,7 +141,10 @@ export const QueryErrorState: React.FC<QueryErrorStateProps> = ({
       </AlertIcon>
       <AlertContent>
         <AlertTitle>{title}</AlertTitle>
-        <AlertDescription>{text}</AlertDescription>
+        <AlertDescription>
+          {text}
+          {hint && ` ${hint}`}
+        </AlertDescription>
         {showDetails && details && (
           <Disclosure label="Details" className="text-xs">
             <p className="font-mono text-muted-foreground [overflow-wrap:anywhere]">

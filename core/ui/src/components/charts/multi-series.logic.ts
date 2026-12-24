@@ -108,6 +108,25 @@ export function unionXs({
   return [...set].toSorted((a, b) => a - b);
 }
 
+/**
+ * Where the pointer is inside an element, in the element's own layout pixels.
+ * The pointer and the rect are in screen pixels, which a CSS zoom or scale of
+ * a parent (a wall screen) stretches, but a chart is drawn in layout pixels.
+ */
+export function layoutPointerX({
+  clientX,
+  rect,
+  layoutWidth,
+}: {
+  clientX: number;
+  rect: { left: number; width: number };
+  /** `offsetWidth`; 0 where there is no layout (tests). */
+  layoutWidth: number;
+}): number {
+  const onScreen = clientX - rect.left;
+  return layoutWidth > 0 && rect.width > 0 ? onScreen * (layoutWidth / rect.width) : onScreen;
+}
+
 /** Index of the entry of ascending `sorted` nearest to `value` (-1 if empty). */
 export function nearestSortedIndex({
   sorted,

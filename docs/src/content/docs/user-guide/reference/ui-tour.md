@@ -21,7 +21,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Health checks, Search and navigation statistics | `/settings/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Health checks, Search statistics | `/settings/...` |
 
 **Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
@@ -192,7 +192,7 @@ Settings collects everything you configure rather than operate, in three groups 
 
 **Settings > Platform > Health check settings** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
-The **Usage reports** tab of **Settings > About this installation** (`/settings/about/usage-reports`): choose what anonymous usage data this installation shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reports](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Search and navigation statistics** (`/settings/findability`) counts which searches find nothing and which pages are hard to reach. It is off by default and nothing leaves your server (see [Search and navigation statistics](/checkstack/user-guide/reference/findability-telemetry/)).
+The **Usage reports** tab of **Settings > About this installation** (`/settings/about/usage-reports`): choose what anonymous usage data this installation shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reports](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Search statistics** (`/settings/findability`) counts which searches find nothing and which pages are hard to reach. It is off by default and nothing leaves your server (see [Search statistics](/checkstack/user-guide/reference/findability-telemetry/)).
 
 ### About
 

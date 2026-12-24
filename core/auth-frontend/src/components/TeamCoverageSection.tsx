@@ -1,19 +1,15 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  FormError,
+  QueryErrorState,
   Spinner,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Layers } from "lucide-react";
 import type { CoverageItem } from "../lib/team-page.logic";
 
 export interface TeamCoverageSectionProps {
   loading: boolean;
-  error: boolean;
+  /** Set when the read failed. */
+  failure?: { error: unknown; retry: () => void };
   items: readonly CoverageItem[];
 }
 
@@ -25,25 +21,19 @@ export interface TeamCoverageSectionProps {
  */
 export const TeamCoverageSection: React.FC<TeamCoverageSectionProps> = ({
   loading,
-  error,
+  failure,
   items,
 }) => (
-  <Card>
-    <CardHeader>
-      <CardTitle className="flex items-center gap-2 text-base">
-        <Layers className="h-4 w-4" aria-hidden />
-        Also covers
-      </CardTitle>
-    </CardHeader>
-    <CardContent className="space-y-2">
+  <SettingsSection id="also-covers" title="Also covers">
+    <div className="space-y-2">
       <p className="text-sm text-muted-foreground">
         What is attached to those systems follows the team&apos;s role on them.
         To change who can do what, change the role on the system above.
       </p>
       {loading ? (
         <Spinner label="Counting..." />
-      ) : error ? (
-        <FormError>{loadErrorText({ thing: "what this team covers" })}</FormError>
+      ) : failure ? (
+        <QueryErrorState compact error={failure.error} resource="what this team covers" onRetry={failure.retry} />
       ) : items.length === 0 ? (
         <p className="text-sm text-muted-foreground">
           Nothing is attached to this team&apos;s systems yet.
@@ -63,6 +53,6 @@ export const TeamCoverageSection: React.FC<TeamCoverageSectionProps> = ({
           ))}
         </ul>
       )}
-    </CardContent>
-  </Card>
+    </div>
+  </SettingsSection>
 );

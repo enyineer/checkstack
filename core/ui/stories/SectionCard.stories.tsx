@@ -8,6 +8,7 @@ import {
   SectionCardBlock,
   SectionCardIconButton,
   SectionCardList,
+  SectionCardError,
   SectionCardMessage,
   SectionCardRow,
   SectionCardSkeleton,
@@ -88,12 +89,11 @@ export const SubheadingsAndMessages: Story = {
           </SectionCardMessage>
         </SectionCardBlock>
         <SectionCardBlock heading="Next maintenance">
-          <SectionCardMessage
-            kind="error"
-            action={<SectionCardAction onClick={() => {}}>Retry</SectionCardAction>}
-          >
-            Couldn&apos;t load maintenance
-          </SectionCardMessage>
+          <SectionCardError
+            error={new Error("boom")}
+            resource="the maintenance"
+            onRetry={() => {}}
+          />
         </SectionCardBlock>
       </SectionCard>
     </div>

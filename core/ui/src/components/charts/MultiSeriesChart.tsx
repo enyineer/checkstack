@@ -29,6 +29,7 @@ import {
   bandPath,
   barsPath,
   downsampleM4,
+  layoutPointerX,
   linePath,
   nearestSortedIndex,
   stackSeries,
@@ -485,11 +486,17 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
   const pxToT = (px: number) =>
     from + ((px - box.left) / box.width) * (to - from);
   const inPlot = (px: number) => px >= box.left && px <= box.left + box.width;
+  const plotX = ({ event, el }: { event: React.MouseEvent; el: HTMLElement }) =>
+    layoutPointerX({
+      clientX: event.clientX,
+      rect: el.getBoundingClientRect(),
+      layoutWidth: el.offsetWidth,
+    });
 
   const handleMove = (event: React.MouseEvent<HTMLDivElement>) => {
     const el = wrapperRef.current;
     if (el === null) return;
-    const px = event.clientX - el.getBoundingClientRect().left;
+    const px = plotX({ event, el });
     if (drag !== null) {
       setDrag({ a: drag.a, b: Math.min(Math.max(px, box.left), box.left + box.width) });
       return;
@@ -505,7 +512,7 @@ export const MultiSeriesChart: React.FC<MultiSeriesChartProps> = ({
     if (!onRangeSelect || event.button !== 0) return;
     const el = wrapperRef.current;
     if (el === null) return;
-    const px = event.clientX - el.getBoundingClientRect().left;
+    const px = plotX({ event, el });
     if (inPlot(px)) {
       setDrag({ a: px, b: px });
       setHoverX(null);

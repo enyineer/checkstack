@@ -53,7 +53,7 @@ export const GLOSSARY = [
   { use: "Expires in", not: ["ttl"] },
   { use: "Network access", not: ["egress"] },
   { use: "Files a script can see", not: ["confinement"] },
-  { use: "Search and navigation statistics", not: ["findability"] },
+  { use: "Search statistics", not: ["findability"] },
   { use: "Usage reports", not: ["usage reporting"] },
   { use: "Run", not: ["execution"] },
   { use: "links", not: ["hotlink"] },
@@ -201,7 +201,7 @@ export function issueText({ place, message }: { place?: string; message: string 
 
 /** A thing that starts with its own article or pronoun needs no "the". */
 const HAS_FIRST_WORD =
-  /^(?:the|this|that|these|those|a|an|all|your|its|their|what|who)\s/i;
+  /^(?:the|this|that|these|those|a|an|all|some|more|your|its|their|what|who|where|whether)\s/i;
 
 /** The `resource` of a list as a thing: "jobs" -> "the jobs"; "your teams" stays. */
 export function resourceThing({ resource }: { resource: string }): string {

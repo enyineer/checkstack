@@ -90,7 +90,7 @@ A list page offers "Create X" ONCE. Put the header action in `PageLayout`'s `cre
 </PageLayout>
 ```
 
-Filters that match nothing are not an empty list: `DataTable` says "No incidents match" by itself and offers "Clear filters", and the header keeps its create action. Outside a table, use `NoResultsState`, never `ListEmptyState`, which would say "yet" over a list that has rows. A tab of a page reports its button with `usePageCreateAction(<Button>New team</Button>)`: it appears in the page header and leaves with the tab. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
+Filters that match nothing are not an empty list: `DataTable` says "No incidents match" by itself and offers to clear what is active ("Clear search", "Clear filters"), and the header keeps its create action. Outside a table, use `NoResultsState`, never `ListEmptyState`, which would say "yet" over a list that has rows. A tab of a page reports its button with `usePageCreateAction(<Button>New team</Button>)`: it appears in the page header and leaves with the tab. `SettingsPageLayout` forwards `createAction` to `PageLayout` too, so settings list pages use the same mechanism. Guard: call `expectNoDuplicateActions(container)` (`@checkstack/test-utils-frontend`) in the page's unit test; the pristine-DB E2E project (`list-actions.empty.spec.ts`) runs the same check on the list routes at 375 and 1440 px. It fails when two controls in one landmark (`main`, `section`, `tr`, `li`, dialog) share an accessible name or an href.
 
 ## `QueryErrorState`
 
@@ -101,6 +101,7 @@ The one way to say that something could not be loaded. Give it the error and the
 - The raw text is folded away under "Details", for signed-in people only. The app shell opens it with `ErrorDetailsProvider`. The default is closed, so a public page never offers it. A public page that also opens inside the app closes it again with `<ErrorDetailsProvider show={false}>`.
 - A refusal (403) is not a failure. It renders "Access denied" with the way back and without "Try again".
 - `onRetry` adds "Try again". Pass the failed read's `refetch()`.
+- `hint` adds one sentence about what the failure means for the rest of the page: "The status reflects health checks only."
 - `title` replaces the whole title, for a public page: "This status page is not available right now." Under a title of your own a lost connection reads only "Trying again...", because the readers of a public page do not know what Checkstack is.
 
 ```tsx

@@ -19,12 +19,10 @@ import {
   formatNumber,
   StatTile,
   Subheading,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  DataTable,
+  NoValue,
+  type ListColumns,
+  type ListFactColumn,
 } from "@checkstack/ui";
 import { useRoutes } from "../hooks";
 import {
@@ -35,12 +33,12 @@ import {
 } from "../findability-report.logic";
 
 /**
- * Settings > Platform > Search and navigation statistics: the opt-in (default
+ * Settings > Platform > Search statistics: the opt-in (default
  * off) and what was counted.
  */
 export function FindabilitySettingsPage(): React.ReactElement {
   return (
-    <SettingsPageLayout width="table" title="Search and navigation statistics">
+    <SettingsPageLayout width="table" title="Search statistics">
       <div className="space-y-6">
         <CollectionSection />
         <ReportSection />
@@ -194,42 +192,118 @@ function ReportBody({
 
       <ReportTable
         title="Pages people leave at once"
-        headers={["Page", "Not found", "Went back", "Nothing on it", "Views"]}
-        rows={report.deadEnds.map((row) => [
-          row.pathPattern === "" ? label(row.routeId) : `${row.pathPattern} (not found)`,
-          row.notFound,
-          row.bounces,
-          row.emptyStateExits,
-          row.pageViews,
-        ])}
+        rows={report.deadEnds}
+        columns={{
+          name: {
+            nameOf: "Page",
+            text: (row) =>
+              row.pathPattern === "" ? label(row.routeId) : `${row.pathPattern} (not found)`,
+            description: (row) =>
+              `${formatNumber(row.pageViews)} ${row.pageViews === 1 ? "view" : "views"}`,
+          },
+          facts: [
+            countColumn<FindabilityReport["deadEnds"][number]>({ id: "notFound", header: "Not found", value: (row) => row.notFound }),
+            countColumn<FindabilityReport["deadEnds"][number]>({ id: "bounces", header: "Went back", value: (row) => row.bounces }),
+            countColumn<FindabilityReport["deadEnds"][number]>({ id: "empty", header: "Nothing on it", value: (row) => row.emptyStateExits }),
+          ],
+        }}
       />
       <ReportTable
         title="Pages that take long to reach"
-        headers={["Page", "From Home", "Times", "From opening Checkstack", "Times"]}
-        rows={report.slowestToReach.map((row) => [
-          label(row.routeId),
-          formatReachTime(row.avgMsFromHome),
-          row.samplesFromHome,
-          formatReachTime(row.avgMsFromStart),
-          row.samplesFromStart,
-        ])}
+        rows={report.slowestToReach}
+        columns={{
+          name: { nameOf: "Page", text: (row) => label(row.routeId) },
+          facts: [
+            reachColumn<FindabilityReport["slowestToReach"][number]>({
+              id: "fromHome",
+              header: "From Home",
+              time: (row) => row.avgMsFromHome,
+              samples: (row) => row.samplesFromHome,
+            }),
+            reachColumn<FindabilityReport["slowestToReach"][number]>({
+              id: "fromStart",
+              header: "From opening Checkstack",
+              time: (row) => row.avgMsFromStart,
+              samples: (row) => row.samplesFromStart,
+            }),
+          ],
+        }}
       />
       <ReportTable
         title="Pages people search for"
-        headers={["Page", "Searches"]}
-        rows={report.searchDestinations.map((row) => [label(row.routeId), row.count])}
+        rows={report.searchDestinations}
+        columns={{
+          name: { nameOf: "Page", text: (row) => label(row.routeId) },
+          facts: [countColumn<FindabilityReport["searchDestinations"][number]>({ id: "searches", header: "Searches", value: (row) => row.count })],
+        }}
       />
       <ReportTable
         title="Searches that lead nowhere"
-        headers={["Search words", "Found nothing", "Given up"]}
-        rows={report.searchesLedNowhere.map((row) => [
-          row.term === "" ? "Not kept" : row.term,
-          row.withoutResults,
-          row.abandoned,
-        ])}
+        rows={report.searchesLedNowhere}
+        columns={{
+          name: {
+            nameOf: "Search words",
+            text: (row) => (row.term === "" ? "Not kept" : row.term),
+          },
+          facts: [
+            countColumn<FindabilityReport["searchesLedNowhere"][number]>({ id: "withoutResults", header: "Found nothing", value: (row) => row.withoutResults }),
+            countColumn<FindabilityReport["searchesLedNowhere"][number]>({ id: "abandoned", header: "Given up", value: (row) => row.abandoned }),
+          ],
+        }}
       />
     </div>
   );
+}
+
+/** A number of one report row. */
+function countColumn<TRow>({
+  id,
+  header,
+  value,
+}: {
+  id: string;
+  header: string;
+  value: (row: TRow) => number;
+}): ListFactColumn<TRow> {
+  return {
+    id,
+    header,
+    priority: "high",
+    card: true,
+    width: "7rem",
+    numeric: true,
+    sortValue: value,
+    cell: (row) => formatNumber(value(row)),
+  };
+}
+
+/** How long a page took to reach, and from how many visits that average is. */
+function reachColumn<TRow>({
+  id,
+  header,
+  time,
+  samples,
+}: {
+  id: string;
+  header: string;
+  time: (row: TRow) => number | null;
+  samples: (row: TRow) => number;
+}): ListFactColumn<TRow> {
+  return {
+    id,
+    header,
+    priority: "high",
+    card: true,
+    width: "11rem",
+    numeric: true,
+    sortValue: (row) => time(row) ?? undefined,
+    cell: (row) =>
+      samples(row) === 0 ? (
+        <NoValue word="Never" />
+      ) : (
+        `${formatReachTime(time(row))} (${formatNumber(samples(row))} ${samples(row) === 1 ? "time" : "times"})`
+      ),
+  };
 }
 
 function Total({
@@ -242,44 +316,29 @@ function Total({
   return <StatTile label={label} value={formatNumber(value)} />;
 }
 
-function ReportTable({
+function ReportTable<TRow>({
   title,
-  headers,
+  columns,
   rows,
 }: {
   title: string;
-  headers: readonly string[];
-  rows: readonly (readonly (string | number)[])[];
+  columns: ListColumns<TRow>;
+  rows: readonly TRow[];
 }): React.ReactElement {
+  const ids = new Map(rows.map((row, index) => [row, String(index)]));
   return (
     <div className="space-y-2">
       <Subheading>{title}</Subheading>
       {rows.length === 0 ? (
         <p className="text-muted-foreground">Nothing counted yet.</p>
       ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {headers.map((header, index) => (
-                <TableHead key={`${header}-${index}`}>{header}</TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row, rowIndex) => (
-              <TableRow key={`${String(row[0] ?? "")}-${rowIndex}`}>
-                {row.map((cell, cellIndex) => (
-                  <TableCell
-                    key={cellIndex}
-                    className={cellIndex === 0 ? undefined : "tabular-nums"}
-                  >
-                    {cell}
-                  </TableCell>
-                ))}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <DataTable
+          data={[...rows]}
+          columns={columns}
+          noun={{ singular: "row", plural: title.toLowerCase() }}
+          getRowId={(row) => ids.get(row) ?? ""}
+          searchable={false}
+        />
       )}
     </div>
   );

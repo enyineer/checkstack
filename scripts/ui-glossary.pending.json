@@ -1,9 +1,4 @@
 {
-  "W1-F": {
-    "core/common/src/settings.ts": {
-      "capability": 1
-    }
-  },
   "W2-P": {
     "core/auth-frontend/src/components/LoginPage.tsx": {
       "log in": 1

@@ -177,8 +177,37 @@ describe("schemaSectionSummary", () => {
     expect(schemaSectionSummary({ section, value: { namespaces: ["a", "b"] } })).toBe("2 namespaces");
   });
 
-  it("says Not set yet when nothing is set", () => {
-    expect(schemaSectionSummary({ section: repository!, value: {} })).toBe("Not set yet");
+  it("says what is missing instead of a default next to it (Vault before setup)", () => {
+    const section = splitSchemaSections({
+      schema: {
+        type: "object",
+        properties: {
+          address: { type: "string", title: "Vault address" },
+          role: { type: "string", title: "Role ID" },
+          mount: { type: "string", title: "KV mount", default: "secret" },
+        },
+        required: ["address", "role", "mount"],
+      } as unknown as JsonSchema,
+    })[0]!;
+    expect(schemaSectionSummary({ section, value: { mount: "secret" } })).toBe(
+      "Not filled in yet: Vault address, role ID",
+    );
+    expect(schemaSectionSummary({ section, value: { address: " ", role: "r", mount: "secret" } })).toBe(
+      "Not filled in yet: Vault address",
+    );
+    expect(schemaSectionSummary({ section, value: { address: "https://v", role: "r", mount: "secret" } })).toBe(
+      "https://v, r, secret",
+    );
+  });
+
+  it("says Not set yet when nothing is set and nothing is required", () => {
+    const section = splitSchemaSections({
+      schema: { type: "object", properties: { note: { type: "string", title: "Note" } } } as unknown as JsonSchema,
+    })[0]!;
+    expect(schemaSectionSummary({ section, value: {} })).toBe("Not set yet");
+    expect(schemaSectionSummary({ section: repository!, value: {} })).toBe(
+      "Not filled in yet: Target, path pattern",
+    );
   });
 });
 

@@ -65,7 +65,7 @@ describe("DashboardAnnouncements (Home cards)", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the announcements.")).toBeTruthy();
+    expect(await view.findByText(/^Could not load the announcements\./)).toBeTruthy();
   });
 
   it("renders nothing for a ready empty list", async () => {

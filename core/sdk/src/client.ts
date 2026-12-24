@@ -2107,16 +2107,16 @@ export interface CheckstackClient {
   };
   navigation: Omit<InferClient<typeof NavigationApi>, "clearFindabilityData" | "getFindabilityReport" | "getFindabilitySettings" | "getFindabilityStatus" | "getPreferences" | "listRecent" | "listStarred" | "recordFindability" | "recordVisit" | "reorderStarred" | "setFindabilitySettings" | "setPreferences" | "star" | "unstar"> & {
     /**
-     * Delete every stored count of the search and navigation statistics.
+     * Delete every stored count of the search statistics.
      * Side effects: Removes or irreversibly changes stored data.
      */
     clearFindabilityData: InferClient<typeof NavigationApi>["clearFindabilityData"];
     /**
-     * Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led….
+     * Read the search statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and which….
      */
     getFindabilityReport: InferClient<typeof NavigationApi>["getFindabilityReport"];
     /**
-     * Get the settings of the search and navigation statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
+     * Get the settings of the search statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
      */
     getFindabilitySettings: InferClient<typeof NavigationApi>["getFindabilitySettings"];
     /**
@@ -2137,7 +2137,7 @@ export interface CheckstackClient {
     listStarred: InferClient<typeof NavigationApi>["listStarred"];
     /**
      * Record a batch of search and navigation counts from the app shell.
-     * Side effects: Adds the counts while the search and navigation statistics are on.
+     * Side effects: Adds the counts while the search statistics are on.
      */
     recordFindability: InferClient<typeof NavigationApi>["recordFindability"];
     /**
@@ -2151,7 +2151,7 @@ export interface CheckstackClient {
      */
     reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
     /**
-     * Turn the search and navigation statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set….
+     * Turn the search statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set the retention in….
      * Side effects: Writes data.
      */
     setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];

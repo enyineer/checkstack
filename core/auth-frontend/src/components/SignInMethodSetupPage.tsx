@@ -71,7 +71,7 @@ export const SignInMethodSetupPage: React.FC = () => {
   const title = "Sign-in method";
   if (strategiesRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={strategiesRead.error}
           resource="sign-in methods"
@@ -82,7 +82,7 @@ export const SignInMethodSetupPage: React.FC = () => {
   }
   if (gate.loading || (strategies === undefined && strategiesRead.state !== "denied")) {
     return (
-      <PageLayout title={title} loading allowed={gate.allowed}>
+      <PageLayout maxWidth="full" title={title} loading allowed={gate.allowed}>
         <LoadingSpinner />
       </PageLayout>
     );

@@ -105,7 +105,7 @@ export interface DataTableProps<TData, TView extends string = string> {
   /**
    * Shown when there is no row at all: what the thing is and how to get the
    * first one. When a filter hides the rows, the table shows its own "No
-   * {plural} match" with "Clear filters".
+   * {plural} match" with a button that clears what is active.
    */
   emptyState?: React.ReactNode;
   /**
@@ -114,10 +114,14 @@ export interface DataTableProps<TData, TView extends string = string> {
    */
   noResultsHint?: string;
   /**
-   * Wrap the table in an opaque, bordered `bg-card` surface. Defaults to
-   * `true` - this is the readable, non-transparent panel look.
+   * The panel around the table.
+   * - `true` (default): its own opaque, bordered `bg-card` surface.
+   * - `false`: none, because it stands inside a section or card WITH padding.
+   *   Search bar, table and cards line up with the rest of that section.
+   * - `"flush"`: none, because it fills a card WITHOUT padding from edge to
+   *   edge. The search bar and the cards bring their own distance.
    */
-  surface?: boolean;
+  surface?: boolean | "flush";
   /**
    * Use a fixed table layout: column widths come from each column's `width`
    * instead of the cell contents. Set it when

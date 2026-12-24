@@ -15,7 +15,7 @@ import {
   readyData,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { PUBLIC_GATE, STATUS_WORD, resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
+import { PUBLIC_GATE, STATUS_WORD, resolveRoute, resolveText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogAccess,
@@ -330,10 +330,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
         />
       )}
       {triageRead.state === "error" && (
-        <p className="text-sm text-muted-foreground" role="status">
-          {loadErrorText({ thing: "the open issues" })} The status reflects health checks
-          only.
-        </p>
+        <QueryErrorState compact error={triageRead.error} resource="the open issues" hint="The status reflects health checks only." onRetry={() => void triageRead.refetch()} />
       )}
 
       {banner && (

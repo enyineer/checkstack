@@ -90,6 +90,11 @@ function ActionIcon({ kind, className, }: { kind: ActionKind; className?: string
 type ActionKind = "edit" | "duplicate" | "open" | "resolve" | "delete" | "remove" | "revoke" | "uninstall";
 ```
 
+### ActiveNarrowing
+```ts
+interface ActiveNarrowing { search: boolean; filters: boolean; }
+```
+
 ### Alert
 ```ts
 const Alert: React.ForwardRefExoticComponent<AlertProps & React.RefAttributes<HTMLDivElement>>
@@ -512,7 +517,7 @@ const CopyableValue: React.FC<CopyableValueProps>
 
 ### CopyableValueProps
 ```ts
-interface CopyableValueProps { value: string; noun?: string; shownOnce?: boolean; warningMessage?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; selectOnMount?: boolean; onCopied?: () => void; className?: string; }
+interface CopyableValueProps { value: string; noun?: string; multiline?: boolean; truncate?: boolean; maxHeight?: "sm" | "md" | "lg"; inline?: boolean; selectOnMount?: boolean; onCopied?: () => void; className?: string; }
 ```
 
 ### CountPill
@@ -592,7 +597,7 @@ interface DataTableFiltersApi { state: DataTableFilterState; debounced: DataTabl
 
 ### DataTableProps
 ```ts
-interface DataTableProps<TData, TView extends string = string> { data: TData[]; columns: ListColumns<TData>; noun: ListNoun; getRowId: (row: TData) => string; searchable?: boolean; view?: ListView<TView>; narrowed?: boolean; facets?: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; filters?: DataTableFilterState; onFiltersChange?: (next: DataTableFilterState) => void; onClearFilters?: () => void; sortable?: boolean; selection?: ListSelection<TData>; defaultSort?: { columnId: string; direction: "asc" | "desc"; }; onRowClick?: (row: TData) => void; getRowProps?: (row: TData) => { selected?: boolean; } & React.HTMLAttributes<HTMLTableRowElement>; toolbar?: React.ReactNode; filterExtras?: React.ReactNode; emptyState?: React.ReactNode; noResultsHint?: string; surface?: boolean; fixedLayout?: boolean; className?: string; }
+interface DataTableProps<TData, TView extends string = string> { data: TData[]; columns: ListColumns<TData>; noun: ListNoun; getRowId: (row: TData) => string; searchable?: boolean; view?: ListView<TView>; narrowed?: boolean; facets?: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; filters?: DataTableFilterState; onFiltersChange?: (next: DataTableFilterState) => void; onClearFilters?: () => void; sortable?: boolean; selection?: ListSelection<TData>; defaultSort?: { columnId: string; direction: "asc" | "desc"; }; onRowClick?: (row: TData) => void; getRowProps?: (row: TData) => { selected?: boolean; } & React.HTMLAttributes<HTMLTableRowElement>; toolbar?: React.ReactNode; filterExtras?: React.ReactNode; emptyState?: React.ReactNode; noResultsHint?: string; surface?: boolean | "flush"; fixedLayout?: boolean; className?: string; }
 ```
 
 ### DateFormatters
@@ -1557,12 +1562,12 @@ interface NavBadgeProps { count: number; status: StatusOrNeutral; label: string;
 
 ### NoResultsState
 ```ts
-function NoResultsState({ resource, hint, onClear, embedded, }: NoResultsStateProps): React.ReactElement
+function NoResultsState({ resource, hint, onClear, active, embedded, }: NoResultsStateProps): React.ReactElement
 ```
 
 ### NoResultsStateProps
 ```ts
-interface NoResultsStateProps { resource: string; hint?: React.ReactNode; onClear?: () => void; embedded?: boolean; }
+type NoResultsStateProps = NoResultsStateBaseProps & ({ onClear: (() => void) | undefined; active: ActiveNarrowing; } | { onClear?: undefined; active?: undefined; });
 ```
 
 ### NoValue
@@ -1877,7 +1882,7 @@ const QueryErrorState: React.FC<QueryErrorStateProps>
 
 ### QueryErrorStateProps
 ```ts
-interface QueryErrorStateProps { error: unknown; onRetry?: () => void; resource?: string; title?: string; compact?: boolean; className?: string; }
+interface QueryErrorStateProps { error: unknown; onRetry?: () => void; resource?: string; title?: string; hint?: string; compact?: boolean; className?: string; }
 ```
 
 ### REDUCE_MOTION_STORAGE_KEY
@@ -2230,6 +2235,11 @@ type SectionCardActionProps = SectionCardActionBaseProps & (({ to: string; } & O
 const SectionCardBlock: React.FC<{ heading?: React.ReactNode; count?: number; children: React.ReactNode; className?: string; }>
 ```
 
+### SectionCardError
+```ts
+const SectionCardError: React.FC<Pick<QueryErrorStateProps, "error" | "resource" | "onRetry">>
+```
+
 ### SectionCardIconButton
 ```ts
 const SectionCardIconButton: React.ForwardRefExoticComponent<Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "aria-label"> & { label: string; icon: React.ReactNode; } & React.RefAttributes<HTMLButtonElement>>
@@ -2242,7 +2252,7 @@ const SectionCardList: React.FC<React.HTMLAttributes<HTMLUListElement>>
 
 ### SectionCardMessage
 ```ts
-const SectionCardMessage: React.FC<{ kind?: "empty" | "error"; children: React.ReactNode; action?: React.ReactNode; className?: string; }>
+const SectionCardMessage: React.FC<{ children: React.ReactNode; action?: React.ReactNode; className?: string; }>
 ```
 
 ### SectionCardProps
@@ -3298,6 +3308,11 @@ interface ZonedParts { year: number; month: number; day: number; hour: number; m
 ### actionWording
 ```ts
 function actionWording({ action, type, name, effect, }: Pick<ConfirmActionOptions, "action" | "type" | "name" | "effect">): ConfirmWording
+```
+
+### activeNarrowing
+```ts
+function activeNarrowing({ state }: { state: DataTableFilterState; }): ActiveNarrowing
 ```
 
 ### applySchemaDefaults

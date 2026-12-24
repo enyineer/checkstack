@@ -32,7 +32,7 @@ const loadFindabilityPage = () =>
 /**
  * Starred and Recent (sidebar band, star toggle, visit recorder), the user's
  * default environment, and findability telemetry (admin opt-in recorder plus
- * Settings > Platform > Search and navigation statistics). Pages opt in to star / recent with
+ * Settings > Platform > Search statistics). Pages opt in to star / recent with
  * `recent` on their route.
  */
 export const navigationPlugin = createFrontendPlugin({

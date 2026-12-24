@@ -2,10 +2,6 @@ import React, { useState } from "react";
 import { Check, X } from "lucide-react";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   DataTable,
   type ListColumns,
   timeColumn,
@@ -17,6 +13,7 @@ import {
   QueryErrorState,
   DefinitionName,
   IdText,
+  SettingsSection,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -239,52 +236,47 @@ export const LinkRequestsTab: React.FC = () => {
         />
       ) : undefined}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Account history</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <QueryBoundary
-            query={auditRead}
-            resource="the account history"
-            loading={
-              <div className="flex justify-center py-4">
-                <LoadingSpinner />
-              </div>
-            }
-            isEmpty={(audit) => audit.events.length === 0}
-            empty={
-              <EmptyState
-                footprint="inline"
-                title="Nothing happened yet"
-                description="Linked accounts and confirmed emails are listed here."
-              />
-            }
-          >
-            {(audit) => (
-            <ul className="divide-y divide-border rounded-md border border-border bg-card">
-              {audit.events.map((event) => (
-                <li
-                  key={event.id}
-                  className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-sm"
-                >
-                  <span>
-                    {accountHistorySentence({
-                      action: event.action,
-                      actorName: event.actorName ?? undefined,
-                      targetName: event.targetUserName ?? undefined,
-                    })}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {formatDateTime(event.createdAt)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            )}
-          </QueryBoundary>
-        </CardContent>
-      </Card>
+      <SettingsSection id="account-history" title="Account history" keepTitle>
+        <QueryBoundary
+          query={auditRead}
+          resource="the account history"
+          loading={
+            <div className="flex justify-center py-4">
+              <LoadingSpinner />
+            </div>
+          }
+          isEmpty={(audit) => audit.events.length === 0}
+          empty={
+            <EmptyState
+              footprint="inline"
+              title="Nothing happened yet"
+              description="Linked accounts and confirmed emails are listed here."
+            />
+          }
+        >
+          {(audit) => (
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
+            {audit.events.map((event) => (
+              <li
+                key={event.id}
+                className="flex flex-wrap items-baseline justify-between gap-2 px-3 py-2 text-sm"
+              >
+                <span>
+                  {accountHistorySentence({
+                    action: event.action,
+                    actorName: event.actorName ?? undefined,
+                    targetName: event.targetUserName ?? undefined,
+                  })}
+                </span>
+                <span className="text-xs text-muted-foreground">
+                  {formatDateTime(event.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          )}
+        </QueryBoundary>
+      </SettingsSection>
     </div>
   );
 };

@@ -137,10 +137,20 @@ bun run test scripts/ui-prop-names.test.ts
 | A page writes "Settings > ..." as text | `SettingsLink` with the page definition |
 | A "New x" button outside the header | `createAction`, or `usePageCreateAction` in a tab. An empty state may carry it with `ownsCreateAction`. |
 | A detail page without `status` | Pass `status` to `PageLayout` |
-| A page draws its own `<button>` or a card inside a settings section | `Button`, `SettingsSection` |
+| A page draws its own `<button>` | `Button` |
 | A scrolling box above the page keeps the shell's top offset | Set `[--shell-top-offset:0px]` on it |
 
 `core/e2e/tests/page-frame.spec.ts` checks in a browser that no route is wider than 390 or 320 px, that the title is the first thing under the top bar, and that the open settings entry is on the screen. Its routes come from the route baseline, so a new page is covered at once. `bun run check:ia` fails when a page's address hides a section of a settings page, and names both.
+
+## Settings pages
+
+`scripts/card-in-section.guard.test.ts` keeps all pages under `/settings` alike:
+
+- A page built with `SettingsPageLayout`, and every component it draws, uses `SettingsSection` and no `Card`. A box inside a section is a `Panel`.
+- No such page sets a page width of its own. `width` is `"form"` or `"table"`.
+- A page below a settings page (`subRouteLoads`) passes `maxWidth="full"` to every `PageLayout`, also while it loads.
+
+`scripts/settings-visibility.test.ts` fails when the name of a settings page is too long for the sidebar.
 
 ## Story coverage
 
@@ -342,9 +352,10 @@ plans a team-fact request for a guest (who holds no team grants). Fix the proced
 
 ## Loading and failing
 
-`scripts/load-errors.guard.test.ts` keeps three things the same everywhere:
+`scripts/load-errors.guard.test.ts` keeps four things the same everywhere:
 
 - No screen uses `extractErrorMessage` or prints `error.message`. Render `QueryErrorState`, or use `userFacingErrorText({ error })` from `@checkstack/common` for a toast or a line under a form.
+- No screen words a failed read itself ("Couldn't load ...", "Retry"). `QueryErrorState` does, `compact` for one line. An exception names the file and the reason.
 - No file under `pages/` uses `LoadingSpinner`. Use `QueryBoundary kind` or `LoadingSkeleton`.
 - Every connection test answers through `runConnectionTest` or `toConnectionTestResult`.
 

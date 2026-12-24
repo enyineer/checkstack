@@ -158,4 +158,19 @@ describe("SettingsSection alone on its page", () => {
     expect(getByRole("heading", { name: "Log" }).className).not.toContain("sr-only");
     expect(getByText("What runs here.")).toBeTruthy();
   });
+
+  it("keeps a title that says something of its own", () => {
+    const { getByRole } = render(
+      <MemoryRouter>
+        <SettingsPageContext.Provider value={view()}>
+          <SettingsPageLayout>
+            <SettingsSection id="log" title="Account history" keepTitle>
+              log
+            </SettingsSection>
+          </SettingsPageLayout>
+        </SettingsPageContext.Provider>
+      </MemoryRouter>,
+    );
+    expect(getByRole("heading", { name: "Account history" }).className).not.toContain("sr-only");
+  });
 });

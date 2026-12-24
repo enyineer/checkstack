@@ -139,7 +139,6 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       {createScope.visible && (reported.action || createAction)}
       {actions}
       {!loading && <ExtensionSlot slot={PageActionsSlot} />}
-      {moreActions}
     </>
   );
 
@@ -151,6 +150,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
       subtitle={subtitle}
       leading={leading}
       actions={headerActions}
+      moreActions={denied ? undefined : moreActions}
       // Facts about something the person may not see stay out as well.
       status={denied ? undefined : status}
       meta={denied ? undefined : meta}

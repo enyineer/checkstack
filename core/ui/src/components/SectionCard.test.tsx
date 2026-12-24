@@ -9,6 +9,7 @@ import {
   SectionCardAction,
   SectionCardIconButton,
   SectionCardList,
+  SectionCardError,
   SectionCardMessage,
   SectionCardRow,
   SectionCardSkeleton,
@@ -153,18 +154,13 @@ describe("SectionCard parts", () => {
         <SectionCardMessage action={<SectionCardAction to="/slos/new">Create SLO</SectionCardAction>}>
           No SLOs yet
         </SectionCardMessage>
-        <SectionCardMessage
-          kind="error"
-          action={<SectionCardAction onClick={retry}>Retry</SectionCardAction>}
-        >
-          Couldn&apos;t load SLOs
-        </SectionCardMessage>
+        <SectionCardError error={new Error("boom")} resource="the SLOs" onRetry={retry} />
       </>,
     );
     const alerts = view.getAllByRole("alert");
     expect(alerts).toHaveLength(1);
-    expect(alerts[0]?.textContent).toContain("Couldn't load SLOs");
-    fireEvent.click(view.getByRole("button", { name: "Retry" }));
+    expect(alerts[0]?.textContent).toContain("Could not load the SLOs.");
+    fireEvent.click(view.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(view.getByRole("link", { name: "Create SLO" })).toBeTruthy();
   });

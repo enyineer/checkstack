@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Archive, Plus } from "lucide-react";
 import {
+  QueryErrorState,
   Button,
   DeleteIconButton,
   Dialog,
@@ -23,7 +24,8 @@ export interface ChatListProps {
   /** Chats an older version archived; empty for everybody who never had any. */
   archivedChats: ReadonlyArray<ChatListEntry>;
   /** What to say when the chats did not load (never an empty list). */
-  loadError?: string;
+  /** The failed read of the chats. */
+  loadError?: Error;
   onReload: () => void;
   activeId: string | undefined;
   onOpen: (id: string) => void;
@@ -52,12 +54,7 @@ export function ChatList({
         New chat
       </Button>
       {loadError ? (
-        <div className="space-y-1 px-2 text-sm text-muted-foreground">
-          <p>{loadError}</p>
-          <Button variant="secondary" size="sm" onClick={onReload}>
-            Try again
-          </Button>
-        </div>
+        <QueryErrorState compact className="px-2" error={loadError} resource="your chats" onRetry={onReload} />
       ) : chats.length === 0 ? (
         <p className="px-2 text-sm text-muted-foreground">No chats yet.</p>
       ) : null}

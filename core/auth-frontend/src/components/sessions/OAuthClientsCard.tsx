@@ -2,10 +2,6 @@ import { countLabel, doneText } from "@checkstack/common";
 import React from "react";
 import {
   Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   useConfirm,
   DataTable,
   LoadingSpinner,
@@ -14,8 +10,8 @@ import {
   QueryBoundary,
   IdText,
   SettingsLink,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Plug } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi, profileSettingsPage, type OAuthClientSummary } from "@checkstack/auth-common";
 
@@ -91,14 +87,8 @@ export const OAuthClientsCard: React.FC = () => {
   };
 
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Plug className="h-5 w-5" />
-          Connected AI tools
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsSection id="connected-ai-tools" title="Connected AI tools">
+      <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
           Everybody can disconnect a tool for themselves in{" "}
           <SettingsLink page={profileSettingsPage} section="sessions" />.
@@ -115,6 +105,7 @@ export const OAuthClientsCard: React.FC = () => {
         >
           {(data) => (
         <DataTable
+          surface={false}
           noun={{ singular: "AI tool", plural: "AI tools" }}
           data={data.clients}
           columns={columns}
@@ -126,7 +117,7 @@ export const OAuthClientsCard: React.FC = () => {
         />
           )}
         </QueryBoundary>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };

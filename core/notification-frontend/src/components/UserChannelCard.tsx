@@ -8,7 +8,6 @@ import {
   Send,
 } from "lucide-react";
 import {
-  Card,
   Button,
   SettingsSaveBar,
   DynamicForm,
@@ -194,7 +193,7 @@ export function UserChannelCard({
   };
 
   return (
-    <Card className="relative overflow-hidden">
+    <Panel padding="none" className="relative overflow-hidden">
       {/* Header */}
       <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
@@ -388,6 +387,6 @@ export function UserChannelCard({
           <MarkdownBlock size="sm">{channel.userInstructions}</MarkdownBlock>
         </div>
       )}
-    </Card>
+    </Panel>
   );
 }

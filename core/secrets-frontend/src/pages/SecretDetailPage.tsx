@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, loadErrorText, userFacingErrorText } from "@checkstack/common";
+import { resolveRoute, doneText, userFacingErrorText } from "@checkstack/common";
 import {
   SecretsApi,
   secretsAccess,
@@ -22,10 +22,6 @@ import {
   NotFound,
   NoValue,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   QueryErrorState,
   PageLayout,
   Skeleton,
@@ -33,6 +29,7 @@ import {
   FactList,
   RowActionMenu,
   Subheading,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   ResourceOwnerBadge,
@@ -147,7 +144,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
 
   if (secretsQuery.state === "error") {
     return (
-      <PageLayout title="Secret">
+      <PageLayout maxWidth="full" title="Secret">
         <QueryErrorState
           error={secretsQuery.error}
           onRetry={() => void secretsQuery.refetch()}
@@ -193,6 +190,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
 
   return (
     <PageLayout
+      maxWidth="full"
       title={name}
       status={
         rotation && secret?.rotateEveryDays != null
@@ -220,72 +218,62 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
     >
       {secret && rotation && (
         <div className="space-y-4">
-          <Card className="bg-card">
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <FactList
-                layout="stacked"
-                columns={3}
-                facts={[
-                  {
-                    label: "Kept in",
-                    value:
-                      backendQuery.state === "error" ? (
-                        <span className="text-muted-foreground">
-                          {loadErrorText({ thing: "where it is kept" })}
-                        </span>
-                      ) : backendConfig === undefined ? (
-                        // Still loading (or the caller cannot read the storage
-                        // settings): never claim the store is "unknown".
-                        <span className="text-muted-foreground">
-                          {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
-                        </span>
-                      ) : (
-                        backendLabel({ config: backendConfig, backendId: secret.backend })
-                      ),
-                  },
-                  {
-                    label: "Value",
-                    value: secret.hasValue ? "Saved, never shown" : "No value yet",
-                  },
-                  owners.canReadTeams && {
-                    label: "Owning team",
-                    value: (
-                      <ResourceOwnerBadge
-                        ownership={owners.getOwnership(name)}
-                        empty={<NoValue word="No owning team" />}
-                      />
-                    ),
-                  },
-                  { label: "Created", value: <DateFact date={secret.createdAt} /> },
-                  { label: "Updated", value: <DateFact date={secret.updatedAt} /> },
-                  { label: "Last replaced", value: <DateFact date={secret.rotatedAt} /> },
-                  {
-                    label: "Replacement schedule",
-                    value: (
-                      <span>
-                        {rotationPolicyLine({
-                          rotateEveryDays: secret.rotateEveryDays,
-                        })}
+          <SettingsSection id="details" title="Details">
+            <FactList
+              layout="stacked"
+              columns={3}
+              facts={[
+                {
+                  label: "Kept in",
+                  value:
+                    backendQuery.state === "error" ? (
+                      <QueryErrorState compact error={backendQuery.error} resource="where it is kept" onRetry={() => void backendQuery.refetch()} />
+                    ) : backendConfig === undefined ? (
+                      // Still loading (or the caller cannot read the storage
+                      // settings): never claim the store is "unknown".
+                      <span className="text-muted-foreground">
+                        {backendQuery.state === "denied" ? "Not shown" : "Loading..."}
                       </span>
+                    ) : (
+                      backendLabel({ config: backendConfig, backendId: secret.backend })
                     ),
-                  },
-                  secret.nextRotationAt && {
-                    label: "Next replacement due",
-                    value: <DateFact date={secret.nextRotationAt} />,
-                  },
-                ]}
-              />
-            </CardContent>
-          </Card>
+                },
+                {
+                  label: "Value",
+                  value: secret.hasValue ? "Saved, never shown" : "No value yet",
+                },
+                owners.canReadTeams && {
+                  label: "Owning team",
+                  value: (
+                    <ResourceOwnerBadge
+                      ownership={owners.getOwnership(name)}
+                      empty={<NoValue word="No owning team" />}
+                    />
+                  ),
+                },
+                { label: "Created", value: <DateFact date={secret.createdAt} /> },
+                { label: "Updated", value: <DateFact date={secret.updatedAt} /> },
+                { label: "Last replaced", value: <DateFact date={secret.rotatedAt} /> },
+                {
+                  label: "Replacement schedule",
+                  value: (
+                    <span>
+                      {rotationPolicyLine({
+                        rotateEveryDays: secret.rotateEveryDays,
+                      })}
+                    </span>
+                  ),
+                },
+                secret.nextRotationAt && {
+                  label: "Next replacement due",
+                  value: <DateFact date={secret.nextRotationAt} />,
+                },
+              ]}
+            />
+          </SettingsSection>
 
-          <Card className="bg-card">
-            <CardHeader>
-              <CardTitle>Used by</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <SettingsSection id="used-by" title="Used by">
+            <div className="space-y-4">
               {usageQuery.state === "error" ? (
                 // Never "Nothing uses this secret" for a failed read:
                 // deleting a secret in use breaks what uses it.
@@ -343,8 +331,8 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
               ) : (
                 <Skeleton variant="card" />
               )}
-            </CardContent>
-          </Card>
+            </div>
+          </SettingsSection>
         </div>
       )}
 

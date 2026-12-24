@@ -620,7 +620,7 @@ export function EditorSaveBar({
     <div
       ref={barRef}
       className={cn(
-        "@container sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
+        "@container sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-3 sm:px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so
         // the actions clear the system gesture bar.
         compact
@@ -674,7 +674,7 @@ export function EditorSaveBar({
           ))}
         </ul>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-2 sm:gap-3">
         {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`.
             With a publish button there are up to four, so the BAR has to be wide. */}
         <div
@@ -735,13 +735,17 @@ export function EditorSaveBar({
           <CancelButton onClick={onCancel} disabled={pending} />
         )}
         {dirty && onDiscard && (
-          <Button variant="ghost" onClick={onDiscard} disabled={pending}>
-            <RotateCcw className="h-4 w-4" aria-hidden />
-            Discard changes
+          // On a phone the short word: Cancel, Discard and Save share one row.
+          <Button variant="ghost" onClick={onDiscard} disabled={pending} className="max-sm:px-2">
+            <RotateCcw className="h-4 w-4 max-sm:hidden" aria-hidden />
+            <span>
+              Discard<span className="max-sm:sr-only"> changes</span>
+            </span>
           </Button>
         )}
         <Button
           onClick={save}
+          className="max-sm:flex-1"
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

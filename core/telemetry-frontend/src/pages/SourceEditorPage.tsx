@@ -159,7 +159,7 @@ export function SourceCreatePage() {
 
   if (typesRead.state === "error") {
     return (
-      <PageLayout title={editorTitle({ kind: "source", mode: "create" })}>
+      <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "create" })}>
         <QueryErrorState
           error={typesRead.error}
           resource="source types"
@@ -169,15 +169,15 @@ export function SourceCreatePage() {
     );
   }
   if (typesRead.state === "denied") {
-    return <PageLayout title={editorTitle({ kind: "source", mode: "create" })} loading={false} allowed={false}>{null}</PageLayout>;
+    return <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "create" })} loading={false} allowed={false}>{null}</PageLayout>;
   }
   const types = readyData(typesRead)?.sourceTypes;
   if (!types) {
-    return <PageLayout title={editorTitle({ kind: "source", mode: "create" })} loading>{null}</PageLayout>;
+    return <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "create" })} loading>{null}</PageLayout>;
   }
   if (types.length === 0) {
     return (
-      <PageLayout title={editorTitle({ kind: "source", mode: "create" })}>
+      <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "create" })}>
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="No source types installed"
@@ -215,7 +215,7 @@ export function SourceEditPage() {
     sourceRead.state === "error" ? sourceRead : typesRead.state === "error" ? typesRead : undefined;
   if (failed && failed.state === "error") {
     return (
-      <PageLayout title={editorTitle({ kind: "source", mode: "edit" })}>
+      <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "edit" })}>
         <QueryErrorState
           error={failed.error}
           resource="source"
@@ -228,17 +228,17 @@ export function SourceEditPage() {
     );
   }
   if (typesRead.state === "denied") {
-    return <PageLayout title={editorTitle({ kind: "source", mode: "edit" })} loading={false} allowed={false}>{null}</PageLayout>;
+    return <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "edit" })} loading={false} allowed={false}>{null}</PageLayout>;
   }
   const source = readyData(sourceRead);
   const types = readyData(typesRead)?.sourceTypes;
   if (!source || !types) {
-    return <PageLayout title={editorTitle({ kind: "source", mode: "edit" })} loading>{null}</PageLayout>;
+    return <PageLayout maxWidth="full" title={editorTitle({ kind: "source", mode: "edit" })} loading>{null}</PageLayout>;
   }
   const descriptor = types.find((type) => type.id === source.sourceTypeId);
   if (!descriptor) {
     return (
-      <PageLayout title={source.name}>
+      <PageLayout maxWidth="full" title={source.name}>
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="The plugin of this source is not installed"

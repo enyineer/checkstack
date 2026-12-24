@@ -1,9 +1,8 @@
-import { loadErrorText } from "@checkstack/common";
 import { useId, useRef, useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import {
-  FormError,
+  QueryErrorState,
   Input,
   Popover,
   PopoverAnchor,
@@ -134,7 +133,7 @@ export function MetricCombobox({
             ))}
           </ul>
           {namesRead.state === "error" && (
-            <FormError className="px-2 py-1.5">{loadErrorText({ thing: "the metrics" })}</FormError>
+            <QueryErrorState compact className="px-2 py-1.5" error={namesRead.error} resource="the metrics" onRetry={() => void namesRead.refetch()} />
           )}
           {namesRead.state === "loading" && (
             <div className="px-2 py-1.5">

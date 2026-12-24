@@ -1,4 +1,4 @@
-import { loadErrorText } from "@checkstack/common";
+import { QueryErrorState } from "@checkstack/ui";
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AnomalyApi } from "@checkstack/anomaly-common";
@@ -17,7 +17,8 @@ export const AnomalyLandingStat: React.FC = () => {
   const checksRead = usePluginClient(HealthCheckApi).getConfigurations.useGatedQuery({});
   // A failed count is not "No open anomalies": say it could not be loaded.
   if (read.state === "error") {
-    return <span className="text-muted-foreground">{loadErrorText({ thing: "the anomalies" })}</span>;
+    // The card is a link, so there is no "Try again" in it.
+    return <QueryErrorState compact error={read.error} resource="the anomalies" />;
   }
   if (read.state !== "ready") return <></>;
   const data = read.data;

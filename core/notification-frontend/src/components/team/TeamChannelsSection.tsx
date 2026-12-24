@@ -1,15 +1,11 @@
 import { Link, useNavigate } from "react-router";
-import { BellOff, Hash, Plus } from "lucide-react";
+import { BellOff, Plus } from "lucide-react";
 import { lucideIconSchema, resolveRoute, doneText } from "@checkstack/common";
 import {
   ActionIcon,
   Button,
   DeleteIconButton,
   IconButton,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   useConfirm,
   DynamicIcon,
   formatRelativeTime,
@@ -18,6 +14,7 @@ import {
   StatusBadge,
   linkClass,
   cn,
+  SettingsSection,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import type { TeamDetailSectionContext } from "@checkstack/auth-common";
@@ -76,13 +73,11 @@ function TeamChannelsCard({
   );
 
   return (
-    <Card className="bg-card">
-      <CardHeader className="flex flex-row items-center justify-between gap-3 space-y-0">
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Hash className="h-4 w-4" aria-hidden />
-          Channels
-        </CardTitle>
-        {!readOnly && (
+    <SettingsSection
+      id="channels"
+      title="Channels"
+      actions={
+        !readOnly && (
           <Button
             size="sm"
             variant="secondary"
@@ -93,9 +88,10 @@ function TeamChannelsCard({
             <Plus className="mr-1.5 h-4 w-4" aria-hidden />
             New channel
           </Button>
-        )}
-      </CardHeader>
-      <CardContent className="space-y-4">
+        )
+      }
+    >
+        <div className="space-y-4">
         <p className="text-sm text-muted-foreground">
           Shared destinations for {teamName}: a Slack, Discord or Telegram channel, a webhook or a
           shared mailbox. Everyone in the channel sees the alerts this team can see. Each channel
@@ -131,8 +127,8 @@ function TeamChannelsCard({
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }
 
@@ -228,11 +224,8 @@ function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boole
   });
 
   return (
-    <Card className="bg-card">
-      <CardHeader>
-        <CardTitle className="text-base">Following</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsSection id="following" title="Following">
+      <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
           What the team&apos;s channels hear about.
           {readOnly
@@ -291,7 +284,7 @@ function TeamFollowsCard({ teamId, readOnly }: { teamId: string; readOnly: boole
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

@@ -22,9 +22,9 @@ import { hasRowActions } from "../RowActions";
 import { DataTableFilterBar } from "./DataTableFilterBar";
 import {
   EMPTY_TABLE_FILTERS,
+  activeNarrowing,
   applyTableFilters,
   columnDerivedFacets,
-  hasActiveTableFilters,
   type DataTableFilterState,
 } from "./facets.logic";
 import { CardListControls, type ListSort } from "./CardListControls";
@@ -129,7 +129,8 @@ export function DataTable<TData, TView extends string = string>({
     () => dataColumns.flatMap((c) => (c.searchValue ? [c.searchValue] : [])),
     [dataColumns],
   );
-  const filtersActive = hasActiveTableFilters(activeFilters);
+  const active = activeNarrowing({ state: activeFilters });
+  const filtersActive = active.search || active.filters;
   // No row, and nothing that hides one: there is nothing to search or filter.
   const isEmpty = data.length === 0 && !filtersActive && !narrowed;
   const showSearch = !isEmpty && (searchable ?? searchAccessors.length > 0);
@@ -325,12 +326,10 @@ export function DataTable<TData, TView extends string = string>({
     descending: activeSort.desc,
   };
 
-  // `surface={false}` means the table is nested in someone else's opaque panel
-  // (a Card with `p-0` content), so it is full-bleed to that panel's edges.
-  // Its toolbar then has to carry its own inset and a separating rule, or the
-  // search box sits flush against the card's border. With its own surface the
-  // toolbar is a free-standing row and the wrapper's gap is the right spacing.
-  const inset = !surface;
+  const embedded = surface !== true;
+  // Only a table that touches the edges of its card brings the distance itself.
+  // Inside a section with padding it would indent the search box a second time.
+  const inset = surface === "flush";
   const label = noun.plural.charAt(0).toUpperCase() + noun.plural.slice(1);
 
   return (
@@ -374,13 +373,19 @@ export function DataTable<TData, TView extends string = string>({
       )}
 
       {isEmpty ? (
-        (emptyState ?? <EmptyState title={`No ${noun.plural}`} embedded={inset} />)
+        (emptyState ?? <EmptyState title={`No ${noun.plural}`} embedded={embedded} />)
       ) : rows.length === 0 ? (
         <NoResultsState
           resource={noun.plural}
           hint={noResultsHint}
-          embedded={inset}
+          embedded={embedded}
           onClear={filtersActive || onClearFilters ? clearFilters : undefined}
+          // A page that narrows the rows itself clears that too.
+          active={{
+            search: active.search,
+            filters:
+              active.filters || !active.search || (narrowed && onClearFilters !== undefined),
+          }}
         />
       ) : layout.kind === "cards" ? (
         <div className={cn("@container space-y-2", inset && "px-4 pb-4")}>
@@ -418,7 +423,7 @@ export function DataTable<TData, TView extends string = string>({
       ) : (
         <div
           className={cn(
-            surface &&
+            !embedded &&
               // `overflow-clip`, not `overflow-hidden`: a clipping scroll
               // container would stop the table's scrollbar from sticking.
               "overflow-clip rounded-lg border border-border bg-card",

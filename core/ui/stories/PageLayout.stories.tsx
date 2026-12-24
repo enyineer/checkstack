@@ -101,3 +101,25 @@ export const DetailPhone: Story = {
     </div>
   ),
 };
+
+/** On a phone the "..." menu stays beside the buttons, also when they need two rows. */
+export const MenuBesideButtonsPhone: Story = {
+  globals: { viewport: { value: "phone" } },
+  render: () => (
+    <div className="w-full max-w-80">
+      <PageLayout
+        title="checkout-api"
+        status="up"
+        createAction={<Button>Report incident</Button>}
+        actions={<Button variant="secondary">Schedule maintenance</Button>}
+        moreActions={
+          <Button variant="ghost" size="icon" aria-label="More actions">
+            ...
+          </Button>
+        }
+      >
+        <p className="text-sm text-muted-foreground">Content</p>
+      </PageLayout>
+    </div>
+  ),
+};

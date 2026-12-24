@@ -168,6 +168,8 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
             state={storyLinks.state === "ready" ? "ready" : storyLinks.state === "loading" ? "loading" : storyLinks.state === "error" ? "error" : "idle"}
             links={related}
             incomplete={resolved.incomplete}
+            error={storyLinks.state === "error" ? storyLinks.error : undefined}
+            onRetry={() => void storyLinks.refetch()}
             expected={relatedExpected}
           />
           <LifecycleCard problem={problem} />

@@ -87,7 +87,7 @@ afterEach(() => {
 type Overrides = Partial<
   Pick<
     DataTableProps<Service>,
-    "data" | "emptyState" | "narrowed" | "onClearFilters" | "filterExtras" | "sortable" | "view" | "noResultsHint"
+    "data" | "emptyState" | "narrowed" | "onClearFilters" | "filterExtras" | "sortable" | "view" | "noResultsHint" | "surface"
   >
 >;
 const show = (props: Overrides = {}, listColumns = columns) =>
@@ -270,8 +270,9 @@ describe("nothing to show", () => {
     expect(view.getByText("No services match")).toBeDefined();
     expect(view.getByText("Paused ones are hidden.")).toBeDefined();
     expect(view.queryByText(/yet/)).toBeNull();
-    // One button, not one in the filter row and one below it.
-    fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+    // Named after what is active: only a search. The other one is the X in the box.
+    expect(view.queryByRole("button", { name: "Clear filters" })).toBeNull();
+    fireEvent.click(view.getByText("Clear search"));
     expect(view.getByText("api")).toBeDefined();
   });
 
@@ -281,6 +282,27 @@ describe("nothing to show", () => {
     expect(view.getByText("No services match")).toBeDefined();
     fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
     expect(onClearFilters).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the panel around the list", () => {
+  const paddedParts = (view: ReturnType<typeof show>) =>
+    [...view.container.querySelectorAll("[data-list] div")].filter((node) =>
+      /(?:^| )px-4(?: |$)/.test(node.className),
+    ).length;
+
+  it("adds no distance of its own inside a section with padding", () => {
+    expect(paddedParts(show({ surface: false }))).toBe(0);
+    cleanup();
+    listWidth = 360;
+    expect(paddedParts(show({ surface: false }))).toBe(0);
+  });
+
+  it("keeps the distance where it fills a card from edge to edge", () => {
+    expect(paddedParts(show({ surface: "flush" }))).toBe(1);
+    cleanup();
+    listWidth = 360;
+    expect(paddedParts(show({ surface: "flush" }))).toBe(2);
   });
 });
 

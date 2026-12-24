@@ -1,15 +1,11 @@
 import React, { useMemo, useState } from "react";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   CopyableValue,
   SegmentedControl,
   SettingsLink,
+  QueryErrorState,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Bot } from "lucide-react";
 import { usePluginClient, useRuntimeConfig } from "@checkstack/frontend-api";
 import {
   AuthApi,
@@ -82,43 +78,41 @@ export const ConnectAiAgentCard: React.FC = () => {
   // there is nothing to set up when the server is off or the read failed.
   if (info.state !== "ready" || !info.data.enabled) {
     return (
-      <Card className="w-full bg-card">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Bot className="h-5 w-5" />
-            Connect an AI tool
-          </CardTitle>
-          <CardDescription>
-            {info.state === "ready" ? (
-              <>
-                AI tools cannot connect here yet. An administrator can turn
-                this on in <SettingsLink page={aiToolsSettingsPage} />.
-              </>
-            ) : (
-              "Could not check whether AI tools can connect. Reload the page to try again."
-            )}
-          </CardDescription>
-        </CardHeader>
-      </Card>
+      <SettingsSection id="ai-agents" title="Connect an AI tool">
+        {info.state === "ready" ? (
+          <p className="text-sm text-muted-foreground">
+            AI tools cannot connect here yet. An administrator can turn this on
+            in <SettingsLink page={aiToolsSettingsPage} />.
+          </p>
+        ) : info.state === "error" ? (
+          <QueryErrorState
+            compact
+            error={info.error}
+            resource="whether AI tools can connect"
+            onRetry={() => void info.refetch()}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Your role does not let you connect AI tools.
+          </p>
+        )}
+      </SettingsSection>
     );
   }
 
   return (
-    <Card className="w-full bg-card">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
-          <Bot className="h-5 w-5" />
-          Connect an AI tool
-        </CardTitle>
-        <CardDescription>
+    <SettingsSection
+      id="ai-agents"
+      title="Connect an AI tool"
+      description={
+        <>
           It signs in as you and can never do more than you can. Disconnect it
           any time in{" "}
           <SettingsLink page={profileSettingsPage} section="sessions" />.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <McpClientSetupGuide url={buildMcpEndpointUrl({ baseUrl })} />
-      </CardContent>
-    </Card>
+        </>
+      }
+    >
+      <McpClientSetupGuide url={buildMcpEndpointUrl({ baseUrl })} />
+    </SettingsSection>
   );
 };

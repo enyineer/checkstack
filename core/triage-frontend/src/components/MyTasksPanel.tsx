@@ -1,12 +1,10 @@
-import { loadErrorText } from "@checkstack/common";
 import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { TriageApi, type TriageScope } from "@checkstack/triage-common";
 import {
   SectionCard,
-  SectionCardAction,
+  SectionCardError,
   SectionCardList,
-  SectionCardMessage,
   SectionCardRow,
   ShowMoreRow,
 } from "@checkstack/ui";
@@ -49,16 +47,11 @@ export const MyTasksPanel: React.FC<{
     // Not "nothing to do": the list could not be checked.
     return (
       <SectionCard title="For you">
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void read.refetch()}>
-              Try again
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "your tasks" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={read.error}
+          resource="your tasks"
+          onRetry={() => void read.refetch()}
+        />
       </SectionCard>
     );
   }

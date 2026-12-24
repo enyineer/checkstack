@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, loadErrorText, editorTitle } from "@checkstack/common";
+import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -402,7 +402,11 @@ function PolicyEditorForm({
                 flows={
                   flowsRead.state === "ready" ? flowsRead.data.flows : null
                 }
-                flowsFailed={flowsRead.state === "error"}
+                flowsFailure={
+                  flowsRead.state === "error"
+                    ? { error: flowsRead.error, retry: () => void flowsRead.refetch() }
+                    : undefined
+                }
                 nameOf={targetName}
                 onNamePicked={(id, name) =>
                   setPickedNames((previous) => new Map(previous).set(id, name))
@@ -482,7 +486,8 @@ const LevelCard: React.FC<{
   teams: ReadonlyArray<{ id: string; name: string }>;
   /** The call flows the caller may read; null while loading, failed or denied. */
   flows: ReadonlyArray<{ id: string; name: string; isDefault: boolean }> | null;
-  flowsFailed: boolean;
+  /** Set when the call flows could not be loaded. */
+  flowsFailure?: { error: unknown; retry: () => void };
   nameOf: (kind: EscalationTargetKind, id: string) => string;
   onNamePicked: (id: string, name: string) => void;
   onChange: (patch: Partial<LevelDraft>) => void;
@@ -497,7 +502,7 @@ const LevelCard: React.FC<{
   schedules,
   teams,
   flows,
-  flowsFailed,
+  flowsFailure,
   nameOf,
   onNamePicked,
   onChange,
@@ -547,13 +552,17 @@ const LevelCard: React.FC<{
           unit="minutes"
         />
       </div>
-      {(flows !== null || flowsFailed) && (
+      {(flows !== null || flowsFailure) && (
         <div className="grid grid-cols-1 gap-2 sm:max-w-sm">
           <Label htmlFor={`${prefix}-flow`}>Call flow</Label>
           {flows === null ? (
-            <p className="text-sm text-muted-foreground">
-              {loadErrorText({ thing: "the call flows" })} The default call flow is used.
-            </p>
+            <QueryErrorState
+              compact
+              error={flowsFailure?.error}
+              resource="the call flows"
+              hint="The default call flow is used."
+              onRetry={flowsFailure?.retry}
+            />
           ) : (
             <Select
               value={level.callFlowId ?? DEFAULT_FLOW}

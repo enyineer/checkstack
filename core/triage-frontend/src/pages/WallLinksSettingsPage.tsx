@@ -30,7 +30,6 @@ import {
   FormError,
   Input,
   Label,
-  Panel,
   QueryBoundary,
   SegmentedControl,
   ShownOnceDialog,
@@ -44,18 +43,12 @@ import {
   OnOffBadge,
   StatusBadge,
   ResourcePicker,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   formatDate,
-  formatRelativeTime,
-  useIsMobile,
   useLocalResourceSource,
   DialogCancel,
-  NoValue,
+  DataTable,
+  timeColumn,
+  type ListColumns,
 } from "@checkstack/ui";
 import { useWallLinkSystemSource } from "../components/useWallLinkSystemSource";
 import {
@@ -435,92 +428,41 @@ function WallLinkTable({
   names: ReadonlyMap<string, string>;
   onRevoke: (link: WallLink) => void;
 }): React.ReactElement {
-  const isMobile = useIsMobile();
-  if (isMobile) {
-    // Phone: one card per link, so the status and the Revoke button are always
-    // on screen instead of behind a sideways scroll.
-    return (
-      <ul className="space-y-3" aria-label="Wall links">
-        {links.map((link) => (
-            <Panel as="li" key={link.id} className="space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-bold [overflow-wrap:anywhere]">{link.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Created by {link.createdByName} on {formatDate(link.createdAt)}
-                  </p>
-                </div>
-                <WallLinkStatus status={link.status} />
-              </div>
-              <p className="text-sm text-muted-foreground">
-                <WallLinkShows link={link} names={names} />
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Last used {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "never"}
-                {" · "}
-                {link.expiresAt ? `Expires ${formatDate(link.expiresAt)}` : "Never expires"}
-              </p>
-              {link.status === "active" && (
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => onRevoke(link)}
-                >
-                  Revoke
-                </Button>
-              )}
-            </Panel>
-        ))}
-      </ul>
-    );
-  }
+  const columns: ListColumns<WallLink> = {
+    status: { cell: (link) => <WallLinkStatus status={link.status} /> },
+    name: {
+      text: (link) => link.name,
+      description: (link) => `Created by ${link.createdByName} on ${formatDate(link.createdAt)}`,
+    },
+    facts: [
+      {
+        id: "shows",
+        header: "Shows",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (link) => (
+          <span className="text-muted-foreground">
+            <WallLinkShows link={link} names={names} />
+          </span>
+        ),
+      },
+      timeColumn({ id: "lastUsed", header: "Last used", value: (link) => link.lastUsedAt }),
+      timeColumn({ id: "expires", header: "Expires", value: (link) => link.expiresAt, mode: "date" }),
+    ],
+    actions: (link) =>
+      link.status === "active"
+        ? { primary: { kind: "revoke", onClick: () => onRevoke(link) } }
+        : undefined,
+  };
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Name</TableHead>
-          <TableHead>Shows</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Last used</TableHead>
-          <TableHead className="text-right">Expires</TableHead>
-          <TableHead className="w-0">
-            <span className="sr-only">Actions</span>
-          </TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {links.map((link) => (
-            <TableRow key={link.id}>
-              <TableCell>
-                <div className="font-bold">{link.name}</div>
-                <div className="text-xs text-muted-foreground">
-                  Created by {link.createdByName} on {formatDate(link.createdAt)}
-                </div>
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                <WallLinkShows link={link} names={names} />
-              </TableCell>
-              <TableCell>
-                <WallLinkStatus status={link.status} />
-              </TableCell>
-              <TableCell className="text-muted-foreground">
-                {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : <NoValue word="Never" />}
-              </TableCell>
-              <TableCell className="text-right text-muted-foreground">
-                {link.expiresAt ? formatDate(link.expiresAt) : <NoValue word="Never" />}
-              </TableCell>
-              <TableCell>
-                {link.status === "active" && (
-                  <Button variant="secondary" size="sm" onClick={() => onRevoke(link)}>
-                    Revoke
-                  </Button>
-                )}
-              </TableCell>
-            </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+    <DataTable
+      data={[...links]}
+      columns={columns}
+      noun={{ singular: "wall link", plural: "wall links" }}
+      getRowId={(link) => link.id}
+      surface={false}
+    />
   );
 }
 

@@ -2,13 +2,7 @@
  * Guard (GH-21): a value that is shown once (a token, a secret, a wall link)
  * is shown by `ShownOnceDialog` from `@checkstack/ui`, which brings the title,
  * the one warning, the button and the question before the value is lost. No
- * page writes "it will not be shown again" itself or passes `shownOnce` to
- * `CopyableValue`.
- *
- * `REMAINING` names the files that still do. It may only shrink: a new file
- * fails, and a listed file that was moved fails until its line is deleted.
- * When it is empty, delete it together with `shownOnce` and `warningMessage`
- * of `CopyableValue`.
+ * page writes "it will not be shown again" itself.
  */
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";

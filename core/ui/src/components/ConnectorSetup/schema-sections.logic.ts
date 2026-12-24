@@ -136,9 +136,18 @@ function describeValue({
   return String(value);
 }
 
+const isBlank = (value: unknown): boolean =>
+  value === undefined ||
+  value === null ||
+  (typeof value === "string" && value.trim() === "") ||
+  (Array.isArray(value) && value.length === 0);
+
 /**
  * The one line a collapsed section shows: its set values, in field order. A
  * secret never shows its value: "stored" (kept from the last save) or "set".
+ * While a required field is empty the line says only what is missing ("Not
+ * filled in yet: Vault address"): a default next to it would look like the
+ * answer.
  */
 export function schemaSectionSummary({
   section,
@@ -151,10 +160,20 @@ export function schemaSectionSummary({
   keptSecrets?: readonly string[];
 }): string {
   const parts: string[] = [];
+  const missing: string[] = [];
   for (const key of section.keys) {
     const property = section.schema.properties?.[key];
     if (!property || property["x-hidden"]) continue;
     const current = value[key];
+    if (
+      isBlank(current) &&
+      property.default === undefined &&
+      section.schema.required?.includes(key) &&
+      !keptSecrets.includes(key)
+    ) {
+      missing.push(fieldLabel({ key, propSchema: property }));
+      continue;
+    }
     if (property["x-secret"]) {
       const label = fieldLabel({ key, propSchema: property });
       if (typeof current === "string" && current.trim() !== "") parts.push(`${label} set`);
@@ -164,6 +183,10 @@ export function schemaSectionSummary({
     }
     const described = describeValue({ key, property, value: current });
     if (described) parts.push(described);
+  }
+  if (missing.length > 0) {
+    const [first = "", ...others] = missing;
+    return `Not filled in yet: ${[first, ...others.map((text) => midSentence({ text }))].join(", ")}`;
   }
   if (parts.length === 0) return "Not set yet";
   const line = parts.join(", ");

@@ -82,7 +82,7 @@ export const ProviderEditorPage: React.FC = () => {
     typesRead.state === "error" ? typesRead : mode === "edit" && providersRead.state === "error" ? providersRead : undefined;
   if (failedRead?.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={failedRead.error}
           resource={failedRead === typesRead ? "provider types" : "provider"}
@@ -95,7 +95,7 @@ export const ProviderEditorPage: React.FC = () => {
     gate.loading || types === undefined || (mode === "edit" && providers === undefined && providersRead.state !== "denied");
   if (loading || types === undefined) {
     return (
-      <PageLayout title={title} loading loadingKind="form" allowed={gate.allowed}>
+      <PageLayout maxWidth="full" title={title} loading loadingKind="form" allowed={gate.allowed}>
         {null}
       </PageLayout>
     );

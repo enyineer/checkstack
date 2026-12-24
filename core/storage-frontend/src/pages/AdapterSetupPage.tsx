@@ -116,7 +116,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
 
   if (overviewRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={mayManage.allowed} loading={mayManage.accessLoading}>
+      <PageLayout maxWidth="full" title={title} allowed={mayManage.allowed} loading={mayManage.accessLoading}>
         <QueryErrorState
           error={overviewRead.error}
           resource="storage option"
@@ -127,7 +127,7 @@ export const AdapterSetup: React.FC<{ adapterId: string | undefined }> = ({
   }
   if (overview === undefined) {
     return (
-      <PageLayout title={title} loading loadingKind="form" allowed={mayManage.allowed}>
+      <PageLayout maxWidth="full" title={title} loading loadingKind="form" allowed={mayManage.allowed}>
         {null}
       </PageLayout>
     );

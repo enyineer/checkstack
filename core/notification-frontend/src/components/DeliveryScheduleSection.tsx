@@ -1,7 +1,7 @@
 import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
-  Card,
+  Panel,
   Label,
   LoadingSpinner,
   QueryErrorState,
@@ -124,7 +124,7 @@ export function DeliveryScheduleSection() {
       description="Hold notifications on your external channels and get one summary instead. Your in-app inbox always shows everything right away."
     >
       <div className="space-y-4">
-        <Card className="space-y-4 bg-card p-[var(--d-pad)]">
+        <Panel className="space-y-4">
           <div className="flex items-center justify-between gap-4">
             <div>
               <Label htmlFor="quiet-hours-enabled">Quiet hours</Label>
@@ -195,7 +195,7 @@ export function DeliveryScheduleSection() {
               </FormRow>
             </FormGrid>
           )}
-        </Card>
+        </Panel>
 
         {saved.channels.length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -208,9 +208,9 @@ export function DeliveryScheduleSection() {
               const channel = draft.channels[info.strategyId];
               if (!channel) return;
               return (
-                <Card
+                <Panel
                   key={info.strategyId}
-                  className="space-y-3 bg-card p-[var(--d-pad)]"
+                  className="space-y-3"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -277,7 +277,7 @@ export function DeliveryScheduleSection() {
                       digest.
                     </p>
                   )}
-                </Card>
+                </Panel>
               );
             })}
           </div>

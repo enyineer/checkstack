@@ -143,9 +143,6 @@ describe("two pages never share a name (DEF-77)", () => {
 });
 
 describe("where to go is a link, not a text (GH-31)", () => {
-  /** Files that still write the way as text, with the batch that changes them. */
-  const REMAINING: Readonly<Record<string, string>> = {
-  };
   const ALLOWED: Readonly<Record<string, string>> = {
     "core/triage-frontend/src/pages/PublicWallPage.tsx":
       "The reader of a wall link is not signed in, so there is no page to link to.",
@@ -166,21 +163,18 @@ describe("where to go is a link, not a text (GH-31)", () => {
 
   it("uses SettingsLink in every page", () => {
     const fresh = [...hits]
-      .filter(([file]) => !(file in REMAINING) && !(file in ALLOWED))
+      .filter(([file]) => !(file in ALLOWED))
       .map(([, hit]) => hit);
     expect(fresh).toEqual([]);
   });
 
   it("lists no file that is already fixed", () => {
-    const listed = [...Object.keys(REMAINING), ...Object.keys(ALLOWED)];
+    const listed = Object.keys(ALLOWED);
     expect(listed.filter((file) => !hits.has(file))).toEqual([]);
   });
 });
 
 describe("the create button has one place (X-3)", () => {
-  /** Files with a create button elsewhere, with the batch that moves it. */
-  const REMAINING: Readonly<Record<string, string>> = {
-  };
   /** Buttons that create a part of what is on the screen, not the page's object. */
   const ALLOWED: Readonly<Record<string, string>> = {
     "core/ai-frontend/src/components/ChatList.tsx":
@@ -267,11 +261,11 @@ describe("the create button has one place (X-3)", () => {
   }
 
   it("is createAction, usePageCreateAction or an empty state", () => {
-    expect([...hits].filter(([file]) => !(file in REMAINING) && !(file in ALLOWED)).map(([, at]) => at)).toEqual([]);
+    expect([...hits].filter(([file]) => !(file in ALLOWED)).map(([, at]) => at)).toEqual([]);
   });
 
   it("lists no file that is already fixed", () => {
-    const listed = [...Object.keys(REMAINING), ...Object.keys(ALLOWED)];
+    const listed = Object.keys(ALLOWED);
     expect(listed.filter((file) => !hits.has(file))).toEqual([]);
   });
 });

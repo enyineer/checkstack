@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Link } from "react-router";
+import { Eye } from "lucide-react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { resolveRoute } from "@checkstack/common";
@@ -11,31 +11,25 @@ import {
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
-  Button,
-  Panel,
-  cn,
-  linkClass,
-  StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-  useIsMobile,
+  DataTable,
   NoValue,
+  StatusBadge,
+  teamColumn,
+  type ListColumns,
 } from "@checkstack/ui";
 import { GroupList } from "./GroupList";
 import type { SystemsTableRow } from "./systemsTable.logic";
 
+/** For the browser tests: how they find a system in the list. */
+const ROW_PROPS: React.HTMLAttributes<HTMLTableRowElement> & { "data-testid": string } = { "data-testid": "systems-table-row" };
+
 /**
- * The Systems table: status glyph and word, name (links to the hub), groups,
- * team (with its role) and the plugin state badges (`SystemStateBadgesSlot`, fed by the
- * bulk providers of `CatalogBrowseDataBoundarySlot`, so rows issue no
- * per-row request). "Preview" opens the drawer without leaving the list.
- * Signed-in users get the same compact Follow button per system as the grouped
- * view. The page wraps the table in a `FollowStatesProvider`, so the buttons
- * share one request.
+ * The Systems list: status, name (links to the hub), groups, owning team (with
+ * its role) and what needs attention (`SystemStateBadgesSlot`, fed by the bulk
+ * providers of `CatalogBrowseDataBoundarySlot`, so rows issue no per-row
+ * request). "Preview" opens the drawer without leaving the list. The page wraps
+ * the list in a `FollowStatesProvider`, so the Follow buttons share one request,
+ * and filters the rows itself (the same filters drive the grouped view).
  */
 export const SystemsTable: React.FC<{
   rows: readonly SystemsTableRow[];
@@ -50,169 +44,77 @@ export const SystemsTable: React.FC<{
     resourceIds,
   });
   // The teams with their real role ("Test (Editor)"), never a bare "owner".
-  const teamsOf = (systemId: string): string | undefined => {
+  const teamsOf = (systemId: string): string[] => {
     const current = ownership.getOwnership(systemId);
-    return ownershipPhrase({
+    const text = ownershipPhrase({
       ownership: current && { kind: current.summary.kind, teams: current.teams },
     })?.teamsText;
+    return text ? [text] : [];
   };
 
-  const isMobile = useIsMobile();
-
-  // Phone: one card per system (a table with six columns clips its actions off
-  // screen). Name and status lead; groups, team and what needs attention wrap below.
-  if (isMobile) {
-    return (
-      <ul className="space-y-2" data-testid="systems-cards">
-        {rows.map(({ system, status, groups }) => {
-          const team = ownership.canReadTeams ? teamsOf(system.id) : undefined;
-          return (
-            <Panel
-              as="li"
-              key={system.id}
-              data-testid="systems-table-row"
-              className="space-y-2"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    {showStatus && <StatusBadge status={status} size="sm" />}
-                  </div>
-                  <Link
-                    to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                      systemId: system.id,
-                    })}
-                    className={cn("mt-1 block break-words font-medium", linkClass)}
-                  >
-                    {system.name}
-                  </Link>
-                  {system.description && (
-                    <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {system.description}
-                    </p>
-                  )}
-                </div>
-                <FollowButton
-                  target={catalogSystemTarget}
-                  resourceKey={system.id}
-                  label={system.name}
-                  compact
-                />
-              </div>
-              {groups.length > 0 && <GroupList groups={groups} />}
-              {team && (
-                <p className="text-xs text-muted-foreground">Owning team: {team}</p>
-              )}
-              <div className="flex flex-wrap items-center gap-1 text-sm text-muted-foreground">
-                <ExtensionSlot
-                  slot={SystemStateBadgesSlot}
-                  context={{
-                    system,
-                    resolvedStatus: status,
-                    statusShown: showStatus,
-                  }}
-                />
-              </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onPreview(system.id)}
-                aria-label={`Preview ${system.name}`}
-              >
-                Preview
-              </Button>
-            </Panel>
-          );
-        })}
-      </ul>
-    );
-  }
+  const columns: ListColumns<SystemsTableRow> = {
+    ...(showStatus && {
+      status: { cell: ({ status }) => <StatusBadge status={status} size="sm" /> },
+    }),
+    name: {
+      text: ({ system }) => system.name,
+      to: ({ system }) =>
+        resolveRoute(catalogRoutes.routes.systemDetail, { systemId: system.id }),
+      description: ({ system }) => system.description,
+    },
+    facts: [
+      {
+        id: "groups",
+        header: "Groups",
+        priority: "medium",
+        card: true,
+        width: "12rem",
+        cell: ({ groups }) =>
+          groups.length > 0 ? <GroupList groups={groups} /> : <NoValue word="No groups" />,
+      },
+      ...(ownership.canReadTeams
+        ? [teamColumn<SystemsTableRow>({ teams: ({ system }) => teamsOf(system.id) })]
+        : []),
+      {
+        id: "attention",
+        header: "Needs attention",
+        priority: "high",
+        card: true,
+        width: "10rem",
+        cell: ({ system, status }) => (
+          // The badges decide themselves whether they show: nothing reads as "-".
+          <div className="flex flex-wrap items-center gap-1 text-muted-foreground empty:after:content-['-']">
+            <ExtensionSlot
+              slot={SystemStateBadgesSlot}
+              context={{ system, resolvedStatus: status, statusShown: showStatus }}
+            />
+          </div>
+        ),
+      },
+    ],
+    actions: ({ system }) => ({
+      primary: { label: "Preview", icon: Eye, onClick: () => onPreview(system.id) },
+      controls: (
+        <FollowButton
+          target={catalogSystemTarget}
+          resourceKey={system.id}
+          label={system.name}
+          compact
+        />
+      ),
+    }),
+  };
 
   return (
-    <div className="overflow-clip rounded-md border border-border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            {showStatus && <TableHead className="w-32">Status</TableHead>}
-            <TableHead>Name</TableHead>
-            <TableHead>Groups</TableHead>
-            {ownership.canReadTeams && <TableHead>Owning team</TableHead>}
-            <TableHead>Needs attention</TableHead>
-            <TableHead className="w-36">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map(({ system, status, groups }) => (
-            <TableRow key={system.id} data-testid="systems-table-row">
-              {showStatus && (
-                <TableCell>
-                  <StatusBadge status={status} size="sm" />
-                </TableCell>
-              )}
-              <TableCell className="max-w-[24rem]">
-                <Link
-                  to={resolveRoute(catalogRoutes.routes.systemDetail, {
-                    systemId: system.id,
-                  })}
-                  className={cn("font-medium", linkClass)}
-                >
-                  {system.name}
-                </Link>
-                {system.description && (
-                  <p className="truncate text-xs text-muted-foreground">
-                    {system.description}
-                  </p>
-                )}
-              </TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                {groups.length > 0 ? (
-                  <GroupList groups={groups} />
-                ) : (
-                  <NoValue />
-                )}
-              </TableCell>
-              {ownership.canReadTeams && (
-                <TableCell className="text-sm text-muted-foreground">
-                  {teamsOf(system.id) || <NoValue />}
-                </TableCell>
-              )}
-              <TableCell>
-                {/* An empty cell shows the same "-" as the other columns. */}
-                <div className="flex items-center gap-1 text-sm text-muted-foreground empty:after:content-['-']">
-                  <ExtensionSlot
-                    slot={SystemStateBadgesSlot}
-                    context={{
-                      system,
-                      resolvedStatus: status,
-                      statusShown: showStatus,
-                    }}
-                  />
-                </div>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center justify-end gap-1">
-                  <FollowButton
-                    target={catalogSystemTarget}
-                    resourceKey={system.id}
-                    label={system.name}
-                    compact
-                  />
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onPreview(system.id)}
-                    aria-label={`Preview ${system.name}`}
-                  >
-                    Preview
-                  </Button>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <DataTable
+      data={[...rows]}
+      columns={columns}
+      noun={{ singular: "system", plural: "systems" }}
+      getRowId={({ system }) => system.id}
+      // The toolbar above searches, filters and orders both views of the page.
+      searchable={false}
+      sortable={false}
+      getRowProps={() => ROW_PROPS}
+    />
   );
 };

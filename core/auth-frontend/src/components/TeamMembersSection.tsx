@@ -4,13 +4,10 @@ import {
   Badge,
   Button,
   CancelButton,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   useConfirm,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Crown, UserMinus, Users } from "lucide-react";
+import { Crown, UserMinus } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { UserPickerCombobox } from "./UserPickerCombobox";
@@ -96,14 +93,8 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Users className="h-4 w-4" aria-hidden />
-          Members and managers
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsSection id="members-and-managers" title="Members and managers">
+      <div className="space-y-3">
         {/* The field searches the whole user directory to ADD someone, it is not
             a filter over the member list below, and a user only exists in that
             directory once they have signed in at least once (SSO/LDAP accounts
@@ -214,7 +205,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
             })
           )}
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };

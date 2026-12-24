@@ -124,7 +124,7 @@ const CallBuilderContent: React.FC = () => {
 
   if (typesRead.state === "error") {
     return (
-      <PageLayout title={title}>
+      <PageLayout maxWidth="full" title={title}>
         <QueryErrorState
           error={typesRead.error}
           resource="the steps a call can have"
@@ -135,14 +135,14 @@ const CallBuilderContent: React.FC = () => {
   }
   if (typesRead.state === "denied") {
     return (
-      <PageLayout title={title} allowed={false} loading={false}>
+      <PageLayout maxWidth="full" title={title} allowed={false} loading={false}>
         <div />
       </PageLayout>
     );
   }
   if (!nodeTypes) {
     return (
-      <PageLayout title={title} loading>
+      <PageLayout maxWidth="full" title={title} loading>
         <div />
       </PageLayout>
     );
@@ -158,14 +158,14 @@ const CallBuilderContent: React.FC = () => {
   if (isObjectMissing(flowRead)) return notFound;
   if (flowRead.state === "loading") {
     return (
-      <PageLayout title={title} loading>
+      <PageLayout maxWidth="full" title={title} loading>
         <div />
       </PageLayout>
     );
   }
   if (flowRead.state === "error") {
     return (
-      <PageLayout title={title}>
+      <PageLayout maxWidth="full" title={title}>
         <QueryErrorState
           error={flowRead.error}
           resource="the call flow"

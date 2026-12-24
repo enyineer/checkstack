@@ -4,7 +4,7 @@ import { navigationContract } from "./rpc-contract";
 import { navigationMessages } from "./messages";
 
 /**
- * Settings > Platform > Search and navigation statistics (`/settings/findability`): the admin
+ * Settings > Platform > Search statistics (`/settings/findability`): the admin
  * opt-in for on-instance findability telemetry and its report. One definition
  * shared by the settings UI, the command palette and `command.findSettings`.
  */

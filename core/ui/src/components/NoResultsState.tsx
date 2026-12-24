@@ -1,9 +1,10 @@
 import * as React from "react";
 import { SearchX } from "lucide-react";
 import { Button } from "./Button";
+import { clearNarrowingLabel, type ActiveNarrowing } from "./DataTable/facets.logic";
 import { EmptyState } from "./EmptyState";
 
-export interface NoResultsStateProps {
+interface NoResultsStateBaseProps {
   /** The plural noun of the list: "systems". */
   resource: string;
   /**
@@ -11,11 +12,21 @@ export interface NoResultsStateProps {
    * guess it: "Resolved incidents are hidden."
    */
   hint?: React.ReactNode;
-  /** Clears the search and the filters. Without it there is no button. */
-  onClear?: () => void;
   /** Mount inside an existing card (no second border). */
   embedded?: boolean;
 }
+
+/** The button and what it clears come together: it is named after what is active. */
+export type NoResultsStateProps = NoResultsStateBaseProps &
+  (
+    | {
+        /** Clears what `active` names. Without it there is no button. */
+        onClear: (() => void) | undefined;
+        /** Whether a search, a filter or both hide the rows. */
+        active: ActiveNarrowing;
+      }
+    | { onClear?: undefined; active?: undefined }
+  );
 
 /**
  * A search or a filter matches nothing. It never says "yet": the things exist,
@@ -27,6 +38,7 @@ export function NoResultsState({
   resource,
   hint,
   onClear,
+  active,
   embedded,
 }: NoResultsStateProps): React.ReactElement {
   return (
@@ -36,9 +48,10 @@ export function NoResultsState({
       description={hint}
       {...(embedded === undefined ? {} : { embedded })}
       actions={
-        onClear && (
+        onClear &&
+        active && (
           <Button variant="secondary" onClick={onClear}>
-            Clear filters
+            {clearNarrowingLabel(active)}
           </Button>
         )
       }

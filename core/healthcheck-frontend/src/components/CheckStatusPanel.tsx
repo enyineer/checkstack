@@ -2,7 +2,7 @@ import React from "react";
 import { Link } from "react-router";
 import { ChevronRight, History } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn, useDisclosure } from "@checkstack/ui";
@@ -69,13 +69,19 @@ export function CheckStatusPanel({
           <CardTitle id="hc-status-title" className="text-base">
             Status
           </CardTitle>
-          <p className="text-sm text-muted-foreground" role="status">
-            {matrixLoading
-              ? "Loading status..."
-              : matrixQuery.state === "error"
-                ? loadErrorText({ thing: "the status" })
-                : checkStatusSummary({ rows, paused })}
-          </p>
+          {matrixQuery.state === "error" ? (
+            // Said here, where it shows on a phone too; "Per system" is left out then.
+            <QueryErrorState
+              compact
+              error={matrixQuery.error}
+              resource="the status"
+              onRetry={() => void matrixQuery.refetch()}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground" role="status">
+              {matrixLoading ? "Loading status..." : checkStatusSummary({ rows, paused })}
+            </p>
+          )}
         </div>
         <Link to={allRunsHref} className={cn(linkClass, "inline-flex items-center gap-1 text-sm font-medium")}>
           <History className="h-4 w-4" aria-hidden />
@@ -93,17 +99,11 @@ export function CheckStatusPanel({
         id={details.panelProps.id}
         className={cn("gap-4 md:grid lg:grid-cols-2", details.open ? "grid" : "hidden")}
       >
+        {matrixQuery.state !== "error" && (
         <section aria-label="Status per system" className="min-w-0">
           <Subheading variant="label" className="mb-2">Per system</Subheading>
           {matrixLoading ? (
             <Skeleton className="h-16" />
-          ) : matrixQuery.state === "error" ? (
-            // A failed status read is never shown as "No runs yet".
-            <QueryErrorState
-              error={matrixQuery.error}
-              onRetry={() => void matrixQuery.refetch()}
-              resource="status"
-            />
           ) : matrixQuery.state === "denied" ? null : (
             <ul className="max-h-72 divide-y divide-border overflow-y-auto rounded-md border border-border bg-card" aria-label="Status per system">
               {rows.map((row) => (
@@ -140,6 +140,7 @@ export function CheckStatusPanel({
             </ul>
           )}
         </section>
+        )}
         {runsQuery.state !== "denied" && (
         <section aria-label="Latest runs" className="min-w-0">
           <Subheading variant="label" className="mb-2">Latest runs</Subheading>

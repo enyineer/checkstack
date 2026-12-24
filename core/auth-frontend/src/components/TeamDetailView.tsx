@@ -1,14 +1,11 @@
 import React, { useMemo } from "react";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Spinner,
   QueryErrorState,
+  SettingsSection,
 } from "@checkstack/ui";
-import { ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   isObjectMissing,
   ExtensionSlot,
@@ -176,7 +173,11 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
           {systemType && (
             <TeamCoverageSection
               loading={coverage.state === "loading"}
-              error={coverage.state === "error"}
+              failure={
+                coverage.state === "error"
+                  ? { error: coverage.error, retry: () => void coverage.refetch() }
+                  : undefined
+              }
               items={coverageItems}
             />
           )}
@@ -194,14 +195,8 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
             context={{ teamId, teamName: detail.name, canManageThisTeam }}
           />
 
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="h-4 w-4" aria-hidden />
-                Beyond its systems
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
+          <SettingsSection id="beyond-its-systems" title="Beyond its systems">
+            <div className="space-y-4">
               <p className="text-sm text-muted-foreground">
                 Most teams only need the systems above.
               </p>
@@ -213,8 +208,8 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
                 excludeTypes={parentTypes}
               />
               <TeamCreateGrantsEditor teamId={teamId} canManage={canManageTeams} />
-            </CardContent>
-          </Card>
+            </div>
+          </SettingsSection>
         </>
       ) : null}
     </div>

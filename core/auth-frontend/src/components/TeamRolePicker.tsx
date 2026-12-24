@@ -57,13 +57,8 @@ export const TeamRolePicker: React.FC<TeamRolePickerProps> = ({
         </SelectTrigger>
         <SelectContent>
           {options.map((option) => (
-            <SelectItem key={option.role} value={option.role}>
-              <span className="flex flex-col gap-0.5">
-                <span className="font-medium">{option.label}</span>
-                <span className="max-w-[16rem] whitespace-normal text-xs text-muted-foreground">
-                  {option.summary}
-                </span>
-              </span>
+            <SelectItem key={option.role} value={option.role} description={option.summary}>
+              {option.label}
             </SelectItem>
           ))}
         </SelectContent>

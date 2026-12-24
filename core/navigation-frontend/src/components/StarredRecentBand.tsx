@@ -34,7 +34,7 @@ import {
   usePerformance,
   useToast,
 } from "@checkstack/ui";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { useRecent, useRoutes, useStarred } from "../hooks";
 import { hrefForTarget } from "../nav-target.logic";
 import {
@@ -193,7 +193,7 @@ function SortableStarredList({
   const reorder = client.reorderStarred.useMutation({
     onError: (error: unknown) => {
       setLocalOrder(undefined);
-      toast.error(extractErrorMessage(error, "Could not reorder starred"));
+      toast.error(userFacingErrorText({ error: error }));
     },
   });
   const serverOrder = entries.map((entry) => entry.item.key).join("\n");

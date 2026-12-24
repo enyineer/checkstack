@@ -1,13 +1,12 @@
 import React from "react";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
+import { resolveRoute } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
 import {
   Badge,
   SectionCard,
-  SectionCardAction,
+  SectionCardError,
   SectionCardList,
-  SectionCardMessage,
   SectionCardRow,
   ShowMoreRow,
   formatRelativeTime,
@@ -44,16 +43,11 @@ export const PlatformProblems: React.FC<{
   if (read.state === "error") {
     return (
       <SectionCard title="Platform problems">
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void read.refetch()}>
-              Try again
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the platform problems" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={read.error}
+          resource="the platform problems"
+          onRetry={() => void read.refetch()}
+        />
       </SectionCard>
     );
   }

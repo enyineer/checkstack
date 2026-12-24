@@ -155,7 +155,7 @@ export const ProfilePage = () => {
 
   return (
     <SettingsPageLayout title="Profile">
-      <div className="max-w-3xl space-y-4">
+      <div className="space-y-4">
         {showAccount && (
           <SettingsSection
             id="account"
@@ -299,14 +299,10 @@ export const ProfilePage = () => {
         )}
         {showSignInMethods && <SignInMethodsCard />}
         {showSessions && (
-          <div id="section-sessions" className="scroll-mt-4">
-            <MySessionsCard />
-          </div>
+          <MySessionsCard />
         )}
         {showAiAgents && (
-          <div id="section-ai-agents" className="scroll-mt-4">
-            <ConnectAiAgentCard />
-          </div>
+          <ConnectAiAgentCard />
         )}
         {showTeams && <YourTeamsCard />}
       </div>

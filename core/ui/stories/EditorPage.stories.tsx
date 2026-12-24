@@ -192,3 +192,23 @@ export const SectionJumpPhone: Story = {
     </div>
   ),
 };
+
+/** Cancel, Discard and Save share one row on a phone, under the summary. */
+export const SaveBarPhone: Story = {
+  globals: { viewport: { value: "phone" } },
+  render: () => (
+    <div className="w-full max-w-80">
+      <EditorSaveBar
+        mode="edit"
+        summary={["Schedules \"Database upgrade\" for 1 hour."]}
+        issues={[]}
+        dirty
+        pending={false}
+        onSave={() => {}}
+        onDiscard={() => {}}
+        onCancel={() => {}}
+        onJump={() => {}}
+      />
+    </div>
+  ),
+};

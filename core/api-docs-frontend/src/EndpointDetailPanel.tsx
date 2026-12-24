@@ -19,12 +19,8 @@ import {
   SegmentedControl,
   FormError,
   Subheading,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  DataTable,
+  type ListColumns,
   Label,
 } from "@checkstack/ui";
 import { useRuntimeConfig } from "@checkstack/frontend-api";
@@ -126,30 +122,19 @@ function AccessSection({
   );
 }
 
-function ErrorsTable({ errors }: { errors: EndpointDetail["errors"] }) {
-  return (
-    <div className="overflow-clip rounded-md border border-border bg-card">
-      <Table scrollAriaLabel="Errors" density="compact">
-        <TableHeader>
-          <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>When</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {errors.map((error) => (
-            <TableRow key={error.code}>
-              <TableCell className="align-top font-mono text-xs">{error.code}</TableCell>
-              <TableCell className="text-muted-foreground">
-                <Markdown size="sm">{error.when}</Markdown>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  );
-}
+const ERROR_COLUMNS: ListColumns<EndpointDetail["errors"][number]> = {
+  name: { nameOf: "Code", text: (error) => error.code, identifier: true, width: "12rem" },
+  facts: [
+    {
+      id: "when",
+      header: "When",
+      priority: "high",
+      card: true,
+      width: "18rem",
+      cell: (error) => <Markdown size="sm">{error.when}</Markdown>,
+    },
+  ],
+};
 
 function TryIt({
   detail,
@@ -353,7 +338,14 @@ export function EndpointDetailPanel({
       )}
 
       <Section title="Errors">
-        <ErrorsTable errors={detail.errors} />
+        <DataTable
+          data={detail.errors}
+          columns={ERROR_COLUMNS}
+          noun={{ singular: "error", plural: "errors" }}
+          getRowId={(error) => error.code}
+          searchable={false}
+          sortable={false}
+        />
       </Section>
 
       <div className="grid gap-5">

@@ -1,4 +1,3 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
   readyData,
@@ -14,9 +13,8 @@ import {
   Disclosure,
   MarkdownBlock,
   SectionCard,
-  SectionCardAction,
+  SectionCardError,
   SectionCardList,
-  SectionCardMessage,
   StatusBadge,
   statusKindStyles,
   usePerformance,
@@ -158,16 +156,11 @@ export const DashboardAnnouncements: React.FC<{
   if (announcementsRead.state === "error") {
     return (
       <SectionCard title="Announcements">
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void announcementsRead.refetch()}>
-              Try again
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the announcements" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={announcementsRead.error}
+          resource="the announcements"
+          onRetry={() => void announcementsRead.refetch()}
+        />
       </SectionCard>
     );
   }

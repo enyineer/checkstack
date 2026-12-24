@@ -273,7 +273,7 @@ const ArtifactsPageContent: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="p-2 sm:p-0">
+            <div>
               <ArtifactsTable rows={rows} />
               {artifactsQuery.hasNextPage && (
                 <div className="flex justify-center border-t border-border p-3">

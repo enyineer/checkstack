@@ -224,7 +224,7 @@ describe("searching the dashboards (DEF-24)", () => {
     fireEvent.change(search, { target: { value: "zzz" } });
     fireEvent.keyUp(search, { key: "z" });
     expect(await view.findByText("No dashboards match")).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Clear filters" }));
+    fireEvent.click(view.getByText("Clear search"));
     expect(await view.findByText("Shop")).toBeTruthy();
   });
 });

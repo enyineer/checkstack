@@ -10,6 +10,9 @@
  * 3. A list that is all a page or tab has stands on the page itself: a card
  *    around it is a box around a box, and its title repeats the page title.
  *    What the card header held goes into the `toolbar` of the table.
+ * 4. A list is a `DataTable`, which turns into cards when it gets narrow. The
+ *    bare `Table` scrolls sideways on a phone and needs a second, hand-built
+ *    list of cards.
  */
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -78,6 +81,18 @@ const boxesItsOnlyList = ({ file, source }: { file: string; source: string }) =>
   return cards.length === 1 && cards.some((card) => card.holdsTable);
 };
 
+/** Tables that are no list of things, or that bring their own narrow layout. */
+const OWN_TABLE: Readonly<Record<string, string>> = {
+  "core/dashboards-frontend/src/visualizations/TableViz.tsx":
+    "A dashboard panel: the columns are whatever the query returns, in a box of a set size.",
+  "core/healthcheck-frontend/src/components/result-viewers/CustomResultViewers.tsx":
+    "The rows of a SQL query: the columns are whatever the query returns.",
+  "core/triage-frontend/src/components/TriageTable.tsx":
+    "The triage queue: keyboard rows that open in place and groups. It has cards of its own.",
+};
+
+const drawsTable = (source: string) => /<(?:Table|table)[\s>]/.test(source);
+
 const files = [...new Glob("{core,plugins}/*/src/**/*.tsx").scanSync({ cwd: ROOT })]
   .filter((file) => !file.startsWith("core/ui/") && !file.includes(".test."))
   .map((file) => ({ file, source: readFileSync(path.join(ROOT, file), "utf8") }));
@@ -97,7 +112,13 @@ describe("lists", () => {
     expect(files.filter(boxesItsOnlyList).map(({ file }) => file).sort()).toEqual([]);
   });
 
+  it("no page draws a table itself", () => {
+    expect(matching(drawsTable)).toEqual(Object.keys(OWN_TABLE).sort());
+  });
+
   it("recognizes the patterns", () => {
+    expect(drawsTable('<Table density="compact">')).toBe(true);
+    expect(drawsTable("<DataTable data={d} /><TableProperties />")).toBe(false);
     expect(saysNoMatch('<ListEmptyState resource="pages" description="No pages match your search." />')).toBe(true);
     expect(saysNoMatch('<ListEmptyState resource="pages" actions={a > b ? <X /> : null} description="Nothing matches the current filters." />')).toBe(true);
     expect(saysNoMatch('<ListEmptyState resource="pages" description="Add one." />')).toBe(false);

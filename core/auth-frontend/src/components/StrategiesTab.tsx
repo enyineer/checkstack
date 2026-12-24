@@ -10,7 +10,7 @@ import {
   AlertIcon,
   AlertTitle,
   Button,
-  Card,
+  SettingsSection,
   DynamicIcon,
   OnOffBadge,
 } from "@checkstack/ui";
@@ -51,7 +51,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
         </Alert>
       )}
 
-      <Card>
+      <SettingsSection id="strategies" title="Sign-in methods">
         <ul aria-label="Sign-in methods" className="divide-y divide-border">
           {strategies.map((strategy) => {
             const status = presentStrategyStatus({ strategy });
@@ -59,7 +59,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
               <li
                 key={strategy.id}
                 data-testid={`sign-in-method-${strategy.id}`}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 first:pt-0 last:pb-0"
               >
                 <DynamicIcon
                   name={strategy.icon}
@@ -93,7 +93,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
             );
           })}
         </ul>
-      </Card>
+      </SettingsSection>
 
       {!canManageStrategies && (
         <p className="text-xs text-muted-foreground">

@@ -66,6 +66,23 @@ export function canScrollTo({
   return Math.max(0, scrollHeight - clientHeight) >= top - 1;
 }
 
+/**
+ * Whether a saved place may be used. An address somebody opens again (typed, a
+ * bookmark, a link from another site) starts at the top like any page; only a
+ * reload or back/forward returns to where the reader was.
+ */
+export function mayRestoreFirstEntry({
+  previousPathname,
+  pageLoad,
+}: {
+  /** The path before this navigation; undefined on the first render. */
+  previousPathname: string | undefined;
+  /** How the browser loaded the page (`PerformanceNavigationTiming.type`). */
+  pageLoad: string | undefined;
+}): boolean {
+  return previousPathname !== undefined || pageLoad !== "navigate";
+}
+
 /** The key React Router gives the first entry of EVERY page load. */
 const FIRST_ENTRY_KEY = "default";
 

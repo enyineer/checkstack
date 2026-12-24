@@ -1,10 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   CopyableValue,
   FormRow,
   OptionCard,
@@ -13,6 +9,7 @@ import {
   QueryErrorState,
   SettingsSaveBar,
   Spinner,
+  SettingsSection,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi } from "@checkstack/frontend-api";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
@@ -128,11 +125,12 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>What visitors who are not signed in can see</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+      <SettingsSection
+        id="visitor-access"
+        keepTitle
+        title="What visitors who are not signed in can see"
+      >
+        <div className="flex flex-col gap-4">
           <p className="max-w-prose text-sm text-muted-foreground">
             Choose what people see before they sign in. Private systems always
             stay hidden.
@@ -193,15 +191,12 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               onDiscard={() => setEdited(undefined)}
             />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
       {current.choice !== "custom" && (
-        <Card>
-          <CardHeader>
-            <CardTitle>What this means</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
+        <SettingsSection id="what-this-means" title="What this means">
+          <div className="flex flex-col gap-4">
             {areas.length === 0 ? (
               <p className="text-sm text-muted-foreground">
                 Visitors only see the sign-in page.
@@ -238,8 +233,8 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                 noun="home page address"
               />
             </FormRow>
-          </CardContent>
-        </Card>
+          </div>
+        </SettingsSection>
       )}
 
       <RoleChangeDiffDialog {...flow.dialogProps} />

@@ -288,8 +288,8 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   for (const s of ["import-preview", "team-sync", "identity-matching"]) add({ area: A.admin, name: `backstage-setup-${s}`, route: `/settings/backstage/setup#section-${s}`, state: `Backstage setup: ${s}` });
   add({ area: A.admin, name: "backstage-links", route: "/settings/backstage/links", state: "Backstage links" });
   add({ area: A.admin, name: "embeds", route: "/settings/embeds", state: "Embeds" });
-  add({ area: A.admin, name: "findability", route: "/settings/findability", state: "Search and navigation statistics" });
-  add({ area: A.admin, name: "findability-report", route: "/settings/findability/report", state: "Search and navigation statistics, the numbers" });
+  add({ area: A.admin, name: "findability", route: "/settings/findability", state: "Search statistics" });
+  add({ area: A.admin, name: "findability-report", route: "/settings/findability/report", state: "Search statistics, the numbers" });
   add({ area: A.admin, name: "gitops", route: "/settings/gitops", state: "GitOps providers" });
   add({ area: A.admin, name: "gitops-status", route: "/settings/gitops/status", state: "GitOps status" });
   add({ area: A.admin, name: "gitops-provider-new", route: "/settings/gitops/provider/new", state: "New GitOps provider" });

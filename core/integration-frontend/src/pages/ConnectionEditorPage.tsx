@@ -112,7 +112,7 @@ export const ConnectionEditorPage: React.FC = () => {
         : undefined;
   if (failedRead?.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={failedRead.error}
           resource={failedRead === providersRead ? "integration providers" : "connection"}
@@ -127,7 +127,7 @@ export const ConnectionEditorPage: React.FC = () => {
     (mode === "edit" && connection === undefined && !isObjectMissing(connectionRead))
   ) {
     return (
-      <PageLayout title={title} loading allowed={gate.allowed}>
+      <PageLayout maxWidth="full" title={title} loading allowed={gate.allowed}>
         <LoadingSkeleton kind="form" />
       </PageLayout>
     );
@@ -142,7 +142,7 @@ export const ConnectionEditorPage: React.FC = () => {
   }
   if (!provider.connectionSchema) {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={title} allowed={gate.allowed} loading={gate.loading}>
         <EmptyState
           title="No connection management"
           description="This provider does not support site-wide connections."

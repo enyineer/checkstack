@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
+  QueryErrorState,
   Dialog,
   DialogContent,
   DialogHeader,
@@ -17,7 +18,7 @@ import {
   ResultViewer,
   DialogCancel,
 } from "@checkstack/ui";
-import { userFacingErrorText, doneText, loadErrorText } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
 import { Sparkles } from "lucide-react";
 import { useDebouncedValue } from "@checkstack/ui";
@@ -384,8 +385,6 @@ function LivePreview({
     { enabled: active, keepPrevious: true },
   );
   const data = readyData(preview);
-  // A failed or denied preview says so; it never reads as "0 matches".
-  const isError = preview.state === "error" || preview.state === "denied";
 
   if (!active) {
     return (
@@ -397,9 +396,19 @@ function LivePreview({
 
   return (
     <Panel surface="inset" className="space-y-2">
-      {isError ? (
+      {/* A failed or denied preview says so; it never reads as "0 matches". */}
+      {preview.state === "error" ? (
+        <QueryErrorState
+          compact
+          className="text-xs"
+          error={preview.error}
+          resource="the matching lines"
+          hint="You can still create the pattern."
+          onRetry={() => void preview.refetch()}
+        />
+      ) : preview.state === "denied" ? (
         <p className="text-xs text-muted-foreground">
-          {loadErrorText({ thing: "the matching lines" })} You can still create the pattern.
+          You do not have access to the lines. You can still create the pattern.
         </p>
       ) : (
         <>

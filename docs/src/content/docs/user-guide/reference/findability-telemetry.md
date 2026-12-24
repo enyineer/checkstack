@@ -1,13 +1,13 @@
 ---
-title: "Search and navigation statistics"
-description: "What the opt-in search and navigation statistics count, what they never store, where they are stored, how long they are kept and how to turn them off."
+title: "Search statistics"
+description: "What the opt-in search statistics count, what they never store, where they are stored, how long they are kept and how to turn them off."
 ---
 
-The search and navigation statistics tell an administrator whether people find their way around Checkstack: which pages they leave at once, which pages take long to reach and which searches find nothing. They are off by default, only counts are stored, and nothing leaves your server.
+The search statistics tell an administrator whether people find their way around Checkstack: which pages they leave at once, which pages take long to reach and which searches find nothing. They are off by default, only counts are stored, and nothing leaves your server.
 
 ## Turn it on or off
 
-Open **Settings > Platform > Search and navigation statistics** (`/settings/findability`). You need the `navigation.findability.manage` access rule; administrators hold it, and no other role gets it by default.
+Open **Settings > Platform > Search statistics** (`/settings/findability`). You need the `navigation.findability.manage` access rule; administrators hold it, and no other role gets it by default.
 
 - **Count how people find pages** turns counting on or off. While it is off, browsers do not record anything and send nothing, and the server drops any batch it still receives.
 - **Keep search words** (off by default) stores a normalized form of command palette searches with the search counters. See [Search terms](#search-terms).

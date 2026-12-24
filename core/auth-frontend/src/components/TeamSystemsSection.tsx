@@ -2,15 +2,11 @@ import React, { useMemo, useState } from "react";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   useConfirm,
   Spinner,
   DeleteIconButton,
+  SettingsSection,
 } from "@checkstack/ui";
-import { Server } from "lucide-react";
 import {
   accessApiRef,
   readyData,
@@ -135,14 +131,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-base">
-          <Server className="h-4 w-4" aria-hidden />
-          Systems this team looks after
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <SettingsSection id="systems-this-team-looks-after" title="Systems this team looks after">
+      <div className="space-y-3">
         <p className="text-sm text-muted-foreground">
           {systemsSummary({ count: systems.length })}
         </p>
@@ -257,7 +247,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
             everything attached to the system.
           </p>
         </div>
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 };

@@ -3,8 +3,7 @@ import {
   resolveRoute,
   countLabel,
   formatDuration,
-  loadErrorText,
-} from "@checkstack/common";
+  } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
 import {
@@ -17,6 +16,7 @@ import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { TracestreamApi } from "@checkstack/tracestream-common";
 import type { SignalsFiltersPatch } from "@checkstack/telemetry-common";
 import {
+  QueryErrorState,
   Button,
   Skeleton,
   StatusBadge,
@@ -182,9 +182,7 @@ export function LinkedToPatternPanel({
         {alertsQuery.state === "loading" ? (
           <Skeleton variant="text" className="h-4 w-40" />
         ) : alertsQuery.state === "error" ? (
-          <p className="text-sm text-muted-foreground">
-            {loadErrorText({ thing: "the alerts" })}
-          </p>
+          <QueryErrorState compact error={alertsQuery.error} resource="the alerts" onRetry={() => void alertsQuery.refetch()} />
         ) : alertsQuery.state === "ready" ? alertsQuery.data.alerts
             .length === 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -223,9 +221,7 @@ export function LinkedToPatternPanel({
         ) : trace.state === "loading" ? (
           <Skeleton variant="text" className="h-4 w-40" />
         ) : trace.state === "error" ? (
-          <p className="text-sm text-muted-foreground">
-            {loadErrorText({ thing: "the trace" })}
-          </p>
+          <QueryErrorState compact error={trace.error} resource="the trace" onRetry={() => void trace.refetch()} />
         ) : traceMatch ? (
           <div className="space-y-1 text-sm">
             <Link
@@ -270,9 +266,7 @@ export function LinkedToPatternPanel({
         {links.state === "loading" ? (
           <Skeleton variant="text" className="h-4 w-32" />
         ) : links.state === "error" ? (
-          <p className="text-sm text-muted-foreground">
-            {loadErrorText({ thing: "the linked systems" })}
-          </p>
+          <QueryErrorState compact error={links.error} resource="the linked systems" onRetry={() => void links.refetch()} />
         ) : links.state === "ready" ? systemRows.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             This stream is not linked to a system.

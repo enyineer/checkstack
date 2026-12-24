@@ -489,8 +489,14 @@ export interface DynamicOptionsFieldProps {
   resolversDependencyKey?: string;
   /** Callback when value changes. Omit val to clear the field. */
   onChange: (val?: unknown) => void;
-  /** Called after each options fetch with the result (or the error). */
-  onOptionsLoaded?: (result: { options: ResolverOption[]; error?: string }) => void;
+  /** Called after each options fetch with the result (or the failure). */
+  onOptionsLoaded?: (result: { options: ResolverOption[]; failure?: OptionsFailure }) => void;
+}
+
+/** Options that could not be loaded, and how to ask again. */
+export interface OptionsFailure {
+  error: unknown;
+  retry: () => void;
 }
 
 /** Props for the JsonField component */

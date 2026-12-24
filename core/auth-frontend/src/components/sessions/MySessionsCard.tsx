@@ -1,14 +1,10 @@
 import React from "react";
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   useConfirm,
+  SettingsSection,
 } from "@checkstack/ui";
-import { LogOut, ShieldCheck } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AuthApi,
@@ -73,39 +69,29 @@ export const MySessionsCard: React.FC = () => {
   );
 
   return (
-    <Card className="w-full bg-card">
-      <CardHeader>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1">
-            <CardTitle className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5" />
-              Sessions and connected apps
-            </CardTitle>
-            <CardDescription>
-              Everywhere your account is signed in. Sign out or disconnect anything
-              you don't recognize.
-            </CardDescription>
-          </div>
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => void requestRevokeAll()}
-            disabled={others.length === 0 || revokeAllMutation.isPending}
-          >
-            <LogOut className="mr-2 h-4 w-4" />
-            Sign out all other sessions
-          </Button>
-        </div>
-      </CardHeader>
-      <CardContent>
-        <SessionList
-          read={sessionsRead}
-          onRevoke={(session) => void requestRevoke(session)}
-          revokingId={
-            revokeMutation.isPending ? revokeMutation.variables?.id : undefined
-          }
-        />
-      </CardContent>
-    </Card>
+    <SettingsSection
+      id="sessions"
+      title="Sessions and connected apps"
+      description="Everywhere your account is signed in. Sign out or disconnect anything you don't recognize."
+      actions={
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={() => void requestRevokeAll()}
+          disabled={others.length === 0 || revokeAllMutation.isPending}
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          Sign out all other sessions
+        </Button>
+      }
+    >
+      <SessionList
+        read={sessionsRead}
+        onRevoke={(session) => void requestRevoke(session)}
+        revokingId={
+          revokeMutation.isPending ? revokeMutation.variables?.id : undefined
+        }
+      />
+    </SettingsSection>
   );
 };

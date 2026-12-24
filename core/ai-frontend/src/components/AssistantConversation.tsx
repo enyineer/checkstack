@@ -19,7 +19,7 @@ import {
   useInitOnceForKey,
   usePerformance,
 } from "@checkstack/ui";
-import { doneText, loadErrorText, resolveRoute } from "@checkstack/common";
+import { doneText, resolveRoute } from "@checkstack/common";
 import { integrationAccess, integrationRoutes } from "@checkstack/integration-common";
 import {
   accessApiRef,
@@ -273,7 +273,12 @@ export function AssistantConversation({
   const archivedChats = readyData(archivedQuery)?.conversations ?? [];
   // The chat list is history, not a verdict; a failed load says so instead of
   // looking like "no chats yet".
-  const chatsFailed = conversationsQuery.state === "error" || archivedQuery.state === "error";
+  const chatsError =
+    conversationsQuery.state === "error"
+      ? conversationsQuery.error
+      : archivedQuery.state === "error"
+        ? archivedQuery.error
+        : undefined;
 
   const startNewConversation = async () => {
     setListOpen(false);
@@ -636,9 +641,7 @@ export function AssistantConversation({
           </p>
         ) : null}
         {skillsQuery.state === "error" ? (
-          <p className="text-xs text-muted-foreground">
-            {loadErrorText({ thing: "the skills" })}
-          </p>
+          <QueryErrorState compact className="text-xs" error={skillsQuery.error} resource="the skills" onRetry={() => void skillsQuery.refetch()} />
         ) : null}
       </div>
     </>
@@ -648,7 +651,7 @@ export function AssistantConversation({
     <ChatList
       chats={conversations}
       archivedChats={archivedChats}
-      loadError={chatsFailed ? loadErrorText({ thing: "your chats" }) : undefined}
+      loadError={chatsError}
       onReload={() => {
         void conversationsQuery.refetch();
         void archivedQuery.refetch();

@@ -79,7 +79,7 @@ describe("DashboardSystemHealthSection reads", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the system health.")).toBeTruthy();
+    expect(await view.findByText(/^Could not load the system health\./)).toBeTruthy();
     expect(view.queryByText("All clear")).toBeNull();
     expect(view.queryByText(/Nothing to show/)).toBeNull();
   });

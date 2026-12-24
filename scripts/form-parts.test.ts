@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { auditFormParts, type FormPartRule } from "./check-form-parts.logic.ts";
+import { auditFormParts } from "./check-form-parts.logic.ts";
 
 /**
  * Hand-written forms use the parts of the kit (see `check-form-parts.logic.ts`):
@@ -10,12 +10,6 @@ import { auditFormParts, type FormPartRule } from "./check-form-parts.logic.ts";
  * problem, one save bar.
  */
 const ROOT = join(import.meta.dir, "..");
-
-/**
- * Pages that another batch of the 1.0 review rewrites. The list only shrinks:
- * an entry that is clean fails, so nobody forgets to take it out.
- */
-const PENDING: Readonly<Record<string, FormPartRule>> = {};
 
 describe("form parts", () => {
   test("no form draws a part of the kit by hand", () => {
@@ -30,8 +24,7 @@ describe("form parts", () => {
       }
     }
     expect(files).toBeGreaterThan(500);
-    const pending = Object.entries(PENDING).map(([file, rule]) => `${file}: ${rule}`);
-    expect(findings.toSorted()).toEqual(pending.toSorted());
+    expect(findings).toEqual([]);
   });
 
   test("finds each part", () => {

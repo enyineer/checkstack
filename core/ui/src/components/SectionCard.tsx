@@ -1,9 +1,10 @@
 import React from "react";
 import { Link } from "react-router";
-import { AlertTriangle, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { StatusOrNeutral } from "@checkstack/common";
 import { cn, focusRing, touchTarget, touchTargetHeight, linkClass } from "../utils";
 import { Button } from "./Button";
+import { QueryErrorState, type QueryErrorStateProps } from "./QueryErrorState";
 import { Skeleton } from "./Skeleton";
 import { Subheading } from "./Subheading";
 import { useDisclosure } from "./Disclosure";
@@ -26,7 +27,7 @@ import { formatNumber } from "../formatting";
  *    a list can run edge to edge with hairline dividers.
  *  - A row is {@link SectionCardRow}; a sub-heading is
  *    {@link SectionCardSubheading}; an empty or failed part is one
- *    {@link SectionCardMessage} line.
+ *    {@link SectionCardMessage} line, a failed one the {@link SectionCardError}.
  *  - Loading is {@link SectionCardSkeleton}, built from the same header and
  *    the same row height, so the data arriving moves nothing.
  *
@@ -362,32 +363,28 @@ export const SectionCardRow: React.FC<SectionCardRowProps> = ({
   );
 };
 
-/**
- * One muted line for a part with nothing to show ("No SLOs yet · Create SLO")
- * or one that failed to load. An error line is an alert; it never reads as
- * "empty".
- */
+/** One muted line for a part with nothing to show ("No SLOs yet · Create SLO"). */
 export const SectionCardMessage: React.FC<{
-  kind?: "empty" | "error";
   children: React.ReactNode;
-  /** A trailing {@link SectionCardAction} ("Retry", "Create SLO"). */
+  /** A trailing {@link SectionCardAction} ("Create SLO"). */
   action?: React.ReactNode;
   className?: string;
-}> = ({ kind = "empty", children, action, className }) => (
+}> = ({ children, action, className }) => (
   <div
-    role={kind === "error" ? "alert" : undefined}
     className={cn(
       "flex min-h-10 flex-wrap items-center gap-x-2 gap-y-0.5 px-4 py-2 text-sm text-muted-foreground",
       className,
     )}
   >
-    {kind === "error" && (
-      <AlertTriangle aria-hidden className="size-4 shrink-0 text-warning" />
-    )}
     <span className="min-w-0">{children}</span>
     {action}
   </div>
 );
+
+/** One line for a part that failed to load, with "Try again". It never reads as "empty". */
+export const SectionCardError: React.FC<
+  Pick<QueryErrorStateProps, "error" | "resource" | "onRetry">
+> = (props) => <QueryErrorState compact className="px-4 py-2.5" {...props} />;
 
 interface SectionCardActionBaseProps {
   children: React.ReactNode;

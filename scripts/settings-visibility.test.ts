@@ -17,6 +17,7 @@ import {
   presetForLevel,
   rulesForCapabilities,
   qualifyResourceType,
+  resolveText,
   type ContributedSettingsSection,
   type ResolvedSettingsPage,
   type SettingsPageDescriptor,
@@ -321,5 +322,38 @@ describe("a closed settings page says one thing (X-5)", () => {
       if (!oneSentence(reason) || !oneSentence(ask)) vague.push(`${page.id}: ${reason} ${ask}`);
     }
     expect(vague).toEqual([]);
+  });
+});
+
+/**
+ * The settings sidebar is one fixed column (`w-56`, 224px). What is left for a
+ * label beside its icon is 163px. The open page is bold, so bold is what has to
+ * fit. Widths are those of the interface font in em, rounded up.
+ */
+const NAV_LABEL_PX = 163;
+const NAV_FONT_PX = 14;
+
+function boldWidthPx({ text }: { text: string }): number {
+  const em = [...text].reduce((sum, char) => {
+    if (/[\siljtfrI.,'()]/.test(char)) return sum + 0.36;
+    if (/[mwMW]/.test(char)) return sum + 0.94;
+    if (/[A-Z]/.test(char)) return sum + 0.75;
+    return sum + 0.61;
+  }, 0);
+  return em * NAV_FONT_PX;
+}
+
+describe("the settings sidebar", () => {
+  it("has room for the whole name of every page", async () => {
+    const labels: string[] = [];
+    for await (const file of new Glob("{core,plugins}/*-common/src/settings.ts").scan(".")) {
+      const mod = (await import(`../${file}`)) as Record<string, unknown>;
+      for (const exported of Object.values(mod)) {
+        if (isSettingsPageDescriptor(exported)) labels.push(resolveText(exported.label));
+      }
+    }
+    expect(labels.length).toBeGreaterThan(25);
+    expect(labels.filter((text) => boldWidthPx({ text }) > NAV_LABEL_PX)).toEqual([]);
+    expect(boldWidthPx({ text: "Search and navigation statistics" })).toBeGreaterThan(NAV_LABEL_PX);
   });
 });

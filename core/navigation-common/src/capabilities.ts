@@ -12,7 +12,7 @@ export const navigationCapabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
     manageFindability: {
-      title: "Manage search and navigation statistics",
+      title: "Manage search statistics",
       description:
         "Turn the statistics on or off, read them and delete them.",
       level: "admin",

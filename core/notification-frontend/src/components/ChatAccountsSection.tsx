@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router";
 import {
   Alert,
   Button,
-  Card,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -72,9 +71,9 @@ export function ChatAccountsSection() {
         ) : (
           <div className="space-y-2">
             {accountsRead.data.map((account) => (
-              <Card
+              <Panel
                 key={`${account.strategyId}:${account.externalUserId}`}
-                className="flex items-center justify-between gap-3 bg-card p-[var(--d-pad)]"
+                className="flex items-center justify-between gap-3"
               >
                 <div className="min-w-0">
                   <p className="font-medium">
@@ -100,7 +99,7 @@ export function ChatAccountsSection() {
                   <LinkHorizontalOff className="mr-1.5 h-3.5 w-3.5" />
                   Disconnect
                 </Button>
-              </Card>
+              </Panel>
             ))}
           </div>
         )}

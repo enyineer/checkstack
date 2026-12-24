@@ -14,9 +14,10 @@ import {
   AlertTitle,
   Badge,
   LoadingSpinner,
+  Panel,
   QueryErrorState,
-  SectionCard,
   SettingsLink,
+  Subheading,
 } from "@checkstack/ui";
 import {
   anyInstalling,
@@ -72,16 +73,15 @@ export function SpeechRequirementStepView({
   const pods = subject?.pods ?? [];
 
   return (
-    <SectionCard
-      title="Install a voice"
-      badge={
-        ready ? <Badge>Ready</Badge> : <Badge variant="outline">Required</Badge>
-      }
+    <Panel
+      className="space-y-3"
       data-testid="install-voice-step"
       data-state={readiness.state}
     >
-      <div className="space-y-3 p-4">
-
+      <div className="flex flex-wrap items-center gap-2">
+        <Subheading>Install a voice</Subheading>
+        {ready ? <Badge>Ready</Badge> : <Badge variant="outline">Required</Badge>}
+      </div>
       {ready && (
         <p
           className="text-sm text-muted-foreground"
@@ -153,8 +153,7 @@ export function SpeechRequirementStepView({
         For another voice, your own speech server or a cloud service, see{" "}
         <SettingsLink page={voiceSettingsPage} section="speech" />.
       </p>
-      </div>
-    </SectionCard>
+    </Panel>
   );
 }
 

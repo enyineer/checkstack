@@ -41,7 +41,6 @@ import {
   Badge,
   Button,
   CancelButton,
-  Card,
   Checkbox,
   Disclosure,
   FactList,
@@ -1435,11 +1434,7 @@ export function SpeechLibraryView({
       {(["tts", "stt"] as const).some((kind) =>
         hasDefaultChoice({ library, kind }),
       ) && (
-        <Card
-          role="region"
-          aria-label="Defaults"
-          className="grid gap-4 p-4 sm:grid-cols-2"
-        >
+        <section aria-label="Defaults" className="grid gap-4 sm:grid-cols-2">
           {(["tts", "stt"] as const)
             .filter((kind) => hasDefaultChoice({ library, kind }))
             .map((kind) => (
@@ -1452,7 +1447,7 @@ export function SpeechLibraryView({
                 onChange={(next) => onDefaults({ [kind]: next })}
               />
             ))}
-        </Card>
+        </section>
       )}
       {options.length > 1 && (
         <div className="max-w-xs space-y-1">

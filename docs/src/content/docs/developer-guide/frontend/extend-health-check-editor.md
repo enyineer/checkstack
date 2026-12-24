@@ -294,7 +294,7 @@ ext.slot(AssignmentSettingsSectionSlot, {
 Rules for sections:
 
 - Respect `readOnly`: the caller cannot change the check (no access, or a GitOps lock). Render values, disable inputs, and report `dirty: false`.
-- Throw from `save` to report a failure; the page keeps the part staged and offers Retry. Do not show your own error toast.
+- Throw from `save` to report a failure; the page keeps the part staged and offers "Try again". Do not show your own error toast.
 - Give every container its own opaque surface (`bg-card`), and gate any query with `enabled` on what the section needs (for example a saved `configurationId`).
 - A section is mounted for every check type: return `null` when it does not apply.
 

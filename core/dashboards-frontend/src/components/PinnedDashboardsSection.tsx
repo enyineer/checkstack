@@ -7,7 +7,7 @@ import {
   usePluginClient,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute, CHANGES_SAVED, loadErrorText } from "@checkstack/common";
+import { resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import {
   DashboardsApi,
   dashboardsRoutes,
@@ -16,6 +16,7 @@ import {
 import {
   QueryErrorState,
   SectionCard,
+  SectionCardError,
   SectionCardAction,
   SectionCardIconButton,
   SectionCardMessage,
@@ -157,14 +158,11 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
   if (home.error) {
     return (
       <SectionCard title="Your dashboards">
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void home.refetch()}>Try again</SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "your dashboards" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={home.error}
+          resource="your dashboards"
+          onRetry={() => void home.refetch()}
+        />
       </SectionCard>
     );
   }
@@ -242,16 +240,11 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
     >
       {dashboards.length === 0 ? (
         available.state === "error" ? (
-          <SectionCardMessage
-            kind="error"
-            action={
-              <SectionCardAction onClick={() => void available.refetch()}>
-                Try again
-              </SectionCardAction>
-            }
-          >
-            {loadErrorText({ thing: "the dashboards" })}
-          </SectionCardMessage>
+          <SectionCardError
+          error={available.error}
+          resource="the dashboards"
+          onRetry={() => void available.refetch()}
+        />
         ) : noneExist ? (
           <SectionCardMessage
             action={

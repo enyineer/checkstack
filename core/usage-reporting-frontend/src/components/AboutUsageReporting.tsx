@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { BarChart3 } from "lucide-react";
-import { Card, CardContent, linkClass } from "@checkstack/ui";
+import { SettingsSection, linkClass } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import {
@@ -28,8 +28,8 @@ export function AboutUsageReporting(): React.ReactElement | null {
   const level: UsageReportingLevel = status.level;
 
   return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center gap-2 py-3 text-sm">
+    <SettingsSection id="usage-reports">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <BarChart3
           className="h-4 w-4 text-muted-foreground"
           aria-hidden="true"
@@ -49,7 +49,7 @@ export function AboutUsageReporting(): React.ReactElement | null {
             Review in settings
           </Link>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

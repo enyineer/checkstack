@@ -228,7 +228,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
   if (mode === "edit" && editor.isError && isRefusal(editor.error)) return notFound;
   if (mode === "edit" && editor.isError) {
     return (
-      <PageLayout title={title}>
+      <PageLayout maxWidth="full" title={title}>
         <QueryErrorState error={editor.error} onRetry={editor.refetch} resource="announcement" />
       </PageLayout>
     );

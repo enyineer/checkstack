@@ -3,12 +3,8 @@ import React from "react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { QueueApi, queueLagThresholds } from "@checkstack/queue-common";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   SettingsForm,
+  SettingsSection,
 } from "@checkstack/ui";
 
 /**
@@ -26,24 +22,19 @@ export function WaitingJobsCard(): React.ReactElement {
   });
 
   return (
-    <Card className="bg-card" id="field-lag-thresholds">
-      <CardHeader>
-        <CardTitle>Waiting jobs</CardTitle>
-        <CardDescription>
-          Many waiting jobs mean that checks and alerts run late. Choose when you want to hear about
-          it.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection
+      id="waiting-jobs"
+      title="Waiting jobs"
+      description="Many waiting jobs mean that checks and alerts run late. Choose when you want to hear about it."
+    >
+      <div id="field-lag-thresholds" className="scroll-mt-4">
         <SettingsForm
           settings={queueLagThresholds}
           value={data?.thresholds}
-          onSave={(value) =>
-            save.mutateAsync(value)
-          }
+          onSave={(value) => save.mutateAsync(value)}
           pending={save.isPending}
         />
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

@@ -11,6 +11,7 @@ import {
   canScrollTo,
   createScrollPositionStore,
   decideScrollAction,
+  mayRestoreFirstEntry,
   scrollPositionKey,
   type ScrollAction,
 } from "./scroll-restoration.logic";
@@ -95,6 +96,12 @@ function apply({ action }: { action: ScrollAction }): (() => void) | undefined {
   }
 }
 
+/** "navigate", "reload" or "back_forward"; undefined where the browser does not say. */
+function pageLoadType(): string | undefined {
+  const [entry] = performance.getEntriesByType("navigation");
+  return entry instanceof PerformanceNavigationTiming ? entry.type : undefined;
+}
+
 /**
  * Scroll behavior across navigations, for whatever scrolls the page (the
  * document below md, `<main>` from md up; see `shell-scroll` in core/ui).
@@ -155,7 +162,12 @@ export function ShellScrollRestoration(): null {
       previousPathname: previousPathname.current,
       pathname: location.pathname,
       hash: location.hash,
-      saved: store.current.get(positionKey),
+      saved: mayRestoreFirstEntry({
+        previousPathname: previousPathname.current,
+        pageLoad: pageLoadType(),
+      })
+        ? store.current.get(positionKey)
+        : undefined,
     });
     previousPathname.current = location.pathname;
     return apply({ action });

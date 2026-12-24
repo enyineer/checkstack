@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
-import { userFacingErrorText, doneText, loadErrorText } from "@checkstack/common";
+import { userFacingErrorText, doneText } from "@checkstack/common";
 import {
+  QueryErrorState,
   Button,
   DeleteIconButton,
   FormError,
@@ -346,13 +347,21 @@ export const AttachmentsSection: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">
-              {usableSecretsRead.state === "error"
-                ? loadErrorText({ thing: "the secrets you may use" })
-                : usableSecrets.length === 0
+            {usableSecretsRead.state === "error" ? (
+              <QueryErrorState
+                compact
+                className="text-xs"
+                error={usableSecretsRead.error}
+                resource="the secrets you may use"
+                onRetry={() => void usableSecretsRead.refetch()}
+              />
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {usableSecrets.length === 0
                   ? "You may not use any secret as a service key. Ask an administrator for the right to use secrets."
                   : "On-call alerts are also sent to the tool this schedule comes from, with this secret as the service key, and closed there too."}
-            </p>
+              </p>
+            )}
           </div>
         )}
         {canRaiseAlerts && serviceSecret && (

@@ -14,6 +14,7 @@ import { MaintenanceApi, maintenanceRoutes } from "@checkstack/maintenance-commo
 import { ProblemsApi } from "@checkstack/problems-common";
 import { useHomeScopeSystemIds } from "@checkstack/triage-common";
 import {
+  SectionCardError,
   SectionCard,
   SectionCardAction,
   SectionCardBlock,
@@ -104,16 +105,6 @@ const SloLine: React.FC<{ row: HomeSloRow }> = ({ row }) => {
   );
 };
 
-/** "Could not load X. Try again" on one line. */
-const LoadError: React.FC<{ what: string; onRetry: () => void }> = ({ what, onRetry }) => (
-  <SectionCardMessage
-    kind="error"
-    action={<SectionCardAction onClick={onRetry}>Try again</SectionCardAction>}
-  >
-    {loadErrorText({ thing: what })}
-  </SectionCardMessage>
-);
-
 /** One part is "shown" when it has content or an error to report. */
 const speaks = (read: GatedRead<unknown>): boolean =>
   read.state === "ready" || read.state === "error";
@@ -194,7 +185,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   if (scope.state === "error") {
     return (
       <SectionCard title={TITLE}>
-        <LoadError what="the reliability" onRetry={() => void scope.refetch()} />
+        <SectionCardError error={scope.error} resource="the reliability" onRetry={() => void scope.refetch()} />
       </SectionCard>
     );
   }
@@ -230,7 +221,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
       meta={summary || undefined}
     >
       {slos.state === "error" && (
-        <LoadError what="the SLOs" onRetry={() => void slos.refetch()} />
+        <SectionCardError error={slos.error} resource="the SLOs" onRetry={() => void slos.refetch()} />
       )}
       {sloView && sloView.total > 0 && (
         <SectionCardBlock heading="SLOs by downtime left">
@@ -268,7 +259,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         </SectionCardMessage>
       )}
       {recurring.state === "error" && (
-        <LoadError what="the recurring problems" onRetry={() => void recurring.refetch()} />
+        <SectionCardError error={recurring.error} resource="the recurring problems" onRetry={() => void recurring.refetch()} />
       )}
       {recurringItems.length > 0 && (
         <SectionCardBlock heading="Keeps coming back">
@@ -284,7 +275,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         </SectionCardBlock>
       )}
       {maintenance.state === "error" && (
-        <LoadError what="the maintenance" onRetry={() => void maintenance.refetch()} />
+        <SectionCardError error={maintenance.error} resource="the maintenance" onRetry={() => void maintenance.refetch()} />
       )}
       {nextWindows.length > 0 && (
         <SectionCardBlock heading="Next maintenance">

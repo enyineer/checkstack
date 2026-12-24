@@ -218,28 +218,20 @@ export const DnsRecordsViewer: React.FC<ResultViewerSlotContext> = (
       {model.values.length === 0 ? (
         <p className="text-sm text-muted-foreground">No records returned.</p>
       ) : (
-        <Table density="compact" scrollAriaLabel="DNS records">
-          <TableHeader className="sr-only">
-            <TableRow>
-              <TableHead>Type</TableHead>
-              <TableHead>Value</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {model.values.map((value, index) => (
-              <TableRow key={`${index}-${value}`}>
-                <TableCell className="w-16 text-xs text-muted-foreground">
-                  {model.recordType ?? ""}
-                </TableCell>
-                <TableCell className="[overflow-wrap:anywhere]">
-                  <Pickable context={context} field="values" value={value} label="Records">
-                    {value}
-                  </Pickable>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+        <ul className="divide-y divide-border text-sm" aria-label="DNS records">
+          {model.values.map((value, index) => (
+            <li key={`${index}-${value}`} className="flex gap-3 py-1.5">
+              <span className="w-12 shrink-0 text-xs leading-5 text-muted-foreground">
+                {model.recordType ?? ""}
+              </span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <Pickable context={context} field="values" value={value} label="Records">
+                  {value}
+                </Pickable>
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
     </section>
   );

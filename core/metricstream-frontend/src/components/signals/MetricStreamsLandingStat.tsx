@@ -1,8 +1,8 @@
-import { loadErrorText } from "@checkstack/common";
 import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { filterStreamsByEnvironment } from "@checkstack/telemetry-common";
-import { formatNumber } from "@checkstack/ui";
+import {
+  QueryErrorState, formatNumber } from "@checkstack/ui";
 
 /**
  * "metric streams" count on the Explore > Signals landing card
@@ -17,10 +17,9 @@ export function MetricStreamsLandingStat() {
   const read = client.listStreams.useGatedQuery();
   // A failed count says so instead of vanishing (or reading as zero).
   if (read.state === "error") {
+    // The card is a link, so there is no "Try again" in it.
     return (
-      <span className="mr-3 inline-block text-muted-foreground">
-        {loadErrorText({ thing: "the metric streams" })}
-      </span>
+      <QueryErrorState compact error={read.error} resource="the metric streams" />
     );
   }
   if (read.state !== "ready") return null;

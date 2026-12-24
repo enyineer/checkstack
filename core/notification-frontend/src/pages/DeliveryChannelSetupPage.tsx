@@ -78,7 +78,7 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   const title = strategy?.displayName ?? "Delivery channel";
   if (strategiesRead.state === "error") {
     return (
-      <PageLayout title={title} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={title} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={strategiesRead.error}
           resource="delivery channels"
@@ -89,7 +89,7 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   }
   if (gate.loading || strategies === undefined) {
     return (
-      <PageLayout title={title} loading allowed={gate.allowed}>
+      <PageLayout maxWidth="full" title={title} loading allowed={gate.allowed}>
         <LoadingSkeleton kind="form" />
       </PageLayout>
     );

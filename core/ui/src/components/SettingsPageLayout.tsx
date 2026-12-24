@@ -151,6 +151,11 @@ export interface SettingsSectionProps {
   /** Section id; the card is the scroll target of `/settings/<page>/<id>`. */
   id: string;
   title?: string;
+  /**
+   * Show the title also when the section is alone: it says something the page
+   * title and the tab do not, or another block stands beside the section.
+   */
+  keepTitle?: boolean;
   description?: React.ReactNode;
   /** Section-level actions (outline buttons; the page owns the filled one). */
   actions?: React.ReactNode;
@@ -171,6 +176,7 @@ export interface SettingsSectionProps {
 export function SettingsSection({
   id,
   title,
+  keepTitle = false,
   description,
   actions,
   className,
@@ -187,7 +193,7 @@ export function SettingsSection({
   const showDescription =
     Boolean(description) &&
     !(alone && census.described && typeof description === "string");
-  const showTitle = Boolean(title) && !alone;
+  const showTitle = Boolean(title) && (keepTitle || !alone);
   return (
     <section
       id={`section-${id}`}

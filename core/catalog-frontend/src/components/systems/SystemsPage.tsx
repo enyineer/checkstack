@@ -1,4 +1,3 @@
-import { loadErrorText } from "@checkstack/common";
 import React, { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Plus } from "lucide-react";
@@ -16,9 +15,11 @@ import {
   type CatalogHealthStatuses,
 } from "@checkstack/catalog-common";
 import {
+  QueryErrorState,
   AccessDenied,
   Button,
   NoResultsState,
+  activeNarrowing,
   PageLayout,
   SegmentedControl,
   Skeleton,
@@ -215,17 +216,7 @@ const SystemsBrowse: React.FC<{
   const renderCoverageUnavailable = () => {
     if (coverageQuery.state === "error") {
       return (
-        <p className="text-sm text-muted-foreground" role="status">
-          {loadErrorText({ thing: "the systems with this gap" })}{" "}
-          <Button
-            variant="link"
-            size="sm"
-            className="h-auto px-0"
-            onClick={() => void coverageQuery.refetch()}
-          >
-            Try again
-          </Button>
-        </p>
+        <QueryErrorState compact error={coverageQuery.error} resource="the systems with this gap" onRetry={() => void coverageQuery.refetch()} />
       );
     }
     if (coverageQuery.state === "denied") {
@@ -264,6 +255,7 @@ const SystemsBrowse: React.FC<{
             resource="systems"
             hint="No system you can see has this gap in this scope."
             onClear={removeCoverageFilter}
+            active={{ search: false, filters: true }}
           />
         </div>
       );
@@ -293,10 +285,7 @@ const SystemsBrowse: React.FC<{
       <div className="space-y-4">
         {coverageBar}
         {issuesQuery.state === "error" && (
-          <p className="text-sm text-muted-foreground" role="status">
-            {loadErrorText({ thing: "the open issues" })} The status of each system reflects health checks
-            only.
-          </p>
+          <QueryErrorState compact error={issuesQuery.error} resource="the open issues" hint="The status of each system reflects health checks only." onRetry={() => void issuesQuery.refetch()} />
         )}
         <CatalogBrowseHealth systemIds={systemIds} onStatuses={handleStatuses} />
         <CatalogBrowseToolbar
@@ -320,7 +309,11 @@ const SystemsBrowse: React.FC<{
           />
         </CatalogBrowseToolbar>
         {isEmpty ? (
-          <NoResultsState resource="systems" onClear={browse.filters.clear} />
+          <NoResultsState
+            resource="systems"
+            onClear={browse.filters.clear}
+            active={activeNarrowing({ state: browse.filters.state })}
+          />
         ) : (
           // Provider plugins wrap the list in their bulk-data providers, so the
           // per-row badges read bulk data instead of fetching one by one.

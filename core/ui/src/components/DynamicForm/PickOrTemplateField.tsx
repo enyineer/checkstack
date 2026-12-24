@@ -1,4 +1,3 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { Braces, List } from "lucide-react";
 import { cn, focusRing, touchTargetHeight } from "../../utils";
@@ -7,9 +6,10 @@ import {
   TemplateValueInput,
   type TemplateCompletionProvider,
 } from "../TemplateValueInput";
+import { QueryErrorState } from "../QueryErrorState";
 import { DynamicOptionsField } from "./DynamicOptionsField";
 import { pickOrTemplateMode } from "./pickOrTemplate.logic";
-import type { DynamicOptionsFieldProps } from "./types";
+import type { DynamicOptionsFieldProps, OptionsFailure } from "./types";
 import type { FieldRow } from "./fieldRow.logic";
 
 export interface PickOrTemplateFieldProps
@@ -37,7 +37,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
   const { id, value, onChange } = picker;
   const valueString = value === undefined || value === null ? "" : String(value);
   const [manual, setManual] = React.useState<boolean | undefined>();
-  const [loadError, setLoadError] = React.useState<string | undefined>();
+  const [failure, setFailure] = React.useState<OptionsFailure | undefined>();
   const [loadedOptions, setLoadedOptions] = React.useState<
     ReadonlyArray<{ value: string }> | undefined
   >();
@@ -45,7 +45,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
   const mode = pickOrTemplateMode({
     value: valueString,
     options: loadedOptions,
-    loadError,
+    loadFailed: failure !== undefined,
     userChoice: manual,
   });
 
@@ -54,7 +54,7 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
       {...row}
       htmlFor={id}
       action={
-        loadError ? undefined : (
+        failure ? undefined : (
           <button
             type="button"
             onClick={() => setManual(mode === "pick")}
@@ -84,9 +84,9 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
         <DynamicOptionsField
           {...picker}
           id={mode === "pick" ? id : `${id}-list`}
-          onOptionsLoaded={({ options, error }) => {
+          onOptionsLoaded={({ options, failure: next }) => {
             setLoadedOptions(options);
-            setLoadError(error);
+            setFailure(next);
           }}
         />
       </div>
@@ -101,11 +101,15 @@ export const PickOrTemplateField: React.FC<PickOrTemplateFieldProps> = (
             invalid={props.invalid}
             ariaDescribedBy={props.errorId}
           />
-          {loadError && (
-            <p className="mt-1 text-xs text-muted-foreground">
-              {loadErrorText({ thing: "the list" })} ({loadError}) Enter an id or a
-              template.
-            </p>
+          {failure && (
+            <QueryErrorState
+              compact
+              className="mt-1 text-xs"
+              error={failure.error}
+              resource="the list"
+              hint="Enter an id or a template."
+              onRetry={failure.retry}
+            />
           )}
         </>
       )}

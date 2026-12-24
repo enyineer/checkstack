@@ -21,6 +21,7 @@ import { Card } from "../src/components/Card";
 import { Checkbox } from "../src/components/Checkbox";
 import { Label } from "../src/components/Label";
 import { ListEmptyState } from "../src/components/ListEmptyState";
+import { SettingsSection } from "../src/components/SettingsPageLayout";
 import { Tabs } from "../src/components/Tabs";
 
 const meta: Meta = {
@@ -318,7 +319,7 @@ export const RowDetails: Story = {
   ),
 };
 
-/** Inside a card of the page: no second panel, and the controls keep their distance. */
+/** Fills a card without padding: no second panel, and the controls keep their distance. */
 export const InsideACard: Story = {
   render: () => (
     <Card className="p-0">
@@ -330,7 +331,7 @@ export const InsideACard: Story = {
         columns={columns}
         noun={noun}
         getRowId={(service) => service.id}
-        surface={false}
+        surface="flush"
         toolbar={
           <Button size="sm">
             <Plus className="size-4" />
@@ -340,6 +341,26 @@ export const InsideACard: Story = {
       />
     </Card>
   ),
+};
+
+/** Inside a section with padding: search bar, rows and cards line up with the section. */
+export const InsideASection: Story = {
+  render: () => (
+    <SettingsSection id="services" title="Services" description="What we watch.">
+      <DataTable
+        data={services}
+        columns={columns}
+        noun={noun}
+        getRowId={(service) => service.id}
+        surface={false}
+      />
+    </SettingsSection>
+  ),
+};
+
+export const InsideASectionPhone: Story = {
+  ...InsideASection,
+  globals: { viewport: { value: "phone" } },
 };
 
 /**

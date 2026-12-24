@@ -55,9 +55,29 @@ describe("PageHeader responsive layout", () => {
 
   it("caps the actions at the page width and wraps the page's own wrapper", () => {
     const { actionsBox } = renderHeader();
-    for (const cls of ["max-w-full", "flex-wrap", "[&>div]:flex-wrap"]) {
+    for (const cls of ["flex-wrap", "[&>div]:flex-wrap"]) {
       expect(actionsBox.className).toContain(cls);
     }
+    // The row of the actions and the "..." menu is what the page width caps.
+    expect(actionsBox.parentElement?.className).toContain("max-w-full");
+  });
+});
+
+describe("PageHeader menu", () => {
+  it("keeps the ... menu out of the wrapping buttons, so it stays beside the main one", () => {
+    const { getByText } = render(
+      <PageHeader
+        title="Checkout"
+        actions={<button type="button">Publish</button>}
+        moreActions={<button type="button">Menu</button>}
+      />,
+    );
+    const buttons = getByText("Publish").parentElement;
+    const row = buttons?.parentElement;
+    expect(buttons?.className).toContain("flex-wrap");
+    expect(buttons?.contains(getByText("Menu"))).toBe(false);
+    expect(row?.contains(getByText("Menu"))).toBe(true);
+    expect(row?.className).not.toContain("flex-wrap");
   });
 });
 

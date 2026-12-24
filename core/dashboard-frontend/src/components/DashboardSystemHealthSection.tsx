@@ -1,4 +1,3 @@
-import { loadErrorText } from "@checkstack/common";
 import React, { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
@@ -10,6 +9,7 @@ import {
 } from "@checkstack/catalog-common";
 import {
   SectionCard,
+  SectionCardError,
   SectionCardAction,
   SectionCardList,
   SectionCardMessage,
@@ -110,16 +110,11 @@ export const DashboardSystemHealthSection: React.FC = () => {
   if (issuesQuery.state === "error") {
     return (
       <SectionCard {...frameProps}>
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void issuesQuery.refetch()}>
-              Retry
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the system health" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={issuesQuery.error}
+          resource="the system health"
+          onRetry={() => void issuesQuery.refetch()}
+        />
       </SectionCard>
     );
   }

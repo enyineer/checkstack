@@ -2,10 +2,6 @@ import React, { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Input,
   Label,
   Select,
@@ -17,6 +13,7 @@ import {
   FormRow,
   QueryErrorState,
   Spinner,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -193,11 +190,11 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
 
   return (
     <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Why can or can't someone do this?</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-5">
+      <SettingsSection
+        id="question"
+        keepTitle title="Why can or can't someone do this?"
+      >
+        <div className="flex flex-col gap-5">
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium text-foreground">
               Who
@@ -328,35 +325,30 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
               </p>
             )}
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </SettingsSection>
 
       {submitted && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Result</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {result.state === "error" ? (
-              <QueryErrorState
-                compact
-                error={result.error}
-                resource="the answer"
-                onRetry={() => void result.refetch()}
-              />
-            ) : result.state === "denied" ? (
-              <p className="text-sm text-muted-foreground">
-                You cannot check this access.
-              </p>
-            ) : result.state === "ready" ? (
-              <ExplainResultView
-                model={buildCheckerResultModel({ output: result.data })}
-              />
-            ) : (
-              <Spinner label="Checking..." />
-            )}
-          </CardContent>
-        </Card>
+        <SettingsSection id="result" title="Result">
+          {result.state === "error" ? (
+            <QueryErrorState
+              compact
+              error={result.error}
+              resource="the answer"
+              onRetry={() => void result.refetch()}
+            />
+          ) : result.state === "denied" ? (
+            <p className="text-sm text-muted-foreground">
+              You cannot check this access.
+            </p>
+          ) : result.state === "ready" ? (
+            <ExplainResultView
+              model={buildCheckerResultModel({ output: result.data })}
+            />
+          ) : (
+            <Spinner label="Checking..." />
+          )}
+        </SettingsSection>
       )}
     </div>
   );

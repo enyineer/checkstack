@@ -367,7 +367,8 @@ test.describe("Systems & Catalog", () => {
     await expect(
       page.getByText("No systems match", { exact: true }),
     ).toBeVisible();
-    const clear = page.getByRole("button", { name: "Clear filters" });
+    // The search box has its own X with the same name.
+    const clear = page.getByRole("button", { name: "Clear search" }).filter({ hasText: "Clear search" });
     await expect(clear).toBeVisible();
 
     // Clearing filters restores the system. The all-healthy section collapses

@@ -1,11 +1,10 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import { useGlobalScopeOptional, usePluginClient } from "@checkstack/frontend-api";
 import type { HomeSectionContext } from "@checkstack/frontend-api";
 import { TriageApi } from "@checkstack/triage-common";
 import {
   SectionCard,
-  SectionCardAction,
+  SectionCardError,
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
@@ -37,16 +36,11 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
   if (read.state === "error") {
     return (
       <SectionCard title={TITLE}>
-        <SectionCardMessage
-          kind="error"
-          action={
-            <SectionCardAction onClick={() => void read.refetch()}>
-              Try again
-            </SectionCardAction>
-          }
-        >
-          {loadErrorText({ thing: "the gaps" })}
-        </SectionCardMessage>
+        <SectionCardError
+          error={read.error}
+          resource="the gaps"
+          onRetry={() => void read.refetch()}
+        />
       </SectionCard>
     );
   }

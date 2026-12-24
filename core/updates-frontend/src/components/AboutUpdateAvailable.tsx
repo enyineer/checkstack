@@ -1,6 +1,6 @@
 import React from "react";
 import { CircleArrowUp } from "lucide-react";
-import { Card, CardContent, linkClass } from "@checkstack/ui";
+import { SettingsSection, linkClass } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { UpdatesApi } from "@checkstack/updates-common";
 import { describeUpdateStatus } from "../logic/status-text";
@@ -21,8 +21,8 @@ export function AboutUpdateAvailable(): React.ReactElement | null {
   if (view.kind !== "available") return null;
 
   return (
-    <Card>
-      <CardContent className="flex flex-wrap items-center gap-2 py-3 text-sm">
+    <SettingsSection id="update-available">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
         <CircleArrowUp className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         <span className="text-foreground">
           Update available: <strong>{view.version}</strong>
@@ -37,7 +37,7 @@ export function AboutUpdateAvailable(): React.ReactElement | null {
             Release notes
           </a>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </SettingsSection>
   );
 }

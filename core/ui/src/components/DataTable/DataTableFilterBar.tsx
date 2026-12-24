@@ -18,7 +18,8 @@ import type { ListNoun } from "./list-columns";
 import { statusKindStyles } from "../status/status-styles";
 import {
   ANY_FACET_VALUE,
-  hasActiveTableFilters,
+  activeNarrowing,
+  clearNarrowingLabel,
   selectedFacetValue,
   withFacetValue,
   withQuery,
@@ -88,8 +89,8 @@ export function DataTableFilterBar<TView extends string = string>({
   /** How many rows are shown of how many, written at the end of the bar. */
   count?: { shown: number; total: number; noun?: ListNoun };
   /**
-   * Reset handler for the Clear button, which appears only while something is
-   * actually filtered. Omit to suppress the button entirely (a surface that
+   * Reset handler for the Clear button, which appears only while a filter is
+   * set and names what it clears ("Clear search and filters"). Omit to suppress the button entirely (a surface that
    * offers its own reset).
    */
   onClear?: () => void;
@@ -97,7 +98,7 @@ export function DataTableFilterBar<TView extends string = string>({
   /** Extra controls (a date range, a density toggle) appended to the row. */
   children?: React.ReactNode;
 }): React.ReactElement {
-  const active = hasActiveTableFilters(filters);
+  const active = activeNarrowing({ state: filters });
   const reasonId = React.useId();
 
   return (
@@ -207,10 +208,11 @@ export function DataTableFilterBar<TView extends string = string>({
         </span>
       )}
 
-      {onClear && active && (
+      {/* A search alone is cleared by the X in its box. */}
+      {onClear && active.filters && (
         <Button variant="ghost" size="sm" onClick={onClear}>
           <X className="size-4" />
-          Clear filters
+          {clearNarrowingLabel(active)}
         </Button>
       )}
     </div>

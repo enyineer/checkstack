@@ -16,6 +16,7 @@ import {
   type SecretListItem,
 } from "@checkstack/secrets-common";
 import {
+  QueryErrorState,
   Alert,
   AlertDescription,
   AlertTitle,
@@ -24,7 +25,7 @@ import {
   QueryBoundary,
   SettingsPageLayout,
 } from "@checkstack/ui";
-import { doneText, loadErrorText, userFacingErrorText } from "@checkstack/common";
+import { doneText, userFacingErrorText } from "@checkstack/common";
 import {
   teamCreateErrorMessage,
   useResourcesManagedBy,
@@ -195,18 +196,7 @@ const SettingsContent: React.FC = () => {
               </Alert>
             )}
             {usageQuery.state === "error" && (
-              <p className="text-sm text-muted-foreground">
-                {loadErrorText({ thing: "the usage" })} Used by is incomplete.{" "}
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="h-auto px-0"
-                  onClick={() => void usageQuery.refetch()}
-                >
-                  Try again
-                </Button>
-              </p>
+              <QueryErrorState compact error={usageQuery.error} resource="the usage" hint="The column 'Used by' is incomplete." onRetry={() => void usageQuery.refetch()} />
             )}
             {secrets.length > 0 && (
               <p className="text-sm text-muted-foreground">

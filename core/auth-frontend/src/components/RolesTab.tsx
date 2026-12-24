@@ -4,16 +4,13 @@ import { Lock, Plus } from "lucide-react";
 import {
   Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   useConfirm,
   DataTable,
   ActionIcon,
   type ListColumns,
   QueryErrorState,
   usePageCreateAction,
+  SettingsSection,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -203,110 +200,96 @@ export const RolesTab: React.FC<RolesTabProps> = ({
           resource="the list of permissions"
         />
       )}
-      <Card>
-        <CardHeader>
-          <CardTitle>Built-in roles</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="mb-4 text-sm text-muted-foreground">
-            Built-in roles cannot be changed. Duplicate one to change the copy.
-            New people get Viewer.
-          </p>
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {presets.map((role) => (
-              <li
-                key={role.id}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-card p-[var(--d-pad)]"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                      {role.name}
-                      <Badge variant="outline">
-                        <Lock className="mr-1 h-3 w-3" aria-hidden />
-                        Built-in
-                      </Badge>
-                      {userRoleIds.includes(role.id) && (
-                        <Badge variant="outline">Your role</Badge>
-                      )}
-                    </div>
-                    {role.description && (
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {role.description}
-                      </p>
+      <SettingsSection id="built-in-roles" title="Built-in roles">
+        <p className="mb-4 text-sm text-muted-foreground">
+          Built-in roles cannot be changed. Duplicate one to change the copy.
+          New people get Viewer.
+        </p>
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {presets.map((role) => (
+            <li
+              key={role.id}
+              className="flex flex-col gap-2 rounded-lg border border-border bg-card p-[var(--d-pad)]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
+                    {role.name}
+                    <Badge variant="outline">
+                      <Lock className="mr-1 h-3 w-3" aria-hidden />
+                      Built-in
+                    </Badge>
+                    {userRoleIds.includes(role.id) && (
+                      <Badge variant="outline">Your role</Badge>
                     )}
                   </div>
+                  {role.description && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {role.description}
+                    </p>
+                  )}
                 </div>
-                <div className="mt-auto flex items-center justify-between gap-2">
-                  <span className="text-xs text-muted-foreground">
-                    {presetSummary({ role, catalog })}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={!canCreate.allowed || catalog === undefined}
-                    onClick={() => openDuplicate(role)}
-                  >
-                    <ActionIcon kind="duplicate" className="mr-2 h-3.5 w-3.5" />
-                    Duplicate
-                    <span className="sr-only"> {role.name}</span>
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </CardContent>
-      </Card>
+              </div>
+              <div className="mt-auto flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  {presetSummary({ role, catalog })}
+                </span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={!canCreate.allowed || catalog === undefined}
+                  onClick={() => openDuplicate(role)}
+                >
+                  <ActionIcon kind="duplicate" className="mr-2 h-3.5 w-3.5" />
+                  Duplicate
+                  <span className="sr-only"> {role.name}</span>
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </SettingsSection>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Your own roles</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <DataTable
-            noun={{ singular: "role", plural: "roles" }}
-            data={customRoles}
-            columns={columns}
-            getRowId={(role) => role.id}
-            defaultSort={{ columnId: "role", direction: "asc" }}
-            emptyState={
-              <p className="text-muted-foreground">
-                No roles of your own yet. The built-in ones are enough for most
-                teams.
-              </p>
-            }
-          />
-        </CardContent>
-      </Card>
+      <SettingsSection id="your-own-roles" title="Your own roles">
+        <DataTable
+          surface={false}
+          noun={{ singular: "role", plural: "roles" }}
+          data={customRoles}
+          columns={columns}
+          getRowId={(role) => role.id}
+          defaultSort={{ columnId: "role", direction: "asc" }}
+          emptyState={
+            <p className="text-muted-foreground">
+              No roles of your own yet. The built-in ones are enough for most
+              teams.
+            </p>
+          }
+        />
+      </SettingsSection>
 
       {anonymous && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Visitors who are not signed in</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-prose text-sm text-muted-foreground">
-                {anonymous.capabilities.effective.length === 0
-                  ? "Right now they see nothing."
-                  : `Right now they have ${plural({
-                      count: anonymous.capabilities.effective.length,
-                      word: "permission",
-                    })}.`}
-              </p>
-              <Button asChild variant="secondary" size="sm">
-                <Link
-                  to={resolveRoute(authRoutes.routes.accessSection, {
-                    section: "guests",
-                  })}
-                >
-                  Choose what they can see
-                </Link>
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
+        <SettingsSection id="visitors-who-are-not-signed-in" title="Visitors who are not signed in">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-prose text-sm text-muted-foreground">
+              {anonymous.capabilities.effective.length === 0
+                ? "Right now they see nothing."
+                : `Right now they have ${plural({
+                    count: anonymous.capabilities.effective.length,
+                    word: "permission",
+                  })}.`}
+            </p>
+            <Button asChild variant="secondary" size="sm">
+              <Link
+                to={resolveRoute(authRoutes.routes.accessSection, {
+                  section: "guests",
+                })}
+              >
+                Choose what they can see
+              </Link>
+            </Button>
+          </div>
+        </SettingsSection>
       )}
 
     </div>

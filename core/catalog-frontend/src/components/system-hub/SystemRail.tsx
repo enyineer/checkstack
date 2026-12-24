@@ -7,7 +7,7 @@ import {
   useSlotExtensions,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute, resolveText, loadErrorText } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import {
   CatalogApi,
   catalogResourceTypes,
@@ -18,6 +18,7 @@ import {
 } from "@checkstack/catalog-common";
 import { ownershipPhrase, useResourcesManagedBy } from "@checkstack/auth-frontend";
 import {
+  QueryErrorState,
   cn,
   Panel,
   StatusRow,
@@ -113,7 +114,7 @@ const OwnerSection: React.FC<{ system: System }> = ({ system }) => {
         </ul>
       )}
       {contactsRead.state === "error" && (
-        <Muted>{loadErrorText({ thing: "the contacts" })}</Muted>
+        <QueryErrorState compact error={contactsRead.error} resource="the contacts" onRetry={() => void contactsRead.refetch()} />
       )}
     </RailSection>
   );
@@ -131,7 +132,7 @@ const DownstreamSection: React.FC<{
   if (situationRead.state === "error") {
     return (
       <RailSection title="Used by">
-        <Muted>{loadErrorText({ thing: "the systems that use this one" })}</Muted>
+        <QueryErrorState compact error={situationRead.error} resource="the systems that use this one" onRetry={() => void situationRead.refetch()} />
       </RailSection>
     );
   }
@@ -221,7 +222,7 @@ const RecentChangesSection: React.FC<{ systemId: string; now: Date }> = ({
     <RailSection title="Recent changes">
       {read.state === "loading" && <Skeleton className="h-4 w-3/4" />}
       {read.state === "error" && (
-        <Muted>{loadErrorText({ thing: "the recent changes" })}</Muted>
+        <QueryErrorState compact error={read.error} resource="the recent changes" onRetry={() => void read.refetch()} />
       )}
       {data && data.items.length === 0 && <Muted>No recent changes</Muted>}
       {data && data.items.length > 0 && (

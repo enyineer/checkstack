@@ -1,11 +1,10 @@
-import { loadErrorText } from "@checkstack/common";
 import React from "react";
 import {
+  QueryErrorState,
   Popover,
   PopoverTrigger,
   PopoverContent,
   LoadingSpinner,
-  FormError,
   Subheading,
   Button,
 } from "@checkstack/ui";
@@ -63,7 +62,7 @@ const TeamMemberList: React.FC<{ teamId: string; teamName: string }> = ({
         {teamName}
       </div>
       {team.state === "error" ? (
-        <FormError className="pl-4 text-xs">{loadErrorText({ thing: "the members" })}</FormError>
+        <QueryErrorState compact className="pl-4 text-xs" error={team.error} resource="the members" onRetry={() => void team.refetch()} />
       ) : team.state === "denied" ? (
         <p className="pl-4 text-xs italic text-muted-foreground">
           You can&apos;t see this team&apos;s members.

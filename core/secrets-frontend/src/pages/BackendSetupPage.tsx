@@ -72,7 +72,7 @@ export const BackendSetupPage: React.FC = () => {
 
   if (configRead.state === "error") {
     return (
-      <PageLayout title={TITLE} allowed={gate.allowed} loading={gate.loading}>
+      <PageLayout maxWidth="full" title={TITLE} allowed={gate.allowed} loading={gate.loading}>
         <QueryErrorState
           error={configRead.error}
           resource="settings"
@@ -83,7 +83,7 @@ export const BackendSetupPage: React.FC = () => {
   }
   if (gate.loading || config === undefined) {
     return (
-      <PageLayout title={TITLE} loading loadingKind="form" allowed={gate.allowed}>
+      <PageLayout maxWidth="full" title={TITLE} loading loadingKind="form" allowed={gate.allowed}>
         {null}
       </PageLayout>
     );

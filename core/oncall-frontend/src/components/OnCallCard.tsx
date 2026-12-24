@@ -6,10 +6,11 @@ import {
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
 import {
+  QueryErrorState,
   QueryBoundary,
   Skeleton,
   type QueryBoundaryProps,
@@ -138,9 +139,7 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   });
   if (read.state === "error") {
     return (
-      <p className="text-xs text-muted-foreground" role="status">
-        {loadErrorText({ thing: "the on-call alerts" })}
-      </p>
+      <QueryErrorState compact className="text-xs" error={read.error} resource="the on-call alerts" onRetry={() => void read.refetch()} />
     );
   }
   const pages = readyData(read) ?? [];
@@ -225,9 +224,7 @@ export const GroupOnCallCell: React.FC<{
   if (read.state === "loading") return <Skeleton className="h-4 w-24" />;
   if (read.state === "error") {
     return (
-      <span className="text-xs text-muted-foreground" role="status">
-        {loadErrorText({ thing: "who is on call" })}
-      </span>
+      <QueryErrorState compact className="text-xs" error={read.error} resource="who is on call" onRetry={() => void read.refetch()} />
     );
   }
   const result = readyData(read)?.groups[groupId];
