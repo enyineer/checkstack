@@ -150,6 +150,10 @@ export function ownerText({ model }: { model: OwnerModel }): string {
   return model.kind === "editor" ? `${model.team} (editor)` : model.team;
 }
 
+/** "Ada is", or "Ada and 2 others are". */
+const people = ({ name, others }: { name: string; others: number }): string =>
+  others > 0 ? `${name} and ${others} other${others === 1 ? "" : "s"} are` : `${name} is`;
+
 /**
  * Who has the row, in one line: "Alex Rivera is handling it, 44 min" once
  * somebody said so, "Ada is working on a problem here" when a problem names a
@@ -164,17 +168,15 @@ export function handlingText({
   responder?: TriageGroup["responder"];
   now: Date;
 }): string | null {
-  const people = (name: string, others: number): string =>
-    others > 0 ? `${name} and ${others} other${others === 1 ? "" : "s"} are` : `${name} is`;
   if (acknowledgement) {
     const others = responder
       ? (responder.others ?? 0) + (responder.userId === acknowledgement.byUserId ? 0 : 1)
       : 0;
     const age = ageText({ since: acknowledgement.at, now });
-    return `${people(acknowledgement.byName, others)} handling it${age === "" || age === "now" ? "" : `, ${age}`}`;
+    return `${people({ name: acknowledgement.byName, others })} handling it${age === "" || age === "now" ? "" : `, ${age}`}`;
   }
   if (!responder) return null;
-  return `${people(responder.name, responder.others ?? 0)} working on a problem here`;
+  return `${people({ name: responder.name, others: responder.others ?? 0 })} working on a problem here`;
 }
 
 /** One clickable count of the summary strip. */
