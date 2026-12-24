@@ -1,6 +1,6 @@
 import * as React from "react";
 import { cn, type ControlSize, controlHeightFor, focusRing } from "../utils";
-import { useFormControlId } from "./form-control-id";
+import { useFormControlId, useFormControlInvalid } from "./form-control-id";
 
 export interface InputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -34,8 +34,9 @@ export interface InputProps
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, invalid, appearance = "field", controlSize, leadingIcon, "aria-invalid": ariaInvalid, id, ...props }, ref) => {
-    const isInvalid = ariaInvalid ?? invalid;
     const controlId = useFormControlId(id);
+    const rowInvalid = useFormControlInvalid(controlId);
+    const isInvalid = ariaInvalid ?? invalid ?? (rowInvalid || undefined);
     const input = (
       <input
         id={controlId}

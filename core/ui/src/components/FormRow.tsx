@@ -4,7 +4,7 @@ import { cn } from "../utils";
 import { FieldHelp, type FieldHelpContent } from "./FieldHelp";
 import { FormError } from "./FormError";
 import { Label } from "./Label";
-import { FormControlIdContext } from "./form-control-id";
+import { FormControlErrorContext, FormControlIdContext } from "./form-control-id";
 
 /** A row spans four tracks: label line, help, control, error. */
 const FORM_ROW_SPAN = "row-span-4 mt-4";
@@ -93,13 +93,18 @@ export const FormRow: React.FC<FormRowProps> = ({
   const controlId = htmlFor ?? generatedId;
   const groupLabelId = group ? (labelId ?? `${controlId}-label`) : undefined;
   const inGrid = React.useContext(FormGridContext);
-  const control =
+  // The controls of a group are named one by one, never by the row's id.
+  const named =
     group || htmlFor === undefined ? (
-      // The controls of a group are named one by one, never by the row's id.
       <FormControlIdContext.Provider value={group ? undefined : generatedId}>{children}</FormControlIdContext.Provider>
     ) : (
       children
     );
+  const control = (
+    <FormControlErrorContext.Provider value={error && !group ? controlId : undefined}>
+      {named}
+    </FormControlErrorContext.Provider>
+  );
   const labelNode = (
     <Label
       id={groupLabelId ?? labelId}

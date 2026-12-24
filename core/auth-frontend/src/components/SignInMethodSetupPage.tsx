@@ -295,8 +295,7 @@ const SignInMethodSetupForm: React.FC<{ strategy: AuthStrategy; allowed: boolean
         label: `Let people sign in with ${strategy.label}`,
         description: strategyStatusDescription({
           displayName: strategy.label,
-          newcomersRefused:
-            !strategy.requiresManualRegistration && registration?.allowRegistration === false,
+          newcomersRefused: registration?.allowRegistration === false,
         }),
         disabled: !allowed,
       }}

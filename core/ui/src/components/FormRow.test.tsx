@@ -33,6 +33,28 @@ describe("FormRow", () => {
     expect(getByLabelText("Decimals").tagName).toBe("INPUT");
   });
 
+  it("marks the text field of a row with an error, and only that one", () => {
+    const { getByLabelText, getByPlaceholderText } = render(
+      <>
+        <FormRow label="Email" htmlFor="email" error="Enter an email.">
+          <Input id="email" />
+          <Input id="other" placeholder="second" />
+        </FormRow>
+        <FormRow label="Reason" error="Enter a reason.">
+          <Textarea />
+        </FormRow>
+        <FormRow label="Fine">
+          <Input />
+        </FormRow>
+      </>,
+    );
+    const invalid = (element: HTMLElement) => element.getAttribute("aria-invalid");
+    expect(invalid(getByLabelText("Email"))).toBe("true");
+    expect(invalid(getByLabelText("Reason"))).toBe("true");
+    expect(invalid(getByPlaceholderText("second"))).toBeNull();
+    expect(invalid(getByLabelText("Fine"))).toBeNull();
+  });
+
   it("keeps an explicit htmlFor / id pair", () => {
     const { getByLabelText } = render(
       <FormRow label="Name" htmlFor="own-id">

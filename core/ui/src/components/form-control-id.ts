@@ -15,3 +15,18 @@ export function useFormControlId(id: string | undefined): string | undefined {
   const rowId = React.useContext(FormControlIdContext);
   return id ?? rowId;
 }
+
+/**
+ * The id of the control whose row shows an error. An `Input` or `Textarea` with
+ * this id draws itself as invalid, so the red text always comes with a red
+ * border. Matched by id: a second input in the row stays as it is.
+ */
+export const FormControlErrorContext = createRegisteredContext<string | undefined>(
+  "ui.FormControlErrorContext",
+);
+
+/** Whether the labeled row around the control with this id shows an error. */
+export function useFormControlInvalid(id: string | undefined): boolean {
+  const failing = React.useContext(FormControlErrorContext);
+  return id !== undefined && id === failing;
+}
