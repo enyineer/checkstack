@@ -220,7 +220,7 @@ ext.slot(TopBarActionsSlot, {
 
 ### `core.shell.topbar.scope`
 
-Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin). Shown on every app page whose route keeps `scope.environment` on (the default).
+Global scope controls the shell cannot own because a domain plugin owns the data (the environment picker is contributed by the catalog plugin). Shown on every app page whose route declares `scope: { environment: true }`.
 
 - Export: `TopBarScopeSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`

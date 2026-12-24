@@ -3,7 +3,7 @@ title: "Global scope"
 description: "useGlobalScope: the environment and time range every app page shares, kept in the URL, sticky across pages, with pause and page defaults."
 ---
 
-The global scope is the environment and the time range that every app page shares. The top bar shows the controls (the environment picker and, on pages that opt in, the time range with its auto-refresh), and pages read the values with `useGlobalScope()` from `@checkstack/frontend-api`. The values live in the URL, so any address is shareable. This page describes the API; [App shell](/checkstack/developer-guide/frontend/app-shell/) describes the chrome around it.
+The global scope is the environment and the time range that every app page shares. The top bar shows the controls (the environment picker and the time range with its auto-refresh, each on the pages that opt in), and pages read the values with `useGlobalScope()` from `@checkstack/frontend-api`. The values live in the URL, so any address is shareable. This page describes the API; [App shell](/checkstack/developer-guide/frontend/app-shell/) describes the chrome around it.
 
 ## Read the scope
 
@@ -58,7 +58,7 @@ Use `resolved.start` / `resolved.end` in query inputs rather than resolving `tim
 
 ## Opt a route in
 
-A route declares which controls it uses with `scope` on its registration. The default is `{ environment: true, time: false }`, so a page that reads data over time opts in to the time range:
+A route declares which controls it uses with `scope` on its registration. There is no control by default: a page that reads `environmentId` declares `environment: true`, and one that reads data over time declares `time: true`.
 
 ```tsx
 createFrontendPlugin({
@@ -74,7 +74,10 @@ createFrontendPlugin({
 });
 ```
 
-Settings pages never show the time range, whatever the route declares. Home and the landing pages (`/monitors`, `/explore`, `/settings`) use the environment picker only. In-tree, the Signals explorer and the dashboards pages opt in to the time range.
+> [!IMPORTANT]
+> Declare `environment: true` exactly when the page reads the environment, itself or through a component or slot filler it renders. `scripts/environment-scope-routes.test.ts` follows the imports and slots of every page and fails in both directions: on a switch that changes nothing, and on a page that filters by an environment nobody can see.
+
+Settings pages never show the time range, whatever the route declares. Home, `/monitors` and `/explore` use the environment picker only. In-tree, the Signals explorer and the dashboards pages opt in to the time range.
 
 ## URL parameters
 
@@ -96,7 +99,7 @@ Invalid values are ignored as if absent. The pure helpers `readScopeParams` and 
 
 - **Time range.** Without `from` / `to` in the URL the range is `DEFAULT_TIME_RANGE` (`now-24h` to `now`) and relative ranges refresh every `DEFAULT_REFRESH_SECONDS` (30) seconds, unless the page registered its own defaults.
 - **Environment.** Without `env` in the URL the page uses the default environment: the user's own (stored by the navigation plugin) or else the organization's (`isDefault` on an environment, owned by the catalog). `env=all` overrides both.
-- **Sticky values.** A value the user chose (or arrived with in the URL) carries onto the next page that uses that control and whose URL has none. Links therefore never need to carry the scope. Only routes that declare a control get the sticky value written into their URL.
+- **Sticky values.** A value the user chose (or arrived with in the URL) carries onto the next page that uses that control and whose URL has none. Links therefore never need to carry the scope. Only routes that declare a control get the sticky value written into their URL. On other pages `environmentId` stays the chosen environment, so the counts in the sidebar do not change on the way.
 - **Pause.** The freshness marker in the top bar pauses and resumes. An absolute range (two fixed dates) is always paused. While paused the refresh tick stops and signal-driven query invalidations are buffered until the user resumes.
 
 ## Page defaults

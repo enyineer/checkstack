@@ -79,7 +79,7 @@ Keys are client-side only and follow a step across edits, deletes, reorders and 
     {
       id: "http",
       label: "HTTP",
-      searchPlaceholder: "Search steps",
+      searchFor: "steps",
       emptyText: "No step matches.",
       options: [
         { id: "request", label: "Request", category: "Basics", icon: "Globe", description: "Send a request" },

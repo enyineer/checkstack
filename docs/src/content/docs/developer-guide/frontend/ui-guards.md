@@ -93,8 +93,19 @@ export default [checkstack.configs.recommended];
 | `break-all` | `break-all`; it splits words that would fit on the next line |
 | `disclosure-without-chevron` | a `triggerProps` button in a file that draws no chevron |
 | `local-back-link` | a component named `BackLink`, or a `Link` that wraps `ArrowLeft` |
+| `raw-action-icon` | `Trash`, `Trash2`, `Pencil`, `Edit` and their variants imported from `lucide-react` |
+| `small-text` | text below 12px: `text-[11px]`, `fontSize={10}` |
+| `raw-cancel` | a button whose only word is "Cancel" |
+| `save-words` | a save button with words of its own ("Save limit"), or `saveLabel` |
+| `raw-link-class` | `text-link` with an underline in a class string; use `linkClass` |
+| `raw-alert-icon` | an icon as the first child of `Alert` |
+| `big-number` | display size with tabular digits, or a `KpiValue` in the code typeface |
+| `view-all` | "View all" outside `SectionCardAction` |
+| `search-words` | a placeholder that starts with "Search", "Filter" or "Find"; `searchPlaceholder`, `anyLabel` |
+| `header-words` | a column headed "Actions", "Owner", "State", "Title" and the like |
+| `hidden-focus` | a button or link with `outline-none` and nothing in its place |
 
-`unmarked-link`, `raw-enum-text`, `break-all` and `disclosure-without-chevron` also hold for `core/ui` itself (`KIT_RULES`); the kit is otherwise free to write raw elements.
+`unmarked-link`, `raw-enum-text`, `break-all`, `disclosure-without-chevron` and the rules from `raw-action-icon` down also hold for `core/ui` itself (`KIT_RULES` is the exact list); the kit is otherwise free to write raw elements.
 
 Every violation fails.
 

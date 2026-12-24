@@ -66,7 +66,7 @@ Thresholds color values by status (**Up**, **Degraded**, **Down**, or a neutral 
 
 ## Ad-hoc queries
 
-**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **Save to dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. The [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
+**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **New dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. The [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
 
 ```text
 /dashboards/explore?ds=logstream.logs&q=<encoded query>&system=<system id>
