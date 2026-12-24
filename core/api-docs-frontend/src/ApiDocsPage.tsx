@@ -87,12 +87,13 @@ function EndpointRow({
       open={open}
       onOpenChange={onToggle}
       label={
-        <>
+        // On a phone the name has its own line: beside the badges it shrank to a letter.
+        <span className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 sm:basis-0">
           <MethodChip method={endpoint.method} />
           <span className="flex min-w-0 flex-1 flex-col">
             <code
               className={cn(
-                "truncate font-mono text-sm font-medium",
+                "font-mono text-sm font-medium [overflow-wrap:anywhere] sm:truncate",
                 endpoint.deprecated && "line-through decoration-1",
               )}
             >
@@ -102,7 +103,7 @@ function EndpointRow({
               {endpoint.summary}
             </span>
           </span>
-        </>
+        </span>
       }
       trailing={
         <>
