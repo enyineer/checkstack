@@ -135,6 +135,24 @@ async function choose(view: View, trigger: RegExp, option: RegExp) {
 }
 
 describe("Backstage setup: one provider for the whole page", () => {
+  it("keeps the plan when somebody else adds a second provider", async () => {
+    const list = providers.slice(0, 1);
+    const view = await renderSetup({
+      list,
+      // The preview reads the list again, and by then there are two.
+      previewTeamSync: async ({ providerId }) => {
+        list.push(providers[1]!);
+        return teamPlan(providerId);
+      },
+    });
+    await view.findByRole("button", { name: "Preview team sync" });
+    fireEvent.click(button(view, "Preview team sync"));
+    await waitFor(() => expect(callsOf(view, "listImportProviders").length).toBeGreaterThan(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect((await view.findAllByText("Payments a")).length).toBeGreaterThan(0);
+    expect(view.queryByText("Choose the Backstage you want to work with.")).toBeNull();
+  });
+
   it("is chosen already when there is only one, and applying names the preview on the screen", async () => {
     const view = await renderSetup();
     expect(await view.findAllByRole("combobox", { name: /Backstage provider/ })).toHaveLength(1);

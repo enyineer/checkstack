@@ -200,7 +200,7 @@ async function widerThanScreen(page: Page): Promise<string[]> {
   });
 }
 
-/** The WCAG contrast ratio between a table cell's text and its painted background. */
+/** The WCAG contrast ratio between a table text and its painted background. */
 async function contrastRatioOfCell({
   page,
   text,
@@ -209,8 +209,9 @@ async function contrastRatioOfCell({
   text: string;
 }): Promise<number> {
   const pair = await page.evaluate((wanted: string) => {
-    const cell = [...document.querySelectorAll("td")].find((c) =>
-      c.textContent?.includes(wanted),
+    // The element that draws the text (a badge, a link), not the cell around it.
+    const cell = [...document.querySelectorAll("td, td *")].findLast(
+      (c) => c.textContent?.trim() === wanted,
     );
     if (!cell) throw new Error(`No table cell contains "${wanted}"`);
     let background = "rgb(255, 255, 255)";
@@ -374,13 +375,14 @@ test.describe("backstage setup", () => {
     await shot({ page, name: "bs-setup-import" });
 
     await setDarkAndSettle(page);
-    await shot({ page, name: "bs-setup-import-dark" });
     // The entity and system cells must be readable in dark (regression guard for
     // the light-mode-text-on-dark bug the screenshot used to show).
-    for (const text of ["ledger-api", "Ledger API"]) {
-      const ratio = await contrastRatioOfCell({ page, text });
-      expect(ratio, `contrast for "${text}" in dark`).toBeGreaterThanOrEqual(4.5);
+    for (const text of ["New", "ledger-api", "Ledger API"]) {
+      await expect
+        .poll(() => contrastRatioOfCell({ page, text }), { message: `contrast for "${text}" in dark` })
+        .toBeGreaterThanOrEqual(4.5);
     }
+    await shot({ page, name: "bs-setup-import-dark" });
     await setLight(page);
 
     // Team sync: the preview names the group's team, then applying it runs inline.

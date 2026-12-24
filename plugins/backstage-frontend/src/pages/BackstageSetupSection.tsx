@@ -57,8 +57,11 @@ function SetupForProvider({
   client: ReturnType<typeof usePluginClient<typeof BackstageApi>>;
   providers: readonly ProviderOption[];
 }): React.ReactElement {
-  const [chosenId, setChosenId] = useState<string | null>(null);
-  // With one provider there is nothing to choose.
+  // With one provider there is nothing to choose. It stays the chosen one when
+  // somebody adds a second, so an open preview does not go away.
+  const [chosenId, setChosenId] = useState<string | null>(() =>
+    providers.length === 1 ? providers[0]!.id : null,
+  );
   const providerId =
     providers.find(({ id }) => id === chosenId)?.id ??
     (providers.length === 1 ? providers[0]!.id : null);
