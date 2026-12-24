@@ -83,7 +83,7 @@ function describeRules({
   });
   return [
     described.unhealthy.length > 0
-      ? `Unhealthy unless ${described.unhealthy.join(", and ")}`
+      ? `Fails unless ${described.unhealthy.join(", and ")}`
       : "",
     described.degraded.length > 0
       ? `Degraded unless ${described.degraded.join(", and ")}`

@@ -1476,6 +1476,11 @@ function tlsSessionResultFields(): { tlsEstablished: HealthResultField<ZodBoolea
 function tlsSessionResultValues({ peer, }: { peer: TlsSessionPeer | undefined; }): { tlsEstablished: boolean; tlsProtocol?: string; certValid?: boolean; certSelfSigned?: boolean; certSubject?: string; certIssuer?: string; certDaysRemaining?: number; }
 ```
 
+### transportCause
+```ts
+function transportCause({ message, code, timedOut, }: { message: string | undefined; code?: string; timedOut?: boolean; }): string | undefined
+```
+
 ### truncateActual
 ```ts
 function truncateActual({ value }: { value: unknown; }): string

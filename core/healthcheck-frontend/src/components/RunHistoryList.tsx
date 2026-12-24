@@ -276,7 +276,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                       "rounded-sm px-2 py-0.5",
                     )}
                   >
-                    {Math.round(bucket.successRate)}% healthy · {bucket.runCount}{" "}
+                    {Math.round(bucket.successRate)}% passed · {bucket.runCount}{" "}
                     runs
                   </span>
                 </div>

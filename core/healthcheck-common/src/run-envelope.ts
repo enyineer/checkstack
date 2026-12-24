@@ -431,8 +431,12 @@ export function runToResultEnvelope({
     return typeof ms === "number" ? [{ id: key, label: RUN_TIMING_PHASE_LABELS[key], ms }] : [];
   });
 
+  // A check item without a result means the run could not complete, as in the
+  // run list and its filter. A test keeps "failed": its other items are graded.
+  const itemUnfinished = !valuesAsReceived && shape.status !== "healthy" && itemErrors.length > 0;
+
   return {
-    verdict: verdictOf({ status: shape.status, transportFailed }),
+    verdict: verdictOf({ status: shape.status, transportFailed: transportFailed || itemUnfinished }),
     summary: summary.slice(0, 2000),
     ...(shape.latencyMs === undefined ? {} : { durationMs: shape.latencyMs }),
     ...(at ? { at } : {}),

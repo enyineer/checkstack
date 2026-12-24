@@ -62,13 +62,13 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
   id: "open-incident-on-sustained-outage",
   label: "Open an incident when a system stays down",
   description:
-    "Opens an incident when a system you pick has been unhealthy or degraded for 10 minutes and resolves it once the system has been healthy for 10 minutes. Several failing checks share one incident, and systems in maintenance are skipped.",
+    "Opens an incident when a system you pick has been down or degraded for 10 minutes and resolves it once the system has been up for 10 minutes. Several failing checks share one incident, and systems in maintenance are skipped.",
   category: "Incident response",
   icon: "CircleExclamationPoint",
   definition: {
     name: "Open an incident when a system stays down",
     description:
-      "Opens one incident per system after 10 minutes of being unhealthy or degraded and resolves it after 10 healthy minutes.",
+      "Opens one incident per system after 10 minutes of being down or degraded and resolves it after it was up for 10 minutes.",
     triggers: [
       {
         id: "down",
@@ -97,7 +97,7 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
           severity: "major",
           systemIds: ["{{ trigger.payload.systemId }}"],
           initialMessage:
-            "{{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} health checks are healthy. We are investigating.",
+            "{{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} health checks are passing. We are investigating.",
           // Reuse the system's open incident instead of opening a duplicate.
           dedupe_open_for_system: true,
         },
@@ -118,7 +118,7 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
         // Resolves the incident `open_incident` opened (its artifact).
         action: INCIDENT_RESOLVE,
         config: {
-          message: "The system has been healthy for 10 minutes. Resolved automatically.",
+          message: "The system has been up for 10 minutes. Resolved automatically.",
         },
       },
     ],
@@ -129,13 +129,13 @@ export const openIncidentOnFlapping = defineAutomationTemplate({
   id: "open-incident-on-flapping",
   label: "Open an incident when a system keeps failing",
   description:
-    "Opens an incident when a system you pick turns unhealthy or degraded 3 times within an hour, so an unstable system gets attention even when each outage is short. Opens at most one per system while this goes on.",
+    "Opens an incident when a system you pick goes down or gets degraded 3 times within an hour, so an unstable system gets attention even when each outage is short. Opens at most one per system while this goes on.",
   category: "Incident response",
   icon: "Activity",
   definition: {
     name: "Open an incident when a system keeps failing",
     description:
-      "Counts the times each system stops being healthy and opens one incident when it happens 3 times within 60 minutes.",
+      "Counts the times each system stops being up and opens one incident when it happens 3 times within 60 minutes.",
     triggers: [
       {
         id: "flapping",
@@ -160,11 +160,11 @@ export const openIncidentOnFlapping = defineAutomationTemplate({
         config: {
           title: "{{ trigger.payload.systemName | default(trigger.payload.systemId) }} keeps failing",
           description:
-            "Opened automatically: the system stopped being healthy 3 times within an hour.",
+            "Opened automatically: the system went down or got degraded 3 times within an hour.",
           severity: "minor",
           systemIds: ["{{ trigger.payload.systemId }}"],
           initialMessage:
-            "The system keeps switching between healthy and unhealthy. Short outages each recover on their own, so check the system's health history for the pattern.",
+            "The system keeps going down and coming back up. Short outages each recover on their own, so check the system's health history for the pattern.",
           // One open incident per system: a system that keeps flapping, or
           // already has an open incident, does not get a second one.
           dedupe_open_for_system: true,

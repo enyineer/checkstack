@@ -297,6 +297,7 @@
       "tlsSessionAssertable": "const",
       "tlsSessionResultFields": "function",
       "tlsSessionResultValues": "function",
+      "transportCause": "function",
       "truncateActual": "function",
       "useCollectorEditorHost": "function",
       "useEditorPartRegistration": "function",

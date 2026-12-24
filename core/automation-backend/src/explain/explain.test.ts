@@ -254,7 +254,7 @@ describe("explainRun: a run that went on after a failed step", () => {
     ]);
     expect(result.verdict).toBe("finished_with_errors");
     expect(result.headline).toBe(
-      "The run finished, but 1 step failed: Name of jira.create. 1 worked, 1 was skipped.",
+      "The run finished, but 1 step failed: Name of jira.create. 1 step worked, 1 was skipped.",
     );
     expect(result.items.at(-1)).toMatchObject({ tone: "info", detail: "This step is switched off." });
   });
@@ -262,7 +262,7 @@ describe("explainRun: a run that went on after a failed step", () => {
   it("says that nothing failed only when nothing failed", () => {
     const result = explainSteps([step({ status: "success" })]);
     expect(result.verdict).toBe("succeeded");
-    expect(result.headline).toBe("The run finished and nothing failed. 1 worked.");
+    expect(result.headline).toBe("The run finished and nothing failed. 1 step worked.");
     expect(result.items[0]?.title).toBe('Started by "Name of incident.created" for Orders API');
   });
 

@@ -23,7 +23,7 @@ describe("loginStatusText", () => {
     expect(
       loginStatusText({ login: { ...base, status: "unavailable", reason: "invalid_client" }, channel: "Backstage" }).text,
     ).toBe(
-      "Sign in with Backstage is not available on this instance (invalid_client). People confirm with a code from their Backstage inbox instead.",
+      "Sign in with Backstage is not available on this server (invalid_client). People confirm with a code from their Backstage inbox instead.",
     );
     expect(loginStatusText({ login: { ...base, status: "not-configured" }, channel: "Backstage" }).text).toContain(
       "no sign-in client",

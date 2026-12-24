@@ -10,6 +10,7 @@ import { useAfterValidatorLoad } from "../DynamicForm/ajv-loader";
 import { DropdownMenuItem, MenuList } from "../Menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { IssueRevealContext } from "./issue-reveal";
+import { steadyPress } from "./steady-press";
 import {
   getShellScrollMetrics,
   getShellStickyTopInset,
@@ -98,7 +99,13 @@ export function EditorSection({
       aria-labelledby={`${anchor}-title`}
       className="scroll-mt-20 rounded-lg border border-border bg-card"
     >
-      <header className="flex flex-wrap items-start gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap">
+      <header
+        className={cn(
+          "flex flex-wrap gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap",
+          // A title alone stands level with its toggle.
+          (open ? description : summary) ? "items-start" : "items-center",
+        )}
+      >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* Focusable (not tabbable): a jump moves focus here. */}
@@ -372,12 +379,14 @@ export function useEditorSections<Id extends string>({
   prefix: string;
   sections: ReadonlyArray<EditorSectionDef<Id>>;
   issues?: ReadonlyArray<EditorIssue<Id>>;
-  /** Sections that start expanded; default: all. */
+  /** Sections that start expanded; default: all, also those that appear later. */
   initialExpanded?: ReadonlyArray<Id>;
 }) {
-  const [expanded, setExpandedList] = React.useState<Id[]>(() => [
-    ...(initialExpanded ?? sections.map((section) => section.id)),
-  ]);
+  // Only what differs from the start is kept, so that a section that appears
+  // later (a type was chosen) starts like the others: open, unless the page
+  // names the sections that do.
+  const [startOpen] = React.useState(initialExpanded);
+  const [toggled, setToggled] = React.useState<ReadonlyMap<Id, boolean>>(() => new Map());
   const [pendingJump, setPendingJump] = React.useState<{ anchor: string; seq: number }>();
   const anchored = React.useMemo(
     () =>
@@ -415,12 +424,13 @@ export function useEditorSections<Id extends string>({
     (id: Id) => editorSectionAnchor({ prefix, section: id }),
     [prefix],
   );
-  const isExpanded = React.useCallback((id: Id) => expanded.includes(id), [expanded]);
+  const isExpanded = React.useCallback(
+    (id: Id) => toggled.get(id) ?? startOpen?.includes(id) ?? true,
+    [toggled, startOpen],
+  );
   const setExpanded = React.useCallback(
     (id: Id, open: boolean) =>
-      setExpandedList((current) =>
-        open ? (current.includes(id) ? current : [...current, id]) : current.filter((entry) => entry !== id),
-      ),
+      setToggled((current) => (current.get(id) === open ? current : new Map(current).set(id, open))),
     [],
   );
   const jumpTo = React.useCallback(
@@ -730,7 +740,7 @@ export function EditorSaveBar({
           )}
         </div>
         {extra}
-        {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
+        {readOnlyReason && <span className="text-xs text-muted-foreground max-sm:basis-full">{readOnlyReason}</span>}
         {onCancel && (
           <CancelButton onClick={onCancel} disabled={pending} />
         )}
@@ -745,7 +755,9 @@ export function EditorSaveBar({
         )}
         <Button
           onClick={save}
-          className="max-sm:flex-1"
+          onPointerDown={steadyPress}
+          // Grows into the free space of the row, and never gets narrower than its label.
+          className="max-sm:shrink-0 max-sm:grow"
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

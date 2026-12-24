@@ -10,7 +10,11 @@ describe("describeRunSubject", () => {
   it("names an incident or a system", () => {
     expect(describeRunSubject({ payload: { title: "DB down" } })).toBe("DB down");
     expect(describeRunSubject({ payload: { systemName: "Payments", newStatus: "degraded" } })).toBe(
-      "Payments · degraded",
+      "Payments · Degraded",
+    );
+    // The pages say "Down", so the event value never reaches the reader.
+    expect(describeRunSubject({ payload: { systemName: "Payments", newStatus: "unhealthy" } })).toBe(
+      "Payments · Down",
     );
   });
   it("says nothing when the event names nothing, never an id", () => {

@@ -48,9 +48,9 @@ const COPY = {
       "The followers of the system get a notification.",
   },
   assignment: {
-    enabledLabel: "Use different settings on this system",
+    enabledLabel: "Watch this system for anomalies",
     enabledDescription:
-      "Watch this check's results on this one system with its own settings.",
+      "Turn this off when unusual results of this check are expected on this one system.",
     fieldOverridesTitle: "Per-metric settings on this system",
     fieldOverridesDescription:
       "Change anomaly settings for specific metrics on this system only. Other systems that run this check are unaffected.",
@@ -93,7 +93,7 @@ export function AnomalySettingsForm({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <div className="min-w-0 flex-[1_1_14rem] space-y-0.5">
-          <Label className="text-base font-medium">{copy.enabledLabel}</Label>
+          <Label>{copy.enabledLabel}</Label>
           <div className="text-sm text-muted-foreground">
             {copy.enabledDescription}
           </div>

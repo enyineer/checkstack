@@ -1,5 +1,6 @@
-import { countLabel, formatDuration, type StatusKind } from "@checkstack/common";
+import { countLabel, type StatusKind } from "@checkstack/common";
 import type { SloStatus } from "@checkstack/slo-common";
+import { formatRelativeTime } from "@checkstack/ui";
 import { sloRowView } from "../pages/sloIndex.logic";
 
 /** SLO rows shown before "N more". */
@@ -79,8 +80,9 @@ export interface HomeSloInput {
 
 /**
  * The SLO rows by downtime left, least first (no data last, then by
- * system name), and the count of those at risk (breaching, degraded or low
- * on budget). `rows` holds at most `limit`; `more` is the rest.
+ * system name), the count of those already missed, and the count of those at
+ * risk (losing time now or low on downtime). `rows` holds at most `limit`;
+ * `more` is the rest.
  */
 export function rankHomeSlos({
   objectives,
@@ -90,7 +92,7 @@ export function rankHomeSlos({
   objectives: readonly HomeSloInput[];
   systemNames: ReadonlyMap<string, string>;
   limit?: number;
-}): { rows: HomeSloRow[]; more: number; total: number; atRisk: number } {
+}): { rows: HomeSloRow[]; more: number; total: number; missed: number; atRisk: number } {
   const all = objectives.map<HomeSloRow>(({ objective, status }) => {
     const view = sloRowView({ status });
     return {
@@ -113,7 +115,8 @@ export function rankHomeSlos({
     rows: all.slice(0, limit),
     more: Math.max(0, all.length - limit),
     total: all.length,
-    atRisk: all.filter((row) => row.kind === "down" || row.kind === "degraded").length,
+    missed: all.filter((row) => row.kind === "down").length,
+    atRisk: all.filter((row) => row.kind === "degraded").length,
   };
 }
 
@@ -168,7 +171,9 @@ export interface NextMaintenance {
 /**
  * The next scheduled windows for the systems in view: windows that are still
  * ahead or running, de-duplicated (a window spanning several systems is
- * returned once per system), soonest first.
+ * returned once per system), soonest first. `total` counts them all, `rows`
+ * holds at most `limit`. The time is worded like every other time on Home, so
+ * one window never reads "in 1 h" here and "in 2 h" in the task list.
  */
 export function nextMaintenance({
   windows,
@@ -178,7 +183,7 @@ export function nextMaintenance({
   windows: readonly MaintenanceInput[];
   now: Date;
   limit?: number;
-}): NextMaintenance[] {
+}): { rows: NextMaintenance[]; total: number } {
   const seen = new Set<string>();
   const upcoming: MaintenanceInput[] = [];
   for (const window of windows) {
@@ -188,7 +193,7 @@ export function nextMaintenance({
     seen.add(window.id);
     upcoming.push(window);
   }
-  return upcoming
+  const rows = upcoming
     .toSorted(
       (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
     )
@@ -200,38 +205,37 @@ export function nextMaintenance({
         id: window.id,
         title: window.title,
         active,
-        whenText: active
-          ? "now"
-          : `in ${formatDuration({
-              ms: startMs - now.getTime(),
-              style: "compact",
-              smallest: "min",
-              maxParts: 1,
-            })}`,
+        whenText: active ? "now" : formatRelativeTime(window.startAt, { now }),
       };
     });
+  return { rows, total: upcoming.length };
 }
 
 /**
- * The collapsed row's summary: "1 SLO at risk · 2 recurring", with the
+ * The collapsed row's summary: "1 SLO missed · 2 recurring", with the
  * parts that are zero left out. With SLOs but nothing to report it says they
  * are on target; with nothing at all it is empty.
  */
 export function reliabilitySummary({
+  missed,
   atRisk,
   sloTotal,
   recurring,
   maintenance,
 }: {
+  missed: number;
   atRisk: number;
   sloTotal: number;
   recurring: number;
   maintenance: number;
 }): string {
   const parts: string[] = [];
-  if (atRisk > 0) parts.push(`${atRisk} ${atRisk === 1 ? "SLO" : "SLOs"} at risk`);
+  if (missed > 0) parts.push(`${countLabel({ count: missed, singular: "SLO" })} missed`);
+  if (atRisk > 0) parts.push(`${countLabel({ count: atRisk, singular: "SLO" })} at risk`);
   if (recurring > 0) parts.push(`${recurring} recurring`);
-  if (maintenance > 0) parts.push(`${maintenance} upcoming maintenance`);
+  if (maintenance > 0) {
+    parts.push(countLabel({ count: maintenance, singular: "maintenance window" }));
+  }
   if (parts.length === 0 && sloTotal > 0) {
     parts.push(sloTotal === 1 ? "1 SLO on target" : `${sloTotal} SLOs on target`);
   }

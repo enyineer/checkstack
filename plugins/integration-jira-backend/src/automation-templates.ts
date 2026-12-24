@@ -53,13 +53,13 @@ export const aiTriageFileJiraBug = defineAutomationTemplate({
   legacyIds: ["automation.ai-triage-file-jira-bug"],
   label: "AI triage and file Jira bug",
   description:
-    "When a system you pick becomes degraded or unhealthy, use AI to draft a Jira bug from what happened, search Jira for an existing open ticket for that system, and create a new Bug only if none is found. Systems in maintenance are skipped.",
+    "When a system you pick is degraded or down, use AI to draft a Jira bug from what happened, search Jira for an existing open ticket for that system, and create a new Bug only if none is found. Systems in maintenance are skipped.",
   category: "Incident response",
   icon: "Ticket",
   definition: {
     name: "AI triage and file Jira bug",
     description:
-      "AI triages an unhealthy system and files a Jira bug if no open ticket already exists.",
+      "AI triages a failing system and files a Jira bug if no open ticket already exists.",
     triggers: [
       {
         event: SYSTEM_BECOMES_UNHEALTHY,
@@ -145,7 +145,7 @@ export const jiraCommentTransitionOnRecovery = defineAutomationTemplate({
   legacyIds: ["automation.jira-comment-transition-on-recovery"],
   label: "Close Jira ticket on recovery",
   description:
-    "When a system you pick returns to healthy, find its open Jira ticket, post a recovery comment, and transition the ticket to a resolved workflow state.",
+    "When a system you pick is up again, find its open Jira ticket, post a recovery comment, and transition the ticket to a resolved workflow state.",
   category: "Incident response",
   icon: "CircleCheck",
   definition: {
@@ -178,7 +178,7 @@ export const jiraCommentTransitionOnRecovery = defineAutomationTemplate({
                 config: {
                   connectionId: "REPLACE_JIRA_CONNECTION",
                   issueKey: "{{ artifacts.find_ticket.issue_search.firstIssueKey }}",
-                  body: "System {{ trigger.payload.systemName | default(trigger.payload.systemId) }} has recovered and is healthy again. Closing this ticket automatically.",
+                  body: "System {{ trigger.payload.systemName | default(trigger.payload.systemId) }} has recovered and is up again. Closing this ticket automatically.",
                 },
               },
               {

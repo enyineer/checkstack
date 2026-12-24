@@ -43,7 +43,7 @@ import {
   linkClass,
   NoValue,
 } from "@checkstack/ui";
-import { Plus, Target } from "lucide-react";
+import { ExternalLink, Plus, Target } from "lucide-react";
 import { MilestoneFeed } from "../components/MilestoneFeed";
 import {
   describeMeasures,
@@ -308,9 +308,10 @@ const SlosPageContent: React.FC = () => {
                 href={DOCS_SLO}
                 target="_blank"
                 rel="noreferrer"
-                className={linkClass}
+                className={`inline-flex items-center gap-0.5 ${linkClass}`}
               >
                 Learn more
+                <ExternalLink className="h-3 w-3" />
               </a>
             </>
           }

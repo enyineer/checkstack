@@ -131,7 +131,7 @@ describe("healthcheck embed widgets", () => {
       "HTTP /healthz",
       "Checkout flow",
     ]);
-    expect(dto.checks.map((entry) => entry.result)).toEqual(["Healthy", "Unhealthy"]);
+    expect(dto.checks.map((entry) => entry.result)).toEqual(["Up", "Down"]);
     // The one time it shows is a machine instant the host formats.
     expect(dto.checks[0]?.at).toBe("2026-12-12T05:00:00.000Z");
     for (const raw of RAW_ENUMS) {
@@ -166,7 +166,7 @@ describe("healthcheck embed widgets", () => {
     })) as { runs: Array<{ system: string; result: string; at: string }> };
 
     expect(dto.runs[0]?.system).toBe("checkout-api");
-    expect(dto.runs[0]?.result).toBe("Healthy");
+    expect(dto.runs[0]?.result).toBe("Passed");
     expect(JSON.stringify(dto)).not.toContain("sys1");
   });
 });
@@ -432,7 +432,7 @@ describe("healthcheck.checkHistory", () => {
     expect(history).toHaveLength(1);
     expect(history[0]).toMatchObject({ systemId: "sys1", limit: 100, sortOrder: "desc" });
     const api = dto.checks.find((entry) => entry.check === "API");
-    expect(api?.runs.map((r) => r.result)).toEqual(["Healthy", "Healthy", "Unhealthy"]);
+    expect(api?.runs.map((r) => r.result)).toEqual(["Passed", "Passed", "Failed"]);
     const times = api?.runs.map((r) => new Date(r.at).getTime()) ?? [];
     expect(times).toEqual([...times].toSorted((x, y) => x - y));
     expect(dto.checks.find((entry) => entry.check === "DB")?.runs[0]?.result).toBe("Degraded");

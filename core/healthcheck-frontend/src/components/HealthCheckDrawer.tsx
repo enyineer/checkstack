@@ -445,7 +445,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               <div className="flex flex-wrap items-end justify-end gap-x-5 gap-y-2">
                 <BannerStat
                   value={healthyPercent === null ? NO_VALUE : `${healthyPercent}%`}
-                  label="healthy"
+                  label="passed"
                 />
                 <BannerStat
                   value={avgLatency === null ? NO_VALUE : `${formatNumber(avgLatency)} ms`}

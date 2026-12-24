@@ -35,8 +35,8 @@ export const notificationTourContribution = defineTourContribution({
       },
       {
         id: "subscribe",
-        title: "Subscribe",
-        text: "Under Settings, Notification settings, subscribe to systems and groups you care about, and link a channel such as email or chat.",
+        title: "Follow what matters",
+        text: "Under Settings, Notification settings, follow the systems and groups you care about, and link a channel such as email or chat.",
         anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.settings,
       },

@@ -83,7 +83,7 @@ export const aiSeverityEscalation = defineAutomationTemplate({
   legacyIds: [legacyId("ai-severity-escalation")],
   label: "AI severity escalation",
   description:
-    "When a system you pick becomes degraded or unhealthy, an AI classifies whether the failure is fatal and assigns a severity. Fatal failures page a responder critically, while non-fatal degradations are logged as an informational note. Systems in maintenance are skipped.",
+    "When a system you pick is degraded or down, an AI classifies whether the failure is fatal and assigns a severity. Fatal failures page a responder critically, while non-fatal degradations are logged as an informational note. Systems in maintenance are skipped.",
   category: "Alerting",
   icon: "Siren",
   definition: {

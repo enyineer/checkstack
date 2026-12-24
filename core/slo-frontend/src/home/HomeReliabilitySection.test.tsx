@@ -186,7 +186,7 @@ describe("Home reliability section", () => {
     expect(view.getByRole("img", { name: "80% of the allowed downtime left" })).toBeTruthy();
   });
 
-  it("collapses to 'Reliability: 1 SLO at risk · 1 recurring'", async () => {
+  it("collapses to 'Reliability: 1 SLO missed · 1 recurring'", async () => {
     const view = await renderPlugin({
       ui: mount({ collapsed: true }),
       as: reader(),
@@ -195,7 +195,7 @@ describe("Home reliability section", () => {
         recurring: [{ key: "k", title: "x", opens: 3, lastOpenedAt: new Date().toISOString(), href: "/p" }],
       }),
     });
-    await view.findByText("1 SLO at risk · 1 recurring");
+    await view.findByText("1 SLO missed · 1 recurring");
     expect(view.getByText("Reliability")).toBeTruthy();
   });
 

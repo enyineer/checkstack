@@ -198,7 +198,7 @@ You can always explain your own access: where a page says you are missing access
 
 A few patterns that show up often:
 
-- **Open read, locked write.** Default: new users get Viewer, which can see everything but change nothing; managing anything requires a higher role. Everyone sees everything; only admins and editors change it.
+- **Open read, locked write.** Default: new users get Viewer, which can see systems and what runs on them but change nothing; managing anything requires a higher role.
 - **Per-team ownership.** Default users have global read. A team is Editor of the systems it runs (Payments team owns Payment API, etc.) and its incidents, checks and SLOs follow.
 - **On-call without admin.** Give the on-call team the Responder role on the systems it covers. They acknowledge and resolve incidents there, and cannot reconfigure anything.
 - **Tight read scoping.** Some systems are marked private. Default users do not see them or anything attached to them; only their team does. Useful for compliance-sensitive systems.

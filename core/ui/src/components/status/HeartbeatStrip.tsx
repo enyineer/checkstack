@@ -59,10 +59,14 @@ export const HeartbeatAxis: React.FC<{
       className,
     )}
   >
-    {ticks.map((tick) => (
+    {ticks.map((tick, index) => (
       <span
         key={`${tick.at}-${tick.label}`}
-        className="absolute top-0 whitespace-nowrap"
+        className={cn(
+          "absolute top-0 whitespace-nowrap",
+          // On a phone five labels run into each other: every second one goes.
+          ticks.length > 3 && index % 2 === 1 && "max-sm:hidden",
+        )}
         style={
           tick.at >= 1
             ? { right: 0 }

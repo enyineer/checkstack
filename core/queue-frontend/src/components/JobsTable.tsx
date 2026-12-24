@@ -34,10 +34,11 @@ const jobElapsed = (start?: Date, end?: Date) => {
   });
 };
 
-/** "in 5 min"; a time that has passed is due "now". */
+/** "in 5 min"; a run that is due says "now", never "just now", which reads as past. */
 const formatNextRun = (target?: Date) => {
   if (!target) return <NoValue />;
-  return target.getTime() <= Date.now() ? "now" : formatRelativeTime(target);
+  const text = formatRelativeTime(target);
+  return target.getTime() <= Date.now() || text === "just now" ? "now" : text;
 };
 
 /** One page of the job table; jobs are named by what they do. */

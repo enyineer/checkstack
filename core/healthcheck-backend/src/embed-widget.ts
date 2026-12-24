@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi, catalogRoutes } from "@checkstack/catalog-common";
 import {
+  RESULT_VERDICT_WORD,
   resolveRoute,
   STATUS_RANK,
   STATUS_WORD,
@@ -52,12 +53,18 @@ const TONE_BY_STATUS: Readonly<Record<StatusKind, WidgetTone>> = {
   up: "success",
 };
 
-/** The one-word human label of a check's health status (never the raw enum). */
-const CHECK_RESULT_WORD: Readonly<Record<string, string>> = {
-  healthy: "Healthy",
-  degraded: "Degraded",
-  unhealthy: "Unhealthy",
-  unknown: "No data",
+/** A check's CURRENT status in one word, as the app says it (Up / Down). */
+const CHECK_STATUS_WORD: Readonly<Record<string, string>> = {
+  healthy: STATUS_WORD.up,
+  degraded: STATUS_WORD.degraded,
+  unhealthy: STATUS_WORD.down,
+};
+
+/** The result of ONE run in one word, as the app says it (Passed / Failed). */
+const RUN_RESULT_WORD: Readonly<Record<string, string>> = {
+  healthy: RESULT_VERDICT_WORD.passed,
+  degraded: RESULT_VERDICT_WORD.degraded,
+  unhealthy: RESULT_VERDICT_WORD.failed,
 };
 
 function statusKindFromHealth(
@@ -298,7 +305,7 @@ const checksWidget = defineEmbedWidget({
       for (const check of statuses[id]?.checkStatuses ?? []) {
         checks.push({
           check: check.configurationName,
-          result: CHECK_RESULT_WORD[check.status] ?? "No data",
+          result: CHECK_STATUS_WORD[check.status] ?? STATUS_WORD.nodata,
           at: (check.lastRunAt ?? new Date(0)).toISOString(),
         });
       }
@@ -357,7 +364,7 @@ const recentRunsWidget = defineEmbedWidget({
       for (const run of history) {
         runs.push({
           system: names.get(run.systemId) ?? "A system",
-          result: CHECK_RESULT_WORD[run.status] ?? "No data",
+          result: RUN_RESULT_WORD[run.status] ?? STATUS_WORD.nodata,
           at: new Date(run.timestamp).toISOString(),
         });
       }
@@ -480,7 +487,7 @@ const fleetHealthWidget = defineEmbedWidget({
       title: "Fleet health",
       children: [
         { type: "stat", label: "Systems", value: { path: "total", format: "number" } },
-        { type: "stat", label: "Healthy", value: { path: "counts.up", format: "number" } },
+        { type: "stat", label: STATUS_WORD.up, value: { path: "counts.up", format: "number" } },
         { type: "stat", label: "Degraded", value: { path: "counts.degraded", format: "number" } },
         { type: "stat", label: "Down", value: { path: "counts.down", format: "number" } },
       ],
@@ -653,7 +660,7 @@ export async function resolveCheckHistory({
   for (const page of pages) {
     for (const run of page.runs) {
       const list = byCheck.get(run.configurationId) ?? [];
-      list.push({ result: CHECK_RESULT_WORD[run.status] ?? "No data", at: new Date(run.timestamp) });
+      list.push({ result: RUN_RESULT_WORD[run.status] ?? STATUS_WORD.nodata, at: new Date(run.timestamp) });
       byCheck.set(run.configurationId, list);
     }
   }

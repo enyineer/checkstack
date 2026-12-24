@@ -192,7 +192,6 @@ const RunsPageContent: React.FC = () => {
             emptyState={
               filters.active ? undefined : (
                 <EmptyState
-                  embedded
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title="No runs yet"
                   description="This automation has not run yet. It runs when its trigger starts it, or when you press Run now."

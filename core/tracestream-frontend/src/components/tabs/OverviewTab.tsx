@@ -113,7 +113,7 @@ function OverviewBody({
           hoverTitle="A trace is kept in full when it failed, was slow, or was picked as a sample. The others are only counted."
         />
         <StatTile
-          label="Traces with errors (24h)"
+          label="With errors (24h)"
           value={formatNumber(totals?.errorTraces ?? 0)}
           tone={(totals?.errorTraces ?? 0) > 0 ? "danger" : "neutral"}
         />

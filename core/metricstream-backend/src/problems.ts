@@ -49,7 +49,7 @@ export function scrapeProblemReport({
     },
     condition: failing ? "bad" : "clear",
     severity: "error",
-    title: `Scrape target "${event.sourceName}" of metric stream ${stream.name} is failing`,
+    title: `Scrape target failing: ${event.sourceName} (metric stream ${stream.name})`,
     summary: failing
       ? `Scrape target **${event.sourceName}** failed ${event.consecutiveFailures} times in a row, ` +
         `so metric stream **${stream.name}** gets no data.`
@@ -123,11 +123,11 @@ export function buildScrapeFailingDispatch({
   const { sourceName } = problem.evidenceLatest;
   const recovered = message === "recovered";
   const title = recovered
-    ? `Recovered: scrape target "${sourceName}" of metric stream ${streamName}`
+    ? `Recovered: scrape target ${sourceName} (metric stream ${streamName})`
     : message === "flapping"
-      ? `Scrape target "${sourceName}" keeps failing again`
+      ? `Scrape target keeps failing: ${sourceName}`
       : message === "still-open"
-        ? `Still failing: scrape target "${sourceName}"`
+        ? `Still failing: scrape target ${sourceName}`
         : problem.title;
   const body = recovered
     ? `Scrape target **${sourceName}** scrapes again.` + (flapSummary ? ` It ${flapSummary}.` : "")

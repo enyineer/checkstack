@@ -379,7 +379,7 @@ Every surface that explains a run (the headline, the run list, the rule filter a
 
 A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open and are named from the pattern the check currently watches, so an old run reads by its real pattern rather than `Pattern occurrence #2`.
 
-- **Compare with last healthy run** (or **Compare with marked run** for one you marked with `x`) says in one sentence how the two runs differ (result and total time), then lists changed values, headers and rules that flipped. The last healthy run is the one from the same location and environment.
+- **Compare with last good run** (or **Compare with marked run** for one you marked with `x`) says in one sentence how the two runs differ (result and total time), then lists changed values, headers and rules that flipped. The last healthy run is the one from the same location and environment.
 - **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.
 
 In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Click a value to see the rule it would add (for example "Status code is 503") and add it to its check item's rules.
@@ -480,7 +480,7 @@ Each check item has its own rules, edited in the health check editor's **Rules**
 
 - **A rule** reads as a sentence: a field, a condition and a value, for example `Response time is less than 500 ms`. The conditions offered fit the field (numbers can be compared, text can contain or match a pattern, lists can include a value).
 - **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name. Inside **None of these**, a rule that holds is shown as **Matches (counts against)** and one that does not as **Does not match**, since a match is what fails the group.
-- **Severity**: a failing rule makes the run **Unhealthy** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
+- **Severity**: a failing rule makes the run **Failed** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
 - **Optional**: under **More**, an optional rule is skipped when its field is missing from the result. Otherwise a missing field fails the rule.
 - **Rules from before 1.0** keep comparing the way they did when you wrote them: a missing or `null` field counts as empty, and a list is compared as a whole. Under **More**, such a rule says so and offers **Use the current comparison**. Changing its field, path or condition does the same.
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.

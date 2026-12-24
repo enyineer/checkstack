@@ -320,7 +320,7 @@ describe("prometheus-scrape onRunFailure (scrape_failing event)", () => {
     expect(records[0]).toMatchObject({
       streamId: "stream-9",
       type: "scrape_failing",
-      title: 'Scrape target "prod" is failing',
+      title: "Scrape target failing: prod",
       detail: {
         sourceId: "src-1",
         consecutiveFailures: SCRAPE_FAILING_THRESHOLD,

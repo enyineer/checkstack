@@ -248,7 +248,7 @@ function countSteps({
 }): string {
   const worked = steps.filter((s) => s.status === "success").length;
   const skipped = steps.filter((s) => s.status === "skipped").length;
-  const parts = [`${worked} worked`];
+  const parts = [`${worked} ${failed.length > 0 ? "" : worked === 1 ? "step " : "steps "}worked`];
   if (failed.length > 0) parts.unshift(`${failed.length} failed`);
   if (skipped > 0) parts.push(`${skipped} ${skipped === 1 ? "was" : "were"} skipped`);
   return parts.join(", ");

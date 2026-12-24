@@ -72,8 +72,8 @@ export const LinkRequestNotMePage: React.FC = () => {
     }
     if (!signedIn) {
       return (
-        <p className="text-sm text-muted-foreground">
-          Sign in with the method you already use to block this request.
+        <p className="text-center text-sm text-muted-foreground">
+          To block this request, sign in with the method you already use.
         </p>
       );
     }

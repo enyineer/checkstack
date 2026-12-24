@@ -8,7 +8,8 @@ import {
   linkClass,
   cn,
 } from "@checkstack/ui";
-import { GIT_MANAGED_LABEL, type Provenance } from "@checkstack/gitops-common";
+import type { Provenance } from "@checkstack/gitops-common";
+import { provenanceOrigin } from "./provenance-origin.logic";
 
 interface GitOpsSourceBadgeProps {
   provenance: Provenance;
@@ -25,12 +26,13 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
   iconClassName,
 }) => {
   const { repository, filePath, sourceUrl } = provenance;
+  const { fromBackstage, title, hint, linkText } = provenanceOrigin({ provenance });
   return (
     <Popover>
       <PopoverTrigger asChild>
         <IconButton
           size="xs"
-          label={`${GIT_MANAGED_LABEL}. Show the file`}
+          label={`${title}. ${fromBackstage ? "Show where it comes from" : "Show the file"}`}
           className="shrink-0"
           icon={<GitBranch className={iconClassName ?? "w-4 h-4 text-primary"} />}
         />
@@ -38,22 +40,24 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
       <PopoverContent className="w-80 p-3 space-y-2 text-sm">
         <div className="flex items-center gap-2 font-medium text-foreground">
           <GitBranch className="w-4 h-4 text-primary shrink-0" />
-          {GIT_MANAGED_LABEL}
+          {title}
         </div>
-        <div className="space-y-1 text-xs">
-          <div>
-            <div className="text-muted-foreground">Repository</div>
-            <div className="font-mono text-foreground [overflow-wrap:anywhere]">
-              {repository}
+        {!fromBackstage && (
+          <div className="space-y-1 text-xs">
+            <div>
+              <div className="text-muted-foreground">Repository</div>
+              <div className="font-mono text-foreground [overflow-wrap:anywhere]">
+                {repository}
+              </div>
+            </div>
+            <div>
+              <div className="text-muted-foreground">File</div>
+              <div className="font-mono text-foreground [overflow-wrap:anywhere]">
+                {filePath}
+              </div>
             </div>
           </div>
-          <div>
-            <div className="text-muted-foreground">File</div>
-            <div className="font-mono text-foreground [overflow-wrap:anywhere]">
-              {filePath}
-            </div>
-          </div>
-        </div>
+        )}
         {sourceUrl ? (
           <a
             href={sourceUrl}
@@ -62,11 +66,11 @@ export const GitOpsSourceBadge: React.FC<GitOpsSourceBadgeProps> = ({
             className={cn(linkClass, "inline-flex items-center gap-1.5 text-xs font-medium")}
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            Open the file
+            {linkText}
           </a>
         ) : (
           <p className="text-xs text-muted-foreground">
-            Change this file in your repository to change it here.
+            {hint}
           </p>
         )}
       </PopoverContent>

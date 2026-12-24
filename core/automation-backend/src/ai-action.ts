@@ -106,7 +106,8 @@ const aiActionConfigSchema = z.object({
   })
     .min(1)
     .max(200)
-    .describe("AI connection (OpenAI-compatible) to use"),
+    .meta({ title: "AI connection" })
+    .describe("Who runs the analysis."),
   model: configString({
     "x-help": {
       summary: "Use a different model than the connection's default.",
@@ -117,7 +118,8 @@ const aiActionConfigSchema = z.object({
   })
     .max(200)
     .optional()
-    .describe("Model override; defaults to the connection's default model"),
+    .meta({ title: "Model" })
+    .describe("Leave empty for the default model of the connection."),
   /**
    * Optional reusable "skill" (a curated prompt template). When set, it seeds
    * the system prompt, the prompt (if `prompt` is left blank), and the output
@@ -140,7 +142,8 @@ const aiActionConfigSchema = z.object({
   })
     .max(200)
     .optional()
-    .describe("Optional AI skill (reusable prompt) to seed this action from"),
+    .meta({ title: "Skill" })
+    .describe("A ready-made prompt to start from."),
   prompt: configString({
     "x-help": {
       summary: "The task for the AI, in plain words.",
@@ -177,7 +180,8 @@ const aiActionConfigSchema = z.object({
     .min(1)
     .max(30)
     .optional()
-    .describe("Max tool-call rounds (defaults to 12)"),
+    .meta({ title: "Rounds at most" })
+    .describe("Leave empty for 12."),
   outputFields: withConfigMeta({
     schema: z.array(outputFieldSchema).max(20),
     meta: {
@@ -317,7 +321,7 @@ export const aiAnalyzeAction = defineAction({
   id: "ai_analyze",
   label: "AI analysis",
   description:
-    "Run an AI agent on the automation context. It can investigate and act through tools as the automation's service account, and optionally produce structured output for later actions.",
+    "An AI looks at what happened, can read data and make changes with the automation's own account, and passes its answer to later steps.",
   category: "AI",
   icon: "Sparkles",
   connectionProviderId: AI_CONNECTION_PROVIDER_ID,

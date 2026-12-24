@@ -70,8 +70,6 @@ export const ConnectionsTable = ({
       data={connections}
       columns={columns}
       getRowId={(conn) => conn.id}
-      // No second panel surface inside the page.
-      surface={false}
     />
   );
 };

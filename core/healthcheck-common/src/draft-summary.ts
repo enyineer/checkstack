@@ -113,7 +113,7 @@ export function describeThresholds({
   const about = (runs: number) =>
     intervalSeconds > 0 ? `, about ${formatDuration({ ms: runs * intervalSeconds * 1000 })}` : "";
   if (effective.mode === "window") {
-    return `Degraded at ${effective.degraded.minFailureCount} and Unhealthy at ${effective.unhealthy.minFailureCount} failed runs out of the last ${effective.windowSize}`;
+    return `Degraded at ${effective.degraded.minFailureCount} and Down at ${effective.unhealthy.minFailureCount} failed runs out of the last ${effective.windowSize}`;
   }
   const d = effective.degraded.minFailureCount;
   const u = effective.unhealthy.minFailureCount;
@@ -163,7 +163,7 @@ export function checkKind(strategyLabel: string): string {
     words[0] = first.toLowerCase();
   }
   const base = words.join(" ") || "health";
-  const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
+  const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|rdap|ldap|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
   return `${article} ${base} check`;
 }
 
@@ -183,6 +183,10 @@ function runsPerDay(intervalSeconds: number): number {
   return intervalSeconds > 0 ? Math.floor(86_400 / intervalSeconds) : 0;
 }
 
+function aboutRunsADay(runs: number): string {
+  return `about ${runs.toLocaleString("en-US")} ${runs === 1 ? "run" : "runs"} a day`;
+}
+
 /**
  * The review summary: one line per topic, in reading order. Every line is a
  * full sentence.
@@ -197,8 +201,8 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     locations.push(input.satelliteName?.(id) ?? "a satellite");
   }
   const volume = input.runVolume
-    ? `about ${input.runVolume.runsPerDay.toLocaleString("en-US")} runs a day, ${input.runVolume.breakdown}`
-    : `about ${runsPerDay(input.intervalSeconds).toLocaleString("en-US")} runs a day per environment and location`;
+    ? `${aboutRunsADay(input.runVolume.runsPerDay)}, ${input.runVolume.breakdown}`
+    : `${aboutRunsADay(runsPerDay(input.intervalSeconds))} per environment and location`;
   lines.push(
     `${input.name || "This check"} runs ${checkKind(input.strategyLabel)} ${every} from ${
       locations.length > 0 ? locations.join(", ") : "no location"
@@ -231,7 +235,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     const described = describeAssertionSet({ set, assertable: info?.assertable ?? [] });
     const label = info?.label ?? entry.collectorId;
     if (described.unhealthy.length > 0) {
-      lines.push(`${label}: a run is Unhealthy unless ${described.unhealthy.join(", and ")}.`);
+      lines.push(`${label}: a run fails unless ${described.unhealthy.join(", and ")}.`);
     }
     if (described.degraded.length > 0) {
       lines.push(`${label}: a run is Degraded unless ${described.degraded.join(", and ")}.`);
@@ -239,7 +243,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     ruleCount += described.unhealthy.length + described.degraded.length;
   }
   if (ruleCount === 0) {
-    lines.push("A run is healthy as long as the probe completes (no rules).");
+    lines.push("A run passes as long as the probe completes (no rules).");
   }
 
   lines.push(

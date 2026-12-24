@@ -107,12 +107,12 @@ describe("buildHealthProblemNotification", () => {
       }),
     );
     expect(envless.originEnvironmentId).toBeUndefined();
-    expect(envless.title).toBe("API is unhealthy on Payments");
+    expect(envless.title).toBe("API is down on Payments");
   });
 
   it("words each message and maps importance from severity", () => {
     const opened = buildHealthProblemNotification(context());
-    expect(opened.title).toBe("API is unhealthy on Payments (prod)");
+    expect(opened.title).toBe("API is down on Payments (prod)");
     expect(opened.importance).toBe("critical");
     expect(opened.body).toContain("statusCode equals 200");
 

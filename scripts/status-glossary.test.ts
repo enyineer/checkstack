@@ -44,10 +44,13 @@ function listSources(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Every package whose text a user reads: frontends, `*-common`, the UI kit. */
+/**
+ * Every package whose text a user reads: frontends, `*-common`, the UI kit, and
+ * the health-check backend, which words the lines of Home and of embeds.
+ */
 const uiSources = ["core", "plugins"].flatMap((group) =>
   readdirSync(path.join(ROOT, group))
-    .filter((name) => /-(frontend|common)$/.test(name) || name === "ui")
+    .filter((name) => /-(frontend|common)$/.test(name) || name === "ui" || name === "healthcheck-backend")
     .flatMap((name) => {
       const dir = path.join(ROOT, group, name, "src");
       try {
@@ -72,9 +75,15 @@ const FORBIDDEN: ReadonlyArray<{ pattern: RegExp; use: string }> = [
     use: "STATUS_WORD (a state: Up / Down) or RESULT_VERDICT_WORD (a run: Passed / Failed)",
   },
   {
+    // The same word inside a sentence: "a run is Unhealthy unless ...".
+    pattern: /\b(is|and|or) Unhealthy\b|\bUnhealthy (at|after|from|unless)\b/,
+    use: "STATUS_WORD.down (a state) or \"fails\" (a run)",
+  },
+  {
     pattern: /["'`>]\s*[Tt]ransport failure\b/,
     use: "RESULT_VERDICT_WORD.transportFailure (Could not complete)",
   },
+  { pattern: /(?:last |Never )healthy(?: run)?[":`]|% healthy ·|\} healthy$/m, use: "RESULT_VERDICT_WORD.passed (a run passes or fails)" },
   { pattern: /<span>healthy<\/span>|\} healthy`/, use: "STATUS_WORD.up for the count of up systems" },
 ];
 

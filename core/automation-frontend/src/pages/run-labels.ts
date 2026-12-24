@@ -2,6 +2,7 @@ import {
   CONDITION_GATE_MESSAGE,
   type AutomationRunStep,
 } from "@checkstack/automation-common";
+import { STATUS_WORD } from "@checkstack/common";
 
 /**
  * Human labels for runs: what a run was ABOUT and where a step sits, so the
@@ -18,6 +19,13 @@ const SUBJECT_FIELDS = ["issueKey", "title", "systemName", "name"] as const;
 /** Payload fields that say what happened to it (lifecycle phase, event kind). */
 const PHASE_FIELDS = ["lifecycle", "event", "newStatus"] as const;
 
+/** Health states in an event, in the words the pages use for them. */
+const STATE_WORDS: ReadonlyMap<string, string> = new Map([
+  ["healthy", STATUS_WORD.up],
+  ["degraded", STATUS_WORD.degraded],
+  ["unhealthy", STATUS_WORD.down],
+]);
+
 export function describeRunSubject({
   payload,
 }: {
@@ -31,7 +39,8 @@ export function describeRunSubject({
     return undefined;
   };
   const subject = pick(SUBJECT_FIELDS);
-  const phase = pick(PHASE_FIELDS);
+  const rawPhase = pick(PHASE_FIELDS);
+  const phase = rawPhase === undefined ? undefined : (STATE_WORDS.get(rawPhase) ?? rawPhase);
   if (subject && phase) return `${subject} · ${phase}`;
   return subject ?? phase;
 }

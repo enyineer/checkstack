@@ -345,7 +345,11 @@ const ConnectionEditorForm: React.FC<{
 
         <EditorSection
           {...editor.sectionProps("settings")}
-          description="Secrets are stored encrypted and never shown again; leave a stored one blank to keep it."
+          description={
+            mode === "create"
+              ? "Secrets are stored encrypted and never shown again."
+              : "Secrets are stored encrypted and never shown again. Leave a stored one blank to keep it."
+          }
           summary={connectionSettingsSummary({ schema, value: config, keepExistingSecretFields })}
         >
           <DynamicForm

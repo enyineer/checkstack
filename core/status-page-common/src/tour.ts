@@ -53,7 +53,7 @@ export const statusPageTourContribution = defineTourContribution({
       {
         id: "publish",
         title: "Publish it",
-        text: "Publish when the page is ready. It gets an address in Checkstack or uses your own domain, and you can unpublish it at any time.",
+        text: "Publish when the page is ready. It gets an address in Checkstack or uses your own domain, and you can take it offline at any time.",
         anchor: navAnchor(statusPageRoutes.routes.list),
       },
       ],

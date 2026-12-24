@@ -177,7 +177,8 @@ export function Tabs<TId extends string = string>({
       viewWidth: list.clientWidth,
       itemStart: tab.offsetLeft - list.offsetLeft,
       itemWidth: tab.offsetWidth,
-      padding: 8,
+      // Room for the chevron that this scroll itself brings up (44 px for a finger).
+      padding: 52,
     });
   }, [value, overflowing]);
 

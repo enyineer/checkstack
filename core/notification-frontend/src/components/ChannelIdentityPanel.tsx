@@ -228,15 +228,15 @@ export function ChannelIdentityPanel({ identity }: ChannelIdentityPanelProps) {
             <Label htmlFor={`identity-input-${identity.strategyId}`}>
               {identity.canSignIn ? "Or enter" : "Enter"} your {channel} user
             </Label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Input
                 id={`identity-input-${identity.strategyId}`}
                 placeholder={identity.inputHint}
                 value={input}
                 onChange={(event) => setInput(event.target.value)}
-                className="max-w-sm"
+                className="min-w-48 max-w-sm flex-1"
               />
-              <Button type="submit" size="sm" variant="secondary" disabled={busy || input.trim().length === 0}>
+              <Button type="submit" size="sm" variant="secondary" className="shrink-0" disabled={busy || input.trim().length === 0}>
                 <Send className="mr-1 h-4 w-4" />
                 Send code
               </Button>

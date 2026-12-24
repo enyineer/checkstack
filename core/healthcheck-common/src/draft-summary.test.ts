@@ -22,6 +22,7 @@ describe("checkKind", () => {
     expect(checkKind("Script")).toBe("a script check");
     expect(checkKind("Ping")).toBe("a ping check");
     expect(checkKind("TLS certificate")).toBe("a TLS certificate check");
+    expect(checkKind("LDAP directory")).toBe("an LDAP directory check");
     expect(checkKind("MySQL")).toBe("a MySQL check");
     expect(checkKind("gRPC")).toBe("a gRPC check");
     expect(checkKind("Redis")).toBe("a Redis check");
@@ -105,5 +106,12 @@ describe("describeHealthCheckDraft run volume", () => {
   it("falls back to the per environment and location figure", () => {
     const [first] = describeHealthCheckDraft(base);
     expect(first).toContain("(about 288 runs a day per environment and location)");
+  });
+  it("counts a single run in the singular", () => {
+    const daily = { ...base, intervalSeconds: 86_400 };
+    expect(describeHealthCheckDraft(daily)[0]).toContain("(about 1 run a day per environment and location)");
+    expect(
+      describeHealthCheckDraft({ ...daily, runVolume: { runsPerDay: 1, breakdown: "1 environment x 1 location" } })[0],
+    ).toContain("(about 1 run a day, 1 environment x 1 location)");
   });
 });

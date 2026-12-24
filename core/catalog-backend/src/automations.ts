@@ -225,7 +225,7 @@ export function createCatalogActions(
     id: "update_metadata",
     label: "Update system metadata",
     description:
-      "Set or merge metadata keys on a system. Useful for cross-plugin state (e.g. flagging a system from an automation).",
+      "Change the metadata of a system, for example to flag it for other automations.",
     category: "Catalog",
     icon: "FilePenLine",
     config: new Versioned({

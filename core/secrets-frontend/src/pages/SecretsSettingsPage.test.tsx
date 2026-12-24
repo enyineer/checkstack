@@ -37,7 +37,23 @@ describe("Settings > Secrets", () => {
     expect(view.queryByText(/No secrets yet/)).toBeNull();
     expect(view.queryByText(/No indexed secrets/)).toBeNull();
     expect(await view.findByText(/Could not load the storage status/)).toBeTruthy();
-    expect(view.getByText(/Could not load the usage/)).toBeTruthy();
+    // Without a list there is no "Used by" column to warn about.
+    expect(view.queryByText(/Could not load the usage/)).toBeNull();
+  });
+
+  it("says that the usage is missing when only that read failed", async () => {
+    const view = await renderPlugin({
+      ui: <SecretsSettingsPage />,
+      as: userPersona({ rules: [secretsAccess.secret.read.qualifiedId] }),
+      apis: [
+        mockApi(SecretsApi, {
+          listSecrets: async () => [],
+          getSecretUsage: failing,
+          getBackendConfig: failing,
+        }),
+      ],
+    });
+    expect(await view.findByText(/Could not load the usage/)).toBeTruthy();
   });
 
   it("calls nothing and claims nothing for a caller who may not read secrets", async () => {

@@ -33,7 +33,7 @@ export const SLO_MAX_WINDOW_DAYS = 3650;
 export const SloWindowDaysSchema = field
   .duration({
     label: "Period",
-    description: "The target is measured over the last days, every day anew.",
+    description: "The target is measured over this many of the most recent days.",
     storedAs: "d",
     presets: ["7d", "28d", "30d", "90d"],
     min: "1d",

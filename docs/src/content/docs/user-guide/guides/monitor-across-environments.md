@@ -129,11 +129,11 @@ This matters because the two are genuinely different situations: a service that 
 
 Home's triage list and the **System health** dashboard widget report **one issue per failing check and environment**, not one per probe. A check that fans out to three environments where one environment is failing shows one row, for that environment, and the row's environment filter works as you expect. If two environments fail, you see two rows for the check.
 
-Locations collapse inside an environment. One environment probed from the core and from one satellite is two probes (slices) but at most one row: when only the satellite fails, the row reads **"Unhealthy from EU West (1 of 2 locations)"**. A check with no environments that runs only on the core is one row with no location detail.
+Locations collapse inside an environment. One environment probed from the core and from one satellite is two probes (slices) but at most one row: when only the satellite fails, the row reads **"Down from EU West (1 of 2 locations)"**. A check with no environments that runs only on the core is one row with no location detail.
 
 ### One notification per environment outage
 
-When a fanned-out environment changes health, you get a single notification scoped to that environment (for example "... is unhealthy in environment **production**"). The system rollup ("... is unhealthy") describes the same outage, so it is **not** sent as a second, duplicate notification - the per-environment notification already tells you which environment is affected. The rollup notification is still sent for a system with no environments, and the rollup status change is still recorded and still drives automations (see section 6).
+When a fanned-out environment changes health, you get a single notification scoped to that environment (for example "... is down in environment **production**"). The system rollup ("... is unhealthy") describes the same outage, so it is **not** sent as a second, duplicate notification - the per-environment notification already tells you which environment is affected. The rollup notification is still sent for a system with no environments, and the rollup status change is still recorded and still drives automations (see section 6).
 
 ---
 

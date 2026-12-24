@@ -88,6 +88,8 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
   // real group: the synthetic "Ungrouped" bucket has nothing to follow.
   const canFollowGroup = !section.isUngrouped;
 
+  const systemCount = countLabel({ count: section.totalCount, singular: "system" });
+
   return (
     <Panel padding="none" className="relative overflow-hidden">
       <Disclosure
@@ -114,17 +116,18 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
             <span className="block truncate font-semibold text-foreground">
               {section.name}
             </span>
-            {/* The rollup sits under the title on phone so the title keeps the
-                width; from `sm` up it is inline. */}
-            <span className="mt-1 block sm:hidden">
+            {/* The count and the rollup sit under the title on phone so the
+                title keeps the width; from `sm` up they are inline. */}
+            <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 sm:hidden">
+              <span className="numeric text-sm text-muted-foreground">{systemCount}</span>
               <HealthRollupBadge rollup={section.rollup} />
             </span>
           </span>
           <span className="hidden sm:inline-flex">
             <HealthRollupBadge rollup={section.rollup} />
           </span>
-          <span className="numeric shrink-0 text-sm text-muted-foreground">
-            {countLabel({ count: section.totalCount, singular: "system" })}
+          <span className="numeric hidden shrink-0 text-sm text-muted-foreground sm:inline">
+            {systemCount}
           </span>
           </span>
         }

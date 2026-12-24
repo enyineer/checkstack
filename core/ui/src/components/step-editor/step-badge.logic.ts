@@ -5,11 +5,11 @@ export type StepRunStatus = "passed" | "failed" | "skipped" | "running" | "notRu
 
 /**
  * A step's run time via the shared {@link formatDuration}: "142 ms", "1.4 s",
- * "12 seconds", "2 min 5 s". Negative and non-finite values read as 0.
+ * "12 s", "2 min 5 s". Negative and non-finite values read as 0.
  */
 export function formatStepDuration({ ms }: { ms: number }): string {
   const safe = Number.isFinite(ms) && ms > 0 ? ms : 0;
-  return formatDuration({ ms: safe, fractional: safe < 10_000 });
+  return formatDuration({ ms: safe, style: "compact", fractional: safe < 10_000 });
 }
 
 const STATUS_WORD: Record<StepRunStatus, string> = {

@@ -73,7 +73,8 @@ describe("runToResultEnvelope item errors", () => {
         { entryId: "s2", label: "TypeScript script" },
       ],
     });
-    expect(envelope.verdict).toBe("failed");
+    // The word the run list and its filter use for an item without a result.
+    expect(envelope.verdict).toBe("transportFailure");
     // Two items of one collector read apart (numbered when nothing else
     // names them), and the headline says which one could not complete.
     expect(envelope.itemErrors).toEqual([

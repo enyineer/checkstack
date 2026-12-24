@@ -106,6 +106,17 @@ describe("runToResultEnvelope", () => {
     expect(envelope.stage?.steps[0]).toMatchObject({ id: "dns", status: "failed" });
   });
 
+  it("a stored run whose check item got no result could not complete, as in the run list", () => {
+    const run = {
+      status: "unhealthy",
+      latencyMs: 2,
+      metadata: { connected: true, collectors: { e1: { _collectorError: "connection refused" } } },
+    };
+    expect(runToResultEnvelope({ run }).verdict).toBe("transportFailure");
+    // A test grades its other items again, so it stays a failed one.
+    expect(runToResultEnvelope({ run, valuesAsReceived: true }).verdict).toBe("failed");
+  });
+
   it("reads pre-v2 outcomes and legacy runs", () => {
     const envelope = runToResultEnvelope({
       run: {

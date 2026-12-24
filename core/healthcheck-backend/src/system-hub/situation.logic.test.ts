@@ -155,7 +155,7 @@ describe("buildHealthcheckSituation", () => {
         status: "down",
         since: t(9),
         locations: { failing: 1, total: 3, labels: ["EU"] },
-        lastResult: "connect ECONNREFUSED",
+        lastResult: "connection refused",
         lastResultAt: t(12),
         href: "/health-checks/cfg-1/systems/sys-1",
       },

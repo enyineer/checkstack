@@ -258,7 +258,7 @@ function PolicyEditorForm({
   const dirty = isPolicyDraftDirty({ draft, baseline });
   const guard = useUnsavedChangesGuard({ dirty });
   const show = <T,>(value: T | undefined): T | undefined =>
-    touched || submitAttempted ? value : undefined;
+    submitAttempted ? value : undefined;
 
   const save = () => {
     if (saving) return;
@@ -304,7 +304,8 @@ function PolicyEditorForm({
           fallback: "Could not save the escalation policy.",
         })
       : undefined;
-  const nameError = show(errors.name);
+  // Before the first save only the field that was changed and left says what is wrong.
+  const nameError = touched ? errors.name : show(errors.name);
 
   return (
     <PageLayout
@@ -328,7 +329,9 @@ function PolicyEditorForm({
               id={policyFieldAnchors.name}
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
-              onBlur={() => setTouched(true)}
+              onBlur={() => {
+                if (draft.name !== baseline.name) setTouched(true);
+              }}
               placeholder="Production incidents"
               autoFocus={mode === "create"}
               aria-invalid={nameError ? true : undefined}
@@ -336,7 +339,7 @@ function PolicyEditorForm({
             <FormError>{nameError}</FormError>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="ep-description">Description</Label>
+            <Label htmlFor="ep-description" optional>Description</Label>
             <Input
               id="ep-description"
               value={draft.description}

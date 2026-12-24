@@ -329,7 +329,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
         className,
       )}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-border bg-surface-inset px-2 py-1.5">
+      {/* On a narrow phone the toolbar takes a line of its own below the tabs. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-border bg-surface-inset px-2 py-1.5">
         <div
           role="tablist"
           aria-label="Editor mode"

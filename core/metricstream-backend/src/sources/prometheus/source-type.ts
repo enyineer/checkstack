@@ -282,7 +282,7 @@ async function recordScrapeFailingEvent({
     streamId: metricsBinding.streamId,
     ts: now(),
     type: "scrape_failing",
-    title: `Scrape target "${sourceName}" is failing`,
+    title: `Scrape target failing: ${sourceName}`,
     detail: {
       // The pre-telemetry reconciler keyed this on the scrape target id; the
       // source id is that same identity now (the migration reused it).

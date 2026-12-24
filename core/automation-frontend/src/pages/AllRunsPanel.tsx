@@ -153,7 +153,6 @@ export const AllRunsPanel: React.FC = () => {
             emptyState={
               filters.active ? undefined : (
                 <EmptyState
-                  embedded
                   icon={<History className="h-8 w-8 text-muted-foreground" />}
                   title={
                     runsQuery.state === "ready" && runsQuery.scope === "visible"

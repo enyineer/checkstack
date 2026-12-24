@@ -47,7 +47,7 @@ export function deriveMaintenanceSignals({
         source: MAINTENANCE_SIGNAL_SOURCE,
         tone: "info",
         status: "maintenance",
-        label: "Under maintenance",
+        label: "Maintenance",
         detail: maintenance.title,
         href: resolveRoute(maintenanceRoutes.routes.detail, {
           maintenanceId: maintenance.id,

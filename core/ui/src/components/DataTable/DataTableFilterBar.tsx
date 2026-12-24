@@ -123,7 +123,7 @@ export function DataTableFilterBar<TView extends string = string>({
           value={filters.query}
           onValueChange={(query) => onFiltersChange(withQuery(filters, query))}
           what={noun.plural}
-          className="w-full md:w-56"
+          className="w-full md:w-64"
         />
       )}
 

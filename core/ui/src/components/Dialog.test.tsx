@@ -77,6 +77,24 @@ describe("the space above the buttons", () => {
   });
 });
 
+describe("the space below the buttons", () => {
+  it("is not given back by a form that spaces its children", () => {
+    render(
+      <Dialog open>
+        <DialogContent>
+          <DialogTitle>Title</DialogTitle>
+          <form className="space-y-4">
+            <DialogFooter>buttons</DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>,
+    );
+    // `space-y-4` also sets the bottom margin of every child, so a plain
+    // `-mb-6` lost and an empty strip showed under the buttons.
+    expect(document.querySelector("[data-dialog-footer]")?.className).toContain("!-mb-6");
+  });
+});
+
 describe("the close button", () => {
   it("is the shared icon button, off while the dialog cannot be closed", () => {
     const view = render(

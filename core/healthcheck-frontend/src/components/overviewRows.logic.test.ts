@@ -314,7 +314,7 @@ describe("buildOverviewRows – last successful run", () => {
               recentRuns: [run("unhealthy")],
             },
             {
-              // Never succeeded → no timestamp → row shows "Never healthy".
+              // Never succeeded → no timestamp → row shows "Never passed".
               environmentId: "env-staging",
               status: "unhealthy",
               recentRuns: [run("unhealthy")],

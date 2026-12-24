@@ -77,7 +77,7 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
     .describe(
-      "Pinned server host key fingerprint, e.g. SHA256:... as printed by `ssh-keygen -lf` (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",
+      "Pinned server host key fingerprint, e.g. SHA256:... as printed by ssh-keygen -lf (MD5 hex is also accepted). When set, the connection fails if the server presents a different host key. Leave empty to accept any host key.",
     )
     .meta({ title: "Host key fingerprint" }),
 });

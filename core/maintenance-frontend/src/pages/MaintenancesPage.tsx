@@ -380,7 +380,7 @@ const MaintenancesPageContent: React.FC = () => {
         width: "13rem",
         sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
         cell: (maintenance) => (
-          <div className="numeric whitespace-nowrap">
+          <div className="numeric md:whitespace-nowrap">
             <div>{formatWindowRange(maintenance)}</div>
             <div className="text-xs text-muted-foreground">
               {formatWindowDuration(windowLengthMs(maintenance))}

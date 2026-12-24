@@ -66,6 +66,19 @@ describe("Automation failing problem", () => {
     expect(sim.problems()[0]!.summary).toContain("HTTP 500: boom");
   });
 
+  it("tells a known error in plain words, never as a system code", async () => {
+    const { sim, report } = harness();
+    await report({
+      runId: "r1",
+      automationId: "auto-1",
+      status: "failed",
+      errorMessage: "refusing to fetch hooks.acme.invalid: DNSException: getaddrinfo ENOTFOUND",
+      triggerEventId: "x.y",
+    });
+    expect(sim.problems()[0]!.summary).toContain("Checkstack could not connect to the other app.");
+    expect(sim.problems()[0]!.summary).not.toContain("ENOTFOUND");
+  });
+
   it("closes at the next successful run; cancelled and skipped runs change nothing", async () => {
     const { sim, sent, run } = harness();
     await run("r1", "failed");
