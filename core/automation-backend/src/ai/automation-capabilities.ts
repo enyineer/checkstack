@@ -8,6 +8,7 @@ import {
   automationAiTools,
   sampleEventPayload,
   type OutcomeInfo,
+  ACTION_KIND_LABELS,
 } from "@checkstack/automation-common";
 import {
   type GetCapabilitySchemaOutput,
@@ -157,7 +158,7 @@ export function builtinStepCatalogEntries(): AutomationCatalogEntry[] {
   return [
     {
       id: "find_artifact",
-      displayName: "Find artifact",
+      displayName: ACTION_KIND_LABELS.find_artifact,
       description:
         "Step that continues work an earlier run started: finds the newest artifact of a type (from this_automation, any_automation the runAs can read, or one automation id), by key subject (this run's system), a key template, or any key, in state open (default), closed or any. Binds the match to artifacts.<step id>.<local type name>; empty when nothing matched. Needs an id. Its output can feed set_subject and close_artifact. Artifact types are the artifact-type rows of this catalog.",
       role: "step",
@@ -175,7 +176,7 @@ export function builtinStepCatalogEntries(): AutomationCatalogEntry[] {
     },
     {
       id: "close_artifact",
-      displayName: "Close artifact",
+      displayName: ACTION_KIND_LABELS.close_artifact,
       description:
         "Step that marks an artifact of THIS automation closed, so later find_artifact steps for open artifacts no longer match it (for example after resolving the Jira issue a recovery run found). Names the artifact like any reference: {{ artifacts.<step id>.<name> }} of a producing or find_artifact step. Nothing happens when it is empty or already closed. Artifact types with closesWhen close on their own.",
       role: "step",

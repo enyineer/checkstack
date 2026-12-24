@@ -12,6 +12,7 @@ import type {
   Trigger,
 } from "@checkstack/automation-common";
 import {
+  CONDITION_GATE_MESSAGE,
   CloseArtifactStepResultSchema,
   FindArtifactStepResultSchema,
   normalizeRunSubject,
@@ -26,9 +27,6 @@ import {
 import { readConditionRecord } from "../dispatch/condition-reads";
 import type { ExplainStateScope } from "./explain-state";
 import { suggestFix } from "./fix-hints";
-
-/** The fixed engine message for a `condition` step that stopped the run. */
-const CONDITION_GATE_MESSAGE = "condition gate failed";
 
 export interface ExplainRunArgs {
   run: AutomationRun;

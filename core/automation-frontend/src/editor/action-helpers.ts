@@ -15,29 +15,12 @@ import type {
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
+import { ACTION_KIND_LABELS, type ActionKind } from "@checkstack/automation-common";
 import { trimChars } from "@checkstack/common";
 import type { LucideIconName } from "@checkstack/common";
 
-/**
- * Action primitives that this editor supports. The values match the
- * discriminator keys on `ActionInput` — checking for the matching key's
- * presence is how the schema itself distinguishes the variants.
- */
-export type ActionKind =
-  | "action"
-  | "choose"
-  | "parallel"
-  | "repeat"
-  | "variables"
-  | "condition"
-  | "stop"
-  | "wait_for_trigger"
-  | "wait_until"
-  | "sequence"
-  | "delay"
-  | "set_subject"
-  | "find_artifact"
-  | "close_artifact";
+/** The kinds of step this editor supports: the keys of `ActionInput`. */
+export type { ActionKind } from "@checkstack/automation-common";
 
 export interface ActionKindMeta {
   kind: ActionKind;
@@ -49,8 +32,8 @@ export interface ActionKindMeta {
 export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
   action: {
     kind: "action",
-    label: "Action",
-    description: "Call a registered action (provider) by id.",
+    label: ACTION_KIND_LABELS.action,
+    description: "Something Checkstack or a connected app does.",
     // Not "Play": a play triangle reads as a run/test button, but this
     // icon sits inside the card's expand toggle, so clicking it just
     // collapses the card. "Zap" is the conventional automation-action
@@ -59,83 +42,83 @@ export const ACTION_KIND_META: Record<ActionKind, ActionKindMeta> = {
   },
   choose: {
     kind: "choose",
-    label: "Choose (if / else)",
-    description: "Branch on a condition; first matching when-clause runs.",
+    label: ACTION_KIND_LABELS.choose,
+    description: "Takes the first path whose condition is met.",
     icon: "GitBranch",
   },
   parallel: {
     kind: "parallel",
-    label: "Parallel",
-    description: "Run branches concurrently; wait for all to complete.",
+    label: ACTION_KIND_LABELS.parallel,
+    description: "Does several things at the same time and waits for all of them.",
     icon: "Columns3",
   },
   repeat: {
     kind: "repeat",
-    label: "Repeat",
-    description: "Iterate (count / for_each / while / until).",
+    label: ACTION_KIND_LABELS.repeat,
+    description:
+      "Repeats steps: a number of times, for each item, or until something is the case.",
     icon: "Repeat",
   },
   variables: {
     kind: "variables",
-    label: "Variables",
-    description: "Define local var.* names for downstream actions.",
+    label: ACTION_KIND_LABELS.variables,
+    description: "Remembers values under a name, for the steps after it.",
     icon: "Variable",
   },
   condition: {
     kind: "condition",
-    label: "Condition (guard)",
-    description: "Halt the run unless the condition holds.",
+    label: ACTION_KIND_LABELS.condition,
+    description: "Ends the run here unless something is the case.",
     icon: "Shield",
   },
   stop: {
     kind: "stop",
-    label: "Stop",
-    description: "Terminate the run with an optional reason.",
+    label: ACTION_KIND_LABELS.stop,
+    description: "Ends the run, with a reason.",
     icon: "Square",
   },
   wait_for_trigger: {
     kind: "wait_for_trigger",
-    label: "Wait for trigger",
-    description: "Suspend until a matching trigger event arrives.",
+    label: ACTION_KIND_LABELS.wait_for_trigger,
+    description: "Pauses until something happens.",
     icon: "Hourglass",
   },
   wait_until: {
     kind: "wait_until",
-    label: "Wait until",
-    description: "Suspend until a condition becomes true, with optional timeout.",
+    label: ACTION_KIND_LABELS.wait_until,
+    description: "Pauses until something is the case, for as long as you allow.",
     icon: "TimerReset",
   },
   sequence: {
     kind: "sequence",
-    label: "Sequence",
-    description: "Group several actions as one (useful inside parallel).",
+    label: ACTION_KIND_LABELS.sequence,
+    description: "Groups several steps as one, for example as one side of Parallel.",
     icon: "List",
   },
   delay: {
     kind: "delay",
-    label: "Delay",
-    description: "Sleep for a fixed or templated number of seconds.",
+    label: ACTION_KIND_LABELS.delay,
+    description: "Waits for a time.",
     icon: "Timer",
   },
   set_subject: {
     kind: "set_subject",
-    label: "Set this run's system",
+    label: ACTION_KIND_LABELS.set_subject,
     description:
-      "Make the run about the systems of an earlier step's output (an incident) or a list, for conditions on this run's system.",
+      "Makes the run about other systems, for example those of an incident a step opened.",
     icon: "Crosshair",
   },
   find_artifact: {
     kind: "find_artifact",
-    label: "Find artifact",
+    label: ACTION_KIND_LABELS.find_artifact,
     description:
-      "Look up what an earlier run produced (the open Jira issue for this system) and use it in later steps.",
+      "Looks up what an earlier run created, for example the open Jira issue of this system.",
     icon: "PackageSearch",
   },
   close_artifact: {
     kind: "close_artifact",
-    label: "Close artifact",
-    description:
-      "Mark an artifact of this automation as done, so later runs no longer find it as open.",
+    label: ACTION_KIND_LABELS.close_artifact,
+    description: "Marks a result as done, so later runs no longer find it as open.",
     icon: "PackageCheck",
   },
 };

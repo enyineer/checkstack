@@ -85,6 +85,8 @@ export {
   type RepeatInput,
   type RepeatMode,
   type RunStatus,
+  type RunResult,
+  RunResultSchema,
   RunStatusSchema,
   type SavedAutomation,
   SavedAutomationSchema,
@@ -214,7 +216,8 @@ export * from "./script-test-schemas";
 export * from "./options-resolver-slot";
 export * from "./entity-link-slot";
 export * from "./ai-projections";
-export * from "./status-kind";
+export * from "./run-result";
+export * from "./action-kinds";
 export * from "./field-help";
 export * from "./explain-schemas";
 export * from "./sample-event";

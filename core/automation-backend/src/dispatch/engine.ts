@@ -67,6 +67,7 @@ import type {
   WaitForTriggerInput,
   WaitUntilInput,
 } from "@checkstack/automation-common";
+import { CONDITION_GATE_MESSAGE } from "@checkstack/automation-common";
 import {
   applyRunSubject,
   artifactTypeOfActionId,
@@ -1568,9 +1569,9 @@ async function executeChoose(
       { resumeRemainder: inner },
     );
     await ctx.deps.runStore.updateStep(stepId, {
-      status: outcome.kind === "completed" ? "success" : "failed",
+      status: groupStatus(outcome),
       resultPayload: { resumedBranch: branchIdx },
-      errorMessage: outcome.kind === "stopped" ? outcome.reason : undefined,
+      errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
     });
     if (outcome.kind === "completed") await checkpoint(ctx, path);
     return sequenceToStep(outcome);
@@ -1607,10 +1608,9 @@ async function executeChoose(
         ctx,
       );
       await ctx.deps.runStore.updateStep(stepId, {
-        status: outcome.kind === "completed" ? "success" : "failed",
+        status: groupStatus(outcome),
         resultPayload: { matchedBranch: i },
-        errorMessage:
-          outcome.kind === "stopped" ? outcome.reason : undefined,
+        errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
       });
       if (outcome.kind === "completed") await checkpoint(ctx, path);
       return sequenceToStep(outcome);
@@ -1624,9 +1624,9 @@ async function executeChoose(
       ctx,
     );
     await ctx.deps.runStore.updateStep(stepId, {
-      status: outcome.kind === "completed" ? "success" : "failed",
+      status: groupStatus(outcome),
       resultPayload: { matchedBranch: "else" },
-      errorMessage: outcome.kind === "stopped" ? outcome.reason : undefined,
+      errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
     });
     if (outcome.kind === "completed") await checkpoint(ctx, path);
     return sequenceToStep(outcome);
@@ -2114,14 +2114,9 @@ async function runRepeatLoop(
   }
 
   await ctx.deps.runStore.updateStep(stepId, {
-    status:
-      outcome.kind === "completed"
-        ? "success"
-        : outcome.kind === "suspended"
-          ? "waiting"
-          : "failed",
+    status: groupStatus(outcome),
     resultPayload: { iterations: iterationsRun, forEachList },
-    errorMessage: outcome.kind === "stopped" ? outcome.reason : undefined,
+    errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
   });
   if (outcome.kind === "completed") await checkpoint(ctx, path);
   return sequenceToStep(outcome);
@@ -2231,10 +2226,10 @@ async function executeConditionGuard(
   }
   await ctx.deps.runStore.updateStep(stepId, {
     status: "failed",
-    errorMessage: "condition gate failed",
+    errorMessage: CONDITION_GATE_MESSAGE,
     resultPayload: { [CONDITION_READ_KEY]: trace.record },
   });
-  return { kind: "stopped", reason: "condition gate failed", error: false };
+  return { kind: "stopped", reason: CONDITION_GATE_MESSAGE, error: false };
 }
 
 // ─── Primitive: `set_subject` ─────────────────────────────────────────────
@@ -2823,16 +2818,20 @@ async function executeSequence(
   }
 
   await ctx.deps.runStore.updateStep(stepId, {
-    status:
-      outcome.kind === "completed"
-        ? "success"
-        : outcome.kind === "suspended"
-          ? "waiting"
-          : "failed",
-    errorMessage: outcome.kind === "stopped" ? outcome.reason : undefined,
+    status: groupStatus(outcome),
+    errorMessage: outcome.kind === "stopped" && outcome.error ? outcome.reason : undefined,
   });
   if (outcome.kind === "completed") await checkpoint(ctx, path);
   return sequenceToStep(outcome);
+}
+
+/**
+ * The status of a step that holds other steps. A run ended on purpose inside
+ * it (a condition, or a stop without an error) is not a failure of the group.
+ */
+function groupStatus(outcome: SequenceOutcome): "success" | "waiting" | "failed" {
+  if (outcome.kind === "suspended") return "waiting";
+  return outcome.kind === "stopped" && outcome.error ? "failed" : "success";
 }
 
 function sequenceToStep(seq: SequenceOutcome): StepOutcome {

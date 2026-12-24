@@ -22,7 +22,7 @@ function fakeDb({ contextKey }: { contextKey: string | null }) {
             where() {
               return {
                 returning: () =>
-                  Promise.resolve([{ contextKey, automationId: "a", triggerEventId: "e" }]),
+                  Promise.resolve([{ contextKey, systemIds: ["sys-a", "sys-b"], automationId: "a", triggerEventId: "e" }]),
               };
             },
           };
@@ -53,7 +53,7 @@ describe("run store change announcements", () => {
     );
     await store.createRun(runInput("sys-1"));
     expect(seen).toEqual([
-      { runId: "run-1", automationId: "a", triggerEventId: "e", contextKey: "sys-1", status: "running" },
+      { runId: "run-1", automationId: "a", triggerEventId: "e", contextKey: "sys-1", systemIds: [], status: "running" },
     ]);
   });
 
@@ -71,6 +71,7 @@ describe("run store change announcements", () => {
         runId: "run-9",
         automationId: "a",
         contextKey: "sys-2",
+        systemIds: ["sys-a", "sys-b"],
         status: "success",
         errorMessage: null,
         triggerEventId: "e",
@@ -93,11 +94,12 @@ describe("run store change announcements", () => {
         runId: "run-9",
         automationId: "a",
         contextKey: null,
+        systemIds: ["sys-a", "sys-b"],
         status: "failed",
         errorMessage: "boom",
         triggerEventId: "e",
       },
-      { runId: "run-1", automationId: "a", triggerEventId: "e", contextKey: null, status: "running" },
+      { runId: "run-1", automationId: "a", triggerEventId: "e", contextKey: null, systemIds: [], status: "running" },
     ]);
   });
 

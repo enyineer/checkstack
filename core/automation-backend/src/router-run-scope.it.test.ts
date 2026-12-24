@@ -45,6 +45,7 @@ import type { AutomationStore } from "./automation-store";
 import { createAutomationRouter } from "./router";
 import { createAutomationWrites } from "./automation-writes";
 import { makeDispatchDeps } from "./dispatch/test-fixtures";
+import { createRunStore } from "./dispatch/run-state";
 
 const migrationsFolder = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -263,6 +264,108 @@ describe.skipIf(!isIntegrationEnabled())(
           { context },
         ),
       ).rejects.toThrow(/not found/i);
+    });
+
+    // ─── The systems a run is about (LATE-5) ─────────────────────────────
+
+    async function startRun({
+      contextKey,
+      systems,
+    }: {
+      contextKey: string | null;
+      systems: string[];
+    }): Promise<string> {
+      return createRunStore(testDb.db).createRun({
+        automationId: AUTOMATION_A,
+        triggerId: "incident.created",
+        triggerEventId: "incident.incident.created",
+        triggerPayload: { systemIds: systems },
+        contextKey,
+        subject: { systems },
+      });
+    }
+    const runsOf = async (systemId: string) => {
+      const { automations } = await call(
+        router.listRunsForSystem,
+        { systemId, limit: 50 },
+        { context },
+      );
+      return automations.flatMap((group) => group.runs.map((run) => run.id));
+    };
+
+    it("lists a run started by an incident for every system of the incident", async () => {
+      const runId = await startRun({ contextKey: "incident-1", systems: ["orders", "checkout"] });
+      expect(await runsOf("orders")).toEqual([runId]);
+      expect(await runsOf("checkout")).toEqual([runId]);
+      expect(await runsOf("billing")).toEqual([]);
+    });
+
+    it("still lists a run whose context key is the system", async () => {
+      const runId = await startRun({ contextKey: "orders", systems: [] });
+      expect(await runsOf("orders")).toEqual([runId]);
+    });
+
+    it("keeps a run listed for its first system after a step moved it on", async () => {
+      const runId = await startRun({ contextKey: null, systems: ["orders"] });
+      const store = createRunStore(testDb.db);
+      await store.updateRunSubject(runId, { systems: ["checkout"] });
+      await store.updateRunSubject(runId, { systems: [] });
+      expect(await runsOf("orders")).toEqual([runId]);
+      expect(await runsOf("checkout")).toEqual([runId]);
+    });
+
+    // ─── Runs that went on after a failed step (LATE-4) ──────────────────
+
+    async function insertStep(step: {
+      runId: string;
+      path: string;
+      kind?: string;
+      status: string;
+      error?: string;
+    }): Promise<void> {
+      await pool.query(
+        `INSERT INTO automation_run_steps (id, run_id, action_path, action_kind, provider_action_id, status, error_message)
+         VALUES (gen_random_uuid()::text, $1, $2, $3, $4, $5, $6)`,
+        [
+          step.runId,
+          step.path,
+          step.kind ?? "action",
+          step.kind ? null : "jira.create_issue",
+          step.status,
+          step.error ?? null,
+        ],
+      );
+    }
+
+    it("never lists a run with a failed step as succeeded", async () => {
+      await insertRun({ id: "clean", automationId: AUTOMATION_A });
+      await insertStep({ runId: "clean", path: "actions[0]", status: "success" });
+      await insertRun({ id: "partly", automationId: AUTOMATION_A });
+      await insertStep({ runId: "partly", path: "actions[0]", kind: "choose", status: "failed", error: "HTTP 401" });
+      await insertStep({ runId: "partly", path: "actions[0].choose[0].sequence[0]", status: "failed", error: "HTTP 401" });
+      await insertRun({ id: "gated", automationId: AUTOMATION_A });
+      await insertStep({ runId: "gated", path: "actions[0]", kind: "sequence", status: "failed", error: "nothing to do" });
+      await insertStep({ runId: "gated", path: "actions[0].sequence[0]", kind: "condition", status: "failed", error: "condition gate failed" });
+
+      const list = async (status?: "success" | "finished_with_errors" | "failed") =>
+        call(router.listRuns, { automationId: AUTOMATION_A, status, limit: 50, offset: 0 }, { context });
+      const ids = async (status: "success" | "finished_with_errors" | "failed") =>
+        (await list(status)).items.map((run) => run.id).toSorted();
+
+      expect(await ids("success")).toEqual(["clean", "gated"]);
+      expect(await ids("finished_with_errors")).toEqual(["partly"]);
+      expect(await ids("failed")).toEqual([]);
+      expect((await list("finished_with_errors")).total).toBe(1);
+
+      const partly = (await list()).items.find((run) => run.id === "partly");
+      expect(partly?.failedSteps).toBe(1);
+      expect(partly?.problem).toContain("The other system refused the credentials.");
+      const { run } = await call(
+        router.getRun,
+        { id: "partly", automationId: AUTOMATION_A },
+        { context },
+      );
+      expect(run.failedSteps).toBe(1);
     });
   },
 );

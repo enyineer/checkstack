@@ -68,6 +68,19 @@ describe("platform situation change feeds", () => {
     expect(broadcasts).toEqual([{ systemId: "sys-1", sourceId: "automation" }]);
   });
 
+  it("a run started by an incident refreshes every system of the incident", async () => {
+    const { listeners, broadcasts } = wire();
+    await listeners.get(automationHooks.runChanged.id)?.({
+      runId: "r1",
+      contextKey: "incident-1",
+      systemIds: ["sys-1", "sys-2"],
+    });
+    expect(broadcasts).toEqual([
+      { systemId: "sys-1", sourceId: "automation" },
+      { systemId: "sys-2", sourceId: "automation" },
+    ]);
+  });
+
   it("a GitOps sync event refreshes a System entity only", async () => {
     const { listeners, broadcasts } = wire();
     const listener = listeners.get(gitopsHooks.syncEventRecorded.id);

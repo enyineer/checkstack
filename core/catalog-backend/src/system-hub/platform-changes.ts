@@ -36,8 +36,10 @@ export function createPlatformChangeContributors(): RegisteredSystemHubContribut
         changeHooks: [
           defineSystemHubChangeHook({
             hook: automationHooks.runChanged,
-            // System-scoped runs use the system id as their context key.
-            systemIds: (payload) => [payload.contextKey],
+            // A run started by an incident names its systems, its context key is
+            // the incident. Deliveries queued before 1.0 have the key alone.
+            systemIds: ({ systemIds, contextKey }) =>
+              systemIds && systemIds.length > 0 ? systemIds : contextKey ? [contextKey] : [],
           }),
         ],
       },

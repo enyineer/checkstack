@@ -92,6 +92,7 @@ const run = {
   triggerPayload: { severity: "high", open: true },
   contextKey: null,
   status: "failed",
+  failedSteps: 1,
   startedAt: new Date("2026-01-01T00:00:00Z"),
 } as AutomationRun;
 

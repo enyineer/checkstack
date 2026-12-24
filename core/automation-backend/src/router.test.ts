@@ -537,9 +537,16 @@ describe("Automation Router", () => {
         { context: h.context },
       );
       const byName = new Map(res.items.map((item) => [item.name, item]));
-      expect(byName.get("A")?.lastRun).toEqual({ status: "failed", startedAt, errorMessage: "boom" });
+      expect(byName.get("A")?.lastRun).toEqual({
+        status: "failed",
+        startedAt,
+        errorMessage: "boom",
+        failedSteps: 0,
+        problem: "boom",
+      });
       expect(byName.get("Never ran")?.lastRun).toBeUndefined();
-      expect(h.db.selectDistinctOn).toHaveBeenCalledTimes(1);
+      // One query for the runs and one for their failed steps, never one per row.
+      expect(h.db.selectDistinctOn).toHaveBeenCalledTimes(2);
     });
 
     it("filters by status", async () => {
