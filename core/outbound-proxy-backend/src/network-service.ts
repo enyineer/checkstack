@@ -116,13 +116,32 @@ async function connectThroughProxy({
 }
 
 /** The outbound network service, plus the admin-facing tests and the export. */
-/** Resolve a provider-supplied translatable `title` to its string, leaving every other field as given. */
-function resolveArtifactTitle(item: unknown): unknown {
-  if (typeof item !== "object" || item === null || !("title" in item))
-    return item;
-  const title: unknown = item.title;
-  if (typeof title === "string" || title === undefined) return item;
-  return isMessageRef(title) ? { ...item, title: resolveText(title) } : item;
+/** Resolve the translatable `title` and `group` of a provider's file, leaving every other field as given. */
+function resolveArtifactTexts(item: unknown): unknown {
+  if (typeof item !== "object" || item === null) return item;
+  const texts = Object.entries(item).flatMap(([key, value]) =>
+    (key === "title" || key === "group") && isMessageRef(value)
+      ? [[key, resolveText(value)]]
+      : [],
+  );
+  return { ...item, ...Object.fromEntries(texts) };
+}
+
+/** Keep the first file of every key. */
+function firstOfEach({
+  artifacts,
+  keyOf,
+}: {
+  artifacts: readonly OfflineArtifact[];
+  keyOf: (artifact: OfflineArtifact) => string;
+}): OfflineArtifact[] {
+  const seen = new Set<string>();
+  return artifacts.filter((artifact) => {
+    const key = keyOf(artifact);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 export function createNetworkService({
@@ -453,7 +472,7 @@ export function createNetworkService({
       }
       for (const item of listed) {
         const parsed = PinnedArtifactSchema.safeParse(
-          resolveArtifactTitle(item),
+          resolveArtifactTexts(item),
         );
         if (!parsed.success) {
           logWarn(`Ignoring an invalid pinned artifact of ${providerId}.`);
@@ -472,13 +491,11 @@ export function createNetworkService({
         });
       }
     }
-    // Several entries can pin the same file (a shared model): list it once.
-    const seen = new Set<string>();
-    const unique = result.filter((artifact) => {
-      const key = `${artifact.sha256}:${artifact.url}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
+    // Several entries of one group can pin the same file: list it once there.
+    const unique = firstOfEach({
+      artifacts: result,
+      keyOf: (artifact) =>
+        `${artifact.owner}/${artifact.group ?? artifact.ownerLabel}:${artifact.sha256}:${artifact.url}`,
     });
     return unique.toSorted((a, b) =>
       `${a.owner}/${a.id}`.localeCompare(`${b.owner}/${b.id}`),
@@ -486,7 +503,11 @@ export function createNetworkService({
   }
 
   async function exportOfflineBundle(): Promise<OfflineBundleExport> {
-    const list = await listOfflineArtifacts();
+    // A file two groups share is downloaded once.
+    const list = firstOfEach({
+      artifacts: await listOfflineArtifacts(),
+      keyOf: (artifact) => `${artifact.sha256}:${artifact.url}`,
+    });
     const manifest = buildOfflineManifest({ artifacts: list });
     return {
       manifest: JSON.stringify(manifest, null, 2),

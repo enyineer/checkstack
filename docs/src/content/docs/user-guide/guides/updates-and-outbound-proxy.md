@@ -23,7 +23,7 @@ The check sends nothing about your instance: it is a plain request for a public 
 CHECKSTACK_UPDATE_CHECK=off
 ```
 
-When this variable is set, the page shows "Turned off by the server configuration" and **Check now** is disabled.
+When this variable is set, the page says that your server administrator turned the check off, and **Check now** is disabled.
 
 ## Admin notifications
 

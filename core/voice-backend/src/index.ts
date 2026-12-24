@@ -60,6 +60,7 @@ import {
   GATE_RETRY_SECONDS,
 } from "./library/job-gate";
 import { createSpeechLibraryService } from "./library/library-service";
+import { speechOfflineFiles } from "./library/offline-files";
 import { newPodId } from "./library/pod-id";
 import { speechNamespaceDefinition } from "./library/reconciler";
 import { createSpeechUploadHandler } from "./library/upload-route";
@@ -548,21 +549,7 @@ export default createBackendPlugin({
         env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
           id: "speech-library",
           label: "Speech library",
-          list: () =>
-            libraryEntries.list().flatMap((entry) =>
-              entry.artifacts.flatMap((artifact) =>
-                Object.entries(artifact.sources).map(
-                  ([platformId, source]) => ({
-                    id: `${entry.meta.id}-${artifact.id}-${platformId}`,
-                    title: `${entry.meta.label} (${platformId})`,
-                    url: source.url,
-                    sha256: source.sha256,
-                    size: source.size,
-                    license: artifact.license.spdx,
-                  }),
-                ),
-              ),
-            ),
+          list: () => speechOfflineFiles({ entries: libraryEntries.list() }),
         });
 
         const speech = createSpeechService({

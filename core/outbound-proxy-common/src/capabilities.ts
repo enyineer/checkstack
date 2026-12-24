@@ -12,7 +12,7 @@ export const outboundProxyCapabilities = defineCapabilities({
     manage: {
       title: "Manage outbound network access",
       description:
-        "Configure the outbound proxy, trusted certificates and download mirrors for this instance.",
+        "Set the proxy, the trusted certificates and the download mirrors Checkstack uses to reach the internet.",
       level: "admin",
       rules: [outboundProxyAccess.settings],
     },

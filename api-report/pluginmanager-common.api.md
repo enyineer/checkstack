@@ -57,7 +57,7 @@ type PluginDataConflict = z.infer<typeof pluginDataConflictSchema>;
 
 ### PluginFeature
 ```ts
-interface PluginFeature<TPackage extends { name: string; version: string; }> { pluginId: string; title: string; packages: TPackage[]; version: string; }
+interface PluginFeature<TPackage extends FeaturePackage> { pluginId: string; title: string; packages: TPackage[]; installedByYou: boolean; version: string | undefined; }
 ```
 
 ### PluginInstanceState
@@ -67,7 +67,7 @@ type PluginInstanceState = z.infer<typeof pluginInstanceStateSchema>;
 
 ### PluginManagerApi
 ```ts
-const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=11185 sha1=b7d55e7a26cb]
+const PluginManagerApi: ClientDefinition<{ listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.Z ...[len=11308 sha1=ffa1fc4065b5]
 ```
 
 ### UninstallPreview
@@ -82,7 +82,7 @@ const compatibilityIssueSchema: z.ZodObject<{ pluginName: z.ZodString; kind: z.Z
 
 ### groupPackagesByFeature
 ```ts
-function groupPackagesByFeature<TPackage extends { name: string; version: string; }>({ packages, titles, }: { packages: readonly TPackage[]; titles: Readonly<Record<string, string>>; }): PluginFeature<TPackage>[]
+function groupPackagesByFeature<TPackage extends FeaturePackage>({ packages, titles, releaseVersion, }: { packages: readonly TPackage[]; titles: Readonly<Record<string, string>>; releaseVersion: string | undefined; }): PluginFeature<TPackage>[]
 ```
 
 ### installChangeSchema
@@ -117,7 +117,7 @@ function installEventStatusToKind({ status }: { status: InstallEventStatus; }): 
 
 ### installPreviewSchema
 ```ts
-const installPreviewSchema: z.ZodObject<{ change: z.ZodEnum<{ upgrade: "upgrade"; install: "install"; downgrade: "downgrade"; reinstall: "reinstall"; }>; installedVersion: z.ZodOptional<z.ZodString>; primary: z.ZodObject<{ name: z.ZodString; version: z.ZodString; description: z.ZodString; author: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{ name: z.ZodString; email: z.ZodOptional<z.ZodString>;  ...[len=3546 sha1=023c8543c8ef]
+const installPreviewSchema: z.ZodObject<{ titles: z.ZodRecord<z.ZodString, z.ZodString>; change: z.ZodEnum<{ upgrade: "upgrade"; install: "install"; downgrade: "downgrade"; reinstall: "reinstall"; }>; installedVersion: z.ZodOptional<z.ZodString>; primary: z.ZodObject<{ name: z.ZodString; version: z.ZodString; description: z.ZodString; author: z.ZodUnion<readonly [z.ZodString, z.ZodObject<{ name: z ...[len=3593 sha1=350f0df592c8]
 ```
 
 ### installSourceSchema
@@ -157,17 +157,17 @@ const pluginManagerAccess: { view: AccessRule; manage: AccessRule; }
 
 ### pluginManagerContract
 ```ts
-const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=11172 sha1=77222dd2411b]
+const pluginManagerContract: { listExtensionPoints: ContractProcedureBuilderWithInputOutput<z.ZodVoid, z.ZodObject<{ extensionPoints: z.ZodArray<z.ZodObject<{ id: z.ZodString; owner: z.ZodOptional<z.ZodString>; singleContributor: z.ZodBoolean; contributors: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; contributions: z.ZodArray<z.ZodObject<{ method: z.ZodString; id: z.ZodOptional<z.ZodString>; } ...[len=11295 sha1=d52ca628fbd6]
 ```
 
 ### pluginManagerRoutes
 ```ts
-const pluginManagerRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "plugins"; readonly group: "platform"; readonly label: "Plugins"; readonly description: "Plugins running on this instance, and installing new ones."; readonly icon: "Puzzle"; readonly routes: { readonly page: "installed"; readonly legacy: readonly ["/pluginmanager"]; }; readonly keywords: readonly [" ...[len=1212 sha1=a97f07427cf9]
+const pluginManagerRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "plugins"; readonly group: "platform"; readonly label: "Plugins"; readonly description: "Plugins you installed and plugins that are part of Checkstack."; readonly icon: "Puzzle"; readonly routes: { readonly page: "installed"; readonly legacy: readonly ["/pluginmanager"]; }; readonly keywords: readonl ...[len=1217 sha1=2138d9767d36]
 ```
 
 ### pluginManagerSettingsPage
 ```ts
-const pluginManagerSettingsPage: { readonly pluginId: string; readonly id: "plugins"; readonly group: "platform"; readonly label: "Plugins"; readonly description: "Plugins running on this instance, and installing new ones."; readonly icon: "Puzzle"; readonly routes: { readonly page: "installed"; readonly legacy: readonly ["/pluginmanager"]; }; readonly keywords: readonly ["plugin manager", "extensions", "install", "uninstall", "npm"]; readonly order: 1; readonly sections: readonly [{ readonly id: "installed"; readonly label: "Installed plugins"; readonly description: "Built-in and runtime-installed plugins with their versions."; readonly keywords: readonly ["version", "uninstall"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly aiTools: readonly ["pluginmanager.list", "pluginmanager.previewUninstall", "pluginmanager.uninstall"]; }]; readonly subRoutes: readonly [{ readonly path: "/install"; readonly label: "Install plugin"; readonly key: "install"; readonly legacy: readonly ["/pluginmanager/install"]; }, { readonly path: "/events"; readonly label: "Plugin events"; readonly key: "events"; readonly legacy: readonly ["/pluginmanager/events"]; }]; }
+const pluginManagerSettingsPage: { readonly pluginId: string; readonly id: "plugins"; readonly group: "platform"; readonly label: "Plugins"; readonly description: "Plugins you installed and plugins that are part of Checkstack."; readonly icon: "Puzzle"; readonly routes: { readonly page: "installed"; readonly legacy: readonly ["/pluginmanager"]; }; readonly keywords: readonly ["plugin manager", "extensions", "install", "uninstall", "npm"]; readonly order: 1; readonly sections: readonly [{ readonly id: "installed"; readonly label: "Installed plugins"; readonly description: "Every plugin with its version. Uninstall the ones you added."; readonly keywords: readonly ["version", "uninstall"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly aiTools: readonly ["pluginmanager.list", "pluginmanager.previewUninstall", "pluginmanager.uninstall"]; }]; readonly subRoutes: readonly [{ readonly path: "/install"; readonly label: "Install plugin"; readonly key: "install"; readonly legacy: readonly ["/pluginmanager/install"]; }, { readonly path: "/events"; readonly label: "Plugin events"; readonly key: "events"; readonly legacy: readonly ["/pluginmanager/events"]; }]; }
 ```
 
 ### pluginMetadata
@@ -175,13 +175,18 @@ const pluginManagerSettingsPage: { readonly pluginId: string; readonly id: "plug
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
-### pluginOriginLabel
+### pluginTitle
 ```ts
-function pluginOriginLabel({ installedByYou, }: { installedByYou: boolean; }): "Built in" | "Installed by you"
+function pluginTitle({ packageName, declaredPluginId, titles, }: { packageName: string; declaredPluginId?: string; titles: Readonly<Record<string, string>>; }): string
 ```
 
 ### uninstallPreviewSchema
 ```ts
-const uninstallPreviewSchema: z.ZodObject<{ pluginName: z.ZodString; siblings: z.ZodArray<z.ZodString>; dependents: z.ZodArray<z.ZodString>; schemasToDrop: z.ZodArray<z.ZodString>; schemasKept: z.ZodArray<z.ZodObject<{ schema: z.ZodString; ownedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; pluginConfigCount: z.ZodNumber; }, z.core.$strip>
+const uninstallPreviewSchema: z.ZodObject<{ pluginName: z.ZodString; titles: z.ZodRecord<z.ZodString, z.ZodString>; siblings: z.ZodArray<z.ZodString>; dependents: z.ZodArray<z.ZodString>; schemasToDrop: z.ZodArray<z.ZodString>; schemasKept: z.ZodArray<z.ZodObject<{ schema: z.ZodString; ownedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; pluginConfigCount: z.ZodNumber; }, z.core.$strip>
+```
+
+### versionText
+```ts
+function versionText({ version, }: { version: string | undefined; }): string | undefined
 ```
 

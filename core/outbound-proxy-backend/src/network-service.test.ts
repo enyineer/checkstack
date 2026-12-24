@@ -764,6 +764,7 @@ describe("offline artifacts", () => {
                 sha256: SHA,
                 size: BODY.length,
                 license: "MIT",
+                title: "Whisper small",
               },
               {
                 id: "broken",
@@ -837,13 +838,15 @@ describe("offline artifacts: translatable titles", () => {
 });
 
 describe("offline artifacts: shared files", () => {
-  it("lists a file pinned by several entries once, with its owner label", async () => {
+  it("lists a file several entries share once per group, and downloads it once", async () => {
     const item = (id: string) => ({
       id,
       url: "https://h.example/shared.onnx",
       sha256: SHA,
       size: 1,
       license: "MIT",
+      title: "Shared model",
+      group: id === "other" ? "Other engine" : "Engine",
     });
     const service = createNetworkService({
       loadConfig: createConfigStore({}).load,
@@ -855,15 +858,17 @@ describe("offline artifacts: shared files", () => {
           provider: {
             id: "models",
             label: "Speech library",
-            list: () => [item("entry-a"), item("entry-b")],
+            list: () => [item("entry-a"), item("entry-b"), item("other")],
           },
         },
       ],
       userAgent: () => "t",
     });
     const list = await service.listOfflineArtifacts();
-    expect(list).toHaveLength(1);
+    // Once per thing it belongs to, and only once in what is downloaded.
+    expect(list.map((file) => file.group)).toEqual(["Engine", "Other engine"]);
     expect(list[0]?.ownerLabel).toBe("Speech library");
+    expect((await service.exportOfflineBundle()).artifactCount).toBe(1);
   });
 });
 

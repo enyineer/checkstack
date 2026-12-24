@@ -8,6 +8,7 @@ import type {
   DownloadPlan,
   ProbeResult,
 } from "@checkstack/outbound-proxy-common";
+import { certificateCountLabel } from "../outbound-network.logic";
 
 /** The plan of a download in words: proxy, certificates, fallback. */
 export function PlanSummary({
@@ -19,25 +20,25 @@ export function PlanSummary({
     ? `Through the proxy ${plan.proxy.host ?? ""} (${
         plan.proxy.source === "settings"
           ? "from these settings"
-          : "from the HTTPS_PROXY environment"
+          : "set on the server"
       }).`
-    : "Directly (no proxy applies to this URL).";
+    : "Directly, without a proxy.";
   return (
     <ul className="space-y-1 text-sm text-muted-foreground">
       <li>{proxy}</li>
       <li>
         {plan.trustedCertificateCount === 0
-          ? "System certificate authorities only."
-          : `System certificate authorities plus ${plan.trustedCertificateCount} trusted certificate${
-              plan.trustedCertificateCount === 1 ? "" : "s"
-            }.`}
+          ? "Only the usual public certificates are trusted."
+          : `The usual public certificates and ${certificateCountLabel({
+              count: plan.trustedCertificateCount,
+            })} of yours are trusted.`}
       </li>
       <li>
         {plan.candidates.some((c) => !c.direct)
           ? plan.allowDirectFallback
-            ? "A mirror matches; the original URL is the fallback."
-            : "A mirror matches; the original URL is never contacted."
-          : "No mirror rule matches this URL."}
+            ? "If the mirror fails, the original address is used."
+            : "Only the mirror is used, never the original address."
+          : "No mirror rule covers this address."}
       </li>
     </ul>
   );
@@ -68,11 +69,11 @@ export function ProbeList({
               </span>
               <Badge variant={candidate.direct ? "outline" : "secondary"}>
                 {candidate.direct
-                  ? "Original URL"
+                  ? "Original address"
                   : `Mirror${candidate.mirrorRuleName ? `: ${candidate.mirrorRuleName}` : ""}`}
               </Badge>
               {candidate.sendsCredentials && (
-                <Badge variant="outline">Sends credentials</Badge>
+                <Badge variant="outline">Signs in</Badge>
               )}
               {probe && (
                 <span

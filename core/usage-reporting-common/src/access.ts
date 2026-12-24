@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * user's browser may send them, and they are no-ops unless an admin opted in.
  */
 export const usageReportingAccess = {
-  settings: defineAccessRule({ plugin: pluginMetadata, resource: "settings", label: "Usage reporting setting", labelPlural: "Usage reporting settings", level: "manage", description: "Choose what usage data this instance reports and preview what would be sent" }),
+  settings: defineAccessRule({ plugin: pluginMetadata, resource: "settings", label: "Usage report setting", labelPlural: "Usage report settings", level: "manage", description: "Choose what anonymous usage data Checkstack sends, and see it before it is sent" }),
 };
 
 

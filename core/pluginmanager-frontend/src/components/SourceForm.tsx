@@ -1,3 +1,4 @@
+import { z } from "zod";
 import React, { useState } from "react";
 import {
   Tabs,
@@ -15,8 +16,13 @@ import {
   PluginManagerApi,
   type InstallSource,
 } from "@checkstack/pluginmanager-common";
-import { pluginUploadAnswerSchema } from "@checkstack/pluginmanager-common/host";
 import { buildInstallSource } from "./installSource.logic";
+
+/** What the upload address answers: the stored file, or why it was refused. */
+const pluginUploadAnswerSchema = z.object({
+  artifactId: z.string().optional(),
+  error: z.string().optional(),
+});
 
 interface Props {
   onSubmit: (source: PluginSource) => void;
@@ -154,7 +160,7 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
             });
             // A proxy in front of Checkstack may answer with something else.
             const answer = pluginUploadAnswerSchema.safeParse(
-              await resp.json().catch(() => undefined),
+              await resp.json().catch(() => {}),
             ).data;
             const artifactId = answer?.artifactId;
             if (!resp.ok || artifactId === undefined) {

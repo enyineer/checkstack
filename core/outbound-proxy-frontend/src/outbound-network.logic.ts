@@ -1,10 +1,12 @@
-import { requiredMessage } from "@checkstack/common";
+import { countLabel, requiredMessage } from "@checkstack/common";
 import {
   MirrorRuleSchema,
   applyMirrorRule,
   type CertificateInfo,
   type MirrorRule,
+  type OfflineArtifact,
 } from "@checkstack/outbound-proxy-common";
+import { formatBytes, formatDate } from "@checkstack/ui";
 
 /** A starting point for a mirror rule: the common corporate setups. */
 export interface MirrorPreset {
@@ -87,13 +89,13 @@ export function mirrorRuleIssues({ rule }: { rule: MirrorRule }): {
     if (key === "match" && issues.match === undefined) {
       issues.match =
         rule.match.trim() === ""
-          ? requiredMessage({ field: "the URL prefix to match" })
+          ? requiredMessage({ field: "the start of the original address" })
           : issue.message;
     }
     if (key === "replaceWith" && issues.replaceWith === undefined) {
       issues.replaceWith =
         rule.replaceWith.trim() === ""
-          ? requiredMessage({ field: "the mirror URL prefix" })
+          ? requiredMessage({ field: "the address of your mirror" })
           : issue.message;
     }
   }
@@ -170,7 +172,7 @@ export function validityLabel({ info }: { info: CertificateInfo }): {
       };
     }
     case "valid": {
-      return { text: `Valid until ${info.notAfter.slice(0, 10)}`, tone: "ok" };
+      return { text: `Valid until ${formatDate(info.notAfter)}`, tone: "ok" };
     }
   }
 }
@@ -204,9 +206,7 @@ export function certificatesNeedingAttention({
 
 /** "1 certificate" / "3 certificates". */
 export function certificateCountLabel({ count }: { count: number }): string {
-  return count === 1
-    ? "1 certificate"
-    : [String(count), "certificates"].join(" ");
+  return countLabel({ count, singular: "certificate" });
 }
 
 /** Save a text as a file in the browser. */
@@ -229,17 +229,76 @@ export function downloadTextFile({
   URL.revokeObjectURL(url);
 }
 
-/** A file size people read: "412 KB", "18.2 MB". Never rounds a small file down to "0 MB". */
-export function formatFileSize({ bytes }: { bytes: number }): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
-  if (bytes < 1024) return `${bytes} B`;
-  const units = ["KB", "MB", "GB"] as const;
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
+/** The files of one group ("Kokoro") of the offline bundle. */
+export interface OfflineGroup {
+  key: string;
+  title: string;
+  files: OfflineArtifact[];
+}
+
+/** The offline bundle by what the files belong to, in the order they are listed. */
+export function offlineGroups({
+  artifacts,
+}: {
+  artifacts: readonly OfflineArtifact[];
+}): OfflineGroup[] {
+  const groups = new Map<string, OfflineGroup>();
+  for (const artifact of artifacts) {
+    const title = artifact.group ?? artifact.ownerLabel;
+    const key = `${artifact.owner}/${title}`;
+    const group = groups.get(key) ?? { key, title, files: [] };
+    group.files.push(artifact);
+    groups.set(key, group);
   }
-  const rounded = value >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
-  return `${rounded} ${units[unit]}`;
+  return [...groups.values()].toSorted((a, b) =>
+    a.title.localeCompare(b.title),
+  );
+}
+
+/** "24 files, 101 MB, Apache-2.0": what a group holds, its size and licenses. */
+export function offlineGroupSummary({
+  files,
+}: {
+  files: readonly OfflineArtifact[];
+}): string {
+  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  const licenses = [...new Set(files.map((file) => file.license))];
+  return [
+    countLabel({ count: files.length, singular: "file" }),
+    formatBytes(bytes),
+    ...licenses,
+  ].join(", ");
+}
+
+const OS_NAMES: Record<string, string> = {
+  linux: "Linux",
+  darwin: "macOS",
+  win32: "Windows",
+};
+const PROCESSOR_NAMES: Record<string, string> = {
+  x64: "Intel/AMD",
+  arm64: "ARM",
+};
+
+/** "linux-x64" as people say it: "Linux, Intel/AMD". */
+export function platformLabel({ platform }: { platform: string }): string {
+  const [os = "", processor = ""] = platform.split("-");
+  return [OS_NAMES[os] ?? os, PROCESSOR_NAMES[processor] ?? processor]
+    .filter((part) => part !== "")
+    .join(", ");
+}
+
+/** What stands behind a file's title: its platform (when it has one), size and license. */
+export function offlineFileText({
+  artifact,
+}: {
+  artifact: OfflineArtifact;
+}): string {
+  return [
+    ...(artifact.platform === undefined
+      ? []
+      : [platformLabel({ platform: artifact.platform })]),
+    formatBytes(artifact.size),
+    artifact.license,
+  ].join(", ");
 }

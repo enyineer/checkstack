@@ -66,6 +66,8 @@ import {
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const BASE_NAME = "widget";
 const PASCAL_NAME = "Widget";
+/** The name people see. A plugin that declares none gets one from its id. */
+const TITLE = "Widget";
 const PLUGIN_ID = "widget";
 const PACKAGE_SCOPE = "checkstackit";
 const INSTANCE_PORT = 3199;
@@ -452,16 +454,16 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
     async function uploadInUi(key: string): Promise<void> {
       await page.goto("/settings/plugins/install");
       await expect(page.getByRole("heading", { name: "Install plugin" })).toBeVisible();
-      await page.getByRole("tab", { name: "Tarball upload" }).click();
+      await page.getByRole("tab", { name: "File upload" }).click();
       await page.locator("#source-upload-file").setInputFiles(tarballs.get(key)!);
       await page.getByRole("button", { name: /Upload and preview/i }).click();
     }
 
-    /** Type the package name into the confirmation and press its button. */
+    /** Type the plugin's name into the confirmation and press its button. */
     async function confirmInUi(button: string): Promise<void> {
       const confirmInput = page.getByRole("textbox").last();
       await expect(confirmInput).toBeVisible({ timeout: 30_000 });
-      await confirmInput.fill(PRIMARY);
+      await confirmInput.fill(TITLE);
       await page.getByRole("button", { name: button, exact: true }).click();
     }
 
@@ -536,18 +538,18 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
       // --- Install the bundle via the Plugin Manager UI ---
       await uploadInUi("0.0.1");
-      await expect(page.getByRole("heading", { name: `Install ${PRIMARY}?` })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole("heading", { name: `Install ${TITLE}?` })).toBeVisible({ timeout: 30_000 });
       await confirmInUi("Install plugin");
-      await expect(page.getByText("Installed 0.0.1.")).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByText(`${TITLE} 0.0.1 installed.`)).toBeVisible({ timeout: 180_000 });
       // On success the page navigates to the installed list, the Plugins
       // settings page (`/settings/plugins`).
       await page.waitForURL(/\/settings\/plugins\/?$/, { timeout: 30_000 });
       // The list names a plugin by its readable title (a plugin that declares
       // none gets a sentence-case name from its id: "widget" -> "Widget"); the
-      // package name sits behind the row's collapsed "Details" disclosure.
+      // package name sits behind the row's collapsed "Packages" disclosure.
       const pluginRow = page.getByRole("row", { name: /^Widget/ });
       await expect(pluginRow).toBeVisible({ timeout: 15_000 });
-      await pluginRow.getByRole("button", { name: /Details/ }).click();
+      await pluginRow.getByRole("button", { name: /Packages/ }).click();
       await expect(page.getByText(PRIMARY).first()).toBeVisible({ timeout: 15_000 });
 
       // --- (backend) the plugin's API responds ---
@@ -640,12 +642,12 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
     it("upgrades in place with a migration, and keeps the data", async () => {
       await uploadInUi("0.0.2");
-      await expect(page.getByRole("heading", { name: `Upgrade ${PRIMARY}?` })).toBeVisible({
+      await expect(page.getByRole("heading", { name: `Upgrade ${TITLE}?` })).toBeVisible({
         timeout: 30_000,
       });
-      await expect(page.getByText("Version 0.0.2 replaces 0.0.1.")).toBeVisible();
+      await expect(page.getByText(/^Version 0\.0\.2 replaces 0\.0\.1\. No restart is needed/)).toBeVisible();
       await confirmInUi("Upgrade plugin");
-      await expect(page.getByText(/^Upgraded to/)).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByText(`${TITLE} upgraded to 0.0.2.`)).toBeVisible({ timeout: 180_000 });
       const migrated = [expect.objectContaining({ name: "kept" })];
       expect((await listItems()).data).toEqual(migrated);
       expect(await sql('SELECT name, priority FROM "plugin_widget"."items"')).toEqual([
@@ -658,9 +660,13 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
     it("keeps the old version running when the new one does not start", async () => {
       await uploadInUi("0.0.3");
       await confirmInUi("Upgrade plugin");
-      await expect(page.getByText(/this version is broken/).first()).toBeVisible({
+      await expect(page.getByText(`${TITLE} could not be installed`)).toBeVisible({
         timeout: 180_000,
       });
+      // What the server reported is behind "Details".
+      await expect(page.getByText(/this version is broken/)).toHaveCount(0);
+      await page.getByRole("button", { name: "Details" }).last().click();
+      await expect(page.getByText(/this version is broken/).first()).toBeVisible();
       expect((await listItems()).status).toBe(200);
       await page.goto("/settings/plugins");
       await expect(page.getByRole("row", { name: /^Widget/ })).toContainText(/v0\.0\.2/);
@@ -670,12 +676,14 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
     it("refuses the id of a built-in and of an installed plugin", async () => {
       for (const [key, owner] of [
-        ["built-in", "which belongs to a built-in plugin"],
-        ["installed", `which belongs to the installed package '${PRIMARY}'`],
+        ["built-in", "belongs to a plugin that is part of Checkstack"],
+        ["installed", `is already used by ${TITLE}`],
       ] as const) {
         await uploadInUi(key);
         await expect(page.getByText(new RegExp(owner))).toBeVisible({ timeout: 30_000 });
-        await expect(page.getByText("Compatibility issues - install will fail:")).toBeVisible();
+        await expect(page.getByText(/ cannot be installed$/)).toBeVisible();
+        // Nothing to confirm: the install could only fail.
+        await expect(page.getByRole("dialog")).toHaveCount(0);
       }
       expect((await call("healthcheck/getStrategies")).status).toBe(200);
       expect((await listItems()).status).toBe(200);
@@ -689,7 +697,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
         await page.getByRole("checkbox", { name: /Delete the plugin.s database tables/ }).click();
       }
       await confirmInUi("Uninstall plugin");
-      await expect(page.getByText(/^Uninstalled \d+ packages?\.?$/)).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText(`${TITLE} uninstalled.`)).toBeVisible({ timeout: 60_000 });
       expect((await listItems()).status).toBe(404);
     }
 

@@ -53,7 +53,7 @@ interface OutboundNetworkService {
 ```
 
 - `fetchVerified` resolves once a candidate URL answered successfully, so an unreachable host, an untrusted certificate or a 404 rejects with a `DownloadError`. A mismatch found at the end (checksum, size) errors the stream with a `DownloadError`: treat a stream error as "discard what you wrote". A body that grows past the pinned size is cut at once.
-- The first enabled mirror rule that matches wins; the original URL follows only when upstream fallback is allowed.
+- The first enabled mirror rule that matches wins; the original URL follows only when **Use the original address when a mirror fails** is on.
 - `planDownload` returns the URLs a download would try, without fetching anything (used by the UI preview).
 - `externalFetch` is for small, unpinned calls (an update check, a usage report). It applies the proxy and trusted certificates, and with `useMirrors` rewrites a GET.
 
@@ -91,13 +91,14 @@ env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
       sha256: "<64 lower-case hex characters>",
       size: 487_601_967,
       license: "MIT",
-      title: "Whisper small",
+      title: "Whisper small", // in words, never a file name
+      group: "Whisper", // optional: one row per group on the page
     },
   ],
 });
 ```
 
-A provider has a local `id` (qualified as `<pluginId>.<id>`, unique per plugin: a duplicate throws naming both plugins), a `label` and a `list({ signal })` that may be async. A feature with several catalogs registers one provider per catalog; every provider leaves when its plugin is uninstalled. The contract package (`@checkstack/outbound-proxy-backend-api`) carries the provider and extension-point types only; the registry that holds the providers lives in `@checkstack/outbound-proxy-backend`. `title` is `Text` (a plain string or a message reference); the listing and the export carry the resolved string. An artifact may also carry `platform` (`linux-x64`), `archive` (`{ format, extractPath? }`) and `signatureUrl`.
+A provider has a local `id` (qualified as `<pluginId>.<id>`, unique per plugin: a duplicate throws naming both plugins), a `label` and a `list({ signal })` that may be async. A feature with several catalogs registers one provider per catalog; every provider leaves when its plugin is uninstalled. The contract package (`@checkstack/outbound-proxy-backend-api`) carries the provider and extension-point types only; the registry that holds the providers lives in `@checkstack/outbound-proxy-backend`. `title` is required and says in words what the file is. `group` says what it belongs to when one provider lists files of several things (the provider's `label` when absent); the page shows one row per group. Both are `Text` (a plain string or a message reference); the listing and the export carry the resolved string. An artifact may also carry `platform` (`linux-x64`), `archive` (`{ format, extractPath? }`) and `signatureUrl`.
 
 The export is `{ format: "checkstack-offline-bundle", version: 1, generatedAt, artifacts: [...] }` plus a POSIX shell script that downloads and verifies every file. The schemas are in `@checkstack/outbound-proxy-common` (`PinnedArtifactSchema`, `OfflineManifestSchema`).
 

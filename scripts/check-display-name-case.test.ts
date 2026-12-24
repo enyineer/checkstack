@@ -10,6 +10,9 @@ describe("toSentenceCase", () => {
   it("lower-cases later words but keeps acronyms and proper nouns", () => {
     expect(toSentenceCase({ label: "Avg Response Time" })).toBe("Avg response time");
     expect(toSentenceCase({ label: "Create Jira Issue" })).toBe("Create Jira issue");
+    expect(toSentenceCase({ label: "Off by default. Nothing leaves this server." })).toBe(
+      "Off by default. Nothing leaves this server.",
+    );
     expect(toSentenceCase({ label: "Avg CPU Usage" })).toBe("Avg CPU usage");
     expect(toSentenceCase({ label: "Run Script (TypeScript)" })).toBe("Run script (TypeScript)");
   });

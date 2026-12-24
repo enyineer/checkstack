@@ -2098,20 +2098,20 @@ export interface CheckstackClient {
   };
   navigation: Omit<InferClient<typeof NavigationApi>, "clearFindabilityData" | "getFindabilityReport" | "getFindabilitySettings" | "getFindabilityStatus" | "getPreferences" | "listRecent" | "listStarred" | "recordFindability" | "recordVisit" | "reorderStarred" | "setFindabilitySettings" | "setPreferences" | "star" | "unstar"> & {
     /**
-     * Delete every stored findability telemetry counter.
+     * Delete every stored count of the search and navigation statistics.
      * Side effects: Removes or irreversibly changes stored data.
      */
     clearFindabilityData: InferClient<typeof NavigationApi>["clearFindabilityData"];
     /**
-     * Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and….
+     * Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led….
      */
     getFindabilityReport: InferClient<typeof NavigationApi>["getFindabilityReport"];
     /**
-     * Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
+     * Get the settings of the search and navigation statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
      */
     getFindabilitySettings: InferClient<typeof NavigationApi>["getFindabilitySettings"];
     /**
-     * Tell the app shell whether to collect findability counters.
+     * Tell the app shell whether to count searches and page visits.
      */
     getFindabilityStatus: InferClient<typeof NavigationApi>["getFindabilityStatus"];
     /**
@@ -2127,8 +2127,8 @@ export interface CheckstackClient {
      */
     listStarred: InferClient<typeof NavigationApi>["listStarred"];
     /**
-     * Record a batch of findability counters from the app shell.
-     * Side effects: Adds the batched counters while findability telemetry is on.
+     * Record a batch of search and navigation counts from the app shell.
+     * Side effects: Adds the counts while the search and navigation statistics are on.
      */
     recordFindability: InferClient<typeof NavigationApi>["recordFindability"];
     /**
@@ -2142,7 +2142,7 @@ export interface CheckstackClient {
      */
     reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
     /**
-     * Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in….
+     * Turn the search and navigation statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set….
      * Side effects: Writes data.
      */
     setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];
@@ -2705,7 +2705,7 @@ export interface CheckstackClient {
      */
     inspectCertificates: InferClient<typeof OutboundProxyApi>["inspectCertificates"];
     /**
-     * List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
+     * List the files features download (title, group, URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
      */
     listOfflineArtifacts: InferClient<typeof OutboundProxyApi>["listOfflineArtifacts"];
     /**

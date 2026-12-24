@@ -35,7 +35,7 @@ export const usageReportingSettingsSection = defineSettingsSection({
     ],
     gate: { anyRule: [usageReportingAccess.settings] },
     route: { key: "settings", legacy: ["/settings/usage-reporting"] },
-    fields: [{ id: "level", label: "Reporting level" }],
+    fields: [{ id: "level", label: "What to share" }],
     // No `setLevel`: consent is a human decision, not an AI tool.
     aiTools: [
       "usage-reporting.getStatus",

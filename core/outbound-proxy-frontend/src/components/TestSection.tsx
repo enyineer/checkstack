@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
 import {
   Badge,
+  Disclosure,
   Button,
   FormRow,
   Input,
@@ -14,7 +15,7 @@ import type {
   TestDownloadResult,
   TlsTestResult,
 } from "@checkstack/outbound-proxy-common";
-import { validityLabel } from "../outbound-network.logic";
+import { suggestedCertificateName, validityLabel } from "../outbound-network.logic";
 import { PlanSummary, ProbeList } from "./ProbeList";
 
 /**
@@ -43,12 +44,12 @@ export function TestSection({
   return (
     <SettingsSection
       id="test"
-      title="Test a download URL"
-      description="See which URLs a download would try and probe each one through the proxy, trusted certificates and mirror rules saved above."
+      title="Test a connection"
+      description="Check with the settings saved above whether a download works, and whether a server's certificate is trusted."
     >
       <div className="space-y-6">
         <div className="space-y-3">
-          <FormRow label="Download URL" htmlFor="test-download-url">
+          <FormRow label="Download address" htmlFor="test-download-url">
             <Input
               id="test-download-url"
               value={url}
@@ -68,7 +69,7 @@ export function TestSection({
                 .finally(() => setBusy(undefined));
             }}
           >
-            {busy === "download" ? "Testing" : "Test URL"}
+            {busy === "download" ? "Testing" : "Test download"}
           </Button>
           {download && (
             <div className="space-y-3">
@@ -79,9 +80,9 @@ export function TestSection({
         </div>
 
         <div className="space-y-3 border-t border-border pt-5">
-          <Subheading>Test TLS to a host</Subheading>
+          <Subheading>Test a server certificate</Subheading>
           <FormGrid className="sm:grid-cols-[1fr_8rem]">
-            <FormRow label="Host" htmlFor="test-tls-host">
+            <FormRow label="Server" htmlFor="test-tls-host">
               <Input
                 id="test-tls-host"
                 value={host}
@@ -113,7 +114,7 @@ export function TestSection({
                 .finally(() => setBusy(undefined));
             }}
           >
-            {busy === "tls" ? "Testing" : "Test TLS"}
+            {busy === "tls" ? "Testing" : "Test certificate"}
           </Button>
           {tls && (
             <div className="space-y-3">
@@ -124,7 +125,7 @@ export function TestSection({
                       className="h-4 w-4 text-status-up-text"
                       aria-hidden
                     />
-                    The chain validates with the current trusted certificates.
+                    The certificate is trusted.
                   </>
                 ) : (
                   <>
@@ -132,7 +133,7 @@ export function TestSection({
                       className="h-4 w-4 text-status-down-text"
                       aria-hidden
                     />
-                    The chain does not validate: {tls.error}
+                    The certificate is not trusted: {tls.error}
                   </>
                 )}
                 {tls.viaProxy && (
@@ -152,11 +153,12 @@ export function TestSection({
                       className="text-sm"
                     >
                       <p className="font-medium">
-                        {index === 0 ? "Server certificate" : `Issuer ${index}`}
+                        {index === 0 ? "Server certificate" : "Issued by"}
                       </p>
-                      <p className="break-words">{certificate.subject}</p>
-                      <p className="[overflow-wrap:anywhere] font-mono text-xs text-muted-foreground">
-                        {certificate.fingerprint256}
+                      <p className="break-words">
+                        {suggestedCertificateName({
+                          subject: certificate.subject,
+                        })}
                       </p>
                       <p className="mt-1">
                         <Badge
@@ -167,6 +169,15 @@ export function TestSection({
                           {validity.text}
                         </Badge>
                       </p>
+                      <Disclosure
+                        label="Details"
+                        className="mt-1 text-xs text-muted-foreground"
+                      >
+                        <p className="break-words">{certificate.subject}</p>
+                        <p className="[overflow-wrap:anywhere] font-mono">
+                          {certificate.fingerprint256}
+                        </p>
+                      </Disclosure>
                     </Panel>
                   );
                 })}

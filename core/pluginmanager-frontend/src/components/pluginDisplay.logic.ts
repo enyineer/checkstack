@@ -51,7 +51,7 @@ export interface PluginProblem {
 }
 
 const START_FAILURES: Readonly<Record<string, string>> = {
-  CSP102: "Its program could not be loaded.",
+  CSP102: "Its program does not start.",
   CSP106: "Another plugin already uses its internal name.",
   CSP107: "This version changed the plugin's internal name, so it would start without its data.",
   CSP108: "Its change to the database failed. Nothing of that change was kept.",

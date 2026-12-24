@@ -16,6 +16,8 @@ import {
   Textarea,
   useConfirm,
   FactList,
+  Disclosure,
+  formatDate,
   Panel,
   Subheading,
 } from "@checkstack/ui";
@@ -38,45 +40,59 @@ type Inspected = Extract<
   { ok: true }
 >["certificates"];
 
-/** One certificate's facts: subject, issuer, fingerprint, validity. */
+/** How long a certificate is valid: a plain line, or a badge when it needs attention. */
+function Validity({ info }: { info: CertificateInfo }): React.ReactElement {
+  const validity = validityLabel({ info });
+  return validity.tone === "ok" ? (
+    <p className="text-sm text-muted-foreground">{validity.text}</p>
+  ) : (
+    <Badge variant="destructive">
+      <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
+      {validity.text}
+    </Badge>
+  );
+}
+
+/**
+ * A certificate: how long it is valid, with who it belongs to and who issued it
+ * behind "Details". Before it is trusted (`toCompare`) the fingerprint stays in
+ * view, because the administrator compares it.
+ */
 function CertificateFacts({
   info,
+  toCompare = false,
 }: {
   info: CertificateInfo;
+  toCompare?: boolean;
 }): React.ReactElement {
-  const validity = validityLabel({ info });
+  const fingerprint = {
+    label: "Fingerprint",
+    value: (
+      <span className="[overflow-wrap:anywhere] font-mono text-xs">
+        {info.fingerprint256}
+      </span>
+    ),
+  };
   return (
-    <FactList
-      labelWidth="7rem"
-      facts={[
-        { label: "Subject", value: info.subject },
-        {
-          label: "Issuer",
-          value: info.selfSigned ? "Itself (self-signed)" : info.issuer,
-        },
-        {
-          label: "Fingerprint",
-          value: <span className="[overflow-wrap:anywhere] font-mono text-xs">{info.fingerprint256}</span>,
-        },
-        {
-          label: "Validity",
-          value: (
-            <span className="flex flex-wrap items-center gap-2">
-              <span>
-                {info.notBefore.slice(0, 10)} to {info.notAfter.slice(0, 10)}
-              </span>
-              {/* The dates above already say it; the badge only warns. */}
-              {validity.tone !== "ok" && (
-                <Badge variant="destructive">
-                  <AlertTriangle className="mr-1 h-3 w-3" aria-hidden />
-                  {validity.text}
-                </Badge>
-              )}
-            </span>
-          ),
-        },
-      ]}
-    />
+    <div className="space-y-2">
+      <Validity info={info} />
+      {toCompare && <FactList labelWidth="7rem" facts={[fingerprint]} />}
+      <Disclosure label="Details" className="text-sm">
+        <FactList
+          className="mt-1"
+          labelWidth="7rem"
+          facts={[
+            { label: "Belongs to", value: info.subject },
+            {
+              label: "Issued by",
+              value: info.selfSigned ? "Itself (self-signed)" : info.issuer,
+            },
+            { label: "Valid from", value: formatDate(info.notBefore) },
+            ...(toCompare ? [] : [fingerprint]),
+          ]}
+        />
+      </Disclosure>
+    </div>
   );
 }
 
@@ -173,7 +189,7 @@ export function CertificatesSection({
       action: "stopTrusting",
       name: certificate.name,
       effect:
-        "Outbound connections that rely on this certificate will fail with an untrusted-certificate error until it is added again.",
+        "Checkstack can no longer connect to servers that need this certificate, until you add it again.",
     });
     if (ok) await onSave(stored.filter((entry) => entry.id !== certificate.id));
   };
@@ -182,7 +198,7 @@ export function CertificatesSection({
     <SettingsSection
       id="certificates"
       title="Trusted certificates"
-      description="Extra root certificates trusted for outbound TLS: downloads, integrations, notification channels, AI providers, sign-in metadata, GitOps, update checks and usage reports. They are added to the system roots."
+      description="Certificates Checkstack trusts in addition to the usual public ones. Add the one of your company if its network inspects encrypted traffic, or if an internal server uses it."
     >
       <div className="space-y-5">
         {(attention.expired > 0 || attention.expiringSoon > 0) && (
@@ -205,8 +221,7 @@ export function CertificatesSection({
 
         {stored.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            No extra certificates. Only the system certificate authorities are
-            trusted.
+            No extra certificates. Only the usual public ones are trusted.
           </p>
         ) : (
           <ul className="space-y-3">
@@ -321,12 +336,12 @@ export function CertificatesSection({
                       }
                     />
                   </FormRow>
-                  <CertificateFacts info={entry.info} />
+                  <CertificateFacts info={entry.info} toCompare />
                   {!entry.info.isCa && (
                     <p className="text-sm text-status-degraded-text">
-                      This is not a certificate authority (a leaf certificate).
-                      Trusting it only works for that one server; a root CA is
-                      usually what you want.
+                      This certificate belongs to one server, so trusting it only
+                      helps for that server. You usually want the root
+                      certificate of your company.
                     </p>
                   )}
                 </div>
@@ -341,13 +356,17 @@ export function CertificatesSection({
           )}
         </Panel>
 
-        <p className="text-sm text-muted-foreground">
-          Applies to connections made through the platform and takes effect on
-          every instance within seconds, without a restart. Software that does
-          not go through the platform (a package manager, a scripts runtime)
-          reads the NODE_EXTRA_CA_CERTS environment variable instead: set it to
-          a PEM file path on the host or container.
-        </p>
+        <div className="space-y-2 text-sm text-muted-foreground">
+          <p>A change applies within seconds, without a restart.</p>
+          <Disclosure label="Software that does not use these certificates">
+            <p className="mt-1">
+              Scripts and package installs start their own programs. Give them
+              the certificates with the environment variable
+              NODE_EXTRA_CA_CERTS: set it on the server to the path of a PEM
+              file.
+            </p>
+          </Disclosure>
+        </div>
       </div>
     </SettingsSection>
   );

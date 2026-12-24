@@ -118,10 +118,10 @@ export const outboundProxyContract = {
   listOfflineArtifacts: proc({
     ...adminOnly,
     ai: {
-      label: "List offline artifacts",
+      label: "List files Checkstack downloads",
       effect: "read",
       description:
-        "List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.",
+        "List the files features download (title, group, URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.",
     },
   }).output(z.array(OfflineArtifactSchema)),
 

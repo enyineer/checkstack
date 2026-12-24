@@ -18,8 +18,8 @@ describe("routeLabel", () => {
 
   it("prefers the menu label, and never shows a raw id", () => {
     expect(routeLabel({ routeId: "a.ia", routes })).toBe("From IA");
-    expect(routeLabel({ routeId: "a.runDetail", routes })).toBe("Run detail");
-    expect(routeLabel({ routeId: "gone.plugin", routes })).toBe("Plugin (removed page)");
+    expect(routeLabel({ routeId: "a.runDetail", routes })).toBe("Page without a name");
+    expect(routeLabel({ routeId: "gone.plugin", routes })).toBe("Removed page");
   });
 
   it("names Home and unmatched paths", () => {

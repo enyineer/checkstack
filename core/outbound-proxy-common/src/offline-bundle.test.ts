@@ -16,7 +16,9 @@ const artifact = (over: Partial<OfflineArtifact> = {}): OfflineArtifact => ({
   sha256: sha,
   size: 1234,
   license: "MIT",
+  title: "Whisper small",
   owner: "voice",
+  ownerLabel: "Speech library",
   filename: "ggml-small.bin",
   effectiveUrl:
     "https://nexus.corp.example/hf/ggml/resolve/main/ggml-small.bin",
