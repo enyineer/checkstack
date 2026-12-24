@@ -26,6 +26,8 @@ import {
   useConfirm,
   useInitOnceForKey,
   type ListColumns,
+  Panel,
+  Subheading,
 } from "@checkstack/ui";
 
 import { directoryKeyLabel, entityDisplayName } from "../pages/entity-display";
@@ -276,7 +278,7 @@ const matchColumns: ListColumns<MatchRow> = {
         <span className="block min-w-0">
           <span className="block break-words">{account.name}</span>
           {account.email && (
-            <span className="block break-all text-xs text-muted-foreground">{account.email}</span>
+            <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground">{account.email}</span>
           )}
         </span>
       ),
@@ -288,7 +290,7 @@ const matchColumns: ListColumns<MatchRow> = {
       card: true,
       width: "14rem",
       searchValue: ({ key }) => key,
-      cell: ({ key }) => <span className="break-all text-muted-foreground">{key}</span>,
+      cell: ({ key }) => <span className="[overflow-wrap:anywhere] text-muted-foreground">{key}</span>,
     },
   ],
 };
@@ -337,17 +339,14 @@ function MatchPreview({
       )}
       {ambiguous.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-sm font-medium">Shared by several people</h3>
+          <Subheading>Shared by several people</Subheading>
           <p className="text-sm text-muted-foreground">
             If two people match, neither is linked. Fix the value in Backstage or in the directory.
           </p>
           <ul className="space-y-2">
             {ambiguous.map((entry) => (
-              <li
-                key={entry.key}
-                className="space-y-1 rounded-md border border-border bg-surface-inset p-3 text-sm"
-              >
-                <p className="break-all font-medium">{entry.key}</p>
+              <Panel as="li" surface="inset" key={entry.key} className="space-y-1 text-sm">
+                <p className="[overflow-wrap:anywhere] font-medium">{entry.key}</p>
                 <p className="break-words text-muted-foreground">
                   Backstage:{" "}
                   {entry.userRefs.map((entityRef) => entityDisplayName({ entityRef })).join(", ")}
@@ -355,7 +354,7 @@ function MatchPreview({
                 <p className="break-words text-muted-foreground">
                   Checkstack: {entry.accounts.map((account) => accountText(account)).join(", ")}
                 </p>
-              </li>
+              </Panel>
             ))}
           </ul>
         </div>

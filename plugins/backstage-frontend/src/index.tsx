@@ -12,6 +12,7 @@ import {
   pluginMetadata,
 } from "@checkstack/backstage-common";
 
+import { authContract } from "@checkstack/auth-common";
 import { GroupTeamsField, TeamField } from "./fields/TeamFields";
 
 const ext = extensionScope({ plugin: pluginMetadata });
@@ -43,10 +44,12 @@ export const backstagePlugin = createFrontendPlugin({
     ext.slot(FieldRendererSlot, {
       id: "field-renderer.team",
       ...defineFieldRenderer({ kind: backstageTeamKind, component: TeamField }),
+      reads: [authContract.getTeams],
     }),
     ext.slot(FieldRendererSlot, {
       id: "field-renderer.group-teams",
       ...defineFieldRenderer({ kind: backstageGroupTeamsKind, component: GroupTeamsField }),
+      reads: [authContract.getTeams],
     }),
   ],
 });

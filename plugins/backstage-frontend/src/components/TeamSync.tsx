@@ -13,6 +13,7 @@ import {
   NoValue,
   useConfirm,
   type ListColumns,
+  Subheading,
 } from "@checkstack/ui";
 
 import { entityDisplayName } from "../pages/entity-display";
@@ -213,7 +214,7 @@ function TeamSyncPlanView({ plan }: { plan: TeamSyncPreview }): React.ReactEleme
       )}
       {withoutAccount.length > 0 && (
         <div className="space-y-1">
-          <h3 className="text-sm font-medium">People without an account</h3>
+          <Subheading>People without an account</Subheading>
           <p className="text-sm text-muted-foreground">
             They are skipped for now. Once they sign in to Checkstack, the next sync adds them.
           </p>

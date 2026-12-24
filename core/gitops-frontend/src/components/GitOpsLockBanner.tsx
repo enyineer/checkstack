@@ -34,7 +34,7 @@ export const GitOpsLockBanner: React.FC<GitOpsLockBannerProps> = ({
           {fromBackstage ? "Change it in Backstage." : "Change it in the repository."}
         </span>
         {location !== undefined && (
-          <div className="mt-0.5 break-all text-xs text-muted-foreground">{location}</div>
+          <div className="mt-0.5 [overflow-wrap:anywhere] text-xs text-muted-foreground">{location}</div>
         )}
         {provenance.sourceUrl && (
           <a

@@ -84,13 +84,13 @@ const ListPager = ({
 const SourceFile = ({ entry }: { entry: Provenance }) => {
   const text = `${entry.repository}/${entry.filePath}`;
   return entry.sourceUrl === null ? (
-    <span className="break-all">{text}</span>
+    <span className="[overflow-wrap:anywhere]">{text}</span>
   ) : (
     <a
       href={entry.sourceUrl}
       target="_blank"
       rel="noreferrer noopener"
-      className={`${linkClass} break-all`}
+      className={`${linkClass} [overflow-wrap:anywhere]`}
     >
       {text}
     </a>

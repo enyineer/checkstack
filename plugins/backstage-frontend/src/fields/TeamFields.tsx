@@ -6,7 +6,13 @@ import type {
   backstageGroupTeamsKind,
   backstageTeamKind,
 } from "@checkstack/backstage-common";
-import { Button, DeleteIconButton, FormError, Input } from "@checkstack/ui";
+import {
+  Button,
+  DeleteIconButton,
+  FormError,
+  Input,
+  Panel,
+} from "@checkstack/ui";
 
 import { rowProblems, rowsOf, valueOf, type GroupTeamRow } from "./group-teams.logic";
 import { TeamPicker } from "./TeamPicker";
@@ -74,9 +80,10 @@ export function GroupTeamsField({
             const groupId = index === 0 ? id : `${id}-${row.key}`;
             const name = row.group.trim() === "" ? `line ${index + 1}` : row.group;
             return (
-              <li
+              <Panel
+                as="li"
                 key={row.key}
-                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 rounded-md border border-border bg-card p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
               >
                 <div className="min-w-0 space-y-1">
                   <Input
@@ -109,7 +116,7 @@ export function GroupTeamsField({
                     onClick={() => change(rows.filter((entry) => entry.key !== row.key))}
                   />
                 </div>
-              </li>
+              </Panel>
             );
           })}
         </ul>
