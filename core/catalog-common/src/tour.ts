@@ -74,7 +74,7 @@ export const catalogTourContribution = defineTourContribution({
       order: 10,
       step: {
         id: "add-system",
-        title: "Create a system",
+        title: "Add a system",
         text: "A system is a service you want to watch, such as your website. A name is enough to start.",
         anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem,

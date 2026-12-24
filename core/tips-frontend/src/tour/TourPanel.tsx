@@ -300,7 +300,8 @@ export function TourPanel({
   // `useChapterScroll`, which then moves it to the chapter's heading.
   useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
-    rootRef.current?.focus();
+    // The page behind must not move: on a phone the panel stands after it.
+    rootRef.current?.focus({ preventScroll: true });
     return () => {
       if (opener && opener !== document.body && opener.isConnected) {
         opener.focus();

@@ -138,7 +138,7 @@ export const HomeVerdictBar: React.FC<HomeVerdictBarProps> = (props) => {
                   status={
                     headline.tone === "green"
                       ? "up"
-                      : headline.tone === "red" && buckets[0]?.tone === "error"
+                      : headline.worst === "error"
                         ? "down"
                         : "degraded"
                   }

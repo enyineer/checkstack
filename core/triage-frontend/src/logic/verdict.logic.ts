@@ -1,8 +1,10 @@
 import { formatNumber } from "@checkstack/ui";
 import { STATUS_WORD, countLabel } from "@checkstack/common";
 import {
+  TRIAGE_TONES_WORST_FIRST,
   countTones,
   type GetIssuesOutput,
+  type TriageTone,
 } from "@checkstack/triage-common";
 import type { AttentionRow, AttentionRows } from "./attention-rows.logic";
 import { sourceTitles } from "./source-labels.logic";
@@ -132,6 +134,8 @@ export type VerdictTone = "red" | "amber" | "green" | "neutral";
 
 export interface VerdictHeadline {
   tone: VerdictTone;
+  /** The worst state the sentence speaks of, for the glyph before it; absent when it names none. */
+  worst?: TriageTone;
   /** The verdict in words, or null when there is nothing to say yet. */
   text: string | null;
 }
@@ -165,6 +169,7 @@ export function verdictHeadline({
   if (attention !== null) {
     return {
       tone: inScope.some((row) => row.tone !== "info") ? "red" : "amber",
+      worst: TRIAGE_TONES_WORST_FIRST.find((tone) => inScope.some((row) => row.tone === tone)),
       text: attention,
     };
   }

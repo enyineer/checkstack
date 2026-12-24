@@ -476,7 +476,7 @@ const TriageRowsTable: React.FC<TriageTableProps> = ({
                   <TableCell className="max-w-0">
                     <RowOwner row={row} visibleSystemIds={visibleSystemIds} now={now} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs text-muted-foreground numeric">
+                  <TableCell className="whitespace-nowrap text-sm tabular-nums text-muted-foreground">
                     {rowAge({ row, now })}
                   </TableCell>
                   <TableCell>

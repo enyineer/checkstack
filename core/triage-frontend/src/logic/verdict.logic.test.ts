@@ -49,13 +49,21 @@ describe("verdictHeadline with problems", () => {
       }),
     ).toEqual({
       tone: "red",
+      worst: "error",
       text: "1 critical incident, 2 systems down, 1 degraded, 1 to watch",
     });
-    expect(headlineOf({ groups: [degraded] }).text).toBe("1 system degraded");
+    // An outage outside the scope does not change what this sentence speaks of.
+    expect(
+      headlineOf({ groups: [degraded], spanningIssues: [makeSpanning({ inScope: false })] }),
+    ).toEqual({ tone: "red", worst: "warn", text: "1 system degraded" });
   });
 
   it("is amber for Watch only", () => {
-    expect(headlineOf({ groups: [watch] })).toEqual({ tone: "amber", text: "1 system to watch" });
+    expect(headlineOf({ groups: [watch] })).toEqual({
+      tone: "amber",
+      worst: "info",
+      text: "1 system to watch",
+    });
   });
 
   it("says so when somebody has all of it", () => {

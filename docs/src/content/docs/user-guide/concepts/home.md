@@ -34,7 +34,7 @@ The list starts with what nobody has yet, worst first:
 | **Problems** | Its number and the systems it affects, and "No update for 1 h" when nobody updated it for more than 30 minutes. | One chip per problem with the environment it is in, for example "Latency above normal (prod)", up to three, then "+N". "+2 downstream" means two other systems fail only because of this one. |
 | **Owning team** | Who is handling it. | The team that owns it; "Payments (editor)" when no team owns it and an editor team stands in; "No owning team" otherwise, with **Assign** when you may manage the system. Below it, who is handling it. |
 | **Since** | How long it has been open. | How long the oldest problem has been going on ("34m", "3h", "2d"), or "unknown". For a health check it counts from the first failing run. |
-| Button | **View incident** | **Open problem** when there is a problem page, else **Open system**. |
+| Button | **View incident** | **View problem** when there is a problem page, else **View system**. |
 
 A system whose only problem is a listed incident has no row of its own: open the incident's row to see it, with its buttons. So one outage is one row, not one row per system.
 
@@ -143,7 +143,7 @@ Home updates by itself when a problem starts, ends, or is acknowledged, and re-c
 
 ## Get started, Reliability and Changed
 
-**Get started** is a short checklist from the tour's First steps chapter, limited to what you can do, with progress such as 2 of 5 and one button per step. It shows during the first week of your account and while a step you can finish is still open. If you are in no team and cannot add systems, it tells you to ask your admin to add you to a team. Choose **Not now** to dismiss it for good.
+**Get started** is a short checklist from the tour's First steps chapter, limited to what you can do, with progress such as 2/5 and one button per step. It shows during the first week of your account and while a step you can finish is still open. If you are in no team and cannot add systems, it tells you to ask your admin to add you to a team. Choose **Not now** to dismiss it for good.
 
 **Reliability** lists the SLOs of the systems you see on Home by the downtime they have left (at most five, with a bar and whether it is used too fast), the problems that opened three or more times in the last 7 days, and the next two maintenance windows. If you have no SLOs and may create one, it offers **New SLO**. A part you may not read is left out, and a part that fails to load says so with **Try again**.
 

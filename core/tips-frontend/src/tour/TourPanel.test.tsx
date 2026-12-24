@@ -1,5 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
-import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { allowChapterRoutes } from "./test-route-gates";
 import { fireEvent, render } from "@testing-library/react";
 import { MemoryRouter, useNavigate } from "react-router";
@@ -133,6 +133,14 @@ describe("TourPanel", () => {
     fireEvent.click(view.getByText("All chapters"));
     expect(scroll.scrollTop).toBe(240);
     expect(document.activeElement?.getAttribute("data-chapter-id")).toBe("widgets.widgets");
+  });
+
+  it("does not move the page behind it when it opens (LATE-11)", () => {
+    const focus = spyOn(HTMLElement.prototype, "focus");
+    renderPanel();
+    expect(focus.mock.calls.length).toBeGreaterThan(0);
+    for (const [options] of focus.mock.calls) expect(options).toEqual({ preventScroll: true });
+    focus.mockRestore();
   });
 
   it("closes on Escape", () => {

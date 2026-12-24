@@ -11,7 +11,7 @@ export const triageTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     id: "home",
-    label: "Home and triage",
+    label: "Home",
     promise: "Home shows what needs attention right now, worst first.",
     order: 10,
     since: "1.0.0",
@@ -24,7 +24,7 @@ export const triageTourContribution = defineTourContribution({
       steps: [
       {
         id: "home",
-        title: "Start on home",
+        title: "Start on Home",
         text: "Home has one list of what needs attention, worst first. The sentence above it says how things are. Systems that are up stay out of your way.",
         anchor: navAnchor(IaNodes.home),
       },
@@ -50,7 +50,7 @@ export const triageTourContribution = defineTourContribution({
 {
         id: "tasks",
         title: "Check your tasks",
-        text: "What is waiting for you, such as a follow-up from an incident, stands above the list.",
+        text: "What is waiting for you, such as a system you are handling or a maintenance that starts soon, stands below the list, under For you.",
         anchor: navAnchor(IaNodes.home),
       },
 ],

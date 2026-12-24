@@ -66,6 +66,8 @@ for (const viewport of VIEWPORTS) {
       page,
     }) => {
       await openTour(page);
+      // Opening the tour leaves the page where it is.
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
       // At most half the viewport, anchored to the bottom edge.
       const box = await dock(page).boundingBox();
