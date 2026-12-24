@@ -169,7 +169,7 @@ test.describe("integrations & connections", () => {
           {
             id: "tell",
             action: "integration-webex.post_message",
-            config: { connectionId: inUse.id, roomId: "room", message: "Hello" },
+            config: { connectionId: inUse.id, roomId: "room", markdown: "Hello" },
           },
         ],
       },

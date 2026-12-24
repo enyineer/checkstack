@@ -349,7 +349,7 @@ The vocabularies the platform may grow are open for the channel: `NotificationDi
 
 ### Instructions
 
-`adminInstructions`, `userInstructions` and a team destination's `instructions` are markdown `Text` (a string or a message reference). Pass a function when the text quotes a URL of this installation:
+`adminInstructions`, `userInstructions` and a team destination's `instructions` are markdown `Text` (a string or a message reference). Name a field by its label ("Paste it into **Webhook URL**"), never by its place ("in the field above"), and start with the first step: the page has a title already. Pass a function when the text quotes a URL of this installation:
 
 ```typescript
 adminInstructions: ({ publicBaseUrl }) =>
@@ -359,6 +359,14 @@ adminInstructions: ({ publicBaseUrl }) =>
 Platform code reads a strategy's admin config with
 `strategyService.getStrategyConfig({ strategy })`, which infers the type from
 the strategy's own `config` schema; there is no caller-chosen type parameter.
+
+### The status of a channel
+
+The channel list shows one of five states: **Not set up** (the config lacks something it needs), **Off**, **Working**, **Not working** with the reason of the last delivery, and **On, not used lately**. The platform reads the last deliveries of the past week for it. A config is set up when it is valid; when a valid config can still lack something (all fields optional, for example), say so with `isConfigured`:
+
+```typescript
+isConfigured: ({ config }) => Boolean(config.host && config.fromAddress),
+```
 
 ## Notification Bulking and Subjects
 
@@ -807,6 +815,9 @@ interface NotificationStrategyBase<
   /** A no-send configuration check (capabilities.connectionTest) */
   testConnection?(args: { config: TConfig; logger: Logger; signal?: AbortSignal }): Promise<ConnectionTestOutcome>;
 
+  /** Whether the config has all it needs to send, for the status "Not set up" */
+  isConfigured?(args: { config: TConfig }): boolean;
+
   /** Called on every pod after the admin saved the config */
   onConfigChanged?(args: { config: TConfig; logger: Logger }): void | Promise<void>;
 
@@ -886,9 +897,9 @@ import {
 } from "@checkstack/notification-backend-api";
 
 const teamsConfigSchema = z.object({
-  tenantId: configString({}).describe("Azure AD Tenant ID"),
-  clientId: configString({}).describe("Azure AD Application (Client) ID"),
-  clientSecret: secret().max(4096).describe("Azure AD Client Secret"),
+  tenantId: configString({}).describe("Directory (tenant) ID"),
+  clientId: configString({}).describe("Application (client) ID"),
+  clientSecret: secret().max(4096).describe("Client secret"),
 });
 
 type TeamsConfig = z.infer<typeof teamsConfigSchema>;
@@ -1017,8 +1028,6 @@ Shown when administrators configure the strategy in the global settings:
 const smtpStrategy: NotificationStrategy = {
   // ...
   adminInstructions: `
-## SMTP Configuration
-
 1. Enter your SMTP server **hostname** and **port**
 2. Provide authentication credentials
 3. Set the sender email address
@@ -1037,8 +1046,6 @@ const telegramStrategy: NotificationStrategy = {
   // ...
   contactResolution: { type: "user-config", field: "chatId" },
   userInstructions: `
-## Connect Your Telegram Account
-
 Click **Connect** to link your Telegram account.
 `.trim(),
 };

@@ -123,16 +123,17 @@ function FollowButtonInner(props: FollowButtonProps) {
         ...(props.parents ? { parents: [...props.parents] } : {}),
       };
   const presetAlertType = isEverything ? props.alertType : undefined;
-  const scope: FollowScope = !isEverything
-    ? { kind: "one", label: props.label }
-    : presetAlertType
-      ? {
-          kind: "all",
-          things: presetAlertType.things
-            ? resolveText(presetAlertType.things)
-            : resolveText(presetAlertType.label).toLowerCase(),
-        }
-      : { kind: "everything" };
+  const everythingScope: FollowScope = presetAlertType
+    ? {
+        kind: "all",
+        things: presetAlertType.things
+          ? resolveText(presetAlertType.things)
+          : resolveText(presetAlertType.label).toLowerCase(),
+      }
+    : { kind: "everything" };
+  const scope: FollowScope = isEverything
+    ? everythingScope
+    : { kind: "one", label: props.label };
   const title = followMenuTitle({ scope });
 
   const { state, loading } = useFollowState(subject);

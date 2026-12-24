@@ -36,6 +36,7 @@ import {
   IntegrationApi,
   integrationContract,
   integrationRoutes,
+  type ConnectionUsage,
   type ProviderConnectionRedacted,
 } from "@checkstack/integration-common";
 import {
@@ -144,9 +145,12 @@ export const ProviderConnectionsPage = () => {
     // Ask first what needs it, so the question can name it. An unreadable
     // answer is said as such, never as "nothing uses it".
     setCheckingUsageId(connection.id);
-    const usage = await client.getConnectionUsage
-      .call({ id: connection.id })
-      .catch(() => undefined);
+    let usage: ConnectionUsage | undefined;
+    try {
+      usage = await client.getConnectionUsage.call({ id: connection.id });
+    } catch {
+      usage = undefined;
+    }
     setCheckingUsageId(undefined);
     const { loses, shown, more } = connectionDeleteFacts({ usage });
     await confirm.confirmDelete({

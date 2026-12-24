@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { cn, usePerformance } from "@checkstack/ui";
+import { ChevronDown } from "lucide-react";
 
 /**
- * A scrolling part of a menu that shows when more follows below: a fade over
- * its lower edge (a plain line on a slow device), gone at the end.
+ * A scrolling part of a menu that says when more follows below, with a line over
+ * its lower edge that is gone at the end.
  */
 export function ScrollHint({ children }: { children: ReactNode }) {
-  const { isLowPower } = usePerformance();
   const box = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
 
@@ -36,11 +35,11 @@ export function ScrollHint({ children }: { children: ReactNode }) {
         <div
           aria-hidden
           data-testid="more-below"
-          className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0",
-            isLowPower ? "h-px bg-border-strong" : "h-8 bg-gradient-to-t from-popover to-transparent",
-          )}
-        />
+          className="pointer-events-none absolute inset-x-0 bottom-0 flex h-5 items-center justify-center gap-1 border-t border-border bg-popover text-xs text-muted-foreground"
+        >
+          <ChevronDown className="size-3" />
+          More below
+        </div>
       )}
     </div>
   );

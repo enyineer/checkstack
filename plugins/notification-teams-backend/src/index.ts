@@ -78,7 +78,7 @@ const teamsConfigSchemaV1 = defineForm(
     sections: [
       {
         id: "app",
-        title: "Microsoft Entra ID application",
+        title: "Microsoft app",
         description: "The app registration Checkstack uses to message people in Microsoft Teams.",
       },
     ],

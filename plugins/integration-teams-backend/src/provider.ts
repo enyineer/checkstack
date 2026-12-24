@@ -81,7 +81,7 @@ export const TeamsConnectionSchema = defineForm(
     sections: [
       {
         id: "app",
-        title: "Microsoft Entra ID application",
+        title: "Microsoft app",
         description: "The app registration Checkstack uses to post to Microsoft Teams channels.",
       },
     ],

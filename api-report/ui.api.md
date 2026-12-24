@@ -442,7 +442,7 @@ function ConnectionTestPanel({ onTest, disabled, disabledReason, idleHint, reset
 
 ### ConnectionTestPanelProps
 ```ts
-interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: string; resetKey?: string | number; className?: string; }
+interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: React.ReactNode; resetKey?: string | number; className?: string; }
 ```
 
 ### ConnectionTestResult

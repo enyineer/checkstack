@@ -68,6 +68,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [integration-backend-api](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/)
 
+- `integration.connection-usage` (`@checkstack/integration-backend-api`): Report what uses an integration connection, so it is shown before one is deleted.
 - `integration.provider` (`@checkstack/integration-backend-api`): Register an integration provider: connection metadata, dropdown resolvers and a connection test.
 
 ### [notification-backend-api](/checkstack/developer-guide/reference/extension-catalog/notification-backend-api/)

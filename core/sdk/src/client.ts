@@ -1702,7 +1702,7 @@ export interface CheckstackClient {
      */
     updateLink: InferClient<typeof IncidentApi>["updateLink"];
   };
-  integration: Omit<InferClient<typeof IntegrationApi>, "createConnection" | "deleteConnection" | "getConnection" | "getConnectionOptions" | "listConnectionSummaries" | "listConnections" | "listLegacySubscriptions" | "listProviders" | "resolveConnectionOptions" | "testConnection" | "testProviderConnection" | "updateConnection"> & {
+  integration: Omit<InferClient<typeof IntegrationApi>, "createConnection" | "deleteConnection" | "getConnection" | "getConnectionOptions" | "getConnectionUsage" | "listConnectionSummaries" | "listConnections" | "listLegacySubscriptions" | "listProviders" | "resolveConnectionOptions" | "testConnection" | "testProviderConnection" | "updateConnection"> & {
     /**
      * Create a site-wide connection to an external provider.
      * Side effects: Validates the config against the provider's connection schema and stores the connection, with credentials kept out of every read.
@@ -1721,6 +1721,10 @@ export interface CheckstackClient {
      * Resolve the dynamic options (for example Jira projects or issue types) for a connection config field, as the connection editor does.
      */
     getConnectionOptions: InferClient<typeof IntegrationApi>["getConnectionOptions"];
+    /**
+     * List what uses a connection: automations, on-call schedules and so on.
+     */
+    getConnectionUsage: InferClient<typeof IntegrationApi>["getConnectionUsage"];
     /**
      * List just the id and name of each connection of a provider, with no config.
      */

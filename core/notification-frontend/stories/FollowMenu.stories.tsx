@@ -14,8 +14,8 @@ const ALERTS = [
 ];
 
 /**
- * The scrolling part of the Follow menu: long names wrap, and a fade shows
- * that more follows below.
+ * The scrolling part of the Follow menu: long names wrap, and "More
+ * below" stands at the lower edge until the end.
  */
 const meta: Meta<typeof ScrollHint> = {
   title: "Notifications/Follow menu",
@@ -47,5 +47,5 @@ const rows = (names: string[]) => (
 
 export const MoreBelow: Story = { args: { children: rows(ALERTS) } };
 
-/** Everything fits: no fade. */
+/** Everything fits: no line. */
 export const Fits: Story = { args: { children: rows(ALERTS.slice(0, 3)) } };
