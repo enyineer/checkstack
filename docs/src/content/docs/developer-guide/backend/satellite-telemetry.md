@@ -215,10 +215,18 @@ A satellite also reports whether it can run the health-check strategies that dec
   "version": "1.0.0",
   "uptimeSeconds": 3600,
   "strategyReadiness": {
-    "healthcheck-browser.browser": { "ready": false, "reason": "Browser unavailable: this node has no browser. Run the satellite from the checkstack-satellite-browser image.", "label": "Browser" }
+    "healthcheck-browser.browser": {
+      "ready": false,
+      "code": "missing",
+      "needs": "browser",
+      "reason": "No browser is installed here.",
+      "label": "Browser"
+    }
   }
 }
 ```
+
+`code` says why: `missing` (the thing it needs is not there), `unsafe` (it is there but cannot run safely) or `failed` (the question itself failed). `needs` names the thing as a noun. `reason` is written from the node's own view, for logs. A screen never shows `reason` as is: it builds the sentence with `readinessText({ location, verdict })` from `@checkstack/satellite-common`, so the text names the location ("EU West has no browser installed.").
 
 This is deliberately NOT a capability: advertising a capability switches the agent's telemetry client on, a readiness report must not. Only strategies that declare a readiness are listed; a strategy with none needs nothing the host may lack. The field is optional, so an older agent that omits it leaves the stored report as it was ("unknown", never "ready").
 

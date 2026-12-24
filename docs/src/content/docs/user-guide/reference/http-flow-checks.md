@@ -1,9 +1,9 @@
 ---
-title: "HTTP flow checks"
+title: "Multi-step HTTP checks"
 description: Run several HTTP requests in order, pass values such as a token from one step to the next, and grade each step.
 ---
 
-An **HTTP flow** (`healthcheck-http.flow`) is a check item that sends several requests in order: log in, take the token from the answer, call an authorized endpoint. Each step has its own assertions, and a value one step extracts is available to the next. Everything an ordinary [HTTP health check](/checkstack/user-guide/reference/http-health-checks/) does applies to every step: the destination guard, the proxy, the trusted certificates and the client certificate.
+A **multi-step HTTP request** (`healthcheck-http.flow`), a flow for short, is a check item that sends several requests in order: sign in, take the token from the answer, call an authorized endpoint. Each step has its own assertions, and a value one step extracts is available to the next. Everything an ordinary [HTTP health check](/checkstack/user-guide/reference/http-health-checks/) does applies to every step: the destination guard, the proxy, the trusted certificates and the client certificate.
 
 ## How a flow runs
 
@@ -21,7 +21,7 @@ Only a request that cannot complete (DNS, connect, TLS, timeout, a blocked desti
 
 ## Build a flow in the editor
 
-Add the **HTTP flow** check item to a health check (**Also check**, then **HTTP flow**). The **Steps** field is a step editor, not a text box: you never write the JSON by hand.
+For a new check, choose **Multi-step HTTP request** as its type. For an existing HTTP check, select **Add another check item**, then **Multi-step HTTP request**. The **Steps** field is a step editor, not a text box: you never write the JSON by hand.
 
 1. Select **Add the first step**, then **Blank request** (or **Paste cURL**). Each step appears as a card such as `POST /login` with its name, its position and, after a test, its result.
 2. The step opens in a panel beside the list (a bottom sheet on a phone). Use the tabs:

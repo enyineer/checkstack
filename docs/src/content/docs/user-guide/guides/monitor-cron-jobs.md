@@ -160,12 +160,12 @@ The **Job ping** check item exposes what the job reported, so you can write rule
 | Exit code | The exit code, when the job sent one. |
 | Job duration | Milliseconds, reported or measured between the start and finish calls. |
 | Message | The text the job sent. |
-| Payload (JSON) | The JSON the job sent; write rules with a JSON path such as `$.rows`. |
+| Data (JSON) | The JSON the job sent; write rules with a JSON path such as `$.rows`. |
 | Time since previous call | Seconds since the last finish call. |
 
 A failure reported by the job is a **value**, not a transport error: the job did call, so the run completes and your rules decide the health state. Only a call that never arrives (a missed window) is a transport-style failure.
 
-Example: alert when a backup is too small or too slow. Add the rules **Payload (JSON)** `$.rows` greater than `1000` and **Job duration** less than `1800000` (30 minutes).
+Example: alert when a backup is too small or too slow. Add the rules **Data (JSON)** `$.rows` greater than `1000` and **Job duration** less than `1800000` (30 minutes).
 
 ## What does not count as a miss
 

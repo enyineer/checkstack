@@ -69,7 +69,7 @@ A check item is one probe the check runs (a "collector" in the developer docs). 
 - **Method** - `GET` for most health checks.
 - **Request timeout** - how long to wait for the response, in milliseconds. The type's **Check timeout** caps the whole check. Defaults work for most cases.
 
-The **Name** follows the URL until you type your own, for example `Payments API root`. **Also check** adds another check item.
+The **Name** follows the URL until you type your own, for example `Payments API root`. **Add another check item** adds another check item.
 
 ### Rules
 
@@ -112,7 +112,7 @@ The settings under **For all systems** and in **Alerting** apply to every system
 
 ## 7. Save
 
-Click **Save and start** in the footer. Save writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
+Click **Create health check** in the footer. It writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
 
 ## 8. Watch the first result
 
