@@ -119,9 +119,9 @@ const DRIVER_UNAVAILABLE =
 
 const errorLinkSchema = z.object({
   /** A driver's code may be a number or missing: then only the message counts. */
-  code: z.unknown().transform((code) => (typeof code === "string" ? code : "")),
-  message: z.unknown().transform((message) => (typeof message === "string" ? message : "")),
-  cause: z.unknown(),
+  code: z.unknown().optional().transform((code) => (typeof code === "string" ? code : "")),
+  message: z.unknown().optional().transform((message) => (typeof message === "string" ? message : "")),
+  cause: z.unknown().optional(),
 });
 
 /** Longest chain of causes to follow: a cycle must end. */

@@ -1,10 +1,11 @@
 import { satelliteContract } from "@checkstack/satellite-common";
-import { implementContract, notFound } from "@checkstack/backend-api";
+import { implementContract, notFound, type PlatformInfo } from "@checkstack/backend-api";
 import { resolveText, type Logger } from "@checkstack/common";
 import type { SatelliteCapabilityRouter } from "./capability-registry";
 import type { SatelliteService } from "./service";
 import type { SatelliteLivenessCache } from "./liveness-cache";
 import type { SatelliteLifecycle } from "./satellite-lifecycle";
+import { satelliteImageTag } from "./satellite-image-tag";
 
 /**
  * RPC router for satellite management.
@@ -25,12 +26,12 @@ export function createSatelliteRouter(props: {
    * would scale with the number of such checks.
    */
   livenessCache: SatelliteLivenessCache;
-  /** The satellite image that fits this server (`satelliteImageTag`). */
-  imageTag: string;
+  /** The version of this server: a new satellite gets the same one. */
+  platformInfo: Pick<PlatformInfo, "releaseVersion">;
   /** Describes the capability ids agents advertise (the capability registry). */
   capabilities?: Pick<SatelliteCapabilityRouter, "listAdvertisedCapabilities">;
 }) {
-  const { service, lifecycle, logger, livenessCache, imageTag, capabilities } = props;
+  const { service, lifecycle, logger, livenessCache, platformInfo, capabilities } = props;
 
   const os = implementContract(satelliteContract);
 
@@ -60,7 +61,7 @@ export function createSatelliteRouter(props: {
         input,
         caller: "rpc",
       });
-      return { satellite, token: plaintextToken, imageTag };
+      return { satellite, token: plaintextToken, imageTag: satelliteImageTag(platformInfo) };
     }),
 
     deleteSatellite: os.deleteSatellite.handler(async ({ input }) => {
@@ -81,7 +82,11 @@ export function createSatelliteRouter(props: {
         throw notFound({ what: "Satellite", id: input.id });
       }
       logger.info(`Satellite token replaced: ${result.satellite.name}`);
-      return { satellite: result.satellite, token: result.plaintextToken, imageTag };
+      return {
+        satellite: result.satellite,
+        token: result.plaintextToken,
+        imageTag: satelliteImageTag(platformInfo),
+      };
     }),
 
     getOnlineSatelliteIds: os.getOnlineSatelliteIds.handler(async () => {

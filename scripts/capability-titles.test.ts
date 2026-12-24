@@ -16,7 +16,7 @@ const SEE = ["View", "See"];
 /** One narrow act each, on something that exists. */
 const ACTS = [
   "Acknowledge", "Assign", "Create", "Ignore", "Install", "Pause", "Pin", "Place", "Publish",
-  "Respond", "Rotate", "Run", "Search", "Send", "Suppress", "Sync", "Test", "Use", "Mute", "Add",
+  "Respond", "Replace", "Run", "Search", "Send", "Suppress", "Sync", "Test", "Use", "Mute", "Add",
 ];
 const AGREED = new Set([...SEE, ...ACTS, "Manage"]);
 

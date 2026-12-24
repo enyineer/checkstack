@@ -1,4 +1,4 @@
-import { type ResolvedTimeRange } from "@checkstack/common";
+import { loadErrorText, type ResolvedTimeRange } from "@checkstack/common";
 import React, { useMemo } from "react";
 import { AlertTriangle, MonitorOff } from "lucide-react";
 import type { WallLinkViewProps } from "@checkstack/triage-common";
@@ -238,7 +238,7 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
             pausedAt={pausedAt}
             missing={
               wallHasFailures({ snapshots: payload.snapshots })
-                ? "Some panels could not be loaded"
+                ? loadErrorText({ thing: "some panels" })
                 : undefined
             }
           />

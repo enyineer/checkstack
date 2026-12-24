@@ -147,7 +147,7 @@ export default createFrontendPlugin({
         import("./pages/CheckRunsPage").then((m) => ({
           default: m.CheckRunsPage,
         })),
-      scope: { time: true },
+      scope: { environment: true, time: true },
       // Same manager gate as the run history: the backend scopes the runs to
       // the checks and systems the caller manages.
       gate: managerGate,

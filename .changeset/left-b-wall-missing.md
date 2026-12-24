@@ -4,7 +4,7 @@
 "@checkstack/problems-frontend": patch
 ---
 
-The dashboard wall says "Some panels could not be loaded" and the triage wall "Some problems may be missing", instead of both speaking of sources. The story of a problem shows a fact once when one request broke two rules.
+The dashboard wall says "Could not load some panels." and the triage wall "Some problems may be missing.", instead of both speaking of sources. The story of a problem shows a fact once when one request broke two rules.
 
 BREAKING CHANGES:
 

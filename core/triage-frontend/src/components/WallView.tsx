@@ -42,8 +42,8 @@ export const WallFreshness: React.FC<{
   lastUpdatedAt: Date | undefined;
   pausedAt: Date | null;
   /**
-   * What did not load, as the wall calls it ("Some panels could not be
-   * loaded"). Undefined when everything did.
+   * What did not load, as the wall calls it ("Could not load some
+   * panels."). Undefined when everything did.
    */
   missing: string | undefined;
   /** Only what is wrong: the frame around the wall already says how fresh it is. */
@@ -143,7 +143,7 @@ export const WallView: React.FC<{
           <WallFreshness
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
-            missing={snapshot.incomplete ? "Some problems may be missing" : undefined}
+            missing={snapshot.incomplete ? "Some problems may be missing." : undefined}
             problemsOnly={framed}
           />
         </div>
