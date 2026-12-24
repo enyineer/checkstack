@@ -17,7 +17,7 @@ export const catalogTourContribution = defineTourContribution({
     plugin: pluginMetadata,
     id: "systems",
     label: "Systems",
-    promise: "Systems are the services you monitor; everything else attaches to them.",
+    promise: "Systems are the services you watch. Checks, incidents and dashboards all belong to one.",
     order: 20,
     since: "1.0.0",
     covers: [catalogRoutes.routes.home, catalogRoutes.routes.groups, catalogRoutes.routes.environments],
@@ -50,8 +50,8 @@ export const catalogTourContribution = defineTourContribution({
       steps: [
 {
         id: "add",
-        title: "Create a system",
-        text: "Register a service you want to monitor. A name is enough to start; owners, links and contacts can come later.",
+        title: "Add a system",
+        text: "A name is enough to start. The owning team, links and contacts can come later.",
         anchor: navAnchor(IaNodes.systems),
         route: catalogRoutes.routes.home,
         action: { label: "New system", gate: catalogContract.createSystem, href: catalogCreateSystemHref() },
@@ -75,7 +75,7 @@ export const catalogTourContribution = defineTourContribution({
       step: {
         id: "add-system",
         title: "Create a system",
-        text: "Register the first service you want to monitor. Everything else attaches to it.",
+        text: "A system is a service you want to watch, such as your website. A name is enough to start.",
         anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem,
         action: {

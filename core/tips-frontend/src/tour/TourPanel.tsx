@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import {
   accessApiRef,
+  isNavAnchor,
   useApi,
   type ShellRightPanelContext,
 } from "@checkstack/frontend-api";
 import {
-  resolveRoute,
   resolveText,
   type ProcedureWithMeta,
 } from "@checkstack/common";
@@ -15,6 +15,7 @@ import {
   canonicalChapterId,
   chapterPromise,
   isViewOnly,
+  pickWelcomeChapters,
   type TourChapterDef,
   type TourStepDef,
 } from "@checkstack/tips-common";
@@ -31,7 +32,8 @@ import { useTourActions } from "./useTourActions";
 import { useTourContributions } from "./useTourContributions";
 import { useTourModel, type TourModel } from "./useTourModel";
 import { useVerdicts, visibleSteps } from "./verdict-store";
-import { hasDistinctOpenTarget, withTourPanel } from "./tour-links";
+import { stepTarget, withTourPanel } from "./tour-links";
+import { useChapterScroll } from "./useChapterScroll";
 
 const useNoDone = (): boolean | undefined => undefined;
 
@@ -107,35 +109,35 @@ function StepConnector({
     onDoneChange({ stepId: step.id, done });
   }, [onDoneChange, step.id, done]);
 
-  const go = (href: string): void => {
-    void navigate(withTourPanel({ href, chapterId }));
+  const view = (actionAllowed: boolean): React.ReactElement => {
+    const target = stepTarget({ step, actionAllowed });
+    const data: StepViewData = {
+      id: step.id,
+      title: resolveText(step.title),
+      text: resolveText(step.text),
+      open: target && { label: target.label },
+      hasAnchor: step.anchor !== undefined,
+      anchorMissing:
+        active && anchorMissing && step.anchor !== undefined
+          ? isNavAnchor({ anchor: step.anchor })
+            ? "menu"
+            : "page"
+          : undefined,
+      done,
+    };
+    return (
+      <TourStepView
+        step={data}
+        index={index}
+        active={active}
+        onSelect={onSelect}
+        onShow={onShow}
+        onOpen={() => {
+          if (target) void navigate(withTourPanel({ href: target.href, chapterId }));
+        }}
+      />
+    );
   };
-  const data = (allowed: boolean): StepViewData => ({
-    id: step.id,
-    title: resolveText(step.title),
-    text: resolveText(step.text),
-    // "Open it" would only repeat an action that goes to the same page.
-    canOpen: hasDistinctOpenTarget({ step }),
-    hasAnchor: step.anchor !== undefined,
-    anchorMissing: active && anchorMissing,
-    action: allowed && step.action ? { label: resolveText(step.action.label) } : undefined,
-    done,
-  });
-  const view = (allowed: boolean): React.ReactElement => (
-    <TourStepView
-      step={data(allowed)}
-      index={index}
-      active={active}
-      onSelect={onSelect}
-      onShow={onShow}
-      onOpen={() => {
-        if (step.route) go(resolveRoute(step.route));
-      }}
-      onAction={() => {
-        if (step.action) go(step.action.href);
-      }}
-    />
-  );
   return step.action ? (
     <ActionVerdict gate={step.action.gate}>{view}</ActionVerdict>
   ) : (
@@ -165,7 +167,8 @@ function ChapterView({
     () => visibleSteps({ chapter, level, verdicts }),
     [chapter, level, verdicts],
   );
-  const [activeId, setActiveId] = useState<string | undefined>(steps[0]?.id);
+  // The step the person picked; until then the first one that is not done.
+  const [pickedId, setPickedId] = useState<string | undefined>();
   // "Show me where" presses (0: none) and whether the last one found nothing.
   const [showNonce, setShowNonce] = useState(0);
   const [missingNonce, setMissingNonce] = useState<number | undefined>();
@@ -191,13 +194,16 @@ function ChapterView({
     }
   }, [allDone, onMarkDone]);
 
-  const activeStep = steps.find((step) => step.id === activeId);
+  const activeStep =
+    steps.find((step) => step.id === pickedId) ??
+    steps.find((step) => doneMap[step.id] !== true) ??
+    steps[0];
   const activeIndex = activeStep ? steps.indexOf(activeStep) : -1;
   const { collapsed, setCollapsed } = dock;
 
   const onShow = useCallback(
     (stepId: string) => {
-      setActiveId(stepId);
+      setPickedId(stepId);
       setMissingNonce(undefined);
       setShowNonce((previous) => previous + 1);
       // The page (and the sidebar entry) must be visible, not the tour.
@@ -231,12 +237,12 @@ function ChapterView({
               chapterId={chapter.id}
               step={step}
               index={index}
-              active={step.id === activeId}
+              active={step.id === activeStep?.id}
               anchorMissing={
                 missingNonce !== undefined && missingNonce === showNonce
               }
               doneHook={stepDone[`${chapter.id}/${step.id}`]}
-              onSelect={() => setActiveId(step.id)}
+              onSelect={() => setPickedId(step.id)}
               onShow={() => onShow(step.id)}
               onDoneChange={onDoneChange}
             />
@@ -290,8 +296,9 @@ export function TourPanel({
     : undefined;
   const rootRef = useRef<HTMLDivElement>(null);
 
-  // Focus: into the panel on open, back to the opener on close.
-  useEffect(() => {
+  // Focus: into the panel on open, back to the opener on close. Before
+  // `useChapterScroll`, which then moves it to the chapter's heading.
+  useLayoutEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
     rootRef.current?.focus();
     return () => {
@@ -304,6 +311,10 @@ export function TourPanel({
   const entry = chapterId
     ? model.usable.find((candidate) => candidate.chapter.id === chapterId)
     : undefined;
+  const { leaveList } = useChapterScroll({
+    rootRef,
+    chapterId: entry?.chapter.id,
+  });
 
   // A chapter opened from a link (assistant, notification) counts as seen.
   const seenRef = useRef<string | undefined>(undefined);
@@ -328,13 +339,21 @@ export function TourPanel({
     );
   }, [setParams]);
 
-  const cards = useMemo(
-    () =>
-      model.usable.map(({ chapter, level }) =>
-        toCard({ model, chapter, level }),
+  // Up to six chapters picked for this person, the rest behind one fold.
+  const [allOpen, setAllOpen] = useState(false);
+  const { suggested, more } = useMemo(() => {
+    const todo = model.usable.filter(({ chapter }) => !model.completed.has(chapter.id));
+    const picked = new Set(
+      pickWelcomeChapters({ usable: todo.length > 0 ? todo : model.usable }).map(
+        ({ chapter }) => chapter.id,
       ),
-    [model],
-  );
+    );
+    const cards = model.usable.map(({ chapter, level }) => toCard({ model, chapter, level }));
+    return {
+      suggested: cards.filter((card) => picked.has(card.id)),
+      more: cards.filter((card) => !picked.has(card.id)),
+    };
+  }, [model]);
 
   const { done } = actions;
   const markDone = useCallback(() => {
@@ -345,7 +364,7 @@ export function TourPanel({
   if (!model.ready) {
     body = (
       <div className="p-4">
-        <Spinner label="Loading the tour for your access..." />
+        <Spinner label="Loading the tour..." />
       </div>
     );
   } else if (chapterId && entry) {
@@ -374,12 +393,18 @@ export function TourPanel({
       <>
         {chapterId && (
           <p className="px-4 pt-3 text-sm text-muted-foreground">
-            That chapter is not available with your access.
+            You have no access to that chapter.
           </p>
         )}
         <TourChapterListView
-          chapters={cards}
-          onOpen={({ chapterId: id }) => open({ chapterId: id })}
+          chapters={suggested}
+          more={more}
+          moreOpen={allOpen}
+          onMoreOpenChange={setAllOpen}
+          onOpen={({ chapterId: id }) => {
+            leaveList({ chapterId: id });
+            open({ chapterId: id });
+          }}
           heading="What you can do"
         />
       </>

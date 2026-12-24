@@ -2,7 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { allowChapterRoutes } from "./test-route-gates";
 import { fireEvent, render } from "@testing-library/react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useNavigate } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import {
@@ -102,6 +102,37 @@ describe("TourPanel", () => {
     expect(getByText("Add a widget")).not.toBeNull();
     // Cumulative: the core steps of the lower level stay for an editor.
     expect(getByText("Browse widgets")).not.toBeNull();
+  });
+
+  it("starts a chapter at its heading, and goes back to the place in the list (LATE-11)", () => {
+    const Address = () => {
+      const navigate = useNavigate();
+      return (
+        <button type="button" onClick={() => void navigate("/?panel=tour&chapter=widgets.widgets")}>
+          open from the address
+        </button>
+      );
+    };
+    const view = render(
+      <MemoryRouter initialEntries={["/?panel=tour"]}>
+        <Address />
+        <div data-panel-scroll="" data-testid="scroll">
+          <TourPanel onClose={() => {}} presentation="docked" collapsed={false} setCollapsed={() => {}} />
+        </div>
+      </MemoryRouter>,
+    );
+    const scroll = view.getByTestId("scroll");
+    scroll.scrollTop = 240;
+    // The mocked action does not navigate, so the address does.
+    fireEvent.click(view.getByText("Widgets"));
+    fireEvent.click(view.getByText("open from the address"));
+    expect(scroll.scrollTop).toBe(0);
+    expect(document.activeElement?.id).toBe("tour-chapter-title");
+
+    scroll.scrollTop = 90;
+    fireEvent.click(view.getByText("All chapters"));
+    expect(scroll.scrollTop).toBe(240);
+    expect(document.activeElement?.getAttribute("data-chapter-id")).toBe("widgets.widgets");
   });
 
   it("closes on Escape", () => {

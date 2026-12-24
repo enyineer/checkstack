@@ -69,6 +69,7 @@ export {
   type ReservedContextKey,
   ShellHeadlessSlot,
   type ShellPanelMobilePresentation,
+  PANEL_SCROLL_ATTRIBUTE,
   type ShellRightPanelContext,
   type ShellRightPanelMetadata,
   ShellRightPanelSlot,

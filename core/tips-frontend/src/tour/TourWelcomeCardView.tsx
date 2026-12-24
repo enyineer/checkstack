@@ -38,14 +38,13 @@ export function TourWelcomeCardView({
       footer={
         <>
           <SectionCardAction onClick={onNotNow}>Not now</SectionCardAction>
-          <SectionCardAction onClick={onFullTour}>Take the full tour</SectionCardAction>
+          <SectionCardAction onClick={onFullTour}>Take the tour</SectionCardAction>
         </>
       }
     >
       <SectionCardMessage>
-        These are the parts of Checkstack you can open with your access. Pick
-        one to see where it lives. You can reopen the tour any time from your
-        account menu.
+        Pick what you want to see first. You find the tour in your account menu
+        any time.
       </SectionCardMessage>
       <SectionCardList>
         {chapters.map((chapter) => (

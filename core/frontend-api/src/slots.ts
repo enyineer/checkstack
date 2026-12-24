@@ -424,6 +424,12 @@ export function resolveMobilePresentation({
   return metadata?.mobilePresentation ?? DEFAULT_PANEL_MOBILE_PRESENTATION;
 }
 
+/**
+ * On the element that scrolls a right-hand panel's content, so a panel can
+ * start a new view at its top: `root.closest(`[${PANEL_SCROLL_ATTRIBUTE}]`)`.
+ */
+export const PANEL_SCROLL_ATTRIBUTE = "data-panel-scroll";
+
 /** Context of a {@link ShellRightPanelSlot} extension. */
 export interface ShellRightPanelContext {
   /** Close the panel. */
