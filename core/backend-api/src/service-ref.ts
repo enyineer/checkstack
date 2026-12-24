@@ -34,11 +34,16 @@ export interface CreateServiceRefInput {
  * });
  * ```
  */
-export function createServiceRef<T>({
+export function createServiceRef<T>(input: CreateServiceRefInput): ServiceRef<T> {
+  return serviceRef<T>({ ...input, what: "createServiceRef" });
+}
+
+function serviceRef<T>({
   plugin,
   id: localId,
-}: CreateServiceRefInput): ServiceRef<T> {
-  const id = declaredId({ plugin, id: localId, what: "createServiceRef" });
+  what,
+}: CreateServiceRefInput & { what: string }): ServiceRef<T> {
+  const id = declaredId({ plugin, id: localId, what });
   return {
     id,
     T: undefined as T,
@@ -57,5 +62,5 @@ export function createServiceRef<T>({
 export function createHostServiceRef<T>(
   input: CreateServiceRefInput,
 ): ServiceRef<T> {
-  return { ...createServiceRef<T>(input), scope: "host" };
+  return { ...serviceRef<T>({ ...input, what: "createHostServiceRef" }), scope: "host" };
 }

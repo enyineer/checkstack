@@ -91,7 +91,7 @@ export const LogsViz: React.FC<VisualizationProps> = ({ frames, options: raw }) 
   }
   const note = panelNote({ frames });
   return (
-    <div className="flex h-full w-full flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       <div className="min-h-0 w-full flex-1 overflow-auto">
         {entries.map((e) => (
           <LogRow key={e.id} entry={e} showTime={options.showTime} wrap={options.wrapLines} />

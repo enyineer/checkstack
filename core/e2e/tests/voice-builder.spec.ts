@@ -59,10 +59,9 @@ test("creates a call flow from the default call and lists it", async ({
   await shot({ page, name: "voice-builder-new-flow" });
   await page.getByRole("button", { name: "Create call flow" }).click();
 
-  await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
-  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
-  await page.getByRole("tab", { name: "Call flows" }).click();
-  await expect(page.getByText(FLOW_NAME, { exact: true })).toBeVisible({
+  // Back on the list of call flows, not on another section of the settings.
+  await expect(page).toHaveURL(/\/settings\/voice\/flows$/, { timeout: NAV });
+  await expect(page.getByRole("link", { name: FLOW_NAME, exact: true })).toBeVisible({
     timeout: NAV,
   });
   await shot({ page, name: "voice-settings-flow-list" });
@@ -84,7 +83,7 @@ test("deleting a node leaves its connections as problems on the outputs, not as 
   // Key 2 led there: it is now an unconnected output, pinned on its node, and listed.
   const problems = page.getByRole("list", { name: "Problems in this flow" });
   await expect(problems.getByRole("alert")).toContainText(
-    '"Press 2" of "alert" is not connected',
+    '"Press 2" of Ask for a key has no next step',
   );
   await expect(page.getByTestId("flow-node-issues-alert")).toBeVisible();
 });
@@ -97,13 +96,13 @@ test("shows the validation error for an unconnected output, pinned on the node, 
 
   // Disconnect key 9 in the inspector (the alert node is selected at the start).
   await page
-    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: what happens next" })
     .click();
-  await page.getByRole("option", { name: "Not connected" }).click();
+  await page.getByRole("option", { name: "No next step" }).click();
 
   const problems = page.getByRole("list", { name: "Problems in this flow" });
   await expect(problems.getByRole("alert")).toContainText(
-    '"Press 9" of "alert" is not connected',
+    '"Press 9" of Ask for a key has no next step',
   );
   await expect(page.getByTestId("flow-node-issues-alert")).toBeVisible();
   await shot({ page, name: "voice-builder-validation-error" });
@@ -111,5 +110,5 @@ test("shows the validation error for an unconnected output, pinned on the node, 
   // Saving is refused: the editor stays open and the problem is still listed.
   await page.getByRole("button", { name: "Create call flow" }).click();
   await expect(page).toHaveURL(/\/settings\/voice\/builder\/new$/);
-  await expect(problems.getByRole("alert")).toContainText("is not connected");
+  await expect(problems.getByRole("alert")).toContainText("has no next step");
 });

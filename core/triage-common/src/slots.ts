@@ -26,6 +26,14 @@ export interface TriageSummaryContext {
  */
 export const TriageSummarySlot = createSlot<TriageSummaryContext>({ plugin: pluginMetadata, id: "home.summary" });
 
+/**
+ * What Home shows in place of the verdict before the first system exists. The
+ * catalog fills it (it owns systems) with one card that says how to start, or
+ * whom to ask for somebody who may not add systems. With no filler Home says in
+ * one line that there are no systems yet.
+ */
+export const TriageNoSystemsSlot = createSlot({ plugin: pluginMetadata, id: "home.no-systems" });
+
 /** Context of a {@link TriageOwnerAssignSlot} filler. */
 export interface TriageOwnerAssignContext {
   systemId: string;
@@ -40,10 +48,10 @@ export interface TriageOwnerAssignContext {
 }
 
 /**
- * The "Assign" action next to "No owner" in Home's owner column. The catalog
+ * The "Assign" action next to "No owning team" in Home's owner column. The catalog
  * fills it (it owns ownership): a link to the system's ownership settings,
  * rendered ONLY when the caller may manage that system. With no filler, or for
- * a caller who may not manage the system, the row just says "No owner".
+ * a caller who may not manage the system, the row just says "No owning team".
  * Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
  */
 export const TriageOwnerAssignSlot = createSlot<TriageOwnerAssignContext>({ plugin: pluginMetadata, id: "home.owner-assign" });
@@ -59,8 +67,8 @@ export interface TriageGroupContext {
 }
 
 /**
- * Extra actions of one system in Home's table, next to Acknowledge and Snooze
- * in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and
+ * Extra actions of one system in Home's table, next to Acknowledge and
+ * Remind me later in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and
  * gates itself on its own contract (`useGatedMutation`). Mounted only for
  * expanded rows, so it costs nothing for collapsed ones; keep it lean anyway
  * (no per-row queries; see the performance rule on per-row slot fillers).
@@ -106,11 +114,11 @@ export const WallLinkEnvironmentPickerSlot =
 export interface WallLinkTargetPickerProps {
   /** The picked target id (a dashboard id); `null` = nothing picked. */
   value: string | null;
-  onChange: (args: { id: string | null; name?: string }) => void;
+  onChange: (args: { id: string | null }) => void;
   labelledBy?: string;
   /**
    * Reports whether the picker has anything to offer (`false` when the caller
-   * can see no targets, e.g. no dashboards). The dialog disables Create link
+   * can see no targets, e.g. no dashboards). The dialog disables Create
    * while it is `false`; the picker itself shows the empty hint.
    */
   onAvailabilityChange?: (available: boolean) => void;
@@ -134,6 +142,12 @@ export interface WallLinkViewMetadata extends SlotOrdering {
    * `undefined` when the scope is not this view's.
    */
   targetIdOf: (args: { scope: WallLinkScope }) => string | undefined;
+  /**
+   * The name of a stored target, for the list of wall links ("Production
+   * overview"). It renders text only, and says so in words when the reader may
+   * not see the target or it is gone.
+   */
+  TargetName: React.ComponentType<{ targetId: string }>;
   /** The create dialog's target picker for this view (a dashboard picker). */
   TargetPicker: React.ComponentType<WallLinkTargetPickerProps>;
 }
@@ -149,7 +163,7 @@ export interface WallLinkViewProps {
 
 /**
  * Renders a non-Home wall link on the anonymous wall page, and supplies the
- * dialog's target picker. The dashboards plugin fills it for `dashboard`.
+ * dialog's target picker and the target's name. The dashboards plugin fills it for `dashboard`.
  */
 export const WallLinkViewSlot = createSlot<
   WallLinkViewProps,

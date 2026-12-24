@@ -9,6 +9,7 @@ import { Subheading } from "./Subheading";
 import { useDisclosure } from "./Disclosure";
 import { usePerformance } from "./PerformanceProvider";
 import { StatusGlyph } from "./status/StatusGlyph";
+import { formatNumber } from "../formatting";
 
 /**
  * The shared frame of every section on Home (and any dashboard-like page that
@@ -473,6 +474,33 @@ export const SectionCardIconButton = React.forwardRef<
   </Button>
 ));
 SectionCardIconButton.displayName = "SectionCardIconButton";
+
+/**
+ * The last row of a list that does not show everything: "Show 2 more", the
+ * same words in every section. It either unfolds the rest in place
+ * (`onToggle`, then reads "Show fewer") or links to the page that lists them
+ * all (`to`). Renders nothing when nothing is hidden.
+ */
+export const ShowMoreRow: React.FC<
+  { hidden: number } & (
+    | { to: string; expanded?: undefined; onToggle?: undefined }
+    | { to?: undefined; expanded: boolean; onToggle: () => void }
+  )
+> = ({ hidden, to, expanded, onToggle }) => {
+  if (hidden <= 0 && !expanded) return null;
+  const label = expanded ? "Show fewer" : `Show ${formatNumber(hidden)} more`;
+  return (
+    <div className="flex min-h-10 items-center px-3 py-1">
+      {to === undefined ? (
+        <SectionCardAction aria-expanded={expanded} onClick={onToggle}>
+          {label}
+        </SectionCardAction>
+      ) : (
+        <SectionCardAction to={to}>{label}</SectionCardAction>
+      )}
+    </div>
+  );
+};
 
 /**
  * The footer action row: right-aligned {@link SectionCardAction}s that wrap on

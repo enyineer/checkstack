@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Plus,} from "lucide-react";
+import { Plus } from "lucide-react";
 import {
   isObjectMissing,
   accessApiRef,
@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -22,10 +22,12 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
+  EditorSectionJump,
   FormError,
   Input,
   Label,
-  LoadingSpinner,
+  LoadingSkeleton,
+  MetaLine,
   PageLayout,
   QueryErrorState,
   ResourcePicker,
@@ -44,6 +46,7 @@ import { ExternalPeopleSection } from "../components/ExternalPeopleSection";
 import { ExternalSourceSection } from "../components/ExternalSourceSection";
 import { LayerEditor } from "../components/LayerEditor";
 import { OverridesSection } from "../components/OverridesSection";
+import { ScheduleOnCallNow } from "../components/ScheduleOnCallNow";
 import {
   ScheduleTimeline,
   type TimelineRow,
@@ -57,8 +60,8 @@ import {
   type ExternalSourceDraft,
 } from "../external-source.logic";
 import { useScheduleProviders } from "../hooks";
+import { formatTimeZone, timeZoneItems } from "../time-zone-label";
 import {
-  PREVIEW_DAYS,
   deriveScheduleErrors,
   draftFromSchedule,
   isScheduleDraftDirty,
@@ -66,6 +69,7 @@ import {
   newLayerDraft,
   newScheduleDraft,
   previewDraft,
+  previewRange,
   scheduleFieldAnchors,
   scheduleIssues,
   type LayerDraft,
@@ -87,11 +91,6 @@ const ALL_TIME_ZONES: string[] =
   typeof Intl.supportedValuesOf === "function"
     ? Intl.supportedValuesOf("timeZone")
     : ["UTC"];
-
-/** The zones offered by the time zone picker ("UTC" is not in every runtime's list). */
-const TIME_ZONE_ITEMS = (ALL_TIME_ZONES.includes("UTC") ? ALL_TIME_ZONES : ["UTC", ...ALL_TIME_ZONES]).map(
-  (zone) => ({ id: zone, name: zone }),
-);
 
 const listHref = resolveRoute(oncallRoutes.routes.schedules);
 
@@ -128,8 +127,8 @@ const ScheduleEditorPageContent: React.FC = () => {
   }
   const notFound = (
     <NotFound
-      subject="schedule"
-      backTo={{ label: "on-call", to: listHref }}
+      subject="on-call schedule"
+      backTo={{ label: "on-call schedules", to: listHref }}
     />
   );
   if (isObjectMissing(read)) return notFound;
@@ -161,7 +160,8 @@ function ScheduleEditorForm({
 }) {
   const navigate = useNavigate();
   const client = usePluginClient(OncallApi);
-  const zoneSource = useLocalResourceSource({ items: TIME_ZONE_ITEMS });
+  const zones = useMemo(() => timeZoneItems({ zones: ALL_TIME_ZONES }), []);
+  const zoneSource = useLocalResourceSource({ items: zones });
   const accessApi = useApi(accessApiRef);
   // Where a NEW schedule's rotation lives (an existing one keeps its provider).
   const [baselineSource] = useState<ExternalSourceDraft>(() =>
@@ -185,7 +185,7 @@ function ScheduleEditorForm({
   const canRaiseAlerts =
     providers.find((p) => p.id === schedule?.providerId)?.capabilities.alerts ??
     false;
-  // The mirrored schedule's name in the provider (the id until it is known).
+  // The name the schedule has in the other tool.
   const providerSchedules = readyData(
     client.listProviderSchedules.useGatedQuery(
       {
@@ -202,6 +202,7 @@ function ScheduleEditorForm({
     providerSchedules?.find((s) => s.id === schedule?.externalScheduleId)
       ?.name ?? (schedule ? "Unknown schedule" : undefined);
 
+  const ownId = useMemo(() => (schedule ? [schedule.id] : []), [schedule]);
   const [now] = useState(() => new Date());
   const [baseline] = useState<ScheduleDraft>(() =>
     schedule
@@ -271,7 +272,7 @@ function ScheduleEditorForm({
   const saving = createMutation.isPending || updateMutation.isPending;
 
   const draftErrors = deriveScheduleErrors({ draft });
-  // A mirrored schedule has no layers here: the provider owns the rotation.
+  // A schedule from another tool has no layers here: that tool owns the rotation.
   const errors = native
     ? draftErrors
     : { ...draftErrors, layers: undefined, layer: {} };
@@ -406,7 +407,10 @@ function ScheduleEditorForm({
   const saveFailure = createMutation.error ?? updateMutation.error;
   const saveError =
     saveFailure && submitAttempted && !ownerTeamError
-      ? extractErrorMessage(saveFailure, "Could not save.")
+      ? userFacingErrorText({
+          error: saveFailure,
+          fallback: "Could not save the schedule.",
+        })
       : undefined;
   const nameError = showError(errors.name);
   const zoneError = showError(errors.timeZone);
@@ -417,16 +421,36 @@ function ScheduleEditorForm({
       title={editorTitle({ kind: "on-call schedule", mode, name: schedule?.name })}
       subtitle="Build a rotation, see who it puts on call, then attach it to systems and teams."
       maxWidth="full"
+      meta={
+        schedule ? (
+          <MetaLine
+            facts={[
+              <React.Fragment key="now">
+                On call now:{" "}
+                <ScheduleOnCallNow
+                  scheduleId={schedule.id}
+                  visibleScheduleIds={ownId}
+                />
+              </React.Fragment>,
+            ]}
+          />
+        ) : undefined
+      }
       allowed={gate.allowed}
       loading={gate.accessLoading}
     >
       <EditorBody index={editor.indexProps}>
+        <EditorSectionJump
+          sections={editor.indexProps.sections}
+          issues={editor.indexProps.issues}
+          onJump={editor.jumpTo}
+        />
         <EditorSection
           {...editor.sectionProps("general")}
           description="A name people recognize, and the time zone the handoffs and windows are read in."
-          summary={`${draft.name.trim() || "No name yet"} - ${draft.timeZone}`}
+          summary={`${draft.name.trim() || "No name yet"}. ${draft.timeZone ? formatTimeZone({ timeZone: draft.timeZone }) : "No time zone yet"}`}
         >
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor={scheduleFieldAnchors.name} required>
               Name
             </Label>
@@ -441,7 +465,7 @@ function ScheduleEditorForm({
             />
             <FormError>{nameError}</FormError>
           </div>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor="oc-description">Description</Label>
             <Input
               id="oc-description"
@@ -450,7 +474,7 @@ function ScheduleEditorForm({
               placeholder="Who covers production for the platform team"
             />
           </div>
-          <div className="grid gap-2 sm:max-w-sm">
+          <div className="grid grid-cols-1 gap-2 sm:max-w-sm">
             <Label htmlFor={scheduleFieldAnchors.timeZone} required>
               Time zone
             </Label>
@@ -480,9 +504,9 @@ function ScheduleEditorForm({
           )}
           {!native && schedule && (
             <p className="text-sm text-muted-foreground">
-              This schedule mirrors {externalName} in{" "}
+              This schedule comes from {externalName} in{" "}
               {providerLabel({ providerId: schedule.providerId, providers })}.
-              Its rotation is managed there.
+              Its rotation is changed there.
             </p>
           )}
         </EditorSection>
@@ -493,12 +517,12 @@ function ScheduleEditorForm({
             {...editor.sectionProps("source")}
             description={
               mode === "edit"
-                ? "Point this schedule at another connection or schedule, or at another provider."
-                : "Build the rotation here, or mirror one that lives in another tool."
+                ? "Read this schedule from another connection, another schedule or another tool."
+                : "Build the rotation here, or read one that lives in another tool."
             }
             summary={
               isExternalSource({ source })
-                ? `Mirrors ${source.externalScheduleName ?? providerLabel({ providerId: source.providerId, providers })}`
+                ? `From ${source.externalScheduleName ?? providerLabel({ providerId: source.providerId, providers })}`
                 : "Built in Checkstack"
             }
           >
@@ -523,7 +547,7 @@ function ScheduleEditorForm({
           <EditorSection
             {...editor.sectionProps("layers")}
             description="Layers stack: the first one wins wherever it has coverage, the ones below fill the gaps."
-            summary={`${draft.layers.length} ${draft.layers.length === 1 ? "layer" : "layers"}, ${peopleCount} ${peopleCount === 1 ? "person" : "people"}`}
+            summary={`${countLabel({ count: draft.layers.length, singular: "layer" })}, ${peopleCount === 0 ? "nobody yet" : countLabel({ count: peopleCount, singular: "person", plural: "people" })}`}
             actions={
               <Button
                 type="button"
@@ -576,7 +600,7 @@ function ScheduleEditorForm({
           description={
             native
               ? "Who is on call, per layer and as the result. Updates as you edit."
-              : "Who is on call from now on, as the provider reports it."
+              : "Who is on call from today on, as the other tool reports it."
           }
           summary="Timeline"
         >
@@ -595,7 +619,7 @@ function ScheduleEditorForm({
             />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Save the schedule to see who the provider puts on call.
+              Save the schedule to see who the other tool puts on call.
             </p>
           )}
         </EditorSection>
@@ -603,8 +627,8 @@ function ScheduleEditorForm({
         {mode === "edit" && schedule && !native && (
           <EditorSection
             {...editor.sectionProps("people")}
-            description="The people on this schedule and the Checkstack user each one resolves to."
-            summary={`Mirrors ${providerLabel({ providerId: schedule.providerId, providers })}`}
+            description="The people on this schedule and the Checkstack user of each one."
+            summary={`From ${providerLabel({ providerId: schedule.providerId, providers })}`}
           >
             <ExternalPeopleSection
               scheduleId={schedule.id}
@@ -621,7 +645,6 @@ function ScheduleEditorForm({
           >
             <OverridesSection
               scheduleId={schedule.id}
-              timeZone={draft.timeZone}
               overrides={live?.overrides ?? schedule.overrides}
               names={names}
               onNamePicked={rememberName}
@@ -650,11 +673,11 @@ function ScheduleEditorForm({
           summary={[
             mode === "create"
               ? isExternalSource({ source })
-                ? `Creates ${draft.name.trim() || "the schedule"}, mirroring ${source.externalScheduleName ?? providerLabel({ providerId: source.providerId, providers })}.`
+                ? `Creates ${draft.name.trim() || "the schedule"}, read from ${source.externalScheduleName ?? providerLabel({ providerId: source.providerId, providers })}.`
                 : `Creates ${draft.name.trim() || "the schedule"} with ${draft.layers.length} ${draft.layers.length === 1 ? "layer" : "layers"}.`
               : native
-                ? "Saves the basics and the layers. Overrides and attachments apply as you make them."
-                : "Saves the basics. The rotation is managed in the provider; mappings and attachments apply as you make them.",
+                ? "Saves the basics and the layers. Overrides and where it is used apply as you make them."
+                : "Saves the basics. The rotation is changed in the other tool. People and where it is used apply as you make them.",
           ]}
           issues={issues.map((i) => ({
             section: i.section,
@@ -678,21 +701,15 @@ function ScheduleEditorForm({
   );
 }
 
-const HOUR_MS = 3_600_000;
-
 const NativePreview: React.FC<{
   draft: ScheduleDraft;
   overrides: ScheduleDetail["overrides"];
   names: ReadonlyMap<string, string | null>;
   now: Date;
 }> = ({ draft, overrides, names, now }) => {
-  const from = useMemo(
-    () => new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS),
-    [now],
-  );
-  const to = useMemo(
-    () => new Date(from.getTime() + PREVIEW_DAYS * 24 * HOUR_MS),
-    [from],
+  const { from, to } = useMemo(
+    () => previewRange({ now, timeZone: draft.timeZone }),
+    [now, draft.timeZone],
   );
   const preview = useMemo(
     () => previewDraft({ draft, overrides, people: names, from, to }),
@@ -719,6 +736,7 @@ const NativePreview: React.FC<{
       from={from}
       to={to}
       timeZone={draft.timeZone}
+      now={now}
     />
   );
 };
@@ -729,20 +747,14 @@ const ExternalPreview: React.FC<{
   now: Date;
 }> = ({ scheduleId, timeZone, now }) => {
   const client = usePluginClient(OncallApi);
-  const from = useMemo(
-    () => new Date(Math.floor(now.getTime() / HOUR_MS) * HOUR_MS),
-    [now],
-  );
-  const to = useMemo(
-    () => new Date(from.getTime() + PREVIEW_DAYS * 24 * HOUR_MS),
-    [from],
+  const { from, to } = useMemo(
+    () => previewRange({ now, timeZone }),
+    [now, timeZone],
   );
   const read = client.listShifts.useGatedQuery({ scheduleId, from, to });
   if (read.state === "loading") {
     return (
-      <div className="flex justify-center p-4">
-        <LoadingSpinner />
-      </div>
+      <LoadingSkeleton kind="table" />
     );
   }
   if (read.state === "error") {
@@ -764,6 +776,7 @@ const ExternalPreview: React.FC<{
       from={from}
       to={to}
       timeZone={timeZone}
+      now={now}
     />
   );
 };

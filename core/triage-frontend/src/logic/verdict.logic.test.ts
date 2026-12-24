@@ -1,49 +1,88 @@
 import { describe, expect, it } from "bun:test";
-import { makeGroup, makeIssuesOutput } from "../testing/fixtures";
+import type { GetIssuesOutput } from "@checkstack/triage-common";
+import {
+  makeAcknowledgement,
+  makeGroup,
+  makeIssuesOutput,
+  makeSpanning,
+} from "../testing/fixtures";
+import { buildAttentionRows } from "./attention-rows.logic";
 import {
   coverageNotes,
   earlySignalsText,
   isRed,
-  outsideScopeHint,
+  outsideScopeText,
   scopeSentence,
-  verdictCounts,
   verdictHeadline,
 } from "./verdict.logic";
 
 const down = makeGroup({ systemId: "a" });
 const degraded = makeGroup({ systemId: "b", status: "degraded", worstSeverity: "warn" });
 const watch = makeGroup({ systemId: "c", status: null, worstSeverity: "info" });
-const acked = makeGroup({
-  systemId: "d",
-  acknowledgement: { byUserId: "u", byName: "Nico", at: "2026-12-08T11:00:00Z", note: null },
+const handled = makeGroup({ systemId: "d", acknowledgement: makeAcknowledgement() });
+
+/** The headline of an answer, as the bar computes it. */
+const headlineOf = (overrides: Partial<GetIssuesOutput>) => {
+  const data = makeIssuesOutput(overrides);
+  return verdictHeadline({ rows: buildAttentionRows({ data }), data });
+};
+const redOf = (overrides: Partial<GetIssuesOutput>) =>
+  isRed({ rows: buildAttentionRows({ data: makeIssuesOutput(overrides) }) });
+
+describe("isRed", () => {
+  it("is red for Down or Degraded only, not for Watch", () => {
+    expect(redOf({ groups: [watch] })).toBe(false);
+    expect(redOf({ groups: [degraded] })).toBe(true);
+  });
+
+  it("stays red while an incident runs outside the scope", () => {
+    expect(redOf({ spanningIssues: [makeSpanning({ inScope: false })] })).toBe(true);
+  });
 });
 
-describe("verdictCounts", () => {
-  it("counts each system once by its state, and the acked ones", () => {
-    const counts = verdictCounts({
-      data: makeIssuesOutput({ groups: [down, degraded, watch, acked], healthy: { count: 11, noData: 3 } }),
-    });
-    // Systems without data are counted apart, never inside Up.
-    expect(counts).toEqual({ down: 2, degraded: 1, watch: 1, up: 11, noData: 3, acknowledged: 1 });
-  });
-
-  it("keeps an unknown Up count unknown (never zero)", () => {
+describe("verdictHeadline with problems", () => {
+  it("says incidents and systems in one sentence, worst first, without a zero", () => {
     expect(
-      verdictCounts({ data: makeIssuesOutput({ healthy: { count: null, noData: 0 } }) }).up,
-    ).toBeNull();
+      headlineOf({
+        groups: [down, makeGroup({ systemId: "e" }), degraded, watch, handled],
+        spanningIssues: [makeSpanning()],
+      }),
+    ).toEqual({
+      tone: "red",
+      worst: "error",
+      text: "1 critical incident, 2 systems down, 1 degraded, 1 to watch",
+    });
+    // An outage outside the scope does not change what this sentence speaks of.
+    expect(
+      headlineOf({ groups: [degraded], spanningIssues: [makeSpanning({ inScope: false })] }),
+    ).toEqual({ tone: "red", worst: "warn", text: "1 system degraded" });
   });
 
-  it("is red for Down or Degraded only, not for Watch", () => {
-    expect(isRed({ counts: verdictCounts({ data: makeIssuesOutput({ groups: [watch] }) }) })).toBe(false);
-    expect(isRed({ counts: verdictCounts({ data: makeIssuesOutput({ groups: [degraded] }) }) })).toBe(true);
+  it("is amber for Watch only", () => {
+    expect(headlineOf({ groups: [watch] })).toEqual({
+      tone: "amber",
+      worst: "info",
+      text: "1 system to watch",
+    });
+  });
+
+  it("says so when somebody has all of it", () => {
+    expect(headlineOf({ groups: [handled] })).toEqual({
+      tone: "amber",
+      text: "Everything here is already being handled",
+    });
+  });
+
+  it("does not count an incident outside the scope as the scope's own", () => {
+    expect(headlineOf({ spanningIssues: [makeSpanning({ inScope: false })] }).text).toBe(
+      "All 18 systems you can see are up",
+    );
   });
 });
 
 describe("verdictHeadline with systems without data", () => {
   it("never calls them up in the all-clear", () => {
-    const headline = verdictHeadline({
-      data: makeIssuesOutput({ healthy: { count: 4, noData: 2 } }),
-    });
+    const headline = headlineOf({ healthy: { count: 4, noData: 2 } });
     expect(headline.tone).toBe("green");
     expect(headline.text).toBe("No problems found, 4 up and 2 without data");
   });
@@ -72,23 +111,12 @@ describe("coverageNotes", () => {
 });
 
 describe("verdictHeadline", () => {
-  it("is red when anything is Down or Degraded", () => {
-    expect(verdictHeadline({ data: makeIssuesOutput({ groups: [degraded] }) })).toEqual({
-      tone: "red",
-      text: null,
-    });
-  });
-
-  it("is amber for Watch only", () => {
-    expect(verdictHeadline({ data: makeIssuesOutput({ groups: [watch] }) }).tone).toBe("amber");
-  });
-
   it("reads the all-clear copy only for a complete answer", () => {
     expect(
-      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 12, noData: 0 } }) }),
+      headlineOf({ healthy: { count: 12, noData: 0 } }),
     ).toEqual({ tone: "green", text: "All 12 systems you can see are up" });
     expect(
-      verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 1, noData: 0 } }) }).text,
+      headlineOf({ healthy: { count: 1, noData: 0 } }).text,
     ).toBe("The 1 system you can see is up");
   });
 
@@ -97,23 +125,21 @@ describe("verdictHeadline", () => {
       { inaccessibleSources: ["anomaly"] },
       { failedSources: ["traces"] },
     ]) {
-      const headline = verdictHeadline({
-        data: makeIssuesOutput({ healthy: { count: 12, noData: 0 }, ...partial }),
-      });
+      const headline = headlineOf({ healthy: { count: 12, noData: 0 }, ...partial });
       expect(headline.tone).toBe("amber");
       expect(headline.text).toBe("No problems found in what could be checked");
     }
   });
 
   it("is neutral, not green, when the scope size is unknown or empty", () => {
-    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: null, noData: 0 } }) }).tone).toBe("neutral");
-    expect(verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 0 } }) }).tone).toBe("neutral");
+    expect(headlineOf({ healthy: { count: null, noData: 0 } }).tone).toBe("neutral");
+    expect(headlineOf({ healthy: { count: 0, noData: 0 } }).tone).toBe("neutral");
   });
 
   it("never claims 'No problems found' when nothing is watched yet", () => {
-    const empty = verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 0 } }) });
+    const empty = headlineOf({ healthy: { count: 0, noData: 0 } });
     expect(empty.text).toBeNull();
-    const unmeasured = verdictHeadline({ data: makeIssuesOutput({ healthy: { count: 0, noData: 3 } }) });
+    const unmeasured = headlineOf({ healthy: { count: 0, noData: 3 } });
     expect(unmeasured.tone).toBe("neutral");
     expect(unmeasured.text).toBe("3 systems have no data yet");
   });
@@ -134,21 +160,32 @@ describe("scopeSentence", () => {
   });
 });
 
-describe("outsideScopeHint and earlySignalsText", () => {
-  it("words the systems outside the scope", () => {
-    expect(outsideScopeHint({ outsideScope: { down: 2, degraded: 0 }, scopeLabel: "My teams" })).toBe(
-      "2 more systems are down outside My teams",
-    );
-    expect(outsideScopeHint({ outsideScope: { down: 1, degraded: 3 }, scopeLabel: "Starred" })).toBe(
-      "1 more system is down and 3 are degraded outside Starred",
-    );
+describe("outsideScopeText and earlySignalsText", () => {
+  const rows = (inScope: boolean) =>
+    buildAttentionRows({ data: { groups: [], spanningIssues: [makeSpanning({ inScope })] } });
+
+  it("counts incidents and systems outside the scope in one short text", () => {
+    expect(
+      outsideScopeText({
+        rows: rows(false),
+        outsideScope: { down: 1, degraded: 1 },
+        scopeLabel: "My teams",
+        hasInScope: true,
+      }),
+    ).toBe("3 more outside My teams");
+    expect(
+      outsideScopeText({ rows: rows(false), outsideScope: null, scopeLabel: "My teams", hasInScope: false }),
+    ).toBe("1 problem outside My teams");
   });
+
   it("says nothing without a count", () => {
-    expect(outsideScopeHint({ outsideScope: null, scopeLabel: "x" })).toBeNull();
-    expect(outsideScopeHint({ outsideScope: { down: 0, degraded: 0 }, scopeLabel: "x" })).toBeNull();
+    expect(
+      outsideScopeText({ rows: rows(true), outsideScope: null, scopeLabel: "x", hasInScope: true }),
+    ).toBeNull();
   });
+
   it("words early signals", () => {
-    expect(earlySignalsText({ systemCount: 1 })).toBe("1 system has an early signal");
-    expect(earlySignalsText({ systemCount: 3 })).toBe("3 systems have early signals");
+    expect(earlySignalsText({ systemCount: 1 })).toBe("1 system has a possible anomaly");
+    expect(earlySignalsText({ systemCount: 3 })).toBe("3 systems have possible anomalies");
   });
 });

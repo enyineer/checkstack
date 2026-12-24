@@ -28,8 +28,8 @@ export const HOME_SHORTCUT_HELP: ReadonlyArray<{
   { keys: "j / k", description: "Move to the next or previous row" },
   { keys: "Enter", description: "Open the selected row" },
   { keys: "x", description: "Expand or collapse the selected row" },
-  { keys: "a", description: "Acknowledge the selected system" },
-  { keys: "s", description: "Snooze the selected system" },
+  { keys: "a", description: "Say that you are handling the selected row" },
+  { keys: "s", description: "Hide the selected row for a while" },
   { keys: "?", description: "Show this help" },
 ];
 

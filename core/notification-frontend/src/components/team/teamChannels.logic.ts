@@ -4,49 +4,69 @@ import type {
   TeamChannelCodeResult,
   TeamChannelSchedule,
 } from "@checkstack/notification-common";
-import { countLabel, requiredMessage } from "@checkstack/common";
+import { countLabel, requiredMessage, type StatusOrNeutral } from "@checkstack/common";
 
 /** What a team channel row shows as its state. */
-export type TeamChannelStatus =
-  | { kind: "unavailable"; label: string; hint: string }
-  | { kind: "unverified"; label: string; hint: string }
-  | { kind: "off"; label: string; hint: string }
-  | { kind: "failing"; label: string; hint: string }
-  | { kind: "active"; label: string; hint: string };
+export interface TeamChannelStatus {
+  kind: "unavailable" | "unverified" | "off" | "failing" | "on" | "working";
+  /** The glyph: green only for a channel whose last delivery arrived. */
+  status: StatusOrNeutral;
+  label: string;
+  hint: string;
+}
 
 /**
- * The one state a channel row shows, most pressing first: a channel whose
- * strategy an admin turned off receives nothing whatever else is set, an
- * unverified one waits for its code, a turned-off one is quiet on purpose,
- * and a verified one either works (Verified) or reports its last error (Error).
+ * The one state a channel row shows, most pressing first: a channel whose type
+ * an admin turned off receives nothing whatever else is set, an unconfirmed one
+ * waits for its code, a turned-off one is quiet on purpose, and the rest works,
+ * does not work, or has had nothing to deliver yet.
  */
 export function teamChannelStatus(channel: TeamChannel): TeamChannelStatus {
   if (!channel.strategyAvailable) {
     return {
       kind: "unavailable",
-      label: "Unavailable",
+      status: "degraded",
+      label: "Not available",
       hint: `${channel.strategyDisplayName} is turned off or no longer installed. Ask an admin to turn it on.`,
     };
   }
   if (!channel.verified) {
     return {
       kind: "unverified",
+      status: "degraded",
       label: "Waiting for code",
-      hint: "Send a code to the channel and type it here. Until then it receives nothing.",
+      hint: "Edit the channel to send it a code and type it in. Until then it receives nothing.",
     };
   }
   if (!channel.enabled) {
-    return { kind: "off", label: "Off", hint: "Turned off. It receives nothing until you turn it on." };
+    return {
+      kind: "off",
+      status: "neutral",
+      label: "Off",
+      hint: "It receives nothing until you turn it on.",
+    };
   }
   if (channel.lastError) {
-    return { kind: "failing", label: "Error", hint: `Last delivery failed: ${channel.lastError}` };
+    return {
+      kind: "failing",
+      status: "down",
+      label: "Not working",
+      hint: `Last delivery failed: ${channel.lastError}`,
+    };
+  }
+  if (!channel.lastDeliveredAt) {
+    return {
+      kind: "on",
+      status: "neutral",
+      label: "On",
+      hint: "Receives the team's alerts. Nothing was sent yet.",
+    };
   }
   return {
-    kind: "active",
-    label: "Verified",
-    hint: channel.lastDeliveredAt
-      ? "Receives the team's alerts."
-      : "Receives the team's alerts. Nothing was sent yet.",
+    kind: "working",
+    status: "up",
+    label: "Working",
+    hint: "Receives the team's alerts.",
   };
 }
 
@@ -74,7 +94,7 @@ export function confirmFailureMessage(
     case "wrong": {
       return result.attemptsLeft === undefined
         ? "That code is not right."
-        : `That code is not right. ${result.attemptsLeft} attempts left.`;
+        : `That code is not right. ${countLabel({ count: result.attemptsLeft, singular: "attempt" })} left.`;
     }
     case "expired": {
       return "The code expired. Send a new one.";

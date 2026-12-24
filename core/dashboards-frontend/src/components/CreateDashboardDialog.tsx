@@ -1,8 +1,8 @@
 import React, { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { FileJson, LayoutTemplate } from "lucide-react";
+import { FileJson } from "lucide-react";
 import { accessApiRef, useApi, usePluginClient } from "@checkstack/frontend-api";
-import { countLabel, extractErrorMessage, resolveRoute, resolveText, doneText } from "@checkstack/common";
+import { countLabel, resolveRoute, resolveText, doneText, userFacingError } from "@checkstack/common";
 import { SelectField } from "./option-fields";
 import {
   catalogAccess,
@@ -155,12 +155,13 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
         setTeamError(inline);
         return;
       }
-      setFormError(extractErrorMessage(error, "Could not create the dashboard."));
+      setFormError(userFacingError({ error }).message);
     },
   });
 
   const errors = deriveCreateDashboardErrors({
     systemId,
+    allowGlobal,
     effectiveTitle,
     importing: seedPanels === undefined && source.kind === "import",
     importText,
@@ -249,7 +250,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             <FormRow
               label="System"
               htmlFor={`${ids}-system`}
-              required={!allowGlobal || !!fixedSystemId}
+              required
               error={
                 manageable.length === 0 && !allowGlobal
                   ? "You don't manage any system yet, so you can't add a dashboard."
@@ -289,7 +290,8 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
             <FormRow
               label="Title"
               htmlFor={`${ids}-title`}
-              required
+              // An imported dashboard brings its own title.
+              required={!importResult?.ok}
               error={titleError}
               errorId={`${ids}-title-error`}
             >
@@ -350,7 +352,7 @@ export const CreateDashboardDialog: React.FC<CreateDashboardDialogProps> = ({
                 <OptionCard
                   key={template.id}
                   value={template.id}
-                  icon={<LayoutTemplate />}
+                  icon={<template.icon />}
                   title={resolveText(template.label)}
                   description={resolveText(template.description)}
                 />

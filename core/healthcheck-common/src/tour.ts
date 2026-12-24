@@ -17,7 +17,7 @@ export const healthcheckTourContribution = defineTourContribution({
     plugin: pluginMetadata,
     id: "checks",
     label: "Health checks",
-    promise: "Health checks probe your systems on a schedule and report their state.",
+    promise: "Health checks look at your systems on a schedule and tell you how they are doing.",
     order: 30,
     since: "1.0.0",
     covers: [healthcheckRoutes.routes.config, healthcheckRoutes.routes.healthChecks],
@@ -30,7 +30,7 @@ export const healthcheckTourContribution = defineTourContribution({
       {
         id: "status",
         title: "Read a system's health",
-        text: "A system's page shows the latest result of each of its checks and how it changed over time.",
+        text: "Open Systems and pick one. Its page shows the latest result of each check and how it changed over time.",
         anchor: navAnchor(IaNodes.systems),
       },
       {
@@ -64,7 +64,7 @@ export const healthcheckTourContribution = defineTourContribution({
       {
         id: "create",
         title: "Create a health check",
-        text: "Pick a strategy such as HTTP or TCP, set how often it runs, and save. A health check becomes useful once it is assigned to a system.",
+        text: "Choose what to look at, such as a web page or a port, and how often. Then pick the systems it should watch.",
         anchor: navAnchor(IaNodes.monitors),
         route: healthcheckRoutes.routes.config,
         action: { label: "Open health checks", gate: healthCheckContract.createConfiguration, href: resolveRoute(healthcheckRoutes.routes.config) },
@@ -72,14 +72,14 @@ export const healthcheckTourContribution = defineTourContribution({
       {
         id: "assign",
         title: "Assign it to systems",
-        text: "Assign the check to the systems it should watch. One check can watch many systems.",
+        text: "Choose the systems the check should watch. One check can watch many systems.",
         anchor: navAnchor(IaNodes.monitors),
         route: healthcheckRoutes.routes.config,
       },
       {
         id: "assert",
         title: "Decide what is healthy",
-        text: "Add assertions on the metrics a check collects, such as the status code or the response time, so a result is judged the way you expect.",
+        text: "Say what a good result looks like, for example a status code of 200 or an answer within one second.",
         anchor: navAnchor(IaNodes.monitors),
         route: healthcheckRoutes.routes.config,
       },
@@ -94,8 +94,8 @@ export const healthcheckTourContribution = defineTourContribution({
       order: 20,
       step: {
         id: "attach-check",
-        title: "Attach a health check",
-        text: "Create a health check and assign it to the system so Checkstack watches it and surfaces problems on Home.",
+        title: "Add a health check",
+        text: "Let Checkstack look at your system on a schedule. When something is wrong, you see it on Home.",
         anchor: navAnchor(IaNodes.monitors),
         route: healthcheckRoutes.routes.config,
         gate: healthCheckContract.createConfiguration,

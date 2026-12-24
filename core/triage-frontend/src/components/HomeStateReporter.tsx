@@ -9,6 +9,12 @@ import { TriageApi } from "@checkstack/triage-common";
 import { useHomePreferences } from "../hooks/useHomePreferences";
 import { sameIds } from "../logic/layout.logic";
 
+/**
+ * "Nothing is hidden". One array for good: a new one on every report would
+ * change the layout state each time, re-render Home and report again.
+ */
+const NOTHING_HIDDEN: readonly string[] = [];
+
 /** The path Home lives at. */
 const HOME_PATH = "/";
 
@@ -63,14 +69,18 @@ export const HomeStateReporter = () => {
   useEffect(() => {
     // A guest has nothing saved and nothing to save.
     if (!signedIn) {
-      reportLayout({ loaded: true, hiddenSections: [], setHiddenSections: undefined });
+      reportLayout({
+        loaded: true,
+        hiddenSections: NOTHING_HIDDEN,
+        setHiddenSections: undefined,
+      });
       return;
     }
     if (isLoading || hiddenSections === undefined) {
       // Unknown yet (or the read was denied / failed): hide nothing.
       reportLayout({
         loaded: !isLoading,
-        hiddenSections: [],
+        hiddenSections: NOTHING_HIDDEN,
         setHiddenSections: isLoading ? undefined : setHiddenSections,
       });
       return;

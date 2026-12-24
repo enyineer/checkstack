@@ -9,7 +9,7 @@ import { pluginMetadata } from "./plugin-metadata";
  * - `testCall` (operate): place a test call to your OWN saved number.
  * - `manage` (edit): create, edit and delete call flows (team-scopable, so a
  *   team manager changes what calls say for their team).
- * - `provider` (admin): choose the voice provider and manage its credentials.
+ * - `provider` (admin): choose the phone provider and manage its credentials.
  *   Global only: credentials are an instance-wide decision.
  */
 export const voiceCapabilities = defineCapabilities({
@@ -37,7 +37,7 @@ export const voiceCapabilities = defineCapabilities({
       requires: ["testCall"],
     },
     provider: {
-      title: "Manage voice providers",
+      title: "Manage phone providers",
       description:
         "Choose the provider that places calls and manage its credentials.",
       level: "admin",

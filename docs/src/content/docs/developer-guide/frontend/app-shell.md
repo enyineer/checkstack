@@ -14,7 +14,7 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `TopBarSearchSlot` | none | The command palette trigger. |
 | `TopBarScopeSlot` | metadata `{ kind: string }` (open; `"environment"` is the built-in) | Global scope controls a domain plugin owns (catalog's environment picker). |
 | `TopBarActionsSlot` | metadata `{ position: "notifications" \| "account", order? }` | The bell and the account menu. |
-| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, hideToggle?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. |
+| `ShellRightPanelSlot` | context `{ onClose, presentation, collapsed, setCollapsed }`, metadata `{ id, label, shortcut?, hideToggle?, gate?, keepParams?, mobilePresentation? }` | Page-aware right-hand panels. The panel's scroll area carries `PANEL_SCROLL_ATTRIBUTE`: find it with `closest()` to scroll your panel, for example back to its top. |
 | `PaletteResultsSlot` | context `{ query, onResults }` | Headless client-side sources of command palette rows (the navigation plugin's Recent items). Rows lead while the query is empty. |
 | `SidebarTopBandSlot` | context `{ mode, onNavigate? }` | The band above the level-1 entries. |
 | `SidebarModeSlot` | context `{ mode: "docked" \| "drawer", onNavigate?, backTo }`, metadata `{ pathPrefix, label }` | A sidebar mode: while the URL is under `pathPrefix` the filler replaces the app sidebar's contents. It renders its own "Back to" link using `backTo`. The settings plugin fills it for `/settings`. |
@@ -22,7 +22,6 @@ The app shell is the chrome around every `chrome: "app"` page: the sidebar, the 
 | `AppStatusSlot` | context `{ reportStatus }` | Headless: report the worst status the user can see; drives the live favicon. The triage plugin reports `getIssueCount().worstStatus`. |
 | `HomeSectionSlot` | context `{ collapsed, setCollapsed }`, metadata `{ id, title, order?, gate?, band?, hideable?, pageTitle?, fallback? }` | A section of Home (`/`), in the top band or the collapsible lower band. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `HomeTopSlot` | metadata `{ order? }` | A one-time card right under Home's title (the welcome tour). |
-| `HomeAttentionInsertSlot` | metadata `{ order? }` | One compact line between Home's verdict and "Needs attention". |
 | `HomeVerdictWarningSlot` | metadata `{ order? }` | A warning chip in Home's verdict bar. |
 | `UserMenuItemsSlot` | metadata `{ order? }` | An entry of the account menu. See [extension points](/checkstack/developer-guide/frontend/extension-points/). |
 | `ForeignSignalsSlot` | metadata `{ signals }` | Refresh your queries when another plugin's signal fires. See [query invalidation](/checkstack/developer-guide/frontend/query-invalidation/). |
@@ -94,7 +93,7 @@ Mobile browsers only collapse their toolbars, support tap-the-status-bar-to-top,
 
 The rest of the contract follows from that:
 
-- **`--shell-top-offset`** (`core/frontend/src/index.css`) is the pinned top bar's bottom edge below `lg` (the top safe-area inset plus 3.5rem) and `0px` from `lg` up. A sticky sub-header inside a page pins below the bar with `top-[var(--shell-top-offset,0px)]` (exported as `SHELL_STICKY_TOP_CLASS`); `html` carries the same value as `scroll-padding-top`, so `scrollIntoView`, `#anchor` jumps and focus never land under the bar. A surface that is its own scrollport (`Sheet`, `Dialog`) resets the variable to `0px`. `scripts/shell-sticky-top.guard.test.ts` fails on a page-level `sticky top-*` that does not use it; a sticky that is right as is (inside its own `overflow-auto` box, or shown only from `lg`) carries a `shell-sticky-ok: <reason>` comment.
+- **`--shell-top-offset`** (`core/frontend/src/index.css`) is the pinned top bar's bottom edge below `lg` (the top safe-area inset plus 3.5rem) and `0px` from `lg` up. A sticky sub-header inside a page pins below the bar with `top-[var(--shell-top-offset,0px)]`; `html` carries the same value as `scroll-padding-top`, so `scrollIntoView`, `#anchor` jumps and focus never land under the bar. A surface that is its own scrollport (`Sheet`, `Dialog`) resets the variable to `0px`. `scripts/shell-sticky-top.guard.test.ts` fails on a page-level `sticky top-*` that does not use it; a sticky that is right as is (inside its own `overflow-auto` box, or shown only from `lg`) carries a `shell-sticky-ok: <reason>` comment.
 - **`--shell-bottom-offset`** is the height that a bar pinned to the bottom of the page covers. Whatever scrolls the page keeps that much free (`scroll-padding-bottom`), so a control you tab or jump to never lands under a save bar. `EditorSaveBar` and a `SchemaForm` with a sticky save bar set it; with several bars on a page the tallest counts. A `sticky bottom-0` bar of your own does it with `const barRef = useShellBottomBar()` and `<div ref={barRef} className="sticky bottom-0 ...">`. `scripts/shell-bottom-bar.guard.test.ts` fails on a pinned bar without it.
 - **Top safe-area inset, exactly once.** The shell root pads the inset at every width, so a banner above the top bar clears the notch. The pinned bar sticks at `top: env(safe-area-inset-top)` and a fixed backdrop (`shell-inset-backdrop`) fills the strip above it. The bar carries no inset padding of its own, so the inset never doubles when an instance or announcement banner renders (guarded by Playwright with an emulated 47px inset).
 - **The sidebar between `md` and `lg`** is `sticky` at the inset, `100dvh` tall, and scrolls its own list; a docked right panel is pinned the same way, under the top bar.
@@ -174,7 +173,7 @@ The marker in the top bar says when the data of the page was last read ("Live", 
 
 ## Kiosk mode
 
-On a route with `kiosk: true` (and on Home), `?kiosk` renders the page without sidebar, top bar or breadcrumbs, in a dark theme that is not saved (`<ThemeProvider forcedTheme="dark">`). A thin strip shows the app mark, a clock and the freshness marker. Esc leaves kiosk mode and the cursor hides after 3 seconds without movement. Pages read `useKioskMode()` to switch to their wall layout.
+On a route with `kiosk: true` (and on Home), `?kiosk` renders the page without sidebar, top bar or breadcrumbs, in a dark theme that is not saved (`<ThemeProvider forcedTheme="dark">`). The content grows with the width of the screen (`useWallZoomStyle` from `@checkstack/frontend-api`: 1 up to 1280 px, at most 4), so a TV reads from across a room. Inside it, divide a viewport height by the zoom: `calc(100dvh / var(--wall-zoom, 1))`. A thin strip shows the app mark, a clock and the freshness marker. Esc leaves kiosk mode and the cursor hides after 3 seconds without movement. Pages read `useKioskMode()` to switch to their wall layout.
 
 ## Starred and Recent
 

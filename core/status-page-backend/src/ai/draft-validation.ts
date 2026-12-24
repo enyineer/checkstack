@@ -91,7 +91,7 @@ export function draftLayoutWarnings({
     if (bound === 0) {
       warnings.push({
         path: joinPath(["draftLayout", index, "config"]),
-        message: `The ${resolveText(widget.label)} block binds no resources yet, so it shows nothing on the page.`,
+        message: `The ${resolveText(widget.label)} block has no systems or groups yet, so it shows nothing on the page.`,
         fix: "Set its systems or groups (see resourceFields in listWidgetTypes).",
       });
     }

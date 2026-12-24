@@ -5,6 +5,9 @@ import {
   resolveLocalized,
   sanitizeSpokenValue,
   hasUnbalancedBraces,
+  readableTemplate,
+  variableLabel,
+  VOICE_TEMPLATE_VARIABLES,
 } from "./template";
 
 describe("template", () => {
@@ -58,5 +61,25 @@ describe("template", () => {
       resolveLocalized({ text: { en: "Hello", de: " " }, locale: "de" }),
     ).toBe("Hello");
     expect(resolveLocalized({ text: undefined, locale: "en" })).toBe("");
+  });
+});
+
+describe("readableTemplate", () => {
+  it("shows every variable by its name and leaves no template syntax", () => {
+    expect(
+      readableTemplate({
+        template: "{{problem.title}} on {{ system.name }}. Press 1.",
+      }),
+    ).toBe("[problem title] on [system name]. Press 1.");
+    expect(readableTemplate({ template: "{{my_value}} {{open" })).toBe(
+      "[my value] open",
+    );
+  });
+
+  it("has a name for every variable that differs from its token", () => {
+    for (const { name, label } of VOICE_TEMPLATE_VARIABLES) {
+      expect(variableLabel({ name })).toBe(label);
+      expect(label).not.toMatch(/[._{}]/);
+    }
   });
 });

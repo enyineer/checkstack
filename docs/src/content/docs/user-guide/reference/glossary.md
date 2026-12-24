@@ -15,7 +15,7 @@ Checkstack uses one name for each kind of object, and the same name appears in t
 | **Dependency** | A directed edge "this system depends on that one", with an impact type. | **Systems > Dependency map** (`/systems/map`); a system's **Dependencies** tab |
 | **Health check** | A probe configuration (a strategy plus its settings and assertions) assigned to one or more systems. | **Monitors > Health checks** (`/health-checks`); a system's **Checks** tab |
 | **Run** | One execution of a health check (or of an automation) and its result. | **Monitors > Health checks > Runs** (`/health-checks/runs`); an automation's **Runs** |
-| **SLO** | A service-level objective: a target for a system's availability over a window, with an error budget. | **Monitors > SLOs** (`/slos`); a system's **SLOs** tab |
+| **SLO** | A service-level objective: a target for a system's availability over a period, and the downtime it allows. | **Monitors > SLOs** (`/slos`); a system's **SLOs** tab |
 | **Anomaly** | A metric reading that drifts from its learned baseline. It never changes a system's health on its own. | **Monitors > Anomalies** (`/anomalies`); a system's **Anomalies** tab |
 | **Incident** | A human-declared, unplanned disruption with a status timeline. Checkstack does not open incidents on its own. | **Incidents** (`/incidents`); a system's **Incidents** tab |
 | **Informational** | The label for a `minor` incident severity. It carries no status color (info is neutral). The stored and API value stays `minor`. | **Incidents**, severity column and filter |

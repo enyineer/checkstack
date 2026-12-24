@@ -71,18 +71,18 @@ function TeamFollowRow({
 
   return (
     <li className="rounded px-2 hover:bg-hover">
-      <Label className="font-normal leading-normal flex min-h-8 items-center gap-2 text-sm" title={row.hint}>
+      <Label className="font-normal leading-normal flex min-h-8 items-center gap-2 py-1 text-sm">
         <Checkbox
           checked={row.checked}
           disabled={pending || row.locked}
           onCheckedChange={(checked: boolean) => change(checked)}
         />
-        <span className="min-w-0 flex-1 truncate">{teamName}</span>
-        {row.hint && (
-          <span className="max-w-32 shrink-0 truncate text-xs text-muted-foreground">
-            {row.hint}
-          </span>
-        )}
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {teamName}
+          {row.hint && (
+            <span className="block text-xs text-muted-foreground">{row.hint}</span>
+          )}
+        </span>
       </Label>
     </li>
   );

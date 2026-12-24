@@ -1,4 +1,4 @@
-import { qualifyId } from "@checkstack/common";
+import { countLabel, qualifyId } from "@checkstack/common";
 import type { SecretBackend } from "@checkstack/secrets-backend-api";
 import { pluginMetadata } from "./plugin-metadata";
 
@@ -75,7 +75,7 @@ export function createEnvSecretBackend({
       const count = names().length;
       return {
         ok: true,
-        message: `${count} secret${count === 1 ? "" : "s"} found in the environment.`,
+        message: `${countLabel({ count, singular: "secret" })} found in the environment.`,
       };
     },
   };

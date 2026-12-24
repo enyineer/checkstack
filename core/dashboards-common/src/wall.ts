@@ -30,9 +30,9 @@ export type DashboardWallScope = z.infer<typeof DashboardWallScopeSchema>;
 
 /** Longest a snapshot may be reused from the shared cache. */
 export const WALL_SNAPSHOT_TTL_MS = 30_000;
-/** Most series one frame keeps (the rest is dropped, the panel is flagged). */
+/** Most series one frame keeps (the rest is dropped, the panel says so). */
 export const WALL_MAX_SERIES_PER_FRAME = 20;
-/** Most points one series keeps (evenly thinned). */
+/** Most points one series keeps (neighbors are merged, totals stay exact). */
 export const WALL_MAX_POINTS_PER_SERIES = 300;
 /** Most rows one table frame keeps. */
 export const WALL_MAX_TABLE_ROWS = 50;
@@ -45,6 +45,8 @@ export const WALL_MAX_SNAPSHOT_BYTES = 1_000_000;
 /** Longest anyone may wait for one panel's reader before it is shown as an error. */
 export const WALL_READER_TIMEOUT_MS = 8000;
 
+const ReducedValueSchema = z.number().nullable();
+
 const TimeSeriesFrameSchema = z.object({
   kind: z.literal("timeseries"),
   series: z.array(
@@ -54,6 +56,21 @@ const TimeSeriesFrameSchema = z.object({
       unit: z.string().optional(),
       points: z.array(z.object({ t: z.number(), v: z.number().nullable() })),
       otherCount: z.number().int().positive().optional(),
+      merged: z
+        .object({
+          size: z.number().int().positive(),
+          counts: z.boolean(),
+          reduced: z.object({
+            last: ReducedValueSchema,
+            first: ReducedValueSchema,
+            mean: ReducedValueSchema,
+            min: ReducedValueSchema,
+            max: ReducedValueSchema,
+            sum: ReducedValueSchema,
+            count: ReducedValueSchema,
+          }),
+        })
+        .optional(),
     }),
   ),
   notice: z.string().optional(),
@@ -67,6 +84,7 @@ const TableFrameSchema = z.object({
       label: z.string(),
       type: z.enum(["string", "number", "time", "status"]),
       unit: z.string().optional(),
+      labelKey: z.string().optional(),
     }),
   ),
   rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),
@@ -101,7 +119,7 @@ export const WallQueryStateSchema = z.discriminatedUnion("status", [
   z.object({
     status: z.literal("ok"),
     frames: z.array(DataFrameSchema),
-    /** The frames were thinned or cut to stay within the wall limits. */
+    /** Series, rows or lines were cut to stay within the wall limits. */
     truncated: z.boolean().default(false),
     /**
      * Set when the frames are a SUMMARY of what the panel shows signed in

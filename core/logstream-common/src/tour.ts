@@ -24,7 +24,7 @@ export const logstreamTourContribution = defineTourContribution({
       {
         id: "search",
         title: "Search logs",
-        text: "Open Signals and pick the tab for logs. Filters for environment and time apply to every tab, and the page remembers them in the address.",
+        text: "Open Signals and pick Logs. The environment and the time you choose stay when you switch to another tab.",
         anchor: navAnchor(telemetryRoutes.routes.signals),
         route: telemetryRoutes.routes.signals,
       },
@@ -44,7 +44,7 @@ export const logstreamTourContribution = defineTourContribution({
 {
         id: "create",
         title: "Create a stream",
-        text: "Create a stream under Settings, Telemetry, give it a name and an environment, and point your collector at it.",
+        text: "Add a stream under Settings, Telemetry, and give it a name and an environment. The page then shows how to send data to it.",
         anchor: navAnchor(IaNodes.settings),
         route: telemetryRoutes.routes.sources,
         action: { label: "Open telemetry settings", gate: logstreamContract.createStream, href: resolveRoute(telemetryRoutes.routes.sources) },

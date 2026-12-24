@@ -23,7 +23,7 @@ const webexConfigSchemaV1 = defineForm(
   z.object({
     botToken: field.ui(secret().max(4096), {
       label: "Bot access token",
-      description: "Webex bot access token from developer.webex.com",
+      description: "The token developer.webex.com shows once when you create the bot.",
       help: {
         summary:
           "On developer.webex.com open My Webex Apps, create a bot and copy its Bot Access Token. It is shown only once.",
@@ -51,7 +51,7 @@ const webexUserConfigSchema = defineForm(
   z.object({
     personId: field.ui(z.string().min(1).max(512), {
       label: "Person ID",
-      description: "Your Webex person ID",
+      description: "Says who you are to the bot. Your notifications arrive as its direct messages.",
       help: {
         summary:
           "Look it up on developer.webex.com with the People API (GET /people/me while signed in), or ask your admin.",
@@ -77,36 +77,32 @@ type WebexUserConfig = z.infer<typeof webexUserConfigSchema>;
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Create a Webex Bot
-
 1. Go to [developer.webex.com](https://developer.webex.com/) and sign in
-2. Navigate to **My Webex Apps** → **Create a New App** → **Create a Bot**
+2. Navigate to **My Webex Apps** > **Create a New App** > **Create a Bot**
 3. Fill in the bot details:
    - **Bot Name**: Your notification bot name (e.g., "Checkstack Alerts")
    - **Bot Username**: A unique username
    - **Icon**: Upload an icon or use default
    - **Description**: Brief description of the bot
 4. Click **Create Bot**
-5. Copy the **Bot Access Token** — this is shown only once!
+5. Copy the **Bot Access Token**. It is shown only once.
 
 > **Important**: Bot tokens are long-lived (100+ years) but can only be viewed once. Store it securely.
 `.trim();
 
 const userInstructions = `
-## Get Your Webex Person ID
-
 1. Open your Webex app and start a chat with your organization's notification bot
 2. Send any message to the bot (this creates the 1:1 space)
 3. To find your Person ID, use one of these methods:
 
-**Method 1: Via Webex Developer Portal**
+**Method 1: Webex Developer Portal**
 - Go to [developer.webex.com/docs/api/v1/people/get-my-own-details](https://developer.webex.com/docs/api/v1/people/get-my-own-details)
-- Click "Run" — your Person ID is in the response
+- Click "Run". Your Person ID is in the response
 
 **Method 2: Ask your admin**
-- Your Webex admin can look up your Person ID via the admin console
+- Your Webex admin can look up your Person ID in the admin console
 
-4. Enter your Person ID above and save
+4. Enter it in **Person ID** and save
 
 > **Note**: You must have messaged the bot at least once before notifications can be sent.
 `.trim();

@@ -45,7 +45,7 @@ export const anomalyTourContribution = defineTourContribution({
 {
         id: "tune",
         title: "Tune the detection",
-        text: "Adjust the sensitivity for a health check and mute an anomaly that is expected, so the feed stays worth reading.",
+        text: "Adjust the sensitivity for a health check and mute an anomaly that is expected, so the list stays worth reading.",
         anchor: navAnchor(anomalyRoutes.routes.index),
       },
 ],

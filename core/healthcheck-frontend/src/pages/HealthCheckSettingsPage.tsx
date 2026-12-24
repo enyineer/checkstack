@@ -53,7 +53,7 @@ function NotificationDefaultsSection() {
     <SettingsSection
       id="notification-defaults"
       title="Notification defaults"
-      description="Every check uses these unless it sets its own. A check or system with its own settings is unaffected."
+      description="When the followers of a system are notified."
     >
       {save.allowed && (
         // One switch: it saves on change, no separate "Save defaults" step
@@ -80,7 +80,7 @@ function BuiltInDefaultsSection() {
     <SettingsSection
       id="built-in-defaults"
       title="Built-in defaults"
-      description="Every check uses these unless it sets its own. They are fixed in Checkstack and cannot be changed here."
+      description="Fixed in Checkstack: they cannot be changed here."
     >
       <FactList
         divided

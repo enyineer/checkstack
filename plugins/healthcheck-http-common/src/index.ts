@@ -28,6 +28,7 @@ export {
 } from "./flow-model";
 export {
   FLOW_RESPONSES_FIELD,
+  FLOW_SUCCESS_FIELD,
   compileFlowRules,
   compileStepRules,
   stepResultKey,

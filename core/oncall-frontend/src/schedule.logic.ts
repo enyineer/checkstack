@@ -1,10 +1,13 @@
-import { requiredMessage } from "@checkstack/common";
+import { countLabel, requiredMessage } from "@checkstack/common";
+import { formatClockTime } from "@checkstack/ui";
 import {
+  addCalendarDays,
   computeScheduleSegments,
   hmToMinutes,
   isValidTimeZone,
   segmentsToShifts,
   zonedParts,
+  zonedTimeToUtc,
   type LayerDefinition,
   type LayerInput,
   type Restriction,
@@ -235,7 +238,7 @@ export function deriveScheduleErrors({
       )
     ) {
       errors.layer[layer.key] =
-        `${label} has a restriction without days, or one that starts and ends at the same time.`;
+        `${label} has a time window without days, or one that starts and ends at the same time.`;
     }
   }
   return errors;
@@ -302,7 +305,7 @@ export function isScheduleDraftDirty({
 
 const WEEKDAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** "Mon-Fri", "Sat, Sun", "every day". */
+/** "Mon to Fri", "Sat, Sun", "every day". */
 export function describeDays({ days }: { days: readonly number[] }): string {
   const sorted = [...new Set(days)].toSorted((a, b) => a - b);
   if (sorted.length === 7) return "every day";
@@ -310,29 +313,64 @@ export function describeDays({ days }: { days: readonly number[] }): string {
   const first = sorted[0] as number;
   const last = sorted.at(-1) as number;
   if (sorted.length > 2 && last - first === sorted.length - 1) {
-    return `${WEEKDAY_NAMES[first - 1]}-${WEEKDAY_NAMES[last - 1]}`;
+    return `${WEEKDAY_NAMES[first - 1]} to ${WEEKDAY_NAMES[last - 1]}`;
   }
   return sorted.map((d) => WEEKDAY_NAMES[d - 1]).join(", ");
 }
 
-/** One line describing a layer: "Weekly rotation, handoff 09:00, weekdays 09:00-17:00". */
+/** A stored "17:00" on the viewer's own clock: "5:00 PM" or "17:00". */
+export function wallClock({ time }: { time: string }): string {
+  if (!validTime(time)) return time;
+  return formatClockTime({
+    value: new Date(hmToMinutes({ value: time }) * 60_000),
+    timeZone: "UTC",
+  });
+}
+
+/** One line on a layer: "2 people. Rotates every week, handoff 9:00 AM. Always on." */
 export function describeLayer({ layer }: { layer: LayerDraft }): string {
-  const count = layer.participants.length;
-  const people = `${count} ${count === 1 ? "person" : "people"}`;
+  if (layer.participants.length === 0) {
+    return "Nobody yet. Add people to put this layer on call.";
+  }
+  const people = countLabel({
+    count: layer.participants.length,
+    singular: "person",
+    plural: "people",
+  });
+  const every =
+    layer.rotationLength === 1
+      ? layer.rotationUnit.replace(/s$/, "")
+      : `${layer.rotationLength} ${layer.rotationUnit}`;
   const rotation = layer.simultaneous
     ? "Everyone on call together"
-    : `Rotates every ${layer.rotationLength === 1 ? "" : `${layer.rotationLength} `}${
-        layer.rotationLength === 1
-          ? layer.rotationUnit.replace(/s$/, "")
-          : layer.rotationUnit
-      }, handoff ${layer.handoffTime}`;
-  const restriction =
-    layer.restrictions.length === 0
-      ? "always"
-      : layer.restrictions
-          .map((r) => `${describeDays({ days: r.days })} ${r.start}-${r.end}`)
-          .join(", ");
-  return `${people}. ${rotation}. ${restriction === "always" ? "Always on" : restriction}.`;
+    : `Rotates every ${every}, handoff ${wallClock({ time: layer.handoffTime })}`;
+  const windows = layer.restrictions
+    .map(
+      (r) =>
+        `${describeDays({ days: r.days })}, ${wallClock({ time: r.start })} to ${wallClock({ time: r.end })}`,
+    )
+    .join("; ");
+  return `${people}. ${rotation}. ${windows === "" ? "Always on" : `On call ${windows}`}.`;
+}
+
+/** The whole days the timeline shows: from the start of today in the schedule's zone. */
+export function previewRange({
+  now,
+  timeZone,
+}: {
+  now: Date;
+  timeZone: string;
+}): { from: Date; to: Date } {
+  const zone = isValidTimeZone({ timeZone }) ? timeZone : "UTC";
+  const { year, month, day } = zonedParts({ at: now, timeZone: zone });
+  const midnight = (days: number): Date =>
+    zonedTimeToUtc({
+      timeZone: zone,
+      ...addCalendarDays({ year, month, day, days }),
+      hour: 0,
+      minute: 0,
+    });
+  return { from: midnight(0), to: midnight(PREVIEW_DAYS) };
 }
 
 export interface Preview {

@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
@@ -111,7 +112,7 @@ export function declaredId({
   /** The helper, for the message: `defineHook`, `createSlot`. */
   what: string;
 }): QualifiedId {
-  const qualified: QualifiedId = `${plugin.pluginId}.${id}`;
+  const qualified: QualifiedId = `${declaringPluginId({ plugin, what, args: { id } })}.${id}`;
   assertDottedId({ id: qualified, what });
   return qualified;
 }

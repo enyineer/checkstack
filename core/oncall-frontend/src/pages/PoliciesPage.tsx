@@ -19,7 +19,6 @@ import {
   Button,
   DataTable,
   EmptyState,
-  LoadingSpinner,
   PageLayout,
   QueryBoundary,
   useConfirm,
@@ -45,14 +44,14 @@ const PoliciesPageContent: React.FC = () => {
   });
 
   const remove = client.deletePolicy.useMutation({
-    toast: { ok: doneText({ thing: "Policy", done: "deleted" }), fail: "Could not delete the policy" },
+    toast: { ok: doneText({ thing: "Escalation policy", done: "deleted" }), fail: "Could not delete the escalation policy" },
   });
   const requestDelete = async (policy: EscalationPolicy) => {
     const ok = await confirm.confirmDelete({
       type: "escalation policy",
       name: policy.name,
       loses:
-        "Systems, groups and teams that use it keep their schedule and fall back to one step.",
+        "Systems, groups and teams that use it keep their schedule. If the person on call does not answer, nobody else is alerted.",
     });
     if (ok) remove.mutate({ id: policy.id });
   };
@@ -66,13 +65,13 @@ const PoliciesPageContent: React.FC = () => {
     facts: [
       {
         id: "levels",
-        header: "Levels",
+        header: "Steps",
         priority: "high",
         card: true,
         width: "14rem",
         sortValue: (p) => p.levels.length,
         cell: (p) =>
-          `${countLabel({ count: p.levels.length, singular: "level" })}${
+          `${countLabel({ count: p.levels.length, singular: "step" })}${
             p.repeatCount > 0
               ? `, repeated ${p.repeatCount === 1 ? "once" : countLabel({ count: p.repeatCount, singular: "time" })}`
               : ""
@@ -88,17 +87,15 @@ const PoliciesPageContent: React.FC = () => {
         : undefined,
   };
 
-  const listEmpty = read.state === "ready" && policies.length === 0;
-
   return (
     <PageLayout
       title="Escalation policies"
-      subtitle="Who is reached, in which order, when nobody answers."
-      actions={
-        canCreate && !listEmpty ? (
+      subtitle="Who is alerted first, and who next when nobody answers."
+      createAction={
+        canCreate ? (
           <Button onClick={() => void navigate(createHref)}>
             <Plus className="mr-2 h-4 w-4" />
-            New policy
+            New escalation policy
           </Button>
         ) : undefined
       }
@@ -106,11 +103,7 @@ const PoliciesPageContent: React.FC = () => {
       <QueryBoundary
         query={read}
         resource="escalation policies"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {() => (
           <DataTable
@@ -122,14 +115,15 @@ const PoliciesPageContent: React.FC = () => {
               <EmptyState
                 icon={<ListOrdered className="size-10" />}
                 title="No escalation policies yet"
-                description="A policy lists levels: first the person on call, then a second schedule or a team after a wait, and so on. Attach it together with a schedule to a system, group or team."
+                description="A policy lists steps: first the person on call, then a second schedule or a team after a wait, and so on. Attach it together with a schedule to a system, group or team."
+                ownsCreateAction
                 actions={
                   canCreate ? (
                     <Button
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      New policy
+                      New escalation policy
                     </Button>
                   ) : undefined
                 }

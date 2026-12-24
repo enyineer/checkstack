@@ -42,7 +42,7 @@ export function OutputRows({
   return (
     <ul
       className={cn("space-y-2", className)}
-      aria-label={`Outputs of ${nodeLabelOf({ graph, id: node.id, locale, nodeTypes })}`}
+      aria-label={`What happens after ${nodeLabelOf({ graph, id: node.id, locale, nodeTypes })}`}
     >
       {rows.map((row) => (
         <li

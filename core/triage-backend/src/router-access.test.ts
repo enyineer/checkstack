@@ -28,6 +28,7 @@ const issues: GetIssuesOutput = {
   checkedSources: [],
   earlySignals: null,
   outsideScope: null,
+  spanningIssues: [],
   inaccessibleSources: [],
   failedSources: [],
   sourceLabels: {},
@@ -60,6 +61,7 @@ function build({
     checkedSources: [],
     earlySignals: null,
     outsideScope: null,
+    spanningIssues: [],
     inaccessibleSources: [],
     failedSources: [],
   }));

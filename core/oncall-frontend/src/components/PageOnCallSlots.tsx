@@ -4,7 +4,7 @@ import { IncidentActionsSlot } from "@checkstack/incident-common";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { PageOnCallButton } from "./PageOnCallButton";
 
-/** "Page on-call" in the problem page header (problems with a system only). */
+/** "Alert the people on call" in the problem page header (problems with a system only). */
 export const ProblemPageOnCallAction: React.FC<
   SlotContext<typeof ProblemActionsSlot>
 > = ({ problem }) => {
@@ -18,7 +18,7 @@ export const ProblemPageOnCallAction: React.FC<
   );
 };
 
-/** "Page on-call" on an incident: pages the first affected system's on-call. */
+/** "Alert the people on call" on an incident: those of the first affected system. */
 export const IncidentPageOnCallAction: React.FC<
   SlotContext<typeof IncidentActionsSlot>
 > = ({ incident }) => {

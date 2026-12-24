@@ -1,10 +1,8 @@
 import React from "react";
-import { CalendarCheck, Wrench } from "lucide-react";
+import { CalendarCheck } from "lucide-react";
 import {
   StatusBadge,
-  linkClass,
-  statusKindStyles,
-  Subheading,
+  EmptyHint,
 } from "@checkstack/ui";
 import {
   type StatusWidgetRendererProps,
@@ -12,7 +10,8 @@ import {
 } from "@checkstack/status-page-common";
 import {
   ActiveEventCard,
-  MaybeLink,
+  AffectedSystems,
+  EventHeading,
   PastHeader,
   PastRow,
   Section,
@@ -48,40 +47,32 @@ export const MaintenanceRenderer: React.FC<RendererProps<MaintenanceDto>> = ({
     <Section label={label ?? "Scheduled maintenance"}>
       <div className="space-y-4">
         {active.length === 0 ? (
-          <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <CalendarCheck className="size-4 text-muted-foreground" />
-            No scheduled maintenance.
-          </p>
+          <EmptyHint icon={<CalendarCheck />}>No scheduled maintenance.</EmptyHint>
         ) : (
           active.map((m) => (
             <ActiveEventCard key={m.id}>
-              <div className="flex flex-wrap items-center gap-2">
-                <Wrench
-                  className={`size-4 ${statusKindStyles[maintenanceStatusKind(m.status)].text}`}
-                />
-                <MaybeLink
-                  href={hrefFor(m.id)}
-                  className={`font-semibold ${linkClass}`}
-                >
-                  <Subheading headingLevel={4}>{m.title}</Subheading>
-                </MaybeLink>
-                {/* Maintenance carries no severity, so its LIFECYCLE gets the
-                    hue - one colored dimension per row (see `StatusBadge`). */}
-                <StatusBadge status={maintenanceStatusKind(m.status)} size="sm" label={maintenanceStatusLabel(m.status)} />
-              </div>
-              <p className="mt-1.5 text-xs tabular-nums text-muted-foreground">
+              <EventHeading
+                title={m.title}
+                href={hrefFor(m.id)}
+                badges={
+                  // Maintenance carries no severity, so its LIFECYCLE gets the
+                  // hue - one colored dimension per row (see `StatusBadge`).
+                  <StatusBadge
+                    status={maintenanceStatusKind(m.status)}
+                    size="sm"
+                    label={maintenanceStatusLabel(m.status)}
+                  />
+                }
+              />
+              <p className="text-sm tabular-nums text-muted-foreground">
                 {formatAtRange({ from: m.startAt, to: m.endAt })}
               </p>
-              {m.systems.length > 0 && (
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  Affecting: {m.systems.join(", ")}
-                </p>
-              )}
+              <AffectedSystems systems={m.systems} />
               <UpdatesTimeline
                 updates={m.updates}
                 status={MAINTENANCE_STATUS_PRESENTER}
                 fallbackStatus={maintenanceStatusKind(m.status)}
-                className="mt-3"
+                className="!mt-4"
                 {...(resolveMention ? { resolveMention } : {})}
               />
             </ActiveEventCard>

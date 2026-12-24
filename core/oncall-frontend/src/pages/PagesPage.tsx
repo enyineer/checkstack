@@ -16,7 +16,6 @@ import {
   DataTable,
   DateTimeText,
   EmptyState,
-  LoadingSpinner,
   linkClass,
   PageLayout,
   QueryBoundary,
@@ -29,9 +28,11 @@ import { PageActions } from "../components/PageActions";
 import { PageStatusBadge } from "../components/PageStatus";
 import {
   PAGES_VIEW_OPTIONS,
-  acknowledgementLine,
-  escalationCountdown,
-  positionLabel,
+  escalationLine,
+  handledBy,
+  openFirst,
+  stepPlanOf,
+  stepPlans,
   type PagesView,
 } from "../pages.logic";
 
@@ -48,11 +49,19 @@ const PagesPageContent: React.FC = () => {
     { filter: view, limit: 100 },
     { refetchInterval: REFRESH_MS, keepPrevious: true },
   );
-  const pages = useMemo(() => readyData(read) ?? [], [read]);
-  // The next step on a fresh instance: a page only opens for a system that
-  // has an escalation policy, so offer to set one up when none exists.
-  // false-all-clear-safe: only decides whether the empty state also offers a policy link; a failed read just omits it.
+  const pages = useMemo(
+    () => openFirst({ pages: readyData(read) ?? [] }),
+    [read],
+  );
+  // How many steps each policy has ("Step 2 of 3"), and the next step on a
+  // fresh instance: an alert only opens by itself for a system that has an
+  // escalation policy, so offer to set one up when none exists.
+  // false-all-clear-safe: without it a row says "Step 2" and the empty state omits the policy link.
   const policiesRead = client.listPolicies.useGatedQuery();
+  const plans = useMemo(
+    () => stepPlans({ policies: readyData(policiesRead) ?? [] }),
+    [policiesRead],
+  );
   const noPolicies = readyData(policiesRead)?.length === 0;
   const accessApi = useApi(accessApiRef);
   const { allowed: canCreatePolicy } = accessApi.useProcedureAccess(
@@ -62,21 +71,21 @@ const PagesPageContent: React.FC = () => {
   const columns: ListColumns<Page> = {
     status: {
       sortValue: (p) => p.status,
-      width: "10rem",
-      cell: (p) => {
-        const countdown = escalationCountdown({ page: p, now });
-        return (
-          <div className="space-y-0.5">
-            <PageStatusBadge status={p.status} />
-            {p.status === "open" && (
-              <div className="text-xs text-muted-foreground">
-                {positionLabel({ page: p })}
-                {countdown ? `. ${countdown}` : ""}
-              </div>
-            )}
-          </div>
-        );
-      },
+      width: "11rem",
+      cell: (p) => (
+        <div className="space-y-0.5">
+          <PageStatusBadge status={p.status} />
+          {p.status === "open" && (
+            <div className="text-xs text-muted-foreground">
+              {escalationLine({
+                page: p,
+                now,
+                plan: stepPlanOf({ page: p, plans }),
+              })}
+            </div>
+          )}
+        </div>
+      ),
     },
     name: { id: "title", text: (p) => p.title, to: (p) => pageHref(p.id), width: "14rem" },
     facts: [
@@ -102,11 +111,11 @@ const PagesPageContent: React.FC = () => {
       },
       {
         id: "answered",
-        header: "Answered",
-        priority: "low",
+        header: "Handled by",
+        priority: "medium",
         card: true,
         width: "12rem",
-        cell: (p) => acknowledgementLine({ page: p }) ?? <NoValue word="Nobody" />,
+        cell: (p) => handledBy({ page: p }) ?? <NoValue word="Nobody" />,
       },
       {
         id: "opened",
@@ -133,24 +142,20 @@ const PagesPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="On-call pages"
-      subtitle="On-call alerts that must be acknowledged, and who was reached."
+      title="On-call alerts"
+      subtitle="What is alerting now, and who is handling it."
     >
       <QueryBoundary
         query={read}
-        resource="pages"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        resource="on-call alerts"
+        kind="table"
       >
         {() => (
           <DataTable
             noun={{ singular: "on-call alert", plural: "on-call alerts" }}
             data={pages}
             view={{
-              ariaLabel: "Pages to show",
+              ariaLabel: "On-call alerts to show",
               options: PAGES_VIEW_OPTIONS,
               value: view,
               onValueChange: setView,
@@ -162,15 +167,15 @@ const PagesPageContent: React.FC = () => {
                 icon={<BellRing className="size-10" />}
                 title={
                   view === "active"
-                    ? "No active pages"
-                    : "No resolved or expired pages yet"
+                    ? "No open on-call alerts"
+                    : "No ended on-call alerts yet"
                 }
                 description={
                   view === "active"
                     ? noPolicies
-                      ? "A page alerts the person on call and escalates until somebody acknowledges. Pages open when a problem hits a system that has an escalation policy, so set one up first."
-                      : "A page opens when a problem hits a system with an escalation policy, or when someone uses the Page on-call button. It escalates until somebody acknowledges."
-                    : "Pages stay here after they are resolved or nobody answered."
+                      ? "An on-call alert notifies the person on call, then the next one, until somebody acknowledges. It opens when a problem hits a system that has an escalation policy, so set one up first."
+                      : "One opens when a problem hits a system with an escalation policy, or when somebody alerts the people on call by hand. It moves from step to step until somebody acknowledges."
+                    : "On-call alerts stay here after they are resolved or nobody answered."
                 }
                 {...(view === "active" && noPolicies && canCreatePolicy
                   ? {

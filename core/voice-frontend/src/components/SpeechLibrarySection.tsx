@@ -7,19 +7,17 @@ import {
   Download,
   Upload,
 } from "lucide-react";
-import { Link } from "react-router";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { CHANGES_SAVED, countLabel, doneText, userFacingErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { SecretPicker, useSecretNames } from "@checkstack/secrets-frontend";
-import { storageRoutes } from "@checkstack/storage-common";
+import { outboundProxySettingsPage } from "@checkstack/outbound-proxy-common";
+import { secretsSettingsPage } from "@checkstack/secrets-common";
+import { storageSettingsPage } from "@checkstack/storage-common";
 import {
   filterEntriesByLanguage,
   filterVoicesByLanguage,
   groupVoicesByLanguage,
   languageOptions,
-  formatBytes,
-  formatMegabytes,
-  sizeText,
   languageName,
   LanguageTagSchema,
   variantOffering,
@@ -27,6 +25,7 @@ import {
   languagesSummary,
   needsLicenseAcknowledgement,
   VoiceApi,
+  voiceSettingsPage,
   type SpeechEnginePreference,
   type SpeechLibrary,
   type SpeechLibraryEntryStatus,
@@ -51,8 +50,8 @@ import {
   LoadingSpinner,
   Panel,
   QueryErrorState,
+  SettingsLink,
   SettingsSaveBar,
-  linkClass,
   RadioGroup,
   RadioGroupItem,
   Subheading,
@@ -61,7 +60,9 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  formatBytes,
   formatDate,
+  formatNumber,
   useConfirm,
   FormGrid,
   FormRow,
@@ -83,18 +84,37 @@ export const SETUP_LABEL: Record<
 > = {
   install: "Runs on your servers",
   "self-hosted": "Your own server",
-  cloud: "Cloud",
-  "provider-native": "Call provider",
+  cloud: "Cloud service",
+  "provider-native": "Comes with the phone provider",
 };
 
-export const KIND_LABEL: Record<
-  SpeechLibraryEntryStatus["meta"]["kind"],
-  string
-> = {
-  tts: "Text to speech",
-  stt: "Speech recognition",
-  both: "Speaks and listens",
-};
+/** A download size, or nothing while the size is not known (never a made-up "0 B"). */
+export function downloadSize({ bytes }: { bytes: number }): string | undefined {
+  return Number.isFinite(bytes) && bytes > 0 ? formatBytes(bytes) : undefined;
+}
+
+/** Memory or disk space given in megabytes. */
+export function megabytes({ mb }: { mb: number }): string {
+  return formatBytes(mb * 1024 * 1024);
+}
+
+/** What decides between two engines, first: language, how it sounds, size, where it runs. */
+export function entryLead({
+  entry,
+}: {
+  entry: SpeechLibraryEntryStatus;
+}): string {
+  const { meta } = entry;
+  const size = downloadSize({ bytes: entry.downloadBytes });
+  return [
+    languagesSummary({ languages: meta.languages }),
+    meta.quality,
+    size === undefined ? undefined : `${size} download`,
+    SETUP_LABEL[meta.setup],
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
 
 /** Whether any server is still installing something (the page polls while true). */
 export function anyInstalling({
@@ -139,17 +159,17 @@ export function groupEntries({
   return [
     {
       id: "tts",
-      title: "Text to speech",
+      title: "Voices",
       entries: entries.filter((entry) => entry.meta.kind === "tts"),
     },
     {
       id: "stt",
-      title: "Speech recognition",
+      title: "Understanding spoken answers",
       entries: entries.filter((entry) => entry.meta.kind === "stt"),
     },
     {
       id: "both",
-      title: "Text to speech and speech recognition",
+      title: "Voices that also understand spoken answers",
       entries: entries.filter((entry) => entry.meta.kind === "both"),
     },
   ].filter((group) => group.entries.length > 0);
@@ -213,62 +233,40 @@ function Facts({
   const { requirements } = meta;
   const requirementText =
     meta.setup === "install"
-      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${formatMegabytes({ mb: requirements.ramMb })} RAM on each server that ${meta.kind === "stt" ? "listens" : meta.kind === "tts" ? "speaks" : "takes calls"}, ${formatMegabytes({ mb: requirements.diskMb })} disk, ${requirements.gpu === "none" ? "no GPU" : `GPU ${requirements.gpu}`}, ${requirements.arches.join(" and ")}`
+      ? `${requirements.cpuCores} CPU core${requirements.cpuCores === 1 ? "" : "s"}${requirements.recommendedCpuCores !== undefined && requirements.recommendedCpuCores > requirements.cpuCores ? ` (${requirements.recommendedCpuCores} recommended)` : ""}, ${megabytes({ mb: requirements.ramMb })} RAM on each server that ${meta.kind === "stt" ? "listens" : meta.kind === "tts" ? "speaks" : "takes calls"}, ${megabytes({ mb: requirements.diskMb })} disk, ${requirements.gpu === "none" ? "no graphics card" : `graphics card ${requirements.gpu}`}, ${requirements.arches.join(" or ")}`
       : requirements.gpu === "none"
         ? "None on your servers"
-        : `GPU ${requirements.gpu} on the speech server`;
+        : `Graphics card ${requirements.gpu} on the speech server`;
   return (
     <FactList
       size="sm"
       labelWidth="8rem"
       facts={[
         { label: "Requirements", value: requirementText },
-        {
-          label: "Languages",
-          value: languagesSummary({ languages: meta.languages }),
-        },
         entry.voices.length > 0 && {
           label: "Voices",
           value: entry.voices.map((voice) => voice.label).join(", "),
         },
         { label: "Cost", value: meta.cost },
         { label: "Privacy", value: meta.privacy },
-        { label: "Strengths", value: <BulletList items={meta.pros} /> },
-        { label: "Limitations", value: <BulletList items={meta.cons} /> },
-        entry.downloadBytes > 0 && {
-          label: "Download",
-          value: `${sizeText({ bytes: entry.downloadBytes })} per server`,
+        { label: "Speed", value: meta.latency },
+        meta.pros.length > 0 && {
+          label: "Strengths",
+          value: <BulletList items={meta.pros} />,
+        },
+        meta.cons.length > 0 && {
+          label: "Limitations",
+          value: <BulletList items={meta.cons} />,
         },
         {
-          label: "More",
+          label: "Licenses",
           value: (
-            <Disclosure
-              data-testid={`details-${meta.id}`}
-              label="Speed and licenses"
-              keepMounted
-            >
-          <div className="mt-2 space-y-2">
-            <p>
-              <span className="text-muted-foreground">Speed: </span>
-              {meta.latency}
-            </p>
-            <div>
-              <p className="text-muted-foreground">
-                What this uses, and under which license
-              </p>
-              <ul className="space-y-0.5">
-                {meta.licenses.map((license) => (
-                  <li key={`${license.spdx}-${license.scope}`}>
-                    {license.scope}:{" "}
-                    <span className="font-medium">
-                      {licenseKindText({ spdx: license.spdx })}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-            </Disclosure>
+            <BulletList
+              items={meta.licenses.map(
+                (license) =>
+                  `${license.scope}: ${licenseKindText({ spdx: license.spdx })}`,
+              )}
+            />
           ),
         },
       ]}
@@ -291,14 +289,14 @@ function BulletList({
   );
 }
 
-/** A license in plain words: the SPDX name and what it means for an administrator. */
+/** A license by its name, and what it means for an administrator. */
 export function licenseKindText({ spdx }: { spdx: string }): string {
   if (needsLicenseAcknowledgement({ licenses: [{ spdx, scope: "" }] }))
-    return `${spdx} (copyleft: read the license notice)`;
+    return `${spdx} (has conditions: read the license notice)`;
   return `${spdx} (free to use)`;
 }
 
-/** Install button, with the license acknowledgement for a copyleft entry. */
+/** Install button, with the license acknowledgement for an entry whose license has conditions. */
 export function InstallControl({
   entry,
   variant,
@@ -308,7 +306,7 @@ export function InstallControl({
   onInstall,
 }: {
   entry: SpeechLibraryEntryStatus;
-  /** The variant about to be installed: one that uses a copyleft program needs the acknowledgement too. */
+  /** The variant about to be installed: one that uses a program with such a license needs the acknowledgement too. */
   variant?: SpeechLibraryVariant;
   label?: string;
   canManage: boolean;
@@ -377,14 +375,14 @@ export function InstallControl({
   );
 }
 
-/** The provider an entry is tied to, by the name the provider gives itself (never its id). */
+/** The phone provider an entry is tied to, by the name the provider gives itself (never its id). */
 export function providerBadgeText({
   providerName,
 }: {
   providerName: string | null;
 }): string {
   return providerName === null
-    ? "Only with one call provider"
+    ? "Only with one phone provider"
     : `Only with ${providerName}`;
 }
 
@@ -455,7 +453,7 @@ export function ConnectionForm({
     <div className="w-full space-y-3">
       {!cloud && (
         <div className="space-y-1">
-          <Label htmlFor={id("url")}>Base URL</Label>
+          <Label htmlFor={id("url")}>Server address</Label>
           <Input
             id={id("url")}
             value={baseUrl}
@@ -504,8 +502,9 @@ export function ConnectionForm({
           disabled={!canManage}
         />
         <p className="text-xs text-muted-foreground">
-          Pick a secret you stored under Settings, then Secrets, or create one
-          here. The key itself is never saved with the voice settings.
+          Pick a secret from <SettingsLink page={secretsSettingsPage} />, or
+          create one here. The key itself is never saved with the voice
+          settings.
         </p>
       </div>
       <SettingsSaveBar
@@ -516,7 +515,7 @@ export function ConnectionForm({
           canManage
             ? valid
               ? undefined
-              : "Enter a base URL that starts with http:// or https://."
+              : "Enter a server address that starts with http:// or https://."
             : "You may not change the speech settings."
         }
         onSave={() => onSave(values)}
@@ -579,8 +578,7 @@ export function VariantPicker({
         {entry.meta.kind === "stt" ? "Speech model" : "Languages and voices"}
       </legend>
       <p className="text-xs text-muted-foreground">
-        Pick one. Every server downloads and keeps its own copy, and Checkstack
-        verifies it before use.
+        Pick one. Every server downloads its own copy.
       </p>
       <Panel surface="inset" padding="none">
         <RadioGroup
@@ -600,8 +598,9 @@ export function VariantPicker({
                 className="min-w-0 flex-1 text-sm"
                 label={
                   <>
-                    <span className="font-medium">{variant.label}</span> (
-                    {formatBytes({ bytes: variant.sizeBytes }) ?? "size unknown"})
+                    <span className="font-medium">{variant.label}</span>
+                    {downloadSize({ bytes: variant.sizeBytes }) !== undefined &&
+                      ` (${downloadSize({ bytes: variant.sizeBytes })})`}
                     {variant.recommended && (
                       <Badge variant="outline" className="ml-2">
                         Recommended for this server
@@ -679,8 +678,8 @@ export function VoicePicker({
     <fieldset className="space-y-2" data-testid={`voices-${entry.meta.id}`}>
       <legend className="mb-1 text-sm font-medium">Voice</legend>
       <p className="text-xs text-muted-foreground">
-        Calls speak with the chosen voice. Preview speaks a sample sentence on
-        the server that answers, as a caller hears it on the phone.
+        Calls speak with the chosen voice. Preview speaks a sample sentence, as
+        somebody hears it on the phone.
       </p>
       <RadioGroup
         ariaLabel="Voice"
@@ -745,7 +744,7 @@ export function VoicePicker({
 const shortSha = (sha256: string) => `${sha256.slice(0, 12)}...`;
 
 /**
- * "Install without internet access": the pinned files of the entry (URL,
+ * "Install without internet access": the files of the entry (address,
  * checksum, size, exactly as the offline bundle lists them) with an upload
  * control each. A file goes to the shared storage, which verifies it; every
  * server then installs from there.
@@ -779,24 +778,18 @@ export function UploadFiles({
       >
       <div className="mt-3 space-y-3">
         <p className="text-xs text-muted-foreground">
-          Download each file below on a computer that has internet access (the
+          Download each file on a computer that has internet access (the
           corporate network guide shows how to fetch them all at once), then
-          upload it here. The file is checked against its expected checksum and
-          size and stored in your shared storage; every server installs from
-          there without contacting the internet.
+          upload it here. Checkstack checks that it is the right file. Every
+          server then installs from your storage, without the internet.
         </p>
         {!ready && (
           <Alert tone="warning" data-testid="upload-needs-storage">
             <AlertTitle>Uploading needs large-file storage</AlertTitle>
             <AlertDescription>
-              Configure an S3-compatible bucket or a shared folder in{" "}
-              <Link
-                className={linkClass}
-                to={resolveRoute(storageRoutes.routes.home)}
-              >
-                Settings, then Storage
-              </Link>{" "}
-              first. {storage.message ?? ""}
+              Set up an S3-compatible bucket or a shared folder under{" "}
+              <SettingsLink page={storageSettingsPage} /> first.{" "}
+              {storage.message ?? ""}
             </AlertDescription>
           </Alert>
         )}
@@ -816,7 +809,7 @@ export function UploadFiles({
                     {file.label}
                   </span>
                   <span className="text-muted-foreground">
-                    {sizeText({ bytes: file.size })}
+                    {downloadSize({ bytes: file.size })}
                   </span>
                   {file.uploaded ? (
                     <Badge>Uploaded</Badge>
@@ -845,7 +838,7 @@ export function UploadFiles({
                           ...previous,
                           [file.sha256]: {
                             ok: false,
-                            text: `This is not the pinned file (its size is ${data.size}, expected ${file.size}). It was not uploaded.`,
+                            text: `This is not the right file: it has ${countLabel({ count: data.size, singular: "byte" })}, not ${formatNumber(file.size)}. It was not uploaded.`,
                           },
                         }));
                         return;
@@ -963,10 +956,35 @@ export function EntryCard({
   const offering = variantOffering({ entry, language });
   const choice = picked ?? offering?.id ?? defaultVariantChoice({ entry });
   const chosenVariant = entry.variants.find((variant) => variant.id === choice);
+  const selectedVariant = entry.variants.find((variant) => variant.selected);
   const switching =
     entry.installed &&
     entry.variants.length > 0 &&
-    choice !== entry.variants.find((variant) => variant.selected)?.id;
+    choice !== selectedVariant?.id;
+  // Servers that only say "not installed" are detail; anything else is news.
+  const serversMatter =
+    entry.installed ||
+    entry.pods.some(
+      (pod) => pod.state !== "not_installed" || !pod.meetsRequirements,
+    );
+  const servers = local && entry.pods.length > 0 && (
+    <div className="space-y-1">
+      <p className="text-xs font-medium">Your servers</p>
+      <ul className="space-y-1.5">
+        {entry.pods.map((pod) => (
+          <PodLine key={`${pod.label}-${pod.thisServer}`} pod={pod} />
+        ))}
+      </ul>
+    </div>
+  );
+  const variantPicker = (
+    <VariantPicker
+      entry={entry}
+      choice={choice}
+      onChoose={setPicked}
+      disabled={!handlers.canManage || handlers.busy}
+    />
+  );
   return (
     <Panel
       as="article"
@@ -975,71 +993,62 @@ export function EntryCard({
       aria-labelledby={`vc-card-${meta.id}`}
       data-testid={`entry-${meta.id}`}
     >
-      <header className="space-y-2">
-        <Subheading id={`vc-card-${meta.id}`} headingLevel={4} className="text-base [overflow-wrap:anywhere]">
-          {meta.name}
-        </Subheading>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline">{KIND_LABEL[meta.kind]}</Badge>
-          <Badge variant="outline">{SETUP_LABEL[meta.setup]}</Badge>
+      <header className="space-y-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <Subheading id={`vc-card-${meta.id}`} headingLevel={4} className="text-base [overflow-wrap:anywhere]">
+            {meta.name}
+          </Subheading>
+          {isRecommended && (
+            <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
+          )}
           {entry.installed && (
-            <Badge>{local ? "Installed" : "Configured"}</Badge>
+            <Badge variant="outline">{local ? "Installed" : "Connected"}</Badge>
           )}
           {meta.onlyWithProvider && (
             <Badge variant="outline">
               {providerBadgeText({ providerName: entry.onlyWithProviderName })}
             </Badge>
           )}
-          {isRecommended && (
-            <Badge data-testid={`recommended-${meta.id}`}>Recommended</Badge>
-          )}
         </div>
+        <p
+          className="text-sm font-medium [overflow-wrap:anywhere]"
+          data-testid={`lead-${meta.id}`}
+        >
+          {entryLead({ entry })}
+        </p>
       </header>
       <p className="text-sm text-muted-foreground">{meta.summary}</p>
-      <Facts entry={entry} />
       {offering && language && (
         <p
           className="text-sm font-medium"
           data-testid={`variant-offers-${meta.id}`}
         >
-          {baseLanguageName({ tag: language })} with the {offering.label}{" "}
-          variant. Choose it below to {entry.installed ? "switch" : "install"}.
+          {baseLanguageName({ tag: language })} comes with the choice &quot;
+          {offering.label}&quot;.
         </p>
       )}
-      {local && entry.pods.length > 0 && (
-        <div className="space-y-1">
-          <p className="text-xs font-medium">Your servers</p>
-          <ul className="space-y-1.5">
-            {entry.pods.map((pod) => (
-              <PodLine key={`${pod.label}-${pod.thisServer}`} pod={pod} />
-            ))}
-          </ul>
-        </div>
-      )}
-      {entry.licenseAcknowledgedAt && (
-        <p
-          className="text-xs text-muted-foreground"
-          data-testid={`ack-${meta.id}`}
-        >
-          License accepted on {formatDate(entry.licenseAcknowledgedAt)}.
-        </p>
-      )}
+      {serversMatter && servers}
       {local && entry.engineProblem && (
         <Alert tone="danger" data-testid={`engine-problem-${meta.id}`}>
-          <AlertTitle>The engine program is missing on this server</AlertTitle>
+          <AlertTitle>A program is missing on this server</AlertTitle>
           <AlertDescription>{entry.engineProblem}</AlertDescription>
         </Alert>
       )}
-      {local && entry.variants.length > 0 && (
-        <VariantPicker
-          entry={entry}
-          choice={choice}
-          onChoose={setPicked}
-          disabled={!handlers.canManage || handlers.busy}
-        />
-      )}
+      {local &&
+        entry.variants.length > 0 &&
+        (entry.installed ? (
+          <Disclosure
+            label={meta.kind === "stt" ? "Change the speech model" : "Change the languages"}
+            summary={selectedVariant?.label}
+            keepMounted
+          >
+            <div className="mt-2">{variantPicker}</div>
+          </Disclosure>
+        ) : (
+          variantPicker
+        ))}
       {local && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {!entry.installed && (
             <InstallControl
               entry={entry}
@@ -1071,6 +1080,15 @@ export function EntryCard({
               }
             />
           )}
+          {entry.installed &&
+            entry.voices.length === 0 &&
+            meta.kind !== "stt" && (
+              <SpeechPreviewButton
+                testId={`preview-${meta.id}`}
+                disabled={!entry.pods.some((pod) => pod.state === "ready")}
+                onPreview={() => handlers.onPreview({ entryId: meta.id })}
+              />
+            )}
           {entry.installed && (
             <Button
               variant="secondary"
@@ -1082,13 +1100,13 @@ export function EntryCard({
             </Button>
           )}
           {failing && !installing && (
-            <Badge
-              variant="destructive"
-              className="gap-1 font-normal"
-            >
-              <AlertTriangle className="size-3.5" aria-hidden /> Retried
-              automatically every minute.
-            </Badge>
+            <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+              <AlertTriangle
+                className="size-3.5 text-destructive"
+                aria-hidden
+              />{" "}
+              Checkstack tries again every minute.
+            </p>
           )}
         </div>
       )}
@@ -1103,83 +1121,139 @@ export function EntryCard({
           onPreview={handlers.onPreview}
         />
       )}
-      {local &&
-        entry.installed &&
-        entry.voices.length === 0 &&
-        meta.kind !== "stt" && (
-          <SpeechPreviewButton
-            testId={`preview-${meta.id}`}
-            disabled={!entry.pods.some((pod) => pod.state === "ready")}
-            onPreview={() => handlers.onPreview({ entryId: meta.id })}
-          />
-        )}
-      {local && entry.files.length > 0 && (
-        <UploadFiles
-          entry={entry}
-          storage={storage}
-          canManage={handlers.canManage}
-          onUpload={handlers.onUpload}
-        />
-      )}
       {remote && (
-        <>
-          <ConnectionForm
-            key={`${meta.id}-${entry.installedAt ?? "new"}`}
-            entry={entry}
-            canManage={handlers.canManage}
-            secretNames={handlers.secretNames}
-            saving={handlers.busy}
-            testing={handlers.testing === meta.id}
-            testResult={handlers.testResults[meta.id]}
-            onSave={(values) =>
-              handlers.onSave({ entryId: meta.id, ...values })
-            }
-            onTest={(values) =>
-              handlers.onTest({ entryId: meta.id, ...values })
-            }
-          />
-          {entry.configured && (
-            <Button
-              variant="ghost"
-              disabled={!handlers.canManage || handlers.busy}
-              onClick={() => handlers.onUninstall({ entryId: meta.id })}
-            >
-              Delete connection
-            </Button>
-          )}
-        </>
+        <Disclosure
+          label={entry.configured ? "Connection" : "Set up the connection"}
+          defaultOpen={entry.configured}
+          data-testid={`connection-${meta.id}`}
+        >
+          <div className="mt-2 space-y-3">
+            <ConnectionForm
+              key={`${meta.id}-${entry.installedAt ?? "new"}`}
+              entry={entry}
+              canManage={handlers.canManage}
+              secretNames={handlers.secretNames}
+              saving={handlers.busy}
+              testing={handlers.testing === meta.id}
+              testResult={handlers.testResults[meta.id]}
+              onSave={(values) =>
+                handlers.onSave({ entryId: meta.id, ...values })
+              }
+              onTest={(values) =>
+                handlers.onTest({ entryId: meta.id, ...values })
+              }
+            />
+            {entry.configured && (
+              <Button
+                variant="ghost"
+                disabled={!handlers.canManage || handlers.busy}
+                onClick={() => handlers.onUninstall({ entryId: meta.id })}
+              >
+                Delete connection
+              </Button>
+            )}
+          </div>
+        </Disclosure>
       )}
       {meta.setup === "provider-native" && (
-        <p className="text-xs text-muted-foreground">
-          Nothing to install: choose the Twilio provider above and calls use
-          Twilio&apos;s speech.
+        <p className="text-sm text-muted-foreground">
+          Nothing to install. Choose{" "}
+          {entry.onlyWithProviderName ?? "that phone provider"} under{" "}
+          <SettingsLink page={voiceSettingsPage} section="provider" /> and calls
+          use its voices.
         </p>
       )}
+      <Disclosure
+        label="Details"
+        data-testid={`details-${meta.id}`}
+        keepMounted
+      >
+        <div className="mt-2 space-y-3">
+          <Facts entry={entry} />
+          {!serversMatter && servers}
+          {entry.licenseAcknowledgedAt && (
+            <p
+              className="text-xs text-muted-foreground"
+              data-testid={`ack-${meta.id}`}
+            >
+              License accepted on {formatDate(entry.licenseAcknowledgedAt)}.
+            </p>
+          )}
+          {local && entry.files.length > 0 && (
+            <UploadFiles
+              entry={entry}
+              storage={storage}
+              canManage={handlers.canManage}
+              onUpload={handlers.onUpload}
+            />
+          )}
+        </div>
+      </Disclosure>
     </Panel>
   );
 }
 
+const DEFAULT_TEXT = {
+  tts: {
+    label: "Default voice",
+    automatic: "Automatic (the best installed voice)",
+    perLanguage: "Use another voice for one language",
+    engine: "Voice",
+  },
+  stt: {
+    label: "Default for spoken answers",
+    automatic: "Automatic (the best one installed)",
+    perLanguage: "Use another one for one language",
+    engine: "Speech recognition",
+  },
+} as const;
+
+/** The installed or connected engines a default can be chosen from. */
+function usableEntries({
+  library,
+  kind,
+}: {
+  library: SpeechLibrary;
+  kind: "tts" | "stt";
+}): SpeechLibraryEntryStatus[] {
+  return library.entries.filter(
+    (entry) =>
+      entry.installed &&
+      (entry.meta.kind === kind || entry.meta.kind === "both") &&
+      entry.meta.setup !== "provider-native",
+  );
+}
+
+/** Nothing installed and nothing chosen: there is no default to show. */
+function hasDefaultChoice({
+  library,
+  kind,
+}: {
+  library: SpeechLibrary;
+  kind: "tts" | "stt";
+}): boolean {
+  const { default: chosen, byLocale } = library.preferences[kind];
+  return (
+    chosen !== null ||
+    Object.keys(byLocale).length > 0 ||
+    usableEntries({ library, kind }).length > 0
+  );
+}
+
 function DefaultPicker({
-  label,
   kind,
   library,
   value,
   onChange,
   canManage,
 }: {
-  label: string;
   kind: "tts" | "stt";
   library: SpeechLibrary;
   value: SpeechEnginePreference;
   onChange: (next: SpeechEnginePreference) => void;
   canManage: boolean;
 }): React.ReactElement {
-  const usable = library.entries.filter(
-    (entry) =>
-      entry.installed &&
-      (entry.meta.kind === kind || entry.meta.kind === "both") &&
-      entry.meta.setup !== "provider-native",
-  );
+  const usable = usableEntries({ library, kind });
   const languages = languageOptions({
     sources: library.entries.map((entry) => ({
       languages: entry.meta.languages,
@@ -1192,9 +1266,11 @@ function DefaultPicker({
     usable[0]?.meta.id ?? AUTOMATIC,
   );
   const idBase = `vc-default-${kind}`;
+  const text = DEFAULT_TEXT[kind];
+  const localeEntries = Object.entries(value.byLocale);
   return (
     <div className="space-y-2">
-      <Label id={`${idBase}-label`}>{label}</Label>
+      <Label id={`${idBase}-label`}>{text.label}</Label>
       <Select
         value={value.default ?? AUTOMATIC}
         onValueChange={(next) =>
@@ -1210,7 +1286,7 @@ function DefaultPicker({
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={AUTOMATIC}>
-            Automatic (the best installed engine)
+            {text.automatic}
           </SelectItem>
           {usable.map((entry) => (
             <SelectItem key={entry.meta.id} value={entry.meta.id}>
@@ -1219,14 +1295,14 @@ function DefaultPicker({
           ))}
         </SelectContent>
       </Select>
-      {Object.entries(value.byLocale).length > 0 && (
+      {localeEntries.length > 0 && (
         <ul className="space-y-1 text-xs">
-          {Object.entries(value.byLocale).map(([code, entryId]) => (
+          {localeEntries.map(([code, entryId]) => (
             <li key={code} className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{localeLabel({ code })}</span>
               <span className="min-w-0 break-words">
                 {library.entries.find((entry) => entry.meta.id === entryId)
-                  ?.meta.name ?? "Unknown speech provider"}
+                  ?.meta.name ?? "Unknown speech engine"}
               </span>
               <Button
                 variant="ghost"
@@ -1250,17 +1326,15 @@ function DefaultPicker({
         </ul>
       )}
       {canManage && usable.length > 0 && (
-        <FormGrid columns={3}>
-          <FormRow
-            label="Voice for a language"
-            labelId={`${idBase}-locale-label`}
-          >
+        <Disclosure label={text.perLanguage}>
+        <FormGrid columns={3} className="mt-2">
+          <FormRow label="Language" labelId={`${idBase}-locale-label`}>
             <Select value={locale} onValueChange={setLocale}>
               <SelectTrigger
                 aria-labelledby={`${idBase}-locale-label`}
                 data-testid={`${idBase}-locale`}
               >
-                <SelectValue placeholder="Language" />
+                <SelectValue placeholder="Choose a language" />
               </SelectTrigger>
               <SelectContent>
                 {languages.map((option) => (
@@ -1271,7 +1345,7 @@ function DefaultPicker({
               </SelectContent>
             </Select>
           </FormRow>
-          <FormRow label="Engine" labelId={`${idBase}-locale-engine-label`}>
+          <FormRow label={text.engine} labelId={`${idBase}-locale-engine-label`}>
             <Select value={localeEntry} onValueChange={setLocaleEntry}>
               <SelectTrigger aria-labelledby={`${idBase}-locale-engine-label`}>
                 <SelectValue />
@@ -1301,6 +1375,7 @@ function DefaultPicker({
             </Button>
           </FormGridAction>
         </FormGrid>
+        </Disclosure>
       )}
     </div>
   );
@@ -1337,17 +1412,17 @@ export function SpeechLibraryView({
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Choose how calls speak and listen. Install a voice or recognizer once
-        and every server downloads it automatically. Behind a proxy or a
-        firewall? Set it up under Settings, then Outbound network.
+        Install a voice once and every server downloads it by itself. Behind a
+        proxy or a firewall? Set it up under{" "}
+        <SettingsLink page={outboundProxySettingsPage} />.
       </p>
       {library.storage.state === "unconfigured" && (
         <Alert tone="info" data-testid="storage-note">
-          <AlertTitle>No shared large-file storage is configured</AlertTitle>
+          <AlertTitle>Every server downloads its own copy</AlertTitle>
           <AlertDescription>
-            Every server downloads from the internet on its own. Configure a
-            large-file storage adapter (S3, a shared folder) in Settings, then
-            Storage so a file is downloaded once and shared.
+            Set up storage for large files under{" "}
+            <SettingsLink page={storageSettingsPage} />, and each file is
+            downloaded once and shared.
           </AlertDescription>
         </Alert>
       )}
@@ -1357,28 +1432,28 @@ export function SpeechLibraryView({
           <AlertDescription>{library.storage.message}</AlertDescription>
         </Alert>
       )}
-      <Card
-        role="region"
-        aria-label="Defaults"
-        className="grid gap-4 p-4 sm:grid-cols-2"
-      >
-        <DefaultPicker
-          label="Default text to speech"
-          kind="tts"
-          library={library}
-          value={library.preferences.tts}
-          canManage={handlers.canManage}
-          onChange={(tts) => onDefaults({ tts })}
-        />
-        <DefaultPicker
-          label="Default speech recognition"
-          kind="stt"
-          library={library}
-          value={library.preferences.stt}
-          canManage={handlers.canManage}
-          onChange={(stt) => onDefaults({ stt })}
-        />
-      </Card>
+      {(["tts", "stt"] as const).some((kind) =>
+        hasDefaultChoice({ library, kind }),
+      ) && (
+        <Card
+          role="region"
+          aria-label="Defaults"
+          className="grid gap-4 p-4 sm:grid-cols-2"
+        >
+          {(["tts", "stt"] as const)
+            .filter((kind) => hasDefaultChoice({ library, kind }))
+            .map((kind) => (
+              <DefaultPicker
+                key={kind}
+                kind={kind}
+                library={library}
+                value={library.preferences[kind]}
+                canManage={handlers.canManage}
+                onChange={(next) => onDefaults({ [kind]: next })}
+              />
+            ))}
+        </Card>
+      )}
       {options.length > 1 && (
         <div className="max-w-xs space-y-1">
           <Label id="vc-language-filter-label">Language</Label>
@@ -1405,7 +1480,7 @@ export function SpeechLibraryView({
           className="text-sm text-muted-foreground"
           data-testid="language-empty"
         >
-          No speech provider offers this language yet.
+          Nothing here speaks this language yet.
         </p>
       )}
       {groups.map((group) => (
@@ -1433,7 +1508,7 @@ export function SpeechLibraryView({
   );
 }
 
-/** Settings section: the speech provider library. */
+/** Settings section "Voices": the speech engines calls speak and listen with. */
 export function SpeechLibrarySection(): React.ReactElement {
   const client = usePluginClient(VoiceApi);
   const confirm = useConfirm();
@@ -1452,7 +1527,7 @@ export function SpeechLibrarySection(): React.ReactElement {
   });
   const preview = client.previewSpeech.useGatedMutation({});
   const uninstall = client.uninstallSpeechEntry.useGatedMutation({
-    toast: { ok: doneText({ thing: "Speech provider", done: "removed" }), fail: "Could not remove the speech provider" },
+    toast: { ok: doneText({ thing: "Speech engine", done: "removed" }), fail: "Could not remove the speech engine" },
   });
   const configure = client.configureSpeechServer.useGatedMutation({
     toast: { ok: CHANGES_SAVED, fail: "Could not save the connection" },
@@ -1473,7 +1548,7 @@ export function SpeechLibrarySection(): React.ReactElement {
     return (
       <QueryErrorState
         error={status.error}
-        resource="the speech library"
+        resource="the voices"
         onRetry={() => void status.refetch()}
       />
     );
@@ -1481,7 +1556,7 @@ export function SpeechLibrarySection(): React.ReactElement {
   if (status.state === "denied") {
     return (
       <p className="text-sm text-muted-foreground">
-        You may not manage the speech providers.
+        You may not manage the voices.
       </p>
     );
   }
@@ -1516,7 +1591,7 @@ export function SpeechLibrarySection(): React.ReactElement {
               result: await preview.mutateAsync(input),
             };
           } catch (error) {
-            return { ok: false as const, message: extractErrorMessage(error) };
+            return { ok: false as const, message: userFacingErrorText({ error, fallback: "The voice could not be played." }) };
           }
         },
         onUpload: async ({ entryId, file, data }) => {
@@ -1527,20 +1602,20 @@ export function SpeechLibrarySection(): React.ReactElement {
         },
         onUninstall: async ({ entryId }) => {
           const meta = status.data.entries.find((entry) => entry.meta.id === entryId)?.meta;
-          const name = meta?.name ?? "Unknown speech provider";
+          const name = meta?.name ?? "Unknown speech engine";
           const ok =
             meta?.setup === "install"
               ? await confirm.confirmAction({
                   action: "uninstall",
-                  type: "speech provider",
+                  type: "speech engine",
                   name,
                   effect:
-                    "Every server deletes its own copy. Calls that use it switch to another speech provider.",
+                    "Every server deletes its own copy. Calls that use it switch to another speech engine.",
                 })
               : await confirm.confirmDelete({
                   type: "connection",
                   name: `the connection to ${name}`,
-                  loses: "Calls that use it switch to another speech provider.",
+                  loses: "Calls that use it switch to another speech engine.",
                 });
           if (ok) uninstall.mutate({ entryId });
         },

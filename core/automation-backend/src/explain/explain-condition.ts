@@ -228,6 +228,7 @@ function explainText({
     filter: expression,
     scope: ctx.scope as Record<string, unknown>,
     filters: ctx.filters,
+    names: ctx.names,
   }).clauses;
   if (parts.length <= 1) {
     return {
@@ -235,7 +236,7 @@ function explainText({
       error,
       clauses: [
         {
-          ...readableExpression(expression),
+          ...readableExpression({ expression, names: ctx.names }),
           passed,
           actual: parts[0]?.actual,
           error,

@@ -613,7 +613,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           {...(mode === "create" && !descriptor ? { readOnlyReason: "Choose a source type first." } : {})}
           createLabel="Create source"
           summary={sourceSaveSummary({ mode, descriptor, values })}
-          issues={showErrors ? issues : []}
+          issues={issues}
           dirty={dirty}
           pending={saving}
           onSave={save}

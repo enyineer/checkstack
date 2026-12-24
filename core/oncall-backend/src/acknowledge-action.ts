@@ -49,15 +49,15 @@ export function createAcknowledgePageAction(): NotificationAcknowledgeAction<Ack
       if (status === "acknowledged") {
         return {
           status: "done",
-          message: "Page acknowledged. You are now the responder.",
+          message: "On-call alert acknowledged. You are now the responder.",
         };
       }
       return {
         status: "already-done",
         message:
           status === "already-acknowledged"
-            ? "Somebody already acknowledged this page."
-            : "This page is already closed.",
+            ? "Somebody already acknowledged this on-call alert."
+            : "This on-call alert is already closed.",
       };
     },
   };

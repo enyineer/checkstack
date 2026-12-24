@@ -119,7 +119,7 @@ Call them from your webhook route or from a polling job (`openLinks` lists the l
 
 ## Targets
 
-An administrator points pages at your provider with a target (**Incidents > Paging sync**, or the `createPagingSyncTarget` procedure): the provider, one of its connections and optionally a service (`listServices` fills the picker). Every page is mirrored to every enabled target. The page detail shows, per target, the external id, a link and whether delivery is in sync, waiting for a retry or failed.
+An administrator sends on-call alerts to your provider with a target (**Incidents > Sync with other tools**, or the `createPagingSyncTarget` procedure): the provider, one of its connections and optionally a service (`listServices` fills the picker). Every page is mirrored to every enabled target. The page detail shows, per target, the external id, a link and whether delivery is in sync, waiting for a retry or failed.
 
 ## Testing a provider
 

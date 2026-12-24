@@ -16,8 +16,8 @@ Each feature that detects trouble reports it as [problems](/checkstack/user-guid
 
 | Kind | One problem per | Opens / closes | Recovery | Who can see it |
 | --- | --- | --- | --- | --- |
-| Metric anomaly (`anomaly.metric-anomaly`) | System, environment, health check, metric and anomaly kind | Opens when an anomaly is confirmed, closes when it resolves; suppressing it closes the problem and unsuppressing reopens it | 10 min | The anomaly feed rule AND read access to the system |
-| SLO breached (`slo.breach`) | Objective | Opens when the error budget is exhausted, closes when it is positive again | 1 h | Read access to the objective |
+| Metric anomaly (`anomaly.metric-anomaly`) | System, environment, health check, metric and anomaly kind | Opens when an anomaly is confirmed, closes when it resolves; ignoring it closes the problem, stop ignoring reopens it | 10 min | The anomaly feed rule AND read access to the system |
+| SLO missed (`slo.breach`) | Objective | Opens when the allowed downtime is used up, closes when some is left again | 1 h | Read access to the objective |
 | Satellite offline (`satellite.offline`) | Satellite | Opens when heartbeats stop, closes when it connects again | 2 min | Satellite read rule (told without a follow) |
 | Log error spike (`logstream.error-spike`) | Log stream and environment | Opens on an error spike; quiet | 15 min | Read access to the log stream |
 | Trace error spike (`tracestream.error-spike`) | Trace stream and environment | Opens on an error spike; quiet | 15 min | Read access to the trace stream |

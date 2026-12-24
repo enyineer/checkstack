@@ -5,7 +5,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { userFacingErrorText, doneText, CHANGES_SAVED } from "@checkstack/common";
 import {
   Alert,
   AlertDescription,
@@ -16,7 +16,6 @@ import {
   FormError,
   Input,
   Label,
-  LoadingSpinner,
   PageLayout,
   QueryBoundary,
   Select,
@@ -66,7 +65,7 @@ const NewTargetForm: React.FC = () => {
   );
   const services = readyData(servicesRead) ?? [];
   const create = client.createPagingSyncTarget.useGatedMutation({
-    toast: { ok: doneText({ thing: "Sync target", done: "created" }), fail: "Could not create the sync target" },
+    toast: { ok: doneText({ thing: "Synced tool", done: "added" }), fail: "Could not add the synced tool" },
     onSuccess: () => setDraft(emptyTargetDraft()),
   });
   const test = client.testPagingSyncConnection.useGatedMutation({});
@@ -88,11 +87,11 @@ const NewTargetForm: React.FC = () => {
       }}
     >
       <h2 className="text-base font-semibold">
-        Mirror pages to an incident tool
+        Send on-call alerts to another tool
       </h2>
       <FormGrid>
         <FormRow
-          label="Incident tool"
+          label="Tool"
           htmlFor="ps-provider"
           required
           hint={provider?.description}
@@ -103,8 +102,8 @@ const NewTargetForm: React.FC = () => {
               setDraft(changeDraftProvider({ draft, providerId }))
             }
           >
-            <SelectTrigger id="ps-provider" aria-label="Incident tool">
-              <SelectValue placeholder="Pick a tool, such as PagerDuty or Opsgenie" />
+            <SelectTrigger id="ps-provider" aria-label="Tool">
+              <SelectValue placeholder="Choose a tool, such as PagerDuty or Opsgenie" />
             </SelectTrigger>
             <SelectContent>
               {providers.map((p) => (
@@ -138,7 +137,7 @@ const NewTargetForm: React.FC = () => {
             disabled={!draft.providerId}
           >
             <SelectTrigger id="ps-connection" aria-label="Connection">
-              <SelectValue placeholder="Pick a connection" />
+              <SelectValue placeholder="Choose a connection" />
             </SelectTrigger>
             <SelectContent>
               {connections.map((c) => (
@@ -154,10 +153,10 @@ const NewTargetForm: React.FC = () => {
             {servicesRead.state === "error" ? (
               <Alert tone="danger">
                 <AlertDescription>
-                  {extractErrorMessage(
-                    servicesRead.error,
-                    "Could not read the services.",
-                  )}
+                  {userFacingErrorText({
+                    error: servicesRead.error,
+                    fallback: "Could not read the services.",
+                  })}
                 </AlertDescription>
               </Alert>
             ) : (
@@ -175,7 +174,7 @@ const NewTargetForm: React.FC = () => {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NO_SERVICE}>
-                    The provider's default
+                    The tool's default
                   </SelectItem>
                   {services.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
@@ -205,7 +204,10 @@ const NewTargetForm: React.FC = () => {
       )}
       <FormError>
         {create.error
-          ? extractErrorMessage(create.error, "Could not create the sync target.")
+          ? userFacingErrorText({
+              error: create.error,
+              fallback: "Could not add the synced tool.",
+            })
           : undefined}
       </FormError>
       <div className="flex flex-wrap gap-2">
@@ -213,7 +215,7 @@ const NewTargetForm: React.FC = () => {
           type="submit"
           disabled={issues.length > 0 || create.isPending || !create.allowed}
         >
-          Create sync target
+          Add tool
         </Button>
         <Button
           type="button"
@@ -246,15 +248,15 @@ const PagingSyncPageContent: React.FC = () => {
   const providers =
     readyData(client.listPagingSyncProviders.useGatedQuery({})) ?? [];
   const update = client.updatePagingSyncTarget.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the sync target" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the synced tool" },
   });
   const remove = client.deletePagingSyncTarget.useGatedMutation({
-    toast: { ok: doneText({ thing: "Sync target", done: "deleted" }), fail: "Could not delete the sync target" },
+    toast: { ok: doneText({ thing: "Synced tool", done: "deleted" }), fail: "Could not delete the synced tool" },
   });
 
   const requestDelete = async (target: PagingSyncTarget) => {
     const ok = await confirm.confirmDelete({
-      type: "sync target",
+      type: "synced tool",
       name: `the sync with ${describeTarget({ target, providers })}`,
       loses:
         "On-call alerts are no longer sent there, and those still waiting are dropped. Incidents already created there stay.",
@@ -267,7 +269,7 @@ const PagingSyncPageContent: React.FC = () => {
     facts: [
       {
         id: "provider",
-        header: "Incident tool",
+        header: "Tool",
         priority: "high",
         card: true,
         width: "14rem",
@@ -286,17 +288,17 @@ const PagingSyncPageContent: React.FC = () => {
       },
       {
         id: "enabled",
-        header: "Mirroring",
+        header: "Sends alerts",
         priority: "high",
         card: true,
         cell: (t) => (
           <Label className="flex items-center gap-2 text-sm font-normal leading-normal">
             <Checkbox
               checked={t.enabled}
-              aria-label={`Mirror pages to ${t.name}`}
+              aria-label={`Send on-call alerts to ${t.name}`}
               onCheckedChange={(enabled) => update.mutate({ id: t.id, enabled })}
             />
-            {t.enabled ? "On" : "Paused"}
+            {t.enabled ? "On" : "Off"}
           </Label>
         ),
       },
@@ -308,30 +310,26 @@ const PagingSyncPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title="Paging sync"
-      subtitle="Mirror every on-call page to an external incident tool. Acknowledging it there counts here too."
+      title="Sync with other tools"
+      subtitle="Send every on-call alert to another tool as well. Acknowledging it there counts here too."
     >
       <div className="space-y-6">
         <QueryBoundary
           query={read}
-          resource="the tools pages are mirrored to"
-          loading={
-            <div className="flex justify-center p-12">
-              <LoadingSpinner />
-            </div>
-          }
+          resource="the synced tools"
+          kind="table"
         >
           {() => (
             <DataTable
-              noun={{ singular: "sync target", plural: "sync targets" }}
+              noun={{ singular: "synced tool", plural: "synced tools" }}
               data={targets}
               columns={columns}
               getRowId={(t) => t.id}
               emptyState={
                 <EmptyState
                   icon={<Share2 className="size-10" />}
-                  title="Nothing is mirrored yet"
-                  description="Use the form below to open an incident in PagerDuty, Opsgenie or another tool whenever a page opens, and to acknowledge it in both places."
+                  title="No synced tools yet"
+                  description="Use the form below to open an incident in PagerDuty, Opsgenie or another tool whenever an on-call alert opens, and to acknowledge it in both places."
                 />
               }
             />

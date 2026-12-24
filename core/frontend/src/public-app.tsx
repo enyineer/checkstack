@@ -26,7 +26,6 @@ import { publicSlugFromPath } from "./public-path";
 import { type BuildDetailHref } from "@checkstack/status-page-common";
 import { publicEventDetailFromPath } from "@checkstack/status-page-common/host";
 import {
-  LoadingSpinner,
   PerformanceProvider,
   ThemeProvider,
   DensityProvider,
@@ -35,6 +34,9 @@ import {
 import {
   PublicStatusPageView,
   PublicEventDetailHost,
+  PublicMessage,
+  PublicShell,
+  PublicSkeleton,
   RendererRemotesProvider,
 } from "@checkstack/status-page-frontend";
 import { ConsoleLoggerApi } from "./apis/logger-api";
@@ -58,14 +60,6 @@ const queryClient = new AppQueryClient({
     },
   },
 });
-
-function FullScreen({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="flex min-h-dvh items-center justify-center bg-background text-foreground">
-      {children}
-    </div>
-  );
-}
 
 /**
  * Route element for a public detail page (`/:kind/:id`). Which kinds exist is
@@ -135,12 +129,18 @@ function PublicRoot() {
     [baseUrl],
   );
 
+  const detail = publicEventDetailFromPath({
+    pathname: globalThis.location?.pathname ?? "",
+  });
+
   if (isLoading) {
+    // The same frame and skeleton the page itself starts with, so opening a page
+    // is one picture that fills in, not three.
     return (
-      <FullScreen>
-        <LoadingSpinner />
+      <PublicShell>
+        <PublicSkeleton kind={detail ? "detail" : "page"} silent />
         <ConnectionNotice publicPage error={failure?.error} onRetry={failure?.retry} />
-      </FullScreen>
+      </PublicShell>
     );
   }
 
@@ -156,14 +156,11 @@ function PublicRoot() {
     // Reached this bundle on a host with no published page bound (or the
     // bootstrap hint was lost). Show a neutral message, never the admin app.
     return (
-      <FullScreen>
-        <div className="px-4 text-center">
-          <h1 className="text-xl font-semibold">No status page here</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            This domain is not connected to a published status page.
-          </p>
-        </div>
-      </FullScreen>
+      <PublicShell>
+        <PublicMessage title="No status page here">
+          This domain is not connected to a published status page.
+        </PublicMessage>
+      </PublicShell>
     );
   }
 
@@ -178,9 +175,6 @@ function PublicRoot() {
     `${realBase}/${kind}/${id}`;
   const backHref = realBase || "/";
 
-  const detail = publicEventDetailFromPath({
-    pathname: globalThis.location?.pathname ?? "",
-  });
   const initialEntry = detail ? `/${detail.kind}/${detail.id}` : "/";
 
   return (

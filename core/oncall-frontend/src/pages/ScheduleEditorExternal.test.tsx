@@ -56,11 +56,12 @@ const baseApi = {
   getSchedule: async () => mirrored,
   listAttachmentsForSchedule: async () => [],
   listPolicies: async () => [],
+  whoIsOnCallForSchedules: async () => ({ schedules: {} }),
   listShifts: async () => ({ final: [], layers: [] }),
   listScheduleProviders: async () => PROVIDERS,
 };
 
-describe("schedule editor: mirrored schedules", () => {
+describe("schedule editor: schedule from another tools", () => {
   it("lists the people, marks the unmapped ones and how the others matched", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
@@ -102,7 +103,7 @@ describe("schedule editor: mirrored schedules", () => {
     expect(
       await view.findByRole("heading", { name: "People", level: 2 }),
     ).toBeTruthy();
-    // A mirrored schedule has no layers or overrides here.
+    // A schedule from another tool has no layers or overrides here.
     expect(
       view.queryByRole("heading", { name: "Layers", level: 2 }),
     ).toBeNull();
@@ -110,13 +111,13 @@ describe("schedule editor: mirrored schedules", () => {
       view.queryByRole("heading", { name: "Overrides", level: 2 }),
     ).toBeNull();
     expect(await view.findByText("Cleo Cole")).toBeTruthy();
-    expect(view.container.textContent).toContain("Not mapped: cannot be paged");
+    expect(view.container.textContent).toContain("No Checkstack user: cannot be alerted");
     expect(view.container.textContent).toContain(
       "Alice (matched by verified email)",
     );
-    expect(view.container.textContent).toContain("Bobby (mapped by hand)");
+    expect(view.container.textContent).toContain("Bobby (chosen by hand)");
     expect(view.container.textContent).toContain(
-      "1 of 3 people have no Checkstack user yet and cannot be paged.",
+      "1 of 3 people have no Checkstack user yet and cannot be alerted.",
     );
   });
 
@@ -141,7 +142,7 @@ describe("schedule editor: mirrored schedules", () => {
   });
 });
 
-describe("schedule editor: new mirrored schedule", () => {
+describe("schedule editor: new schedule from another tool", () => {
   it("offers the external provider; picking it asks for a connection and points to Integrations when there is none", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
@@ -158,7 +159,7 @@ describe("schedule editor: new mirrored schedule", () => {
       await view.findByRole("heading", { name: "Source", level: 2 }),
     ).toBeTruthy();
     fireEvent.click(
-      await view.findByRole("radio", { name: "Mirror GoAlert" }),
+      await view.findByRole("radio", { name: "Read from GoAlert" }),
     );
     expect(
       await view.findByText(/There is no GoAlert connection yet/),
@@ -201,7 +202,7 @@ describe("schedule editor: new mirrored schedule", () => {
   });
 });
 
-describe("schedule editor: editing the source of a mirrored schedule", () => {
+describe("schedule editor: editing the source of a schedule from another tool", () => {
   const apis = () => [
     mockApi(OncallApi, {
       ...baseApi,
@@ -238,7 +239,7 @@ describe("schedule editor: editing the source of a mirrored schedule", () => {
       view.getByRole("combobox", { name: "GoAlert connection" }),
     ).toBeTruthy();
     expect(view.queryByRole("button", { name: "Build it here" })).toBeNull();
-    expect(view.getByRole("radio", { name: "Mirror GoAlert" })).toBeTruthy();
+    expect(view.getByRole("radio", { name: "Read from GoAlert" })).toBeTruthy();
   });
 
   it("saving a rename does not resend the provider fields", async () => {

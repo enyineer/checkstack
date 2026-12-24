@@ -25,9 +25,11 @@ import type { CachedScope } from "@checkstack/cache-utils";
 import {
   TEAM_CHANNEL_SENDS_PER_MINUTE,
   TEAM_CHANNEL_VERIFICATION_PURPOSE,
+  bodyWithTimes,
   type ConfirmTeamChannelResult,
   type FollowImportance,
   type FollowSubject,
+  type NotificationDetails,
   type TeamChannel,
   type TeamChannelCodeResult,
   type TeamChannelSchedule,
@@ -1114,6 +1116,7 @@ export function createTeamChannelService({
     environmentId,
     idempotencyKey,
     payload,
+    details,
     thread,
     acknowledge,
   }: {
@@ -1125,6 +1128,8 @@ export function createTeamChannelService({
     idempotencyKey: string | undefined;
     /** The externally-qualified payload (absolute links). */
     payload: NotificationPayload;
+    /** Times, written into the body in each channel's time zone. */
+    details?: NotificationDetails;
     thread?: { key: string; event: "start" | "update" | "resolve" };
     acknowledge?: FanOutAcknowledge;
   }): Promise<{ deliveredChannels: number }> => {
@@ -1153,14 +1158,18 @@ export function createTeamChannelService({
     let delivered = 0;
     for (const row of channels) {
       const handle = ack?.handles.get(row.id);
+      const local: NotificationPayload = {
+        ...payload,
+        body: bodyWithTimes({ body: payload.body, details, timeZone: row.timeZone, now: now() }),
+      };
       const withButton: NotificationPayload = handle
         ? {
-            ...payload,
+            ...local,
             interactive: {
               acknowledge: { actionId: handle, ...(ack?.label ? { label: ack.label } : {}) },
             },
           }
-        : payload;
+        : local;
       try {
         if (
           await deliverOne({

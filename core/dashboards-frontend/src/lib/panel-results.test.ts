@@ -1,7 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { staticRead } from "@checkstack/frontend-api";
 import type { DataFrame } from "@checkstack/dashboards-common";
-import { panelBodyState, panelHeaderState } from "./panel-results";
+import {
+  panelBodyState,
+  panelQueryStatus,
+  partialResultNote,
+  type PanelQueryRead,
+} from "./panel-results";
 
 const frame: DataFrame = { kind: "table", columns: [], rows: [] };
 const ready = (frames: DataFrame[]) => staticRead({ state: "ready", data: frames });
@@ -24,13 +29,27 @@ describe("panelBodyState", () => {
   it("shows a failed query as an error, never as no data", () => {
     expect(
       panelBodyState({ results: [{ refId: "A", read: failed("boom") }] }),
-    ).toEqual({ kind: "error", problems: [{ refId: "A", message: "boom" }] });
+    ).toEqual({ kind: "error", problems: [{ refId: "A", error: new Error("boom") }] });
   });
 
   it("shows a denied query as no access, never as no data", () => {
     expect(
       panelBodyState({
         results: [{ refId: "A", read: staticRead({ state: "denied" }) }],
+      }),
+    ).toEqual({ kind: "denied" });
+  });
+
+  it("says that a data source is not installed only when that is all there is", () => {
+    const missing: PanelQueryRead = {
+      refId: "B",
+      notInstalled: true,
+      read: staticRead({ state: "error", error: new Error("gone") }),
+    };
+    expect(panelBodyState({ results: [missing] })).toEqual({ kind: "not-installed" });
+    expect(
+      panelBodyState({
+        results: [{ refId: "A", read: staticRead({ state: "denied" }) }, missing],
       }),
     ).toEqual({ kind: "denied" });
   });
@@ -73,10 +92,10 @@ describe("panelBodyState", () => {
   });
 });
 
-describe("panelHeaderState", () => {
+describe("panelQueryStatus", () => {
   it("lists failed and denied queries for the badges", () => {
     expect(
-      panelHeaderState({
+      panelQueryStatus({
         results: [
           { refId: "A", read: ready([frame]) },
           { refId: "B", read: failed("down") },
@@ -85,9 +104,42 @@ describe("panelHeaderState", () => {
       }),
     ).toEqual({
       fetching: false,
-      errors: [{ refId: "B", message: "down" }],
+      errors: [{ refId: "B", error: new Error("down") }],
       denied: ["C"],
     });
+  });
+});
+
+describe("a query the server refuses", () => {
+  const refused = staticRead<DataFrame[]>({
+    state: "error",
+    error: Object.assign(new Error("Forbidden"), { code: "FORBIDDEN", status: 403 }),
+  });
+
+  it("is no access, not a failure", () => {
+    expect(panelBodyState({ results: [{ refId: "A", read: refused }] })).toEqual({
+      kind: "denied",
+    });
+  });
+});
+
+describe("partialResultNote", () => {
+  it("names the queries that are missing from what is drawn", () => {
+    expect(
+      partialResultNote({
+        results: [
+          { refId: "A", read: ready([frame]) },
+          { refId: "B", read: failed("down") },
+          { refId: "C", read: failed("down") },
+          { refId: "D", read: staticRead({ state: "denied" }) },
+        ],
+      }),
+    ).toBe("Could not load queries B, C. You do not have access to query D.");
+  });
+
+  it("says nothing when all is drawn, or when nothing is", () => {
+    expect(partialResultNote({ results: [{ refId: "A", read: ready([frame]) }] })).toBeUndefined();
+    expect(partialResultNote({ results: [{ refId: "A", read: failed("x") }] })).toBeUndefined();
   });
 });
 

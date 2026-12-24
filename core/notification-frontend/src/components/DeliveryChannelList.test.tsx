@@ -26,6 +26,8 @@ const teams: DeliveryStrategy = {
     required: ["tenantId"],
   },
   enabled: false,
+  configured: false,
+  delivery: { state: "unknown" },
 };
 
 const slack: DeliveryStrategy = {
@@ -36,6 +38,8 @@ const slack: DeliveryStrategy = {
   configSchema: { type: "object", properties: { botToken: { type: "string" } } },
   config: {},
   enabled: true,
+  configured: true,
+  delivery: { state: "failing", reason: "The webhook answered 404." },
 };
 
 function renderList(strategies: DeliveryStrategy[]) {
@@ -56,8 +60,9 @@ describe("DeliveryChannelList", () => {
 
   it("shows each status and no inline form", () => {
     const view = renderList([teams, slack]);
-    expect(view.getByText("Not configured")).toBeTruthy();
-    expect(view.getByText("Enabled")).toBeTruthy();
+    expect(view.getByText("Not set up")).toBeTruthy();
+    expect(view.getByText("Not working")).toBeTruthy();
+    expect(view.getByText("Last delivery: The webhook answered 404.")).toBeTruthy();
     expect(view.queryByText("Tenant id")).toBeNull();
     expect(view.queryByRole("switch")).toBeNull();
   });

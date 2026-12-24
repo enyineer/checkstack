@@ -195,7 +195,7 @@ describeItInProcess("notification-discord: Discord contract (stub)", () => {
         logger,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("private/internal/reserved");
+      expect(result.error).toContain("blocked for safety");
       expect(stub.requests).toHaveLength(0);
     });
   });

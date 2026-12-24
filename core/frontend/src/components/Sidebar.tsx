@@ -24,6 +24,7 @@ import {
   isGroupCollapsed,
   parseGroupCollapseOverrides,
   revealGroupOf,
+  revealNeedsAppList,
   revealNeedsDockedList,
   selectActiveNavRouteId,
   selectActiveRoot,
@@ -537,10 +538,15 @@ function SidebarContent({
   onModeChange,
 }: SidebarProps): React.ReactElement {
   const t = useText();
-  const { extension: modeExtension, backTo } = useActiveSidebarMode();
+  const { extension: activeMode, backTo } = useActiveSidebarMode();
   // A sidebar mode (Settings) always renders docked; the stored docked / rail
   // preference is untouched, so the app sidebar returns as the user left it.
   const { reveal } = useShellNavigation();
+  // While the tour shows an entry of the app's own list, that list is there,
+  // also on a settings page (whose list has none of these entries).
+  const modeExtension = revealNeedsAppList({ anchor: reveal?.anchor })
+    ? undefined
+    : activeMode;
   const mode = effectiveSidebarMode({
     // The rail keeps children in hover flyouts: revealing one shows the list.
     preference: revealNeedsDockedList({ anchor: reveal?.anchor })

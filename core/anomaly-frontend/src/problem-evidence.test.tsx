@@ -15,10 +15,10 @@ describe("metricAnomalyEvidence", () => {
     expect(text).toContain("Payments API");
     expect(text).toContain("Response time");
     expect(text).not.toContain("http.latencyMs");
-    expect(text).toContain("Trend drift");
-    expect(text).toContain("Current mean");
-    expect(text).toContain("812");
-    expect(text).toContain("120.50");
+    expect(text).toContain("Slow change");
+    expect(text).toContain("Now, on average");
+    expect(text).toContain("812 ms");
+    expect(text).toContain("Usually121 ms");
     expect(text).toContain("+42.25");
   });
 
@@ -38,8 +38,8 @@ describe("metricAnomalyEvidence", () => {
       evidence: {"systemName": "Payments API", "fieldPath": "http.latencyMs", "anomalyKind": "spike", "observedValue": "812", "baselineMean": 120.5, "projectedChange": null, "startedAt": "2026-03-01T12:00:00.000Z"},
     });
     expect(empty).toBe(false);
-    expect(text).toContain("Spike");
-    expect(text).toContain("Observed");
+    expect(text).toContain("Sudden change");
+    expect(text).toContain("Value812 ms");
     expect(text).not.toContain("Projected change");
   });
 

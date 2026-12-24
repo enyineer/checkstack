@@ -10,10 +10,11 @@ import {
   newLevelDraft,
   newPolicyDraft,
   policyIssues,
+  stepStart,
 } from "./policy.logic";
 
 describe("policy drafts", () => {
-  test("a new draft is blocked on its name and on a level without targets", () => {
+  test("a new draft is blocked on its name and on a step without targets", () => {
     const draft = newPolicyDraft();
     const messages = policyIssues({
       errors: derivePolicyErrors({ draft }),
@@ -21,7 +22,7 @@ describe("policy drafts", () => {
     }).map((i) => i.message);
     expect(messages).toEqual([
       "Enter a name.",
-      "Level 1 needs someone to reach: a schedule, a person or a team.",
+      "Step 1 needs somebody to alert: a schedule, a person or a team.",
     ]);
   });
 
@@ -34,7 +35,7 @@ describe("policy drafts", () => {
     ).toEqual([]);
   });
 
-  test("a level with the same target twice or a bad wait blocks", () => {
+  test("a step with the same target twice or a bad wait blocks", () => {
     const draft = newPolicyDraft();
     draft.name = "x";
     draft.levels[0]!.targets = [
@@ -51,7 +52,7 @@ describe("policy drafts", () => {
     );
   });
 
-  test("no levels is a blocker", () => {
+  test("no steps is a blocker", () => {
     const draft = { ...newPolicyDraft(), name: "x", levels: [] };
     expect(derivePolicyErrors({ draft }).levels).toBeDefined();
   });
@@ -94,6 +95,19 @@ describe("policy drafts", () => {
     expect(isPolicyDraftDirty({ draft, baseline })).toBe(true);
   });
 
+  test("each step says when it starts, counted from the first alert (GH-65)", () => {
+    const draft = newPolicyDraft();
+    draft.levels = [5, 10, 15].map((timeoutMinutes) => ({
+      ...newLevelDraft(),
+      timeoutMinutes,
+    }));
+    expect(draft.levels.map((_, index) => stepStart({ draft, index }))).toEqual([
+      "At once",
+      "5 min later",
+      "15 min later",
+    ]);
+  });
+
   test("chain duration counts every repeat", () => {
     const draft = newPolicyDraft();
     draft.levels = [
@@ -103,7 +117,7 @@ describe("policy drafts", () => {
     draft.repeatCount = 2;
     expect(chainDurationMinutes({ draft })).toBe(90);
     expect(describeChain({ draft })).toBe(
-      "2 levels, repeated 2 times, up to 90 minutes",
+      "2 steps, repeated 2 times, ends after 1 h 30 min without an answer",
     );
   });
 });

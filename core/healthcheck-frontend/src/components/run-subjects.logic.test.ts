@@ -4,6 +4,7 @@ import {
   UNKNOWN_SYSTEM_LABEL,
   runHistoryHeading,
   runSubjectLabels,
+  runTitle,
 } from "./run-subjects.logic";
 
 const UUID = "fca994c8-1b2d-4f0e-9a51-0b6c1c7e2d11";
@@ -41,5 +42,17 @@ describe("runHistoryHeading", () => {
 
   it("stays readable while the names load", () => {
     expect(runHistoryHeading({ checkName: undefined, systemName: undefined }).title).toBe("Health check runs");
+  });
+});
+
+describe("runTitle", () => {
+  // BC-66: every run's sheet and breadcrumb said "Run detail".
+  it("names the check, the result and the time", () => {
+    expect(runTitle({ checkName: "Checkout API health", verdict: "failed", at: "14:05" })).toBe(
+      "Checkout API health, failed 14:05",
+    );
+    expect(runTitle({ checkName: "Orders DB", verdict: "transportFailure", at: "14:05" })).toBe(
+      "Orders DB, could not complete 14:05",
+    );
   });
 });

@@ -30,6 +30,7 @@ import {
   cn,
   focusRing,
   HoverFlyout,
+  RowButton,
   usePerformance,
   useToast,
 } from "@checkstack/ui";
@@ -263,19 +264,18 @@ function DockedSection({
   if (entries.length === 0) return null;
   return (
     <div className="flex flex-col gap-0.5">
-      <Button
-        variant="ghost"
+      <RowButton
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className="h-auto min-h-[30px] w-full justify-start gap-2.5 px-2 text-xs font-bold text-muted-foreground"
+        className="min-h-[30px] gap-2.5 rounded px-2 py-1 text-xs font-bold text-muted-foreground"
       >
         {icon}
-        <span className="flex-1 text-left">{title}</span>
+        <span className="flex-1">{title}</span>
         <ChevronDown
           className={cn("h-3.5 w-3.5", !open && "-rotate-90")}
           aria-hidden
         />
-      </Button>
+      </RowButton>
       {open && starredKeys ? (
         <SortableStarredList
           entries={entries}

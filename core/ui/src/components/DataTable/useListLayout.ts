@@ -40,12 +40,20 @@ export function useListLayout({
   columns,
   nameWidth = 0,
   rows,
+  rowSet,
 }: {
   columns: readonly LayoutColumn[];
   /** The narrowest readable name column, in px. */
   nameWidth?: number;
   /** The rows on screen; new rows are measured again. */
   rows: unknown;
+  /**
+   * Which rows these are, whatever their order or values. What a table needed
+   * for other rows says nothing: a long name on page 1 must not keep page 2
+   * narrow. The same rows with new values keep it, so a refresh does not draw
+   * the list anew under a person's hands.
+   */
+  rowSet: string;
 }): { ref: React.RefObject<HTMLDivElement | null>; layout: ListLayout } {
   const ref = React.useRef<HTMLDivElement>(null);
   const measured = React.useRef(new Map<number, number>());
@@ -80,7 +88,7 @@ export function useListLayout({
 
   React.useLayoutEffect(() => {
     measured.current = new Map();
-  }, [layouts]);
+  }, [layouts, rowSet]);
 
   React.useLayoutEffect(() => {
     update();

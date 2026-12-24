@@ -83,6 +83,8 @@ the moment a page loads.
 Use when there is no specific element to attach to - typically at the top of
 a page or alongside an empty state.
 
+A page shows one tip at a time: while a `<TipBanner>` is visible, every `<Tip>` renders only its child. The light bulbs come back once the banner is dismissed.
+
 ```tsx
 import { TipBanner } from "@checkstack/tips-frontend";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
@@ -135,7 +137,7 @@ import { catalogContract } from "@checkstack/catalog-common";
   gate={{ procedure: catalogContract.createSystem }}
   readOnly={{ description: "Systems are what you monitor." }}
   title="Welcome to Checkstack"
-  description="Create a system, then attach a health check to it."
+  description="Add a system, then a health check for it."
   action={{ label: "Open systems", onClick: openSystems }}
 />
 ```

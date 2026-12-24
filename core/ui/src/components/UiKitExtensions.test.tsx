@@ -32,9 +32,16 @@ describe("FactList options", () => {
   });
   it("fixes the label column width", () => {
     const { container } = render(<FactList facts={facts} labelWidth="10rem" />);
-    expect((container.querySelector("dl") as HTMLElement).style.gridTemplateColumns).toBe(
-      "minmax(0,10rem) minmax(0,1fr)",
-    );
+    const list = container.querySelector("dl") as HTMLElement;
+    expect(list.style.getPropertyValue("--fact-label")).toBe("10rem");
+    expect(list.className).toContain("sm:grid-cols-[minmax(0,var(--fact-label))_minmax(0,1fr)]");
+  });
+  // BC-72: on a phone a wide label column left half the row for the value.
+  it("puts a wide label above its value on a phone, and keeps a narrow one beside it", () => {
+    const wide = render(<FactList facts={facts} labelWidth="12rem" divided />).container.querySelector("dl");
+    expect(wide?.className).toMatch(/(^| )grid-cols-1( |$)/);
+    const narrow = render(<FactList facts={facts} labelWidth="8rem" />).container.querySelector("dl");
+    expect(narrow?.className).not.toMatch(/(^| )grid-cols-1( |$)/);
   });
   it("draws hairlines between rows when divided but not above the first", () => {
     const { container } = render(<FactList facts={facts} divided />);

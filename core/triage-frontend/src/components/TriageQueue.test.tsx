@@ -30,6 +30,7 @@ import {
 } from "../testing/fixtures";
 import { useExpandedRows } from "../hooks/useExpandedRows";
 import { HomeVerdictBar } from "./HomeVerdictBar";
+import { buildAttentionRows } from "../logic/attention-rows.logic";
 import { TriageQueue } from "./TriageQueue";
 
 const summaryContext: TriageSummaryContext = {
@@ -86,27 +87,31 @@ const Harness = ({
 }) => {
   const [tone, setTone] = useState<TriageTone | null>(null);
   useReportEnvironmentDirectory({ environments: ENVIRONMENTS });
+  const rows = buildAttentionRows({ data });
   // Owned by the page in the app (see `useExpandedRows`).
-  const expansion = useExpandedRows({ groupCount: data.groups.length });
+  const expansion = useExpandedRows({
+    rowCount: rows.open.length + rows.handled.length,
+  });
   return (
     <>
       <HomeVerdictBar
         state="ready"
         data={data}
+        rows={rows}
         activeTone={tone}
         onToneChange={setTone}
         systemsHref="/systems"
         slotContext={summaryContext}
         onRetry={() => {}}
+        onShowAll={onShowAll}
       />
       <TriageQueue
         data={data}
+        rows={rows}
         toneFilter={tone}
         onClearFilter={() => setTone(null)}
         grantedRules={[]}
         now={FIXTURE_NOW}
-        scopeLabel="My teams"
-        onShowAll={onShowAll}
         expansion={expansion}
       />
     </>
@@ -162,15 +167,23 @@ describe("TriageQueue", () => {
     expect(
       checkout.getByRole("link", { name: "View system: checkout-api" }).getAttribute("href"),
     ).toBe("/systems/s1");
-    expect(within(rowOf(view, "b")).getByText("Nico is handling it")).toBeTruthy();
   });
 
-  it("puts acknowledged rows below the rest and dims them", async () => {
+  it("folds what somebody is handling into a closed group at the end, at full contrast", async () => {
     const view = await renderQueue({ data: threeSystems });
-    // b is acknowledged: a, c first, then b.
+    expect(rowIds(view)).toEqual(["a", "c"]);
+    const group = view.getByRole("button", { name: "Being handled (1)" });
+    expect(group.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(group);
     expect(rowIds(view)).toEqual(["a", "c", "b"]);
-    expect(rowOf(view, "b").getAttribute("data-acknowledged")).toBe("true");
-    expect(rowOf(view, "a").getAttribute("data-acknowledged")).toBeNull();
+    expect(within(rowOf(view, "b")).getByText("Nico is handling it")).toBeTruthy();
+    // AI-10: a faded row reads as switched off, but its buttons work.
+    for (const row of view.container.querySelectorAll("[data-row-id]")) {
+      const dimmed = [row, ...row.querySelectorAll("*")].filter((element) =>
+        /(^|\s)opacity-/.test(element.getAttribute("class") ?? ""),
+      );
+      expect(dimmed).toEqual([]);
+    }
   });
 
   it("leads with the open problem and names the issue's environment", async () => {
@@ -197,15 +210,15 @@ describe("TriageQueue", () => {
     expect(open.getAttribute("href")).toBe("/problems/p1");
   });
 
-  it("shows 'unknown' for a row without a start, never a blank", async () => {
+  it("leaves out a start nobody knows, instead of the word 'unknown'", async () => {
     const data = makeIssuesOutput({
       groups: [makeGroup({ systemId: "a", since: null, issues: [makeIssue({ since: null })] })],
     });
     const view = await renderQueue({ data });
-    expect(within(rowOf(view, "a")).getByText("unknown")).toBeTruthy();
+    expect(rowOf(view, "a").textContent).not.toContain("unknown");
   });
 
-  it("says Payments (editor), No owner, and offers Assign only through the catalog's slot", async () => {
+  it("says Payments (editor), No owning team, and offers Assign only through the catalog's slot", async () => {
     const Assign = ({ systemId, visibleSystemIds }: TriageOwnerAssignContext) => (
       <a href={`/systems/${systemId}/settings`}>
         Assign ({visibleSystemIds.length} visible)
@@ -230,17 +243,17 @@ describe("TriageQueue", () => {
     expect(within(rowOf(view, "a")).getByText("Payments (editor)")).toBeTruthy();
     expect(within(rowOf(view, "c")).getByText("Checkout")).toBeTruthy();
     const none = within(rowOf(view, "b"));
-    expect(none.getByText("No owner")).toBeTruthy();
+    expect(none.getByText("No owning team")).toBeTruthy();
     expect(none.getByRole("link", { name: /Assign \(3 visible\)/ })).toBeTruthy();
     // An owned row never offers Assign.
     expect(within(rowOf(view, "a")).queryByRole("link", { name: /Assign/ })).toBeNull();
   });
 
-  it("says only 'No owner' when nobody fills the Assign slot (caller cannot manage)", async () => {
+  it("says only 'No owning team' when nobody fills the Assign slot (caller cannot manage)", async () => {
     const data = makeIssuesOutput({ groups: [makeGroup({ systemId: "b", ownerTeam: null })] });
     const view = await renderQueue({ data });
     const row = within(rowOf(view, "b"));
-    expect(row.getByText("No owner")).toBeTruthy();
+    expect(row.getByText("No owning team")).toBeTruthy();
     expect(row.queryByText(/Assign/)).toBeNull();
   });
 
@@ -252,7 +265,7 @@ describe("TriageQueue", () => {
     fireEvent.click(within(rowOf(view, "a")).getByText("HTTP check"));
     const issues = view.getByRole("list", { name: "Problems of checkout-api" });
     expect(within(issues).getAllByRole("listitem")).toHaveLength(2);
-    expect(view.getByRole("button", { name: "Acknowledge" })).toBeTruthy();
+    expect(view.getByRole("button", { name: /Acknowledge/ })).toBeTruthy();
     expect(view.getByText("Also affects 1 downstream system")).toBeTruthy();
 
     const chevron = view.getByRole("button", {
@@ -271,6 +284,7 @@ describe("TriageQueue", () => {
     const view = await renderQueue({
       data: { ...threeSystems, groups: threeSystems.groups.slice(0, 2) },
     });
+    fireEvent.click(view.getByRole("button", { name: "Being handled (1)" }));
     expect(view.getByRole("list", { name: "Problems of checkout-api" })).toBeTruthy();
     expect(view.getByRole("list", { name: "Problems of billing" })).toBeTruthy();
   });
@@ -278,22 +292,23 @@ describe("TriageQueue", () => {
   it("filters the rows to a bucket from the verdict counts and back", async () => {
     const view = await renderQueue({ data: threeSystems });
     const bar = view.getByRole("group", { name: "Health verdict" });
+    // b is handled: the sentence says what nobody has yet, the counts cover all.
+    expect(bar.textContent).toContain("1 system down, 1 to watch");
     expect(bar.textContent).toContain("Down1");
     expect(bar.textContent).toContain("Degraded1");
     expect(bar.textContent).toContain("Watch1");
-    expect(bar.textContent).toContain("1 acknowledged");
     expect(
       within(bar).getByRole("link", { name: /18\s*Up/ }).getAttribute("href"),
     ).toBe("/systems");
 
     const degraded = within(bar).getByRole("button", {
-      name: "Show only degraded systems",
+      name: "Show only degraded",
     });
     fireEvent.click(degraded);
     expect(degraded.getAttribute("aria-pressed")).toBe("true");
     expect(view.container.querySelector('[data-system-id="a"]')).toBeNull();
-    expect(view.container.querySelector('[data-system-id="b"]')).not.toBeNull();
-    expect(view.getByText(/Showing 1 degraded system of 3\./)).toBeTruthy();
+    expect(view.getByRole("button", { name: "Being handled (1)" })).toBeTruthy();
+    expect(view.getByText("Showing 1 of 3: only degraded")).toBeTruthy();
 
     fireEvent.click(degraded);
     expect(view.container.querySelector('[data-system-id="a"]')).not.toBeNull();
@@ -305,7 +320,7 @@ describe("TriageQueue", () => {
     const Lag = () => <span>queue lag 4m</span>;
     const Action = ({ group }: TriageGroupContext) => {
       seen.push(group.systemId);
-      return <button type="button">Page on-call for {group.systemName}</button>;
+      return <button type="button">Alert the people on call for {group.systemName}</button>;
     };
     const Detail = ({ group }: TriageGroupContext) => (
       <p>Runbook of {group.systemName}</p>
@@ -328,9 +343,10 @@ describe("TriageQueue", () => {
     // Collapsed rows mount no per-row filler.
     expect(seen).toEqual([]);
 
+    fireEvent.click(view.getByRole("button", { name: "Being handled (1)" }));
     fireEvent.click(view.getByRole("button", { name: "Show details of billing" }));
     expect(
-      await view.findByRole("button", { name: "Page on-call for billing" }),
+      await view.findByRole("button", { name: "Alert the people on call for billing" }),
     ).toBeTruthy();
     expect(view.getByText("Runbook of billing")).toBeTruthy();
     expect(view.queryByText("Runbook of checkout-api")).toBeNull();
@@ -342,22 +358,25 @@ describe("TriageQueue", () => {
       groups: [threeSystems.groups[0]],
       earlySignals: { systemCount: 3, href: "/anomalies" },
       outsideScope: { down: 2, degraded: 0 },
+      scopeInfo: { id: "catalog.teams", label: "My teams", summary: "Showing your teams" },
     });
     const view = await renderQueue({ data, onShowAll: () => (shown += 1) });
-    expect(view.getByText(/3 systems have early signals/)).toBeTruthy();
+    expect(view.getByText(/3 systems have possible anomalies/)).toBeTruthy();
     expect(view.getByRole("link", { name: "Review" }).getAttribute("href")).toBe("/anomalies");
-    expect(view.getByText(/2 more systems are down outside My teams/)).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Show" }));
+    expect(view.getByText("2 more outside My teams")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "Show 2 more outside My teams" }));
     expect(shown).toBe(1);
   });
 
-  it("renders the section when only the hints have something to say", async () => {
+  it("says what lies outside the scope without an empty list under it", async () => {
     const data = makeIssuesOutput({
       groups: [],
       outsideScope: { down: 1, degraded: 0 },
+      scopeInfo: { id: "catalog.teams", label: "My teams", summary: "Showing your teams" },
     });
     const view = await renderQueue({ data });
-    expect(view.getByText(/1 more system is down outside My teams/)).toBeTruthy();
+    expect(view.getByText("1 problem outside My teams")).toBeTruthy();
+    expect(view.queryByRole("heading", { name: "Needs attention" })).toBeNull();
     expect(view.container.querySelector("tr[data-system-id]")).toBeNull();
   });
 });

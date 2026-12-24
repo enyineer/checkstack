@@ -230,6 +230,11 @@ export async function executeAssignment(
             error: message,
             transport: {
               ...describeTransportFailure(outcome.abortError ?? message),
+              // With secrets in the config the address could hold one, and only
+              // the core can mask it: it then names the address when read.
+              ...(outcome.target && !hasUnresolvedConfigSecrets({ config: assignment.config })
+                ? { target: outcome.target }
+                : {}),
               message,
             },
           },

@@ -1,7 +1,7 @@
 import { Compass } from "lucide-react";
 import { DropdownMenuItem } from "@checkstack/ui";
 /**
- * "Open the tour" in the account menu's Help group: one entry that opens the
+ * "Take the tour" in the account menu's Help group: one entry that opens the
  * tour panel, which lists the chapters itself. `newCount` is what is NEW for
  * the person since their baseline (`computeNewForYou`), never "every chapter
  * not done yet": on day one nothing is new, so a brand-new user saw "20 new
@@ -20,7 +20,7 @@ export function TourHelpMenuSectionView({
       description={newCount > 0 ? `${newCount} new for you` : undefined}
       onClick={onOpenAll}
     >
-      Open the tour
+      Take the tour
     </DropdownMenuItem>
   );
 }

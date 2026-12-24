@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { pluginError } from "@checkstack/common/host";
 import React from "react";
 import { ApiRef } from "./api-ref";
@@ -269,7 +270,7 @@ export interface ExtensionScope {
  */
 export function extensionScope({
   plugin,
-  idPrefix = plugin.pluginId,
+  idPrefix = declaringPluginId({ plugin, what: "extensionScope" }),
 }: {
   /** The contributing plugin (its `pluginMetadata`). */
   plugin: DeclaringPlugin;

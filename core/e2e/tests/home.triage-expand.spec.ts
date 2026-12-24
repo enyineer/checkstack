@@ -48,9 +48,9 @@ async function seedSystem(
   });
 }
 
-/** The phone card of one system and its chevron. */
+/** The phone card of one incident (a system with no other problem is inside it) and its chevron. */
 const cardOf = (page: Page, name: string): Locator =>
-  page.locator("li[data-system-id]", { hasText: name });
+  page.locator('li[data-row-id^="issue:"]', { hasText: `${name} incident` });
 const chevronOf = (card: Locator): Locator =>
   card.getByRole("button", { name: /details of/ });
 
@@ -82,7 +82,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await chevron.click();
     await expect(chevron).toHaveAttribute("aria-expanded", "true");
     await expect(
-      card.getByRole("link", { name: /^View (incident|system|problem)/ }),
+      card.getByRole("link", { name: /^View incident/ }),
     ).toHaveCount(1);
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/expanded-375.png` });
 
@@ -92,7 +92,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await chevron.click();
     await expect(chevron).toHaveAttribute("aria-expanded", "true");
     await card
-      .getByText(/Down|Degraded|Watch/)
+      .getByText("Major")
       .first()
       .click();
     await expect(chevron).toHaveAttribute("aria-expanded", "false");
@@ -126,7 +126,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     await expect(chevron).toHaveAttribute("aria-expanded", "true");
   });
 
-  test("a row keeps its open or closed state across a failed refetch and Retry", async ({
+  test("a row keeps its open or closed state across a failed refetch and the next try", async ({
     page,
     request,
   }) => {
@@ -145,7 +145,7 @@ test.describe("Home needs-attention rows on a phone", () => {
     );
 
     // The connection drops: the failed refetch replaces the queue with the
-    // "Could not check" frame (the queue unmounts). The refetch is triggered by
+    // "Couldn't check" frame (the queue unmounts). The refetch is triggered by
     // a REAL live update (a new problem elsewhere, seeded over the API, which
     // the page's route does not intercept): the app does not refetch on
     // window focus (`refetchOnWindowFocus: false`), so dispatching a focus /
@@ -153,14 +153,15 @@ test.describe("Home needs-attention rows on a phone", () => {
     // some unrelated signal happened to arrive.
     await page.route("**/api/triage/v1/getIssues", (route) => route.abort());
     await seedSystem(request, `Triage expand E ${NS}`);
-    await expect(page.getByText("Could not check")).toBeVisible({
+    await expect(page.getByText("Couldn't check, trying again")).toBeVisible({
       timeout: 60_000,
     });
     await expect(card).toHaveCount(0);
 
-    // The connection returns; Retry brings the queue back as a NEW component.
+    // The connection returns; the next try brings the queue back as a NEW
+    // component.
     await page.unroute("**/api/triage/v1/getIssues");
-    await page.getByRole("button", { name: "Retry" }).click();
+    await page.getByRole("button", { name: "Try again" }).first().click();
     await expect(card).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(chevronOf(card)).toHaveAttribute(
       "aria-expanded",

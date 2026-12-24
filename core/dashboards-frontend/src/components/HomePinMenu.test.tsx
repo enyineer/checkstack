@@ -73,7 +73,7 @@ describe("HomePinMenu", () => {
     });
     fireEvent.click(await view.findByRole("button", { name: "Pin to home" }));
     // Without the home rule there is no "for everyone".
-    expect(view.queryByText("Pin for everyone")).toBeNull();
+    expect(view.queryByText("For everyone")).toBeNull();
     fireEvent.click(view.getAllByText("Pin to home").at(-1)!);
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([
@@ -104,7 +104,8 @@ describe("HomePinMenu", () => {
       apis: [dashboardsApi({ dashboards: [], globalDashboards: ["x"] })],
     });
     fireEvent.click(await view.findByRole("button", { name: "Pin to home" }));
-    fireEvent.click(await view.findByText("Pin for everyone"));
+    expect(await view.findByText("Only for me")).toBeTruthy();
+    fireEvent.click(await view.findByText("For everyone"));
     await waitFor(() =>
       expect(pinCalls(view.calls)).toEqual([
         ["setGlobalHomePins", { dashboardIds: ["x", "d"] }],

@@ -5,6 +5,7 @@ import {
   type TransportClient,
   Versioned,
   configString,
+  field,
 } from "@checkstack/common";
 import {
   HealthCheckStrategyBase,
@@ -61,10 +62,11 @@ export const {{localNameCamel}}TransportPlugin =
 
 /** Stored configuration: the check timeout of the base config plus the URL. */
 export const {{localNameCamel}}ConfigSchema = baseStrategyConfigSchema.extend({
-  url: configString({})
-    .url()
-    .max(MAX_URL_CHARS)
-    .describe("The URL to request, e.g. https://example.com/health"),
+  url: field.ui(configString({}).url().max(MAX_URL_CHARS), {
+    label: "URL",
+    description: "The page or endpoint the check requests.",
+    placeholder: "https://example.com/health",
+  }),
 });
 
 export type {{localNamePascal}}Config = z.infer<typeof {{localNameCamel}}ConfigSchema>;

@@ -100,7 +100,7 @@ test.describe("SLOs", () => {
     // EDGE: a window below 1 day is rejected with its own error.
     await targetInput.fill("99.9");
     const windowInput = page.getByRole("spinbutton", {
-      name: /^Rolling window/,
+      name: /^Period/,
     });
     await windowInput.fill("0");
     await windowInput.blur();
@@ -158,15 +158,13 @@ test.describe("SLOs", () => {
       page.getByRole("heading", { name: `${SYSTEM_NAME}, 99.9% over 30 days` }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.getByText(`Reliability target for ${SYSTEM_NAME}`),
+      page.getByText(`Target for ${SYSTEM_NAME}, measured by all its health checks`),
     ).toBeVisible();
 
     // Detail status cards are present.
-    await expect(
-      page.getByText("Current availability"),
-    ).toBeVisible();
-    await expect(page.getByText("Error budget", { exact: true })).toBeVisible();
-    await expect(page.getByText("Burn rate", { exact: true })).toBeVisible();
+    await expect(page.getByText("Up over 30 days").first()).toBeVisible();
+    await expect(page.getByText("Downtime left", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Pace", { exact: true })).toBeVisible();
   });
 
   test("edits the SLO from its detail page", async ({ page }) => {

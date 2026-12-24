@@ -49,7 +49,7 @@ A system has exactly one status, and every surface shows the same one: the Syste
 
 The status is the worst of two inputs:
 
-1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, breaching SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded.
+1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, missed SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded. A missed SLO is `degraded`, never `down`: it looks back over days, so the system may be fine right now. Only something that is broken now (a failing check, an incident, a dependency that is down) makes a system `down`.
 2. **The measured health**: what the system's checks report, or `nodata` when it has none.
 
 A dependency problem counts by its "On failure" setting: "stops working" takes the system down with its dependency, "works worse" makes it degraded, and "only for information" does not change it. So a system without a single check can be `down`.
@@ -100,10 +100,10 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 | Package | Mapper | Notes |
 |---|---|---|
 | `healthcheck-common` | `healthStatusToKind({ status, paused? })` | `unhealthy` is `down`, `unknown` is `nodata`, a paused check is `paused`. |
-| `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
+| `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` and `major_outage` are both `down`. A public page tells them apart with a sign and a word of their own (`PublicStatusGlyph`, `PUBLIC_STATUS_WORD` in the public kit). |
 | `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labeled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
-| `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. |
+| `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. Only for the SLO's own pages; on its system, on Home and in a dashboard a missed SLO is `degraded`. |
 | `logstream-common` | `logEventToKind`, `logSeverityToKind` | A log error spike is `degraded`, silence is `nodata`. |
 | `metricstream-common` | `metricEventToKind` | `scrape_failing` is `down`. |
 | `dashboards-common` | `dashboardStatusToKind({ status })` | For `status` table columns. |

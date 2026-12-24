@@ -10,7 +10,7 @@ import { synthesizeRemote, transcribeRemote, type RemoteFetch } from "./remote";
 export type ConnectionSource = () => Promise<SpeechConnection | undefined>;
 
 export const NOT_CONFIGURED =
-  "Not configured. Save the connection in the speech library.";
+  "No speech server is connected. An administrator connects one under Voices in the voice call settings.";
 const SYNTHESIS_TIMEOUT_MS = 20_000;
 const REMOTE_PRECEDENCE = 10;
 

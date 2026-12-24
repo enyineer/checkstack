@@ -47,6 +47,7 @@ export const satelliteAlertType = defineAlertType({
   id: "connectivity",
   about: [satelliteTarget],
   label: "Satellite connectivity",
+  things: "satellites",
   description: "A satellite disconnecting or reconnecting.",
   icon: "SatelliteDish",
   replacesSpecLocalIds: ["connection"],

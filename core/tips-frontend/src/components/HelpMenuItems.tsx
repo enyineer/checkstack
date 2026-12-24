@@ -9,7 +9,7 @@ import { TourErrorBoundary } from "../tour/TourErrorBoundary";
 import { TourHelpMenuSection } from "../tour/TourHelpMenuSection";
 
 /**
- * The Help group of the account menu (`UserMenuItemsSlot`): open the tour and
+ * The Help group of the account menu (`UserMenuItemsSlot`): take the tour and
  * the user guide. Everything else lives on its own page: the tour panel lists
  * the chapters, and Settings > Appearance > Tips shows dismissed tips again
  * and explains the lightbulb and tooltip conventions.

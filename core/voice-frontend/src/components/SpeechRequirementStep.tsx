@@ -2,9 +2,8 @@ import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   evaluateSpeechReadiness,
-  formatBytes,
-  formatMegabytes,
   VoiceApi,
+  voiceSettingsPage,
   type SpeechLibrary,
   type SpeechLibraryEntryStatus,
   type SpeechReadiness,
@@ -15,11 +14,17 @@ import {
   AlertTitle,
   Badge,
   LoadingSpinner,
-  linkClass,
   QueryErrorState,
   SectionCard,
+  SettingsLink,
 } from "@checkstack/ui";
-import { anyInstalling, InstallControl, PodLine } from "./SpeechLibrarySection";
+import {
+  anyInstalling,
+  downloadSize,
+  InstallControl,
+  megabytes,
+  PodLine,
+} from "./SpeechLibrarySection";
 
 /** Why the activate control is disabled, in one sentence (undefined when it may be used). */
 export function activationBlockReason({
@@ -31,7 +36,7 @@ export function activationBlockReason({
   if (readiness.canActivate) return undefined;
   return readiness.state === "installing"
     ? "Wait for the voice to finish installing."
-    : "Install a voice first (step above): calls on this provider speak with it.";
+    : "Install a voice first: calls through this provider speak with it.";
 }
 
 export interface SpeechRequirementStepViewProps {
@@ -44,7 +49,7 @@ export interface SpeechRequirementStepViewProps {
 /**
  * The required "Install a voice" step shown before the activate control of a
  * provider on which Checkstack speaks. Checkstack vendors no engine: it offers
- * the recommended one with one click and links to the full library.
+ * the recommended one with one click and links to all voices.
  */
 export function SpeechRequirementStepView({
   library,
@@ -68,7 +73,7 @@ export function SpeechRequirementStepView({
 
   return (
     <SectionCard
-      title="Step 1: Install a voice"
+      title="Install a voice"
       badge={
         ready ? <Badge>Ready</Badge> : <Badge variant="outline">Required</Badge>
       }
@@ -88,20 +93,17 @@ export function SpeechRequirementStepView({
 
       {!ready && readiness.state === "no_engine" && (
         <p className="text-sm text-muted-foreground">
-          Checkstack ships no voice. Calls on this provider speak with an engine
-          you install or connect, so voice calls cannot be activated yet.
+          Calls through this provider need a voice, and none is installed yet.
           {recommended && (
             <>
               {" "}
               We recommend <strong>{recommended.meta.name}</strong>
-              {formatBytes({ bytes: recommended.downloadBytes })
-                ? ` (${formatBytes({ bytes: recommended.downloadBytes })})`
+              {downloadSize({ bytes: recommended.downloadBytes })
+                ? ` (${downloadSize({ bytes: recommended.downloadBytes })})`
                 : ""}
               : {recommended.meta.summary} It needs about{" "}
-              {formatMegabytes({ mb: recommended.meta.requirements.ramMb })} RAM
-              on each server that speaks. For a very small server, the library
-              also offers a tiny, robotic voice, or connect your own speech
-              server or OpenAI.
+              {megabytes({ mb: recommended.meta.requirements.ramMb })} RAM on
+              each server that speaks.
             </>
           )}
         </p>
@@ -142,15 +144,14 @@ export function SpeechRequirementStepView({
       )}
       {!ready && readiness.state === "failed" && recommended === undefined && (
         <p className="text-sm text-muted-foreground">
-          Retry from the speech library below.
+          Try the installation again under{" "}
+          <SettingsLink page={voiceSettingsPage} section="speech" />.
         </p>
       )}
 
       <p className="text-xs text-muted-foreground">
-        <a href="#speech" className={linkClass}>
-          Browse the full speech library
-        </a>{" "}
-        for other engines, your own speech server or a cloud option.
+        For another voice, your own speech server or a cloud service, see{" "}
+        <SettingsLink page={voiceSettingsPage} section="speech" />.
       </p>
       </div>
     </SectionCard>
@@ -193,14 +194,14 @@ export function useVoiceRequirement(): {
     step = (
       <QueryErrorState
         error={status.error}
-        resource="the speech library"
+        resource="the voices"
         onRetry={() => void status.refetch()}
       />
     );
   } else if (status.state === "denied") {
     step = (
       <p className="text-sm text-muted-foreground">
-        You may not manage the speech providers.
+        You may not manage the voices.
       </p>
     );
   } else if (data) {

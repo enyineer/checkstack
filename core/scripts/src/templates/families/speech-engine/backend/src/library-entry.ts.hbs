@@ -9,7 +9,7 @@ export const ENTRY_ID = qualifyId({
 });
 
 /**
- * What an administrator sees and chooses by, on the "Speech providers" tab of
+ * What an administrator sees and chooses by, in the "Voices" section of
  * Settings > Voice calls. This one connects to a server you run; an engine that
  * runs on the Checkstack server itself is `setup: "install"` and lists the files
  * to download as `artifacts` (URL, SHA-256, size and license of each).
@@ -22,11 +22,12 @@ export const libraryEntry: SpeechLibraryRegisterArgs = {
       kind: "both",
       setup: "self-hosted",
       summary: "Speaks in tones until you replace the example with your engine.",
+      quality: "Tones, not speech",
       requirements: { cpuCores: 0, ramMb: 0, diskMb: 0, gpu: "none", arches: [] },
       latency: "Instant",
       languages: { kind: "depends" },
       cost: "Free",
-      privacy: "Nothing leaves your instance.",
+      privacy: "Nothing leaves your server.",
       pros: ["Works without a server"],
       cons: ["Not speech yet"],
       licenses: [{ spdx: "MIT", scope: "Replace with the license of your engine and of every voice" }],

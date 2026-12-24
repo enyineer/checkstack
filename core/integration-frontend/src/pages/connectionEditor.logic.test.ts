@@ -66,12 +66,18 @@ describe("connectionSettingsSummary", () => {
 });
 
 describe("connectionSaveSummary", () => {
+  it("says what can use it, as the provider tells (DEF-54)", () => {
+    expect(
+      connectionSaveSummary({ mode: "create", providerName: "GoAlert", usedBy: "On-call schedules", name: "" }),
+    ).toBe("Adds the GoAlert connection. On-call schedules can use it right away.");
+  });
+
   it("says what saving does", () => {
-    expect(connectionSaveSummary({ mode: "create", providerName: "Jira", name: "Prod Jira" })).toBe(
+    expect(connectionSaveSummary({ mode: "create", providerName: "Jira", usedBy: "Automations", name: "Prod Jira" })).toBe(
       'Adds the Jira connection "Prod Jira". Automations can use it right away.',
     );
-    expect(connectionSaveSummary({ mode: "edit", providerName: "Jira", name: "" })).toBe(
-      "Saves the Jira connection. Automations that use it pick up the change.",
+    expect(connectionSaveSummary({ mode: "edit", providerName: "Jira", usedBy: "Automations", name: "" })).toBe(
+      "Saves the Jira connection. Whatever uses it picks up the change.",
     );
   });
 });

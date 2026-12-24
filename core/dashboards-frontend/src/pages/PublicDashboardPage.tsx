@@ -24,6 +24,8 @@ export const PublicDashboardPage: React.FC = () => {
   );
   const dashboard = read.state === "ready" ? read.data : undefined;
   return (
+    // A panel that fails must not print the server's own words to visitors.
+    <ErrorDetailsProvider show={false}>
     <div className="min-h-dvh bg-background p-4 sm:p-6">
       {read.state === "loading" ? (
         <div className="space-y-4">
@@ -31,13 +33,11 @@ export const PublicDashboardPage: React.FC = () => {
           <Skeleton className="h-96 w-full" />
         </div>
       ) : read.state === "error" ? (
-        <ErrorDetailsProvider show={false}>
-          <QueryErrorState
-            error={read.error}
-            title="This dashboard is not available right now."
-            onRetry={() => void read.refetch()}
-          />
-        </ErrorDetailsProvider>
+        <QueryErrorState
+          error={read.error}
+          title="This dashboard is not available right now."
+          onRetry={() => void read.refetch()}
+        />
       ) : dashboard ? (
         <DashboardView dashboard={dashboard} variant="public" canEdit={false} saving={false} onSave={noSave} />
       ) : (
@@ -53,5 +53,6 @@ export const PublicDashboardPage: React.FC = () => {
         />
       )}
     </div>
+    </ErrorDetailsProvider>
   );
 };

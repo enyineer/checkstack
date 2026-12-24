@@ -36,6 +36,7 @@ export const CHECK_TRIAGE_KIND = defineTriageIssueKind({
   id: "check",
   label: "Check",
   reason: "Failing check",
+  canReportDown: true,
 });
 
 /**

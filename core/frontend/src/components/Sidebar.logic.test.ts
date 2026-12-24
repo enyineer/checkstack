@@ -29,6 +29,7 @@ import {
   effectiveSidebarMode,
   nextBackTo,
   revealGroupOf,
+  revealNeedsAppList,
   revealNeedsDockedList,
   type NavLike,
 } from "./Sidebar.logic";
@@ -589,5 +590,16 @@ describe("revealGroupOf / revealNeedsDockedList", () => {
     expect(revealNeedsDockedList({ anchor: "nav:route:incident.list" })).toBe(true);
     expect(revealNeedsDockedList({ anchor: "nav:node:systems" })).toBe(false);
     expect(revealNeedsDockedList({ anchor: undefined })).toBe(false);
+  });
+});
+
+describe("revealNeedsAppList", () => {
+  it("brings the app's own list back for its entries, also on a settings page", () => {
+    expect(revealNeedsAppList({ anchor: "nav:route:catalog.groups" })).toBe(true);
+    expect(revealNeedsAppList({ anchor: "nav:node:systems" })).toBe(true);
+    expect(revealNeedsAppList({ anchor: "nav:node:settings" })).toBe(true);
+    expect(revealNeedsAppList({ anchor: "nav:settings:auth.profile" })).toBe(false);
+    expect(revealNeedsAppList({ anchor: "notification.bell" })).toBe(false);
+    expect(revealNeedsAppList({ anchor: undefined })).toBe(false);
   });
 });

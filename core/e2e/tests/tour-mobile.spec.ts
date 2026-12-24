@@ -13,7 +13,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *     on a phone the sidebar is a closed drawer, and on any narrow screen a
  *     group can be folded, so the anchor had no box. The shell now reveals the
  *     entry (opens the drawer, unfolds the group), and a step whose element is
- *     nowhere says "This is on another page." instead of staying silent.
+ *     nowhere says so instead of staying silent.
  *
  * The "catalog.systems" chapter has a step ("Use groups") anchored on a
  * sidebar CHILD entry, the entry that is folded away or inside the drawer.
@@ -66,6 +66,8 @@ for (const viewport of VIEWPORTS) {
       page,
     }) => {
       await openTour(page);
+      // Opening the tour leaves the page where it is.
+      expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
       // At most half the viewport, anchored to the bottom edge.
       const box = await dock(page).boundingBox();
@@ -239,13 +241,14 @@ for (const viewport of VIEWPORTS) {
         .click();
       const message = page.getByTestId("tour-anchor-missing");
       await expect(message).toBeVisible({ timeout: 10_000 });
-      await expect(message).toContainText("This is on another page.");
+      await expect(message).toContainText("Your menu does not have this entry.");
       // Readable without scrolling the dock by hand.
       await expect(message).toBeInViewport({ ratio: 1 });
-      // The dock opened again so the message is readable, with "Open it" beside.
+      // The dock opened again so the message is readable, and the step's one
+      // button still leads to the page.
       await expect(dock(page)).toHaveAttribute("data-collapsed", "false");
       await expect(
-        groupsStep(page).getByRole("button", { name: "Open it" }),
+        groupsStep(page).getByRole("button", { name: /^Open / }),
       ).toBeVisible();
       await expect(page.getByTestId("tour-highlight")).toHaveCount(0);
     });

@@ -193,6 +193,42 @@ const publishedPage = (
   ...over,
 });
 
+/**
+ * The three answers a visitor waits for. The page may only say "confirmed" or
+ * "unsubscribed" when that is true, so a server that cannot reach its database
+ * must fail the call instead of answering ok (it once did, and the page thanked
+ * people for a subscription that was never stored).
+ */
+describe("SubscriberService - a failure is never a success", () => {
+  const down = () => {
+    throw new Error("connect ECONNREFUSED 10.0.0.5:5432");
+  };
+  const service = new SubscriberService({
+    db: {
+      select: down,
+      delete: down,
+      transaction: async () => down(),
+    } as unknown as SafeDatabase<typeof schema>,
+    logger: noopLogger,
+    mailer: { sendRaw: async () => {} },
+    baseUrl: "https://example.com",
+    registry: registryOf([]),
+    rpcClient: noRpc,
+  });
+
+  test("subscribe", async () => {
+    await expect(service.subscribe({ slug: "acme", email: "a@x.com" })).rejects.toThrow();
+  });
+
+  test("the link of a confirmation mail", async () => {
+    await expect(service.verify({ token: "t" })).rejects.toThrow();
+  });
+
+  test("the unsubscribe link", async () => {
+    await expect(service.unsubscribe({ token: "t" })).rejects.toThrow();
+  });
+});
+
 describe("SubscriberService.notifyForSystems (send-time scoping)", () => {
   test("does NOT email when the affected system is outside the page's live scope", async () => {
     const { mailer, sent } = recordingMailer();

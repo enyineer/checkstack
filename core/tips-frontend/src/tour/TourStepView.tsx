@@ -5,8 +5,8 @@ import type { StepViewData } from "./view-types";
 
 /**
  * One step: the text in the user's words, where it lives ("Show me where"
- * rings the real element, "Open it" goes to the page) and, when the person may
- * do it, one action to try right now.
+ * rings the real element) and ONE button that leads there. The current step has
+ * the filled button and the colored border; a finished one has a check mark.
  */
 export function TourStepView({
   step,
@@ -15,7 +15,6 @@ export function TourStepView({
   onSelect,
   onShow,
   onOpen,
-  onAction,
 }: {
   step: StepViewData;
   index: number;
@@ -24,7 +23,6 @@ export function TourStepView({
   /** "Show me where": select the step and ring (reveal) its anchor. */
   onShow: () => void;
   onOpen: () => void;
-  onAction: () => void;
 }): React.ReactElement {
   // The explanation can sit below the fold of a short dock: bring it into view.
   const missingRef = useRef<HTMLParagraphElement>(null);
@@ -56,7 +54,6 @@ export function TourStepView({
             variant="ghost"
             size="inline"
             onClick={onSelect}
-            aria-expanded={active}
             className={cn(
               "flex w-full justify-start text-left text-sm font-semibold hover:bg-transparent",
               touchTargetHeight,
@@ -68,7 +65,7 @@ export function TourStepView({
           <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
             {step.text}
           </p>
-          {(step.canOpen || step.hasAnchor || step.action) && (
+          {(step.open || step.hasAnchor) && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {step.hasAnchor && (
                 <Button size="sm" variant="secondary" onClick={onShow}>
@@ -76,15 +73,14 @@ export function TourStepView({
                   Show me where
                 </Button>
               )}
-              {step.canOpen && (
-                <Button size="sm" variant="secondary" onClick={onOpen}>
-                  Open it
+              {step.open && (
+                <Button
+                  size="sm"
+                  variant={active ? "primary" : "secondary"}
+                  onClick={onOpen}
+                >
+                  {step.open.label}
                   <ArrowRight className="size-3.5" aria-hidden />
-                </Button>
-              )}
-              {step.action && (
-                <Button size="sm" variant="primary" onClick={onAction}>
-                  {step.action.label}
                 </Button>
               )}
             </div>
@@ -96,8 +92,10 @@ export function TourStepView({
               data-testid="tour-anchor-missing"
               className="mt-3 rounded border border-border bg-surface-inset px-2 py-1.5 text-sm text-foreground"
             >
-              This is on another page.
-              {step.canOpen && " Open it to see it there."}
+              {step.anchorMissing === "menu"
+                ? "Your menu does not have this entry."
+                : "This is on another page."}
+              {step.open && ` Choose "${step.open.label}" to see it there.`}
             </p>
           )}
         </div>

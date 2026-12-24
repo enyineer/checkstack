@@ -15,6 +15,7 @@ import {
   overrideIssue,
   overrideRange,
   previewDraft,
+  previewRange,
   scheduleIssues,
   type ScheduleDraft,
 } from "./schedule.logic";
@@ -94,7 +95,7 @@ describe("deriveScheduleErrors", () => {
     ];
     expect(
       deriveScheduleErrors({ draft: second }).layer[second.layers[0]!.key],
-    ).toContain("restriction");
+    ).toContain("time window");
   });
 
   test("a simultaneous layer needs no rotation length", () => {
@@ -233,7 +234,7 @@ describe("previewDraft", () => {
 
 describe("descriptions", () => {
   test("describeDays", () => {
-    expect(describeDays({ days: [1, 2, 3, 4, 5] })).toBe("Mon-Fri");
+    expect(describeDays({ days: [1, 2, 3, 4, 5] })).toBe("Mon to Fri");
     expect(describeDays({ days: [6, 7] })).toBe("Sat, Sun");
     expect(describeDays({ days: [1, 3] })).toBe("Mon, Wed");
     expect(describeDays({ days: [1, 2, 3, 4, 5, 6, 7] })).toBe("every day");
@@ -242,17 +243,35 @@ describe("descriptions", () => {
   test("describeLayer reads like a sentence", () => {
     const layer = filled().layers[0]!;
     expect(describeLayer({ layer })).toBe(
-      "2 people. Rotates every week, handoff 09:00. Always on.",
+      "2 people. Rotates every week, handoff 9:00 AM. Always on.",
     );
     layer.rotationLength = 2;
     layer.restrictions = [
       { days: [1, 2, 3, 4, 5], start: "09:00", end: "17:00" },
     ];
     expect(describeLayer({ layer })).toBe(
-      "2 people. Rotates every 2 weeks, handoff 09:00. Mon-Fri 09:00-17:00.",
+      "2 people. Rotates every 2 weeks, handoff 9:00 AM. On call Mon to Fri, 9:00 AM to 5:00 PM.",
     );
     layer.simultaneous = true;
     expect(describeLayer({ layer })).toContain("Everyone on call together");
+  });
+
+  test("a layer without people says so instead of '0 people. Always on.' (GH-64)", () => {
+    const layer = newScheduleDraft({ now, timeZone: "UTC" }).layers[0]!;
+    const text = describeLayer({ layer });
+    expect(text).toStartWith("Nobody yet");
+    expect(text).not.toContain("0 people");
+    expect(text).not.toContain("Always on");
+  });
+
+  test("the preview covers whole days in the schedule's zone, also across a clock change", () => {
+    const range = previewRange({
+      now: new Date("2026-03-20T16:30:00Z"),
+      timeZone: "Europe/Berlin",
+    });
+    expect(range.from.toISOString()).toBe("2026-03-19T23:00:00.000Z");
+    // Summer time starts on 29 March: midnight is an hour earlier in UTC.
+    expect(range.to.toISOString()).toBe("2026-04-02T22:00:00.000Z");
   });
 });
 

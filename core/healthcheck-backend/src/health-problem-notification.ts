@@ -101,7 +101,7 @@ function wording({
     }
     case "flapping": {
       return {
-        title: `${evidence.checkName} is flapping on ${where({ evidence })}`,
+        title: `${evidence.checkName} keeps failing on ${where({ evidence })}`,
         body: `Health check ${check} on ${place} failed again shortly after it recovered.${flaps} You will hear again when it has been stable.`,
       };
     }

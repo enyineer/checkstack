@@ -3,8 +3,8 @@ import type { CollectorDto } from "@checkstack/healthcheck-common";
 import {
   buildLocationStrip,
   collectorInfosForRun,
-  decidingRuleText,
-  failingRules,
+  runFailingRules,
+  runReason,
   findLastHealthyRun,
   isTransportFailure,
   ruleFilterOptions,
@@ -79,25 +79,30 @@ describe("verdicts", () => {
 });
 
 describe("failing rules", () => {
-  it("lists the deciding rule first and words the row", () => {
-    const rules = failingRules(failingResult());
-    expect(rules).toEqual([{ key: "k1", text: "Status code should be 200, but was 500", deciding: true }]);
-    expect(decidingRuleText({ status: "unhealthy", result: failingResult() })).toBe(
-      "Status code should be 200, but was 500",
+  it("words the row in labels, never the stored message or raw keys", () => {
+    expect(runFailingRules({ result: failingResult() })).toEqual([
+      { key: "k1", text: "Unknown check item: Status code is 200" },
+    ]);
+    expect(runReason({ status: "unhealthy", result: failingResult() })).toContain("status code");
+    expect(runReason({ status: "unhealthy", result: transportResult })).toBe(
+      "Could not connect: connection refused",
     );
-    expect(decidingRuleText({ status: "unhealthy", result: transportResult })).toBe("connect ECONNREFUSED");
-    expect(decidingRuleText({ status: "healthy", result: failingResult() })).toBeUndefined();
+    expect(runReason({ status: "healthy", result: failingResult() })).toBeUndefined();
+    // A row that came without its result (the public history) has no reason to show.
+    expect(runReason({ status: "unhealthy" })).toBeUndefined();
   });
 
-  it("treats the first failure of a pre-v2 run as deciding", () => {
+  it("reads the rules of a pre-v2 run too", () => {
     const legacy = {
       metadata: {
         collectors: {
-          e1: { _assertions: [{ key: "a", field: "x", operator: "equals", value: "1", passed: false }] },
+          e1: { _assertions: [{ key: "a", field: "rowCount", operator: "equals", value: "1", passed: false }] },
         },
       },
     };
-    expect(failingRules(legacy)).toEqual([{ key: "a", text: "x equals 1", deciding: true }]);
+    expect(runFailingRules({ result: legacy })).toEqual([
+      { key: "a", text: "Unknown check item: Row count is 1" },
+    ]);
   });
 });
 
@@ -131,6 +136,7 @@ describe("the server's explanation", () => {
         key: "occurrenceCount|lessThan|1",
         itemId: "b",
         itemLabel: "“Player <*> was kicked” pattern",
+        where: "“Player <*> was kicked” pattern",
         state: "fail" as const,
         deciding: true,
         rule: "Occurrences is less than 1",
@@ -144,6 +150,7 @@ describe("the server's explanation", () => {
         key: "occurrenceCount|lessThan|3",
         itemId: "a",
         itemLabel: "“Player <*> joined” pattern",
+        where: "“Player <*> joined” pattern",
         state: "pass" as const,
         deciding: false,
         rule: "Occurrences is less than 3",
@@ -157,7 +164,7 @@ describe("the server's explanation", () => {
 
   it("is the list row text, naming the item and the field label", () => {
     expect(
-      decidingRuleText({ status: "unhealthy", result: failingResult(), explanation }),
+      runReason({ status: "unhealthy", result: failingResult(), explanation }),
     ).toBe(explanation.headline);
   });
 

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { extractErrorMessage } from "@checkstack/common";
 import type { Logger } from "@checkstack/common";
 import type { TemplateContext } from "@checkstack/template-engine";
@@ -115,6 +116,23 @@ export interface CollectorOutcome {
   storedResult: Record<string, unknown>;
 }
 
+/** The strategy's word for where it connects; a hook that throws never fails the run. */
+function describeTarget({
+  strategy,
+  config,
+}: {
+  strategy: HealthCheckStrategy;
+  config: unknown;
+}): string | undefined {
+  const parsed = z.record(z.string(), z.unknown()).safeParse(config);
+  if (!parsed.success) return undefined;
+  try {
+    return strategy.describeTarget?.({ config: parsed.data });
+  } catch {
+    return undefined;
+  }
+}
+
 /** The result of running a check's transport + collectors, sink-agnostic. */
 export interface HealthCheckCollectionOutcome {
   /** Whether the transport client was successfully built. */
@@ -147,6 +165,8 @@ export interface HealthCheckCollectionOutcome {
   verdict: CollectionVerdict;
   /** The thrown error when {@link aborted}; callers classify its stage. */
   abortError?: unknown;
+  /** Where the check connected to ("orders-db:5432"), from the rendered config, when {@link aborted}. */
+  target?: string;
   /** The first failure message, when there was one. */
   errorMessage?: string;
   /** Each non-skipped collector's stored result, keyed by its storage key. */
@@ -287,6 +307,7 @@ export async function runHealthCheckCollection<TEntry>({
   const start = performance.now();
 
   let connected = false;
+  let target: string | undefined;
   let connectionTimeMs: number | undefined;
   let connectedClient:
     | Awaited<ReturnType<HealthCheckStrategy["createClient"]>>
@@ -335,6 +356,7 @@ export async function runHealthCheckCollection<TEntry>({
         schema: strategy.config.schema,
         context: templateContext,
       });
+      target = describeTarget({ strategy, config: renderedStrategyConfig });
       const built = await strategy.createClient({
         config: renderedStrategyConfig,
         signal,
@@ -465,6 +487,7 @@ export async function runHealthCheckCollection<TEntry>({
       hasCollectorError: true,
       verdict: "unhealthy",
       abortError: error,
+      ...(target ? { target } : {}),
       errorMessage: errorMessage ?? extractErrorMessage(error),
       collectorResults,
     };

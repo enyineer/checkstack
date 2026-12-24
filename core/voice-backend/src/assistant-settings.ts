@@ -55,7 +55,7 @@ export function createAssistantSettingsService({
         available: false,
         reason:
           connections.length === 0
-            ? "No AI connection exists yet. Add an OpenAI-compatible connection under Settings > Integrations, then choose it here."
+            ? "No AI connection exists yet."
             : "No connection is chosen, so calls speak their fixed texts.",
       };
     }

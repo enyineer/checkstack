@@ -78,8 +78,8 @@ export async function validateWebhookUrl({
       return {
         ok: false,
         error:
-          "Refusing to deliver to a private/internal/reserved address. " +
-          "The URL must point at a publicly reachable host.",
+          "Addresses inside your own network are blocked for safety. " +
+          "Use an address that is reachable from the internet.",
       };
     }
     return {

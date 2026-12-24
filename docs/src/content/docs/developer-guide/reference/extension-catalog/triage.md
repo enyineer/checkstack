@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/triage-common`. This page is ge
 
 ### `triage.home.group-actions`
 
-Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and gates itself on its own contract (`useGatedMutation`). Mounted only for expanded rows, so it costs nothing for collapsed ones; keep it lean anyway (no per-row queries; see the performance rule on per-row slot fillers).
+Extra actions of one system in Home's table, next to Acknowledge and Remind me later in the EXPANDED row. A filler renders buttons (`size="sm"`) or nothing, and gates itself on its own contract (`useGatedMutation`). Mounted only for expanded rows, so it costs nothing for collapsed ones; keep it lean anyway (no per-row queries; see the performance rule on per-row slot fillers).
 
 - Export: `TriageGroupActionsSlot` from `@checkstack/triage-common`
 - Defined in: `core/triage-common/src/slots.ts`
@@ -67,9 +67,31 @@ ext.slot(TriageGroupDetailSlot, {
 });
 ```
 
+### `triage.home.no-systems`
+
+What Home shows in place of the verdict before the first system exists. The catalog fills it (it owns systems) with one card that says how to start, or whom to ask for somebody who may not add systems. With no filler Home says in one line that there are no systems yet.
+
+- Export: `TriageNoSystemsSlot` from `@checkstack/triage-common`
+- Defined in: `core/triage-common/src/slots.ts`
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { TriageNoSystemsSlot } from "@checkstack/triage-common";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(TriageNoSystemsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // renders without props
+});
+```
+
 ### `triage.home.owner-assign`
 
-The "Assign" action next to "No owner" in Home's owner column. The catalog fills it (it owns ownership): a link to the system's ownership settings, rendered ONLY when the caller may manage that system. With no filler, or for a caller who may not manage the system, the row just says "No owner". Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
+The "Assign" action next to "No owning team" in Home's owner column. The catalog fills it (it owns ownership): a link to the system's ownership settings, rendered ONLY when the caller may manage that system. With no filler, or for a caller who may not manage the system, the row just says "No owning team". Mounted for ownerless rows only; keep it lean (see the per-row slot rule).
 
 - Export: `TriageOwnerAssignSlot` from `@checkstack/triage-common`
 - Defined in: `core/triage-common/src/slots.ts`
@@ -166,7 +188,7 @@ ext.slot(WallLinkEnvironmentPickerSlot, {
 
 ### `triage.wall-link.view`
 
-Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker. The dashboards plugin fills it for `dashboard`.
+Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker and the target's name. The dashboards plugin fills it for `dashboard`.
 
 - Export: `WallLinkViewSlot` from `@checkstack/triage-common`
 - Defined in: `core/triage-common/src/slots.ts`
@@ -194,6 +216,8 @@ label: Text;
 scopeOf: (args: { targetId: string }) => WallLinkScope;
 /** The target a stored scope of this view points at (the inverse of `scopeOf`), so the manager list can name it ("Dashboard: Ops"). `undefined` when the scope is not this view's. */
 targetIdOf: (args: { scope: WallLinkScope }) => string | undefined;
+/** The name of a stored target, for the list of wall links ("Production overview"). It renders text only, and says so in words when the reader may not see the target or it is gone. */
+TargetName: React.ComponentType<{ targetId: string }>;
 /** The create dialog's target picker for this view (a dashboard picker). */
 TargetPicker: React.ComponentType<WallLinkTargetPickerProps>;
 ```
@@ -210,6 +234,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(WallLinkViewSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: WallLinkViewProps
-  metadata: { viewId, label, scopeOf, targetIdOf, TargetPicker }, // required fields of WallLinkViewMetadata
+  metadata: { viewId, label, scopeOf, targetIdOf, TargetName, TargetPicker }, // required fields of WallLinkViewMetadata
 });
 ```

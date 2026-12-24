@@ -31,9 +31,9 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Sign-in | `/settings/sign-in` | Sign-in strategies, registration and the MCP server |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user. **New announcement** (`/settings/announcements/new`) and each row's edit action (`/settings/announcements/<id>/edit`) open the announcement editor: the message and severity, where it shows and for whom, the schedule, and a live preview of the banner and the Home card |
 | Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status that links to the storage backend setup page |
-| Integrations | `/settings/integrations` | Connections to Jira, Slack, webhooks and other providers |
+| Integrations | `/settings/integrations` | Accounts Checkstack uses to talk to other tools, for example Jira |
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
-| Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and delivery attempts |
+| Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and deliveries |
 | Backstage | `/settings/backstage` | The Backstage import preview, team sync and identity matching (**Setup**), and the review of links between components and systems (**Links**). Shown when the Backstage plugin is installed |
 | Telemetry | `/settings/telemetry` | Telemetry sources and the log, metric and trace stream lists |
 | Wall links | `/settings/wall-links` | Read-only links that show Home's wall screen or one dashboard without signing in (see [Wall links for TVs and dashboards](/checkstack/user-guide/guides/wall-links/)) |

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { cn } from "../utils";
 
 export interface Fact {
@@ -28,7 +28,10 @@ export interface FactListProps {
   divided?: boolean;
   /** Render every value in the mono face (ids, hosts, versions, hashes). */
   mono?: boolean;
-  /** Inline layout only: a fixed label column width, a CSS length ("10rem"). */
+  /**
+   * Inline layout only: a fixed label column width, a CSS length ("10rem"). From
+   * `10rem` up a phone has no room left for the value: the label goes above it.
+   */
   labelWidth?: string;
   className?: string;
 }
@@ -39,6 +42,14 @@ const COLUMNS_CLASS: Record<1 | 2 | 3 | 4, string> = {
   3: "sm:grid-cols-3",
   4: "sm:grid-cols-2 lg:grid-cols-4",
 };
+
+/** Widths in rem that take half a phone's row or more. */
+const WIDE_LABEL_REM = 10;
+
+function isWideLabel(labelWidth: string | undefined): boolean {
+  const rem = /^([\d.]+)rem$/.exec(labelWidth ?? "")?.[1];
+  return rem !== undefined && Number(rem) >= WIDE_LABEL_REM;
+}
 
 /**
  * A compact label/value list (`<dl>`). Falsy entries are skipped, so optional
@@ -59,6 +70,7 @@ export function FactList({
 }: FactListProps) {
   const shown = facts.flatMap((fact) => (fact ? [fact] : []));
   const stacked = layout === "stacked";
+  const wide = isWideLabel(labelWidth);
   const textClass = size === "sm" ? "text-xs" : "text-sm";
   return (
     <dl
@@ -69,14 +81,18 @@ export function FactList({
           ? cn("grid-cols-1 gap-x-6 gap-y-3", COLUMNS_CLASS[columns])
           : cn(
               "gap-x-4",
-              labelWidth ? "" : "grid-cols-[minmax(0,auto)_minmax(0,1fr)]",
+              labelWidth
+                ? wide
+                  ? "grid-cols-1 sm:grid-cols-[minmax(0,var(--fact-label))_minmax(0,1fr)]"
+                  : "grid-cols-[minmax(0,var(--fact-label))_minmax(0,1fr)]"
+                : "grid-cols-[minmax(0,auto)_minmax(0,1fr)]",
               divided ? "gap-y-0" : "gap-y-1",
             ),
         className,
       )}
       style={
         !stacked && labelWidth
-          ? { gridTemplateColumns: `minmax(0,${labelWidth}) minmax(0,1fr)` }
+          ? ({ "--fact-label": labelWidth } as CSSProperties)
           : undefined
       }
     >
@@ -87,6 +103,8 @@ export function FactList({
             stacked ? "min-w-0" : "contents",
             divided && !stacked && "[&>dd]:border-t [&>dd]:border-border [&>dt]:border-t [&>dt]:border-border",
             divided && !stacked && index === 0 && "[&>dd]:border-t-0 [&>dt]:border-t-0",
+            // One row per fact on a phone: no line between a label and its value.
+            wide && !stacked && "max-sm:[&>dd]:border-t-0 max-sm:[&>dd]:pt-0",
           )}
         >
           <dt

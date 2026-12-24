@@ -90,7 +90,7 @@ export function sloEditorSections({
   return [
     { id: "scope", title: "What to measure" },
     { id: "objective", title: "Target" },
-    { id: "budget", title: "Error budget" },
+    { id: "budget", title: "Allowed downtime" },
     ...(mode === "create" ? [{ id: "ownership" as const, title: "Ownership" }] : []),
   ];
 }
@@ -230,11 +230,11 @@ export function sloScopeSummary({
 
 /** "Counts all downtime, planned maintenance included". */
 export function sloBudgetSummary({ value }: { value: Record<string, unknown> }): string {
-  const upstream =
-    value.dependencyExclusion === "self-only" ? "Ignores upstream outages" : "Counts all downtime";
+  const outages =
+    value.dependencyExclusion === "self-only" ? "Ignores outages of dependencies" : "Counts all downtime";
   const maintenance =
     value.excludeMaintenanceWindows === true
       ? "planned maintenance excluded"
       : "planned maintenance included";
-  return `${upstream}, ${maintenance}`;
+  return `${outages}, ${maintenance}`;
 }

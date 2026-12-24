@@ -118,8 +118,9 @@ export function TeamDestinationFields({
       />
       {mode === "edit" && (
         <p className="text-xs text-muted-foreground">
-          Secret fields (webhook URLs, tokens) are not shown: leave them blank to keep them. A changed
-          address stops delivery until you confirm the code sent there.
+          {keptSecrets.length > 0 &&
+            "Saved secrets are not shown: leave a field blank to keep its value. "}
+          A changed address stops delivery until you confirm the code sent there.
         </p>
       )}
     </div>

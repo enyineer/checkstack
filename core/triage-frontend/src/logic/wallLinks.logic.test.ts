@@ -6,7 +6,6 @@ import {
   validateWallLinkDraft,
   visibleWallLinkErrors,
   wallLinkScopeSummary,
-  wallLinkStatusDisplay,
   wallLinkUrl,
 } from "./wallLinks.logic";
 import { wallTokenFromHash } from "./wall.logic";
@@ -38,12 +37,6 @@ describe("wallLinks.logic", () => {
   it("labels expiry choices", () => {
     expect(expiryChoiceLabel(0)).toBe("Never (until revoked)");
     expect(expiryChoiceLabel(30)).toBe("30 days");
-  });
-
-  it("maps status to a chip", () => {
-    expect(wallLinkStatusDisplay({ link: { status: "active" } }).label).toBe("Active");
-    expect(wallLinkStatusDisplay({ link: { status: "expired" } }).status).toBe("down");
-    expect(wallLinkStatusDisplay({ link: { status: "revoked" } }).status).toBe("neutral");
   });
 
   it("sorts active first, then newest", () => {
@@ -98,15 +91,6 @@ describe("wallLinks.logic", () => {
     });
     expect(url).toBe(`https://checkstack.example/triage/wall#${token}`);
     expect(wallTokenFromHash({ hash: new URL(url).hash })).toBe(token);
-  });
-
-  it("summarizes a dashboard link by its name, or generically when unknown", () => {
-    const scope = { kind: "dashboard" as const, dashboardId: "d1" };
-    const viewTarget = { label: "Dashboard", targetId: "d1" };
-    expect(
-      wallLinkScopeSummary({ scope, names: new Map([["d1", "Ops"]]), viewTarget }),
-    ).toBe("Dashboard: Ops");
-    expect(wallLinkScopeSummary({ scope, names: new Map(), viewTarget })).toBe("A dashboard");
   });
 
   it("asks for a dashboard when none is picked", () => {

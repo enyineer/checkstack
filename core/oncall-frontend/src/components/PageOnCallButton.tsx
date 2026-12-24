@@ -12,12 +12,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Tooltip,
   DialogCancel,
 } from "@checkstack/ui";
+import { CatalogApi } from "@checkstack/catalog-common";
 import { OncallApi } from "../api";
+import { alertPlan, alertQuestion } from "../onCallView.logic";
 
-/** Why the button is off (null when on-call can be paged). */
+/** Why the people on call cannot be alerted now (null when they can). */
 function disabledReason({
   loading,
   result,
@@ -30,98 +31,123 @@ function disabledReason({
   if (result.unknownReason) {
     return `Who is on call is unknown: ${result.unknownReason}`;
   }
+  if (alertPlan({ escalation: result.escalation }).steps.length === 0) {
+    return "There is nobody to alert: nobody is on call right now.";
+  }
   return null;
 }
 
 export interface PageOnCallButtonProps {
   systemId: string;
+  /** Named in the question; read from the catalog when the caller has only the id. */
+  systemName?: string;
   problemId?: string;
   incidentId?: string;
-  /** Shown in the page. */
+  /** Shown in the alert. */
   message?: string;
 }
 
 /**
- * "Page on-call": notifies the people on call for the system right now, on
- * every channel they use, and escalates until somebody acknowledges.
+ * "Alert the people on call": notifies them for the system right now, on every
+ * channel they use, and escalates until somebody acknowledges. The question
+ * names who is alerted, for which system, and who is next.
  *
  * Renders nothing until the access verdict is known (no flash) and nothing
- * when the caller may not page, or when nobody is set up to be on call for the
- * system. Disabled with a reason while the answer is not known.
+ * when the caller may not do it, or when nobody is set up to be on call for
+ * the system. While it cannot be used the reason is written under the button:
+ * a tooltip does not exist on a phone.
  */
 export const PageOnCallButton: React.FC<PageOnCallButtonProps> = ({
   systemId,
+  systemName,
   problemId,
   incidentId,
   message,
 }) => {
   const client = usePluginClient(OncallApi);
+  const catalogClient = usePluginClient(CatalogApi);
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const onCall = client.whoIsOnCallForSystem.useGatedQuery({ systemId });
-  const page = client.pageSystem.useGatedMutation({
+  // Enrichment: without the name the question still names the people.
+  const system = readyData(
+    catalogClient.getSystem.useGatedQuery(
+      { systemId },
+      { enabled: systemName === undefined && open },
+    ),
+  );
+  const alertMutation = client.pageSystem.useGatedMutation({
     gateInput: { systemId },
-    toast: { ok: "The people on call are alerted.", fail: "Could not alert the people on call" },
-    // The toast cannot carry a link: open the page so its timeline is in view.
+    toast: {
+      ok: "The people on call are alerted.",
+      fail: "Could not alert the people on call",
+    },
+    // The toast cannot carry a link: open the alert so its timeline is in view.
     onSuccess: ({ pageId }) => {
       setOpen(false);
       void navigate(resolveRoute(oncallRoutes.routes.pageDetail, { pageId }));
     },
   });
-  if (page.accessLoading || !page.allowed) return null;
+  if (alertMutation.accessLoading || !alertMutation.allowed) return null;
 
   const result = readyData(onCall);
   if (result && !result.attached) return null;
 
-  const reason = disabledReason({
-    loading: onCall.state === "loading" || onCall.state === "idle",
-    result,
-  });
-  const disabled = reason !== null;
-
-  const trigger = (
-    <Button
-      variant="secondary"
-      disabled={disabled}
-      onClick={() => setOpen(true)}
-    >
-      <BellRing className="mr-2 h-4 w-4" aria-hidden />
-      Page on-call
-    </Button>
-  );
+  const loading = onCall.state === "loading" || onCall.state === "idle";
+  const reason = disabledReason({ loading, result });
+  const question = result
+    ? alertQuestion({
+        plan: alertPlan({ escalation: result.escalation }),
+        systemName: systemName ?? system?.name,
+      })
+    : null;
 
   return (
-    <>
-      {disabled && reason ? (
-        <Tooltip content={reason}>
-          <span tabIndex={0}>{trigger}</span>
-        </Tooltip>
-      ) : (
-        trigger
+    <div className="space-y-1">
+      <Button
+        variant="secondary"
+        disabled={reason !== null}
+        aria-describedby={reason ? `oncall-alert-reason-${systemId}` : undefined}
+        onClick={() => setOpen(true)}
+      >
+        <BellRing className="mr-2 h-4 w-4" aria-hidden />
+        Alert the people on call
+      </Button>
+      {reason && (
+        <p
+          id={`oncall-alert-reason-${systemId}`}
+          className="max-w-xs text-xs text-muted-foreground"
+        >
+          {reason}
+        </p>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open && question !== null} onOpenChange={setOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Page the people on call?</DialogTitle>
+            <DialogTitle>{question?.title}</DialogTitle>
             <DialogDescription>
-              They are notified right away on every channel they use, including
-              phone calls, even during quiet hours. If nobody acknowledges, the
-              page escalates to the next level.
+              {question?.next} They are notified right away on every channel
+              they use, including phone calls, even during quiet hours.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <DialogCancel onClick={() => setOpen(false)}>Cancel</DialogCancel>
             <Button
-              disabled={page.isPending}
+              disabled={alertMutation.isPending}
               onClick={() =>
-                page.mutate({ systemId, problemId, incidentId, message })
+                alertMutation.mutate({
+                  systemId,
+                  problemId,
+                  incidentId,
+                  message,
+                })
               }
             >
-              Page now
+              Alert now
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </>
+    </div>
   );
 };

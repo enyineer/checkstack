@@ -578,7 +578,8 @@ export function EditorSaveBar({
   const jump = React.useRef(onJump);
   jump.current = onJump;
   const attempt = React.useCallback(() => {
-    setAttempted(true);
+    // A save that nothing blocks starts the next step of a wizard quietly.
+    setAttempted(firstIssue.current !== undefined);
     if (firstIssue.current !== undefined) jump.current(firstIssue.current);
   }, []);
   React.useEffect(() => {
@@ -614,7 +615,7 @@ export function EditorSaveBar({
     <div
       ref={barRef}
       className={cn(
-        "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
+        "@container sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so
         // the actions clear the system gesture bar.
         compact
@@ -669,8 +670,14 @@ export function EditorSaveBar({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`. */}
-        <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
+        {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`.
+            With a publish button there are up to four, so the BAR has to be wide. */}
+        <div
+          className={cn(
+            "min-w-0 basis-full text-sm",
+            publish ? "@[48rem]:flex-1 @[48rem]:basis-0" : "sm:flex-1 sm:basis-0",
+          )}
+        >
           {warning ? (
             <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>
               {warningAnchor ? (

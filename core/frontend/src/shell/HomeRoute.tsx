@@ -12,6 +12,7 @@ import {
   useHomeAttention,
   useHomeLayout,
   useHomeTopSettled,
+  useKioskMode,
   useSlotExtensions,
   type HomeSectionContext,
   type HomeSectionMetadata,
@@ -26,6 +27,7 @@ import {
   SectionFooterRow,
   Skeleton,
   Label,
+  cn,
 } from "@checkstack/ui";
 import {
   homeBands,
@@ -184,6 +186,8 @@ export function HomeRoute({
     useApi(accessApiRef).useGatePrincipal();
   const attention = useHomeAttention();
   const layout = useHomeLayout();
+  // A wall screen uses its whole width and offers nothing to click.
+  const kiosk = useKioskMode().active;
   // The user's fold/unfold choices this visit, keyed by section id. Never
   // derived from data: a refetch, a new attention state or a filter change
   // must not undo what the user did (see `isSectionCollapsed`).
@@ -263,9 +267,15 @@ export function HomeRoute({
     );
     return () => clearTimeout(timer);
   }, [topBandLoaded, topLoaders.length, settleTimeoutMs]);
-  const topBandSettled =
+  const settledNow =
     topBandLoaded &&
     (topLoaders.length === 0 || topReportedSettled || settleTimedOut);
+  // Settled ONCE is settled for this visit: a scope switch or a failed refresh
+  // puts the top band back to "loading", and unmounting the lower band for it
+  // would throw away what was opened there and send all its reads again.
+  const [wasSettled, setWasSettled] = useState(false);
+  if (settledNow && !wasSettled) setWasSettled(true);
+  const topBandSettled = settledNow || wasSettled;
 
   // Which sections are allowed is unknown until the caller's facts arrive:
   // show the loading frame of the section that will render the header (the
@@ -331,10 +341,13 @@ export function HomeRoute({
 
   const setHidden = layout.setHiddenSections;
   const lowerBand = topBandSettled &&
-    (bands.lower.length > 0 || bands.customizable.length > 0) && (
-    <div className={`max-w-5xl ${HOME_SECTION_GAP}`} data-home-lower-band>
+    (bands.lower.length > 0 || (!kiosk && bands.customizable.length > 0)) && (
+    <div
+      className={cn(!kiosk && "max-w-5xl", HOME_SECTION_GAP)}
+      data-home-lower-band
+    >
       {renderBand(bands.lower)}
-      {setHidden && bands.customizable.length > 0 && (
+      {!kiosk && setHidden && bands.customizable.length > 0 && (
         <SectionFooterRow>
           <CustomizeHomeMenu
             customizable={bands.customizable}
@@ -351,10 +364,9 @@ export function HomeRoute({
   if (homeHeaderOwner({ sections }) === "section") {
     return (
       <div className={HOME_SECTION_GAP}>
-        {/* The header section's PageLayout ends in its own bottom padding
-            (py-3 / md:py-6); cancel it so the gap below the top band is the
-            same as between every other pair of sections. */}
-        <div className="-mb-3 md:-mb-6">{stack}</div>
+        {/* The header section's PageLayout is `flushBottom`: it leaves the gap
+            to this stack, so no two blocks can ever overlap. */}
+        {stack}
         {lowerBand}
       </div>
     );

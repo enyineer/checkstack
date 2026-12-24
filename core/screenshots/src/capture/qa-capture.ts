@@ -252,11 +252,11 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.oncall, name: "oncall-schedule-new", route: "/oncall/schedules/new", state: "New schedule" });
   add({ area: A.oncall, name: "oncall-policies", route: "/oncall/policies", state: "Escalation policies" });
   add({ area: A.oncall, name: "oncall-policy-edit", route: `/oncall/policies/${i.policy}`, state: "Policy editor" }, [i.policy]);
-  add({ area: A.oncall, name: "oncall-policy-new", route: "/oncall/policies/new", state: "New policy" });
+  add({ area: A.oncall, name: "oncall-policy-new", route: "/oncall/policies/new", state: "New escalation policy" });
   add({ area: A.oncall, name: "oncall-pages", route: "/oncall/pages", state: "Pages list", variants: D });
   add({ area: A.oncall, name: "oncall-page-detail", route: `/oncall/pages/${i.page}`, state: "Page detail" }, [i.page]);
-  add({ area: A.oncall, name: "oncall-paging-sync", route: "/oncall/paging-sync", state: "Paging sync" });
-  add({ area: A.oncall, name: "voice-flows", route: "/settings/voice", state: "Voice: call flows", variants: D });
+  add({ area: A.oncall, name: "oncall-paging-sync", route: "/oncall/paging-sync", state: "Sync with other tools" });
+  add({ area: A.oncall, name: "voice-flows", route: "/settings/voice/flows", state: "Voice: call flows", variants: D });
   for (const s of ["provider", "speech", "pronunciations", "assistant"]) {
     add({ area: A.oncall, name: `voice-${s}`, route: `/settings/voice/${s}`, state: `Voice: ${s}` });
   }
@@ -333,9 +333,9 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.home, name: "overlay-user-menu", route: "/", state: "User menu open", pre: async (p) => { await p.getByRole("button", { name: /Alex Rivera/ }).first().click({ timeout: 6000 }); await p.waitForTimeout(500); } });
   add({ area: A.home, name: "overlay-assistant-panel", route: "/", state: "Assistant side panel open", pre: async (p) => { await p.getByRole("button", { name: /assistant/i }).first().click(); await p.waitForTimeout(1200); } });
   add({ area: A.home, name: "overlay-environment-picker", route: "/", state: "Environment picker open", pre: async (p) => { await p.getByRole("button", { name: /environments/i }).first().click(); await p.waitForTimeout(600); } });
-  add({ area: A.home, name: "home-sections-expanded", route: "/", state: "Home with Reliability, Announcements and Welcome cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/, /^Welcome to Checkstack/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
+  add({ area: A.home, name: "home-sections-expanded", route: "/", state: "Home with Reliability and Announcements cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
   add({ area: A.home, name: "overlay-keyboard-shortcuts", route: "/", state: "Keyboard shortcuts dialog (desktop only: the button is max-md:hidden)", pre: clickText(/^Keyboard shortcuts/), variants: ["desktop"] });
-  add({ area: A.home, name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Welcome to Checkstack/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(600); await p.getByRole("button", { name: /Take the full tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
+  add({ area: A.home, name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Take the tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
   const dialogs: [string, string, string, RegExp][] = [
     [A.catalog, "groups-new-dialog", "/systems/groups", /^(New|Add|Create)/i],
     [A.catalog, "groups-delete-dialog", "/systems/groups", /^Delete Payments$/],
@@ -358,7 +358,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.automation, "automation-delete-dialog", "/automations", /^Delete automation/],
     [A.automation, "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
     [A.oncall, "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
-    // Paging sync adds a target with an inline form (its "New target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
+    // Sync with other tools adds one with an inline form (its "Add tool" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     [A.admin, "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
   ];
   for (const [area, name, route, re] of dialogs) {
@@ -366,7 +366,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   }
   // Delete lives in the row's "More actions" menu, not on a button of its own.
   add({ area: A.checks, name: "dialog-health-check-delete-dialog", route: "/health-checks", state: "Delete confirmation opened from the first row's More actions menu", pre: async (p) => { await p.locator("main").getByRole("button", { name: "More actions" }).first().click({ timeout: 8000 }); await p.waitForTimeout(400); await p.getByText("Delete", { exact: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
-  for (const f of ["Open", "Early signals", "Suppressed", "History"]) {
+  for (const f of ["Open", "Possible", "Ignored", "History"]) {
     add({ area: A.signals, name: `anomalies-filter-${f.toLowerCase().replaceAll(' ', "-")}`, route: "/anomalies", state: `Anomalies filter: ${f}`, pre: clickText(new RegExp(`^${f}`)), variants: ["desktop"] });
   }
   add({ area: A.home, name: "overlay-sidebar-collapsed", route: "/", state: "Sidebar collapsed", pre: async (p) => { await p.getByRole("button", { name: /collapse/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(600); }, variants: ["desktop"] });

@@ -7,6 +7,7 @@ import {
   type TemplateContext,
 } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
+import { noNames, type NamedKind, type ReaderName } from "./reader-names";
 
 /**
  * Split a bare filter expression into its top-level `&&` parts, ignoring `&&`
@@ -103,11 +104,20 @@ const OPERATOR_WORDS: Readonly<Record<string, string>> = {
 };
 
 /** `field op value`: what the condition builder writes for one comparison. */
-const COMPARISON = /^([A-Za-z_][\w.]*) (==|!=|>=|<=|>|<) ("[^"\\]*"|'[^'\\]*'|-?\d+(?:\.\d+)?|true|false)$/;
+const COMPARISON = /^([A-Za-z_][\w.]*(?:\[\d+\])?) (==|!=|>=|<=|>|<) ("[^"\\]*"|'[^'\\]*'|-?\d+(?:\.\d+)?|true|false)$/;
 const PATH = /^[A-Za-z_][\w.]*$/;
+
+/** What a field that holds an id points at: `systemId`, `systemIds[0]`, `environmentId`. */
+const NAMED_FIELD = /(?:^|\.)(system|environment)Ids?(?:\[\d+\])?$/;
+
+function namedKindOf(path: string): NamedKind | undefined {
+  return NAMED_FIELD.exec(path)?.[1] as NamedKind | undefined;
+}
 
 /** `trigger.payload.newStatus` -> `new status`: the last part of a path, as words. */
 export function readableValue(path: string): string {
+  const kind = namedKindOf(path);
+  if (kind) return kind;
   if (!PATH.test(path)) return path;
   return (path.split(".").at(-1) ?? path)
     .replaceAll("_", " ")
@@ -118,13 +128,22 @@ export function readableValue(path: string): string {
 /**
  * One part of a filter in words ("severity is high"), with the expression it
  * stands for. Anything but a plain comparison stays as the author wrote it.
+ * A system or an environment is named, never shown as an id.
  */
-export function readableExpression(expression: string): { expression: string; code?: string } {
+export function readableExpression({
+  expression,
+  names = noNames,
+}: {
+  expression: string;
+  names?: ReaderName;
+}): { expression: string; code?: string } {
   const match = COMPARISON.exec(expression.trim());
   if (!match) return { expression };
   const [, path = "", operator = "", literal = ""] = match;
   const field = readableValue(path);
-  const value = literal.replaceAll(/^["']|["']$/g, "");
+  const text = literal.replaceAll(/^["']|["']$/g, "");
+  const kind = namedKindOf(path);
+  const value = kind && text !== "" ? names({ kind, id: text }) : text;
   const words =
     literal === "true"
       ? `${field}: ${operator === "==" ? "yes" : "no"}`
@@ -150,10 +169,13 @@ export function explainFilter({
   filter,
   scope,
   filters,
+  names = noNames,
 }: {
   filter: string;
   scope: Record<string, unknown>;
   filters: FilterRegistry;
+  /** Names of the systems and environments the filter mentions. */
+  names?: ReaderName;
 }): FilterExplanation {
   const context = scope as TemplateContext;
   const evaluateOne = (expression: string): boolean =>
@@ -162,14 +184,18 @@ export function explainFilter({
   const clauses: ClauseDraft[] = splitTopLevelAnd(filter).map(
     (expression) => {
       const path = LEFT_PATH.exec(expression)?.[1];
+      const raw = path === undefined ? undefined : readPath({ path, scope });
+      const kind = path === undefined ? undefined : namedKindOf(path);
       const actual =
         path === undefined
           ? undefined
-          : describeValue(readPath({ path, scope }));
+          : kind && typeof raw === "string" && raw !== ""
+            ? names({ kind, id: raw })
+            : describeValue(raw);
       try {
-        return { ...readableExpression(expression), passed: evaluateOne(expression), actual };
+        return { ...readableExpression({ expression, names }), passed: evaluateOne(expression), actual };
       } catch (error) {
-        return { ...readableExpression(expression), actual, error: extractErrorMessage(error) };
+        return { ...readableExpression({ expression, names }), actual, error: extractErrorMessage(error) };
       }
     },
   );

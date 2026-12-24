@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import type { ContractRouterClient, AnyContractRouter } from "@orpc/contract";
 import type { PluginMetadata } from "./plugin-metadata";
 import { declareClientApiVersion, resolveApiVersion } from "./api-version";
@@ -72,7 +73,7 @@ export type InferClient<T extends ClientDefinition> =
 export function createClientDefinition<TContract extends AnyContractRouter>({
   plugin,
   contract,
-  version = resolveApiVersion({ metadata: plugin }),
+  version,
 }: {
   /** The plugin that serves the contract (its `pluginMetadata`). */
   plugin: PluginMetadata;
@@ -80,10 +81,16 @@ export function createClientDefinition<TContract extends AnyContractRouter>({
   /** The contract version to call; defaults to the plugin's `apiVersion`. */
   version?: number;
 }): ClientDefinition<TContract> {
-  declareClientApiVersion({ pluginId: plugin.pluginId, version });
+  const pluginId = declaringPluginId({
+    plugin,
+    what: "createClientDefinition",
+    args: { contract },
+  });
+  const called = version ?? resolveApiVersion({ metadata: plugin });
+  declareClientApiVersion({ pluginId, version: called });
   return {
-    pluginId: plugin.pluginId,
+    pluginId,
     contract,
-    version,
+    version: called,
   } as ClientDefinition<TContract>;
 }

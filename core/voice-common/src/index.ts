@@ -15,9 +15,11 @@ export {
   SAMPLE_VARIABLES,
   VOICE_TEMPLATE_VARIABLES,
   type VoiceVariableName,
+  readableTemplate,
   renderTemplate,
   resolveLocalized,
 } from "./template";
+export { flowNodeText, flowStepName } from "./step-name";
 export * from "./validate-flow";
 export * from "./call-commands";
 export {
@@ -117,7 +119,6 @@ export {
   newFlowNode,
   outlineOrder,
   removeNode,
-  renameNodeId,
   replaceNode,
 } from "./graph";
 export * from "./since";
@@ -193,4 +194,3 @@ export {
   variantOffering,
   viewerLocale,
 } from "./speech-languages";
-export * from "./speech-format";

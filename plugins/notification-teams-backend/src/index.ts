@@ -36,7 +36,7 @@ import {
 
 /**
  * Admin configuration for Microsoft Teams strategy.
- * Uses Azure AD App for OAuth authentication.
+ * Uses a Microsoft Entra ID app for OAuth authentication.
  */
 const teamsConfigSchemaV1 = defineForm(
   z.object({
@@ -47,7 +47,7 @@ const teamsConfigSchemaV1 = defineForm(
         .regex(/^[A-Za-z0-9._-]+$/, "Must be a tenant GUID or domain name"),
       {
         label: "Tenant ID",
-        description: "Azure AD tenant ID (GUID or domain)",
+        description: "Says which Microsoft organization the app belongs to: an ID or a domain name.",
         help: {
           summary: "Azure Portal > Microsoft Entra ID > Overview > Tenant ID, or your tenant's domain name.",
         },
@@ -57,7 +57,7 @@ const teamsConfigSchemaV1 = defineForm(
     ),
     clientId: field.ui(configString({}).min(1).max(255), {
       label: "Client ID",
-      description: "Azure AD application (client) ID",
+      description: "The ID of the app you registered for Checkstack in Microsoft Entra ID.",
       help: {
         summary: "Azure Portal > App registrations > your app > Overview > Application (client) ID.",
       },
@@ -66,7 +66,7 @@ const teamsConfigSchemaV1 = defineForm(
     }),
     clientSecret: field.ui(secret().max(4096), {
       label: "Client secret",
-      description: "Azure AD client secret",
+      description: "The value of a client secret of that app. Microsoft shows it once.",
       help: {
         summary:
           "Azure Portal > App registrations > your app > Certificates & secrets > New client secret. Copy the value, not the secret ID.",
@@ -78,7 +78,7 @@ const teamsConfigSchemaV1 = defineForm(
     sections: [
       {
         id: "app",
-        title: "Azure AD application",
+        title: "Microsoft app",
         description: "The app registration Checkstack uses to message people in Microsoft Teams.",
       },
     ],
@@ -92,37 +92,39 @@ type TeamsConfig = z.infer<typeof teamsConfigSchemaV1>;
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Register an Azure AD Application
+Checkstack signs in through an app that you register in Microsoft Entra ID.
 
-1. Go to [Azure Portal](https://portal.azure.com/) → **Microsoft Entra ID** (formerly Azure AD)
-2. Navigate to **App registrations** → **New registration**
+## Register the app
+
+1. Go to [Azure Portal](https://portal.azure.com/) > **Microsoft Entra ID**
+2. Navigate to **App registrations** > **New registration**
 3. Fill in the application details:
    - **Name**: Your notification bot name (e.g., "Checkstack Alerts")
    - **Supported account types**: Choose based on your tenant requirements
    - **Redirect URI**: Select "Web" and enter: \`{YOUR_BASE_URL}/api/notification/oauth/callback/teams\`
 4. Click **Register**
 
-## Configure API Permissions
+## Set the API permissions
 
 1. In your app registration, go to **API permissions**
-2. Click **Add a permission** → **Microsoft Graph** → **Delegated permissions**
+2. Click **Add a permission** > **Microsoft Graph** > **Delegated permissions**
 3. Add these permissions:
    - \`Chat.ReadWrite\` (to create and send to 1:1 chats)
    - \`User.Read\` (to get user information)
    - \`offline_access\` (for refresh tokens)
 4. Click **Grant admin consent** if required by your organization
 
-## Create Client Secret
+## Create a client secret
 
-1. Go to **Certificates & secrets** → **Client secrets** → **New client secret**
+1. Go to **Certificates & secrets** > **Client secrets** > **New client secret**
 2. Enter a description and choose an expiration period
 3. Click **Add** and copy the secret value immediately (it won't be shown again)
 
-## Enter Credentials
+## Enter the values
 
 Copy the following values from your app registration:
-- **Tenant ID**: Found in **Overview** → **Directory (tenant) ID**
-- **Client ID**: Found in **Overview** → **Application (client) ID**
+- **Tenant ID**: Found in **Overview** > **Directory (tenant) ID**
+- **Client ID**: Found in **Overview** > **Application (client) ID**
 - **Client Secret**: The value you just created
 
 ## Limits of Teams delivery
@@ -133,9 +135,7 @@ Copy the following values from your app registration:
 `.trim();
 
 const userInstructions = `
-## Connect Your Microsoft Account
-
-1. Click the **Connect** button below
+1. Click **Connect**
 2. Sign in with your Microsoft work or school account
 3. Review and accept the requested permissions
 4. You'll be redirected back automatically
@@ -417,7 +417,7 @@ const teamsStrategy: NotificationStrategy<TeamsConfig> = {
     }),
     scopes: ["Chat.ReadWrite", "User.Read", "offline_access"],
     endpoints: ({ config }) => {
-      // "common" works for multi-tenant Azure AD apps
+      // "common" works for multi-tenant Microsoft Entra ID apps
       const tenantId = config.tenantId ?? "common";
       return {
         authorizationUrl: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/authorize`,

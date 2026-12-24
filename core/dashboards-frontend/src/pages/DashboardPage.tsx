@@ -98,6 +98,7 @@ export const StoredDashboardView: React.FC<
       saving={updateMutation.isPending}
       onSave={save}
       onDelete={deleteMutation.allowed ? () => deleteMutation.mutate({ id: dashboard.id }) : undefined}
+      deleting={deleteMutation.isPending}
       extraActions={<HomePinMenu dashboardId={dashboard.id} />}
     />
     </>
