@@ -68,4 +68,13 @@ describe("JobsTableBody", () => {
     expect(view.queryByRole("columnheader", { name: "Tries" })).toBeNull();
     expect(view.queryByRole("columnheader", { name: "Next run" })).not.toBeNull();
   });
+
+  it("never says that a coming run was just now", async () => {
+    const view = await render({
+      state: "scheduled",
+      items: [job({ state: "scheduled", nextRunAt: new Date(Date.now() + 5000) })],
+    });
+    expect(view.queryByText("just now")).toBeNull();
+    expect(view.getAllByText("now").length).toBeGreaterThan(0);
+  });
 });

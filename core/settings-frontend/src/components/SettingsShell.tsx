@@ -25,6 +25,7 @@ import {
   parseSettingsPath,
   resolveSettingsLocation,
 } from "../settings-route.logic";
+import { highlightForAWhile } from "../settings-highlight.logic";
 import { useSettingsModel } from "../useSettingsModel";
 import { SettingsSearch } from "./SettingsSearch";
 
@@ -51,7 +52,7 @@ function useScrollToTarget({
     if (!targetId) return;
     let attempts = 0;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let clear: ReturnType<typeof setTimeout> | undefined;
+    let endHighlight: (() => void) | undefined;
     const tryScroll = () => {
       const element = document.querySelector<HTMLElement>(
         `#${CSS.escape(targetId)}`,
@@ -68,16 +69,13 @@ function useScrollToTarget({
         behavior: isLowPower ? "auto" : "smooth",
       });
       if (highlight) {
-        element.dataset.settingsHighlight = "true";
-        clear = setTimeout(() => {
-          delete element.dataset.settingsHighlight;
-        }, HIGHLIGHT_MS);
+        endHighlight = highlightForAWhile({ element, durationMs: HIGHLIGHT_MS });
       }
     };
     tryScroll();
     return () => {
       if (retry) clearTimeout(retry);
-      if (clear) clearTimeout(clear);
+      endHighlight?.();
     };
   }, [targetId, highlight, isLowPower]);
 }

@@ -336,7 +336,7 @@ function PolicyEditorForm({
             <FormError>{nameError}</FormError>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="ep-description">Description</Label>
+            <Label htmlFor="ep-description" optional>Description</Label>
             <Input
               id="ep-description"
               value={draft.description}

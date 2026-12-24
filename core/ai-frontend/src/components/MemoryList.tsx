@@ -80,7 +80,7 @@ export function MemoryList({
         {memories.map((m) => (
           <li
             key={m.id}
-            className="space-y-1 rounded-lg border border-border/70 bg-surface-inset p-[var(--d-pad)]"
+            className="space-y-1 rounded-lg border bg-card p-[var(--d-pad)]"
           >
             {/* Title row spans the full width so the trash icon sits flush right. */}
             <div className="flex items-center gap-2">
@@ -106,12 +106,9 @@ export function MemoryList({
             <div className="flex items-end justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 Saved {formatDate(m.savedAt)}
-                {!systemId && m.scope === "system" && m.systemId
-                  ? " · system memory"
-                  : null}
               </span>
               <span className="flex items-center gap-1.5">
-                <span>Always apply</span>
+                <span className="whitespace-nowrap">Always apply</span>
                 <Toggle
                   checked={m.alwaysInject}
                   disabled={setAlwaysInject.isPending}

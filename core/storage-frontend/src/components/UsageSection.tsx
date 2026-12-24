@@ -69,7 +69,7 @@ export const UsageSection: React.FC<UsageSectionProps> = ({
               value: (
                 <span className="font-medium">
                   {namespace.gc.lastRunAt
-                    ? `${formatDateTime(namespace.gc.lastRunAt)}: ${namespace.gc.lastDeleted} deleted (${formatBytes(namespace.gc.lastBytesReclaimed)})`
+                    ? `${formatDateTime(namespace.gc.lastRunAt)}: ${namespace.gc.lastDeleted === 0 ? "nothing to delete" : `${namespace.gc.lastDeleted} deleted (${formatBytes(namespace.gc.lastBytesReclaimed)})`}`
                     : <NoValue word="Never" />}
                 </span>
               ),

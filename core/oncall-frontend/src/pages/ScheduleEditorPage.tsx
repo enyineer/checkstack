@@ -466,7 +466,7 @@ function ScheduleEditorForm({
             <FormError>{nameError}</FormError>
           </div>
           <div className="grid grid-cols-1 gap-2">
-            <Label htmlFor="oc-description">Description</Label>
+            <Label htmlFor="oc-description" optional>Description</Label>
             <Input
               id="oc-description"
               value={draft.description}
