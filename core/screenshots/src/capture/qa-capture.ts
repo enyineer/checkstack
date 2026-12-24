@@ -90,6 +90,7 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     /** One that the first status page shows. */
     publicMaintenance: await one(`select id from plugin_maintenance.maintenances where title='Payment provider switch' limit 1`),
     slo: await one(`select id from plugin_slo.slo_objectives limit 1`),
+    openCheckProblem: await one(`select p.id from plugin_problems.problems p join plugin_catalog.systems s on s.id=p.system_id where s.name='checkout-api' and p.kind_id='healthcheck.check-failing' and p.state='open' order by p.opened_at desc limit 1`),
     dashboard: await one(`select id from plugin_dashboards.dashboards limit 1`),
     publicDashboard: await one(`select id from plugin_dashboards.dashboards where visibility='public' limit 1`),
     statusPage: await one(`select id from plugin_statuspage.status_pages limit 1`),
@@ -403,8 +404,8 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
     ["", "secrets-rotation-dialog", "/settings/secrets", /^More actions/, /^Replacement schedule/],
     ["", "api-tokens-new-dialog", "/settings/api-tokens", /^(New|Add|Create|Generate)/i],
     ["", "dashboards-new-dialog", "/dashboards", /^(New|Add|Create)/i],
-    ["", "incident-resolve-dialog", "/incidents", /^Resolve Checkout/],
-    ["", "incident-delete-dialog", "/incidents", /^More actions for Checkout/, /^Delete/],
+    ["", "incident-resolve-dialog", "/incidents", /^Resolve Database failover/],
+    ["", "incident-delete-dialog", "/incidents", /^More actions for Database failover/, /^Delete/],
     ["", "slo-delete-dialog", "/slos", /^More actions for checkout-api/, /^Delete/],
     ["", "log-streams-new-dialog", "/settings/telemetry/log-streams", /^(New|Add|Create)/i],
     ["", "satellites-new-dialog", "/settings/satellites", /^(New|Add|Create)/i],

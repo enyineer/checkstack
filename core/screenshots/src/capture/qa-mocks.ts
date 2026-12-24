@@ -108,6 +108,73 @@ export async function stubUsageDecision(page: Page): Promise<void> {
   });
 }
 
+// ---- things a demo server does not have -----------------------------------------------
+
+const archivedChat = (id: string, title: string) => ({ id, title, integrationId: null, model: null, permissionMode: "approve", createdAt: "2026-03-02T09:00:00.000Z", updatedAt: "2026-03-02T09:12:00.000Z" });
+
+/** Two chats that a version before 1.0 archived when they were deleted. */
+export async function stubArchivedChats(page: Page): Promise<void> {
+  await stub({
+    page,
+    procedure: "ai/listConversations",
+    reply: ({ input, real }) => (input?.archived === true ? { conversations: [archivedChat("archived-1", "Why did checkout fail in March?"), archivedChat("archived-2", "Draft an update for the database upgrade")] } : real()),
+  });
+}
+
+/** A plugin somebody installed, and what its uninstall takes with it. */
+export async function stubInstalledPlugin(page: Page): Promise<void> {
+  const name = "@acme/healthcheck-rabbitmq-backend";
+  const plugin = { instances: [], name, version: "1.2.0", type: "backend", enabled: true, isUninstallable: true, isPrimary: true, bundleId: null, source: { type: "npm", packageName: name, version: "1.2.0" }, metadata: { description: "Checks the depth and the consumers of RabbitMQ queues.", checkstack: { type: "backend", pluginId: "healthcheck-rabbitmq", displayName: "RabbitMQ" } } };
+  await stub({ page, procedure: "pluginmanager/list", reply: async ({ real }) => { const all = (await real()) as Json; return { ...all, plugins: [...(all.plugins as unknown[]), plugin] }; } });
+  await stub({ page, procedure: "pluginmanager/previewUninstall", reply: () => ({ pluginName: name, titles: { [name]: "RabbitMQ" }, siblings: [], dependents: [], schemasToDrop: ["plugin_healthcheck-rabbitmq"], schemasKept: [], pluginConfigCount: 1 }) });
+}
+
+/** One package that scripts may use. */
+export async function stubAllowedPackage(page: Page): Promise<void> {
+  await stub({ page, procedure: "script-packages/listPackages", reply: () => ({ items: [{ name: "lodash", version: "4.17.21", enabled: true, addedBy: null }] }) });
+}
+
+/** A registry of a company, with a stored access token. */
+export async function stubPrivateRegistry(page: Page): Promise<void> {
+  await stub({ page, procedure: "script-packages/getRegistryConfig", reply: async ({ real }) => ({ ...((await real()) as Json), registryUrl: "https://npm.acme.dev/", hasAuthToken: true }) });
+}
+
+/** A status page with a verified domain of its own. */
+export async function stubCustomDomain(page: Page): Promise<void> {
+  await stub({
+    page,
+    procedure: "statuspage/getStatusPage",
+    reply: async ({ real }) => ({ ...((await real()) as Json), customDomain: { domain: "status.acme.dev", verification: { recordName: "_checkstack.status.acme.dev", recordValue: "checkstack-verify=made-up" }, verified: true, verifiedAt: "2026-06-01T08:00:00.000Z" } }),
+  });
+}
+
+/** Files that are stored on S3 already. */
+export async function stubFilledStorage(page: Page): Promise<void> {
+  const id = "storage-s3.s3";
+  await stub({
+    page,
+    procedure: "storage/getOverview",
+    reply: async ({ real }) => {
+      const overview = (await real()) as Json;
+      const adapters = (overview.adapters as Json[]).map((adapter) => (adapter.id === id ? { ...adapter, configured: true, config: { bucket: "acme-checkstack", region: "eu-central-1" } } : adapter));
+      const namespaces = (overview.namespaces as Json[]).map((namespace, index) => (index === 0 ? { ...namespace, byAdapter: [{ adapterId: id, objects: 214, bytes: 88_000_000 }] } : namespace));
+      return { ...overview, adapters, namespaces };
+    },
+  });
+}
+
+/** The first source does not get its data. */
+export async function stubFailingSource(page: Page): Promise<void> {
+  await stub({
+    page,
+    procedure: "telemetry/listSources",
+    reply: async ({ real }) => {
+      const { sources } = (await real()) as { sources: Json[] };
+      return { sources: sources.map((source, index) => (index === 0 ? { ...source, consecutiveFailures: 4, lastError: "The server at https://metrics.acme.dev did not answer within 10 seconds." } : source)) };
+    },
+  });
+}
+
 // ---- browser checks -------------------------------------------------------------
 
 const SHOP_PAGE = btoa(

@@ -142,6 +142,8 @@ export function routeCoverage({ inventory, records }: { inventory: Inventory; re
     const page = settingsMatch ? inventory.settings.find((s) => s.pageId === settingsMatch[1]) : undefined;
     if (page) {
       for (const section of page.sections) {
+        // A section can also have a route of its own, which then takes its shots.
+        shots.push(...(hits.get(`/settings/${page.pageId}/${section}`) ?? []).values().filter((file) => !shots.includes(file)));
         if (!allPaths.has(`/settings/${page.pageId}/${section}`)) missingParts.push(`section ${section}`);
       }
     }

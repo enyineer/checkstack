@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { AREAS, areaOf } from "./qa-areas.ts";
-import { SHOP_RECORDING, assistantToolTurn, stubAssistantTurn, stubBrowserRuntime, stubChatLink, stubInstallPreview, stubPackageRegistry, stubUsageDecision } from "./qa-mocks.ts";
+import { SHOP_RECORDING, assistantToolTurn, stubAssistantTurn, stubBrowserRuntime, stubChatLink, stubInstallPreview, stubPackageRegistry, stubAllowedPackage, stubArchivedChats, stubCustomDomain, stubFailingSource, stubFilledStorage, stubInstalledPlugin, stubPrivateRegistry, stubUsageDecision } from "./qa-mocks.ts";
+import { stubBackstagePreviews } from "./qa-backstage.ts";
 import type { QaEntry, Variant } from "./qa-shoot.ts";
 
 /** The dialog / sheet / popover / confirmation / menu components of the frontends, by short key. */
@@ -79,6 +80,26 @@ export const COMPONENT_FILES = {
   AddStep: "plugins/healthcheck-http-frontend/src/AddStep.tsx",
   BodyEditor: "plugins/healthcheck-http-frontend/src/BodyEditor.tsx",
   PushEndpointsSection: "plugins/healthcheck-push-frontend/src/components/PushEndpointsSection.tsx",
+  ChatList: "core/ai-frontend/src/components/ChatList.tsx",
+  TeamMembersSection: "core/auth-frontend/src/components/TeamMembersSection.tsx",
+  TeamResourceGrantsEditor: "core/auth-frontend/src/components/TeamResourceGrantsEditor.tsx",
+  RoleChangeDiffDialog: "core/auth-frontend/src/components/access/RoleChangeDiffDialog.tsx",
+  GroupEditor: "core/catalog-frontend/src/components/GroupEditor.tsx",
+  DashboardView: "core/dashboards-frontend/src/components/DashboardView.tsx",
+  ProblemIncidentActions: "core/incident-frontend/src/components/ProblemIncidentActions.tsx",
+  PageOnCallButton: "core/oncall-frontend/src/components/PageOnCallButton.tsx",
+  UninstallDialog: "core/pluginmanager-frontend/src/components/UninstallDialog.tsx",
+  RegistrySettings: "core/script-packages-frontend/src/components/RegistrySettings.tsx",
+  ScriptPackagesSettingsPage: "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
+  useDeleteSecret: "core/secrets-frontend/src/components/useDeleteSecret.tsx",
+  CustomDomainSection: "core/status-page-frontend/src/components/builder/CustomDomainSection.tsx",
+  AdapterSetupPage: "core/storage-frontend/src/pages/AdapterSetupPage.tsx",
+  SourceInstanceList: "core/telemetry-frontend/src/components/SourceInstanceList.tsx",
+  SourceStatus: "core/telemetry-frontend/src/components/SourceStatus.tsx",
+  StreamDangerZone: "core/telemetry-frontend/src/components/StreamDangerZone.tsx",
+  SourcesPage: "core/telemetry-frontend/src/pages/SourcesPage.tsx",
+  IdentityMatching: "plugins/backstage-frontend/src/components/IdentityMatching.tsx",
+  TeamSync: "plugins/backstage-frontend/src/components/TeamSync.tsx",
 } as const;
 
 export type ComponentKey = keyof typeof COMPONENT_FILES;
@@ -142,6 +163,31 @@ export const rowMenu = (row: string, entry: RegExp): Step => async (page) => {
 /** A tab of the page itself (the sidebar has links with the same names). */
 export const tab = (name: string): Step => press(`main [role=tab]:has-text("${name}")`);
 
+/** The domain section of the page builder is closed at first. */
+const customDomainRemove: Step = async (page) => {
+  const remove = page.locator("main").getByRole("button", { name: "Remove", exact: true });
+  if (!(await remove.isVisible().catch(() => false))) {
+    await page.locator("#status-page-section-domain").getByRole("button", { name: /Expand/ }).first().click({ timeout: 9000 });
+  }
+  await remove.click({ timeout: 9000 });
+  await page.waitForTimeout(800);
+};
+
+/** Below the desktop size the chats are in a sheet of their own. */
+const openChats: Step = async (page) => {
+  if ((page.viewportSize()?.width ?? 0) >= 1024) return;
+  await tap(/^Your chats/)(page);
+};
+
+/** Another bucket: the files that are stored already are not in it. */
+const changeBucket: Step = async (page) => {
+  await page.getByRole("textbox", { name: /bucket/i }).first().fill("acme-checkstack-eu", { timeout: 9000 });
+  // Another place needs its keys again; these are made up and never sent.
+  await page.getByLabel(/^Access key id/i).first().fill("example-key-id", { timeout: 9000 });
+  await page.getByLabel(/^Secret access key/i).first().fill("example-secret", { timeout: 9000 });
+  await page.waitForTimeout(500);
+};
+
 const seq = (...steps: Step[]): Step => async (page) => {
   for (const step of steps) await step(page);
 };
@@ -176,7 +222,7 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "user-delete", covers: ["UsersTab"], route: "/settings/access/users", state: "Users: delete confirmation", steps: [rowMenu("Amara Osei", /^Delete/)], big: true }),
     spec({ key: "user-edit-roles", covers: ["UsersTab", "RolesCell"], route: "/settings/access/users", state: "Users: edit roles dialog", steps: [tap(/^Edit roles of Amara Osei/)], big: true }),
     spec({ key: "role-delete", covers: ["RolesTab"], route: "/settings/access/roles", state: "Roles: delete confirmation", steps: [rowMenu("GitOps deployer", /^Delete/)], big: true }),
-    spec({ key: "managed-by", covers: ["ResourceManagedBy"], route: `/incidents/${ids.incidentActive}`, state: "Incident: who can act on this (popover)", steps: [tap(/^Show who can act on this/)] }),
+    spec({ key: "managed-by", covers: ["ResourceManagedBy"], route: `/slos/${ids.slo}`, state: "SLO: who can act on this (popover)", steps: [tap(/^Show who can act on this/)] }),
     spec({ key: "my-session-revoke", covers: ["MySessionsCard"], route: "/settings/profile", state: "Profile: sign out a browser (confirmation)", steps: [tap(/^Sign out Chrome/)], big: true }),
     spec({ key: "team-channel-remove", covers: ["TeamChannelsSection"], route: "/settings/profile", state: "Profile: delete a team channel (confirmation)", steps: [tap(/^Delete payments-oncall/)], big: true }),
     spec({ key: "team-edit", covers: ["TeamsTab"], route: "/settings/access/teams", state: "Teams: edit a team", steps: [tap(/^Edit Payments$/)], big: true }),
@@ -210,7 +256,7 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "logs-pattern-new", covers: ["PatternBuilderDialog"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream: new pattern dialog", steps: [tap(/^Patterns$/), tap(/^New pattern/)], big: true }),
     spec({ key: "logs-pattern-delete", covers: ["PatternsTab"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream: delete an own pattern (confirmation)", steps: [tap(/^Patterns$/), tap(/^More actions for upstream timeout calling <service>/), tap(/^Delete/)], big: true }),
     spec({ key: "logs-pattern-mute", covers: ["MutePatternDialog"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream: mute pattern dialog", steps: [tap(/^Patterns$/), tap(/^More actions/), tap(/^Mute/)], big: true }),
-    spec({ key: "logs-settings-danger", covers: ["logstreamSettingsTab"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream settings: delete stream (confirmation)", steps: [tab("Settings"), tap(/^Delete stream/)], big: true }),
+    spec({ key: "logs-settings-danger", covers: ["logstreamSettingsTab", "StreamDangerZone"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream settings: delete stream (confirmation)", steps: [tab("Settings"), tap(/^Delete stream/)], big: true }),
     spec({ key: "metrics-settings-danger", covers: ["metricstreamSettingsTab"], route: `/signals/metrics/streams/${ids.metricStream}`, state: "Metric stream settings: delete stream (confirmation)", steps: [tab("Settings"), tap(/^Delete stream/)], big: true }),
     spec({ key: "metrics-metric-picker", covers: ["MetricCombobox"], route: `/signals/metrics/streams/${ids.metricStream}`, state: "Metric stream: metric picker", steps: [press("input[aria-label=Metric]"), async (p) => { await p.keyboard.type("h"); }] }),
     spec({ key: "traces-settings-danger", covers: ["tracestreamSettingsTab"], route: `/signals/traces/streams/${ids.traceStream}`, state: "Trace stream settings: delete stream (confirmation)", steps: [tab("Settings"), tap(/^Delete stream/)], big: true }),
@@ -245,6 +291,25 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "chat-link-is-this-you", covers: ["ChatAccountsSection"], route: `/settings/notifications/chat-accounts?linkChannel=${ids.system}&linkClicker=notification-slack.slack:U04ALEXR`, state: "Link a chat account from a team channel: is this you", steps: [], big: true, mock: stubChatLink }),
     spec({ key: "usage-consent", covers: ["ConsentDialog"], route: "/", state: "First sign-in: choose what usage data to share", steps: [], big: true, mock: stubUsageDecision }),
     spec({ key: "assistant-diff", covers: ["ChangeList", "AssistantConversation"], route: "/assistant", state: "Assistant: the proposed change, expanded", steps: [fill('textarea[aria-label="Message the assistant"]', "Why does Orders API keep failing? Make it alert later."), tap(/^Send message/), tap(/^Open large view/)], big: true, mock: (p) => stubAssistantTurn({ page: p, chunks: assistantToolTurn() }) }),
+    spec({ key: "chats-archived", covers: ["ChatList"], route: "/assistant", state: "Assistant: chats that an older version archived", steps: [openChats, tap(/^Archived chats/)], big: true, mock: stubArchivedChats }),
+    spec({ key: "team-member-remove", covers: ["TeamMembersSection"], route: "/settings/access/teams", state: "Team: remove a member (confirmation)", steps: [press('main a:has-text("Payments")'), tap(/^Remove .+ from team$/)], big: true }),
+    spec({ key: "team-grant-remove", covers: ["TeamResourceGrantsEditor"], route: "/settings/access/teams", state: "Team: take a thing away from the team (confirmation)", steps: [press('main a:has-text("Payments")'), tap(/^Remove .+ from this team$/)], big: true }),
+    spec({ key: "visitor-access-review", covers: ["RoleChangeDiffDialog"], route: "/settings/access/guests", state: "Visitors: review of the change before it is saved", steps: [tap(/^Status overview/), tap(/^Save changes/)], big: true }),
+    spec({ key: "group-new", covers: ["GroupEditor"], route: "/systems/groups", state: "Groups: new group dialog", steps: [tap(/^New group/)], big: true }),
+    spec({ key: "dashboard-panel-view", covers: ["DashboardView"], route: `/dashboards/${ids.dashboard}`, state: "Dashboard: one panel in the large view", steps: [tap(/^Panel menu/), tap(/^View$/)], big: true }),
+    spec({ key: "problem-link-incident", covers: ["ProblemIncidentActions"], route: `/problems/${ids.openCheckProblem}`, state: "Problem: link it to an incident", steps: [mainButton(/^More actions/), tap(/^Link to incident/)], big: true }),
+    spec({ key: "oncall-alert-now", covers: ["PageOnCallButton"], route: `/problems/${ids.openCheckProblem}`, state: "Problem: alert the people on call (question)", steps: [mainButton(/^More actions/), tap(/^Alert the people on call/)], big: true }),
+    spec({ key: "plugin-uninstall", covers: ["UninstallDialog"], route: "/settings/plugins", state: "Plugins: uninstall one (confirmation)", steps: [tap(/^Uninstall/)], big: true, mock: stubInstalledPlugin }),
+    spec({ key: "registry-token-remove", covers: ["RegistrySettings"], route: "/settings/script-packages", state: "Script packages: remove the access token of the registry (confirmation)", steps: [tap(/^Use the npm registry/), tap(/^Remove token/)], big: true, mock: stubPrivateRegistry }),
+    spec({ key: "script-package-remove", covers: ["ScriptPackagesSettingsPage"], route: "/settings/script-packages", state: "Script packages: remove a package (confirmation)", steps: [mainButton(/^Remove/)], big: true, mock: stubAllowedPackage }),
+    spec({ key: "secret-delete", covers: ["useDeleteSecret"], route: "/settings/secrets", state: "Secrets: delete one (confirmation)", steps: [rowMenu("PROD_DB_PASSWORD", /^Delete/)], big: true }),
+    spec({ key: "custom-domain-remove", covers: ["CustomDomainSection"], route: `/status-pages/${ids.statusPage}`, state: "Status page: remove its own domain (confirmation)", steps: [customDomainRemove], big: true, mock: stubCustomDomain }),
+    spec({ key: "storage-place-change", covers: ["AdapterSetupPage"], route: "/settings/storage/adapter/storage-s3.s3", state: "Storage: change the place while files are stored there (question)", steps: [changeBucket, tap(/^Save changes/)], big: true, mock: stubFilledStorage }),
+    spec({ key: "source-delete", covers: ["SourcesPage"], route: "/settings/telemetry/sources", state: "Telemetry sources: delete one (confirmation)", steps: [tap(/^More actions/), tap(/^Delete/)], big: true }),
+    spec({ key: "source-error", covers: ["SourceStatus"], route: "/settings/telemetry/sources", state: "Telemetry sources: the error of a source that does not work", steps: [tap(/show the error of/)], mock: stubFailingSource }),
+    spec({ key: "stream-source-delete", covers: ["SourceInstanceList"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream settings: delete one of its sources (confirmation)", steps: [tab("Sources"), press('main button[aria-label^="More actions for"]'), tap(/^Delete/)], big: true }),
+    spec({ key: "backstage-accounts-link", covers: ["IdentityMatching"], route: "/settings/backstage/setup", state: "Backstage setup: link the matched accounts (confirmation)", steps: [tap(/^Directory key/), tap(/^Preview matches/), tap(/^Link \d+/)], big: true, mock: stubBackstagePreviews }),
+    spec({ key: "backstage-teams-apply", covers: ["TeamSync"], route: "/settings/backstage/setup", state: "Backstage setup: apply the team sync (confirmation)", steps: [tap(/^Preview team sync/), tap(/^Apply team sync/)], big: true, mock: stubBackstagePreviews }),
   ];
   return out;
 }
