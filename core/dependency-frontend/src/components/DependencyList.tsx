@@ -3,7 +3,6 @@ import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { Panel, StatusBadge, linkClass } from "@checkstack/ui";
-import { nodeStatusKind } from "./dependencyDisplay.logic";
 import type { DependencyListRow } from "./dependencyMap.logic";
 
 /**
@@ -22,7 +21,7 @@ export const DependencyList: React.FC<{
       <Panel as="li" key={row.id} className="space-y-1.5">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <SystemLink id={row.id} name={nameOf(row.id)} className="font-medium" />
-          <StatusBadge status={nodeStatusKind({ status: row.status })} size="sm" />
+          <StatusBadge status={row.status} size="sm" />
         </div>
         <Neighbors label="Depends on" ids={row.dependsOn} nameOf={nameOf} />
         <Neighbors label="Used by" ids={row.usedBy} nameOf={nameOf} />

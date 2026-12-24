@@ -1,9 +1,9 @@
+import { compareStatusWorstFirst, type StatusKind } from "@checkstack/common";
 import {
   autoLayout,
   sugiyamaLayout,
   type DependencyEdgeInput,
   type NodePositionMap,
-  type NodeStatus,
   type SavedNodePosition,
 } from "./dependencyDisplay.logic";
 
@@ -133,19 +133,12 @@ export const FIRST_VIEW_PADDING = 0.1;
 /** One drawn box, in the coordinates of the canvas. */
 export interface MapBox {
   id: string;
-  status: NodeStatus;
+  status: StatusKind;
   x: number;
   y: number;
   width: number;
   height: number;
 }
-
-const STATUS_RANK: Record<NodeStatus, number> = {
-  down: 0,
-  degraded: 1,
-  nodata: 2,
-  operational: 3,
-};
 
 /** The zoom at which all boxes fit the canvas. */
 export function fitZoom({
@@ -183,7 +176,9 @@ export function firstViewIds({
 }): string[] {
   if (boxes.length === 0) return [];
   const failing = new Set(
-    boxes.filter((box) => STATUS_RANK[box.status] < 2).map((box) => box.id),
+    boxes
+      .filter((box) => box.status === "down" || box.status === "degraded")
+      .map((box) => box.id),
   );
   const besideFailing = new Set(
     edges.flatMap((edge) => [
@@ -192,7 +187,7 @@ export function firstViewIds({
     ]),
   );
   const rank = (box: MapBox) => {
-    if (failing.has(box.id)) return STATUS_RANK[box.status];
+    if (failing.has(box.id)) return box.status === "down" ? 0 : 1;
     return besideFailing.has(box.id) ? 2 : 3;
   };
   const [first, ...others] = boxes.toSorted((a, b) => rank(a) - rank(b));
@@ -208,7 +203,7 @@ export function firstViewIds({
 /** One system of the list view with its direct neighbors. */
 export interface DependencyListRow {
   id: string;
-  status: NodeStatus;
+  status: StatusKind;
   dependsOn: string[];
   usedBy: string[];
 }
@@ -218,7 +213,7 @@ export function dependencyListRows({
   systems,
   edges,
 }: {
-  systems: readonly { id: string; name: string; status: NodeStatus }[];
+  systems: readonly { id: string; name: string; status: StatusKind }[];
   edges: readonly DependencyEdgeInput[];
 }): DependencyListRow[] {
   const connected = connectedSystemIds({ edges });
@@ -226,7 +221,7 @@ export function dependencyListRows({
     .filter((system) => connected.has(system.id))
     .toSorted(
       (a, b) =>
-        STATUS_RANK[a.status] - STATUS_RANK[b.status] ||
+        compareStatusWorstFirst({ a: a.status, b: b.status }) ||
         a.name.localeCompare(b.name),
     )
     .map(({ id, status }) => ({

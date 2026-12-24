@@ -9,6 +9,7 @@ import {
   severityToTone,
   worseSeverity,
   type TriageAcknowledgement,
+  type TriageDownstreamSystem,
   type TriageGroup,
   type TriageIssue,
   type TriageIssueDraft,
@@ -376,13 +377,14 @@ export function hashFingerprint({ fingerprint }: { fingerprint: string }): strin
 export interface SystemIssueSet {
   systemId: string;
   issues: TriageIssue[];
-  downstreamSystemIds: string[];
+  downstream: TriageDownstreamSystem[];
 }
 
 /**
  * Rule 3 (downstream): a system whose ONLY issues name an upstream cause
  * (`causedBySystemId`, set by the dependency source) caused by upstream systems that are themselves in the list WITH a problem of their
- * own folds under the first such upstream ("Affected downstream: N"). In a
+ * own folds under the first such upstream ("Affected downstream: N"). It keeps
+ * its own status there, so a surface that shows it on its own row still knows it. In a
  * dependency cycle where both sides only have dependency issues, neither is a
  * root, so nothing is hidden.
  */
@@ -400,7 +402,7 @@ export function foldDownstream({
   const out = new Map(
     sets.map((s) => [
       s.systemId,
-      { ...s, downstreamSystemIds: [...s.downstreamSystemIds] },
+      { ...s, downstream: [...s.downstream] },
     ]),
   );
   for (const set of sets) {
@@ -411,7 +413,8 @@ export function foldDownstream({
     if (!causes.every((c) => roots.has(c))) continue;
     const root = out.get(causes[0]);
     if (!root) continue;
-    root.downstreamSystemIds.push(set.systemId);
+    const { status, since } = summarize({ issues: set.issues });
+    root.downstream.push({ systemId: set.systemId, status, since });
     out.delete(set.systemId);
   }
   return [...out.values()];
@@ -536,7 +539,7 @@ export function buildGroups({
   for (const [systemId, issues] of issuesBySystem) {
     const visible = filterByEnvironment({ issues, environmentId });
     if (visible.length > 0) {
-      sets.push({ systemId, issues: visible, downstreamSystemIds: [] });
+      sets.push({ systemId, issues: visible, downstream: [] });
     }
   }
 
@@ -575,6 +578,9 @@ export function buildGroups({
       snoozedUntil = snooze.until;
     }
 
+    const downstream = set.downstream.toSorted((a, b) =>
+      a.systemId.localeCompare(b.systemId),
+    );
     const group: TriageGroup = {
       systemId: set.systemId,
       systemName: description?.name ?? set.systemId,
@@ -589,7 +595,8 @@ export function buildGroups({
       since: summary.since,
       issues,
       foldedTotal: summary.foldedTotal,
-      downstreamSystemIds: set.downstreamSystemIds.toSorted(),
+      downstreamSystemIds: downstream.map((system) => system.systemId),
+      downstream,
       acknowledgement,
       snoozedUntil,
       fingerprint: hashFingerprint({ fingerprint: descriptor }),

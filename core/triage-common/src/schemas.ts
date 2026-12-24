@@ -190,6 +190,16 @@ export const TriageOwnerTeamSchema = z.object({
 export const TriageOwnerSourceSchema = z.enum(["owner", "editor"]);
 export type TriageOwnerSource = z.infer<typeof TriageOwnerSourceSchema>;
 
+/** A system folded under the system that causes its problem, with its own status. */
+export const TriageDownstreamSystemSchema = z.object({
+  systemId: z.string(),
+  /** Worst status across its issues; `null` when every issue is neutral. */
+  status: statusKindSchema.nullable(),
+  /** Oldest known `since` across its issues. */
+  since: z.string().nullable(),
+});
+export type TriageDownstreamSystem = z.infer<typeof TriageDownstreamSystemSchema>;
+
 /** One system with at least one issue. */
 export const TriageGroupSchema = z.object({
   systemId: z.string(),
@@ -225,6 +235,11 @@ export const TriageGroupSchema = z.object({
   foldedTotal: z.number().int(),
   /** Systems folded under this one because their ONLY problem is this upstream. */
   downstreamSystemIds: z.array(z.string()),
+  /**
+   * The same systems, each with its own status. They have no group of their own,
+   * but a list that shows them on their own row needs one: read it through `verdictsFromGroups`, never from the groups alone.
+   */
+  downstream: z.array(TriageDownstreamSystemSchema),
   acknowledgement: TriageAcknowledgementSchema.nullable(),
   /** The CALLER's own snooze, if any (snooze is personal). */
   snoozedUntil: z.string().nullable(),

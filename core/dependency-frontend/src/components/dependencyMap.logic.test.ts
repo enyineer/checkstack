@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { NodeStatus } from "./dependencyDisplay.logic";
+import type { StatusKind } from "@checkstack/common";
 import {
   READABLE_ZOOM,
   dependencyListRows,
@@ -13,7 +13,7 @@ import {
 } from "./dependencyMap.logic";
 
 const canvas = { width: 1200, height: 700 };
-const box = (id: string, x: number, y: number, status: NodeStatus = "operational"): MapBox => ({
+const box = (id: string, x: number, y: number, status: StatusKind = "up"): MapBox => ({
   id,
   status,
   x,
@@ -109,7 +109,7 @@ describe("dependencyListRows", () => {
     expect(
       dependencyListRows({
         systems: [
-          { id: "a", name: "A", status: "operational" },
+          { id: "a", name: "A", status: "up" },
           { id: "b", name: "B", status: "down" },
           { id: "c", name: "C", status: "down" },
         ],
@@ -117,7 +117,7 @@ describe("dependencyListRows", () => {
       }),
     ).toEqual([
       { id: "b", status: "down", dependsOn: [], usedBy: ["a"] },
-      { id: "a", status: "operational", dependsOn: ["b"], usedBy: [] },
+      { id: "a", status: "up", dependsOn: ["b"], usedBy: [] },
     ]);
   });
 });

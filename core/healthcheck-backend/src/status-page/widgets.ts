@@ -264,6 +264,13 @@ async function triageIssues(
             status: issue.status,
           })),
         );
+        // A system that is only affected by another one has no group of its
+        // own. A dependency problem counts in every environment.
+        for (const system of group.downstream) {
+          out.set(system.systemId, [
+            { environmentId: null, status: system.status },
+          ]);
+        }
       }
     }
     return out;

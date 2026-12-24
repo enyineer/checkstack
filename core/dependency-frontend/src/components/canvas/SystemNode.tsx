@@ -1,11 +1,12 @@
 import { memo } from "react";
 import { Handle, Position, type NodeProps, type Node } from "@xyflow/react";
 import { StatTile, StatusBadge, cn, usePerformance } from "@checkstack/ui";
-import { combineStatus, nodeStatusKind } from "../dependencyDisplay.logic";
+import type { StatusKind } from "@checkstack/common";
 
 export interface SystemNodeData extends Record<string, unknown> {
   label: string;
-  status?: "operational" | "degraded" | "down" | "nodata";
+  /** The one system status, the same as on the system page and in every list. */
+  status: StatusKind;
   derivedState?: "info" | "degraded" | "down";
   systemId: string;
   /** Number of systems this node depends on (outgoing edges via right handle) */
@@ -23,13 +24,6 @@ export interface SystemNodeData extends Record<string, unknown> {
 
 export type SystemNode = Node<SystemNodeData, "system">;
 
-const statusLabel: Record<string, string> = {
-  operational: "Up",
-  degraded: "Degraded",
-  down: "Down",
-  nodata: "No data",
-};
-
 const derivedStateLabel: Record<string, string> = {
   info: "A dependency has a problem",
   degraded: "A dependency is degraded",
@@ -38,8 +32,8 @@ const derivedStateLabel: Record<string, string> = {
 
 /**
  * Custom React Flow node representing a system in the dependency graph,
- * styled as a flat Porcelain card: a status badge (glyph + word) for the worst
- * of own + derived status, the same word the list and the page show, and the two
+ * styled as a flat Porcelain card: a status badge (glyph + word), the same word
+ * the list and the page show, and the two
  * directional dependency counts promoted to number-led heroes. Color-coded
  * handles preserve directionality.
  */
@@ -48,10 +42,6 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
   selected,
 }: NodeProps<SystemNode>) {
   const { isLowPower } = usePerformance();
-  const effectiveStatus = combineStatus({
-    status: data.status,
-    derivedState: data.derivedState,
-  });
   const hasConnections = data.upstreamCount > 0 || data.downstreamCount > 0;
 
   return (
@@ -82,8 +72,7 @@ export const SystemNodeComponent = memo(function SystemNodeComponent({
             </span>
             {/* Static by design (no ping halo). */}
             <StatusBadge
-              status={nodeStatusKind({ status: effectiveStatus })}
-              label={statusLabel[effectiveStatus]}
+              status={data.status}
               size="sm"
               className="text-xs"
             />

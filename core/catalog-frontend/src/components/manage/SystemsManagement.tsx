@@ -5,9 +5,9 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { CatalogApi, type CatalogHealthStatuses } from "@checkstack/catalog-common";
-import { TriageApi } from "@checkstack/triage-common";
+import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
 import { CatalogBrowseHealth } from "../browse/CatalogBrowseHealth";
-import { resolveSystemStatuses } from "../systems/systemsTable.logic";
+import { overlayVerdicts, resolveSystemStatuses } from "../systems/systemsTable.logic";
 import { CatalogManagement } from "./CatalogManagement";
 import { SystemsTab } from "./SystemsTab";
 
@@ -41,6 +41,18 @@ export const SystemsManagement = () => {
       includeSnoozed: true,
     }),
   );
+  const verdicts = useMemo(
+    () =>
+      issuesData
+        ? verdictsFromGroups({ groups: issuesData.groups })
+        : undefined,
+    [issuesData],
+  );
+  // The health filter picks by the status the rows show.
+  const shownHealth = useMemo(
+    () => overlayVerdicts({ statuses, verdicts }) ?? undefined,
+    [statuses, verdicts],
+  );
   const resolvedStatuses = useMemo(
     () =>
       statuses === null
@@ -48,11 +60,9 @@ export const SystemsManagement = () => {
         : resolveSystemStatuses({
             systems,
             statuses,
-            verdicts: issuesData
-              ? new Map(issuesData.groups.map((g) => [g.systemId, g.status]))
-              : undefined,
+            verdicts,
           }),
-    [statuses, systems, issuesData],
+    [statuses, systems, verdicts],
   );
 
   return (
@@ -66,7 +76,7 @@ export const SystemsManagement = () => {
       )}
       <CatalogManagement
         section="systems"
-        healthStatuses={statuses ?? undefined}
+        healthStatuses={shownHealth}
         renderSystems={(props) => (
           <SystemsTab
             {...props}

@@ -55,6 +55,7 @@ const group = (overrides: Partial<TriageGroup> = {}): TriageGroup => ({
   issues: [issue()],
   foldedTotal: 1,
   downstreamSystemIds: [],
+      downstream: [],
   acknowledgement: null,
   snoozedUntil: null,
   fingerprint: "f",

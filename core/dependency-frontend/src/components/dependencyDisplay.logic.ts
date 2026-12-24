@@ -1,90 +1,12 @@
-import type { StatusKind, StatusOrNeutral } from "@checkstack/common";
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { DerivedState } from "@checkstack/dependency-common";
 
 /**
  * Pure, DOM-free display helpers for the dependency plugin.
  *
  * These translate a system's `DerivedState` (the worst upstream impact) into the
- * badge status/label shown on the dashboard, and combine a node's own status with
- * its derived state for the dependency-graph node color.
+ * badge status/label shown on the dashboard, and lay out the dependency graph.
  */
-
-/**
- * Combined own-status + derived-state level for a dependency-graph node.
- * `nodata` means nothing measured the system: it is NEVER shown as up.
- */
-export type NodeStatus = "operational" | "degraded" | "down" | "nodata";
-
-/** Severity ranking shared by own status and derived state. Higher = worse. */
-const STATUS_LEVEL: Record<string, number> = {
-  operational: 0,
-  info: 0,
-  degraded: 1,
-  down: 2,
-};
-
-/** Level of an unknown or missing status: below "operational". */
-const UNKNOWN_LEVEL = -1;
-
-/**
- * Resolve the worst of a node's own status and its derived warning state. An
- * unknown value (including `undefined`) is `nodata`, never `operational`: a
- * system nothing reported on must not read as healthy. A derived warning can
- * only make the node worse (degraded or down); `info` is informational and
- * never turns an unknown node into an up one.
- */
-export function combineStatus({
-  status,
-  derivedState,
-}: {
-  status?: string;
-  derivedState?: string;
-}): NodeStatus {
-  const ownLevel = STATUS_LEVEL[status ?? ""] ?? UNKNOWN_LEVEL;
-  const derivedLevel = STATUS_LEVEL[derivedState ?? ""] ?? UNKNOWN_LEVEL;
-  const level = Math.max(ownLevel, derivedLevel >= 1 ? derivedLevel : UNKNOWN_LEVEL);
-  if (level >= 2) return "down";
-  if (level >= 1) return "degraded";
-  if (level >= 0) return "operational";
-  return "nodata";
-}
-
-/** Porcelain status kind of a combined graph-node status. */
-export function nodeStatusKind({ status }: { status: NodeStatus }): StatusKind {
-  switch (status) {
-    case "down": {
-      return "down";
-    }
-    case "degraded": {
-      return "degraded";
-    }
-    case "nodata": {
-      return "nodata";
-    }
-    default: {
-      return "up";
-    }
-  }
-}
-
-/** A system's resolved Porcelain status as the graph-node own status. */
-export function nodeStatusFromKind({ kind }: { kind: StatusKind }): NodeStatus {
-  switch (kind) {
-    case "down": {
-      return "down";
-    }
-    case "degraded": {
-      return "degraded";
-    }
-    case "up":
-    case "maintenance": {
-      return "operational";
-    }
-    default: {
-      return "nodata";
-    }
-  }
-}
 
 /**
  * Porcelain status for a derived dependency state. `down` and `degraded` map to

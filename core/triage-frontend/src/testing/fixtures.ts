@@ -44,6 +44,7 @@ export const makeGroup = (overrides: Partial<TriageGroup> = {}): TriageGroup => 
   issues: [makeIssue()],
   foldedTotal: 1,
   downstreamSystemIds: [],
+      downstream: [],
   acknowledgement: null,
   snoozedUntil: null,
   fingerprint: "f",

@@ -40,6 +40,7 @@ const group = (over: Partial<TriageGroup> & { systemId: string }): TriageGroup =
   issues: [issue({ systemId: over.systemId })],
   foldedTotal: 1,
   downstreamSystemIds: [],
+      downstream: [],
   acknowledgement: null,
   snoozedUntil: null,
   fingerprint: "healthcheck:error",

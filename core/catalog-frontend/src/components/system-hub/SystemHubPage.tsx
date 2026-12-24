@@ -206,7 +206,12 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
     triageStatus,
     situationStatus: situation?.status,
   });
-  const banner = buildOutageBanner({ status, situation, now });
+  const banner = buildOutageBanner({
+    status,
+    situation,
+    issues: triageGroup?.issues,
+    now,
+  });
 
   // The Assistant panel and Recent read what this page is about, with a short
   // line on the situation (a hint the Assistant confirms with its tools).
@@ -365,6 +370,7 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
             environmentId={environmentId}
             canManageSystem={canManageSystem}
             availableTabs={availableTabIds}
+            status={status}
             rail={
               <SystemRail
                 system={system}

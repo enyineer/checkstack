@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { setupShortcuts } from "./setupMonitoring.logic";
+import { setupShortcuts, setupText } from "./setupMonitoring.logic";
 
 describe("setupShortcuts", () => {
   it("offers the first steps whose tabs exist", () => {
@@ -25,5 +25,18 @@ describe("setupShortcuts", () => {
         canManageSystem: false,
       }),
     ).toEqual([]);
+  });
+});
+
+describe("setupText", () => {
+  it("says there is no status only when the page shows none", () => {
+    for (const status of [undefined, "nodata"] as const) {
+      expect(setupText({ status, canManageSystem: false })).toContain("no status to show");
+    }
+    for (const status of ["down", "degraded", "maintenance", "up"] as const) {
+      expect(setupText({ status, canManageSystem: true })).toBe(
+        "This system has no health checks of its own yet. Start with one of these.",
+      );
+    }
   });
 });

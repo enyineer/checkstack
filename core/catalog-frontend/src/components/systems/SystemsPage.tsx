@@ -8,7 +8,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { TriageApi } from "@checkstack/triage-common";
+import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   CatalogApi,
   catalogCreateSystemHref,
@@ -134,9 +134,7 @@ const SystemsBrowse: React.FC<{
   const verdicts = useMemo(
     () =>
       issuesData
-        ? new Map(
-            issuesData.groups.map((group) => [group.systemId, group.status]),
-          )
+        ? verdictsFromGroups({ groups: issuesData.groups })
         : undefined,
     [issuesData],
   );

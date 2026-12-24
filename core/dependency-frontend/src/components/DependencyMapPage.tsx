@@ -31,15 +31,8 @@ import {
   catalogResourceTypes,
   catalogRoutes,
 } from "@checkstack/catalog-common";
-import {
-  HealthCheckApi,
-  healthStatusToKind,
-} from "@checkstack/healthcheck-common";
-import {
-  TriageApi,
-  resolveSystemStatus,
-  verdictsFromGroups,
-} from "@checkstack/triage-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
+import { TriageApi, verdictsFromGroups } from "@checkstack/triage-common";
 import {
   DependencyApi,
   dependencyAlertType,
@@ -79,14 +72,18 @@ import {
   type DependencyEdge,
   type DependencyEdgeData,
 } from "./canvas/DependencyEdge";
-import { userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED } from "@checkstack/common";
+import {
+  userFacingErrorText,
+  resolveRoute,
+  doneText,
+  CHANGES_SAVED,
+  type StatusKind,
+} from "@checkstack/common";
 import { Link, useSearchParams } from "react-router";
 import {
   centerLayout,
-  combineStatus,
   FIT_VIEW_OPTIONS,
   layoutSaveStatusText,
-  nodeStatusFromKind,
   type DependencyEdgeInput,
   type NodePositionMap,
   type SavedNodePosition,
@@ -106,15 +103,22 @@ import {
 } from "./dependencyMap.logic";
 import { cycleSystemIds } from "./dependencyEditor.logic";
 import { DependencyList } from "./DependencyList";
+import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 import { DependencyMapLegend } from "./DependencyMapLegend";
 import { UnconnectedSystems } from "./UnconnectedSystems";
 
 const nodeTypes = { system: SystemNodeComponent };
 const edgeTypes = { dependency: DependencyEdgeComponent };
 
-/** The status a box shows: its own or what a failing dependency does to it. */
-const shownStatus = ({ status, derivedState }: SystemNodeData) =>
-  combineStatus({ status, derivedState });
+/** The minimap color of each status. */
+const MINIMAP_COLOR: Record<StatusKind, string> = {
+  up: "hsl(var(--status-up))",
+  degraded: "hsl(var(--status-degraded))",
+  down: "hsl(var(--status-down))",
+  maintenance: "hsl(var(--status-maintenance))",
+  nodata: "hsl(var(--muted-foreground))",
+  paused: "hsl(var(--muted-foreground))",
+};
 
 const VIEW_OPTIONS: readonly { value: DependencyView; label: string }[] = [
   { value: "map", label: "Map" },
@@ -433,22 +437,19 @@ function DependencyMapContent() {
 
       const warning = warnings[system.id];
 
-      // One status model: measured health plus the triage verdict. A system
-      // nothing reported on is "no data", never "up".
-      const healthStatus = healthStatuses[system.id];
-      const selfStatus = nodeStatusFromKind({
-        kind: resolveSystemStatus({
-          issueStatus: verdicts?.get(system.id) ?? null,
-          healthStatus: healthStatus
-            ? healthStatusToKind({ status: healthStatus.status })
-            : "nodata",
-        }),
-      });
+      // One status model: measured health plus the triage verdict, which
+      // already counts a failing dependency. A system nothing reported on is
+      // "no data", never "up".
+      const status =
+        resolveUpstreamStatus({
+          health: healthStatuses[system.id]?.status,
+          verdict: verdicts?.get(system.id),
+        }) ?? "nodata";
 
       const nodeData: SystemNodeData = {
         label: system.name,
         systemId: system.id,
-        status: selfStatus,
+        status,
         derivedState: warning?.derivedState,
         upstreamCount: upstreamCountMap.get(system.id) ?? 0,
         downstreamCount: downstreamCountMap.get(system.id) ?? 0,
@@ -624,7 +625,7 @@ function DependencyMapContent() {
         .filter((node) => !node.hidden)
         .map((node) => ({
           id: node.id,
-          status: shownStatus(node.data),
+          status: node.data.status,
           x: node.position.x,
           y: node.position.y,
           width: node.measured?.width ?? 0,
@@ -719,7 +720,7 @@ function DependencyMapContent() {
               systems: nodes.map((node) => ({
                 id: node.id,
                 name: node.data.label,
-                status: shownStatus(node.data),
+                status: node.data.status,
               })),
               edges: layoutEdges,
             })}
@@ -842,14 +843,7 @@ function DependencyMapContent() {
           {!isMobile && (
             <MiniMap
               className="!bg-card !border-border !shadow-float"
-              nodeColor={(n) => {
-                const data = n.data as SystemNodeData;
-                const status = shownStatus(data);
-                if (status === "down") return "hsl(var(--status-down))";
-                if (status === "degraded") return "hsl(var(--status-degraded))";
-                if (status === "nodata") return "hsl(var(--muted-foreground))";
-                return "hsl(var(--status-up))";
-              }}
+              nodeColor={(n) => MINIMAP_COLOR[(n.data as SystemNodeData).status]}
               maskColor="hsl(var(--background) / 0.7)"
             />
           )}

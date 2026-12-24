@@ -71,7 +71,7 @@ export function deriveDependencyTriageDrafts({
           severity,
           signal: {
             ...signal,
-            label: `Dependency ${upstream.systemName} is ${upstream.ownStatus}`,
+            label: `${upstream.systemName} is ${upstream.ownStatus}`,
             detail: upstream.dependencyLabel ?? signal.label,
           },
           extra: { causedBySystemId: upstream.systemId },

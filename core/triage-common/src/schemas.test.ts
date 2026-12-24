@@ -54,6 +54,7 @@ const output: GetIssuesOutput = {
       ],
       foldedTotal: 3,
       downstreamSystemIds: ["sys-2"],
+      downstream: [{ systemId: "sys-2", status: "down", since: null }],
       acknowledgement: {
         byUserId: "u1",
         byName: "Nico",

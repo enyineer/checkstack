@@ -21,7 +21,7 @@ const node = ({
   id,
   x,
   y,
-  status = "operational",
+  status = "up",
 }: {
   id: string;
   x: number;

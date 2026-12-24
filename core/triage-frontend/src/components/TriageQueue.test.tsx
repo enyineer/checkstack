@@ -48,6 +48,7 @@ const threeSystems = makeIssuesOutput({
         makeIssue({ id: "a2", systemId: "a", title: "Latency SLO" }),
       ],
       downstreamSystemIds: ["x"],
+      downstream: [{ systemId: "x", status: "down", since: null }],
     }),
     makeGroup({
       systemId: "b",

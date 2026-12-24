@@ -720,6 +720,47 @@
                     }
                   ]
                 },
+                "downstream": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "since": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down",
+                              "maintenance",
+                              "nodata",
+                              "paused"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "systemId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "systemId",
+                      "status",
+                      "since"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "downstreamSystemIds": {
                   "items": {
                     "type": "string"
@@ -1004,6 +1045,7 @@
                 "issues",
                 "foldedTotal",
                 "downstreamSystemIds",
+                "downstream",
                 "acknowledgement",
                 "snoozedUntil",
                 "fingerprint"

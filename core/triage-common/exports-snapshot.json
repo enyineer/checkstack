@@ -85,6 +85,8 @@
       "TriageAcknowledgementSchema": "const",
       "TriageApi": "const",
       "TriageCreatorIssueReader": "type",
+      "TriageDownstreamSystem": "type",
+      "TriageDownstreamSystemSchema": "const",
       "TriageGroup": "type",
       "TriageGroupActionsSlot": "const",
       "TriageGroupContext": "interface",

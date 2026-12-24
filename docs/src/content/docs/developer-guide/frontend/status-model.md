@@ -45,12 +45,17 @@ isProblemStatus("nodata"); // true (down, degraded and nodata need attention)
 
 ## One status per system
 
-A system has exactly one status, and every surface shows the same one: the Systems list (status column and its worst-first order), the system page header and its per-environment subline, Home, the sidebar badge, the favicon, the wall and the `system.issues` AI tool.
+A system has exactly one status, and every surface shows the same one: the Systems list (status column and its worst-first order), the system page header and its per-environment subline, Home, the sidebar badge, the dependency map, the favicon, the wall and the `system.issues` AI tool.
 
 The status is the worst of two inputs:
 
 1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, breaching SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded.
 2. **The measured health**: what the system's checks report, or `nodata` when it has none.
+
+A dependency problem counts by its "On failure" setting: "stops working" takes the system down with its dependency, "works worse" makes it degraded, and "only for information" does not change it. So a system without a single check can be `down`.
+
+> [!IMPORTANT]
+> Read verdicts with `verdictsFromGroups`, never with `groups.map(...)`. When one `triage.getIssues` answer holds both a system and the system that causes its problem, the affected one has no group of its own. It is listed in the cause's `downstream`, with its own status, and `verdictsFromGroups` includes it.
 
 `nodata` only wins when nothing else is known. A system with passing checks and an open major incident is `down`. A system with healthy checks and only a minor incident is `up`. A system with no checks and no issues is `nodata`, never a false `up`.
 
@@ -76,6 +81,9 @@ resolveEnvironmentStatus({
 | Systems list | `buildSystemsTableRows` combines the batched `triage.getIssues` verdicts with the bulk health filler (`CatalogBrowseHealthSlot`), so the status column and the worst-first sort agree with Home. The health filter and group rollups use `overlayVerdicts`. Both inputs are read for the selected environment (`getIssues({ environmentId })` and `getBulkSystemHealthStatus({ environmentId })`), so an environment-scoped view never mixes slices. |
 | Systems list, Signals column | The health badge (`SystemHealthBadge`) receives the row's resolved status through `SystemStateBadgesSlot` (`resolvedStatus`) and shows it (Down or Degraded; Up and No data show no badge), so it never contradicts the Status column. No per-row query. |
 | System page header | `resolveBannerStatus` (triage verdict plus the hub's rollup). |
+| System page facts and preview drawer | `buildOutageBanner` names the reason. When no check of the system itself fails, the "Reason" fact is the dependency that is down ("payments-service is down"). |
+| Dependency map: box, minimap and List view | `resolveUpstreamStatus`, the same function as the "Depends on" rail. The verdict already counts a failing dependency, so the map does not combine it again. |
+| Sidebar: starred and recent systems | `navDecoratorModel`. |
 | Environment subline | `catalog.getSystemSituation` folds the triage issues into each environment (`resolveEnvironmentStatus`), so "production down" never contradicts the header. |
 | Wall tiles | `buildWallSnapshot` (the verdict, else the strip's measured health). |
 | Home, sidebar badge, favicon | The triage group status and `worstStatus` of the visible groups. |

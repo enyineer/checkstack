@@ -104,7 +104,12 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
     triageStatus: triageData ? (triageGroup?.status ?? null) : undefined,
     situationStatus: situation?.status,
   });
-  const banner = buildOutageBanner({ status, situation, now });
+  const banner = buildOutageBanner({
+    status,
+    situation,
+    issues: triageGroup?.issues,
+    now,
+  });
   const failing = situation?.failing.slice(0, 3) ?? [];
   const facts = previewFacts({ facts: banner?.facts ?? [], failing });
   const hubActions = useSystemHubActions({ system, situation });

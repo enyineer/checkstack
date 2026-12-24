@@ -24,6 +24,7 @@ function group(overrides: Partial<TriageGroup>): TriageGroup {
     ],
     foldedTotal: 1,
     downstreamSystemIds: [],
+      downstream: [],
     acknowledgement: null,
     snoozedUntil: null,
     fingerprint: "x",
