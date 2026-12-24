@@ -104,7 +104,7 @@ async function signInAtKeycloak({
   username: string;
   password: string;
 }): Promise<{ samlResponse: string; relayState: string | undefined; acsAction: string; authnRequestLocation: string } | { rejected: string }> {
-  const start = await handlers.get("saml/login")!(new Request("http://localhost:3000/api/auth-saml/saml/login"));
+  const start = await handlers.get("/saml/login")!(new Request("http://localhost:3000/api/auth-saml/saml/login"));
   expect(start.status).toBe(302);
   const authnRequestLocation = start.headers.get("location") ?? "";
   expect(authnRequestLocation.slice(0, 140)).toStartWith(`${keycloak.url}/realms/${keycloak.realm}/protocol/saml`);
@@ -144,7 +144,7 @@ async function signInAtKeycloak({
 function postToAcs({ samlResponse, relayState }: { samlResponse: string; relayState?: string | undefined }) {
   const body = new URLSearchParams({ SAMLResponse: samlResponse });
   if (relayState) body.set("RelayState", relayState);
-  return handlers.get("saml/acs")!(
+  return handlers.get("/saml/acs")!(
     new Request(ACS_URL, {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -203,8 +203,8 @@ describeItService("keycloak", "SAML sign-in against Keycloak (real plugin handle
       unprovidedServices: "record",
     });
     await plugin.init();
-    expect(handlers.has("saml/login")).toBe(true);
-    expect(handlers.has("saml/acs")).toBe(true);
+    expect(handlers.has("/saml/login")).toBe(true);
+    expect(handlers.has("/saml/acs")).toBe(true);
   });
 
   afterAll(() => {
@@ -254,7 +254,7 @@ describeItService("keycloak", "SAML sign-in against Keycloak (real plugin handle
   });
 
   it("the AuthnRequest names this service provider and the ACS the realm accepts", async () => {
-    const start = await handlers.get("saml/login")!(new Request("http://localhost:3000/api/auth-saml/saml/login"));
+    const start = await handlers.get("/saml/login")!(new Request("http://localhost:3000/api/auth-saml/saml/login"));
     const location = new URL(start.headers.get("location") ?? "");
     const { inflateRawSync } = await import("node:zlib");
     const xml = inflateRawSync(Buffer.from(location.searchParams.get("SAMLRequest") ?? "", "base64")).toString();
