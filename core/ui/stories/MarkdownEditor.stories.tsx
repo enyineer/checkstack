@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { MarkdownEditor } from "../src/components/MarkdownEditor";
+import { FormError } from "../src/components/FormError";
 import { Label } from "../src/components/Label";
 
 const meta: Meta<typeof MarkdownEditor> = {
@@ -24,6 +25,7 @@ function Demo(props: {
   initial?: string;
   rows?: number;
   showToolbar?: boolean;
+  error?: string;
   label: string;
 }) {
   const [value, setValue] = useState(props.initial ?? "");
@@ -37,7 +39,10 @@ function Demo(props: {
         placeholder="Describe the status update..."
         rows={props.rows}
         showToolbar={props.showToolbar}
+        invalid={props.error !== undefined}
+        ariaDescribedBy="story-editor-error"
       />
+      <FormError id="story-editor-error">{props.error}</FormError>
     </div>
   );
 }
@@ -61,4 +66,9 @@ export const WithoutToolbar: Story = {
 /** Taller variant, for a long-form description field. */
 export const Tall: Story = {
   render: () => <Demo label="Description" initial={SAMPLE} rows={10} />,
+};
+
+/** A required message that is missing after Save was pressed. */
+export const Invalid: Story = {
+  render: () => <Demo label="Message" error="Enter a message." />,
 };

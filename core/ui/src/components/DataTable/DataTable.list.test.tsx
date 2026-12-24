@@ -5,7 +5,13 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { MemoryRouter } from "react-router";
 import { DataTable } from "./DataTable";
-import { teamColumn, timeColumn, type ListColumns } from "./list-columns";
+import {
+  shortSystemNames,
+  systemsColumn,
+  teamColumn,
+  timeColumn,
+  type ListColumns,
+} from "./list-columns";
 import type { DataTableProps } from "./types";
 
 interface Service {
@@ -309,3 +315,19 @@ export const mustNotCompile = (): ListColumns<Service>[] => [
   // @ts-expect-error an action does something or leads somewhere, not both
   { name: columns.name, actions: () => ({ primary: { label: "Edit", icon: Pencil, to: "/", onClick: () => {} } }) },
 ];
+
+describe("systemsColumn", () => {
+  it("names two systems and counts the rest", () => {
+    expect(shortSystemNames({ names: [] })).toBe("");
+    expect(shortSystemNames({ names: ["Auth"] })).toBe("Auth");
+    expect(shortSystemNames({ names: ["Auth", "Billing"] })).toBe("Auth, Billing");
+    expect(shortSystemNames({ names: ["Auth", "Billing", "Catalog", "Docs"] })).toBe(
+      "Auth, Billing, +2 more",
+    );
+  });
+
+  it("finds a system by name even when the cell only counts it", () => {
+    const column = systemsColumn<{ names: string[] }>({ names: (row) => row.names });
+    expect(column.searchValue?.({ names: ["Auth", "Billing", "Catalog"] })).toContain("Catalog");
+  });
+});

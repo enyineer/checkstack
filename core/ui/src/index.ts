@@ -137,6 +137,8 @@ export {
   selectedFacetValue,
   serializeTableFilters,
   tableMinWidth,
+  shortSystemNames,
+  systemsColumn,
   teamColumn,
   timeColumn,
 } from "./components/DataTable";
@@ -504,6 +506,8 @@ export {
   ErrorDetailsProvider,
 } from "./components/errorDetails";
 export * from "./components/LoadingSkeleton";
+export { EventDetailLayout, type EventDetailLayoutProps } from "./components/EventDetailLayout";
+export { MetaLine, type MetaLineProps } from "./components/MetaLine";
 export {
   DEFAULT_STATE_FOOTPRINT,
   type StateFootprint,
