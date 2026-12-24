@@ -187,7 +187,7 @@ const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutpu
 
 ### SatelliteApi
 ```ts
-const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=8010 sha1=c8ead57301aa]
+const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=8056 sha1=49cb27bf28a5]
 ```
 
 ### ScriptPackagesApi
@@ -237,7 +237,7 @@ const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderW
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19082 sha1=13df82b04a0b]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19286 sha1=3afa63296963]
 ```
 
 ### UpdatesApi

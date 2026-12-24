@@ -56,6 +56,7 @@
       "secretTemplateSchema": "const",
       "secretTestPlaceholder": "function",
       "secretUsageSchema": "const",
+      "secretUseHint": "function",
       "secretsAccess": "const",
       "secretsBackendConfigValuesSchema": "const",
       "secretsBackendInfoSchema": "const",
