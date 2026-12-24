@@ -162,6 +162,7 @@ function toIssue({
   if (draft.causedBySystemId !== undefined) {
     issue.causedBySystemId = draft.causedBySystemId;
   }
+  if (kind.countsForVisitors) issue.countsForVisitors = true;
   if (kind.spansSystems) {
     issue.spanningId = spanningIdOf({ sourceId, dedupeKey: draft.dedupeKey });
   }
@@ -454,7 +455,15 @@ export function foldDownstream({
     const root = out.get(causes[0]);
     if (!root) continue;
     const { status, since } = summarize({ issues: set.issues });
-    root.downstream.push({ systemId: set.systemId, status, since });
+    const visitorStatus = worstStatus({
+      statuses: set.issues.map((i) => (i.countsForVisitors ? i.status : null)),
+    });
+    root.downstream.push({
+      systemId: set.systemId,
+      status,
+      since,
+      ...(visitorStatus ? { visitorStatus } : {}),
+    });
     out.delete(set.systemId);
   }
   return [...out.values()];

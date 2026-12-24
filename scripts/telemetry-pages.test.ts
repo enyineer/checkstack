@@ -29,9 +29,12 @@ describe("the three stream lists are one page (DEF-22, DEF-66)", () => {
 });
 
 describe("the time range comes from the top bar (X-8)", () => {
-  it("no page or tab of logs, metrics and traces has a second date picker", () => {
-    const offenders = [...new Glob("core/{telemetry,logstream,metricstream,tracestream}-frontend/src/**/*.tsx").scanSync({ cwd: ROOT })]
-      .filter((file) => !/\.(?:test|stories)\.tsx$/.test(file))
+  /** Drawers cover the top bar, so they bring their own range. */
+  const DRAWERS = ["core/healthcheck-frontend/src/components/HealthCheckDrawer.tsx"];
+
+  it("no page of any plugin has a second date picker", () => {
+    const offenders = [...new Glob("{core,plugins}/*-frontend/src/**/*.tsx").scanSync({ cwd: ROOT })]
+      .filter((file) => !/\.(?:test|stories)\.tsx$/.test(file) && !DRAWERS.includes(file))
       .filter((file) => /<DateRangeFilter\b/.test(read({ file })));
     expect(offenders).toEqual([]);
   });

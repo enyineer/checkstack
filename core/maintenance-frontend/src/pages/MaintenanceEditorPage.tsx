@@ -23,6 +23,7 @@ import {
   countLabel,
   CHANGES_SAVED,
   editorTitle,
+  owningTeamSummary,
 } from "@checkstack/common";
 import {
   maintenanceAccess,
@@ -600,7 +601,7 @@ function MaintenanceEditorForm({
           <EditorSection
             {...editor.sectionProps("ownership")}
             description="Teams that manage the affected systems manage this window too. Add an owning team if another team should."
-            summary={draft.ownerTeamId ? "Owning team picked" : "No owning team"}
+            summary={owningTeamSummary({ teamId: draft.ownerTeamId })}
           >
             <TeamOwnershipPicker
               value={draft.ownerTeamId}

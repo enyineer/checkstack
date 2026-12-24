@@ -89,7 +89,7 @@ If the assistant or your AI client also has a browser and can read images, it ca
 
 ## Global dashboards
 
-Choose **No system (global dashboard)** when you create a dashboard to build one view across systems, for example a team overview or a wall display. Creating a global dashboard needs the global dashboard manage permission (or a team create grant for dashboards).
+Choose **No system (global dashboard)** when you create a dashboard to build one view across systems, for example a team overview or a wall display. Creating a global dashboard needs a role that lets you manage all dashboards (or a team create grant for dashboards).
 
 ## Pin dashboards to Home
 
@@ -133,7 +133,7 @@ Add teams under **Team access** in the same section. Admins can switch off publi
 ## Access
 
 - Viewing a dashboard follows its **Who can view** setting. A system dashboard follows its system: a team with any role on the system sees it, and a dashboard of a **Private** system is hidden from everyone without a team role on that system, whatever their global permissions. Holding the global system read permission is no longer required on top of the dashboard permissions.
-- Creating a dashboard needs manage access to the system, either through the global dashboard manage permission or a team that manages the system. Choosing an owning team is optional for a system dashboard, because the system's teams already have access.
+- Creating a dashboard needs manage access to the system, either through a role that lets you manage all dashboards or a team that manages the system. Choosing an owning team is optional for a system dashboard, because the system's teams already have access.
 - Editing or deleting a dashboard needs manage access to that dashboard.
 
 Panels fetch their data with your own permissions, so two people looking at the same dashboard may see different data if their access differs.

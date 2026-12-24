@@ -179,10 +179,12 @@ export function createWebhookHandler(
         if (!missingKeyNotified.has(sourceId)) {
           missingKeyNotified.add(sourceId);
           const message =
-            `webhook signature verification unavailable: no stored HMAC key for ` +
-            `source ${sourceId} (type ${row.sourceTypeId}). Rotate the webhook ` +
-            `secret to enable signature verification.`;
-          logger.warn(`telemetry: ${message}`);
+            "Deliveries are refused: their signature cannot be checked, because " +
+            "this source has no usable webhook secret. Replace the webhook " +
+            "secret, and enter the new one at the sender.";
+          logger.warn(
+            `telemetry: source ${sourceId} (type ${row.sourceTypeId}): ${message}`,
+          );
           await markSignatureUnverifiable({ sourceId, message }).catch(
             (error: unknown) => {
               logger.warn(

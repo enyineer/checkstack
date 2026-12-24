@@ -356,6 +356,7 @@ describe("Auth Router", () => {
       const credential = result.find((entry) => entry.id === "credential");
       expect(ldap).toMatchObject({
         userCount: 7,
+        configured: true,
         testable: true,
         setupUrls: [{ id: "callback", label: "Callback", url: "https://cs.example.com/cb" }],
       });
@@ -1202,7 +1203,7 @@ describe("Auth Router", () => {
         },
         { context },
       ),
-    ).rejects.toThrow("already been completed");
+    ).rejects.toThrow("already set up");
   });
 
   it("completeOnboarding rejects weak password", async () => {
@@ -1275,7 +1276,7 @@ describe("Auth Router", () => {
         },
         { context },
       ),
-    ).rejects.toThrow("already been completed");
+    ).rejects.toThrow("already set up");
   });
 
   // ==========================================================================

@@ -40,6 +40,20 @@ test.describe("auth profile, password & strategies", () => {
       await expect(
         guestPage.getByText("Sign in to your account"),
       ).toBeVisible({ timeout: 30_000 });
+
+      // Nothing filled in: our own words under the fields, not the browser's.
+      await guestPage.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(guestPage.getByText("Enter an email.")).toBeVisible();
+      await expect(guestPage.getByText("Enter a password.")).toBeVisible();
+
+      // Refused by the real server: one sentence that says neither which of the
+      // two is wrong nor whether the account exists.
+      await guestPage.locator("#email").fill("nobody@example.com");
+      await guestPage.locator("#password").fill("not-the-password");
+      await guestPage.getByRole("button", { name: "Sign in", exact: true }).click();
+      await expect(
+        guestPage.getByRole("alert").filter({ hasText: "Email or password is not right." }),
+      ).toBeVisible();
     } finally {
       await guestContext.close();
     }
@@ -75,7 +89,7 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
     await expect(
-      page.getByText("Enter your current password and choose a new password."),
+      page.getByText("The password you sign in to Checkstack with."),
     ).toBeVisible();
 
     await expect(page.getByLabel("Current password")).toBeVisible();
@@ -96,29 +110,20 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
 
-    // A too-short / weak password fails the live passwordSchema check, which
-    // renders inline validation messages and disables submit. We never submit
-    // a real password change - asserting the validation is enough and keeps the
-    // admin credential intact for the logout test below.
+    // The rules are a live list: "weak" ticks one of the four. Submitting it
+    // is refused in the page, so the admin's password stays as it is for the
+    // logout test below.
+    await page.getByLabel("Current password").fill("not-the-password");
     await page.getByLabel("New password", { exact: true }).fill("weak");
+    await page.getByLabel("Confirm new password").fill("weak");
+    await expect(page.locator('[data-rule="met"]')).toHaveText(/One lowercase letter/);
 
-    // The live passwordSchema check renders zod issue messages. These exact
-    // strings only appear in the dynamic validation list (the static helper
-    // text below the field uses different wording), so matching them proves the
-    // validation actually fired.
+    await page.getByRole("button", { name: "Change password" }).click();
     await expect(
-      page.getByText("Password must be at least 8 characters", {
-        exact: true,
-      }),
+      page.getByText("This password does not meet every rule."),
     ).toBeVisible();
-    await expect(
-      page.getByText("Password must contain at least one uppercase letter"),
-    ).toBeVisible();
-
-    // Submit is disabled while the new password is invalid.
-    await expect(
-      page.getByRole("button", { name: "Change password" }),
-    ).toBeDisabled();
+    await expect(page.locator('[data-rule="missing"]')).toHaveCount(3);
+    await expect(page.getByLabel("New password", { exact: true })).toBeFocused();
   });
 
   test("change-password surfaces a password-mismatch error", async ({
@@ -129,17 +134,14 @@ test.describe("auth profile, password & strategies", () => {
       page.getByRole("heading", { name: "Change password" }),
     ).toBeVisible({ timeout: 20_000 });
 
-    // A strong-but-mismatched confirmation triggers the inline mismatch hint
-    // and keeps submit disabled. Again, nothing is submitted.
+    // A strong-but-mismatched confirmation is said under the second field.
+    // Again, nothing is submitted.
     await page
       .getByLabel("New password", { exact: true })
       .fill("StrongPass123");
     await page.getByLabel("Confirm new password").fill("StrongPass124");
 
-    await expect(page.getByText("Passwords do not match")).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: "Change password" }),
-    ).toBeDisabled();
+    await expect(page.getByText("The passwords do not match.")).toBeVisible();
   });
 
   test("sign-in settings list the enabled credential method and open its setup page", async ({

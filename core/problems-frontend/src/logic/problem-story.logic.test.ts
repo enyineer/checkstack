@@ -55,6 +55,21 @@ describe("problem story logic", () => {
     expect(headlineFacts({ diff, limit: 1 })).toHaveLength(1);
   });
 
+  it("shows an item that fails two rules once, with the fact that moved", () => {
+    const twoRules = (latency: string): ProblemStory => ({
+      headline: t("h"),
+      findings: [
+        { id: "status", symptom: t("s"), items: [item("a", "failing", "404")] },
+        { id: "slow", symptom: t("s"), items: [item("a", "failing", latency)] },
+      ],
+      links: [],
+    });
+    const facts = headlineFacts({
+      diff: diffStories({ atOpen: twoRules("1 s"), later: twoRules("9 s") }),
+    });
+    expect(facts.map((f) => [f.itemId, f.fact.now])).toEqual([["a", "9 s"]]);
+  });
+
   it("formats a measured value", () => {
     const fact = {
       field: t("age"),

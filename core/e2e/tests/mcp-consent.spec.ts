@@ -70,7 +70,7 @@ test.describe("MCP OAuth consent screen", () => {
     });
 
     await expect(
-      page.getByRole("heading", { name: "Authorize access" }),
+      page.getByRole("heading", { name: "Allow access?" }),
     ).toBeVisible({ timeout: 30_000 });
 
     // The default ceiling is `all`, so every level is offered.

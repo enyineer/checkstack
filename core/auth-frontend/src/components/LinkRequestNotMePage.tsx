@@ -13,7 +13,6 @@ import {
   Alert,
   AlertDescription,
   Button,
-  Card,
   CardContent,
   CardFooter,
   QueryErrorState,
@@ -22,6 +21,7 @@ import {
 import { authApiRef } from "../api";
 import { notMeOutcomeText } from "./link-by-code.logic";
 import { AuthCardHeader } from "./AuthCardHeader";
+import { AuthLandingCard } from "./AuthLandingCard";
 
 type NotMeOutcome = Parameters<typeof notMeOutcomeText>[0]["outcome"];
 
@@ -131,8 +131,7 @@ export const LinkRequestNotMePage: React.FC = () => {
     signedIn && !!request && request.status === "pending" && !result;
 
   return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
+      <AuthLandingCard>
         <AuthCardHeader
           icon={<ShieldExclamationPoint className="h-5 w-5 text-warning" />}
           title="This wasn't me"
@@ -146,6 +145,11 @@ export const LinkRequestNotMePage: React.FC = () => {
                 <LogIn className="mr-2 h-4 w-4" />
                 Sign in
               </Link>
+            </Button>
+          )}
+          {signedIn && !canReport && requestRead.state !== "loading" && (
+            <Button variant="secondary" asChild>
+              <Link to="/">Go to Checkstack</Link>
             </Button>
           )}
           {canReport && (
@@ -166,7 +170,6 @@ export const LinkRequestNotMePage: React.FC = () => {
             </Button>
           )}
         </CardFooter>
-      </Card>
-    </div>
+      </AuthLandingCard>
   );
 };

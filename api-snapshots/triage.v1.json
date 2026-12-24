@@ -750,6 +750,17 @@
                       },
                       "systemId": {
                         "type": "string"
+                      },
+                      "visitorStatus": {
+                        "enum": [
+                          "up",
+                          "degraded",
+                          "down",
+                          "maintenance",
+                          "nodata",
+                          "paused"
+                        ],
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -778,6 +789,9 @@
                       },
                       "causedBySystemId": {
                         "type": "string"
+                      },
+                      "countsForVisitors": {
+                        "type": "boolean"
                       },
                       "detail": {
                         "type": "string"

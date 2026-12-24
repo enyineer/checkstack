@@ -42,6 +42,20 @@ describe("no unsettled dark screenshot", () => {
     );
     expect(helper).toMatch(/classList\.contains\(\s*wanted\s*\)/);
     expect(helper).toMatch(/emulateMedia\(\s*\{\s*colorScheme:\s*"dark"/);
+    // It waits for the transitions themselves, not for a guessed time.
+    expect(helper).toContain("getAnimations()");
+    expect(helper).not.toContain("waitForTimeout");
+  });
+
+  it("stores no theme on the shared admin", () => {
+    // A stored choice wins over the emulated scheme in every later spec, so dark
+    // pictures come out light. Only the spec of the switcher itself uses it.
+    const offenders = [...new Glob("core/e2e/tests/**/*.ts").scanSync({ cwd: ROOT })].filter(
+      (file) =>
+        !file.endsWith("/theme.spec.ts") &&
+        /name: "Theme"|setTheme\b/.test(readFileSync(path.join(ROOT, file), "utf8")),
+    );
+    expect(offenders).toEqual([]);
   });
 
   it("flags a dark emulate that screenshots before the theme settles", () => {

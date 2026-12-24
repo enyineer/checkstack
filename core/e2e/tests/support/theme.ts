@@ -13,6 +13,31 @@ import type { Page } from "@playwright/test";
  * new spec from emulating dark and screenshotting directly).
  */
 
+/** Longest wait for the transitions of a page. */
+const SETTLE_TIMEOUT_MS = 10_000;
+
+/**
+ * Wait until nothing on the page is still fading: every transition and every
+ * animation that ends has ended. A fixed pause was too short for rows inside a
+ * sheet, which stayed dim in the picture. An endless animation (a spinner, a
+ * skeleton) does not count. `getAnimations` also starts the transitions the
+ * last class change caused, so none is missed.
+ */
+export async function waitForTransitions(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .every(
+          (animation) =>
+            animation.playState !== "running" ||
+            animation.effect?.getComputedTiming().endTime === Infinity,
+        ),
+    undefined,
+    { timeout: SETTLE_TIMEOUT_MS },
+  );
+}
+
 /** Wait until `<html>` carries `theme` and its color transitions have settled. */
 async function waitForThemeClass({
   page,
@@ -25,8 +50,7 @@ async function waitForThemeClass({
     (wanted) => document.documentElement.classList.contains(wanted),
     theme,
   );
-  // Let `transition-colors` on the rows finish before reading or capturing.
-  await page.waitForTimeout(300);
+  await waitForTransitions(page);
 }
 
 /** Switch the page to dark and wait for the theme and its transitions to settle. */

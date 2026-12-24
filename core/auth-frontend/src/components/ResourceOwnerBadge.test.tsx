@@ -59,4 +59,9 @@ describe("ResourceOwnerBadge", () => {
     );
     expect(container.textContent).toBe("No owning team");
   });
+
+  it("never says that no team owns it while that is not known", () => {
+    const { container } = render(<ResourceOwnerBadge ownership={undefined} empty="No owning team" />);
+    expect(container.textContent).toBe("");
+  });
 });

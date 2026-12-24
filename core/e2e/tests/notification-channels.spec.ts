@@ -87,17 +87,6 @@ async function shot({
   await page.screenshot({ path: `${dir}/${name}.png`, fullPage });
 }
 
-/** Pin the theme to Light through the UI so screenshots are deterministic. */
-async function setLightTheme({ page }: { page: Page }): Promise<void> {
-  await page.goto("/settings/appearance", { waitUntil: "load" });
-  const group = page.getByRole("radiogroup", { name: "Theme" });
-  await expect(group).toBeVisible({ timeout: NAV });
-  const light = group.getByRole("radio", { name: "Light" });
-  await light.click();
-  await expect(light).toHaveAttribute("aria-checked", "true");
-  await expect(page.locator("html")).toHaveClass(/(^|\s)light(\s|$)/);
-}
-
 /** Open a team from the Teams settings list by its (namespaced) name. */
 async function gotoTeam({ page, teamName }: { page: Page; teamName: string }): Promise<void> {
   await page.goto("/settings/access/teams", { waitUntil: "load" });
@@ -107,11 +96,9 @@ async function gotoTeam({ page, teamName }: { page: Page; teamName: string }): P
   await openTeam({ page, teamName });
 }
 
-test("seed: theme, team, system, personal + team channels via the API", async ({
+test("seed: team, system, personal + team channels via the API", async ({
   page,
 }) => {
-  await setLightTheme({ page });
-
   // The admin (and its id, to be made a manager of the team it creates).
   const profile = await orpc<{ id: string }>({
     request: page.request,

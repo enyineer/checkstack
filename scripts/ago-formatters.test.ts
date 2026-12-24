@@ -24,6 +24,8 @@ const EXCEPTIONS: Record<string, string> = {
     "A certificate's age comes from the server as whole days, not as a time.",
   "plugins/auth-saml-backend/src/test-connection.ts":
     "A certificate's age in whole days next to its date, made on the server.",
+  "core/common/src/time-range.ts":
+    "The ends of a chosen range, which are fixed lengths ('30 days ago'), not the age of something.",
   "core/script-packages-backend/src/tree-gc.ts": "A log line.",
 };
 

@@ -48,6 +48,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
       setCredentials({
         clientId: data.satellite.id,
         token: data.token,
+        imageTag: data.imageTag,
       });
       onCreated();
     },

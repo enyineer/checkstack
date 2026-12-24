@@ -41,6 +41,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "imageTag": {
+            "type": "string"
+          },
           "satellite": {
             "additionalProperties": false,
             "properties": {
@@ -168,7 +171,8 @@
         },
         "required": [
           "satellite",
-          "token"
+          "token",
+          "imageTag"
         ],
         "type": "object"
       }
@@ -654,6 +658,9 @@
       "output": {
         "additionalProperties": false,
         "properties": {
+          "imageTag": {
+            "type": "string"
+          },
           "satellite": {
             "additionalProperties": false,
             "properties": {
@@ -781,7 +788,8 @@
         },
         "required": [
           "satellite",
-          "token"
+          "token",
+          "imageTag"
         ],
         "type": "object"
       }

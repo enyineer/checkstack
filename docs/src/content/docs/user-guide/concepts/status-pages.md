@@ -15,7 +15,7 @@ Status pages live under **Incidents > Status pages** (`/status-pages`). The list
 
 - **Basics**: the title and the address. The address fills in from the title until you change it, and the editor shows the full public address the page will have once published.
 - **Environments**: optionally limit the page to some environments. Leave it empty to show all of them.
-- **Ownership**: the team that owns the page. You must pick one when you create pages through a team rather than with the global manage permission.
+- **Ownership**: the team that owns the page. You must pick one when you create pages through a team rather than through a role that lets you manage all status pages.
 
 **Create status page** saves the page as an unpublished draft and opens its builder, where you add blocks, set who can view it and publish it. If something is missing, the save bar lists it and jumps to the field. Press Ctrl+S (Cmd+S on macOS) to create from the keyboard.
 
@@ -65,11 +65,13 @@ Visitors need no account and see only what you published. Every system has one s
 | **Maintenance** | Planned work is going on. |
 | **No data** | Nothing has been measured yet. |
 
-A missed SLO on its own shows as **Degraded performance**, the same as inside Checkstack, and never as an outage. The page does not mention the SLO. If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
+The status comes from your health checks, open incidents and maintenances, including those of a system it depends on. Internal signals do not change it: a missed SLO, an anomaly, a log, metric or trace alert, or a failed automation stays inside Checkstack. So a system can read **Degraded, SLO missed** for your team while visitors see **Operational**, because the service works and only your own target is missed. If something visitors should know about is not covered by a check, open an incident.
+
+If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
 
 ## Who can see and change a page
 
-A page has no link to a system of its own: it follows the systems its widgets show. A team with any role on a shown system sees the page in the list. Editing the page needs the Editor role on **every** system its widgets show (or the global status page manage permission), so a page that shows two systems needs the role on both. When you add a widget for a new system, you need to be able to change that system, otherwise the save is refused. The builder's system pickers therefore list only the systems you can change, plus any the page already shows (so an existing choice stays visible and removable). A holder of the global status page manage permission sees every system. At the top of the builder you see who looks after the page ("via System Checkout (Payments, Editor)") and, if you cannot edit it, why and who to ask. A page whose widgets show only **Private** systems is hidden from everyone without a team role on one of them, and a page that shows no system uses only the grants given on it directly. The links are derived from the saved layout (the published layout once published) and refresh within about a minute when a group gains or loses a member. Publishing, custom domains and subscribers stay on the global publish permission.
+A page has no link to a system of its own: it follows the systems its widgets show. A team with any role on a shown system sees the page in the list. Editing the page needs the Editor role on **every** system its widgets show (or a role that lets you manage all status pages), so a page that shows two systems needs the role on both. When you add a widget for a new system, you need to be able to change that system, otherwise the save is refused. The builder's system pickers therefore list only the systems you can change, plus any the page already shows (so an existing choice stays visible and removable). With a role that lets you manage all status pages you see every system. At the top of the builder you see who looks after the page ("via System Checkout (Payments, Editor)") and, if you cannot edit it, why and who to ask. A page whose widgets show only **Private** systems is hidden from everyone without a team role on one of them, and a page that shows no system uses only the grants given on it directly. The links are derived from the saved layout (the published layout once published) and refresh within about a minute when a group gains or loses a member. Publishing, custom domains and subscribers stay on the global publish permission.
 
 ## Building a page with the AI assistant
 

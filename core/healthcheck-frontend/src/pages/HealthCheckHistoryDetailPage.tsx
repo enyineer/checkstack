@@ -34,8 +34,6 @@ import {
   BackLink,
   Button,
   DataTableFilterBar,
-  DateRangeFilter,
-  getDefaultDateRange,
   useDataTableFilters,
   EmptyState,
   QueryErrorState,
@@ -49,19 +47,18 @@ import {
   Pagination,
   cn,
   useDateFormatters,
-  type DateRange,
 } from "@checkstack/ui";
 import { useLocation, useNavigate, useParams } from "react-router";
 import { MousePointerClick } from "lucide-react";
 import { type HealthCheckRunDetailed } from "../components/HealthCheckRunsTable";
 import { RunHistoryList } from "../components/RunHistoryList";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
+import { useAwaitsAnswer, useRunsRange } from "../hooks/useRunsRange";
 import { RunDetailPanel } from "../components/RunDetailPanel";
 import { LocationTimeStrip } from "../components/LocationTimeStrip";
 import {
   RUN_FACET_ID,
   runFacetIds,
-  isSameRange,
   runServerFilterInput,
   runRuleControl,
   runSourceControl,
@@ -112,10 +109,6 @@ const HealthCheckHistoryDetailPageContent = () => {
       parentType: catalogResourceTypes.system,
     });
 
-  // Computed once: a fresh default differs by a moment from the one shown.
-  const [defaultRange] = useState(getDefaultDateRange);
-  const [dateRange, setDateRange] = useState<DateRange>(defaultRange);
-
   // Status + source are applied by `getDetailedHistory`, so the bar drives the
   // query rather than the list. URL-backed: a link to "this check's failing
   // runs from the EU satellite" reopens filtered.
@@ -133,6 +126,9 @@ const HealthCheckHistoryDetailPageContent = () => {
 
   // Pagination state
   const pagination = usePagination({ defaultLimit: 25 });
+  // The time range of the top bar.
+  const range = useRunsRange({ onChange: () => pagination.setPage(1) });
+  const { extendTo } = range;
 
   // Fetch satellites for the source filter dropdown. Gated on the procedure's
   // own rule (`satellite.read` is not default): a manager without it gets no
@@ -170,22 +166,27 @@ const HealthCheckHistoryDetailPageContent = () => {
   );
 
   // Fetch the runs (gated) - newest first for table display
-  const runsRead = healthCheckClient.getDetailedHistory.useGatedQuery({
+  const asked = {
     systemId,
     configurationId,
-    startDate: dateRange.startDate,
-    endDate: dateRange.endDate,
     sourceFilter,
     statusFilter,
     verdictFilter,
     failingRuleKey,
     limit: pagination.limit,
     offset: pagination.offset,
-    sortOrder: "desc",
-  });
+    sortOrder: "desc" as const,
+  };
+  const runsRead = healthCheckClient.getDetailedHistory.useGatedQuery(
+    { ...asked, startDate: range.startDate, endDate: range.endDate },
+    { keepPrevious: true },
+  );
 
-  const data = readyData(runsRead);
-  const isLoading = runsRead.state === "loading";
+  const isLoading = useAwaitsAnswer({
+    read: runsRead,
+    asked: JSON.stringify({ ...asked, range: range.key }),
+  });
+  const data = isLoading ? undefined : readyData(runsRead);
   // Sync total from response
   usePaginationSync(pagination, data?.total);
 
@@ -233,11 +234,11 @@ const HealthCheckHistoryDetailPageContent = () => {
   const rawRetentionDays =
     retentionData?.retentionConfig?.rawRetentionDays ??
     DEFAULT_RETENTION_CONFIG.rawRetentionDays;
-  const cutoff = rawRetentionCutoff({ rawRetentionDays, now: new Date() });
+  const cutoff = rawRetentionCutoff({ rawRetentionDays, now: range.now });
 
   // Aggregate buckets for the pre-retention tail of the list (last page only).
   const aggregatesEnabled = shouldQueryAggregates({
-    rangeStart: dateRange.startDate,
+    rangeStart: range.startDate,
     cutoff,
     page: pagination.page,
     totalPages: pagination.totalPages,
@@ -248,12 +249,12 @@ const HealthCheckHistoryDetailPageContent = () => {
       {
         systemId: systemId!,
         configurationId: configurationId!,
-        startDate: dateRange.startDate,
+        startDate: range.startDate,
         endDate: cutoff,
         sourceFilter,
         targetPoints: 60,
       },
-      { enabled: aggregatesEnabled && !!systemId && !!configurationId },
+      { enabled: aggregatesEnabled && !!systemId && !!configurationId, keepPrevious: true },
     ),
   );
 
@@ -301,7 +302,7 @@ const HealthCheckHistoryDetailPageContent = () => {
   // or on a later page): widen the range, then binary-search the pages until
   // the run is in the list, where the list scrolls to and highlights it.
   const runOnPage = runId === undefined || pageRuns.some((run) => run.id === runId);
-  const revealNeeded = !runOnPage && runsRead.state === "ready";
+  const revealNeeded = !runOnPage && !isLoading && runsRead.state === "ready";
   const revealTarget =
     readyData(
       healthCheckClient.getRunById.useGatedQuery(
@@ -326,7 +327,7 @@ const HealthCheckHistoryDetailPageContent = () => {
       revealRef.current?.runId === runId ? revealRef.current : { runId, state: undefined };
     const step = nextRevealStep({
       targetTime: new Date(revealTarget.timestamp).getTime(),
-      rangeStart: dateRange.startDate.getTime(),
+      rangeStart: range.startDate.getTime(),
       page: pagination.page,
       totalPages: pagination.totalPages,
       pageTimes: pageRuns.map((run) => new Date(run.timestamp).getTime()),
@@ -334,13 +335,13 @@ const HealthCheckHistoryDetailPageContent = () => {
     });
     if (step.kind === "widen") {
       revealRef.current = { runId, state: undefined };
-      setDateRange((range) => ({ ...range, startDate: step.startDate }));
+      extendTo({ startDate: step.startDate });
       pagination.setPage(1);
     } else if (step.kind === "goto") {
       revealRef.current = { runId, state: step.state };
       pagination.setPage(step.page);
     }
-  }, [revealNeeded, runId, revealTarget, dateRange.startDate, pagination, pageRuns]);
+  }, [revealNeeded, runId, revealTarget, range.startDate, extendTo, pagination, pageRuns]);
 
   // Prev/next: adjacent run on this page, or flip the page and select that
   // page's first/last run once it arrives.
@@ -379,15 +380,7 @@ const HealthCheckHistoryDetailPageContent = () => {
   const canPrev = adjacentFor("prev").kind !== "none";
   const canNext = adjacentFor("next").kind !== "none";
 
-  // The date range is a filter too, but it is not part of the facet state, so
-  // the page keeps its own Clear button (and the bar renders none) - otherwise
-  // a widened range alone would leave nothing to reset it with.
-  const hasActiveFilters =
-    filters.active ||
-    !isSameRange({ a: dateRange, b: defaultRange });
-
   const clearFilters = () => {
-    setDateRange(defaultRange);
     filters.clear();
     pagination.setPage(1);
   };
@@ -448,13 +441,6 @@ const HealthCheckHistoryDetailPageContent = () => {
     >
       {/* Filter bar */}
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <DateRangeFilter
-          value={dateRange}
-          onValueChange={(next) => {
-            setDateRange(next);
-            pagination.setPage(1);
-          }}
-        />
         <DataTableFilterBar
           filters={filters.state}
           onFiltersChange={applyFilters}
@@ -473,7 +459,7 @@ const HealthCheckHistoryDetailPageContent = () => {
           // typing, so the two facets are the whole control.
           searchable={false}
         />
-        {hasActiveFilters && (
+        {filters.active && (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
             Clear filters
           </Button>
@@ -515,7 +501,7 @@ const HealthCheckHistoryDetailPageContent = () => {
               loading={isLoading || environmentLabelsLoading}
               isStale={isStale}
               environmentLabels={environmentLabels}
-              filtered={hasActiveFilters}
+              filtered={filters.active}
               onClearFilters={clearFilters}
               className="min-h-0 flex-1 max-md:h-[60dvh]"
             />

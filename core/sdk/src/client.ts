@@ -3004,7 +3004,7 @@ export interface CheckstackClient {
   secrets: Omit<InferClient<typeof SecretsApi>, "createSecret" | "deleteSecret" | "getBackendConfig" | "getSecretUsage" | "listSecretNames" | "listSecrets" | "markSecretRotated" | "setBackendConfig" | "setSecret" | "testBackend" | "updateSecretPolicy"> & {
     /**
      * Create a new named secret.
-     * Side effects: Stores the value in the active secrets backend and, with `rotateEveryDays`, a rotation policy. Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.
+     * Side effects: Stores the value in the active secrets backend and, with `rotateEveryDays`, how often to replace it. Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.
      */
     createSecret: InferClient<typeof SecretsApi>["createSecret"];
     /**
@@ -3029,8 +3029,8 @@ export interface CheckstackClient {
      */
     listSecrets: InferClient<typeof SecretsApi>["listSecrets"];
     /**
-     * Record that a secret was just rotated.
-     * Side effects: Stores the current time as the secret's last rotation, which resets its due date.
+     * Record that a secret was just replaced.
+     * Side effects: Stores the current time as the secret's last replacement, which resets its due date.
      */
     markSecretRotated: InferClient<typeof SecretsApi>["markSecretRotated"];
     /**
@@ -3039,7 +3039,7 @@ export interface CheckstackClient {
      */
     setBackendConfig: InferClient<typeof SecretsApi>["setBackendConfig"];
     /**
-     * Set or rotate the value of a secret by name.
+     * Set or replace the value of a secret by name.
      * Side effects: Creates the secret or overwrites its value in the active secrets backend. Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.
      */
     setSecret: InferClient<typeof SecretsApi>["setSecret"];
@@ -3048,8 +3048,8 @@ export interface CheckstackClient {
      */
     testBackend: InferClient<typeof SecretsApi>["testBackend"];
     /**
-     * Set how often a secret should be rotated.
-     * Side effects: Stores the rotation interval used for the due and overdue indicators.
+     * Set how often a secret should be replaced.
+     * Side effects: Stores the interval used for the due and overdue signs.
      */
     updateSecretPolicy: InferClient<typeof SecretsApi>["updateSecretPolicy"];
   };
@@ -3234,7 +3234,7 @@ export interface CheckstackClient {
      */
     startMove: InferClient<typeof StorageApi>["startMove"];
     /**
-     * Test a storage option: write, read back, compare and delete a small file. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are..
+     * Test a storage option: write, read back, compare and delete a small file.
      * Side effects: Writes data.
      */
     testAdapter: InferClient<typeof StorageApi>["testAdapter"];

@@ -44,7 +44,8 @@
       "retryDelaySeconds": "function"
     },
     "./host": {
-      "JobLabels": "class"
+      "JobLabels": "class",
+      "humanizeQueueName": "function"
     }
   },
   "patterns": []

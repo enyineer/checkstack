@@ -138,17 +138,21 @@ test.describe("satellites", () => {
     expect(filledIn).toMatch(/CHECKSTACK_SATELLITE_TOKEN='csat_[^']+'/);
     // A new satellite has no container to remove.
     await expect(command).not.toContainText("docker rm");
-    await expect(command).toContainText("checkstack-satellite:latest");
+    // The image has the version of this server, never just "latest".
+    const about = await page.request.get("/api/about");
+    const { releaseVersion: version }: { releaseVersion: string } = await about.json();
+    expect(version).toMatch(/^\d+\.\d+\.\d+/);
+    await expect(command).toContainText(`checkstack-satellite:${version}`);
     await expect(command).not.toContainText("checkstack-satellite-browser");
     await dialog.getByRole("radio", { name: "With browser" }).click();
     await expect(dialog.getByRole("radio", { name: "With browser" })).toHaveAttribute("aria-checked", "true");
     const browserWidth = (await dialog.boundingBox())!.width;
     if (process.env.SHOT_DIR) await dialog.screenshot({ path: `${process.env.SHOT_DIR}/sat-browser.png` });
     await expect(dialog.getByRole("radio", { name: "Standard" })).toHaveAttribute("aria-checked", "false");
-    await expect(command).toContainText("checkstack-satellite-browser:latest");
-    await expect(command).not.toContainText("checkstack-satellite:latest");
+    await expect(command).toContainText(`checkstack-satellite-browser:${version}`);
+    await expect(command).not.toContainText("checkstack-satellite:");
     const browserCommand = await command.textContent();
-    expect(browserCommand?.match(/checkstack-satellite-browser:latest/g)).toHaveLength(2);
+    expect(browserCommand?.split(`checkstack-satellite-browser:${version}`)).toHaveLength(3);
     await dialog.getByRole("radio", { name: "Standard" }).click();
     await expect(command).not.toContainText("checkstack-satellite-browser");
     // The dialog keeps its width when the image (and so the command) changes.

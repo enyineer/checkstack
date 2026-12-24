@@ -53,6 +53,8 @@ import { resolveSamlBaseUrl, samlAcsUrl, samlSetupUrls } from "./urls";
 installSamlSchemaValidator();
 
 // SAML Configuration Schema V1
+const SAML_OFF_MESSAGE = "Sign-in with SAML is turned off.";
+
 const _samlConfigV1 = z.object({
   // Identity Provider configuration
   idpMetadataUrl: configString({})
@@ -429,6 +431,34 @@ const samlMigrations = migrationChain<z.infer<typeof _samlConfigV1>>({
       },
     });
 
+/** Checkstack's own side of SAML; needs nothing from the identity provider. */
+const createSp = ({ samlConfig }: { samlConfig: SamlConfig }) => {
+  // Build the base URL from environment or request context
+  const acsUrl = samlAcsUrl({ baseUrl: resolveSamlBaseUrl() });
+
+  // Create Service Provider
+  const spConfig: Parameters<typeof samlify.ServiceProvider>[0] = {
+    entityID: samlConfig.spEntityId,
+    assertionConsumerService: [
+      {
+        Binding: samlify.Constants.namespace.binding.post,
+        Location: acsUrl,
+      },
+    ],
+    wantAssertionsSigned: samlConfig.wantAssertionsSigned,
+    authnRequestsSigned: samlConfig.signAuthnRequest,
+  };
+
+  if (samlConfig.spPrivateKey) {
+    spConfig.privateKey = samlConfig.spPrivateKey;
+  }
+  if (samlConfig.spCertificate) {
+    spConfig.signingCert = samlConfig.spCertificate;
+  }
+
+  return samlify.ServiceProvider(spConfig);
+};
+
 // SAML Strategy Definition
 const samlStrategy: AuthStrategy<SamlConfig> = {
   // Persisted (config rows, `account.providerId`) and registered at the IdP
@@ -457,6 +487,13 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
     type: "redirect",
     target: "/api/auth-saml/saml/login",
   },
+  // Every way to name the identity provider is optional; one of them is needed.
+  isConfigured: ({ config }) =>
+    Boolean(
+      config.idpMetadata ||
+        config.idpMetadataUrl ||
+        (config.idpSingleSignOnUrl && config.idpCertificate),
+    ),
   // Reads the IdP metadata (or the manual certificate) and reports its expiry.
   testConnection: ({ config }) => testSamlConfig({ config }),
   // The ACS and SP metadata URLs, built where the real sign-in builds them.
@@ -539,20 +576,20 @@ export default createBackendPlugin({
               .set<T>({ key: `${pluginMetadata.pluginId}:${key}`, value, ttlMs }),
         };
 
-        const getSamlInstances = async (): Promise<{
+        const readSamlConfig = async (): Promise<SamlConfig | undefined> => {
+          const { config, enabled } = await authClient.getOwnStrategyConfig();
+          // Off or never set up: there may be no usable config to read.
+          return enabled ? samlConfigV4.parse(config) : undefined;
+        };
+
+        const getSamlInstances = async ({
+          samlConfig,
+        }: {
+          samlConfig: SamlConfig;
+        }): Promise<{
           sp: samlify.ServiceProviderInstance;
           idp: samlify.IdentityProviderInstance;
-          samlConfig: SamlConfig;
-          enabled: boolean;
         }> => {
-          const { config: rawConfig, enabled } =
-            await authClient.getOwnStrategyConfig();
-          const samlConfig = samlConfigV4.parse(rawConfig);
-
-          if (!samlConfig) {
-            throw new Error("SAML configuration not found");
-          }
-
           // Determine IdP metadata source
           let idpMetadata: string | undefined = samlConfig.idpMetadata;
 
@@ -568,31 +605,6 @@ export default createBackendPlugin({
               throw new Error("Failed to fetch IdP metadata from URL");
             }
           }
-
-          // Build the base URL from environment or request context
-          const acsUrl = samlAcsUrl({ baseUrl: resolveSamlBaseUrl() });
-
-          // Create Service Provider
-          const spConfig: Parameters<typeof samlify.ServiceProvider>[0] = {
-            entityID: samlConfig.spEntityId,
-            assertionConsumerService: [
-              {
-                Binding: samlify.Constants.namespace.binding.post,
-                Location: acsUrl,
-              },
-            ],
-            wantAssertionsSigned: samlConfig.wantAssertionsSigned,
-            authnRequestsSigned: samlConfig.signAuthnRequest,
-          };
-
-          if (samlConfig.spPrivateKey) {
-            spConfig.privateKey = samlConfig.spPrivateKey;
-          }
-          if (samlConfig.spCertificate) {
-            spConfig.signingCert = samlConfig.spCertificate;
-          }
-
-          const sp = samlify.ServiceProvider(spConfig);
 
           // Create Identity Provider
           let idp: samlify.IdentityProviderInstance;
@@ -620,7 +632,7 @@ export default createBackendPlugin({
             );
           }
 
-          return { sp, idp, samlConfig, enabled };
+          return { sp: createSp({ samlConfig }), idp };
         };
 
         // Helper function to sync user via RPC
@@ -741,10 +753,9 @@ export default createBackendPlugin({
         rpc.registerHttpHandler({
           handler: async (req: Request) => {
           try {
-            const { sp, idp, enabled } = await getSamlInstances();
-            if (!enabled) {
-              return redirectToAuthError({ message: "SAML authentication is not enabled" });
-            }
+            const samlConfig = await readSamlConfig();
+            if (!samlConfig) return redirectToAuthError({ message: SAML_OFF_MESSAGE });
+            const { sp, idp } = await getSamlInstances({ samlConfig });
 
             // A Connect from Settings > Profile carries its link intent
             // through the IdP as RelayState (request-scoped, echoed back to
@@ -803,19 +814,18 @@ export default createBackendPlugin({
             });
           }
         },
-          path: "saml/login",
+          path: "/saml/login",
         });
 
         // The Connect binding is single-use: every ACS answer clears it.
         // Assertion Consumer Service: /saml/acs
         const handleAcs = async (req: Request): Promise<Response> => {
           try {
-            const { sp, idp, samlConfig, enabled } = await getSamlInstances();
+            const samlConfig = await readSamlConfig();
             // A disabled strategy must never mint a session, even for an
             // otherwise valid (e.g. IdP-initiated) assertion.
-            if (!enabled) {
-              return redirectToAuthError({ message: "SAML authentication is not enabled" });
-            }
+            if (!samlConfig) return redirectToAuthError({ message: SAML_OFF_MESSAGE });
+            const { sp, idp } = await getSamlInstances({ samlConfig });
 
             // Parse the POST body
             const formData = await req.formData();
@@ -973,7 +983,7 @@ export default createBackendPlugin({
         rpc.registerHttpHandler({
           handler: async (req: Request) =>
             withSamlLinkBindingCleared({ response: await handleAcs(req) }),
-          path: "saml/acs",
+          path: "/saml/acs",
         }
         );
 
@@ -981,8 +991,12 @@ export default createBackendPlugin({
         rpc.registerHttpHandler({
           handler: async () => {
           try {
-            const { sp } = await getSamlInstances();
-            const metadata = sp.getMetadata();
+            // Works while the method is still off: an administrator gives it to
+            // the identity provider before switching SAML on.
+            const { config } = await authClient.getOwnStrategyConfig();
+            const metadata = createSp({
+              samlConfig: samlConfigV4.parse(config),
+            }).getMetadata();
 
             return new Response(metadata, {
               status: 200,
@@ -995,7 +1009,7 @@ export default createBackendPlugin({
             return new Response("Failed to generate metadata", { status: 500 });
           }
         },
-          path: "saml/metadata",
+          path: "/saml/metadata",
         });
 
         logger.debug("✅ SAML authentication initialized");

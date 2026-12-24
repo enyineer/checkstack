@@ -7,7 +7,7 @@ import { z } from "zod";
  * replaced by a redaction marker (paths and endpoints stay, they are not
  * secret). Defensive: an unexpected shape is returned unchanged.
  */
-const REDACTED = "[redacted: rotate and reveal it in the UI]";
+const REDACTED = "[redacted: replace it in the UI to see a new one]";
 
 const CreatedSourceShape = z
   .object({

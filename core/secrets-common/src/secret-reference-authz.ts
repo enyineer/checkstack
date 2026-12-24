@@ -1,3 +1,4 @@
+import { secretUseHint } from "./secret-use-denial";
 import { isRuleGranted } from "@checkstack/common";
 import { secretsAccess } from "./access";
 import { collectSecretNames, SECRET_NAME_REGEX } from "./secret-field";
@@ -147,10 +148,8 @@ export function formatSecretReferenceDenial({
   const list = secretNames.map((name) => `"${name}"`).join(", ");
   const noun = secretNames.length === 1 ? "secret" : "secrets";
   return (
-    `You are not allowed to reference the ${noun} ${list}. Referencing a ` +
-    `secret requires the global manage permission for this resource or the ` +
-    `"${SECRET_USE_ACCESS_RULE_ID}" permission. Ask an administrator to grant ` +
-    `it, or to add the reference for you.`
+    `You are not allowed to use the ${noun} ${list} here. ` +
+    secretUseHint({ orElse: `or to add the ${noun} for you` })
   );
 }
 

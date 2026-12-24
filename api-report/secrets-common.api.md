@@ -270,6 +270,11 @@ function secretTestPlaceholder(name: string): string
 const secretUsageSchema: z.ZodObject<{ references: z.ZodArray<z.ZodObject<{ secretName: z.ZodString; sourceId: z.ZodString; kindLabel: z.ZodString; objectType: z.ZodString; objectId: z.ZodString; objectName: z.ZodString; href: z.ZodOptional<z.ZodString>; fieldPath: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; hiddenCounts: z.ZodRecord<z.ZodString, z.ZodNumber>; inaccessibleSources: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
+### secretUseHint
+```ts
+function secretUseHint({ orElse }?: { orElse?: string; }): string
+```
+
 ### secretsAccess
 ```ts
 const secretsAccess: { secret: ResourceRules<{ readonly read: { readonly description: "See the names of secrets and where they are used, never the values"; }; readonly manage: { readonly description: "Create, replace and delete secrets, and choose where they are kept"; }; }>; reference: AccessRule; }

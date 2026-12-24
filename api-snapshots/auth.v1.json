@@ -3083,6 +3083,9 @@
             "configVersion": {
               "type": "number"
             },
+            "configured": {
+              "type": "boolean"
+            },
             "deprecated": {
               "additionalProperties": false,
               "properties": {
@@ -3234,6 +3237,7 @@
             "label",
             "kind",
             "enabled",
+            "configured",
             "configVersion",
             "configSchema",
             "storedSecretFields",

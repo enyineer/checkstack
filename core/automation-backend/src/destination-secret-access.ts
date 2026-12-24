@@ -9,7 +9,7 @@ import {
 } from "@checkstack/secrets-backend";
 import {
   holdsSecretUseRule,
-  SECRET_USE_ACCESS_RULE_ID,
+  secretUseHint,
 } from "@checkstack/secrets-common";
 import {
   collectProviderActions,
@@ -116,10 +116,9 @@ export function resolveAutomationDestinationSecretAccess({
     secretFields: keptSecrets,
     destinationFields: changedDestinations,
     message:
-      `Re-enter ${secrets} when changing ${destinations}. A stored secret is ` +
-      `only kept across a destination change for callers with the global ` +
-      `manage permission for automations or the "${SECRET_USE_ACCESS_RULE_ID}" ` +
-      `permission.`,
+      `Re-enter ${secrets} when changing ${destinations}. A stored secret is not ` +
+      `sent to a new address without it. ` +
+      secretUseHint({ orElse: "or to make the change for you" }),
   };
 }
 

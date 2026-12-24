@@ -40,7 +40,7 @@ export const LongLines: Story = {
     code: [
       "docker run -d --name checkstack-satellite --restart unless-stopped \\",
       "  -e CHECKSTACK_CORE_URL=https://checkstack.example.com -e CHECKSTACK_SATELLITE_CLIENT_ID=3f0c \\",
-      "  ghcr.io/enyineer/checkstack-satellite:latest",
+      "  ghcr.io/enyineer/checkstack-satellite:1.0.0",
     ].join("\n"),
     ariaLabel: "Command",
     copyNoun: "Command",

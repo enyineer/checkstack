@@ -28,23 +28,27 @@ export function strategyHasSettings({
   );
 }
 
-/** A method with settings is configured once a configuration is stored. */
-export function strategyConfigured({
+/**
+ * What the list says about a method. The server decides whether it is set up
+ * (`configured`), like for a notification channel: missing settings win over
+ * the on/off switch.
+ */
+export function presentStrategyStatus({
+  strategy,
+}: {
+  strategy: Pick<AuthStrategy, "configured" | "enabled">;
+}): "on" | "off" | "not-set-up" {
+  if (!strategy.configured) return "not-set-up";
+  return strategy.enabled ? "on" : "off";
+}
+
+/** Whether a method with settings was never saved, so its defaults still wait for a save. */
+export function strategyNeverSaved({
   strategy,
 }: {
   strategy: Pick<AuthStrategy, "configSchema" | "config">;
 }): boolean {
-  return !strategyHasSettings({ strategy }) || strategy.config !== undefined;
-}
-
-/** Whether a method is switched on. It says nothing about whether it works. */
-export function presentStrategyStatus({
-  strategy,
-}: {
-  strategy: Pick<AuthStrategy, "configSchema" | "config" | "enabled">;
-}): "on" | "off" | "not-set-up" {
-  if (strategy.enabled) return "on";
-  return strategyConfigured({ strategy }) ? "off" : "not-set-up";
+  return strategyHasSettings({ strategy }) && strategy.config === undefined;
 }
 
 /** "No one has signed in yet" / "1 user" / "12 users" (accounts connected to it). */
@@ -57,11 +61,9 @@ export function strategyUserCountLabel({ userCount }: { userCount: number }): st
 export function strategyActionLabel({
   strategy,
 }: {
-  strategy: Pick<AuthStrategy, "configSchema" | "config">;
+  strategy: Pick<AuthStrategy, "configured">;
 }): "Set up" | "Edit" {
-  return strategyHasSettings({ strategy }) && !strategyConfigured({ strategy })
-    ? "Set up"
-    : "Edit";
+  return strategy.configured ? "Edit" : "Set up";
 }
 
 /** True when no method is enabled: nobody can sign in. */
@@ -163,7 +165,7 @@ export function strategyKeptSecrets({
 }: {
   strategy: Pick<AuthStrategy, "configSchema" | "config" | "storedSecretFields">;
 }): string[] {
-  return strategyHasSettings({ strategy }) && strategyConfigured({ strategy })
+  return strategyHasSettings({ strategy }) && !strategyNeverSaved({ strategy })
     ? [...strategy.storedSecretFields]
     : [];
 }

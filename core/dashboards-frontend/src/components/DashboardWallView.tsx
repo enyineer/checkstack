@@ -1,4 +1,4 @@
-import { type ResolvedTimeRange } from "@checkstack/common";
+import { loadErrorText, type ResolvedTimeRange } from "@checkstack/common";
 import React, { useMemo } from "react";
 import { AlertTriangle, MonitorOff } from "lucide-react";
 import type { WallLinkViewProps } from "@checkstack/triage-common";
@@ -236,7 +236,11 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
           <WallFreshness
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
-            incomplete={wallHasFailures({ snapshots: payload.snapshots })}
+            missing={
+              wallHasFailures({ snapshots: payload.snapshots })
+                ? loadErrorText({ thing: "some panels" })
+                : undefined
+            }
           />
         </div>
         <WallClock />

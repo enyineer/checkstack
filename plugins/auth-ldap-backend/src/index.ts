@@ -457,6 +457,9 @@ const ldapConfigV6 = defineForm(
 
 type LdapConfig = z.infer<typeof ldapConfigV6>;
 
+/** The server the form starts from (the schemas' default for `url`). */
+const EXAMPLE_LDAP_URL = "ldaps://ldap.example.com:636";
+
 // LDAP Strategy Definition
 const ldapMigrations = migrationChain<z.infer<typeof _ldapConfigV1>>({
     examples: [_ldapConfigV1.parse({ enabled: true })],
@@ -543,6 +546,8 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   // Signed-in users can connect their directory account (Connect posts the
   // form with a `linkIntent`).
   supportsLinkIntent: true,
+  // The form starts from an example server, which is not a directory of theirs.
+  isConfigured: ({ config }) => config.url !== EXAMPLE_LDAP_URL,
   // Binds with the service account and runs the user search (a count only).
   testConnection: ({ config }) => testLdapConfig({ config }),
   clientFlow: {
@@ -876,7 +881,7 @@ export default createBackendPlugin({
             const { config: rawConfig, enabled } =
               await authClient.getOwnStrategyConfig();
             if (!enabled) {
-              return redirectToAuthError({ message: "LDAP authentication is not enabled" });
+              return redirectToAuthError({ message: "Sign-in with LDAP is turned off." });
             }
             const ldapConfig = ldapConfigV6.parse(rawConfig);
 

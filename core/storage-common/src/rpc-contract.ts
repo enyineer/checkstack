@@ -59,8 +59,9 @@ export const storageContract = {
     access: [storageAccess.manage],
     operationType: "mutation",
     docs: {
-      summary:
-        "Test a storage option: write, read back, compare and delete a small file. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are.",
+      summary: "Test a storage option: write, read back, compare and delete a small file",
+      description:
+        "With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are.",
     },
     ai: {
       exclude:

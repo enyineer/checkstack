@@ -4,7 +4,7 @@ import {
   type ReadScope,
 } from "@checkstack/common";
 import { oncallAccess } from "@checkstack/oncall-common";
-import { SECRET_USE_ACCESS_RULE_ID } from "@checkstack/secrets-common";
+import { SECRET_USE_ACCESS_RULE_ID, secretUseHint } from "@checkstack/secrets-common";
 import type { AttachCaller } from "./attach-access";
 
 /**
@@ -74,8 +74,8 @@ export function serviceSecretDenial({
   switch (reason) {
     case "forbidden": {
       return (
-        "You are not allowed to use a secret as the alert service key. It " +
-        `needs the global schedule manage permission or "${SECRET_USE_ACCESS_RULE_ID}".`
+        "You are not allowed to use a secret as the alert service key. " +
+        secretUseHint()
       );
     }
     case "unreadable": {

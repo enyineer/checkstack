@@ -32,7 +32,7 @@ export const TELEMETRY_SOURCE_INSTRUCTION =
   "shaped by the configSchema, bindings, and intervalSeconds for pull types " +
   "(omit it for the type's default). For webhook and push types a secret or " +
   "token is generated and redacted from your result: tell the operator to " +
-  "reveal or rotate it on the source in the UI and configure the sender with " +
+  "replace it on the source in the UI to see a new one and configure the sender with " +
   "it. " +
   "To check or change a source, find it with {{tool:telemetry.listSources}} " +
   "(filter by streamId, signal or sourceTypeId), read it with " +

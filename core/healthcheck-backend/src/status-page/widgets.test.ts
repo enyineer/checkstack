@@ -46,12 +46,17 @@ interface MockData {
    */
   issues?: Record<
     string,
-    Array<{ environmentId: string | null; status: StatusKind | null }>
+    Array<{
+      environmentId: string | null;
+      status: StatusKind | null;
+      /** An internal problem (a missed SLO). Issues count for visitors by default. */
+      internal?: boolean;
+    }>
   >;
   /** systemId -> the systems triage folds under it (affected by it, no group). */
   downstream?: Record<
     string,
-    Array<{ systemId: string; status: StatusKind; since: null }>
+    Array<{ systemId: string; status: StatusKind; visitorStatus?: StatusKind; since: null }>
   >;
   /** systemIds with an in-progress maintenance (the no-triage fallback). */
   maintenance?: string[];
@@ -113,7 +118,14 @@ function makeCtx(args: {
             groups: systemIds.flatMap((systemId) => {
               const issues = data.issues?.[systemId];
               return issues
-                ? [{ systemId, issues, downstream: data.downstream?.[systemId] ?? [] }]
+                ? [{
+                    systemId,
+                    issues: issues.map(({ internal, ...issue }) => ({
+                      ...issue,
+                      ...(internal ? {} : { countsForVisitors: true }),
+                    })),
+                    downstream: data.downstream?.[systemId] ?? [],
+                  }]
                 : [];
             }),
           }),
@@ -494,7 +506,9 @@ describe("health widgets — the app's one status rule", () => {
         ...ISSUE_DATA,
         issues: { "stage-sys": [{ environmentId: null, status: "down" }] },
         downstream: {
-          "stage-sys": [{ systemId: "prod-sys", status: "down", since: null }],
+          "stage-sys": [
+            { systemId: "prod-sys", status: "down", visitorStatus: "down", since: null },
+          ],
         },
       },
     });
@@ -503,6 +517,37 @@ describe("health widgets — the app's one status rule", () => {
       ctx,
     })) as { systems: Array<{ status: string }> };
     expect(both.systems.map((s) => s.status)).toEqual(["major_outage", "major_outage"]);
+  });
+
+  test("a missed SLO alone does not change what visitors see, a failing check next to it does", async () => {
+    const missedSlo = { environmentId: null, status: "degraded" as const, internal: true };
+    const ctx = makeCtx({
+      data: {
+        ...ISSUE_DATA,
+        issues: {
+          "prod-sys": [missedSlo],
+          "stage-sys": [missedSlo, { environmentId: null, status: "down" }],
+        },
+        // Folded under another system by a kind that does not count for visitors.
+        downstream: { "stage-sys": [{ systemId: "both-sys", status: "degraded", since: null }] },
+      },
+    });
+    const systems = (await widgetsById().get("systemHealth")!.resolvePublic({
+      config: {
+        items: [{ systemId: "prod-sys" }, { systemId: "stage-sys" }, { systemId: "both-sys" }],
+      },
+      ctx,
+    })) as { systems: Array<{ status: string }> };
+    expect(systems.systems.map((s) => s.status)).toEqual([
+      "operational",
+      "major_outage",
+      "operational",
+    ]);
+    const banner = (await widgetsById().get("banner")!.resolvePublic({
+      config: { systemIds: ["prod-sys"] },
+      ctx,
+    })) as { status: string };
+    expect(banner.status).toBe("operational");
   });
 
   test("the banner never reads operational during an open major incident", async () => {

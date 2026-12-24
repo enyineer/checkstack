@@ -44,4 +44,18 @@ describe("WallView", () => {
     );
     expect(framed.getByText(/no fresh data/)).toBeTruthy();
   });
+
+  it("says what is missing in words of the wall, never as sources", () => {
+    const partial = { ...snapshot, incomplete: true };
+    const alone = render(
+      <WallView snapshot={partial} lastUpdatedAt={FIXTURE_NOW} pausedAt={null} />,
+    );
+    expect(alone.container.textContent).toContain("Some problems may be missing.");
+    expect(alone.container.textContent).not.toContain("sources");
+    cleanup();
+    const framed = render(
+      <WallView snapshot={partial} lastUpdatedAt={FIXTURE_NOW} pausedAt={null} framed />,
+    );
+    expect(framed.getByText("Some problems may be missing.")).toBeTruthy();
+  });
 });

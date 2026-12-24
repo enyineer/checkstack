@@ -3,7 +3,7 @@ import {
   isRuleGranted,
   type ReadScope,
 } from "@checkstack/common";
-import { SECRET_USE_ACCESS_RULE_ID } from "@checkstack/secrets-common";
+import { SECRET_USE_ACCESS_RULE_ID, secretUseHint } from "@checkstack/secrets-common";
 import {
   OUTBOUND_PROXY_MANAGE_RULE_ID,
   type MirrorRule,
@@ -120,7 +120,7 @@ export function mirrorSecretDenial({
 }): string {
   switch (verdict.reason) {
     case "forbidden": {
-      return `You are not allowed to use a secret as mirror credentials. It needs the outbound network manage permission or "${SECRET_USE_ACCESS_RULE_ID}".`;
+      return `You are not allowed to use a secret as mirror credentials. ${secretUseHint()}`;
     }
     case "unreadable": {
       return `You cannot use the secret "${verdict.secretName}": it is not one you may read.`;

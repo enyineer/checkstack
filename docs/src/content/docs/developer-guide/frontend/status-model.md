@@ -49,10 +49,10 @@ A system has exactly one status, and every surface shows the same one: the Syste
 
 The status is the worst of two inputs:
 
-1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, missed SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded. A missed SLO is `degraded`, never `down`: it looks back over days, so the system may be fine right now. Only something that is broken now (a failing check, an incident, a dependency that is down) makes a system `down`.
+1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, missed SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded. A missed SLO is `degraded`, never `down`: it looks back over days, so the system may be fine right now. Only something that is broken now (a failing check or an incident) makes a system `down`. Every status here is for signed-in people: a public status page leaves out internal kinds such as a missed SLO, see [One status rule](/checkstack/developer-guide/architecture/status-pages/#one-status-rule-public-and-signed-in).
 2. **The measured health**: what the system's checks report, or `nodata` when it has none.
 
-A dependency problem counts by its "On failure" setting: "stops working" takes the system down with its dependency, "works worse" makes it degraded, and "only for information" does not change it. So a system without a single check can be `down`.
+A dependency problem counts by its "On failure" setting: "stops working" and "works worse" both make the system degraded, and "only for information" does not change it. Only its own checks or an incident make it `down`.
 
 > [!IMPORTANT]
 > Read verdicts with `verdictsFromGroups`, never with `groups.map(...)`. When one `triage.getIssues` answer holds both a system and the system that causes its problem, the affected one has no group of its own. It is listed in the cause's `downstream`, with its own status, and `verdictsFromGroups` includes it.

@@ -8,7 +8,7 @@ Settings collects everything you configure in Checkstack under `/settings`, in t
 ## Find a setting
 
 - Open **Settings** at the bottom of the sidebar. While you are in Settings, the sidebar shows the settings pages instead of the app: **Back to app** at the top returns you to where you were, then the search box and the groups and pages. Type in the search box to filter pages, sections and individual fields. On a phone, open the menu for the page list; the search box is at the top of the page.
-- Press `Cmd/Ctrl+K` anywhere and type what you want to change (for example `rotate`, `dark mode` or `sync`). Settings results show the breadcrumb and open the right section directly.
+- Press `Cmd/Ctrl+K` anywhere and type what you want to change (for example `replace`, `dark mode` or `sync`). Settings results show the breadcrumb and open the right section directly.
 - Every section has its own address, so you can bookmark or share a deep link such as `/settings/access/roles` or `/settings/telemetry/log-streams`.
 
 On a page with several sections, the sections appear as tabs at the top; each tab changes the address.
@@ -42,7 +42,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 > [!NOTE]
 > Secrets used by GitOps providers are managed on the Secrets page. Open it filtered with `/settings/secrets?usedBy=gitops`; the old GitOps **Secrets** tab redirects there.
 
-On **Secrets**, the **Used by** column names the health checks, automations, integrations or GitOps providers that reference each secret (with "+N more" and a popover for the rest). Click a secret's name to open its detail page with the full usage list, rotation state and actions. Use the filters to show secrets that are due for rotation or unused. Deleting a secret that is still in use asks for confirmation and lists the references that will break.
+On **Secrets**, the **Used by** column names the health checks, automations, integrations or GitOps providers that reference each secret (with "+N more" and a popover for the rest). Click a secret's name to open its detail page with the full usage list, when it is due for replacement, and actions. Use the filters to show secrets that are due for replacement or unused. Deleting a secret that is still in use asks for confirmation and lists the references that will break.
 
 ## Platform
 

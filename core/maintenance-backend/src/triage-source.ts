@@ -36,6 +36,7 @@ export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
   demotes: ["healthcheck.check"],
   // Demoted failures read as "in maintenance", not as a neutral dip.
   demotedStatus: "maintenance",
+  countsForVisitors: true,
 });
 
 /** Qualified ids of this plugin's triage issue and task sources. */

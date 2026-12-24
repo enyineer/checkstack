@@ -910,6 +910,11 @@ const NEUTRAL_STATUS: "neutral"
 const NO_TEAM_GRANTS: Readonly<Record<TeamGrantLevel, ReadonlySet<string>>>
 ```
 
+### NO_TEAM_LABEL
+```ts
+const NO_TEAM_LABEL: "No owning team"
+```
+
 ### NUMERIC_OPERATORS
 ```ts
 const NUMERIC_OPERATORS: readonly ["lessThan", "lessThanOrEqual", "greaterThan", "greaterThanOrEqual"]
@@ -2213,7 +2218,7 @@ function describeRulePath({ items, path, }: { items: AssertionSetInput; path: Re
 
 ### describeTimeRange
 ```ts
-function describeTimeRange({ range }: { range: TimeRange; }): string
+function describeTimeRange({ range, formatInstant, }: { range: TimeRange; formatInstant: (instant: Date) => string; }): string
 ```
 
 ### describeWhoCanOpen
@@ -2569,6 +2574,11 @@ const onUnavailableSchema: z.ZodEnum<{ fail: "fail"; degrade: "degrade"; }>
 ### operatorsForKind
 ```ts
 function operatorsForKind(kind: AssertableKind): RuleOperator[]
+```
+
+### owningTeamSummary
+```ts
+function owningTeamSummary({ teamId, required, }: { teamId: string | null | undefined; required?: boolean; }): string
 ```
 
 ### parseDurationLiteral

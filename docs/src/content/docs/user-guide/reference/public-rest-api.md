@@ -260,5 +260,5 @@ Example: To call `catalog.listSystems`, the application needs a role with `catal
 
 ## See also
 
-- [API keys](/checkstack/user-guide/reference/api-keys/) - creating, rotating, and assigning applications in the UI.
+- [API keys](/checkstack/user-guide/reference/api-keys/) - creating, replacing, and assigning applications in the UI.
 - [Authentication strategies](/checkstack/user-guide/reference/authentication-strategies/) - operator reference for human login strategies.

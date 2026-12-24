@@ -22,7 +22,7 @@ interface AuthOAuthMappedProfile { name?: string; email?: string; image?: string
 
 ### AuthStrategy
 ```ts
-interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> { kind: AuthStrategyKind; requiresManualRegistration?: boolean; defaultEnabled?: boolean; supportsLinkIntent?: boolean; oauth?: AuthOAuthDefinition<Config>; clientFlow?: AuthClientFlow<Text>; adminInstructions?: Text; setup?(args: { baseUrl: string; }): AuthStrategySetup | Promise<AuthStrategySetup>; testConnection?(args: { config: Config; signal?: AbortSignal; }): Promise<ConnectionTestOutcome>; onConfigChanged?(args: { config: Config | undefined; enabled: boolean; }): void | Promise<void>; dispose?(): void | Promise<void>; }
+interface AuthStrategy<Config = unknown> extends RegistryDefinition<Config> { kind: AuthStrategyKind; requiresManualRegistration?: boolean; defaultEnabled?: boolean; supportsLinkIntent?: boolean; oauth?: AuthOAuthDefinition<Config>; clientFlow?: AuthClientFlow<Text>; adminInstructions?: Text; setup?(args: { baseUrl: string; }): AuthStrategySetup | Promise<AuthStrategySetup>; testConnection?(args: { config: Config; signal?: AbortSignal; }): Promise<ConnectionTestOutcome>; isConfigured?(args: { config: Config; }): boolean; onConfigChanged?(args: { config: Config | undefined; enabled: boolean; }): void | Promise<void>; dispose?(): void | Promise<void>; }
 ```
 
 ### AuthStrategyExtensionPoint
@@ -90,19 +90,9 @@ class SignInRefusedError { cause?: unknown; constructor(message: string | undefi
 const authStrategyExtensionPoint: ExtensionPoint<AuthStrategyExtensionPoint>
 ```
 
-### buildAuthErrorUrl
-```ts
-function buildAuthErrorUrl({ message, frontendUrl, }: { message: string; frontendUrl?: string; }): string
-```
-
 ### clearLinkFlowCookieHeader
 ```ts
 function clearLinkFlowCookieHeader({ secure, }: { secure: boolean; }): string
-```
-
-### encodeAuthError
-```ts
-function encodeAuthError({ message }: { message: string; }): string
 ```
 
 ### isSecureBaseUrl

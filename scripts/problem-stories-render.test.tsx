@@ -1,5 +1,5 @@
 import "../core/test-utils-frontend/src/setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { resolveStoredText } from "../core/common/src/index";
 import { hostPluginRegistry } from "../core/frontend-api/src/host";
 import {
@@ -88,6 +88,7 @@ describe("every problem kind's story renders without leaking a definition id", (
 
   for (const { kind, story } of stories) {
     it(`${kind}: the story is valid and renders its headline, with no plugin-defined id as text`, async () => {
+      const errors = spyOn(console, "error");
       const normalized = normalizeStory({ story });
       const view = await renderPlugin({
         plugin: problemsPlugin,
@@ -98,6 +99,12 @@ describe("every problem kind's story renders without leaking a definition id", (
       const headline = resolveStoredText(normalized.headline);
       await waitFor(() => expect(view.getByTestId("problem-headline").textContent).toContain(headline));
       assertNoDefinitionIdLeak({ container: view.container, label: `${kind} story` });
+      // Real stories may list one item in several groups: no React key twice.
+      const duplicateKeys = errors.mock.calls
+        .map((call) => call.map(String).join(" "))
+        .filter((text) => text.includes("same key"));
+      errors.mockRestore();
+      expect(duplicateKeys).toEqual([]);
     });
   }
 });

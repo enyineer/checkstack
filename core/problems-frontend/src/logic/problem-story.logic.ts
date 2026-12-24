@@ -114,7 +114,8 @@ export interface HeadlineFact {
 /**
  * Up to `limit` facts for the headline card: from the items that need
  * attention (failing, then new), preferring a fact that moved since the
- * problem opened. One fact per item so the card is not one noisy item.
+ * problem opened. One fact per item so the card is not one noisy item, also
+ * when an item is in several groups (one request that fails two rules).
  */
 export function headlineFacts({
   diff,
@@ -128,8 +129,10 @@ export function headlineFacts({
     .filter((item) => item.state === "failing" || item.state === "new")
     .toSorted((a, b) => STATE_RANK[a.state] - STATE_RANK[b.state]);
   const out: HeadlineFact[] = [];
-  for (const item of items) {
-    const fact = item.facts.find((f) => f.changed) ?? item.facts.find((f) => f.now !== undefined);
+  for (const [index, item] of items.entries()) {
+    if (items.findIndex((other) => other.id === item.id) !== index) continue;
+    const facts = items.filter((other) => other.id === item.id).flatMap((other) => other.facts);
+    const fact = facts.find((f) => f.changed) ?? facts.find((f) => f.now !== undefined);
     if (fact) out.push({ itemId: item.id, item, fact });
     if (out.length >= limit) break;
   }

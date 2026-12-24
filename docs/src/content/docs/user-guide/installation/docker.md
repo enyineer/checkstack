@@ -63,7 +63,7 @@ curl -fsSLo checkstack-userns.json \
   https://raw.githubusercontent.com/enyineer/checkstack/main/deploy/seccomp/checkstack-userns.json
 ```
 
-The satellite image also bundles it (`docker run --rm ghcr.io/enyineer/checkstack-satellite:latest print-seccomp > checkstack-userns.json`), which works offline.
+The satellite image also bundles it (`docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> print-seccomp > checkstack-userns.json`), which works offline.
 
 > [!NOTE]
 > If you allow scripts to reach specific hosts (a non-empty network allow list in **Settings > Platform > Script packages > Script safety**), the sandbox plumbs that egress with `slirp4netns`, which needs the TUN device: add `--device /dev/net/tun`. The default policy denies all script egress and does not need it.

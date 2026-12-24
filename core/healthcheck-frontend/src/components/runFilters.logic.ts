@@ -5,7 +5,6 @@ import {
   parsedFacetValue,
   type DataTableFacetControl,
   type DataTableFilterState,
-  type DateRange,
 } from "@checkstack/ui";
 
 /**
@@ -184,17 +183,6 @@ export function runSubjectFilterInput({
   const configurationId = read(RUN_FACET_ID.check);
   const systemId = read(RUN_FACET_ID.system);
   return { ...(configurationId ? { configurationId } : {}), ...(systemId ? { systemId } : {}) };
-}
-
-const near = (x: Date, y: Date): boolean => Math.abs(x.getTime() - y.getTime()) < 60_000;
-
-/**
- * Whether the time range is still the one the page opened with. Picking the
- * same preset again computes it anew a moment later, so equal means "within a
- * minute".
- */
-export function isSameRange({ a, b }: { a: DateRange; b: DateRange }): boolean {
-  return near(a.startDate, b.startDate) && near(a.endDate, b.endDate);
 }
 
 /** The selected bucket, or `undefined` for "every status". */

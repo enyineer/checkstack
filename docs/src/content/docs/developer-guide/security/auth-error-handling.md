@@ -7,7 +7,7 @@ A custom sign-in strategy (such as LDAP) sends every failure to one shared error
 
 ## The error redirect utility
 
-The `redirectToAuthError` utility ensures all authentication errors are handled consistently by redirecting users to `/auth/error` with properly encoded error messages.
+`redirectToAuthError` redirects the browser to the sign-in error page (`/auth/error`), which shows your message once.
 
 ### Usage
 
@@ -27,7 +27,7 @@ rpc.registerHttpHandler({
 
       if (!(await verifyPassword(username, password))) {
         await authClient.recordLoginFailure({ subject: username });
-        return redirectToAuthError({ message: "Invalid username or password" });
+        return redirectToAuthError({ message: "Username or password is not right." });
       }
 
       return await signIn({ username, req });
@@ -44,64 +44,35 @@ rpc.registerHttpHandler({
 cookie yourself. [Custom authentication plugins](/checkstack/developer-guide/security/custom-auth-plugins/#endpoints-available-to-auth-plugins)
 shows it in full.
 
-## Available functions
+## `redirectToAuthError({ message, frontendUrl? })`
 
-### `redirectToAuthError({ message, frontendUrl? })`
-
-Creates an HTTP redirect response to the auth error page.
-
-**Parameters:**
-- `message` (string): User-friendly error message  
-- `frontendUrl` (string, optional): Frontend base URL (defaults to `BASE_URL` env var)
-
-**Returns:** `Response` - HTTP 302 redirect to `/auth/error`
-
-**Example:**
-```typescript
-return redirectToAuthError({ message: "Invalid credentials" });
-// Redirects to: http://localhost:5173/auth/error?error=Invalid_credentials
+```ts
+function redirectToAuthError(input: {
+  /** A sentence for the person who signs in. The browser can read it. */
+  message: string;
+  /** Defaults to the `BASE_URL` environment variable. */
+  frontendUrl?: string;
+}): Response;
 ```
 
-### `buildAuthErrorUrl({ message, frontendUrl? })`
+It answers with a 302 to `/auth/error?error=sign_in_refused`. The message is not in the address: anybody could write a link that puts their own words on your sign-in page. It travels in a cookie that lives for one minute (`SameSite=Lax`, on https also `Secure` with the `__Host-` prefix). The page reads the cookie, removes it and shows the message. After a reload the page shows a general message.
 
-Builds the error page URL without creating a redirect response.
+Return this response as it is. If you build your own response from it, copy the `Set-Cookie` header too.
 
-**Parameters:**
-- `message` (string): User-friendly error message
-- `frontendUrl` (string, optional): Frontend base URL
-
-**Returns:** `string` - Full URL to error page
-
-**Example:**
-```typescript
-const errorUrl = buildAuthErrorUrl({ message: "Session expired" });
-// Returns: "http://localhost:5173/auth/error?error=Session_expired"
-```
-
-### `encodeAuthError({ message })`
-
-Encodes error messages for URL transmission (replaces spaces with underscores, following better-auth convention).
-
-**Parameters:**
-- `message` (string): Error message to encode
-
-**Returns:** `string` - Encoded message
-
-**Example:**
-```typescript
-const encoded = encodeAuthError({ message: "User not found" });
-// Returns: "User_not_found"
-```
+> [!WARNING]
+> The cookie is readable in the browser. Never put a secret, a token, an account name or an email address in the message.
 
 ## Best practices
 
 ### 1. Use messages a user can act on
 
-Always provide clear, actionable error messages:
+Write a sentence that tells the person what to do next. The error page shows it as it is, with a **Back to sign in** button.
+
+Never say whether an account exists: use one message for an unknown user and a wrong password.
 
 ```typescript
 // ✅ Good - clear and actionable
-redirectToAuthError({ message: "Invalid credentials. Please try again." });
+redirectToAuthError({ message: "Username or password is not right." });
 
 // ❌ Bad - technical jargon
 redirectToAuthError({ message: "LDAP bind failed: ERR_INVALID_DN" });
@@ -142,9 +113,10 @@ if (!allowRegistration) {
 ## Error page behavior
 
 The `/auth/error` page:
-- Decodes underscore-encoded messages (converts `_` back to spaces)
+- Shows the message of `redirectToAuthError` once
+- Shows "Something went wrong while signing you in. Try again." for any other text in the address
 - Explains the codes the platform itself sends, such as an account that waits for approval
-- Offers **Try again** and **Go home**
+- Offers **Back to sign in** and **Go to Home**
 - Uses consistent styling with the rest of the application
 
 ## Testing
@@ -169,7 +141,7 @@ When testing your custom auth strategy:
 
 3. **Verify error messages are user-friendly:**
    - Navigate to the error page in a browser
-   - Confirm underscores are converted to spaces
+   - Confirm the address contains only `error=sign_in_refused`
    - Check that messages are clear and actionable
 
 ## A complete handler

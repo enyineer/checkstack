@@ -1369,7 +1369,7 @@ export function mapRow({
 
 /**
  * Order-independent equality of two binding sets (at most one binding per
- * signal, so a `signal streamId` key set comparison is exact). Used to
+ * signal, so a `signal`, NUL, `streamId` key set comparison is exact). Used to
  * detect a binding change on update so the push-token verdict is evicted.
  */
 export function sourceBindingsEqual(
@@ -1379,7 +1379,7 @@ export function sourceBindingsEqual(
   if (a.length !== b.length) return false;
   const key = (list: SourceBinding[]) =>
     list
-      .map((x) => `${x.signal} ${x.streamId}`)
+      .map((x) => `${x.signal}\u0000${x.streamId}`)
       .toSorted()
       .join("|");
   return key(a) === key(b);

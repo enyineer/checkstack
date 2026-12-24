@@ -72,6 +72,8 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
   reason: "Open incident", // the verdict reason when it drives a status
   primaryActionLabel: "Open incident", // the group's primary action links here
   absorbs: ["healthcheck.check"], // check issues fold into the worst incident
+  canReportDown: true, // may say Down; every other kind is Degraded at worst
+  countsForVisitors: true, // changes the status on a public status page
 });
 
 export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
@@ -81,8 +83,11 @@ export const MAINTENANCE_TRIAGE_KIND = defineTriageIssueKind({
   reason: "Maintenance",
   demotes: ["healthcheck.check"], // check issues are expected during a maintenance
   demotedStatus: "maintenance", // the status demoted issues stand for (omit for a neutral demotion)
+  countsForVisitors: true,
 });
 ```
+
+A kind changes the status visitors see on a public status page only when it sets `countsForVisitors: true`. Set it for a problem that says whether the service works right now (a failing check, an incident, a maintenance, a broken dependency). Leave it out for an internal signal, such as a missed SLO: signed-in pages show the issue, a status page ignores it.
 
 Every served issue carries `kindLabel`, `kindReason` and, when its kind declares one, `primaryActionLabel`, so the frontend keeps no per-kind table. A draft may set another declared kind id; an undeclared id gets the plain `Other` / `Issue` words.
 

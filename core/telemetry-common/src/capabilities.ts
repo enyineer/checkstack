@@ -34,9 +34,9 @@ export const telemetryCapabilities = defineCapabilities({
       requires: ["test"],
     },
     rotateCredentials: {
-      title: "Rotate telemetry ingest credentials",
+      title: "Replace tokens of telemetry sources",
       description:
-        "Issue a new ingest token or webhook secret for a source. Anyone holding the new credential can send data into the stream.",
+        "Give a source a new token or webhook secret. Anyone who has the new one can send data into the stream.",
       level: "admin",
       rules: [telemetryAccess.credential.manage],
       requires: ["view"],

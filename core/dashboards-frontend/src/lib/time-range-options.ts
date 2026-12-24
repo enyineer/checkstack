@@ -1,5 +1,7 @@
+import { formatDateTime } from "@checkstack/ui";
 import {
   TIME_RANGE_PRESETS,
+  describeTimeRange,
   TimeRangeSchema,
   type TimeRange,
 } from "@checkstack/common";
@@ -52,7 +54,7 @@ export function timeRangeOptions({
   if (!options.some((option) => option.id === currentKey)) {
     options.unshift({
       id: currentKey,
-      label: `${current.from} → ${current.to}`,
+      label: describeTimeRange({ range: current, formatInstant: formatDateTime }),
     });
   }
   return options;

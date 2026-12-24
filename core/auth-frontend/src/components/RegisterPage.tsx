@@ -1,43 +1,41 @@
-import React, { useState, useMemo } from "react";
+import React, { useState } from "react";
 import { Link } from "react-router";
-import { AlertCircle } from "lucide-react";
+import { Mail, User } from "lucide-react";
 import { readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import { authApiRef } from "../api";
-import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   Button,
-  Input,
-  Label,
-  Card,
   CardContent,
   CardFooter,
-  Alert,
-  AlertIcon,
+  FormRow,
+  Input,
   QueryErrorState,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
-  useToast,
-  withToast,
-  usePerformance,
   cn,
   linkClass,
   useFormErrors,
-  FormError,
 } from "@checkstack/ui";
 import { useEnabledStrategies } from "../hooks/useEnabledStrategies";
 import { SocialProviderButton } from "./SocialProviderButton";
 import { getAuthClientLazy } from "../lib/auth-client";
 import { oauthStrategies, splitStrategies } from "./sign-in-flow.logic";
-import { PasswordField } from "./PasswordField";
 import { AuthCardHeader } from "./AuthCardHeader";
+import {
+  AuthCardLoading,
+  AuthFailure,
+  AuthLandingCard,
+  AuthMessageCard,
+} from "./AuthLandingCard";
+import { NewPasswordFields, useNewPassword } from "./NewPasswordFields";
+import { signUpFailureText } from "./auth-failure.logic";
 
 export const RegisterPage = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const password = useNewPassword();
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string>();
 
   const authApi = useApi(authApiRef);
   const authClient = usePluginClient(AuthApi);
@@ -48,57 +46,50 @@ export const RegisterPage = () => {
     retry: retryStrategies,
   } = useEnabledStrategies();
   const authBetterClient = getAuthClientLazy();
-  const toast = useToast();
-  const { isLowPower } = usePerformance();
-
-  // Derive validation errors directly from password (no state/effect needed)
-  const validationErrors = useMemo(() => {
-    if (!password) return [];
-    const result = passwordSchema.safeParse(password);
-    return result.success ? [] : result.error.issues.map((issue) => issue.message);
-  }, [password]);
 
   // Query: Registration status
   // A failed read is reported below, never taken as "open" or "closed".
   const registrationRead = authClient.getRegistrationStatus.useGatedQuery({});
-  const registrationData = readyData(registrationRead);
-  const checkingRegistration = registrationRead.state === "loading";
-  const registrationAllowed = registrationData?.allowRegistration ?? true;
+  const registrationAllowed =
+    readyData(registrationRead)?.allowRegistration ?? true;
 
   const formErrors = useFormErrors();
   const handleCredentialRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-
-    // Validate password before submitting
-    const result = passwordSchema.safeParse(password);
-    if (!result.success) {
+    if (!password.check()) return;
+    setLoading(true);
+    setError(undefined);
+    let failure: unknown;
+    try {
+      const signUp = await authBetterClient.signUp.email({
+        name,
+        email,
+        password: password.password,
+      });
+      failure = signUp.error ?? undefined;
+    } catch (error_) {
+      failure = error_;
+    }
+    if (failure === undefined) {
+      // A full page load, so the whole app starts with the new session. The
+      // button stays busy until the browser has left this page.
+      globalThis.location.href = "/";
       return;
     }
-
-    setLoading(true);
-    const signUp = await withToast(
-      toast,
-      authBetterClient.signUp.email({ name, email, password }),
-      { fail: "Registration failed" },
-    );
-    if (signUp.ok) {
-      if (signUp.value.error) {
-        toast.error(
-          userFacingErrorText({ error: signUp.value.error, fallback: "Registration failed" }),
-        );
-      } else {
-        // Use full page navigation to ensure session state refreshes in navbar
-        globalThis.location.href = "/";
-      }
-    }
+    setError(signUpFailureText({ error: failure }));
     setLoading(false);
   };
 
   const handleSocialRegister = async (provider: string) => {
-    // Navigation will happen automatically after OAuth redirect
-    await withToast(toast, authApi.signInWithSocial(provider), {
-      fail: "Social registration failed",
-    });
+    setError(undefined);
+    try {
+      // Navigation will happen automatically after OAuth redirect
+      await authApi.signInWithSocial(provider);
+    } catch (error_) {
+      setError(
+        userFacingErrorText({ error: error_, fallback: "Could not start the sign-up. Try again." }),
+      );
+    }
   };
 
   const { password: credentialStrategy } = splitStrategies({ strategies });
@@ -106,77 +97,23 @@ export const RegisterPage = () => {
   const hasCredential = !!credentialStrategy;
   const hasSocial = socialStrategies.length > 0;
 
-  // Loading state
-  if (strategiesLoading || checkingRegistration) {
-    return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="space-y-4">
-              <div
-                className={cn(
-                  "h-4 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
+  if (strategiesLoading || registrationRead.state === "loading") {
+    return <AuthCardLoading />;
   }
 
-  // Registration is disabled
+  const toSignIn = (
+    <Button className="w-full" asChild>
+      <Link to={resolveRoute(authRoutes.routes.login)}>Go to sign in</Link>
+    </Button>
+  );
+
   if (!registrationAllowed) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            title="Registration disabled"
-          />
-          <CardContent>
-            <Alert tone="warning">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>
-                  Registration is currently disabled
-                </AlertTitle>
-                <AlertDescription>
-                  New user registration has been disabled by the system
-                  administrator. If you already have an account, please{" "}
-                  <Link
-                    to={resolveRoute(authRoutes.routes.login)}
-                    className={cn(linkClass, "font-medium")}
-                  >
-                    sign in
-                  </Link>
-                  . Otherwise, please contact your administrator for assistance.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          </CardContent>
-        </Card>
-      </div>
+      <AuthMessageCard
+        title="Sign-up is closed"
+        description="Only an administrator can create accounts here. Ask one if you need access. If you already have an account, sign in."
+        action={toSignIn}
+      />
     );
   }
 
@@ -187,209 +124,136 @@ export const RegisterPage = () => {
     (registrationRead.state === "error" ? registrationRead.error : undefined);
   if (loadError) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            title="Sign up"
+      <AuthLandingCard>
+        <AuthCardHeader title="Sign up" />
+        <CardContent>
+          <QueryErrorState
+            error={loadError}
+            onRetry={() => {
+              if (strategiesError) retryStrategies();
+              if (registrationRead.state === "error") void registrationRead.refetch();
+            }}
+            resource="the sign-up options"
           />
-          <CardContent>
-            <QueryErrorState
-              error={loadError}
-              onRetry={() => {
-                if (strategiesError) retryStrategies();
-                if (registrationRead.state === "error") void registrationRead.refetch();
-              }}
-              resource="sign-up options"
-            />
-          </CardContent>
-        </Card>
-      </div>
+        </CardContent>
+      </AuthLandingCard>
     );
   }
 
-  // No strategies enabled
   if (strategies.length === 0) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            title="Registration unavailable"
-          />
-          <CardContent>
-            <Alert tone="warning">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>
-                  No authentication methods enabled
-                </AlertTitle>
-                <AlertDescription>
-                  Please contact your system administrator to enable
-                  authentication methods.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          </CardContent>
-        </Card>
-      </div>
+      <AuthMessageCard
+        title="Nobody can sign up right now"
+        description="Every sign-in method is turned off. Ask an administrator to turn one on."
+        action={
+          <Button className="w-full" onClick={retryStrategies}>
+            Check again
+          </Button>
+        }
+      />
     );
   }
 
-  // Check if any strategy requires manual registration
-  const requiresRegistration = strategies.some(
-    (s) => s.requiresManualRegistration
-  );
-
-  // If no strategy requires manual registration, inform the user
-  if (!requiresRegistration) {
+  if (!strategies.some((strategy) => strategy.requiresManualRegistration)) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            title="Registration not required"
-          />
-          <CardContent>
-            <Alert>
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Automatic account creation</AlertTitle>
-                <AlertDescription>
-                  Accounts are automatically created when you sign in with one
-                  of the available authentication methods. Please proceed to the{" "}
-                  <Link
-                    to="/auth/login"
-                    className={cn(linkClass, "font-medium")}
-                  >
-                    login page
-                  </Link>
-                  .
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          </CardContent>
-        </Card>
-      </div>
+      <AuthMessageCard
+        title="You do not need to sign up"
+        description="Your account is created when you sign in for the first time."
+        action={toSignIn}
+      />
     );
   }
 
   return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <AuthCardHeader
-          title="Sign up"
-          description={
-            hasCredential && hasSocial
-            ? "Choose your preferred registration method."
+    <AuthLandingCard>
+      <AuthCardHeader
+        title="Sign up"
+        description={
+          hasCredential && hasSocial
+            ? "Choose how you want to sign up."
             : hasCredential
-            ? "Enter your details to get started."
-            : "Continue to create your account."
-          }
-        />
-        <CardContent>
-          <div className="space-y-4">
-            {/* Credential Registration Form */}
-            {hasCredential && (
-              <form className="space-y-4" {...formErrors.formProps({ onSubmit: handleCredentialRegister })}>
-                <div className="space-y-2">
-                  <Label htmlFor="name">Name</Label>
-                  <Input
-                    id="name"
-                    placeholder="Your name"
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                  <FormError>{formErrors.errorOf("name")}</FormError>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    placeholder="name@example.com"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                  <FormError>{formErrors.errorOf("email")}</FormError>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="password">Password</Label>
-                  <PasswordField
-                    id="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                  />
-                  <FormError>{formErrors.errorOf("password")}</FormError>
-                  {validationErrors.length > 0 && (
-                    <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
-                      {validationErrors.map((validationError, i) => (
-                        <li key={i} className="text-destructive">
-                          {validationError}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="text-xs text-muted-foreground">
-                    At least 8 characters with uppercase, lowercase, and number
-                  </p>
-                </div>
-                <Button
-                  type="submit"
-                  className="w-full"
-                  disabled={loading || validationErrors.length > 0}
-                >
-                  {loading ? "Creating Account..." : "Create account"}
-                </Button>
-              </form>
-            )}
-
-            {/* Separator */}
-            {hasCredential && hasSocial && (
-              <div className="relative">
-                <div className="absolute inset-0 flex items-center">
-                  <span className="w-full border-t border-border" />
-                </div>
-                <div className="relative flex justify-center text-xs">
-                  <span className="bg-card px-2 text-muted-foreground">
-                    Or continue with
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {/* Social Provider Buttons */}
-            {hasSocial && (
-              <div className="space-y-2">
-                {socialStrategies.map((strategy) => (
-                  <SocialProviderButton
-                    key={strategy.id}
-                    label={strategy.label}
-                    icon={strategy.icon}
-                    onClick={() => handleSocialRegister(strategy.id)}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </CardContent>
-        <CardFooter className="flex justify-center border-t border-border mt-4 pt-4">
-          <div className="text-sm">
-            Already have an account?{" "}
-            <Link
-              to={resolveRoute(authRoutes.routes.login)}
-              className={cn(linkClass, "font-medium")}
+              ? "Enter your details to create your account."
+              : "Continue to create your account."
+        }
+      />
+      <CardContent>
+        <div className="space-y-4">
+          {error && <AuthFailure>{error}</AuthFailure>}
+          {hasCredential && (
+            <form
+              className="grid gap-4"
+              onSubmitCapture={password.attempt}
+              {...formErrors.formProps({ onSubmit: (e) => void handleCredentialRegister(e) })}
             >
-              Sign in
-            </Link>
-          </div>
-        </CardFooter>
-      </Card>
-    </div>
+              <FormRow label="Name" htmlFor="name" error={formErrors.errorOf("name")}>
+                <Input
+                  leadingIcon={<User />}
+                  id="name"
+                  placeholder="Your name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
+              </FormRow>
+              <FormRow label="Email" htmlFor="email" error={formErrors.errorOf("email")}>
+                <Input
+                  leadingIcon={<Mail />}
+                  id="email"
+                  placeholder="name@example.com"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </FormRow>
+              <NewPasswordFields field={password} errorOf={formErrors.errorOf} />
+              <Button type="submit" className="w-full" disabled={loading}>
+                {loading ? "Creating your account..." : "Create account"}
+              </Button>
+            </form>
+          )}
+
+          {hasCredential && hasSocial && (
+            <div className="relative">
+              <div className="absolute inset-0 flex items-center">
+                <span className="w-full border-t border-border" />
+              </div>
+              <div className="relative flex justify-center text-xs">
+                <span className="bg-card px-2 text-muted-foreground">
+                  Or continue with
+                </span>
+              </div>
+            </div>
+          )}
+
+          {hasSocial && (
+            <div className="space-y-2">
+              {socialStrategies.map((strategy) => (
+                <SocialProviderButton
+                  key={strategy.id}
+                  label={strategy.label}
+                  icon={strategy.icon}
+                  onClick={() => void handleSocialRegister(strategy.id)}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+      </CardContent>
+      <CardFooter className="mt-4 flex justify-center border-t border-border pt-4">
+        <div className="text-sm">
+          Already have an account?{" "}
+          <Link
+            to={resolveRoute(authRoutes.routes.login)}
+            className={cn(linkClass, "font-medium")}
+          >
+            Sign in
+          </Link>
+        </div>
+      </CardFooter>
+    </AuthLandingCard>
   );
 };

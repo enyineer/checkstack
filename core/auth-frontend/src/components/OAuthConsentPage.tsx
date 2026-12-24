@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
-import { ShieldCheck, AlertCircle } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { CircleAlert, ShieldCheck } from "lucide-react";
 import { userFacingErrorText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
@@ -17,14 +17,8 @@ import {
 } from "../lib/oauth-flow.logic";
 import {
   Button,
-  Card,
   CardContent,
   CardFooter,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
   Badge,
   IdText,
   RadioGroup,
@@ -32,6 +26,11 @@ import {
   Spinner,
 } from "@checkstack/ui";
 import { AuthCardHeader } from "./AuthCardHeader";
+import { AuthFailure, AuthLandingCard, AuthMessageCard } from "./AuthLandingCard";
+
+/** The answer to this request was not accepted, mostly because it is too old. */
+const CONNECT_AGAIN =
+  "This did not work. Go back to the app you came from and connect again.";
 
 /**
  * OAuth 2.1 consent screen for the AI platform's Authorization Server.
@@ -71,7 +70,7 @@ export const OAuthConsentPage = () => {
   // signed-in user's own connection info (a plain user read). While it loads we
   // do not offer a write level; a failed read leaves the connection read-only,
   // the safe default.
-  // false-all-clear-safe: the "No specific scopes" line reflects the request's
+  // false-all-clear-safe: the "names nothing in particular" line reflects the request's
   // query string, not this read; a failed read only hides the write-level
   // options, it never claims the account has nothing.
   const connectionInfo = authClient.getMcpConnectionInfo.useGatedQuery({});
@@ -140,7 +139,7 @@ export const OAuthConsentPage = () => {
         setError(
           userFacingErrorText({
             error: res.error,
-            fallback: "Consent could not be processed. The request may have expired.",
+            fallback: CONNECT_AGAIN,
           }),
         );
         return;
@@ -150,9 +149,9 @@ export const OAuthConsentPage = () => {
         globalThis.location.href = url;
         return;
       }
-      setError("The authorization server did not return a redirect.");
+      setError(CONNECT_AGAIN);
     } catch (error_) {
-      setError(userFacingErrorText({ error: error_, fallback: "Consent request failed." }));
+      setError(userFacingErrorText({ error: error_, fallback: CONNECT_AGAIN }));
     } finally {
       setLoading(undefined);
     }
@@ -160,30 +159,30 @@ export const OAuthConsentPage = () => {
 
   if (!isSigned || !clientId) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            icon={<AlertCircle className="h-5 w-5 text-destructive" />}
-            title="Invalid request"
-            description="This authorization request is missing required parameters. Start the connection again from your client application."
-          />
-        </Card>
-      </div>
+      <AuthMessageCard
+        icon={<CircleAlert className="h-5 w-5 text-destructive" />}
+        title="This link is incomplete"
+        description="Go back to the app you came from and connect again."
+        action={
+          <Button className="w-full" asChild>
+            <Link to="/">Go to Checkstack</Link>
+          </Button>
+        }
+      />
     );
   }
 
   return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
+      <AuthLandingCard>
         <AuthCardHeader
           icon={<ShieldCheck className="h-5 w-5 text-primary" />}
-          title="Authorize access"
+          title="Allow access?"
           description={
             <>
               <span className="font-medium text-foreground">
                 {clientName ?? "An unnamed application"}
               </span>{" "}
-              is requesting access to your Checkstack account.
+              wants to use your Checkstack account.
               {clientName && (
                 <span className="block pt-1 text-xs">
                   App ID: <IdText value={clientId} />
@@ -193,22 +192,11 @@ export const OAuthConsentPage = () => {
           }
         />
         <CardContent className="space-y-4">
-          {error && (
-            <Alert tone="danger">
-              <AlertIcon>
-                <AlertCircle className="h-4 w-4" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Error</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+          {error && <AuthFailure>{error}</AuthFailure>}
 
           <div className="space-y-2">
             <p className="text-sm text-muted-foreground">
-              This application will be able to act on your behalf with the
-              following scopes:
+              It can act in your name. This is what it asks for:
             </p>
             {shownScopes.length > 0 ? (
               <div className="flex flex-wrap gap-2">
@@ -220,11 +208,11 @@ export const OAuthConsentPage = () => {
               </div>
             ) : (
               <p className="text-sm text-muted-foreground italic">
-                No specific scopes requested.
+                It names nothing in particular.
               </p>
             )}
             <p className="text-xs text-muted-foreground pt-2">
-              Access is always limited to what your own account already permits.
+              It can never do more than your own account.
             </p>
           </div>
 
@@ -236,7 +224,7 @@ export const OAuthConsentPage = () => {
               <Spinner label="Loading options..." />
             ) : options.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                This connection is read-only: it requested no write level.
+                This connection can only read: it did not ask to change anything.
               </p>
             ) : (
               <div className="space-y-2">
@@ -281,10 +269,9 @@ export const OAuthConsentPage = () => {
             disabled={loading !== undefined}
             onClick={() => submit(true)}
           >
-            {loading === "accept" ? "Authorizing..." : "Allow"}
+            {loading === "accept" ? "Allowing..." : "Allow"}
           </Button>
         </CardFooter>
-      </Card>
-    </div>
+      </AuthLandingCard>
   );
 };

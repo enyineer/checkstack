@@ -113,4 +113,15 @@ test.describe("opening a run keeps the run history", () => {
       });
     }
   });
+
+  test("the list follows the time range in the address, like the top bar", async ({ page }) => {
+    const history = `/health-checks/${CONFIG_ID}/systems/${SYSTEM_ID}`;
+    await page.goto(history, { timeout: 30_000 });
+    await expect(
+      page.getByRole("listbox", { name: "Runs" }).getByRole("option").first(),
+    ).toBeVisible({ timeout: 30_000 });
+    // Every run is from the last half hour.
+    await page.goto(`${history}?from=now-7d&to=now-1d`, { timeout: 30_000 });
+    await expect(page.getByText("No runs in this time range")).toBeVisible({ timeout: 30_000 });
+  });
 });

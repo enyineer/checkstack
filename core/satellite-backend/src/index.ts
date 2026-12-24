@@ -107,10 +107,12 @@ export default createBackendPlugin({
         cacheManager: coreServices.cacheManager,
         wsRegistry: hostServices.wsRegistry,
         secrets: coreServices.secrets,
+        platformInfo: coreServices.platformInfo,
       },
       init: async ({
         clients: { notification: notificationClient, auth: authClient },
         logger,
+        platformInfo,
         database,
         rpc,
         signalService,
@@ -239,6 +241,7 @@ export default createBackendPlugin({
           lifecycle,
           logger,
           livenessCache: createSatelliteLivenessCache({ cacheManager }),
+          platformInfo,
           capabilities: capabilityRegistry,
         });
         rpc.registerRouter({ router, contract: satelliteContract });

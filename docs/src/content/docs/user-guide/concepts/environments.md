@@ -79,7 +79,7 @@ Without a choice in the URL, the picker starts on your own default environment, 
 
 ### Set the organization default
 
-An administrator sets the organization default on **Systems > Environments** (`/systems/environments`): the **Default environment** card at the top has an **Organization default environment** picker. Choose an environment, or **All environments** to clear it. The card is shown only to people who hold the global environment-manage permission. A team grant on one environment is not enough, because the default changes the starting view for everyone. The assistant and MCP clients can do the same with the `catalog.setDefaultEnvironment` tool.
+An administrator sets the organization default on **Systems > Environments** (`/systems/environments`): the **Default environment** card at the top has an **Organization default environment** picker. Choose an environment, or **All environments** to clear it. The card is shown only to people who may manage all environments through their role. A team grant on one environment is not enough, because the default changes the starting view for everyone. The assistant and MCP clients can do the same with the `catalog.setDefaultEnvironment` tool.
 
 ```text
 /systems?env=all

@@ -135,7 +135,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
   if (rows.length === 0) {
     return (
       <div className={className}>
-        <RunsEmptyState filtered={filtered} onClear={onClearFilters} />
+        <RunsEmptyState filtered={filtered} ranged onClear={onClearFilters} />
       </div>
     );
   }

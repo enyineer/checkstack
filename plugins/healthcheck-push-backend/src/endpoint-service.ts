@@ -145,7 +145,7 @@ export function createEndpointService({
       });
       if (!created) {
         throw new ORPCError("CONFLICT", {
-          message: "This slice already has a URL. Rotate it to get a new one.",
+          message: "This environment already has a URL. Replace it to get a new one.",
         });
       }
       logger.debug(`Push endpoint created for check ${slice.configurationId}`);

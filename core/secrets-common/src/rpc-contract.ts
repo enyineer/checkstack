@@ -100,14 +100,14 @@ export const secretsContract = {
     docs: {
       summary: "Create a new named secret",
       sideEffects: [
-        "Stores the value in the active secrets backend and, with `rotateEveryDays`, a rotation policy.",
+        "Stores the value in the active secrets backend and, with `rotateEveryDays`, how often to replace it.",
         "Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.",
       ],
       notes: [
         "The value is write-only and is never returned by any read.",
       ],
       errors: [
-        { code: "CONFLICT", when: "A secret with this name already exists; use `setSecret` to rotate it." },
+        { code: "CONFLICT", when: "A secret with this name already exists; use `setSecret` to replace its value." },
       ],
       idempotent: false,
     },
@@ -150,14 +150,14 @@ export const secretsContract = {
    */
   setSecret: proc({
     docs: {
-      summary: "Set or rotate the value of a secret by name",
+      summary: "Set or replace the value of a secret by name",
       sideEffects: [
         "Creates the secret or overwrites its value in the active secrets backend.",
         "Fires the secrets-changed hook, so GitOps re-reconciles entities that reference the secret.",
       ],
       notes: [
         "The value is write-only and is never returned by any read.",
-        "Run `markSecretRotated` after rotating if you track a rotation policy.",
+        "Run `markSecretRotated` after you replaced the value outside Checkstack, so its due date starts again.",
       ],
       idempotent: true,
     },
@@ -189,9 +189,9 @@ export const secretsContract = {
    */
   updateSecretPolicy: proc({
     docs: {
-      summary: "Set how often a secret should be rotated",
+      summary: "Set how often a secret should be replaced",
       sideEffects: [
-        "Stores the rotation interval used for the due and overdue indicators.",
+        "Stores the interval used for the due and overdue signs.",
       ],
       errors: [
         { code: "NOT_FOUND", when: "No secret has this name." },
@@ -226,9 +226,9 @@ export const secretsContract = {
    */
   markSecretRotated: proc({
     docs: {
-      summary: "Record that a secret was just rotated",
+      summary: "Record that a secret was just replaced",
       sideEffects: [
-        "Stores the current time as the secret's last rotation, which resets its due date.",
+        "Stores the current time as the secret's last replacement, which resets its due date.",
       ],
       notes: [
         "Does not change the secret value; use `setSecret` for that.",

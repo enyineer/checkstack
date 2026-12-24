@@ -7,6 +7,7 @@ import { worstStatus, type StatusKind } from "@checkstack/common";
 import {
   resolveSystemStatus,
   type ScopedIssueStatus,
+  type TriageIssue,
 } from "@checkstack/triage-common";
 
 /**
@@ -41,14 +42,32 @@ export function healthToStatusKind(
 }
 
 /**
- * A system's PUBLIC status on a status page: the app's ONE system status
+ * The issues of a system that may change what visitors see, scope and status
+ * only. The kind decides (`countsForVisitors`): an internal problem, such as a
+ * missed SLO, is left out.
+ */
+export function visitorIssues({
+  issues,
+}: {
+  issues: ReadonlyArray<
+    Pick<TriageIssue, "environmentId" | "status" | "countsForVisitors">
+  >;
+}): ScopedIssueStatus[] {
+  return issues
+    .filter((issue) => issue.countsForVisitors)
+    .map(({ environmentId, status }) => ({ environmentId, status }));
+}
+
+/**
+ * A system's PUBLIC status on a status page: by the app's ONE system status rule
  * (`resolveSystemStatus`: the worst of the triage issue verdict and the measured
  * health, the rule Home, the Systems list and the system page use) mapped onto
  * the public vocabulary. So an open major incident reads `degraded`, a critical
  * one or a failing check `major_outage`, and an in-progress maintenance
  * `maintenance`, exactly as the signed-in app shows that system.
  *
- * `issues` are the system's triage issues; when the page publishes a specific
+ * `issues` are the system's triage issues that count for visitors (a missed SLO
+ * does not: signed-in pages show it, a status page never does); when the page publishes a specific
  * environment set only the environment-less issues and those of a published
  * environment count (an incident on staging does not darken a prod-only page).
  */

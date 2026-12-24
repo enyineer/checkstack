@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, owningTeamSummary } from "@checkstack/common";
 import React, { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import {
@@ -266,7 +266,7 @@ const SystemCreateForm: React.FC<{
 
         <EditorSection
           {...editor.sectionProps("ownership")}
-          summary={ownerTeamId ? "Owned by the selected team" : "No owning team"}
+          summary={owningTeamSummary({ teamId: ownerTeamId, required: !allowGlobal })}
           description="The owning team can edit the system and share it. Contacts, links, groups and team access are set on the system page after it exists."
         >
           <div id={OWNER_ANCHOR}>

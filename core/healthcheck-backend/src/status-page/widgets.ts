@@ -29,6 +29,7 @@ import {
   healthToStatusKind,
   resolvePublicSystemStatus,
   statusBannerTitle,
+  visitorIssues,
 } from "./rollup";
 
 const SYSTEM_TYPE = "catalog.system";
@@ -254,8 +255,10 @@ const TRIAGE_BATCH = 500;
 
 /**
  * Per-system triage issues (scope + status only), read as the trusted service
- * so the verdict is the one the signed-in app shows. Only the status enum and
- * the environment id are kept: no title, no kind reason, nothing internal.
+ * so nothing is missing. Only issues whose kind counts for visitors are kept
+ * (`countsForVisitors`): an internal problem, such as a missed SLO, never
+ * changes a public page. Of those only the status enum and the environment id
+ * are kept: no title, no kind reason, nothing internal.
  * Snoozes and acknowledgements are per-person triage state and never hide a
  * problem from the public page.
  *
@@ -279,16 +282,13 @@ async function triageIssues(
       for (const group of groups) {
         out.set(
           group.systemId,
-          group.issues.map((issue) => ({
-            environmentId: issue.environmentId,
-            status: issue.status,
-          })),
+          visitorIssues({ issues: group.issues }),
         );
         // A system that is only affected by another one has no group of its
         // own. A dependency problem counts in every environment.
         for (const system of group.downstream) {
           out.set(system.systemId, [
-            { environmentId: null, status: system.status },
+            { environmentId: null, status: system.visitorStatus },
           ]);
         }
       }

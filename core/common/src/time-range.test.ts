@@ -10,6 +10,8 @@ import {
 import { TimeExpressionSchema } from "./time-range";
 
 const now = new Date("2026-06-01T12:00:00.000Z");
+const label = (range: { from: string; to: string }) =>
+  describeTimeRange({ range, formatInstant: (instant) => instant.toISOString().slice(0, 10) });
 
 describe("resolveTimeExpression", () => {
   it("resolves now and relative offsets", () => {
@@ -55,15 +57,23 @@ describe("TimeExpressionSchema", () => {
 
 describe("helpers", () => {
   it("describes presets and ad-hoc relative ranges", () => {
-    expect(describeTimeRange({ range: { from: "now-6h", to: "now" } })).toBe(
+    expect(label({ from: "now-6h", to: "now" })).toBe(
       "Last 6 hours",
     );
-    expect(describeTimeRange({ range: { from: "now-3h", to: "now" } })).toBe(
+    expect(label({ from: "now-3h", to: "now" })).toBe(
       "Last 3 hours",
     );
-    expect(describeTimeRange({ range: { from: "now-1m", to: "now" } })).toBe(
+    expect(label({ from: "now-1m", to: "now" })).toBe(
       "Last 1 minute",
     );
+  });
+
+  it("says any other range in words, never as an expression", () => {
+    expect(label({ from: "now-30d", to: "now-20d" })).toBe("30 days ago to 20 days ago");
+    expect(label({ from: "2026-01-01T00:00:00Z", to: "2026-01-02T00:00:00Z" })).toBe(
+      "2026-01-01 to 2026-01-02",
+    );
+    expect(label({ from: "2026-01-01T00:00:00Z", to: "now" })).toBe("2026-01-01 to now");
   });
 
   it("detects relative ranges", () => {

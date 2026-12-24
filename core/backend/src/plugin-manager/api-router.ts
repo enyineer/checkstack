@@ -40,7 +40,7 @@ import { serveLegacyProcedure } from "./legacy-api-dispatch";
 import { rootLogger } from "../logger";
 import { extractErrorMessage } from "@checkstack/common";
 import { authenticationUnavailableResponse } from "./request-authentication";
-import { mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
+import { mapDatabaseUnavailable, mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
 import { matchTopLevelHandler } from "./top-level-handlers";
 
 interface RouteHandlerDeps {
@@ -352,6 +352,8 @@ export function describeInputError(error: unknown): ORPCError<string, unknown> |
  * stack: the access-log middleware already reports every 4xx response at warn
  * with its method, path and status, and duplicating that as an error-level
  * stack made routine anonymous traffic look like the server was breaking.
+ * A query that failed because the database is slow or away is a 503, which
+ * clients try again.
  * Everything else keeps the existing error-level logging + rethrow so genuine
  * 500s stay loud.
  */
@@ -381,6 +383,14 @@ function rethrowAsHttpError({
       `${protocolLabel} ${pathname}: ${rejection.status} ${rejection.code} (${extractErrorMessage(rejection)})`,
     );
     throw rejection;
+  }
+  const unavailable = mapDatabaseUnavailable(error);
+  if (unavailable) {
+    // Loud, but without a stack: many calls fail at once, all for one reason.
+    (logger ?? rootLogger).error(
+      `${protocolLabel} ${pathname}: ${unavailable.code} (${errorMessageWithCause(error)})`,
+    );
+    throw unavailable;
   }
   logHandlerError({ error, pathname, logger, protocolLabel });
   // Opt-in usage reporting observes genuine 500s only (never client errors).

@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, expect, it } from "bun:test";
 import { Client } from "ldapts";
 import { coreServices } from "@checkstack/backend-api";
-import { AuthApi } from "@checkstack/auth-common";
+import { AuthApi, readSignInMessage, SIGN_IN_MESSAGE_CODE } from "@checkstack/auth-common";
 import {
   createTestPlugin,
   describeItService,
@@ -56,9 +56,9 @@ async function login({ username, password }: { username: string; password: strin
 function errorOf(response: Response): string {
   expect(response.status).toBe(302);
   const location = new URL(response.headers.get("location") ?? "");
-  const encoded = location.searchParams.get("error") ?? "";
-  // The error page param is an encoded payload; the readable message is inside it.
-  return decodeURIComponent(encoded).replaceAll("_", " ");
+  expect(location.searchParams.get("error")).toBe(SIGN_IN_MESSAGE_CODE);
+  const [cookie = ""] = response.headers.getSetCookie();
+  return readSignInMessage({ cookies: cookie.split(";")[0] ?? "", secure: false }) ?? "";
 }
 
 describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)", () => {
@@ -150,28 +150,28 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
 
   it("rejects bob with a wrong password and counts the failure", async () => {
     const response = await login({ username: "bob", password: "not-bob-password" });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.failures).toEqual(["bob"]);
     expect(state.upserts).toHaveLength(0);
   });
 
   it("rejects an unknown user with the same message as a wrong password", async () => {
     const response = await login({ username: "mallory", password: "whatever" });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.failures).toEqual(["mallory"]);
     expect(state.upserts).toHaveLength(0);
   });
 
   it("does not let a wildcard username match a user (filter injection is escaped)", async () => {
     const response = await login({ username: "*", password: ldap.users.alice.password });
-    expect(errorOf(response)).toContain("Invalid username or password");
+    expect(errorOf(response)).toContain("Username or password is not right.");
     expect(state.upserts).toHaveLength(0);
   });
 
   it("refuses to sign anyone in while the strategy is disabled", async () => {
     state.enabled = false;
     const response = await login({ username: "alice", password: ldap.users.alice.password });
-    expect(errorOf(response)).toContain("not enabled");
+    expect(errorOf(response)).toContain("turned off");
     expect(state.upserts).toHaveLength(0);
   });
 

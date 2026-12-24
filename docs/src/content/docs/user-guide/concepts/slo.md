@@ -39,7 +39,7 @@ An SLO is always in one of these states. All but the first show on its system an
 | **Losing time now** | The system is not healthy right now, and that time counts against this SLO. |
 | **SLO missed** | The system was healthy for less of the period than the target asks. |
 
-A missed SLO makes its system **Degraded**, never **Down**: it looks back over days, so the system can be fine right now. The system says why in one sentence, for example "Up 99.5% of the last 30 days, target 99.9%, measured by Checkout API health". **Down** always means that something is broken now, such as a failing health check or an open incident.
+A missed SLO makes its system **Degraded**, never **Down**: it looks back over days, so the system can be fine right now. The system says why in one sentence, for example "Up 99.5% of the last 30 days, target 99.9%, measured by Checkout API health". **Down** always means that something is broken now, such as a failing health check or an open incident. Visitors of a public [status page](/checkstack/user-guide/concepts/status-pages/#what-visitors-see) do not see a missed SLO at all: it is your own target.
 
 ## Dependency-aware attribution
 
@@ -85,7 +85,7 @@ you can tell them apart in the downtime history.
 
 | Where to go | What you do there |
 |-------------|-------------------|
-| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, downtime left and pace, worst first. **New SLO** and the row actions (edit, delete) appear when you hold the SLO manage permission or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
+| **Monitors > SLOs** (`/slos`) | One table of every objective: status, system, target, downtime left and pace, worst first. **New SLO** and the row actions (edit, delete) appear when you may manage all SLOs through your role, or manage the system through a team. Add `?system=<id>` to the URL to list one system's objectives. |
 | **New SLO** (`/slos/new`) | The SLO editor for a new objective. Add `?system=<id>` to preselect the system. |
 | **An objective's page** (`/slos/<id>`) | Drill into one objective: trend, downtime, its causes, days on target. The line under the title links to the system and the health check. **Edit SLO** in the header opens the editor. |
 | **SLO editor** (`/slos/<id>/edit`) | The SLO editor for an existing objective. |
@@ -108,7 +108,7 @@ SLOs can also be declared in Git as a `SLO` entity kind, so you can manage them 
 
 ## Who can see and change an SLO
 
-An SLO follows the system it measures, so you do not grant access per objective. A team with any role on the system sees the system's SLOs. Creating, editing or deleting one needs the Editor role on the system (or the global SLO manage permission). Choosing an owning team when you create an SLO is optional. If the system is **Private**, its SLOs are hidden from everyone without a team role on it, whatever their global permissions. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+An SLO follows the system it measures, so you do not grant access per objective. A team with any role on the system sees the system's SLOs. Creating, editing or deleting one needs the Editor role on the system (or a role that lets you manage all SLOs). Choosing an owning team when you create an SLO is optional. If the system is **Private**, its SLOs are hidden from everyone without a team role on it, whatever their global permissions. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
 ## Where to go next
 

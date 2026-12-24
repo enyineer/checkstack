@@ -25,6 +25,8 @@ export const SLO_TRIAGE_KIND = defineTriageIssueKind({
   id: "slo",
   label: "SLO",
   reason: "SLO",
+  // No `countsForVisitors`: an SLO is an internal target. The service can work
+  // fine while the month's target is already missed.
 });
 
 /** The slice of `SloService` the source needs. */

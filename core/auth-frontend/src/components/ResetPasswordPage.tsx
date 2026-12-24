@@ -1,40 +1,46 @@
-import React, { useState, useEffect } from "react";
-import { Link, useSearchParams, useNavigate } from "react-router";
-import { Lock, CheckCircle, AlertCircle } from "lucide-react";
-import { AuthApi, authRoutes, passwordSchema } from "@checkstack/auth-common";
+import React, { useEffect, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
+import { CircleAlert, CircleCheck } from "lucide-react";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
+  BackLink,
   Button,
-  Label,
-  Card,
   CardContent,
   CardFooter,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
-  LoadingSpinner,
-  FormError,
-  BackLink,
   useFormErrors,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
-import { PasswordField } from "./PasswordField";
 import { AuthCardHeader } from "./AuthCardHeader";
+import {
+  AuthCardLoading,
+  AuthFailure,
+  AuthLandingCard,
+  AuthMessageCard,
+} from "./AuthLandingCard";
+import { NewPasswordFields, useNewPassword } from "./NewPasswordFields";
+import { isDeadResetLink } from "./auth-failure.logic";
 
 export const ResetPasswordPage = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const token = searchParams.get("token");
+  const tokenInAddress = searchParams.get("token");
+  // The token is as good as a password until it is used. Keep it in memory and
+  // take it out of the address, so it is not in the history, in a screenshot
+  // or in a link somebody copies.
+  const [token, setToken] = useState(tokenInAddress);
+  useEffect(() => {
+    if (tokenInAddress === null) return;
+    setToken(tokenInAddress);
+    navigate(resolveRoute(authRoutes.routes.resetPassword), { replace: true });
+  }, [tokenInAddress, navigate]);
 
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
+  const password = useNewPassword({ confirmId: "confirmPassword" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string>();
+  const [linkUsedUp, setLinkUsedUp] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [validationErrors, setValidationErrors] = useState<string[]>([]);
   const authClient = getAuthClientLazy();
   const authApiClient = usePluginClient(AuthApi);
 
@@ -45,226 +51,114 @@ export const ResetPasswordPage = () => {
   // validates the token again and reports an invalid one.
   const tokenRead = authApiClient.validateResetToken.useGatedQuery(
     { token: token ?? "" },
-    { enabled: Boolean(token) },
+    { enabled: Boolean(token) && !success },
   );
   const tokenValidation = readyData(tokenRead);
-  const validatingToken = tokenRead.state === "loading";
-
-  // Validate password on change
-  useEffect(() => {
-    if (password) {
-      const result = passwordSchema.safeParse(password);
-      if (result.success) {
-        setValidationErrors([]);
-      } else {
-        setValidationErrors(result.error.issues.map((issue) => issue.message));
-      }
-    } else {
-      setValidationErrors([]);
-    }
-  }, [password]);
 
   const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!token || !password.check()) return;
     setError(undefined);
-
-    // Frontend validation
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    const result = passwordSchema.safeParse(password);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    if (!token) {
-      setError("Invalid or missing reset token");
-      return;
-    }
-
     setLoading(true);
     try {
       const response = await authClient.resetPassword({
-        newPassword: password,
+        newPassword: password.password,
         token,
       });
-
-      if (response.error) {
+      if (!response.error) {
+        setSuccess(true);
+      } else if (isDeadResetLink({ error: response.error })) {
+        setLinkUsedUp(true);
+      } else {
         setError(
           userFacingErrorText({ error: response.error, fallback: "Could not reset the password." }),
         );
-      } else {
-        setSuccess(true);
       }
     } catch (error_) {
       setError(
-        userFacingErrorText({ error: error_, fallback: "Could not reset the password." })
+        userFacingErrorText({ error: error_, fallback: "Could not reset the password." }),
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // No token, expired, or invalid - show error before user types a password.
-  const tokenInvalid =
-    !token || (tokenValidation && !tokenValidation.valid);
-  if (tokenInvalid) {
-    const isExpired = tokenValidation?.reason === "expired";
-    return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            icon={<AlertCircle className="h-5 w-5 text-destructive" />}
-            title={isExpired ? "Link expired" : "Invalid link"}
-            description={
-              isExpired
-                ? "This password reset link has expired. Please request a new one."
-                : "This password reset link is invalid. Please request a new one."
-            }
-          />
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              variant="primary"
-              className="w-full"
-              onClick={() =>
-                navigate(resolveRoute(authRoutes.routes.forgotPassword))
-              }
-            >
-              Request a new link
-            </Button>
-            <BackLink asChild className="self-center">
-              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
-            </BackLink>
-          </CardFooter>
-        </Card>
-      </div>
-    );
-  }
+  const backToSignIn = (
+    <BackLink asChild className="self-center">
+      <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
+    </BackLink>
+  );
 
-  // While the token is being checked, show a spinner to avoid a flash of the
-  // password form before we know whether the link is valid.
-  if (validatingToken) {
-    return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
-  // Success state
   if (success) {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            icon={<CheckCircle className="h-5 w-5 text-primary" />}
-            title="Password reset"
-            description="Your password has been reset. You can now log in with your new password."
-          />
-          <CardFooter>
-            <Button
-              className="w-full"
-              onClick={() => navigate(resolveRoute(authRoutes.routes.login))}
-            >
-              Go to sign in
-            </Button>
-          </CardFooter>
-        </Card>
-      </div>
+      <AuthMessageCard
+        icon={<CircleCheck className="h-5 w-5 text-success" />}
+        title="Password reset"
+        description="Sign in with your new password to continue."
+        action={
+          <Button className="w-full" asChild>
+            <Link to={resolveRoute(authRoutes.routes.login)}>Go to sign in</Link>
+          </Button>
+        }
+      />
     );
   }
 
+  // No token, expired, or invalid - show error before user types a password.
+  if (!token || linkUsedUp || tokenValidation?.valid === false) {
+    const expired = tokenValidation?.valid === false && tokenValidation.reason === "expired";
+    return (
+      <AuthMessageCard
+        icon={<CircleAlert className="h-5 w-5 text-destructive" />}
+        title={expired ? "This link has expired" : "This link does not work"}
+        description={
+          expired
+            ? "A reset link works for one hour. Request a new one."
+            : "It was already used or is not complete. Open it from the email again, or request a new one."
+        }
+        action={
+          <Button className="w-full" asChild>
+            <Link to={resolveRoute(authRoutes.routes.forgotPassword)}>
+              Request a new link
+            </Link>
+          </Button>
+        }
+        secondaryAction={backToSignIn}
+      />
+    );
+  }
+
+  // Not the form yet: it would flash before a dead link is known.
+  if (tokenRead.state === "loading") return <AuthCardLoading />;
+
   return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
-        <AuthCardHeader
-          title="Reset password"
-          description="Enter your new password below."
-        />
-        <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
-          <CardContent className="space-y-4">
-            {error && (
-              <Alert tone="danger">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
-
-            <div className="space-y-2">
-              <Label htmlFor="password">New password</Label>
-              <PasswordField
-                leadingIcon={<Lock />}
-                id="password"
-                placeholder="Enter new password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                autoFocus
-              />
-              <FormError>{formErrors.errorOf("password")}</FormError>
-              {validationErrors.length > 0 && (
-                <ul className="text-sm text-muted-foreground list-disc pl-5 space-y-1">
-                  {validationErrors.map((validationError, i) => (
-                    <li key={i} className="text-destructive">
-                      {validationError}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm password</Label>
-              <PasswordField
-                leadingIcon={<Lock />}
-                id="confirmPassword"
-                placeholder="Confirm new password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-              <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
-              {confirmPassword && password !== confirmPassword && (
-                <FormError>The passwords do not match.</FormError>
-              )}
-            </div>
-
-            <div className="text-xs text-muted-foreground">
-              Password must be at least 8 characters and contain:
-              <ul className="list-disc pl-5 mt-1">
-                <li>At least one uppercase letter</li>
-                <li>At least one lowercase letter</li>
-                <li>At least one number</li>
-              </ul>
-            </div>
-          </CardContent>
-          <CardFooter className="flex flex-col gap-4">
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={
-                loading ||
-                validationErrors.length > 0 ||
-                password !== confirmPassword
-              }
-            >
-              {loading ? "Resetting..." : "Reset password"}
-            </Button>
-            <BackLink asChild className="self-center">
-              <Link to={resolveRoute(authRoutes.routes.login)}>Back to sign in</Link>
-            </BackLink>
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+    <AuthLandingCard>
+      <AuthCardHeader
+        title="Reset password"
+        description="Choose a new password for your account."
+      />
+      <form
+        onSubmitCapture={password.attempt}
+        {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
+      >
+        <CardContent className="grid gap-4">
+          {error && <AuthFailure>{error}</AuthFailure>}
+          <NewPasswordFields
+            field={password}
+            label="New password"
+            confirmLabel="Confirm new password"
+            errorOf={formErrors.errorOf}
+            autoFocus
+          />
+        </CardContent>
+        <CardFooter className="flex flex-col gap-4">
+          <Button type="submit" className="w-full" disabled={loading}>
+            {loading ? "Resetting..." : "Reset password"}
+          </Button>
+          {backToSignIn}
+        </CardFooter>
+      </form>
+    </AuthLandingCard>
   );
 };

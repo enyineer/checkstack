@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { REGISTRATION_CLOSED_CODE } from "@checkstack/auth-common";
 import { selfServiceUserCreationRefusal } from "./user-create-guard";
 
 describe("selfServiceUserCreationRefusal", () => {
@@ -8,7 +9,10 @@ describe("selfServiceUserCreationRefusal", () => {
         anyUserExists: false,
         registrationAllowed: true,
       }),
-    ).toContain("onboarding");
+    ).toMatchObject({
+      code: "setup_not_done",
+      message: expect.stringContaining("create the first administrator account"),
+    });
   });
 
   it("refuses sign-up when registration is disabled", () => {
@@ -17,7 +21,10 @@ describe("selfServiceUserCreationRefusal", () => {
         anyUserExists: true,
         registrationAllowed: false,
       }),
-    ).toContain("disabled");
+    ).toMatchObject({
+      code: REGISTRATION_CLOSED_CODE,
+      message: expect.stringContaining("disabled"),
+    });
   });
 
   it("allows sign-up after onboarding with registration enabled", () => {

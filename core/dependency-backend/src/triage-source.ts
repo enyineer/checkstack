@@ -35,6 +35,8 @@ export const DEPENDENCY_TRIAGE_KIND = defineTriageIssueKind({
   id: "dependency",
   label: "Dependency",
   reason: "Dependency problem",
+  // It follows from the checks of a system this one needs, so visitors see it.
+  countsForVisitors: true,
 });
 
 const STATE_SEVERITY: Record<DependencyWarning["derivedState"], TriageSeverity> =

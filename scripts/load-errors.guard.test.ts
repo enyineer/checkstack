@@ -32,7 +32,6 @@ const OWN_MESSAGE: Readonly<Record<string, string>> = {
   "core/ui/src/components/status/FreshnessIndicator.tsx":
     "The mark in the top bar for any failed read of the page; the place that failed has the message.",
   "core/ai-frontend/src/components/ChatNotice.tsx": "Asks the assistant the same question again; nothing was loaded.",
-  "core/auth-frontend/src/components/AuthErrorPage.tsx": "Signs in again.",
   "core/dashboards-frontend/src/components/WallDashboardPicker.tsx": "A name inside a sentence.",
   "core/frontend-api/src/components/LazyContribution.tsx":
     "A part whose code did not arrive needs a new page, and this package cannot use @checkstack/ui.",

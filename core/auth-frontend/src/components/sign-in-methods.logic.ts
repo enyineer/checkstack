@@ -8,8 +8,11 @@ import {
   LINK_INTENT_PARAM,
   LINK_REQUEST_PENDING_CODE,
   LINK_REQUEST_PENDING_MESSAGE,
+  REGISTRATION_CLOSED_CODE,
+  SIGN_IN_MESSAGE_CODE,
   pluginMetadata as authPluginMetadata,
 } from "@checkstack/auth-common";
+import { SIGN_IN_FAILED } from "./auth-failure.logic";
 
 /** The client flow of an enabled strategy, as `getEnabledStrategies` serves it. */
 export type ClientFlow = AuthClientFlow;
@@ -137,94 +140,85 @@ export async function refreshAfterFormConnect({
   await refreshPlugin(authPluginMetadata);
 }
 
-/**
- * Map the `error` query parameter of the auth error page to what the user
- * sees. better-auth sends codes (`link_request_pending`); strategies that
- * redirect themselves send a message with spaces encoded as underscores.
- */
-export function describeAuthError({
-  error,
-}: {
-  error: string | undefined;
-}): AuthErrorView {
-  const failed = "Sign-in failed";
-  if (!error) {
-    return {
-      title: failed,
-      message: "An unexpected error occurred during authentication.",
-      suggestConnect: false,
-      linkPending: false,
-    };
-  }
-  const code = error.toLowerCase();
-  const decoded = error.replaceAll("_", " ");
+const refused = ({ message }: { message: string }): AuthErrorView => ({
+  title: "Sign-in failed",
+  message,
+  suggestConnect: false,
+  linkPending: false,
+});
 
-  if (
-    code === LINK_REQUEST_PENDING_CODE ||
-    decoded === LINK_REQUEST_PENDING_MESSAGE
-  ) {
-    return {
-      title: "Waiting for approval",
-      message:
-        "An account with this email address already exists. Checkstack does not connect accounts by email, so the owner of that account or an administrator has to approve this sign-in.",
-      suggestConnect: true,
-      linkPending: true,
-    };
-  }
-  if (code === ACCOUNT_NOT_LINKED_CODE) {
-    return {
+const LINK_PENDING: AuthErrorView = {
+  title: "Waiting for approval",
+  message:
+    "An account with this email address already exists. Checkstack does not connect accounts by email, so the owner of that account or an administrator has to approve this sign-in.",
+  suggestConnect: true,
+  linkPending: true,
+};
+
+const REGISTRATION_CLOSED = refused({
+  message: "Only an administrator can create accounts here. Ask one if you need access.",
+});
+
+const SIGN_IN_CANCELED = refused({
+  message: "The sign-in was canceled. Try again if you want to sign in.",
+});
+
+/** Every code of `?error=` that has words of its own. */
+const VIEW_BY_CODE: ReadonlyMap<string, AuthErrorView> = new Map([
+  [LINK_REQUEST_PENDING_CODE, LINK_PENDING],
+  [
+    ACCOUNT_NOT_LINKED_CODE,
+    {
       title: "Account not connected",
       message:
         "An account with this email address already exists, but this sign-in is not connected to it.",
       suggestConnect: true,
       linkPending: false,
-    };
-  }
-  if (code === BOOTSTRAP_CONNECT_REFUSED_CODE) {
+    },
+  ],
+  [
     // A Connect from an account still on its administrator-set password: the
     // sign-in method itself works, but the link must not attach an identity
     // that would survive the real person's takeover. Not a pending request and
     // not "connect from settings" (that loops straight back here).
-    return {
+    BOOTSTRAP_CONNECT_REFUSED_CODE,
+    {
       title: "Connect not allowed yet",
       message: BOOTSTRAP_CONNECT_REFUSED_MESSAGE,
       suggestConnect: false,
       linkPending: false,
-    };
-  }
-  if (decoded === IDENTITY_OWNED_BY_OTHER_USER_MESSAGE) {
-    return { title: "Already connected", message: decoded, suggestConnect: false, linkPending: false };
-  }
-  if (decoded.includes("Registration is currently disabled")) {
-    return {
-      title: failed,
-      message:
-        "Registration is currently disabled. Please contact an administrator if you need access.",
-      suggestConnect: false,
-      linkPending: false,
-    };
-  }
-  if (code.includes("access_denied") || code.includes("user_denied")) {
-    return {
-      title: failed,
-      message:
-        "Authorization was canceled. Please try again if you wish to sign in.",
-      suggestConnect: false,
-      linkPending: false,
-    };
-  }
-  if (code.includes("unknown")) {
-    return {
-      title: failed,
-      message:
-        "An unexpected error occurred. Please try again or contact support if the problem persists.",
-      suggestConnect: false,
-      linkPending: false,
-    };
-  }
-  return { title: failed, message: decoded, suggestConnect: false, linkPending: false };
-}
+    },
+  ],
+  [REGISTRATION_CLOSED_CODE, REGISTRATION_CLOSED],
+]);
 
+/**
+ * What the sign-in error page says. `error` is the `?error=` of the address:
+ * anybody can write it into a link, so it only ever picks one of our own texts
+ * and is never shown. `message` is the sentence of a sign-in method, taken from
+ * the cookie its redirect set (`sign-in-message.ts`).
+ */
+export function describeAuthError({
+  error,
+  message,
+}: {
+  error: string | undefined;
+  message?: string | undefined;
+}): AuthErrorView {
+  const code = error?.toLowerCase() ?? "";
+  const known = VIEW_BY_CODE.get(code);
+  if (known) return known;
+  // Providers write it in different ways ("access_denied", "user_denied").
+  if (/(?:access|user)_denied/.test(code)) return SIGN_IN_CANCELED;
+  if (error !== SIGN_IN_MESSAGE_CODE || !message) {
+    return refused({ message: SIGN_IN_FAILED });
+  }
+  if (message === LINK_REQUEST_PENDING_MESSAGE) return LINK_PENDING;
+  if (message === IDENTITY_OWNED_BY_OTHER_USER_MESSAGE) {
+    return { ...refused({ message }), title: "Already connected" };
+  }
+  return refused({ message });
+}
 
 /**
  * The selected users an admin can mark verified: not yet verified and not a

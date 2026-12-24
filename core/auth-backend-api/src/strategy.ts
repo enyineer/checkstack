@@ -173,6 +173,15 @@ export interface AuthStrategy<
   }): Promise<ConnectionTestOutcome>;
 
   /**
+   * Whether the saved settings are enough to sign somebody in. Only for a
+   * method whose settings are optional in the form (or start from an example)
+   * although it cannot work without them; a required field needs no word here.
+   * While it answers false the method is shown as "Not set up". The config is
+   * the saved one, or the schema's defaults while nothing is saved.
+   */
+  isConfigured?(args: { config: Config }): boolean;
+
+  /**
    * Called after an admin saved the method (its config or its enabled flag), on
    * the pod that handled the save, so a strategy holding a client (a directory
    * connection pool, a metadata cache) can drop it. Every pod rebuilds from the

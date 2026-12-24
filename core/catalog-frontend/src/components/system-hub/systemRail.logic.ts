@@ -47,7 +47,7 @@ export type OwnerLineState =
   | "unavailable";
 
 /**
- * Whether the rail may claim "No team looks after this system". Only a
+ * Whether the rail may claim "No owning team". Only a
  * SUCCESSFUL read that found no team says so; a denied, loading or failed read
  * never shows an empty-owner claim (a team-scoped viewer who cannot read teams
  * would otherwise be told a team-owned system has no team).

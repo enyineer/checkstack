@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { NO_TEAM_LABEL } from "@checkstack/common";
 import { RowActionSlotCell } from "./rowActionSlots";
 import { manageRowActions } from "./manage-row-actions";
 import {
@@ -237,7 +238,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
         cell: (group) => (
           <ResourceOwnerBadge
             ownership={getOwnership(group.id)}
-            empty={<span className="text-muted-foreground">No owning team</span>}
+            empty={<span className="text-muted-foreground">{NO_TEAM_LABEL}</span>}
           />
         ),
       },

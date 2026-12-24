@@ -468,10 +468,9 @@ Secrets page with `${{ secrets.NAME }}` - useful when several checks share
 one credential or when secrets are managed in Vault. References resolve at
 run time; runs fail clearly when the referenced secret is missing.
 
-Adding a new reference requires the global health check manage permission or
-the **Reference secrets in configurations you author**
-(`secrets.secret-reference.operate`) permission. Team-scoped managers without either
-get a "not allowed to reference the secret" error naming the secret; references
+Adding a new reference requires a role that lets you manage all health checks, or
+the **Use secrets in configuration** permission. Without either, saving fails
+with "You are not allowed to use the secret" and the name of the secret; references
 that were already saved keep working. Secret values resolved for a run are
 masked (`****`) in stored run results and error messages.
 
@@ -542,7 +541,7 @@ The **Monitors** landing page shows how many checks are failing (down on at leas
 
 **New health check** opens the editor at `/health-checks/new`. Its featured type chips are the templates: pick one, fill in the fields it needs, and optionally pick a system to create, assign and start the check in one save. With no checks yet, **New health check** on the empty page opens the same create page; there is no separate quick start dialog.
 
-The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health check settings** (`/settings/health-checks`), shown only to users with the global health check manage permission. The old `/health-checks?tab=configure` address redirects there.
+The platform notification defaults that every assignment inherits unless it sets its own live in **Settings > Platform > Health check settings** (`/settings/health-checks`), shown only to people whose role lets them manage all health checks. The old `/health-checks?tab=configure` address redirects there.
 
 | Elsewhere | What you do there |
 |-----------|-------------------|

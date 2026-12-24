@@ -9,7 +9,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute, doneText, userFacingErrorText } from "@checkstack/common";
+import { resolveRoute, doneText, userFacingErrorText, NO_TEAM_LABEL } from "@checkstack/common";
 import {
   SecretsApi,
   secretsAccess,
@@ -247,7 +247,7 @@ const DetailContent: React.FC<{ name: string }> = ({ name }) => {
                   value: (
                     <ResourceOwnerBadge
                       ownership={owners.getOwnership(name)}
-                      empty={<NoValue word="No owning team" />}
+                      empty={<NoValue word={NO_TEAM_LABEL} />}
                     />
                   ),
                 },

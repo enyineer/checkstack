@@ -22,7 +22,7 @@ import {
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { resolveRoute, userFacingErrorText } from "@checkstack/common";
+import { resolveRoute, userFacingErrorText, owningTeamSummary } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageAccess,
@@ -233,7 +233,7 @@ export const StatusPageCreatePage: React.FC = () => {
         <EditorSection
           {...editor.sectionProps("ownership")}
           description="The owning team can edit the page and share it with other teams."
-          summary={draft.teamId ? "Owned by a team" : "No owning team"}
+          summary={owningTeamSummary({ teamId: draft.teamId, required: !canCreateGlobal })}
         >
           <TeamOwnershipPicker
             value={draft.teamId}

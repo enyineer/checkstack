@@ -4,10 +4,10 @@ import {
   noMethodEnabled,
   presentStrategyStatus,
   strategyActionLabel,
-  strategyConfigured,
   strategyDraftDirty,
   strategyHasSettings,
   strategyKeptSecrets,
+  strategyNeverSaved,
   strategySaveSummary,
   strategyStatusDescription,
   strategyUserCountLabel,
@@ -17,35 +17,35 @@ import {
 const withSettings = { configSchema: { properties: { url: {} } } };
 const noSettings = { configSchema: { properties: {} } };
 
-describe("strategyHasSettings / strategyConfigured", () => {
-  it("treats a schema without properties as having no settings, and as configured", () => {
+describe("strategyHasSettings / strategyNeverSaved", () => {
+  it("treats a schema without properties as having no settings", () => {
     expect(strategyHasSettings({ strategy: noSettings })).toBe(false);
     expect(strategyHasSettings({ strategy: { configSchema: {} } })).toBe(false);
-    expect(strategyConfigured({ strategy: { ...noSettings, config: undefined } })).toBe(true);
+    expect(strategyNeverSaved({ strategy: { ...noSettings, config: undefined } })).toBe(false);
   });
 
-  it("needs a stored config when the method has settings", () => {
-    expect(strategyConfigured({ strategy: { ...withSettings, config: undefined } })).toBe(false);
-    expect(strategyConfigured({ strategy: { ...withSettings, config: {} } })).toBe(true);
+  it("is never saved until a config of its settings is stored", () => {
+    expect(strategyNeverSaved({ strategy: { ...withSettings, config: undefined } })).toBe(true);
+    expect(strategyNeverSaved({ strategy: { ...withSettings, config: {} } })).toBe(false);
   });
 });
 
 describe("presentStrategyStatus", () => {
   it.each([
-    [withSettings, undefined, true, "on"],
-    [withSettings, undefined, false, "not-set-up"],
-    [withSettings, { url: "x" }, false, "off"],
-    [noSettings, undefined, false, "off"],
-  ] as const)("is on, off or not set up (%#)", (base, config, enabled, expected) => {
-    expect(presentStrategyStatus({ strategy: { ...base, config, enabled } })).toBe(expected);
+    [true, true, "on"],
+    [true, false, "off"],
+    [false, false, "not-set-up"],
+    // Switched on without what it needs: nobody can sign in with it.
+    [false, true, "not-set-up"],
+  ] as const)("shows the server's verdict before the switch (%#)", (configured, enabled, expected) => {
+    expect(presentStrategyStatus({ strategy: { configured, enabled } })).toBe(expected);
   });
 });
 
 describe("strategyActionLabel", () => {
-  it("offers Set up only for a method with settings that are not stored yet", () => {
-    expect(strategyActionLabel({ strategy: { ...withSettings, config: undefined } })).toBe("Set up");
-    expect(strategyActionLabel({ strategy: { ...withSettings, config: {} } })).toBe("Edit");
-    expect(strategyActionLabel({ strategy: { ...noSettings, config: undefined } })).toBe("Edit");
+  it("offers Set up only while the server says that something is missing", () => {
+    expect(strategyActionLabel({ strategy: { configured: false } })).toBe("Set up");
+    expect(strategyActionLabel({ strategy: { configured: true } })).toBe("Edit");
   });
 });
 

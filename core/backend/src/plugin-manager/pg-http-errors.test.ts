@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ORPCError } from "@orpc/server";
-import { mapPgErrorToHttp, isClientRejection } from "./pg-http-errors";
+import { mapPgErrorToHttp, isClientRejection, mapDatabaseUnavailable } from "./pg-http-errors";
 
 /**
  * Guards the regression where a client-caused Postgres fault (bad uuid,
@@ -113,5 +113,39 @@ describe("isClientRejection", () => {
     expect(
       isClientRejection(new ORPCError("PAYMENT_REQUIRED", { status: 402 })),
     ).toBe(true);
+  });
+});
+
+describe("mapDatabaseUnavailable", () => {
+  const wrapped = (cause: unknown) => new Error("Failed query: select 1", { cause });
+  const pg = (code: string) => Object.assign(new Error("pg"), { code });
+
+  test("a timeout, a lost connection and a full or stopping server are a 503", () => {
+    for (const error of [
+      new Error("timeout exceeded when trying to connect"),
+      new Error("Connection terminated due to connection timeout"),
+      new Error("Connection terminated unexpectedly"),
+      pg("57014"),
+      pg("53300"),
+      pg("08006"),
+      pg("57P01"),
+    ]) {
+      expect(mapDatabaseUnavailable(error)?.status).toBe(503);
+      // The query builder wraps the driver's error.
+      expect(mapDatabaseUnavailable(wrapped(error))?.status).toBe(503);
+    }
+  });
+
+  test("the driver's text stays out of the message", () => {
+    const mapped = mapDatabaseUnavailable(wrapped(pg("57014")));
+    expect(mapped?.message).toBe("The database does not answer right now. Try again in a moment.");
+  });
+
+  test("everything else is left alone, also an error that causes itself", () => {
+    const loop: { message: string; cause?: unknown } = { message: "x" };
+    loop.cause = loop;
+    for (const error of [pg("22P02"), pg("42P01"), new Error("boom"), new ORPCError("NOT_FOUND"), loop, undefined]) {
+      expect(mapDatabaseUnavailable(error)).toBeUndefined();
+    }
   });
 });

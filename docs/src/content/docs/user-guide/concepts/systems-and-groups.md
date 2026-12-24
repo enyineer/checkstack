@@ -80,7 +80,7 @@ Each dependency answers "How bad is it when this fails?":
 
 - **Only for information** (`informational`) records the link on the dependency map and never changes the status of the system that depends on it.
 - **It works worse** (`degraded`) shows the dependent system as degraded while the other one has a problem.
-- **It stops working** (`critical`) shows the dependent system as down while the other one is down.
+- **It stops working** (`critical`) shows the dependent system as degraded while the other one is down. Only its own checks or an incident make it **Down**.
 
 ```text
             depends on
