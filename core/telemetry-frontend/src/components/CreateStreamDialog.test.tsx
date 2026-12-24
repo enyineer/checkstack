@@ -45,8 +45,7 @@ async function renderDialog({
       <CreateStreamDialog
         open
         onOpenChange={() => {}}
-        kind="log"
-        description="Receives your logs."
+        signal="logs"
         form={form}
         idPrefix="test-create"
         allowGlobal

@@ -38,8 +38,7 @@ export function DangerZoneSection({ stream }: DangerZoneSectionProps) {
   return (
     <StreamDangerZone
       streamName={stream.name}
-      owned="metric, series, aggregate, scrape target and source token"
-      description="Deleting a stream permanently removes its metrics, series, aggregates, scrape targets and source tokens. Shippers using its tokens stop being authorized. This cannot be undone."
+      keeps="metrics"
       pending={deleteMutation.isPending}
       onDelete={() => deleteMutation.mutate({ id: stream.id })}
     />

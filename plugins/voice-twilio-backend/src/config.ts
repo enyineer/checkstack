@@ -1,5 +1,5 @@
 /**
- * Provider configuration for the Twilio voice provider.
+ * Provider configuration for the Twilio phone provider.
  *
  * The auth token and API key secret are declared with `secret()`: stored
  * encrypted, redacted on reads, and may be `${{ secrets.NAME }}` references

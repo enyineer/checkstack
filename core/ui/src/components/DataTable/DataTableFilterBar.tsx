@@ -12,6 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../Select";
+import { FacetSearch } from "./FacetSearch";
 import { listCount } from "./helpers";
 import type { ListNoun } from "./list-columns";
 import { statusKindStyles } from "../status/status-styles";
@@ -97,6 +98,7 @@ export function DataTableFilterBar<TView extends string = string>({
   children?: React.ReactNode;
 }): React.ReactElement {
   const active = hasActiveTableFilters(filters);
+  const reasonId = React.useId();
 
   return (
     <div
@@ -134,6 +136,19 @@ export function DataTableFilterBar<TView extends string = string>({
               onFiltersChange(withFacetValue(filters, facet.id, value))
             }
           />
+        ) : facet.kind === "search" ? (
+          <FacetSearch
+            key={facet.id}
+            name={filterName(facet)}
+            any={{ value: ANY_FACET_VALUE, label: anyOption(facet) }}
+            options={facet.options}
+            selected={selectedFacetValue(filters, facet.id)}
+            onSelect={(value) =>
+              onFiltersChange(withFacetValue(filters, facet.id, value))
+            }
+            disabled={facet.disabled}
+            className={facet.triggerClassName}
+          />
         ) : (
           <Select
             key={facet.id}
@@ -146,7 +161,9 @@ export function DataTableFilterBar<TView extends string = string>({
             <SelectTrigger
               className={cn("w-full md:w-44", facet.triggerClassName)}
               aria-label={filterName(facet)}
-              title={facet.disabled ? facet.disabledReason : undefined}
+              aria-describedby={
+                facet.disabled && facet.disabledReason ? `${reasonId}-${facet.id}` : undefined
+              }
             >
               <SelectValue />
             </SelectTrigger>
@@ -164,6 +181,19 @@ export function DataTableFilterBar<TView extends string = string>({
             </SelectContent>
           </Select>
         ),
+      )}
+
+      {/* Written out: a disabled control shows no tooltip, and a phone has none. */}
+      {facets.map((facet) =>
+        facet.disabled && facet.disabledReason ? (
+          <span
+            key={`${facet.id}-reason`}
+            id={`${reasonId}-${facet.id}`}
+            className="text-xs text-muted-foreground"
+          >
+            {facet.disabledReason}
+          </span>
+        ) : null,
       )}
 
       {children}
@@ -232,7 +262,6 @@ function FacetPills({
             variant={active && !toned ? "secondary" : "ghost"}
             aria-pressed={active}
             disabled={facet.disabled}
-            title={facet.disabled ? facet.disabledReason : undefined}
             onClick={() => onSelect(option.value)}
             // Every pill carries a 1px border: the selected `secondary` pill
             // has a visible one, so an unselected `ghost` pill gets a

@@ -58,7 +58,7 @@ function searchNotice({
   if (state === "denied") {
     return "You cannot search the registry. Type the exact package name.";
   }
-  if (state !== "ready" || (searching && empty)) return "Searching…";
+  if (state !== "ready" || (searching && empty)) return "Searching...";
   return empty ? "No matching packages." : undefined;
 }
 
@@ -120,7 +120,8 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
       </PopoverAnchor>
       <PopoverContent
         align="start"
-        className="w-[--radix-popover-trigger-width] p-0"
+        flush
+        className="w-[var(--radix-popover-trigger-width)]"
         // Keep focus in the input so typing continues uninterrupted, and don't
         // yank focus on close (would re-trigger the anchor's onFocus).
         onOpenAutoFocus={(e) => e.preventDefault()}
@@ -150,7 +151,7 @@ export const PackageNameCombobox: React.FC<PackageNameComboboxProps> = ({
                 className="rounded-none px-3"
               >
                 <span className="flex w-full items-center gap-2">
-                  <code className="flex-1 truncate font-mono text-xs">
+                  <code className="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere] font-mono text-xs">
                     {item.name}
                   </code>
                   {item.version && (

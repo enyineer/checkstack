@@ -1,4 +1,4 @@
-import { countLabel } from "@checkstack/common";
+import { countLabel, formatDuration } from "@checkstack/common";
 
 /**
  * Field path humanization for anomaly rows (pure, shared by the system widget
@@ -101,7 +101,7 @@ export function roundAnomalyValue({ value }: { value: number }): number {
   return Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100;
 }
 
-/** A value as a person reads it: rounded, with the field's unit when known. */
+/** A value as a person reads it: "720 ms", "5.8 s", rounded, with the field's unit when known. */
 export function formatAnomalyValue({
   fieldPath,
   value,
@@ -113,6 +113,8 @@ export function formatAnomalyValue({
   const isNumber = typeof value !== "boolean" && value !== "" && Number.isFinite(numeric);
   if (!isNumber) return String(value);
   const unit = fieldUnitOf({ fieldPath });
+  if (unit === "ms") return formatDuration({ ms: numeric, fractional: true });
+  if (unit === "s") return formatDuration({ ms: numeric * 1000, fractional: true });
   const text = String(roundAnomalyValue({ value: numeric }));
   return unit ? `${text} ${unit}` : text;
 }
@@ -136,8 +138,12 @@ export function anomalyDirectionWord({
   return value < baseline ? "below" : "unusual";
 }
 
-/** "observed 412 ms vs normal 300 ms"; just the observation when no baseline is known. */
-export function describeAnomalyObservation({
+/**
+ * An unusual value next to its usual one: "720 ms, usually about 300 ms". The
+ * system page, the anomaly lists and the embeds all say it this way. Without a
+ * usual value it is the value alone.
+ */
+export function describeAnomalyReading({
   fieldPath,
   observedValue,
   baselineValue,
@@ -146,9 +152,9 @@ export function describeAnomalyObservation({
   observedValue: string | number | boolean;
   baselineValue: number | null | undefined;
 }): string {
-  const observed = `observed ${formatAnomalyValue({ fieldPath, value: observedValue })}`;
+  const observed = formatAnomalyValue({ fieldPath, value: observedValue });
   if (baselineValue === null || baselineValue === undefined) return observed;
-  return `${observed} vs normal ${formatAnomalyValue({ fieldPath, value: baselineValue })}`;
+  return `${observed}, usually about ${formatAnomalyValue({ fieldPath, value: baselineValue })}`;
 }
 
 /** One field's human phrase: "Response time above normal", "Success rate drifting down". */

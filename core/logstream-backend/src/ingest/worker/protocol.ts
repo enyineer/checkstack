@@ -45,7 +45,6 @@ export interface MainFlushRequest {
   lines: IngestedLine[];
   config: LogStreamConfig;
   nowMs: number;
-  flushIntervalMs: number;
 }
 
 /** Install/refresh a user-authored protected cluster on the owning worker's tree. */

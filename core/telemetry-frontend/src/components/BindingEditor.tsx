@@ -12,7 +12,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@checkstack/ui";
+import { useState } from "react";
 import {
+  STREAM_KIND_WORDS,
   TelemetryApi,
   type SourceTypeDescriptor,
   type TelemetrySignal,
@@ -24,6 +26,7 @@ import {
   toStreamValue,
   type BindingSelection,
 } from "../lib/binding-editor.logic";
+import { CreateStreamButton } from "./CreateStreamButton";
 
 export interface BindingEditorProps {
   descriptor: SourceTypeDescriptor;
@@ -42,8 +45,8 @@ export interface BindingEditorProps {
 /**
  * Multi-signal binding editor: one stream picker per signal the type emits.
  * Each picker is fed by `listBindableStreams` for its signal (the streams the
- * caller may manage) and offers a "Not routed" option, so a signal can be left
- * unbound as long as one remains bound overall (the editor blocks the save
+ * caller may manage) and offers "Do not keep", so a signal can be left
+ * out as long as one remains bound overall (the editor blocks the save
  * until one is). A currently-selected stream that is no longer listable is
  * kept visible as a synthetic option. The editor's Streams section carries the
  * heading.
@@ -94,13 +97,18 @@ function SignalBindingRow({
 }) {
   const client = usePluginClient(TelemetryApi);
   const streams = client.listBindableStreams.useGatedQuery({ signal });
+  const [created, setCreated] = useState<{ id: string; name: string }>();
   const isLoading = streams.state === "loading";
   const failed = streams.state === "error";
 
   // Picker options: a neutral fallback while not ready; the empty hint below
   // only ever reads a READY result.
   const bindable = readyData(streams)?.streams ?? [];
-  const options = buildStreamOptions({ bindable, selectedId, selectedName });
+  const options = buildStreamOptions({
+    bindable,
+    selectedId,
+    selectedName: created?.id === selectedId ? created?.name : selectedName,
+  });
   // A signal has nowhere to route when the picker resolved to no streams AND
   // nothing is already selected (no sink, or the caller manages none).
   const empty = streams.state === "ready" && options.length === 0;
@@ -122,13 +130,13 @@ function SignalBindingRow({
                 : failed
                   ? loadErrorText({ thing: "the streams" })
                   : empty
-                  ? "No streams you can bind"
-                  : "Not routed"
+                  ? "No stream to pick"
+                  : "Do not keep"
             }
           />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={toStreamValue(null)}>Not routed</SelectItem>
+          <SelectItem value={toStreamValue(null)}>Do not keep</SelectItem>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
               {option.label}
@@ -146,10 +154,20 @@ function SignalBindingRow({
       )}
       {empty && (
         <p className="text-xs text-muted-foreground">
-          You do not manage any {signalLabel(signal).toLowerCase()} streams to
-          route into.
+          There is no {STREAM_KIND_WORDS[signal].singular} you can use yet.
         </p>
       )}
+      <CreateStreamButton
+        signal={signal}
+        variant="secondary"
+        size="sm"
+        onCreated={(stream) => {
+          setCreated(stream);
+          onSelect(stream.id);
+          // The stream belongs to another plugin, so the list does not refresh by itself.
+          void streams.refetch();
+        }}
+      />
     </div>
   );
 }

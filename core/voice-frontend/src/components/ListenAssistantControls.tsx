@@ -6,6 +6,7 @@ import {
   AlertDescription,
   AlertTitle,
   Label,
+  SettingsLink,
   Toggle,
 } from "@checkstack/ui";
 import { speechNotices } from "../builder.logic";
@@ -14,7 +15,7 @@ type Mode = "keywords" | "assistant";
 
 /**
  * The assistant mode of a listen step: a switch with a short explanation of
- * what the assistant may and may not do, and what is missing on this instance
+ * what the assistant may and may not do, and what is still missing
  * (speech recognition not enabled, no AI connection).
  */
 export function ListenAssistantControlsView({
@@ -42,12 +43,10 @@ export function ListenAssistantControlsView({
             Let the assistant understand other answers
           </Label>
           <p className="mt-1 text-xs text-muted-foreground">
-            The phrases below are matched first and need no AI. Only when none
-            fits, the assistant reads what the caller said and either picks one
-            of this node&apos;s spoken answers or answers a short question, like
-            &quot;what is wrong?&quot;, from the problem&apos;s data. It can
-            read what the person called may read; it cannot change anything, and
-            the only things a call can do are the answers of this node.
+            When no phrase fits, the assistant picks one of the spoken answers
+            of this step, or answers a short question such as &quot;what is
+            wrong?&quot;. It reads only what the person called may read, and it
+            cannot change anything.
           </p>
         </div>
       </div>
@@ -57,7 +56,16 @@ export function ListenAssistantControlsView({
           tone={notice.tone === "warning" ? "warning" : "info"}
         >
           <AlertTitle>{notice.title}</AlertTitle>
-          <AlertDescription>{notice.text}</AlertDescription>
+          <AlertDescription>
+            {notice.text}{" "}
+            {notice.steps.map(({ text, page, section }, index) => (
+              <React.Fragment key={text}>
+                {index > 0 && ", "}
+                {text} <SettingsLink page={page} section={section} />
+              </React.Fragment>
+            ))}
+            .
+          </AlertDescription>
         </Alert>
       ))}
     </div>

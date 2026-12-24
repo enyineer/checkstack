@@ -119,7 +119,7 @@ Collector authors adding trace emission elsewhere: keep the id a
 
 ## Deep links
 
-- Open a trace in the Signals explorer: `/signals/traces?stream=<streamId>&trace=<traceId>&from=<iso>&to=<iso>`. Build it with `buildSignalsTraceHref` from `@checkstack/tracestream-common`, which pads the time window around the trace so an old trace still opens.
+- Open a trace in Logs and metrics: `/signals/traces?stream=<streamId>&trace=<traceId>&from=<iso>&to=<iso>`. Build it with `buildSignalsTraceHref` from `@checkstack/tracestream-common`, which pads the time window around the trace so an old trace still opens.
 - Explore a stream's logs filtered by trace: `/signals/logs?stream=<streamId>&trace=<traceId>`. Build it with `buildSignalsLogsHref` (logstream frontend).
 - A stream's own page still opens a trace at `/signals/traces/streams/<streamId>?tab=traces&trace=<traceId>`.
 

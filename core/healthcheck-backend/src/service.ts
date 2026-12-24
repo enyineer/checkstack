@@ -3,6 +3,7 @@ import {
   failingRuleSql,
   runVerdictFilterSql,
   type RunVerdictFilter,
+  latestFailureSql,
 } from "./run-verdict-filters";
 import {
   HealthCheckConfiguration,
@@ -46,6 +47,7 @@ import {
   normalizedEntries,
 } from "./assertion-sets";
 import { gradeSatelliteResult } from "./satellite-grading";
+import type { ExplainedCheck } from "./run-explanation";
 import { assertNoSatellitesForPush } from "./push-guards";
 import { type HealthCheckStrategy, isPushStrategy } from "@checkstack/healthcheck-backend-api";
 import { resolveCheckSecretValues } from "./check-secret-values";
@@ -483,29 +485,37 @@ export class HealthCheckService {
   }
 
   /**
-   * id -> name of the given configurations (one query), so a run list can
-   * name its check instead of showing an id. Unknown ids are absent.
-   */
-  /**
-   * The collector entries of each listed check, for explaining its runs
+   * The settings of each listed check that explaining its runs reads
    * (`withRunExplanations`). One query for the whole page.
    */
-  async getConfigurationCollectors({
+  async getExplainedChecks({
     ids,
   }: {
     ids: ReadonlyArray<string>;
-  }): Promise<Map<string, CollectorConfigEntry[]>> {
+  }): Promise<Map<string, ExplainedCheck>> {
     const unique = [...new Set(ids)];
     if (unique.length === 0) return new Map();
     const rows = await this.db
       .select({
         id: healthCheckConfigurations.id,
+        strategyId: healthCheckConfigurations.strategyId,
+        config: healthCheckConfigurations.config,
         collectors: healthCheckConfigurations.collectors,
       })
       .from(healthCheckConfigurations)
       .where(inArray(healthCheckConfigurations.id, unique));
-    return new Map(rows.map((row) => [row.id, row.collectors ?? []]));
+    return new Map(
+      rows.map(({ id, strategyId, config, collectors }) => [
+        id,
+        { strategyId, config, collectors: collectors ?? [] },
+      ]),
+    );
   }
+
+  /**
+   * id -> name of the given configurations (one query), so a run list can
+   * name its check instead of showing an id. Unknown ids are absent.
+   */
 
   async getConfigurationNames({
     ids,
@@ -2971,6 +2981,8 @@ export class HealthCheckService {
     verdictFilter?: RunVerdictFilter;
     /** Only runs where the rule with this semantic key failed or errored. */
     failingRuleKey?: string;
+    /** Only the newest run that did not pass of each of these (check, system) pairs. */
+    latestFailureOf?: ReadonlyArray<{ configurationId: string; systemId: string }>;
     environmentId?: string | null;
     limit?: number;
     offset?: number;
@@ -2986,6 +2998,7 @@ export class HealthCheckService {
       statusFilter,
       verdictFilter,
       failingRuleKey,
+      latestFailureOf,
       environmentId,
       limit = 10,
       offset = 0,
@@ -3037,6 +3050,9 @@ export class HealthCheckService {
     // agree with the filter (the viewer used to narrow only the loaded page).
     if (verdictFilter) conditions.push(runVerdictFilterSql({ verdict: verdictFilter }));
     if (failingRuleKey) conditions.push(failingRuleSql({ ruleKey: failingRuleKey }));
+    if (latestFailureOf && latestFailureOf.length > 0) {
+      conditions.push(latestFailureSql({ checks: latestFailureOf, environmentId }));
+    }
 
     // Server-side env filter; same semantics as `getHistory`.
     if (environmentId === null) {

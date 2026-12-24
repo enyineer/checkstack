@@ -302,7 +302,7 @@ interface EditorSavePart { id: string; label: Text; dirty: boolean; systemId?: s
 
 ### EnvelopeCollectorInfo
 ```ts
-interface EnvelopeCollectorInfo { entryId: string; label: string; instanceLabel?: string; collectorId?: string; instanceNoun?: { singular: string; plural: string; }; order?: number; contract?: CollectorResultContractDto; }
+interface EnvelopeCollectorInfo { entryId: string; label: string; instanceLabel?: string; collectorId?: string; instanceNoun?: { singular: string; plural: string; }; order?: number; contract?: CollectorResultContractDto; fields?: ReadonlyArray<ResultFieldWords>; error?: { part?: string; text: string; }; }
 ```
 
 ### EnvironmentSelector
@@ -387,7 +387,7 @@ const HEALTH_STORY_LINK_NAMESPACE: "healthcheck"
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105852 sha1=f827b6cb9541]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=107032 sha1=e15fbe418207]
 ```
 
 ### HealthCheckConfigDetailsSlot
@@ -492,7 +492,7 @@ const HealthCheckRunResultSchema: z.ZodObject<{ status: z.ZodEnum<{ degraded: "d
 
 ### HealthCheckRunSchema
 ```ts
-const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLa ...[len=1356 sha1=79b16bfd9a40]
+const HealthCheckRunSchema: z.ZodObject<{ id: z.ZodString; configurationId: z.ZodString; systemId: z.ZodString; status: z.ZodEnum<{ degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>; result: z.ZodRecord<z.ZodString, z.ZodUnknown>; timestamp: z.ZodDate; latencyMs: z.ZodOptional<z.ZodNumber>; environmentId: z.ZodOptional<z.ZodString>; sourceId: z.ZodOptional<z.ZodString>; sourceLa ...[len=1881 sha1=947343d0c360]
 ```
 
 ### HealthCheckStatus
@@ -730,6 +730,16 @@ const RecoverySecondsSchema: z.ZodNullable<z.ZodNumber>
 type RegisterEditorPart = (part: EditorSavePart) => () => void;
 ```
 
+### ResultFieldWords
+```ts
+type ResultFieldWords = z.infer<typeof ResultFieldWordsSchema>;
+```
+
+### ResultFieldWordsSchema
+```ts
+const ResultFieldWordsSchema: z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; label: z.ZodString; path: z.ZodOptional<z.ZodString>; unit: z.ZodOptional<z.ZodString>; part: z.ZodOptional<z.ZodString>; value: z.ZodOptional<z.ZodString>; failure: z.ZodOptional<z.ZodObject<{ part: z.ZodOptional<z.ZodString>; text: z.ZodString; }, z.core.$strip>>; sumsUp: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
+```
+
 ### ResultViewerSlot
 ```ts
 const ResultViewerSlot: SlotDefinition<ResultViewerSlotContext, ResultViewerSlotMetadata>
@@ -782,7 +792,7 @@ type RunExplanationItem = z.infer<typeof RunExplanationItemSchema>;
 
 ### RunExplanationItemSchema
 ```ts
-const RunExplanationItemSchema: z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const RunExplanationItemSchema: z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; errorPart: z.ZodOptional<z.ZodString>; fields: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; label: z.ZodString; path: z.ZodOptional<z.ZodString>; unit: z.ZodOptional<z.ZodString>; part: z.ZodOptional<z.ZodString>; value: z.ZodOptional<z.ZodString>; failure: z.ZodOptional<z.ZodObject<{ part: z.ZodOptional<z.ZodString>; text: z.ZodString; }, z.core.$strip>>; sumsUp: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>>>; }, z.core.$strip>
 ```
 
 ### RunExplanationRule
@@ -792,12 +802,12 @@ type RunExplanationRule = z.infer<typeof RunExplanationRuleSchema>;
 
 ### RunExplanationRuleSchema
 ```ts
-const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; measured: z.ZodOptional<z.ZodObject<{ value: z.ZodNumber; unit: z.ZodOptional<z.ZodString>; worseWhen: z.ZodEnum<{ lower: "lower"; higher: "higher"; }>; }, z.core.$strip>>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>
+const RunExplanationRuleSchema: z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; where: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; measured: z.ZodOptional<z.ZodObject<{ value: z.ZodNumber; unit: z.ZodOptional<z.ZodString>; worseWhen: z.ZodEnum<{ lower: "lower"; higher: "higher"; }>; }, z.core.$strip>>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>
 ```
 
 ### RunExplanationSchema
 ```ts
-const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; rules: z.ZodArray<z.ZodObject<{ ruleId: z.ZodString; key: z.ZodString; itemId: z.ZodString; itemLabel: z.ZodString; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; deciding: z.ZodBoolean; rule: z.ZodString; text: z.ZodString; field: z.ZodString; fieldLabel: z.ZodString; symptom: z.ZodOptional<z.ZodString>; actual: z.ZodOptional<z.ZodString>; measured: z.ZodOptional<z.ZodObject<{ value: z.ZodNumber; unit: z.ZodOptional<z.ZodString>; worseWhen: z.ZodEnum<{ lower: "lower"; higher: "higher"; }>; }, z.core.$strip>>; expected: z.ZodOptional<z.ZodString>; failing: z.ZodBoolean; }, z.core.$strip>>; }, z.core.$strip>
+const RunExplanationSchema: z.ZodObject<{ headline: z.ZodOptional<z.ZodString>; target: z.ZodOptional<z.ZodString>; items: z.ZodArray<z.ZodObject<{ entryId: z.ZodString; collectorId: z.ZodOptional<z.ZodString>; label: z.ZodString; error: z.ZodOptional<z.ZodString>; errorPart: z.ZodOptional<z.ZodString>; fields: z.ZodOptional<z.ZodArray<z.ZodObject<{ field: z.ZodString; jsonPath: z.ZodOptional<z.Zo ...[len=1429 sha1=60f6ff23dbd2]
 ```
 
 ### RunSliceKey
@@ -1113,7 +1123,7 @@ function draftForTest({ collectors, collectorLabel, }: { collectors: readonly Co
 
 ### explainRun
 ```ts
-function explainRun({ run, collectors, }: { run: unknown; collectors?: ReadonlyArray<EnvelopeCollectorInfo>; }): RunExplanation
+function explainRun({ run, collectors, target, }: { run: unknown; collectors?: ReadonlyArray<EnvelopeCollectorInfo>; target?: string; }): RunExplanation
 ```
 
 ### extractRunTraceIds
@@ -1143,12 +1153,12 @@ function gradeCheckItem<TRules extends { verdict: CheckItemVerdict; failureMessa
 
 ### healthCheckAccess
 ```ts
-const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)"; }; }>; }
+const healthCheckAccess: { status: AccessRule; configuration: ResourceRules<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check type)"; }; }>; }
 ```
 
 ### healthCheckContract
 ```ts
-const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=105839 sha1=f9f23603bbb1]
+const healthCheckContract: { disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destructive"; descri ...[len=107019 sha1=a8c24ea3cbbd]
 ```
 
 ### healthCheckEditorSectionAnchor
@@ -1173,7 +1183,7 @@ function healthCheckRecoveryMs({ recoverySeconds, intervalSeconds, }: { recovery
 
 ### healthCheckResource
 ```ts
-const healthCheckResource: ResourceDefinition<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check strategy)"; }; }>
+const healthCheckResource: ResourceDefinition<{ readonly read: { readonly description: "Read health check configurations"; }; readonly operate: { readonly description: "Pause and resume health checks (acts on an existing check without changing its configuration)"; }; readonly manage: { readonly description: "Full management of Health Check Configurations, including detailed run history (Warning: run data may expose sensitive details, depending on the health check type)"; }; }>
 ```
 
 ### healthCheckResourceTypes
@@ -1188,7 +1198,7 @@ const healthCheckScheduleForm: FormDefinition<ZodObject<{ intervalSeconds: ZodNu
 
 ### healthCheckSettingsPage
 ```ts
-const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health check settings"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "r ...[len=1763 sha1=ed14699fc5ee]
+const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health check settings"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "r ...[len=1706 sha1=5a583946e434]
 ```
 
 ### healthCheckStatusRule
@@ -1326,6 +1336,11 @@ function isSensitiveHeaderName(name: string): boolean
 function isSourceSliceEffective({ sourceId, includeLocal, satelliteIds, }: { sourceId: string | null; } & Pick<SourceSelector, "includeLocal" | "satelliteIds">): boolean
 ```
 
+### itemErrorText
+```ts
+function itemErrorText(item: Pick<RunExplanationItem, "error" | "errorPart">): string
+```
+
 ### mergeAssertionStats
 ```ts
 function mergeAssertionStats({ a, b, }: { a: BucketAssertionStats | undefined; b: BucketAssertionStats | undefined; }): BucketAssertionStats | undefined
@@ -1386,6 +1401,11 @@ function resolveInheritedFields({ inherit, provided, existing, }: { inherit: Rea
 function resolveTargetChecks({ configurationId, configurations, }: { configurationId: string; configurations: CheckRef[]; }): CheckRef[]
 ```
 
+### resultFieldName
+```ts
+function resultFieldName(key: string): string
+```
+
 ### runSliceKeyOf
 ```ts
 function runSliceKeyOf({ environmentId, sourceId }: RunSliceKey): string
@@ -1393,7 +1413,7 @@ function runSliceKeyOf({ environmentId, sourceId }: RunSliceKey): string
 
 ### runToResultEnvelope
 ```ts
-function runToResultEnvelope({ run, at, location, environment, collectors, captures, }: { run: unknown; at?: string; location?: { id?: string; label: string; }; environment?: { id: string; label: string; }; collectors?: ReadonlyArray<EnvelopeCollectorInfo>; captures?: RunCaptures; }): ResultEnvelope
+function runToResultEnvelope({ run, at, location, environment, collectors, captures, target, valuesAsReceived, }: { run: unknown; at?: string; location?: { id?: string; label: string; }; environment?: { id: string; label: string; }; collectors?: ReadonlyArray<EnvelopeCollectorInfo>; captures?: RunCaptures; target?: string; valuesAsReceived?: boolean; }): ResultEnvelope
 ```
 
 ### scheduleLabel

@@ -4,12 +4,11 @@ import {
   cleanup,
   mockApi,
   renderPlugin,
+  TestGlobalScope,
   userPersona,
 } from "@checkstack/test-utils-frontend";
 import {
-  GlobalScopeContext,
   staticRead,
-  type GlobalScopeController,
 } from "@checkstack/frontend-api";
 import { MetricstreamApi } from "@checkstack/metricstream-common";
 import { MetricsBrowser } from "./components/MetricsBrowser";
@@ -25,34 +24,11 @@ import { streamPlaceholder } from "./dashboards/MetricQueryEditor";
 
 afterEach(() => cleanup());
 
-const noop = () => {};
-const at = new Date("2026-12-08T12:00:00Z");
-const scopeController: GlobalScopeController = {
-  scope: {
-    environmentId: undefined,
-    defaultEnvironmentId: undefined,
-    timeRange: { from: "now-24h", to: "now" },
-    resolved: { start: at, end: at },
-    refreshSeconds: 0,
-    now: at,
-    paused: undefined,
-    explicit: { environment: false, timeRange: false, refresh: false },
-    setEnvironment: noop,
-    setTimeRange: noop,
-    setRefresh: noop,
-    pause: noop,
-    resume: noop,
-    refresh: noop,
-  },
-  setPageDefaults: noop,
-  reportDefaultEnvironment: noop,
-};
-
 /** The landing stat as the shell mounts it (inside the global scope). */
 const landingStat = (
-  <GlobalScopeContext.Provider value={scopeController}>
+  <TestGlobalScope>
     <MetricStreamsLandingStat />
-  </GlobalScopeContext.Provider>
+  </TestGlobalScope>
 );
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));

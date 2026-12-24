@@ -52,7 +52,7 @@ export const webexPostMessageConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": WEBEX_RESOLVERS.CONNECTION_OPTIONS,
     "x-help": {
-      summary: "The saved Webex bot login this step posts with.",
+      summary: "The saved Webex connection this step posts with.",
       details:
         "Connections are set up once under Settings. The space list loads through it, so choose it first.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),

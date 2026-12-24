@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ResultEnvelope, ResultRuleOutcome, ResultSection } from "@checkstack/common";
+import { childJsonPath, type ResultEnvelope, type ResultRuleOutcome, type ResultSection } from "@checkstack/common";
 import { Keyboard } from "lucide-react";
 import { cn } from "../../utils";
 import { Tabs, TabPanel } from "../Tabs";
@@ -148,7 +148,7 @@ export function ResultViewer({
   const assertableLabels = useMemo(() => {
     const map = new Map<string, { label?: string; unit?: string }>();
     for (const field of result.assertable ?? []) {
-      map.set(`${field.sectionId ?? ""}|$.${field.field}`, { label: field.label, unit: field.unit });
+      map.set(`${field.sectionId ?? ""}|${childJsonPath({ parent: "$", key: field.field })}`, { label: field.label, unit: field.unit });
     }
     return map;
   }, [result.assertable]);

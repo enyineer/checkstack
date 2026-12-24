@@ -6,7 +6,6 @@ import {
   EmptyState,
   DataTable,
   type ListColumns,
-  LoadingSpinner,
   QueryBoundary,
   useConfirm,
   useCopyToClipboard,
@@ -65,7 +64,7 @@ export const StatusPagesListPage: React.FC = () => {
     const confirmed = await confirm.confirmDelete({
       type: "status page",
       name: pages.find((page) => page.id === id)?.title ?? "this status page",
-      loses: "Visitors can no longer open it.",
+      loses: "Visitors will see a not found page.",
     });
     if (confirmed) deleteMutation.mutate({ id });
   };
@@ -126,6 +125,8 @@ export const StatusPagesListPage: React.FC = () => {
               className={cn(linkClass, "[overflow-wrap:anywhere]")}
             >
               {fullAddress(page)}
+              <ExternalLink aria-hidden className="ml-1 inline size-3.5 align-text-bottom" />
+              <span className="sr-only"> (opens in a new tab)</span>
             </a>
           ) : (
             <span className="[overflow-wrap:anywhere]">{fullAddress(page)}</span>
@@ -180,11 +181,7 @@ export const StatusPagesListPage: React.FC = () => {
       <QueryBoundary
         query={listQuery}
         resource="status pages"
-        loading={
-          <div className="flex justify-center py-12">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {(data) => (
         <DataTable

@@ -22,6 +22,8 @@ describe("sloRowView", () => {
       kind: "up",
       word: "On target",
       remainingPercent: 80,
+      leftText: "80% left",
+      paceText: "Within pace",
       burnRateText: "0.4x",
     });
   });
@@ -33,6 +35,8 @@ describe("sloRowView", () => {
     expect(view.kind).toBe("down");
     expect(view.word).toBe("Missed");
     expect(view.remainingPercent).toBe(0);
+    // The number next to the bar is the one the bar draws.
+    expect(view.leftText).toBe("0% left");
   });
 
   it("reads as no data before the first availability", () => {
@@ -43,6 +47,8 @@ describe("sloRowView", () => {
       kind: "nodata",
       word: "No data",
       remainingPercent: null,
+      leftText: null,
+      paceText: null,
       burnRateText: "-",
     });
   });

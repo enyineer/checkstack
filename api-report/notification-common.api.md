@@ -7,7 +7,7 @@
 
 ### AlertType
 ```ts
-interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> extends Readonly<AlertTypeDisplay> { readonly id: string; readonly ownerPlugin: string; readonly localId: string; readonly aboutTargets: readonly TAbout[]; readonly replacesSpecLocalIds?: readonly string[]; readonly readRuleIds: readonly string[]; about(target: TAbout, resourceKey: string, options?: { parents?: readonly FollowRef[]; }): FollowSubject; }
+interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificationTarget> extends Readonly<AlertTypeDisplay> { readonly id: string; readonly ownerPlugin: string; readonly localId: string; readonly aboutTargets: readonly TAbout[]; readonly replacesSpecLocalIds?: readonly string[]; readonly things?: Text; readonly readRuleIds: readonly string[]; about(target: TAbout, resourceKey: string, options?: { parents?: readonly FollowRef[]; }): FollowSubject; }
 ```
 
 ### AlertTypeDisplay
@@ -17,7 +17,7 @@ interface AlertTypeDisplay { label: Text; description: Text; icon?: string; }
 
 ### AlertTypeInput
 ```ts
-interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends AlertTypeDisplay { plugin: PluginMetadataLike; id: string; about: readonly TAbout[]; replacesSpecLocalIds?: readonly string[]; readRules?: ReadonlyArray<{ qualifiedId: string; }>; }
+interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends AlertTypeDisplay { plugin: PluginMetadataLike; id: string; about: readonly TAbout[]; things?: Text; replacesSpecLocalIds?: readonly string[]; readRules?: ReadonlyArray<{ qualifiedId: string; }>; }
 ```
 
 ### AlertTypeRecord
@@ -43,6 +43,16 @@ const AlertTypeSummarySchema: z.ZodObject<{ alertTypeId: z.ZodString; ownerPlugi
 ### AnyNotificationTarget
 ```ts
 type AnyNotificationTarget = NotificationTarget<never, string>;
+```
+
+### CHAT_ACCOUNTS_SECTION
+```ts
+const CHAT_ACCOUNTS_SECTION: "chat-accounts"
+```
+
+### CHAT_LINK_CHANNEL_PARAM
+```ts
+const CHAT_LINK_CHANNEL_PARAM: "linkChannel"
 ```
 
 ### CHAT_LINK_CLICKER_PARAM
@@ -137,7 +147,7 @@ type DeliveryAttempt = z.infer<typeof DeliveryAttemptSchema>;
 
 ### DeliveryAttemptSchema
 ```ts
-const DeliveryAttemptSchema: z.ZodObject<{ id: z.ZodString; notificationId: z.ZodString; strategyQualifiedId: z.ZodString; attemptedAt: z.ZodCoercedDate<unknown>; status: z.ZodEnum<{ success: "success"; failure: "failure"; }>; errorMessage: z.ZodNullable<z.ZodString>; durationMs: z.ZodNumber; }, z.core.$strip>
+const DeliveryAttemptSchema: z.ZodObject<{ id: z.ZodString; notificationId: z.ZodString; strategyQualifiedId: z.ZodString; attemptedAt: z.ZodCoercedDate<unknown>; status: z.ZodEnum<{ success: "success"; failure: "failure"; }>; errorMessage: z.ZodNullable<z.ZodString>; durationMs: z.ZodNumber; recipientName: z.ZodNullable<z.ZodString>; notificationTitle: z.ZodNullable<z.ZodString>; }, z.core.$strip>
 ```
 
 ### DeliveryAttemptStatus
@@ -397,7 +407,7 @@ const NotificationActionSchema: z.ZodObject<{ label: z.ZodString; url: z.ZodStri
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=67495710b707]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=49219 sha1=8618bd18e45b]
 ```
 
 ### NotificationContract
@@ -405,9 +415,19 @@ const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedur
 type NotificationContract = typeof notificationContract;
 ```
 
+### NotificationDetails
+```ts
+type NotificationDetails = z.infer<typeof NotificationDetailsSchema>;
+```
+
+### NotificationDetailsSchema
+```ts
+const NotificationDetailsSchema: z.ZodObject<{ times: z.ZodOptional<z.ZodArray<z.ZodObject<{ label: z.ZodString; start: z.ZodISODateTime; end: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>>; }, z.core.$strip>
+```
+
 ### NotificationSchema
 ```ts
-const NotificationSchema: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z.ZodString>; subjects: z.ZodOptional<z.ZodArray<z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>>; }, z.core.$strip>>>; createdAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
+const NotificationSchema: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z.ZodString>; subjects: z.ZodOptional<z.ZodArray<z.ZodObject<{ kind: z.ZodString; id: z.ZodString; name: z.ZodString; url: z.ZodOptional<z.ZodString>; status: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; degraded: "degraded"; healthy: "healthy"; unhealthy: "unhealthy"; }>>; }, z.core.$strip>>>; details: z.ZodOptional<z.ZodObject<{ times: z.ZodOptional<z.ZodArray<z.ZodObject<{ label: z.ZodString; start: z.ZodISODateTime; end: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>>; }, z.core.$strip>>; createdAt: z.ZodCoercedDate<unknown>; }, z.core.$strip>
 ```
 
 ### NotificationSubject
@@ -442,7 +462,17 @@ type NotificationThread = z.infer<typeof NotificationThreadSchema>;
 
 ### NotificationThreadSchema
 ```ts
-const NotificationThreadSchema: z.ZodObject<{ key: z.ZodString; representative: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z. ...[len=1514 sha1=36a7d48c4490]
+const NotificationThreadSchema: z.ZodObject<{ key: z.ZodString; representative: z.ZodObject<{ id: z.ZodString; userId: z.ZodString; title: z.ZodString; body: z.ZodString; action: z.ZodOptional<z.ZodObject<{ label: z.ZodString; url: z.ZodString; }, z.core.$strip>>; importance: z.ZodEnum<{ info: "info"; warning: "warning"; critical: "critical"; }>; isRead: z.ZodBoolean; collapseKey: z.ZodOptional<z. ...[len=1928 sha1=9c684f7c297b]
+```
+
+### NotificationTime
+```ts
+type NotificationTime = z.infer<typeof NotificationTimeSchema>;
+```
+
+### NotificationTimeSchema
+```ts
+const NotificationTimeSchema: z.ZodObject<{ label: z.ZodString; start: z.ZodISODateTime; end: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>
 ```
 
 ### QuietHours
@@ -590,9 +620,19 @@ const TimeZoneSchema: z.ZodString
 function alertTypeToRecord(alertType: AlertType): AlertTypeRecord
 ```
 
+### bodyWithTimes
+```ts
+function bodyWithTimes<B extends string | undefined>({ body, details, timeZone, now, }: { body: B; details: NotificationDetails | undefined; timeZone: string; now: Date; }): B | string
+```
+
 ### buildUpdateMessageSuffix
 ```ts
 function buildUpdateMessageSuffix(props: { message?: string; }): string
+```
+
+### chatLinkPath
+```ts
+function chatLinkPath({ challengeId, clicker, }: { challengeId: string; clicker?: string; }): string
 ```
 
 ### createCollapseKeyBuilder
@@ -677,7 +717,7 @@ const notificationCapabilities: Record<"manage" | "send", CapabilityDefinition>
 
 ### notificationContract
 ```ts
-const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=47827 sha1=5f0f550df6cc]
+const notificationContract: { getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string; }; }>>; list ...[len=49206 sha1=517ab6961f58]
 ```
 
 ### notificationRoutes
@@ -687,7 +727,7 @@ const notificationRoutes: PluginRoutes<{ readonly home: RouteDefinition<never>; 
 
 ### notificationRoutingSettingsPage
 ```ts
-const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and delivery attempts."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; rea ...[len=5256 sha1=5cbd5285d112]
+const notificationRoutingSettingsPage: { readonly pluginId: string; readonly id: "notification-routing"; readonly group: "organization"; readonly label: "Notification routing"; readonly description: "Delivery channels for everyone, how long notifications are kept, and what was sent to whom."; readonly icon: "Send"; readonly routes: { readonly page: "routing"; readonly section: "routingSection"; }; ...[len=5576 sha1=e13732d0692a]
 ```
 
 ### notificationStrategyRegistry

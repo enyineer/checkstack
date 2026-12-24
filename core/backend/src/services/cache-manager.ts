@@ -259,8 +259,8 @@ export class CacheManagerImpl implements CacheManager {
       this.markUnavailable({
         reason:
           activeId === ""
-            ? "No cache backend is installed."
-            : `The active cache backend '${activeId}' is not installed.`,
+            ? "No cache is installed."
+            : "The plugin of the chosen cache is not installed. Install it, or choose another cache.",
       });
       return;
     }
@@ -274,7 +274,7 @@ export class CacheManagerImpl implements CacheManager {
     } catch (error) {
       this.activeProvider = nullProvider;
       this.markUnavailable({
-        reason: `Failed to create the cache provider for '${activeId}': ${extractErrorMessage(error)}`,
+        reason: `${plugin.label} could not start: ${extractErrorMessage(error)}`,
       });
     }
   }
@@ -343,8 +343,9 @@ export class CacheManagerImpl implements CacheManager {
     const provider = this.activeProvider;
     this.activeProvider = nullProvider;
     this.markUnavailable({
-      reason: `The active cache backend '${plugin.id}' was removed because plugin '${ownerPluginId}' was uninstalled.`,
+      reason: `${plugin.label} was removed with its plugin. Choose another cache.`,
     });
+    this.logger.warn(`Plugin '${ownerPluginId}' with cache '${plugin.id}' was uninstalled.`);
     void this.closeProvider({ provider });
   }
 
@@ -400,7 +401,7 @@ export class CacheManagerImpl implements CacheManager {
     if (!plugin) {
       throw pluginError({
         code: "CSP716",
-        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+        message: "This cache is not installed. Install the plugin that provides it, or choose another cache.",
       });
     }
     const validated = await validateSubmittedConfig({
@@ -453,7 +454,7 @@ export class CacheManagerImpl implements CacheManager {
     if (!newPlugin) {
       throw pluginError({
         code: "CSP716",
-        message: `Cache backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+        message: "This cache is not installed. Install the plugin that provides it, or choose another cache.",
       });
     }
 
@@ -545,7 +546,7 @@ export class CacheManagerImpl implements CacheManager {
         this.initializeProvider();
       } else {
         this.markUnavailable({
-          reason: `The active cache backend '${pointer.activePluginId}' is not installed.`,
+          reason: "The plugin of the chosen cache is not installed. Install it, or choose another cache.",
         });
       }
       await this.closeProvider({ provider: previous });

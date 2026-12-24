@@ -130,7 +130,6 @@ export function registerIngest({
     signalService,
     configResolver,
     logger,
-    flushIntervalMs: FLUSH_INTERVAL_MS,
   });
 
   const flushLoop = createFlushLoop({

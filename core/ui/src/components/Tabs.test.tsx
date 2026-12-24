@@ -204,3 +204,22 @@ describe("Tabs whose content grows later", () => {
     }
   });
 });
+
+describe("Tabs that count problems", () => {
+  it("says what it counts instead of showing one number over another", () => {
+    const { getByRole } = render(
+      <Tabs
+        items={[
+          { id: "logs", label: "Logs", count: { problems: 54, problemWord: "errors" } },
+          { id: "metrics", label: "Metrics", count: { total: 128, totalNoun: "metrics" } },
+        ]}
+        value="logs"
+        onValueChange={() => {}}
+      />,
+    );
+    const logs = getByRole("tab", { name: /Logs/ });
+    expect(logs.textContent).toContain("54 errors");
+    expect(logs.textContent).not.toContain("/");
+    expect(getByRole("tab", { name: /Metrics/ }).textContent).toContain("128");
+  });
+});

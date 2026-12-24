@@ -1,5 +1,5 @@
 import "@checkstack/test-utils-frontend/setup";
-import { fireEvent } from "@testing-library/react";
+import { fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "bun:test";
 import { Navigate, Route, Routes } from "react-router";
 import {
@@ -12,6 +12,7 @@ import {
 import {
   IntegrationApi,
   integrationAccess,
+  type ConnectionUsage,
   type IntegrationProviderInfo,
 } from "@checkstack/integration-common";
 import { ProviderConnectionsPage } from "./ProviderConnectionsPage";
@@ -29,6 +30,7 @@ const jira: IntegrationProviderInfo = {
   qualifiedId: "jira",
   displayName: "Jira",
   ownerPluginId: "integration-jira",
+  usedBy: "Automations",
   connectionSchema: { type: "object", properties: {} },
 };
 
@@ -123,14 +125,14 @@ describe("ProviderConnectionsPage: single create action", () => {
         }),
       ],
     });
-    await view.findByText("No connections configured");
+    await view.findByText("No connections yet");
     expect(view.getAllByRole("button", { name: /New connection/ })).toHaveLength(1);
     expectNoDuplicateActions(view.container);
   });
 });
 
 describe("ProviderConnectionsPage: no false empty state", () => {
-  it("shows a failed connections read as an error, never as 'No connections configured'", async () => {
+  it("shows a failed connections read as an error, never as 'No connections yet'", async () => {
     const view = await renderPlugin({
       ui: connectionsPage,
       as: userPersona({ rules: [READ] }),
@@ -142,7 +144,7 @@ describe("ProviderConnectionsPage: no false empty state", () => {
       ],
     });
     expect(await view.findByText("Could not load the connections.")).toBeTruthy();
-    expect(view.queryByText("No connections configured")).toBeNull();
+    expect(view.queryByText("No connections yet")).toBeNull();
     expect(view.queryByText("Provider not found")).toBeNull();
   });
 
@@ -168,7 +170,7 @@ describe("ProviderConnectionsPage: no false empty state", () => {
       apis: [withConnections()],
     });
     await settle();
-    expect(view.queryByText("No connections configured")).toBeNull();
+    expect(view.queryByText("No connections yet")).toBeNull();
     expect(view.queryByText("Provider not found")).toBeNull();
     expect(integrationCalls(view.calls)).toBe(0);
   });
@@ -229,5 +231,74 @@ describe("ProviderConnectionsPage: an address of no provider (DEF-6)", () => {
     expect(view.getByRole("link", { name: "Back to integrations" })).toBeTruthy();
     expect(view.queryByText("New connection")).toBeNull();
     expect(connectionReads).toBe(0);
+  });
+});
+
+describe("ProviderConnectionsPage: deleting says what uses it (late/4)", () => {
+  const openDelete = async (
+    getConnectionUsage: () => Promise<ConnectionUsage>,
+  ) => {
+    const view = await renderPlugin({
+      ui: connectionsPage,
+      as: userPersona({ rules: [READ, OPERATE, MANAGE] }),
+      apis: [
+        integration({
+          listProviders: async () => [jira],
+          listConnections: async () => [prodJira],
+          getConnectionUsage,
+          deleteConnection: async () => ({ success: true }),
+        }),
+      ],
+    });
+    fireEvent.click((await view.findAllByLabelText("More actions for Prod Jira"))[0]!);
+    fireEvent.click(await view.findByRole("menuitem", { name: "Delete" }));
+    return { view, dialog: await view.findByRole("alertdialog").catch(() => view.findByRole("dialog")) };
+  };
+
+  it("names what the reader may see, counts the rest and deletes on confirm", async () => {
+    const { view, dialog } = await openDelete(async () => ({
+      uses: [{ kindLabel: "Automation", name: "Open a ticket" }],
+      hiddenCount: 2,
+      complete: true,
+    }));
+    expect(dialog.textContent).toContain("1 automation and 2 more things use it and stop working.");
+    expect(dialog.textContent).toContain("Open a ticket (Automation)");
+    expect(dialog.textContent).toContain("And 2 more that you do not have access to.");
+    expect(view.calls.some((call) => call.procedure === "deleteConnection")).toBe(false);
+    fireEvent.click(view.getByRole("button", { name: "Delete connection" }));
+    await waitFor(() =>
+      expect(view.calls.find((call) => call.procedure === "deleteConnection")?.input).toEqual({ id: "c1" }),
+    );
+  });
+
+  it("does not speak of users when there are none", async () => {
+    const { dialog } = await openDelete(async () => ({ uses: [], hiddenCount: 0, complete: true }));
+    expect(dialog.textContent).toContain("credentials are deleted");
+    expect(dialog.textContent).not.toMatch(/uses? it/);
+  });
+
+  it("says so when it could not be read what uses it", async () => {
+    const { dialog } = await openDelete(backendDown);
+    expect(dialog.textContent).toContain("could not find out what uses it");
+  });
+});
+
+describe("ProviderConnectionsPage: the test result (DEF-49, DEF-53)", () => {
+  it("says Not tested yet, then the reason of a failure on the row", async () => {
+    const view = await renderPlugin({
+      ui: connectionsPage,
+      as: userPersona({ rules: [READ, OPERATE] }),
+      apis: [
+        integration({
+          listProviders: async () => [jira],
+          listConnections: async () => [prodJira],
+          testConnection: async () => ({ ok: false, message: "The host name was not found." }),
+        }),
+      ],
+    });
+    expect((await view.findAllByText("Not tested yet")).length).toBeGreaterThan(0);
+    fireEvent.click(view.getAllByLabelText("Test Prod Jira")[0]!);
+    expect((await view.findAllByText("Not working")).length).toBeGreaterThan(0);
+    expect(view.getAllByText(/The host name was not found/).length).toBeGreaterThan(0);
   });
 });

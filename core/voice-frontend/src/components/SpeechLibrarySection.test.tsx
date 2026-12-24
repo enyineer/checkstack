@@ -1,15 +1,16 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { adminPersona, renderPlugin } from "@checkstack/test-utils-frontend";
 import type {
   SpeechLibrary,
   SpeechLibraryEntryStatus,
 } from "@checkstack/voice-common";
-import { MemoryRouter } from "react-router";
 import {
   anyInstalling,
   defaultVariantChoice,
   EntryCard,
+  entryLead,
   licenseKindText,
   providerBadgeText,
   groupEntries,
@@ -21,6 +22,10 @@ import {
 import { uploadSpeechFile } from "./speech-upload";
 
 afterEach(cleanup);
+
+/** With the providers of the app: the cards link to settings pages. */
+const render = (ui: React.ReactElement) =>
+  renderPlugin({ ui, as: adminPersona() });
 
 const meta = (
   over: Partial<SpeechLibraryEntryStatus["meta"]>,
@@ -108,7 +113,7 @@ const GPL = entry({
 });
 
 describe("SpeechLibraryView", () => {
-  it("groups the cards into text to speech, speech recognition and both", () => {
+  it("groups the cards into text to speech, speech recognition and both", async () => {
     const lib = library([
       entry({ meta: meta({ id: "a", kind: "tts" }) }),
       entry({ meta: meta({ id: "b", kind: "stt" }) }),
@@ -121,7 +126,7 @@ describe("SpeechLibraryView", () => {
     ]);
   });
 
-  it("shows requirements, privacy, licenses and a per-server check that passes or fails", () => {
+  it("shows requirements, privacy, licenses and a per-server check that passes or fails", async () => {
     const lib = library([
       entry({
         meta: meta({ id: "w", name: "whisper.cpp", kind: "stt" }),
@@ -145,14 +150,12 @@ describe("SpeechLibraryView", () => {
         ],
       }),
     ]);
-    const { getByTestId, getByText, getAllByText } = render(
-      <MemoryRouter>
+    const { getByTestId, getByText, getAllByText } = await render(
         <SpeechLibraryView
           library={lib}
           handlers={handlers()}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(getByText("Audio never leaves your instance.")).toBeTruthy();
     expect(getAllByText(/MIT/).length).toBeGreaterThan(0);
@@ -163,9 +166,9 @@ describe("SpeechLibraryView", () => {
     expect(getByTestId("pod-pod-b").textContent).toContain("Installing 40%");
   });
 
-  it("installs a permissively licensed entry with one click", () => {
+  it("installs a permissively licensed entry with one click", async () => {
     const calls: unknown[] = [];
-    const { getByRole } = render(
+    const { getByRole } = await render(
       <SpeechLibraryView
         library={library([
           entry({ meta: meta({ id: "flite", name: "Flite" }) }),
@@ -178,9 +181,9 @@ describe("SpeechLibraryView", () => {
     expect(calls).toEqual([{ entryId: "flite", acknowledgeLicense: false }]);
   });
 
-  it("a GPL entry shows the notice and installs only after the acknowledgement checkbox", () => {
+  it("a GPL entry shows the notice and installs only after the acknowledgement checkbox", async () => {
     const calls: unknown[] = [];
-    const { getByRole, getByText, getByLabelText } = render(
+    const { getByRole, getByText, getByLabelText } = await render(
       <SpeechLibraryView
         library={library([GPL])}
         handlers={handlers({ onInstall: (args) => calls.push(args) })}
@@ -199,8 +202,8 @@ describe("SpeechLibraryView", () => {
     expect(calls).toEqual([{ entryId: "espeak-ng", acknowledgeLicense: true }]);
   });
 
-  it("explains that no shared storage is configured, and nothing is changeable without the manage rule", () => {
-    const { getByTestId, getByRole } = render(
+  it("explains that no shared storage is configured, and nothing is changeable without the manage rule", async () => {
+    const { getByTestId, getByRole } = await render(
       <SpeechLibraryView
         library={library([entry({ meta: meta({ id: "flite" }) })], {
           state: "unconfigured",
@@ -211,14 +214,14 @@ describe("SpeechLibraryView", () => {
       />,
     );
     expect(getByTestId("storage-note").textContent).toContain(
-      "No shared large-file storage",
+      "Every server downloads its own copy",
     );
     expect(
       (getByRole("button", { name: /Install/ }) as HTMLButtonElement).disabled,
     ).toBe(true);
   });
 
-  it("a self-hosted entry has a connection form with Test; the cloud entry has a fixed URL", () => {
+  it("a self-hosted entry has a connection form with Test; the cloud entry has a fixed URL", async () => {
     const tests: unknown[] = [];
     const lib = library([
       entry({
@@ -249,7 +252,7 @@ describe("SpeechLibraryView", () => {
         }),
       }),
     ]);
-    const { queryByLabelText, getAllByRole } = render(
+    const { queryByLabelText, getAllByRole } = await render(
       <SpeechLibraryView
         library={lib}
         handlers={handlers({ onTest: (args) => tests.push(args) })}
@@ -257,7 +260,7 @@ describe("SpeechLibraryView", () => {
       />,
     );
     expect(
-      queryByLabelText("Base URL", { selector: "#vc-cloud-url" }),
+      queryByLabelText("Server address", { selector: "#vc-cloud-url" }),
     ).toBeNull();
     const buttons = getAllByRole("button", {
       name: "Test",
@@ -274,7 +277,7 @@ describe("SpeechLibraryView", () => {
     ]);
   });
 
-  it("polls while a server is installing", () => {
+  it("polls while a server is installing", async () => {
     expect(anyInstalling({ library: undefined })).toBe(false);
     expect(
       anyInstalling({
@@ -296,8 +299,8 @@ describe("SpeechLibraryView", () => {
     ).toBe(true);
   });
 
-  it("uses no animation classes (low-power safe)", () => {
-    const { container } = render(
+  it("uses no animation classes (low-power safe)", async () => {
+    const { container } = await render(
       <SpeechLibraryView
         library={library([GPL])}
         handlers={handlers()}
@@ -368,13 +371,11 @@ const renderView = ({
   over?: Partial<LibraryHandlers>;
 }) =>
   render(
-    <MemoryRouter>
       <SpeechLibraryView
         library={lib}
         handlers={handlers(over)}
         onDefaults={() => {}}
-      />
-    </MemoryRouter>,
+      />,
   );
 
 const radio = ({ container, id }: { container: HTMLElement; id: string }) =>
@@ -383,9 +384,9 @@ const radio = ({ container, id }: { container: HTMLElement; id: string }) =>
   ) as HTMLInputElement;
 
 describe("whisper card (one mechanism: the library)", () => {
-  it("has a model picker that starts on the recommended model and installs the picked one", () => {
+  it("has a model picker that starts on the recommended model and installs the picked one", async () => {
     const calls: unknown[] = [];
-    const { getByRole, container } = renderView({
+    const { getByRole, container } = await renderView({
       lib: library([WHISPER()]),
       over: { onInstall: (args) => calls.push(args) },
     });
@@ -401,7 +402,7 @@ describe("whisper card (one mechanism: the library)", () => {
     ]);
   });
 
-  it("starts on the installed model and offers Switch model only for another one", () => {
+  it("starts on the installed model and offers Switch model only for another one", async () => {
     const calls: unknown[] = [];
     const installed = WHISPER({
       installed: true,
@@ -410,7 +411,7 @@ describe("whisper card (one mechanism: the library)", () => {
         selected: variant.id === "whisper-small.en",
       })),
     });
-    const { container, queryByRole, getByRole } = renderView({
+    const { container, queryByRole, getByRole } = await renderView({
       lib: library([installed]),
       over: { onInstall: (args) => calls.push(args) },
     });
@@ -427,8 +428,8 @@ describe("whisper card (one mechanism: the library)", () => {
     ]);
   });
 
-  it("has no install controls of its own besides the library's and shows a missing engine program", () => {
-    const { getByTestId, container } = renderView({
+  it("has no install controls of its own besides the library's and shows a missing engine program", async () => {
+    const { getByTestId, container } = await renderView({
       lib: library([WHISPER({ engineProblem: "whisper-cli was not found" })]),
     });
     expect(getByTestId("engine-problem-whisper-cpp").textContent).toContain(
@@ -438,7 +439,7 @@ describe("whisper card (one mechanism: the library)", () => {
     expect(container.textContent).not.toContain("Remove the model");
   });
 
-  it("defaultVariantChoice: the installed one, else the recommended one", () => {
+  it("defaultVariantChoice: the installed one, else the recommended one", async () => {
     expect(defaultVariantChoice({ entry: WHISPER() })).toBe("whisper-base.en");
     expect(
       defaultVariantChoice({
@@ -467,8 +468,8 @@ describe("upload files (an install without internet access)", () => {
     fireEvent.change(input, { target: { files: [file] } });
   };
 
-  it("lists the pinned files with URL, checksum and whether they are uploaded", () => {
-    const { getByTestId } = renderView({ lib: library([WHISPER()]) });
+  it("lists the pinned files with URL, checksum and whether they are uploaded", async () => {
+    const { getByTestId } = await renderView({ lib: library([WHISPER()]) });
     expect(getByTestId(`file-${"a".repeat(12)}`).textContent).toContain(
       "https://huggingface.co/base.bin",
     );
@@ -482,7 +483,7 @@ describe("upload files (an install without internet access)", () => {
 
   it("uploads a file of the pinned size and shows the verdict", async () => {
     const uploads: unknown[] = [];
-    const { container, findByText } = renderView({
+    const { container, findByText } = await renderView({
       lib: library([WHISPER()]),
       over: {
         onUpload: async (args) => (
@@ -508,7 +509,7 @@ describe("upload files (an install without internet access)", () => {
 
   it("refuses a file of the wrong size without sending it, and shows the server's refusal otherwise", async () => {
     const uploads: unknown[] = [];
-    const { container, findByText, getByText } = renderView({
+    const { container, findByText, getByText } = await renderView({
       lib: library([WHISPER()]),
       over: {
         onUpload: async (args) => (
@@ -526,7 +527,7 @@ describe("upload files (an install without internet access)", () => {
       file: new File(["123"], "short.bin"),
     });
     expect(
-      getByText(/This is not the pinned file \(its size is 3, expected 10\)/),
+      getByText(/This is not the right file: it has 3 bytes, not 10/),
     ).toBeTruthy();
     expect(uploads).toEqual([]);
     pick({
@@ -539,8 +540,8 @@ describe("upload files (an install without internet access)", () => {
     ).toBeTruthy();
   });
 
-  it("without large-file storage the controls are disabled and the message points to Settings > Storage", () => {
-    const { getByTestId, container } = renderView({
+  it("without large-file storage the controls are disabled and the message points to Settings > Storage", async () => {
+    const { getByTestId, container } = await renderView({
       lib: library([WHISPER()], {
         state: "unconfigured",
         message: "No large-file storage is configured.",
@@ -555,8 +556,8 @@ describe("upload files (an install without internet access)", () => {
     expect(input.disabled).toBe(true);
   });
 
-  it("is disabled for someone without the manage rule", () => {
-    const { container } = renderView({
+  it("is disabled for someone without the manage rule", async () => {
+    const { container } = await renderView({
       lib: library([WHISPER()]),
       over: { canManage: false },
     });
@@ -644,16 +645,14 @@ describe("model voices and the preview", () => {
       ...over,
     });
 
-  it("lists the voices of an installed model, marks the one in use and chooses another without a download", () => {
+  it("lists the voices of an installed model, marks the one in use and chooses another without a download", async () => {
     const chosen: unknown[] = [];
-    const { getByTestId, getByLabelText, getByText } = render(
-      <MemoryRouter>
+    const { getByTestId, getByLabelText, getByText } = await render(
         <SpeechLibraryView
           library={library([kokoro()])}
           handlers={handlers({ onChooseVoice: (args) => chosen.push(args) })}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(getByTestId("voices-kokoro")).toBeTruthy();
     expect(getByText("In use")).toBeTruthy();
@@ -682,8 +681,7 @@ describe("model voices and the preview", () => {
     }
     globalThis.Audio = FakeAudio as unknown as typeof Audio;
     try {
-      const { getByTestId } = render(
-        <MemoryRouter>
+      const { getByTestId } = await render(
           <SpeechLibraryView
             library={library([kokoro()])}
             handlers={handlers({
@@ -704,8 +702,7 @@ describe("model voices and the preview", () => {
               },
             })}
             onDefaults={() => {}}
-          />
-        </MemoryRouter>,
+          />,
       );
       fireEvent.click(getByTestId("preview-kokoro-am_michael"));
       await waitFor(() =>
@@ -723,8 +720,7 @@ describe("model voices and the preview", () => {
   });
 
   it("shows why a preview failed, and cannot preview before a server has the voice", async () => {
-    const { getByTestId, findByText, rerender } = render(
-      <MemoryRouter>
+    const { getByTestId, findByText } = await render(
         <SpeechLibraryView
           library={library([kokoro()])}
           handlers={handlers({
@@ -734,30 +730,28 @@ describe("model voices and the preview", () => {
             }),
           })}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     fireEvent.click(getByTestId("preview-kokoro-af_heart"));
     expect(
       await findByText("Kokoro is not installed on this server"),
     ).toBeTruthy();
-    rerender(
-      <MemoryRouter>
+    cleanup();
+    const before = await render(
         <SpeechLibraryView
           library={library([kokoro({ pods: [] })])}
           handlers={handlers()}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(
-      (getByTestId("preview-kokoro-af_heart") as HTMLButtonElement).disabled,
+      (before.getByTestId("preview-kokoro-af_heart") as HTMLButtonElement)
+        .disabled,
     ).toBe(true);
   });
 
-  it("names the languages of a card, groups the voices by dialect and filters the library by language", () => {
-    const { getByTestId, queryByTestId, getAllByText, getByText } = render(
-      <MemoryRouter>
+  it("names the languages of a card, groups the voices by dialect and filters the library by language", async () => {
+    const { getByTestId, queryByTestId, getByText } = await render(
         <SpeechLibraryView
           library={library([
             kokoro({
@@ -793,20 +787,20 @@ describe("model voices and the preview", () => {
           ])}
           handlers={handlers()}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     // A readable name, never a raw tag.
-    expect(getAllByText("American English, British English").length).toBe(1);
+    expect(getByTestId("lead-kokoro").textContent).toContain(
+      "American English, British English",
+    );
     expect(queryByTestId("voice-group-kokoro-en-US")).toBeTruthy();
     expect(queryByTestId("voice-group-kokoro-en-GB")).toBeTruthy();
     expect(getByTestId("language-filter")).toBeTruthy();
     expect(getByText("German voice")).toBeTruthy();
   });
 
-  it("an engine without voices has one preview button, and the recommended entry carries a badge", () => {
-    const { getByTestId, queryByTestId } = render(
-      <MemoryRouter>
+  it("an engine without voices has one preview button, and the recommended entry carries a badge", async () => {
+    const { getByTestId, queryByTestId } = await render(
         <SpeechLibraryView
           library={{
             ...library([
@@ -817,17 +811,15 @@ describe("model voices and the preview", () => {
           }}
           handlers={handlers()}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(getByTestId("preview-kokoro")).toBeTruthy();
     expect(getByTestId("recommended-kokoro")).toBeTruthy();
     expect(queryByTestId("recommended-flite")).toBeNull();
   });
 
-  it("states the cores and RAM a model needs on each server that speaks", () => {
-    const { getByText } = render(
-      <MemoryRouter>
+  it("states the cores and RAM a model needs on each server that speaks", async () => {
+    const { getByText } = await render(
         <SpeechLibraryView
           library={library([
             entry({
@@ -847,19 +839,18 @@ describe("model voices and the preview", () => {
           ])}
           handlers={handlers()}
           onDefaults={() => {}}
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(
       getByText(
-        /2 CPU cores \(4 recommended\), 1.2 GB RAM on each server that speaks/,
+        /2 CPU cores \(4 recommended\), 1\.2 GB RAM on each server that speaks/,
       ),
     ).toBeTruthy();
   });
 });
 
 describe("SETUP_LABEL", () => {
-  it("describes where an engine runs and never claims install state", () => {
+  it("describes where an engine runs and never claims install state", async () => {
     expect(SETUP_LABEL.install).toBe("Runs on your servers");
     for (const label of Object.values(SETUP_LABEL)) {
       expect(label.toLowerCase()).not.toContain("installed");
@@ -912,8 +903,8 @@ describe("a model with language packs (Kokoro)", () => {
       `input[type="radio"][value="${id}"]`,
     ) as HTMLInputElement;
 
-  it("shows what each variant speaks, the GPL note and the program it also installs", () => {
-    const { getByTestId, container } = renderView({
+  it("shows what each variant speaks, the GPL note and the program it also installs", async () => {
+    const { getByTestId, container } = await renderView({
       lib: library([PACKS()]),
     });
     expect(
@@ -926,9 +917,9 @@ describe("a model with language packs (Kokoro)", () => {
     expect(radioOf({ container, id: "voice-af_heart" }).checked).toBe(true);
   });
 
-  it("the English variant installs at once; the multilingual one asks for the GPL acknowledgement first", () => {
+  it("the English variant installs at once; the multilingual one asks for the GPL acknowledgement first", async () => {
     const calls: unknown[] = [];
-    const { getByRole, getByText, container } = renderView({
+    const { getByRole, getByText, container } = await renderView({
       lib: library([PACKS()]),
       over: { onInstall: (args) => calls.push(args) },
     });
@@ -953,30 +944,28 @@ describe("a model with language packs (Kokoro)", () => {
     });
   });
 
-  it("a language only another variant offers still lists the card, says which variant and preselects it", () => {
+  it("a language only another variant offers still lists the card, says which variant and preselects it", async () => {
     const lib = library([PACKS()]);
     expect(
       groupEntries({ library: lib, language: "es" })[0]?.entries,
     ).toHaveLength(1);
     expect(groupEntries({ library: lib, language: "ja" })).toHaveLength(0);
-    const { getByTestId, container, getByRole } = render(
-      <MemoryRouter>
+    const { getByTestId, container, getByRole } = await render(
         <EntryCard
           entry={PACKS()}
           handlers={handlers()}
           storage={lib.storage}
           language="es"
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(getByTestId("variant-offers-kokoro").textContent).toContain(
-      "Spanish with the Multilingual variant",
+      'Spanish comes with the choice "Multilingual"',
     );
     expect(radioOf({ container, id: "voice-ef_dora" }).checked).toBe(true);
     expect(getByRole("button", { name: /^Install$/ })).toBeTruthy();
   });
 
-  it("an installed entry that offers the language itself shows no variant line", () => {
+  it("an installed entry that offers the language itself shows no variant line", async () => {
     const installed = PACKS({
       installed: true,
       variants: PACKS().variants.map((variant) => ({
@@ -985,15 +974,13 @@ describe("a model with language packs (Kokoro)", () => {
       })),
     });
     const lib = library([installed]);
-    const { queryByTestId } = render(
-      <MemoryRouter>
+    const { queryByTestId } = await render(
         <EntryCard
           entry={installed}
           handlers={handlers()}
           storage={lib.storage}
           language="es"
-        />
-      </MemoryRouter>,
+        />,
     );
     expect(queryByTestId("variant-offers-kokoro")).toBeNull();
   });
@@ -1014,24 +1001,20 @@ describe("a readable card", () => {
   });
   const lib = library([CARD]);
 
-  it("shows the provider by its display name, never by its id", () => {
-    const { getByText, container } = render(
-      <MemoryRouter>
-        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />
-      </MemoryRouter>,
+  it("shows the provider by its display name, never by its id", async () => {
+    const { getByText, container } = await render(
+        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />,
     );
     expect(getByText("Only with Twilio")).toBeTruthy();
     expect(container.textContent).not.toContain("voice-twilio");
     expect(providerBadgeText({ providerName: null })).toBe(
-      "Only with one call provider",
+      "Only with one phone provider",
     );
   });
 
-  it("lists strengths and limitations as bullets and keeps licenses behind a disclosure", () => {
-    const { container, getByTestId } = render(
-      <MemoryRouter>
-        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />
-      </MemoryRouter>,
+  it("lists strengths and limitations as bullets and keeps licenses behind a disclosure", async () => {
+    const { container, getByTestId } = await render(
+        <EntryCard entry={CARD} handlers={handlers()} storage={lib.storage} />,
     );
     expect(container.textContent).not.toContain(" - ");
     expect(container.querySelectorAll("li").length).toBeGreaterThanOrEqual(3);
@@ -1040,12 +1023,13 @@ describe("a readable card", () => {
       details.querySelector("button[aria-expanded]")?.getAttribute("aria-expanded"),
     ).toBe("false");
     expect(details.textContent).toContain("MIT (free to use)");
-    expect(licenseKindText({ spdx: "GPL-3.0-or-later" })).toContain("copyleft");
+    expect(licenseKindText({ spdx: "GPL-3.0-or-later" })).toContain(
+      "read the license notice",
+    );
   });
 
-  it("an unknown download size is never shown as 1 MB", () => {
-    const { container } = render(
-      <MemoryRouter>
+  it("an unknown download size is never shown as 1 MB", async () => {
+    const { container } = await render(
         <EntryCard
           entry={{
             ...CARD,
@@ -1067,18 +1051,102 @@ describe("a readable card", () => {
           }}
           handlers={handlers()}
           storage={lib.storage}
-        />
-      </MemoryRouter>,
+        />,
     );
-    expect(container.textContent).toContain("Small (size unknown)");
+    expect(container.textContent).toContain("Small");
+    expect(container.textContent).not.toMatch(/size unknown|0 B\b/);
     expect(container.textContent).not.toContain("1 MB");
   });
 });
 
 describe("localeLabel", () => {
-  it("names a stored locale key and leaves a key that is no language as it is", () => {
+  it("names a stored locale key and leaves a key that is no language as it is", async () => {
     expect(localeLabel({ code: "de" })).toBe("German");
     expect(localeLabel({ code: "pt_BR" })).toContain("Portuguese");
     expect(localeLabel({ code: "not a locale" })).toBe("not a locale");
+  });
+});
+
+describe("a card leads with what decides, and folds the rest away", () => {
+  const CARD = entry({
+    meta: meta({ id: "kitten", name: "Kitten", quality: "Natural voice" }),
+    pods: [
+      {
+        label: "server-a",
+        thisServer: true,
+        state: "not_installed",
+        meetsRequirements: true,
+        requirementIssues: [],
+      },
+    ],
+  });
+  const card = (over: Partial<SpeechLibraryEntryStatus> = {}) =>
+    render(
+      <EntryCard
+        entry={{ ...CARD, ...over }}
+        handlers={handlers()}
+        storage={{ state: "ready" }}
+      />,
+    );
+
+  it("says language, quality, size and where it runs before anything else", async () => {
+    expect(entryLead({ entry: CARD })).toBe(
+      "English · Natural voice · 12.4 MB download · Runs on your servers",
+    );
+    expect(
+      entryLead({ entry: { ...CARD, downloadBytes: 0 } }),
+    ).toBe("English · Natural voice · Runs on your servers");
+    const { getByTestId } = await card();
+    const text = getByTestId("entry-kitten").textContent ?? "";
+    expect(text.indexOf("Natural voice")).toBeLessThan(text.indexOf("MIT"));
+  });
+
+  it("keeps requirements, licenses and idle servers under one closed Details", async () => {
+    const { getByTestId } = await card();
+    const details = getByTestId("details-kitten");
+    for (const text of ["MIT", "CPU core", "server-a"])
+      expect(details.textContent).toContain(text);
+    expect(
+      details
+        .querySelector("button[aria-expanded]")
+        ?.getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
+  it("shows a server at once when something happens or something is wrong on it", async () => {
+    const pod = CARD.pods[0]!;
+    for (const pods of [
+      [{ ...pod, state: "failed" as const }],
+      [{ ...pod, meetsRequirements: false, requirementIssues: ["Too small."] }],
+    ]) {
+      const { getByTestId } = await card({ pods });
+      expect(getByTestId("details-kitten").textContent).not.toContain("server-a");
+      expect(getByTestId("pod-server-a")).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("a voice that comes with a phone provider links to the provider choice", async () => {
+    const { getByRole } = await card({
+      meta: meta({ id: "twilio", setup: "provider-native" }),
+      onlyWithProviderName: "Twilio",
+    });
+    expect(
+      getByRole("link", { name: "Phone provider" }).getAttribute("href"),
+    ).toBe("/settings/voice/provider");
+  });
+});
+
+describe("the defaults", () => {
+  it("offers no default while nothing is installed, and one per installed kind", async () => {
+    const voice = entry({ meta: meta({ id: "a" }) });
+    const none = await renderView({ lib: library([voice]) });
+    expect(none.queryByRole("region", { name: "Defaults" })).toBeNull();
+    cleanup();
+    const one = await renderView({
+      lib: library([{ ...voice, installed: true }]),
+    });
+    expect(one.getByText("Default voice")).toBeTruthy();
+    expect(one.queryByText("Default for spoken answers")).toBeNull();
   });
 });

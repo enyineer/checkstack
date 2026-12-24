@@ -11,7 +11,7 @@
  * return resets the failure counter and stamps `lastRunAt`.
  */
 
-import type { Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import { createBoundSink } from "./bound-sink";
 import {
   createGuardedFetch,
@@ -151,7 +151,7 @@ export function createPullRunner({
             ),
         });
       } catch (error) {
-        await recordFailure(`config resolution failed: ${String(error)}`);
+        await recordFailure(`config resolution failed: ${extractErrorMessage(error)}`);
         return;
       }
 
@@ -199,7 +199,7 @@ export function createPullRunner({
       } catch (error) {
         const message = controller.signal.aborted
           ? `pull run timed out after ${timeoutMs}ms`
-          : String(error);
+          : extractErrorMessage(error);
         await recordFailure(message);
       } finally {
         clearTimeout(timer);

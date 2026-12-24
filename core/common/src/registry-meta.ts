@@ -121,3 +121,21 @@ export function compareRegistryEntries(
   const byLabel = resolveText(a.label).localeCompare(resolveText(b.label));
   return byLabel === 0 ? a.id.localeCompare(b.id) : byLabel;
 }
+
+/**
+ * The readable name of the registry entry with this id, for a stored choice
+ * ("the active queue"). An id must never reach a person, so an entry whose
+ * plugin is gone reads as `missing`.
+ */
+export function registryEntryName({
+  id,
+  entries,
+  missing,
+}: {
+  id: string;
+  entries: ReadonlyArray<Pick<RegistryMetaDto, "id" | "label">>;
+  /** What to say when no entry has this id, e.g. "a cache that is not installed". */
+  missing: string;
+}): string {
+  return entries.find((entry) => entry.id === id)?.label ?? missing;
+}

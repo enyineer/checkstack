@@ -29,8 +29,8 @@ export function NodeSheet({
         <SheetHeader className="p-4 pb-3 pr-12">
           <SheetTitle>{title}</SheetTitle>
           <SheetDescription>
-            Changes apply to the flow as you type. Save the flow when you are
-            done.
+            Your changes are kept as you type. Close this, then save the call
+            flow.
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="p-4">{children}</SheetBody>

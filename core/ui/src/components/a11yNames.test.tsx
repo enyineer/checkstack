@@ -68,6 +68,15 @@ describe("accessible names and semantics", () => {
     expect(container.querySelector('input[type="color"]')).not.toBeNull();
   });
 
+  it("shows no color while none is chosen (DEF-32)", () => {
+    const swatch = (value: string) =>
+      render(<ColorPicker value={value} onValueChange={() => {}} />)
+        .container.querySelector<HTMLElement>("button")?.style.backgroundColor;
+    expect(swatch("")).toBe("");
+    expect(swatch("#7c3aed")).not.toBe("");
+    expect(swatch("abc")).toBe(swatch("#aabbcc"));
+  });
+
   it("gives the menu separator its separator role", () => {
     const { getByRole } = render(<DropdownMenuSeparator />);
     expect(getByRole("separator")).toBeTruthy();

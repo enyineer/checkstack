@@ -853,3 +853,44 @@ describe("team destination picker (strategy list)", () => {
     expect(listed?.address).toEqual({});
   });
 });
+
+describe("times in a team channel's message", () => {
+  it("are written in the channel's own time zone, which is named", async () => {
+    const rows = new Map<unknown, Row[]>([
+      [
+        schema.notificationTeamFollows,
+        [
+          {
+            teamId: "t1",
+            targetTypeId: "catalog.system",
+            resourceKey: "sys-a",
+            mode: "follow",
+            alertTypeIds: null,
+            minImportance: "info",
+            environmentIds: null,
+            includeUnscoped: true,
+          },
+        ],
+      ],
+      [schema.notificationTeamChannels, [channelRow({ timeZone: "America/New_York" })]],
+    ]);
+    const { service, sent } = await setup({ rows });
+    await service.dispatch({
+      alertTypeId: "maintenance.updates",
+      readRuleIds: [],
+      about: [{ targetTypeId: "catalog.system", resourceKey: "sys-a" }],
+      importance: "critical",
+      environmentId: null,
+      idempotencyKey: undefined,
+      details: {
+        times: [
+          { label: "When", start: "2020-12-22T13:00:00.000Z", end: "2020-12-22T14:00:00.000Z" },
+        ],
+      },
+      payload: { title: "Planned", body: "Scheduled.", importance: "critical", type: "notification" },
+    });
+    expect(sent[0]?.notification.body).toBe(
+      "Scheduled.\n\n**When:** Dec 22, 2020, 8:00 AM to 9:00 AM (America/New_York)",
+    );
+  });
+});

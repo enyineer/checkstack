@@ -1,12 +1,12 @@
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
-import { Button, DynamicIcon, StatusBadge } from "@checkstack/ui";
+import { Button, DynamicIcon, FormError, StatusBadge } from "@checkstack/ui";
 import { channelRows, type DeliveryStrategy } from "./deliveryChannels.logic";
 
 /**
  * The delivery channels as a compact list: one row per installed strategy with
- * its icon, name, one-line description and status, and a link to its setup
+ * its icon, name, one-line description, whether it works, and a link to its setup
  * page (`Set up` while required settings are missing, otherwise `Edit`). No
  * settings are edited here.
  */
@@ -36,6 +36,11 @@ export function DeliveryChannelList({
             <div className="min-w-0 flex-1 basis-48">
               <p className="font-medium">{row.name}</p>
               <p className="text-sm text-muted-foreground">{row.description}</p>
+              {row.reason && (
+                <FormError live={false} className="mt-1 [overflow-wrap:anywhere]">
+                  Last delivery: {row.reason}
+                </FormError>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-3">
               <StatusBadge

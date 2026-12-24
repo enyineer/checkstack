@@ -2,7 +2,8 @@
  * Structural diff of two result envelopes ("what changed" between a run and
  * the last healthy run, or two picked runs). Arrays compare by index.
  */
-import { childJsonPath, type ResultEnvelope, type ResultSection } from "@checkstack/common";
+import { childJsonPath, formatDuration, type ResultEnvelope, type ResultSection } from "@checkstack/common";
+import { outcomeSentence } from "./highlights.logic";
 import { parseBody } from "./tree.logic";
 
 export type ChangeKind = "added" | "removed" | "changed";
@@ -11,6 +12,8 @@ export interface ValueChange {
   sectionId: string;
   sectionLabel: string;
   path: string;
+  /** What the value is called, when the result labels it ("Status code"). */
+  label?: string;
   change: ChangeKind;
   before?: unknown;
   after?: unknown;
@@ -24,14 +27,6 @@ export interface HeaderChange {
   after?: string;
 }
 
-export interface TimingChange {
-  id: string;
-  label: string;
-  before?: number;
-  after?: number;
-  deltaMs?: number;
-}
-
 export interface RuleFlip {
   ruleId: string;
   label: string;
@@ -42,7 +37,6 @@ export interface RuleFlip {
 export interface ResultDiff {
   verdict?: { before: ResultEnvelope["verdict"]; after: ResultEnvelope["verdict"] };
   durationDeltaMs?: number;
-  timings: TimingChange[];
   headers: HeaderChange[];
   values: ValueChange[];
   rules: RuleFlip[];
@@ -121,11 +115,6 @@ export function diffValues({
   return { changes, truncated };
 }
 
-function ruleLabel(rule: NonNullable<ResultEnvelope["rules"]>[number]): string {
-  const subject = rule.jsonPath ?? rule.label ?? rule.field;
-  return `${subject} ${rule.operator}${rule.value === undefined ? "" : ` ${JSON.stringify(rule.value)}`}`;
-}
-
 /**
  * Diff `after` (usually the selected run) against `before` (the comparison,
  * e.g. the last healthy run).
@@ -140,7 +129,6 @@ export function diffResultEnvelopes({
   maxChanges?: number;
 }): ResultDiff {
   const diff: ResultDiff = {
-    timings: [],
     headers: [],
     values: [],
     rules: [],
@@ -154,20 +142,12 @@ export function diffResultEnvelopes({
     diff.durationDeltaMs = after.durationMs - before.durationMs;
   }
 
-  const phases = new Map<string, TimingChange>();
-  for (const phase of before.timings?.phases ?? []) {
-    phases.set(phase.id, { id: phase.id, label: phase.label, before: phase.ms });
-  }
-  for (const phase of after.timings?.phases ?? []) {
-    const existing = phases.get(phase.id) ?? { id: phase.id, label: phase.label };
-    phases.set(phase.id, { ...existing, after: phase.ms });
-  }
-  diff.timings = [...phases.values()].map((phase) => ({
-    ...phase,
-    ...(phase.before !== undefined && phase.after !== undefined
-      ? { deltaMs: phase.after - phase.before }
-      : {}),
-  }));
+  const labels = new Map(
+    [...(before.assertable ?? []), ...(after.assertable ?? [])].map((field) => [
+      `${field.sectionId ?? ""}|${childJsonPath({ parent: "$", key: field.field })}`,
+      field.label,
+    ]),
+  );
 
   const beforeSections = new Map(before.sections.map((section) => [section.id, section]));
   const afterSections = new Map(after.sections.map((section) => [section.id, section]));
@@ -204,7 +184,10 @@ export function diffResultEnvelopes({
     }
     const result = diffValues({ before: a.value, after: b.value, maxChanges: remaining });
     diff.values.push(
-      ...result.changes.map((change) => ({ ...change, sectionId: id, sectionLabel: section.label })),
+      ...result.changes.map((change) => {
+        const label = labels.get(`${id}|${change.path}`);
+        return { ...change, sectionId: id, sectionLabel: section.label, ...(label ? { label } : {}) };
+      }),
     );
     if (result.truncated) diff.truncated = true;
   }
@@ -213,8 +196,38 @@ export function diffResultEnvelopes({
   for (const rule of after.rules ?? []) {
     const previous = beforeRules.get(rule.ruleId);
     if (previous && previous.state !== rule.state) {
-      diff.rules.push({ ruleId: rule.ruleId, label: ruleLabel(rule), before: previous.state, after: rule.state });
+      diff.rules.push({ ruleId: rule.ruleId, label: outcomeSentence(rule), before: previous.state, after: rule.state });
     }
   }
   return diff;
+}
+
+const DID: Record<ResultEnvelope["verdict"], string> = {
+  passed: "passed",
+  degraded: "was degraded",
+  failed: "failed",
+  transportFailure: "could not complete",
+  error: "had a rule error",
+};
+
+/**
+ * The comparison in one sentence: "This run failed; the last healthy run passed
+ * and was 324 ms faster." `undefined` when neither result nor duration differ.
+ */
+export function comparisonSentence({
+  diff,
+  compareLabel,
+}: {
+  diff: Pick<ResultDiff, "verdict" | "durationDeltaMs">;
+  /** "the last healthy run" */
+  compareLabel: string;
+}): string | undefined {
+  const delta = Math.round(diff.durationDeltaMs ?? 0);
+  const time = formatDuration({ ms: Math.abs(delta), style: "compact", fractional: true });
+  const speed = delta === 0 ? undefined : `${time} ${delta > 0 ? "faster" : "slower"}`;
+  if (diff.verdict) {
+    const { before, after } = diff.verdict;
+    return `This run ${DID[after]}; ${compareLabel} ${DID[before]}${speed ? ` and was ${speed}` : ""}.`;
+  }
+  return speed ? `Same outcome; ${compareLabel} was ${speed}.` : undefined;
 }

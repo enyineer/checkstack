@@ -217,7 +217,7 @@ describe("output rows and issues", () => {
     expect(rows.map((r) => [r.port, r.destinationLabel])).toEqual([
       ["1", "Acknowledge"],
       ["2", "Escalate"],
-      ["9", "Not connected"],
+      ["9", "No next step"],
       ["no-answer", "Hang up"],
       ["invalid", "Repeats this step"],
     ]);

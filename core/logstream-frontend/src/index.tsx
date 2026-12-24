@@ -1,3 +1,4 @@
+import { AuthApi } from "@checkstack/auth-common";
 import { logErrorSpikeEvidence } from "./problem-evidence";
 import { defineStoryLinkResolver } from "@checkstack/problems-common";
 import { LOGSTREAM_STORY_NAMESPACE } from "@checkstack/logstream-common";
@@ -22,7 +23,7 @@ import {
   logstreamAccess,
   logstreamSettingsSection,
 } from "@checkstack/logstream-common";
-import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { CreateStreamSlot, SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useLogsTabCount } from "./lib/use-signals-tab-count";
 import { logstreamOptionsResolverExtensions } from "./health-options-resolvers";
 import { LOGS_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
@@ -57,6 +58,17 @@ export default createFrontendPlugin({
       load: () =>
         import("./components/signals/LogStreamsLandingStat").then((m) => ({
           default: m.LogStreamsLandingStat,
+        })),
+    }),
+    // "New log stream", opened by the source editor and the empty pages.
+    ext.slot(CreateStreamSlot, {
+      id: "create-stream",
+      metadata: { signal: "logs", gate: { procedure: logstreamContract.createStream } },
+      // The team picker of the dialog. It copes without them.
+      optionalReads: [AuthApi.contract.getMyTeams, AuthApi.contract.getMyManagingTeams],
+      load: () =>
+        import("./components/CreateStreamDialog").then((m) => ({
+          default: m.CreateStreamDialog,
         })),
     }),
     ext.slot(SignalsExplorerTabSlot, {
@@ -134,6 +146,8 @@ export default createFrontendPlugin({
   routes: [
     {
       route: logstreamRoutes.routes.detail,
+      // Its charts and lists follow the time range of the top bar.
+      scope: { time: true },
       load: () =>
         import("./pages/LogStreamDetailPage").then((m) => ({
           default: m.LogStreamDetailPage,

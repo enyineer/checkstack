@@ -151,7 +151,7 @@ export function ExploreQueryPage(): React.ReactElement {
         <EmptyState
           icon={<Database className="h-8 w-8" />}
           title="Data source not installed"
-          description={"This link opens a query of a data source that is not installed on this instance."}
+          description="The plugin that provides the data source of this link is not installed."
         />
       ) : dataSources.size === 0 && !panel ? (
         <EmptyState
@@ -216,6 +216,7 @@ export function ExploreQueryPage(): React.ReactElement {
             </Select>
           </div>
           <QueryRow
+            only
             query={query}
             systemId={null}
             systems={systems}

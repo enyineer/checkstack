@@ -12,6 +12,7 @@ import {
   NotificationApi,
   notificationContract,
   notificationRoutes,
+  notificationsSettingsPage,
 } from "@checkstack/notification-common";
 import {
   NotFound,
@@ -21,10 +22,11 @@ import {
   EditorSection,
   type FieldErrorMap,
   type JsonSchema,
-  LoadingSpinner,
+  LoadingSkeleton,
   MarkdownBlock,
   PageLayout,
   QueryErrorState,
+  SettingsLink,
   applySchemaDefaults,
   prepareConfigSubmit,
   useConnectorSetup,
@@ -43,7 +45,6 @@ import {
   channelSaveErrors,
   channelSaveSummary,
   channelTestDisabledReason,
-  channelTestHint,
   channelTestInput,
   hasConfigFields,
   layoutSummary,
@@ -89,7 +90,7 @@ export const DeliveryChannelSetupPage: React.FC = () => {
   if (gate.loading || strategies === undefined) {
     return (
       <PageLayout title={title} loading allowed={gate.allowed}>
-        <LoadingSpinner />
+        <LoadingSkeleton kind="form" />
       </PageLayout>
     );
   }
@@ -284,15 +285,21 @@ const ChannelSetupForm: React.FC<{
         ...(channelTestDisabledReason({ issueCount: setup.issues.length })
           ? { disabledReason: channelTestDisabledReason({ issueCount: setup.issues.length })! }
           : {}),
-        idleHint: channelTestHint({ name: strategy.displayName }),
-        description: `Send yourself a test message through ${strategy.displayName} with the settings above, before or after you save.`,
+        idleHint: (
+          <>
+            Sends a test message to your own {strategy.displayName} address with these settings,
+            without saving them. No address yet? Add it in{" "}
+            <SettingsLink page={notificationsSettingsPage} section="channels" />.
+          </>
+        ),
+        description: `Send yourself a test message through ${strategy.displayName} before or after you save.`,
       }}
       status={{
         enabled,
         onEnabledChange: setEnabled,
-        label: "Enable this channel",
+        label: "Use this channel",
         description:
-          "A disabled channel keeps its settings but delivers nothing. People can only connect it while it is on.",
+          "While it is off it keeps its settings but delivers nothing. People can only connect it while it is on.",
       }}
       {...(formError ? { formError } : {})}
       saveBar={{

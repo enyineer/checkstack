@@ -107,13 +107,17 @@ export interface TransportFailureRecord {
   stage: TransportStageId;
   timedOut: boolean;
   message: string;
+  /** The error's code ("ECONNREFUSED"), when it has one: some messages only say "Failed to connect". */
+  code?: string;
 }
 
 /** Describe a transport error for storage on the run. */
 export function describeTransportFailure(error: unknown): TransportFailureRecord {
+  const code = codeOf(error);
   return {
     stage: classifyTransportStage(error),
     timedOut: isTimeoutError(error),
     message: extractErrorMessage(error),
+    ...(code ? { code } : {}),
   };
 }

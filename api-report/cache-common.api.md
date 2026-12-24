@@ -102,7 +102,7 @@ const cacheContract: { getPlugins: ContractProcedureBuilderWithOutput<Schema<unk
 
 ### cacheSettingsSection
 ```ts
-const cacheSettingsSection: { readonly pageId: "queue-and-cache"; readonly pluginId: string; readonly section: { readonly id: "cache"; readonly label: "Cache"; readonly description: "Hit rate and entries of the shared cache, and its provider."; readonly keywords: readonly ["redis", "memory", "hit rate", "entries", "evict"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly fields: readonly [{ readonly id: "cache-provider"; readonly label: "Cache provider"; }]; readonly aiTools: readonly ["cache.getRuntimeStats", "cache.listEntries", "cache.getConfiguration", "cache.updateConfiguration"]; readonly order: 1; }; }
+const cacheSettingsSection: { readonly pageId: "queue-and-cache"; readonly pluginId: string; readonly section: { readonly id: "cache"; readonly label: "Cache"; readonly description: "How well the cache works and where it keeps its entries."; readonly keywords: readonly ["redis", "memory", "hit rate", "entries", "evict", "provider", "backend"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly fields: readonly [{ readonly id: "cache-provider"; readonly label: "Cache type"; }]; readonly aiTools: readonly ["cache.getRuntimeStats", "cache.listEntries", "cache.getConfiguration", "cache.updateConfiguration"]; readonly order: 1; }; }
 ```
 
 ### pluginMetadata

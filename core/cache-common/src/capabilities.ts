@@ -11,13 +11,13 @@ export const cacheCapabilities = defineCapabilities({
   capabilities: {
     view: {
       title: "View cache status",
-      description: "See cache statistics, the configured backend and cached entries.",
+      description: "See how the cache works, its settings and its entries.",
       level: "admin",
       rules: [cacheAccess.settings.read],
     },
     manage: {
       title: "Manage cache settings",
-      description: "Choose the cache backend and change its configuration.",
+      description: "Choose the cache type and change its settings.",
       level: "admin",
       rules: [cacheAccess.settings.manage],
       requires: ["view"],

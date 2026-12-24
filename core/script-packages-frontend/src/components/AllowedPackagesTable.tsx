@@ -2,15 +2,16 @@ import React from "react";
 import {
   DataTable,
   EmptyState,
+  OnOffBadge,
   Toggle,
   type ListColumns,
 } from "@checkstack/ui";
 import type { PackageSpec } from "@checkstack/script-packages-common";
 
 /**
- * The allowlist: each package at its one pinned version, switched on or off
- * and removed. The switch and the remove button show only to a caller who may
- * change the allowlist.
+ * The allowed packages: each in its one exact version, switched on or off and
+ * removed. The switch and the remove button show only to a caller who may
+ * change the list.
  */
 export function AllowedPackagesTable({
   packages,
@@ -27,19 +28,21 @@ export function AllowedPackagesTable({
 }): React.ReactElement {
   const columns: ListColumns<PackageSpec> = {
     name: { text: (pkg) => pkg.name },
-    status: {
-      sortValue: (pkg) => (pkg.enabled ? "Enabled" : "Disabled"),
-      filterValue: (pkg) => (pkg.enabled ? "enabled" : "disabled"),
-      filterOptions: [
-        { value: "enabled", label: "Enabled" },
-        { value: "disabled", label: "Disabled" },
-      ],
-      value: (pkg) => ({
-        status: pkg.enabled ? "up" : "paused",
-        word: pkg.enabled ? "Enabled" : "Disabled",
-      }),
-    },
     facts: [
+      {
+        id: "enabled",
+        header: "On or off",
+        priority: "high",
+        card: true,
+        width: "7rem",
+        sortValue: (pkg) => (pkg.enabled ? 0 : 1),
+        filterValue: (pkg) => (pkg.enabled ? "on" : "off"),
+        filterOptions: [
+          { value: "on", label: "On" },
+          { value: "off", label: "Off" },
+        ],
+        cell: (pkg) => <OnOffBadge on={pkg.enabled} size="sm" />,
+      },
       {
         id: "version",
         header: "Version",
@@ -56,7 +59,7 @@ export function AllowedPackagesTable({
         ? {
             controls: canToggle ? (
               <Toggle
-                ariaLabel={`Enable ${pkg.name}`}
+                ariaLabel={`Turn ${pkg.name} on or off`}
                 checked={pkg.enabled}
                 onCheckedChange={(enabled) => onToggle({ name: pkg.name, enabled })}
               />
@@ -79,7 +82,7 @@ export function AllowedPackagesTable({
         <EmptyState
           embedded
           title="No packages yet"
-          description="Scripts can only import packages you allow here. Add a package and a version above to make it available."
+          description="Scripts can only import npm packages that are listed here. Search for one below."
         />
       }
     />

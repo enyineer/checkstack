@@ -142,6 +142,7 @@ export {
   systemsColumn,
   teamColumn,
   timeColumn,
+  withFacetValue,
 } from "./components/DataTable";
 export { ActionIcon, type ActionKind } from "./components/ActionIcon";
 export {
@@ -191,7 +192,6 @@ export { findFieldElement } from "./components/field-element";
 export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
-export * from "./components/InstanceScopeBanner";
 export * from "./components/NoValue";
 export * from "./components/OnOffBadge";
 export {
@@ -592,17 +592,11 @@ export {
   type ResultViewerMode,
   type ResultViewerProps,
   type RuleFlip,
-  type TimingChange,
   type ValueChange,
   diffResultEnvelopes,
 } from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
-export {
-  type UseUnsavedChangesOptions,
-  type UseUnsavedChangesResult,
-  useUnsavedChanges,
-} from "./hooks/useUnsavedChanges";
 export * from "./hooks/useUnsavedChangesGuard";
 export {
   type UseKeptPreviousResult,
@@ -694,6 +688,7 @@ export {
   type PorcelainTheme,
 } from "./tokens/porcelain";
 export {
+  contrastRatio,
   hexToHslTriple,
   hslTripleToHex,
 } from "./tokens/color";

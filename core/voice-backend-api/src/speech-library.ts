@@ -187,7 +187,7 @@ export const SpeechLibraryEntrySchema = z
         if (!ids.has(id)) {
           context.addIssue({
             code: "custom",
-            message: `The variant "${variant.artifactId}" names no artifact "${id}" of the entry.`,
+            message: `The variant "${variant.artifactId}" names no file "${id}" of the entry.`,
           });
         }
       }
@@ -196,7 +196,7 @@ export const SpeechLibraryEntrySchema = z
       if (voice.artifactId !== undefined && !ids.has(voice.artifactId)) {
         context.addIssue({
           code: "custom",
-          message: `The voice "${voice.id}" names no artifact "${voice.artifactId}" of the entry.`,
+          message: `The voice "${voice.id}" names no file "${voice.artifactId}" of the entry.`,
         });
       }
     }

@@ -276,6 +276,35 @@ export const SubscriberEmailSchema = z
   .email("Enter a valid email address.")
   .max(254);
 
+/**
+ * What came of a subscription request.
+ *
+ * `tryLater`: the page took as many new subscribers as it may in this hour. It
+ * is answered BEFORE the address is looked up, so it says nothing about the
+ * address. Every other request gets `ok`, also for an address that is already
+ * subscribed or a page that does not exist.
+ */
+export const SubscribeResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["tryLater"]) }),
+]);
+export type SubscribeResult = z.infer<typeof SubscribeResultSchema>;
+
+/**
+ * What came of opening a link from a subscription mail.
+ *
+ * - `unknown`: the link belongs to no subscription (any more), for example
+ *   because a newer mail replaced it or the address was unsubscribed;
+ * - `closed`: the subscription exists, but the page no longer sends mails.
+ *
+ * Only the holder of the secret link ever learns anything here.
+ */
+export const SubscriptionLinkResultSchema = z.discriminatedUnion("ok", [
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: z.enum(["unknown", "closed"]) }),
+]);
+export type SubscriptionLinkResult = z.infer<typeof SubscriptionLinkResultSchema>;
+
 /** Admin-facing subscriber row (never exposes the raw tokens). */
 export const StatusPageSubscriberSchema = z.object({
   id: z.string(),
@@ -359,8 +388,8 @@ export const PublishedStatusPageSchema = z.object({
   theme: StatusPageThemeSchema,
   blocks: z.array(ResolvedBlockSchema),
   /**
-   * Page-wide rollup of the blocks' statuses (worst-status-wins), derived by the
-   * resolver from the resolved blocks above. Drives the public header banner.
+   * Page-wide rollup of the blocks' statuses (`rollupOverallStatus`), derived by
+   * the resolver from the resolved blocks above. Drives the public header banner.
    */
   overallStatus: OverallStatusSummarySchema,
   /**
@@ -373,6 +402,11 @@ export const PublishedStatusPageSchema = z.object({
    * only renders the subscribe form when true (the endpoints also fail closed).
    */
   emailSubscriptionsEnabled: z.boolean().default(false),
+  /**
+   * Whether a new subscriber first has to open a link in a mail. Decides what
+   * the form tells the visitor after "Subscribe".
+   */
+  emailConfirmationRequired: z.boolean().default(true),
   /**
    * Systems this page surfaces through its event-feed widgets, so the subscribe
    * form can offer a per-system scope. Deduped and derived from the SAME live

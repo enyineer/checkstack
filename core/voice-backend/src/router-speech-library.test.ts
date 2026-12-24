@@ -246,7 +246,7 @@ describe("speech library procedures (the one mechanism for engines and models)",
       });
       expect(error).toMatchObject({ code: "BAD_REQUEST" });
       expect(error.message).toContain(
-        "Install a text-to-speech engine in Settings > Voice calls > Speech providers first",
+        "Calls have no voice yet. Install one first",
       );
       expect(calls).toEqual([]);
     });
@@ -300,7 +300,7 @@ describe("speech library procedures (the one mechanism for engines and models)",
         as: admin,
       });
       expect(error).toMatchObject({ code: "BAD_REQUEST" });
-      expect(error.message).toContain("last working text-to-speech engine");
+      expect(error.message).toContain("is the only working voice");
       expect(calls).toEqual([]);
     });
 

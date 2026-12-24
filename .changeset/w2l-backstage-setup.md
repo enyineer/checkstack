@@ -12,4 +12,10 @@ The Backstage setup page works on one provider that you choose once, and says wh
 - The provider form lets you choose teams by name, one line per Backstage group.
 - The links are a list like every other list, and all of it fits a phone.
 
-BREAKING CHANGES: `backstage.previewTeamSync` returns a `previewId` and `backstage.applyTeamSync` requires it. `backstage.previewImport` reports unchanged systems in `unchangedCount` and no longer lists them under `update`, and names systems instead of only their keys. `LinkReview` entries carry the name of the person who rejected a link.
+BREAKING CHANGES:
+
+- `backstage.previewTeamSync` returns a `previewId`, and `backstage.applyTeamSync` requires it. Pass the id of the preview the person saw.
+- `backstage.previewTeamSync` and `backstage.applyTeamSync` return `orphanTeams` with names instead of `orphanTeamIds`.
+- `backstage.confirmIdentityMapping` requires `backstageKey` and `checkstackProvider`. Pass the matching method the preview used.
+- `backstage.previewIdentityMapping` returns `ambiguous[].accounts` with names instead of `ambiguous[].userIds`.
+- `backstage.previewImport` counts unchanged systems in `unchangedCount` instead of listing them under `update`, and names systems instead of giving only their keys.

@@ -7,6 +7,7 @@ import type {
   Text,
   Versioned,
 } from "@checkstack/common";
+import type { ResultFieldWords } from "@checkstack/healthcheck-common";
 import type { HealthCheckMergeResultParams, HealthStoryLink } from "./health-check";
 import type {
   VersionedAggregated,
@@ -24,6 +25,14 @@ export type CollectorAggregate<TFields extends AggregatedResultShape> =
   string extends keyof TFields
     ? Record<string, unknown>
     : InferAggregatedResult<TFields>;
+
+/** A run's result in words, as {@link CollectorStrategy.describeResult} gives it. */
+export interface CollectorResultWords {
+  /** One entry per asked field the collector can name better than its contract. */
+  fields?: ReadonlyArray<ResultFieldWords>;
+  /** The error without keys, and the part of the item it happened in. */
+  error?: { part?: string; text: string };
+}
 
 /** Why a probe could not complete (open: a collector may name its own kind). */
 export type CollectorFailureKind =
@@ -445,6 +454,26 @@ export interface CollectorStrategy<
   resolveInstanceText?(params: {
     configs: ReadonlyArray<TConfig | undefined>;
   }): Promise<ReadonlyArray<string | undefined>>;
+
+  /**
+   * Name the parts of ONE run's result that depend on this instance's config,
+   * for a collector whose result has fields its contract cannot list (a
+   * multi-step request stores `steps.check_out.statusCode`; only the config
+   * knows the step is called "Check out"). Called when a run is READ, with
+   * the current config, so runs stored by an older release read the same.
+   *
+   * `fields` holds every stored field and every path a rule read; answer the
+   * ones you can name and leave out the rest. `error` is the stored error of
+   * an instance that could not complete. A key of the config or the result must
+   * never appear in the answer. Pure and cheap: no IO; `config` is absent when
+   * it cannot be read (or the check no longer has this instance).
+   */
+  describeResult?(params: {
+    config: TConfig | undefined;
+    result: Record<string, unknown>;
+    fields: ReadonlyArray<{ field: string; jsonPath?: string }>;
+    error?: string;
+  }): CollectorResultWords;
 
   /**
    * Incrementally merge new run data into an existing aggregate.

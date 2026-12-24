@@ -10,7 +10,7 @@ import type { RegisteredDataSource } from "../hooks/registries";
 
 /**
  * One query's result: its gate-fused read. A panel renders `denied` as "no
- * access", `error` as the error badge and only a READY read as data (or "no
+ * access", `error` as an error and only a READY read as data (or "no
  * data"), so a failed or refused query never shows as an empty chart.
  */
 export interface QueryResultEntry {
@@ -18,6 +18,8 @@ export interface QueryResultEntry {
   read: GatedRead<DataFrame[]>;
   /** The query waits for the reader to choose something (see `PanelQueryRead`). */
   needsInput?: string;
+  /** The plugin of the data source is gone (see `PanelQueryRead`). */
+  notInstalled?: boolean;
 }
 
 /** A query that cannot run until the reader picks something: a prompt, not an error. */
@@ -35,17 +37,19 @@ function needsInputEntry({
   };
 }
 
-/** A query that cannot run at all (no system picked, source not installed). */
-function failedEntry({
+/** A query whose data source is not installed: trying again does not help. */
+function notInstalledEntry({
   refId,
-  message,
 }: {
   refId: string;
-  message: string;
 }): QueryResultEntry {
   return {
     refId,
-    read: staticRead({ state: "error", error: new Error(message) }),
+    notInstalled: true,
+    read: staticRead({
+      state: "error",
+      error: new Error("The plugin that provides this data source is not installed"),
+    }),
   };
 }
 
@@ -141,7 +145,7 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
           ...results,
           needsInputEntry({
             refId: query.refId,
-            message: "Pick a system to see data.",
+            message: "Pick a system to see data",
           }),
         ]}
       />
@@ -154,10 +158,7 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
         index={index + 1}
         results={[
           ...results,
-          failedEntry({
-            refId: query.refId,
-            message: "The plugin that provides this data source is not installed",
-          }),
+          notInstalledEntry({ refId: query.refId }),
         ]}
       />
     );

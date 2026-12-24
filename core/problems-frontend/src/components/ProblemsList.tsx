@@ -228,6 +228,7 @@ export function ProblemsList({
       </Card>
       {data.total > limit && (
         <Pagination
+          noun={{ singular: "problem", plural: "problems" }}
           page={page}
           totalPages={Math.ceil(data.total / limit)}
           onPageChange={(next) => setPaging({ filterKey, page: next })}

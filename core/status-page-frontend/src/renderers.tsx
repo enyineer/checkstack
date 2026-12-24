@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { MarkdownBlock, Subheading, linkClass, cn } from "@checkstack/ui";
+import { MarkdownBlock, Skeleton, Subheading, linkClass, cn } from "@checkstack/ui";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import {
   BUILTIN_WIDGET_IDS,
@@ -18,6 +18,7 @@ import {
   type ImageDto,
   type ResolvedBlock,
 } from "@checkstack/status-page-common";
+import { Section } from "./public-kit/Section";
 import {
   mergeWidgetRenderers,
   type WidgetRenderer,
@@ -51,7 +52,7 @@ type RendererProps<TDto> = StatusWidgetRendererProps<TDto>;
  */
 const BlockLabel: React.FC<{ label?: string }> = ({ label }) =>
   label ? (
-    <Subheading className="mb-2">{label}</Subheading>
+    <Subheading headingLevel={2} className="mb-2">{label}</Subheading>
   ) : null;
 
 const TextRenderer: React.FC<RendererProps<TextDto>> = ({
@@ -85,7 +86,9 @@ const HeadingRenderer: React.FC<RendererProps<HeadingDto>> = ({ data, label }) =
   return (
     <div>
       <BlockLabel label={label} />
-      <h2 className={`pt-2 font-semibold tracking-tight ${size}`}>
+      <h2
+        className={`pt-2 font-semibold tracking-tight [overflow-wrap:anywhere] ${size}`}
+      >
         {data.text}
       </h2>
     </div>
@@ -104,7 +107,7 @@ const LinksRenderer: React.FC<RendererProps<LinksDto>> = ({ data, label }) => {
             href={l.url}
             target="_blank"
             rel="noopener noreferrer"
-            className={cn(linkClass, "text-sm font-medium")}
+            className={cn(linkClass, "py-1 text-sm font-medium [overflow-wrap:anywhere]")}
           >
             {l.label}
           </a>
@@ -124,7 +127,7 @@ const ImageRenderer: React.FC<RendererProps<ImageDto>> = ({ data, label }) => {
         style={
           data.maxHeight ? { maxHeight: data.maxHeight } : undefined
         }
-        className="object-contain"
+        className="max-w-full object-contain"
       />
     </div>
   );
@@ -178,21 +181,44 @@ export function useStatusWidgetRenderers(): WidgetRendererMap {
   );
 }
 
+/** What stands in for a block that cannot be drawn, so it is never silently missing. */
+const BlockUnavailable: React.FC<{ label?: string }> = ({ label }) => (
+  <Section label={label}>
+    <p className="text-sm text-muted-foreground">
+      This part of the page is not available right now.
+    </p>
+  </Section>
+);
+
 /**
- * Render one resolved block via a resolved renderer map (skips unknown / null
- * data). `resolveMention` and `buildDetailHref` are handed to the renderer as
- * props: a renderer from a plugin's public remote cannot read this bundle's
- * React contexts, so the host passes what it provides explicitly. Both are
- * absent on surfaces that resolve nothing (the builder preview).
+ * Render one resolved block via a resolved renderer map. `resolveMention` and
+ * `buildDetailHref` are handed to the renderer as props: a renderer from a
+ * plugin's public remote cannot read this bundle's React contexts, so the host
+ * passes what it provides explicitly. Both are absent on surfaces that resolve
+ * nothing (the builder preview).
+ *
+ * A block whose data could not be read, or whose renderer did not load, says so
+ * in its place: a status block that is just gone would read as "all is well".
  */
 export const BlockRenderer: React.FC<{
   block: ResolvedBlock;
   renderers: WidgetRendererMap;
+  /** The code that draws the blocks is still loading. */
+  renderersLoading?: boolean;
   resolveMention?: PublicMentionResolver | null;
   buildDetailHref?: BuildDetailHref | null;
-}> = ({ block, renderers, resolveMention, buildDetailHref }) => {
+}> = ({ block, renderers, renderersLoading, resolveMention, buildDetailHref }) => {
   const Renderer = renderers.get(block.type);
-  if (!Renderer || block.data === null || block.data === undefined) return null;
+  if (block.data === null || block.data === undefined) {
+    return <BlockUnavailable label={block.label} />;
+  }
+  if (!Renderer) {
+    return renderersLoading ? (
+      <Skeleton variant="card" className="h-32" />
+    ) : (
+      <BlockUnavailable label={block.label} />
+    );
+  }
   return (
     <Renderer
       data={block.data}

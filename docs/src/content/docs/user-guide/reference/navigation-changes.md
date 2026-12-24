@@ -15,7 +15,7 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three gro
 | **Systems** | Systems, Dependency map, Groups, Environments |
 | **Monitors** | Health checks, SLOs, Anomalies |
 | **Incidents** | Incidents, Maintenance, Status pages |
-| **Explore** | Dashboards, Signals |
+| **Explore** | Dashboards, Logs and metrics |
 | **Automations** | Automations, Assistant memory, Assistant skills |
 | **Settings > Personal** | Profile, Notification settings, Appearance, API tokens, Developer tools |
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
@@ -39,14 +39,14 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Reliability: Health checks, SLOs | **Monitors** |
 | Reliability: Incidents, Maintenances | **Incidents** |
 | Reliability: Satellites | **Settings > Platform > Satellites** |
-| Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Signals**. Stream setup: **Settings > Organization > Telemetry** |
+| Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Logs and metrics**. Stream setup: **Settings > Organization > Telemetry** |
 | Automation: Automations | **Automations** |
 | Settings: Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
 | Settings: Notification settings, Subscriptions | **Settings > Personal > Notification settings** (Subscriptions is now the **Following** section) |
 | Settings: Secrets | **Settings > Organization > Secrets** |
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
-| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Sandbox section), and **Settings > Personal > Developer tools** (API reference and GitOps file reference) |
+| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Script safety section), and **Settings > Personal > Developer tools** (API reference and GitOps file reference) |
 | User menu: Profile, Theme | **Settings > Personal** (open **Settings** from the account menu; the menu header links to your profile) |
 
 ## Systems
@@ -106,7 +106,7 @@ Published status pages keep their public addresses (`/statuspage/view/<slug>` an
 /tracestream/<streamId>   ->  /signals/traces/streams/<streamId>
 ```
 
-**Signals** (`/signals`) is new: one explorer that searches logs, metrics and traces across every stream you can read. See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/). Dashboards keep their addresses (`/dashboards`, `/dashboards/<id>`, and the public `/dashboards/public/<id>`).
+**Logs and metrics** (`/signals`) is new: one page that searches logs, metrics and traces across every stream you can read. See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/). Dashboards keep their addresses (`/dashboards`, `/dashboards/<id>`, and the public `/dashboards/public/<id>`).
 
 ## Automations
 

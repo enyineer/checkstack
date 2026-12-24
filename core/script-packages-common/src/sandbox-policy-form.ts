@@ -39,63 +39,63 @@ const mbField = (label: string, description: string) =>
 
 export const sandboxPolicyForm = defineForm(
   z.object({
-    enabled: inSection(policyShape.enabled, { label: "Sandbox enabled", section: "policy" }),
+    enabled: inSection(policyShape.enabled, { label: "Protect the server from scripts", section: "policy" }),
     onUnavailable: inSection(policyShape.onUnavailable, {
-      label: "When a layer can't be enforced",
+      label: "If a protection is not available",
       section: "policy",
     }),
     networkMode: inSection(networkPolicySchema.shape.mode, {
-      label: "Mode",
+      label: "Network access",
       section: "network",
     }),
     allowText: field
       .textarea({
-        label: "Allowed destinations",
-        description: "One IPv4 or IPv6 address or CIDR block per line.",
+        label: "Allowed addresses",
+        description: "One IP address or range per line. Leave it empty to block everything.",
         placeholder: "203.0.113.0/24",
         section: "network",
         hiddenWhen: { networkMode: ["unrestricted", "deny"] },
       })
       .optional(),
     denyLinkLocalAndMetadata: inSection(networkPolicySchema.shape.denyLinkLocalAndMetadata, {
-      label: "Always block link-local and cloud metadata addresses",
+      label: "Always block the internal addresses of the cloud provider",
       section: "network",
     }),
     filesystemMode: inSection(filesystemPolicySchema.shape.mode, {
-      label: "Filesystem confinement",
+      label: "Files a script can see",
       section: "filesystem",
     }),
     privilegeMode: inSection(privilegePolicySchema.shape.mode, {
-      label: "Privilege",
+      label: "Run as",
       section: "filesystem",
     }),
-    cpuSeconds: inSection(resources.cpuSeconds, { label: "CPU time", section: "resources" }),
+    cpuSeconds: inSection(resources.cpuSeconds, { label: "Processor time", section: "resources" }),
     memoryMb: mbField("Memory", "The most memory a script may use."),
     maxOpenFiles: inSection(resources.maxOpenFiles, {
-      label: "Max open files",
+      label: "Open files",
       section: "resources",
     }),
     maxProcesses: inSection(resources.maxProcesses, {
-      label: "Max processes",
+      label: "Programs at the same time",
       section: "resources",
     }),
-    maxOutputMb: mbField("Max output", "The most text a script may print. Longer output is cut off."),
-    maxFileSizeMb: mbField("Max file size", "The largest single file a script may write."),
+    maxOutputMb: mbField("Printed text", "The most text a script may print. Longer text is cut off."),
+    maxFileSizeMb: mbField("Size of a file", "The largest file a script may write."),
   }),
   {
     sections: [
       {
         id: "policy",
-        title: "Global policy",
+        title: "Protection",
         description:
-          "This single policy hardens every user-authored script and shell run (health checks and automation actions) on every Checkstack server and satellite.",
+          "Applies to every script of a health check or an automation, on every server and every satellite.",
       },
-      { id: "network", title: "Network egress" },
-      { id: "filesystem", title: "Filesystem and privilege" },
+      { id: "network", title: "Network" },
+      { id: "filesystem", title: "Files and rights" },
       {
         id: "resources",
-        title: "Resource caps",
-        description: "Leave a field empty to not cap that dimension.",
+        title: "Limits",
+        description: "Leave a field empty for no limit.",
       },
     ],
   },
@@ -137,7 +137,7 @@ export function parseSandboxAllowList(allowText: string | undefined): string[] {
 
 /**
  * The full policy input of a form value. Every layer is explicit; an empty
- * resource cap is left out ("not capped by this layer").
+ * limit is left out ("not limited").
  */
 export function sandboxFormValueToPolicyInput(
   value: z.output<typeof sandboxPolicyForm.schema>,

@@ -137,6 +137,24 @@ export function createMetricstreamRouter({
       },
     ),
 
+    countMetricsAcrossStreams: os.countMetricsAcrossStreams.handler(
+      async ({ input, context }) => {
+        const { streamIds, systemIds, environmentId, from, to } = input;
+        const scope = await authorizeStreamScope({
+          readScope: readScopeOf({ context }),
+          scope: { streamIds, systemIds, environmentId },
+          loadCandidates: (s) => service.resolveStreamScope(s),
+          max: MAX_COUNTED_STREAMS,
+        });
+        const counts = await service.countMetricsInStreams({
+          streamIds: scope.streamIds,
+          from,
+          to,
+        });
+        return { ...scopeResult(scope), ...counts };
+      },
+    ),
+
     listLabelKeys: os.listLabelKeys.handler(async ({ input }) =>
       service.listLabelKeys(input),
     ),

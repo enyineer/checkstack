@@ -72,6 +72,24 @@ Helpers in `@checkstack/healthcheck-backend-api`: `quoteInstanceValue` (one line
 
 A collector whose name comes from a value that only NEWER runs store in the result (a log pattern's template) implements `resolveInstanceText` too: the platform asks it ONCE per explanation with every instance's current config, so the value is looked up in a single batch. An old run whose result lacks it then reads by its real pattern instead of `Pattern occurrence #2`. Return one text per config, in order; a collector whose config already names the instance (a URL, a service) does not need it. If the configured instance was since removed, there is no config to resolve and the numbered name stays.
 
+### Naming what only the settings know (`describeResult`)
+
+Some results have fields no contract can list: a multi-step request stores `steps.check_out.statusCode`, and only the config knows that step is called "Check out". Implement `describeResult` to put such fields, and the item's own error, in words. It runs when a run is read, with the current config, so runs of older releases read the same.
+
+```ts
+describeResult({ config, fields, error }) {
+  return {
+    fields: fields.flatMap(({ field }) => {
+      const step = config?.steps.find((candidate) => field === `steps.${candidate.id}.statusCode`);
+      return step ? [{ field, label: "Status code", part: step.name }] : [];
+    }),
+    ...(error ? { error: { text: error } } : {}),
+  };
+}
+```
+
+Answer the fields you can name and leave out the rest. A key of the config or the result must never appear in the answer.
+
 `scripts/run-explanation.test.ts` fails when an `allowMultiple` collector has no `describeInstance`, and when any labeled assertable field of any collector's result contract would be explained in its raw key instead of its label.
 
 ### Naming the instances (`instanceNoun`)
@@ -137,6 +155,14 @@ interface CollectorStrategy<
 
   /** The name of one instance in a run; required in practice with allowMultiple */
   describeInstance?(params: { config: TConfig | undefined; result: TResult | undefined }): string | undefined;
+
+  /** Words for result fields that depend on this instance's config */
+  describeResult?(params: {
+    config: TConfig | undefined;
+    result: Record<string, unknown>;
+    fields: ReadonlyArray<{ field: string; jsonPath?: string }>;
+    error?: string;
+  }): CollectorResultWords;
 
   /** Collector configuration schema with versioning */
   config: Versioned<TConfig>;

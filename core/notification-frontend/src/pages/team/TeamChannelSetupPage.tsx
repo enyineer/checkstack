@@ -4,7 +4,7 @@ import { resolveRoute } from "@checkstack/common";
 import { isRefusal, readyData, usePluginClient } from "@checkstack/frontend-api";
 import { authRoutes } from "@checkstack/auth-common";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { NotFound, EmptyState, LoadingSpinner, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
+import { NotFound, EmptyState, LoadingSkeleton, PageLayout, QueryErrorState, linkClass } from "@checkstack/ui";
 import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamChannelSetupForm";
 
 /**
@@ -81,7 +81,7 @@ export const TeamChannelSetupPage: React.FC = () => {
   ) {
     return (
       <PageLayout title={title} loading>
-        <LoadingSpinner />
+        <LoadingSkeleton kind="form" />
       </PageLayout>
     );
   }

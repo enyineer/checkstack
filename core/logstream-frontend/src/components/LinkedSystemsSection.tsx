@@ -1,4 +1,3 @@
-import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
   usePluginClient,
@@ -47,11 +46,11 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
   const serviceNamesLoading = serviceNamesQuery.state === "loading";
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the linked systems" },
+    toast: { fail: "Could not save the linked systems" },
     gateInput: { streamId },
   });
 
-  const { mutate: save, isPending: saving, allowed: canManage } = saveMutation;
+  const { mutateAsync: save, allowed: canManage } = saveMutation;
   const onSave = useMemo(
     () => (systemIds: string[]) => save({ streamId, systemIds }),
     [save, streamId],
@@ -64,12 +63,11 @@ export function LinkedSystemsSection({ stream }: LinkedSystemsSectionProps) {
       links={links}
       savedSystemIds={readyData(links)?.systemIds}
       onSave={onSave}
-      saving={saving}
       canManage={canManage}
       allowAnyReadable={allowAnyReadable}
       serviceNames={serviceNames}
       serviceNamesLoading={serviceNamesLoading}
-      description="Link this stream to the catalog systems it produces logs for. Linked systems surface this stream on their detail page and turn its error spikes into dashboard signals. Suggestions from observed service names are never applied automatically: click a chip to link that system."
+      description="Choose the systems these logs belong to. Their pages then show this stream, and its problems count as theirs."
     />
   );
 }

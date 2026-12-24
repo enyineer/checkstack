@@ -1,7 +1,6 @@
 import React from "react";
 import {
   DataTable,
-  EmptyState,
   IdText,
   linkClass,
   type ListColumns,
@@ -12,6 +11,7 @@ import {
   auditSeverityToKind,
   type AuditAdvisory,
 } from "@checkstack/script-packages-common";
+import { AUDIT_SEVERITY_WORD } from "../pages/status-display";
 
 /**
  * Advisory URLs come from an external registry response; only render them as
@@ -66,7 +66,7 @@ export function AuditAdvisoriesTable({
         card: true,
         sortValue: (advisory) => -(SEVERITY_RANK[advisory.severity] ?? 0),
         filterValue: (advisory) => advisory.severity,
-        cell: (advisory) => <StatusBadge status={auditSeverityToKind({ severity: advisory.severity })} size="sm" label={advisory.severity} />,
+        cell: (advisory) => <StatusBadge status={auditSeverityToKind({ severity: advisory.severity })} size="sm" label={AUDIT_SEVERITY_WORD[advisory.severity]} />,
       },
       {
         id: "vulnerableVersions",
@@ -83,19 +83,12 @@ export function AuditAdvisoriesTable({
   };
   return (
     <DataTable
-      noun={{ singular: "advisory", plural: "advisories" }}
+      noun={{ singular: "security problem", plural: "security problems" }}
       data={[...advisories]}
       columns={columns}
       getRowId={(advisory) => `${advisory.packageName} ${advisory.advisoryId}`}
       defaultSort={{ columnId: "severity", direction: "asc" }}
       surface={false}
-      emptyState={
-        <EmptyState
-          embedded
-          title="No known vulnerabilities"
-          description="None of the installed packages has a known security problem."
-        />
-      }
     />
   );
 }

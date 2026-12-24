@@ -1032,7 +1032,7 @@ const logsDataSourceSpec: DashboardDataSourceSpec<{ streamId: string; mode: "pat
 
 ### logstreamAccess
 ```ts
-const logstreamAccess: ResourceRules<{ readonly read: { readonly description: "Read log streams, events, patterns and aggregates"; }; readonly operate: { readonly description: "Mute or unmute a log pattern so its lines stop counting toward alerts"; }; readonly manage: { readonly description: "Manage log streams, their patterns, system links and sampling/retention settings"; }; }>
+const logstreamAccess: ResourceRules<{ readonly read: { readonly description: "See log streams with their lines, patterns and events"; }; readonly operate: { readonly description: "Mute or unmute a log pattern so its lines stop counting toward alerts"; }; readonly manage: { readonly description: "Create, change and delete log streams, with their patterns, linked systems and limits"; }; }>
 ```
 
 ### logstreamAiTools
@@ -1062,7 +1062,7 @@ const logstreamProblemCollapseKey: (entityIds_0: string, ...entityIds: string[])
 
 ### logstreamResource
 ```ts
-const logstreamResource: ResourceDefinition<{ readonly read: { readonly description: "Read log streams, events, patterns and aggregates"; }; readonly operate: { readonly description: "Mute or unmute a log pattern so its lines stop counting toward alerts"; }; readonly manage: { readonly description: "Manage log streams, their patterns, system links and sampling/retention settings"; }; }>
+const logstreamResource: ResourceDefinition<{ readonly read: { readonly description: "See log streams with their lines, patterns and events"; }; readonly operate: { readonly description: "Mute or unmute a log pattern so its lines stop counting toward alerts"; }; readonly manage: { readonly description: "Create, change and delete log streams, with their patterns, linked systems and limits"; }; }>
 ```
 
 ### logstreamResourceTypes
@@ -1113,6 +1113,11 @@ function parseOtlpJson(input: unknown): OtlpLogsPayload
 ### parseSyslog5424
 ```ts
 function parseSyslog5424(raw: string): ParsedSyslog | null
+```
+
+### patternTextOf
+```ts
+function patternTextOf({ event, }: { event: Pick<ImportantEvent, "detail">; }): string | undefined
 ```
 
 ### pivotBuckets

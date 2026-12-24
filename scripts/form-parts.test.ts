@@ -15,10 +15,7 @@ const ROOT = join(import.meta.dir, "..");
  * Pages that another batch of the 1.0 review rewrites. The list only shrinks:
  * an entry that is clean fails, so nobody forgets to take it out.
  */
-const PENDING: Readonly<Record<string, FormPartRule>> = {
-  // W2-I: `useFormErrors` for the subscribe form (LATE-38).
-  "core/status-page-frontend/src/pages/PublicStatusPage.tsx": "native-validation",
-};
+const PENDING: Readonly<Record<string, FormPartRule>> = {};
 
 describe("form parts", () => {
   test("no form draws a part of the kit by hand", () => {

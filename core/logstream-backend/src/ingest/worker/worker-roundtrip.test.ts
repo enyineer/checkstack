@@ -69,7 +69,6 @@ describe("ingest worker (real Bun worker) round trip", () => {
           lines: [line("payment 42 failed"), line("payment 99 failed")],
           config: DEFAULT_LOG_STREAM_CONFIG,
           now: new Date(60_000),
-          flushIntervalMs: 500,
         });
 
         expect(plan.streamId).toBe("s1");
@@ -101,7 +100,6 @@ describe("ingest worker (real Bun worker) round trip", () => {
           streamId: "s2",
           config: DEFAULT_LOG_STREAM_CONFIG,
           now: new Date(60_000),
-          flushIntervalMs: 500,
         };
         const first = await executor.prepare({ ...args, lines: [line("db query 5 rows 3")] });
         const second = await executor.prepare({ ...args, lines: [line("db query 9 rows 7")] });

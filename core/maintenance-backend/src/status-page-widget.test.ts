@@ -326,7 +326,7 @@ describe("maintenance widget - public system name fallback", () => {
     expect(await names({})).toEqual(["Checkout"]);
   });
 
-  test("the raw id is only the last resort for a system the catalog no longer has", async () => {
-    expect(await names({ systemId: "gone-id" })).toEqual(["gone-id"]);
+  test("a system without a name is left out, its id is never shown", async () => {
+    expect(await names({ systemId: "gone-id" })).toEqual([]);
   });
 });

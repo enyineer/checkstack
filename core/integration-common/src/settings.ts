@@ -16,21 +16,22 @@ export const integrationSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Integrations",
   description:
-    "Connections to Jira, Slack, webhooks and other systems that automations use.",
+    "Accounts Checkstack uses to talk to other tools.",
   icon: "Webhook",
   routes: { page: "list", legacy: ["/integration"] },
-  keywords: ["connections", "providers", "jira", "slack", "webhooks"],
+  keywords: ["connections", "providers", "accounts", "jira"],
   order: 4,
   sections: [
     {
       id: "providers",
       label: "Providers",
-      description: "Integration providers and their configured connections.",
+      description: "The tools Checkstack can talk to, and the connections to them.",
       keywords: ["connection", "test connection", "credentials"],
       gate: { anyRule: [integrationAccess.manage] },
       aiTools: [
         "integration.listProviders",
         "integration.listConnections",
+        "integration.getConnectionUsage",
         "integration.createConnection",
         "integration.updateConnection",
         "integration.deleteConnection",

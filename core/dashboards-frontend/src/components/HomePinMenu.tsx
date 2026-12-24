@@ -56,7 +56,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
                 )
               }
             >
-              Unpin from home
+              {home.canSetGlobal ? "Unpin for me" : "Unpin from home"}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem
@@ -74,7 +74,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
                 )
               }
             >
-              Pin to home
+              {home.canSetGlobal ? "Only for me" : "Pin to home"}
             </DropdownMenuItem>
           )}
           {home.canSetGlobal &&
@@ -106,7 +106,7 @@ export const HomePinMenu: React.FC<{ dashboardId: string }> = ({ dashboardId }) 
                   )
                 }
               >
-                Pin for everyone
+                For everyone
               </DropdownMenuItem>
             ))}
         </MenuList>

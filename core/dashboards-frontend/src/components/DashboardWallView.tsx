@@ -9,13 +9,14 @@ import {
   type GridPos,
   type Panel,
 } from "@checkstack/dashboards-common";
-import { Tooltip, cn } from "@checkstack/ui";
+import { cn } from "@checkstack/ui";
 import { useVisualizations, type RegisteredVisualization } from "../hooks/registries";
 import { useElementSize } from "../hooks/useElementSize";
 import {
   indexSnapshots,
   parseDashboardWallPayload,
   wallTileContent,
+  wallHasFailures,
   wallTilePlacement,
 } from "../lib/wall-view";
 import {
@@ -26,10 +27,10 @@ import {
   wallRows,
   wallScale,
 } from "../lib/wall-layout";
+import { FIT_MAX_PX, PANEL_NOTE_PX } from "../lib/content-height";
 import { PanelMessage } from "./option-fields";
+import { PanelNote } from "./PanelNote";
 
-/** Height of the line that labels a summary tile. */
-const SUMMARY_LINE_PX = 18;
 /**
  * Page padding (`PublicWallPage`: 1.5rem each side) the wall root leaves free,
  * so the page itself never needs a scrollbar.
@@ -44,7 +45,7 @@ const WallTile: React.FC<{
   snapshot: Parameters<typeof wallTileContent>[0]["snapshot"];
   visualizations: ReadonlyMap<string, RegisteredVisualization>;
   timeRange: ResolvedTimeRange;
-  /** Phone: one full-width tile per row, as tall as its grid height. */
+  /** Phone: one full-width tile per row. Charts keep their grid height. */
   stacked: boolean;
 }> = ({ panel, gridPos, snapshot, visualizations, timeRange, stacked }) => {
   const { ref, width: cardWidth, height: cardHeight } = useElementSize<HTMLDivElement>();
@@ -64,25 +65,45 @@ const WallTile: React.FC<{
   const chromeless = visualization?.metadata.chrome === "none";
   const headerless = chromeless || (title.trim() === "" && !panel.description);
   const width = Math.max(0, cardWidth - (chromeless ? 0 : 16));
+  const notice = content.kind === "frames" ? content.notice : undefined;
+  const contentHeight = visualization?.metadata.contentHeight;
+  const fitContent = stacked && (content.kind === "message" || contentHeight !== undefined);
   const height = Math.max(
     0,
-    cardHeight -
+    (fitContent ? FIT_MAX_PX : cardHeight) -
       (headerless ? (chromeless ? 0 : 16) : 40) -
-      (summary ? SUMMARY_LINE_PX : 0),
+      (summary ? PANEL_NOTE_PX : 0) -
+      (notice ? PANEL_NOTE_PX : 0),
   );
   const Component = visualization?.Component;
+  const options = visualization
+    ? currentVisualizationOptions({
+        metadata: visualization.metadata,
+        options: panel.options,
+      })
+    : panel.options;
+  const ownHeight =
+    fitContent && content.kind === "frames" && typeof contentHeight === "function"
+      ? contentHeight({ frames: content.frames, options, width })
+      : undefined;
+  const placement = stacked
+    ? { height: wallGridHeightPx({ rows: gridPos.h }) }
+    : wallTilePlacement({ panel: { gridPos } });
 
   return (
     <div
       ref={ref}
       className={cn(
-        "relative flex h-full w-full min-w-0 flex-col overflow-hidden",
+        "relative flex w-full min-w-0 shrink-0 flex-col overflow-hidden",
+        !fitContent && "h-full",
         chromeless ? "" : "rounded-md border border-border bg-surface",
       )}
       style={
-        stacked
-          ? { height: wallGridHeightPx({ rows: gridPos.h }) }
-          : wallTilePlacement({ panel: { gridPos } })
+        fitContent
+          ? contentHeight === "auto"
+            ? { maxHeight: FIT_MAX_PX }
+            : undefined
+          : placement
       }
       data-panel-id={panel.id}
     >
@@ -91,16 +112,17 @@ const WallTile: React.FC<{
           <h2 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
             {title}
           </h2>
-          {content.kind === "frames" && content.notice && (
-            <Tooltip content={content.notice}>
-              <span className="text-status-degraded-text" aria-label={content.notice}>
-                <AlertTriangle className="h-3.5 w-3.5" />
-              </span>
-            </Tooltip>
-          )}
         </div>
       )}
-      <div className={cn("min-h-0 flex-1", !chromeless && "px-2 pb-2", headerless && !chromeless && "pt-2")}>
+      <div
+        className={cn(
+          "min-h-0 flex-1",
+          fitContent && "flex flex-col",
+          !chromeless && "px-2 pb-2",
+          headerless && !chromeless && "pt-2",
+        )}
+        style={ownHeight === undefined ? undefined : { flex: "none", height: ownHeight + 8 }}
+      >
         {content.kind === "message" ? (
           <PanelMessage
             icon={<MonitorOff className="h-6 w-6" />}
@@ -111,16 +133,9 @@ const WallTile: React.FC<{
           width > 0 && height > 0 ? (
             <Component
               frames={content.frames}
-              options={
-                visualization
-                  ? currentVisualizationOptions({
-                      metadata: visualization.metadata,
-                      options: panel.options,
-                    })
-                  : panel.options
-              }
+              options={options}
               width={width}
-              height={height}
+              height={ownHeight ?? height}
               timeRange={timeRange}
               title={title}
               description={panel.description}
@@ -134,13 +149,12 @@ const WallTile: React.FC<{
           />
         )}
       </div>
-      {summary && (
-        <p
-          className="shrink-0 truncate px-2 text-xs leading-[18px] text-muted-foreground"
-          data-testid="wall-summary-label"
-        >
-          {summary}
-        </p>
+      {summary && <PanelNote className="px-2">{summary}</PanelNote>}
+      {/* A line, not a tooltip: nobody can point at a TV. */}
+      {notice && (
+        <PanelNote tone="warning" className="px-2">
+          {notice}
+        </PanelNote>
       )}
     </div>
   );
@@ -222,7 +236,7 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
           <WallFreshness
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
-            incomplete={payload.truncated}
+            incomplete={wallHasFailures({ snapshots: payload.snapshots })}
           />
         </div>
         <WallClock />

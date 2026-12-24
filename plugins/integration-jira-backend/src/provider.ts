@@ -65,20 +65,20 @@ export const JiraConnectionConfigSchema = defineForm(
               cloud: { label: "Cloud", description: "Jira Cloud: your e-mail and an API token" },
               datacenter: {
                 label: "Self-hosted",
-                description: "Jira Data Center or Server: a personal access token",
+                description: "Jira Data Center or Server: a token from your profile",
               },
             },
           })
           .default("cloud"),
         {
           label: "Sign in with",
-          description: "Authentication mode",
+          description: "Where your Jira runs decides how Checkstack signs in.",
           section: "auth",
         },
       ),
       baseUrl: field.ui(configString({}).url().max(2048), {
         label: "Jira URL",
-        description: "Jira base URL",
+        description: "The address you open Jira with, for example https://acme.atlassian.net.",
         placeholder: "https://your-team.atlassian.net",
         section: "connection",
       }),
@@ -91,18 +91,18 @@ export const JiraConnectionConfigSchema = defineForm(
           .optional(),
         {
           label: "Email",
-          description: "Jira user email",
-          help: { summary: "The email of the Atlassian account the API token belongs to. Only used for Jira Cloud." },
+          description: "The Atlassian account the API token belongs to.",
+          help: { summary: "Only Jira Cloud asks for it." },
           placeholder: "bot@example.com",
           section: "auth",
         },
       ),
       apiToken: field.ui(secret({ id: "apiToken" }).max(4096), {
         label: "API token",
-        description: "API token or Personal Access Token",
+        description: "The key Checkstack signs in with. It has the rights of the account that created it.",
         help: {
           summary:
-            "Jira Cloud: id.atlassian.com > Security > API tokens. Self-hosted: your Jira profile > Personal Access Tokens.",
+            "Jira Cloud: id.atlassian.com > Security > API tokens. Self-hosted: open your Jira profile and create a token there.",
         },
         section: "auth",
       }),

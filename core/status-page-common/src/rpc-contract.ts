@@ -8,7 +8,9 @@ import {
   StatusPageSummarySchema,
   PublishedStatusPageSchema,
   CustomDomainSchema,
+  SubscribeResultSchema,
   SubscriberEmailSchema,
+  SubscriptionLinkResultSchema,
   StatusPageSubscriberSchema,
   StatusPageSystemReferencesSchema,
 } from "./schemas";
@@ -448,9 +450,9 @@ export const statusPageContract = {
 
   /**
    * Subscribe an email address to a published page's incident updates. Public +
-   * anonymous. ALWAYS returns `{ ok: true }` in constant time regardless of
-   * whether the page exists, is published, or the address is already subscribed
-   * - so it can never be used to enumerate pages or addresses. A verification
+   * anonymous. The answer is the same whether or not the page exists, is
+   * published, or the address is already subscribed, so it can never be used to
+   * enumerate pages or addresses. A verification
    * email (double opt-in) is sent out-of-band; the address receives fan-out only
    * after it confirms.
    *
@@ -465,13 +467,13 @@ export const statusPageContract = {
   subscribeToStatusPage: proc({
     docs: {
       summary: "Subscribe an email address to a published status page (public)",
-      description: "Anonymous visitor flow. Always answers the same way so a prober cannot learn which pages exist or accept subscribers.",
+      description: "Anonymous visitor flow. The answer never tells whether the address is subscribed or the page exists. A failure of the server is an error, never a success.",
       sideEffects: [
         "For a published page that accepts subscriptions, stores the subscriber and, when verification is required, sends a verification email; otherwise activates it immediately.",
         "Re-subscribing an active address only updates its categories and systems.",
       ],
       notes: [
-        "Subject to the page's hourly new-subscriber quota.",
+        "Answers `ok: false` with reason `tryLater` when the page reached its hourly limit of new subscribers.",
         "Choose categories and systems to limit what the subscriber receives.",
       ],
       idempotent: true,
@@ -493,9 +495,9 @@ export const statusPageContract = {
         systemIds: z.array(ResourceIdSchema).max(500).optional(),
       }),
     )
-    .output(z.object({ ok: z.boolean() })),
+    .output(SubscribeResultSchema),
 
-  /** Confirm a subscription via its verification token. Constant-time response. */
+  /** Confirm a subscription via the token of its verification mail. */
   verifyStatusPageSubscription: proc({
     docs: {
       summary: "Confirm a subscription with the token from the verification email (public)",
@@ -503,7 +505,8 @@ export const statusPageContract = {
         "Marks the subscriber verified so it starts receiving updates.",
       ],
       notes: [
-        "The token is single-purpose and arrives by email only.",
+        "The token arrives by email only and does nothing else. Using it again is fine.",
+        "Answers `ok: false` with reason `unknown` for a link that belongs to no subscription, and `closed` when the page no longer sends mails.",
       ],
       idempotent: true,
     },
@@ -517,9 +520,9 @@ export const statusPageContract = {
     instanceAccess: { by: "global" },
   })
     .input(z.object({ token: z.string().min(1).max(500) }))
-    .output(z.object({ ok: z.boolean() })),
+    .output(SubscriptionLinkResultSchema),
 
-  /** Unsubscribe via the token embedded in every email. Constant-time response. */
+  /** Unsubscribe via the token embedded in every email. */
   unsubscribeFromStatusPage: proc({
     docs: {
       summary: "Unsubscribe with the token embedded in every status email (public)",
@@ -527,7 +530,8 @@ export const statusPageContract = {
         "Removes the subscriber so it no longer receives updates.",
       ],
       notes: [
-        "Constant-time response whether or not the token matched.",
+        "Works although the page has stopped offering subscriptions.",
+        "Answers `ok: false` with reason `unknown` when the link belongs to no subscription, for example because it was used before.",
       ],
       idempotent: true,
     },
@@ -541,7 +545,7 @@ export const statusPageContract = {
     instanceAccess: { by: "global" },
   })
     .input(z.object({ token: z.string().min(1).max(500) }))
-    .output(z.object({ ok: z.boolean() })),
+    .output(SubscriptionLinkResultSchema),
 
   // ----- Subscriber admin (authenticated, global publication rule) -----
 

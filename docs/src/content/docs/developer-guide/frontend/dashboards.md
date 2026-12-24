@@ -68,7 +68,7 @@ interface TimeSeriesFrame {
 
 interface TableFrame {
   kind: "table";
-  columns: Array<{ key: string; label: string; type: "string" | "number" | "time" | "status"; unit?: DashboardUnit }>;
+  columns: Array<{ key: string; label: string; type: "string" | "number" | "time" | "status"; unit?: DashboardUnit; labelKey?: string }>;
   rows: Array<Record<string, string | number | null>>;
   notice?: string;
 }
@@ -80,9 +80,21 @@ interface LogsFrame {
 }
 ```
 
+A state always has the column type `status`, never `string`: the panels then draw its sign and color. When the general word ("Degraded") says too little, `labelKey` names the row field with the word to show instead. The SLO data source uses it to say "SLO missed":
+
+```ts
+const columns = [
+  { key: "objective", label: "SLO", type: "string" },
+  { key: "status", label: "Status", type: "status", labelKey: "statusText" },
+];
+const rows = [{ objective: "99.9% over 30 days", status: "degraded", statusText: "SLO missed" }];
+```
+
 A data source never cuts data silently. Set `notice` to one sentence when the frame does not cover everything ("Newest 100 lines shown, there are older ones."), and every visualization shows it under its content. When you split a metric into more series than you return, sum the rest into one series with `otherCount`: it is drawn gray, and the panel reads "9 of 14 shown, the rest is in Other.".
 
-A `status` column holds `"healthy" | "degraded" | "unhealthy" | "unknown" | "maintenance"`; the Status visualization renders it as health tiles. Pure helpers such as `reduceSeries`, `framesToTable` and `applyLegend` are exported for reuse.
+A wall screen gets at most 300 points per series. The server merges the points of a longer series and sets `merged` on it: each point is the mean of `merged.size` original points, and `merged.reduced` holds the exact total, maximum and so on. Use `reduceSeries` instead of adding up `points` yourself, so your figures stay right.
+
+A `status` column holds `"healthy" | "degraded" | "unhealthy" | "unknown" | "maintenance"`; the Status visualization renders it as health tiles. Pure helpers such as `reduceSeries({ series, reducer })`, `framesToTable` and `applyLegend` are exported for reuse.
 
 ## Contributing a data source
 
@@ -261,9 +273,10 @@ Build an `OptionsEditor` from the shared `@checkstack/ui` primitives the built-i
 
 The component gets `VisualizationProps`: `{ frames, options, width, height, timeRange, onTimeRangeChange?, title?, description? }`. `title` and `description` are the panel's own, for visualizations that draw them themselves. Call `onTimeRangeChange` to let the user zoom the dashboard from your chart. Give every field of the `options` schema a default, so old or partial panels keep rendering.
 
-Two optional metadata fields shape the panel around it:
+Three optional metadata fields shape the panel around it:
 
 - `minSize: { w, h }`: the smallest grid size it can be resized to (default 2 x 2).
+- `contentHeight`: how tall your content is, for screens where panels stand in one column (a phone). `"auto"` for a list, table or text that can shrink and scroll (`min-h-0 overflow-auto` on its root), or a function `({ frames, options, width }) => number` for a drawing with fixed proportions. Leave it out for a chart: the panel then keeps its height.
 - `chrome: "none"`: render without the bordered card and title header, straight onto the dashboard. Use it for layout elements; the built-in **Section header** (`dashboards.section`) and **Divider** (`dashboards.divider`) do, drawing the panel title themselves. In edit mode a chromeless panel gets a dashed outline and is dragged by its whole body. The panel editor only swaps a chromeless visualization with other chromeless ones.
 
 Visualizations must follow the [performance rules](/checkstack/developer-guide/frontend/performance/): check `usePerformance().isLowPower` and drop animations and transitions when it is true. Use the theme tokens (`hsl(var(--chart-1))` and friends) rather than fixed colors. For a multi-series chart, build on `MultiSeriesChart` and `SeriesLegend` from `@checkstack/ui` (the built-in time series panel does) instead of a charting library.

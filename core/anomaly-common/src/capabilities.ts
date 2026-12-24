@@ -15,7 +15,7 @@ export const anomalyCapabilities = defineCapabilities({
     viewAnomalies: {
       title: "View anomalies",
       description:
-        "See detected anomalies, their baselines and anomaly badges on systems.",
+        "See anomalies, the values that are usual and the anomaly badges on systems.",
       level: "view",
       rules: [anomalyAccess.feed.read],
       requires: [
@@ -26,9 +26,9 @@ export const anomalyCapabilities = defineCapabilities({
       scopedBy: { type: catalogResourceTypes.system, via: "systemId" },
     },
     handleAnomalies: {
-      title: "Suppress anomalies",
+      title: "Ignore anomalies",
       description:
-        "Suppress an anomaly for everyone and bring a suppressed anomaly back to the feed.",
+        "Hide an anomaly for everyone until the value changes again, and bring it back.",
       level: "operate",
       rules: [anomalyAccess.feed.operate],
       requires: ["viewAnomalies"],

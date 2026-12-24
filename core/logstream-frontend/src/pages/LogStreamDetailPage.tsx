@@ -78,12 +78,11 @@ export function LogStreamDetailPage() {
   const selectTab = (tabId: string) => {
     const next = new URLSearchParams(searchParams);
     next.set(EXPLORE_PARAMS.tab, tabId);
-    // Drop stale explore deep-link params when leaving the explorer.
+    // Drop stale explore deep-link params when leaving the explorer. The time
+    // range (`from`/`to`) belongs to the top bar and stays.
     if (tabId !== EXPLORE_TAB_VALUE) {
       next.delete(EXPLORE_PARAMS.pattern);
       next.delete(EXPLORE_PARAMS.traceId);
-      next.delete(EXPLORE_PARAMS.from);
-      next.delete(EXPLORE_PARAMS.to);
     }
     setSearchParams(next, { replace: true });
   };
@@ -103,10 +102,9 @@ export function LogStreamDetailPage() {
     // jump never silently ANDs in a leftover trace id.
     if (params.traceId) next.set(EXPLORE_PARAMS.traceId, params.traceId);
     else next.delete(EXPLORE_PARAMS.traceId);
+    // An event sets the range around it; every other jump keeps the user's range.
     if (params.from) next.set(EXPLORE_PARAMS.from, params.from.toISOString());
-    else next.delete(EXPLORE_PARAMS.from);
     if (params.to) next.set(EXPLORE_PARAMS.to, params.to.toISOString());
-    else next.delete(EXPLORE_PARAMS.to);
     setSearchParams(next, { replace: false });
   };
 
@@ -121,8 +119,6 @@ export function LogStreamDetailPage() {
 
   const initialPattern = searchParams.get(EXPLORE_PARAMS.pattern);
   const initialTraceId = searchParams.get(EXPLORE_PARAMS.traceId);
-  const initialFrom = searchParams.get(EXPLORE_PARAMS.from);
-  const initialTo = searchParams.get(EXPLORE_PARAMS.to);
 
   if (streamQuery.state === "idle" || isObjectMissing(streamQuery)) {
     return (
@@ -172,8 +168,6 @@ export function LogStreamDetailPage() {
                 streamId={record.id}
                 initialPatternId={initialPattern}
                 initialTraceId={initialTraceId}
-                initialFrom={initialFrom ? new Date(initialFrom) : null}
-                initialTo={initialTo ? new Date(initialTo) : null}
               />
             </TabPanel>
 

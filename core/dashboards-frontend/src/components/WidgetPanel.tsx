@@ -6,7 +6,7 @@ import {
   MoveVertical,
   PackageX,
 } from "lucide-react";
-import { ExtensionComponent } from "@checkstack/frontend-api";
+import { DashboardSlot, ExtensionComponent, pluginRegistry } from "@checkstack/frontend-api";
 import {
   WidgetPanelOptionsSchema,
   type Panel,
@@ -31,6 +31,17 @@ export function widgetForPanel({
 }): DashboardWidget | undefined {
   const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
   return widgets.get(widgetId);
+}
+
+/**
+ * Whether a plugin contributes the panel at all. The `widgets` map leaves out
+ * what the viewer may not read, which is no reason to say "not installed".
+ */
+function isInstalled({ panel }: { panel: Panel }): boolean {
+  const { widgetId } = WidgetPanelOptionsSchema.parse(panel.options);
+  return pluginRegistry
+    .getExtensions(DashboardSlot.id)
+    .some(({ id }) => id === widgetId);
 }
 
 interface WidgetPanelProps extends PanelActions {
@@ -90,12 +101,20 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
 
   const body = widget ? (
     <ExtensionComponent extension={widget.extension} />
+  ) : isInstalled({ panel }) ? (
+    <div className="h-40 rounded-lg border border-border bg-card">
+      <PanelMessage
+        icon={<Lock className="h-6 w-6" />}
+        title="No access"
+        description="You do not have access to the data of this panel."
+      />
+    </div>
   ) : (
-    <div className="h-40">
+    <div className="h-40 rounded-lg border border-border bg-card">
       <PanelMessage
         icon={<PackageX className="h-6 w-6" />}
-        title="Widget not installed"
-        description="The plugin that provided this widget is not installed."
+        title="Panel not installed"
+        description="The plugin that provides this panel is not installed."
       />
     </div>
   );
@@ -135,13 +154,13 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
         <Subheading className="flex-1">
-          <span className="block truncate">{widget?.title ?? panel.title ?? "Widget"}</span>
+          <span className="block truncate">{widget?.title ?? panel.title ?? "Ready-made panel"}</span>
         </Subheading>
         <Badge
           variant="secondary"
           className="hidden px-1.5 py-0 text-xs @[16rem]:inline-flex"
         >
-          Widget
+          Ready-made
         </Badge>
         {onHeightModeChange && (
           <Tooltip

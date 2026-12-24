@@ -27,7 +27,10 @@ export function ListCard<TData>({
   onRowClick?: (row: TData) => void;
 }): React.ReactElement {
   const name = columns.name.text(row);
-  const facts = cardFacts({ facts: columns.facts ?? [] });
+  // A card has no column to keep aligned: a fact without a value is left out.
+  const facts = cardFacts({ facts: columns.facts ?? [] })
+    .map((fact) => ({ ...fact, content: fact.cell(row) }))
+    .filter(({ content }) => content !== null && content !== undefined && content !== "" && content !== false);
   const actions = columns.actions?.(row);
 
   const surface = cn(
@@ -62,14 +65,15 @@ export function ListCard<TData>({
                   fact.numeric && "tabular-nums",
                 )}
               >
-                {fact.cell(row)}
+                {fact.content}
               </dd>
             </React.Fragment>
           ))}
         </dl>
       )}
       {hasRowActions(actions) && (
-        <div className="mt-auto border-t border-border pt-2">
+        // Controls decide themselves whether they show: no strip around nothing.
+        <div className="mt-auto border-t border-border pt-2 [&:has(>:empty)]:hidden">
           <RowActionCluster set={actions} name={name} labeled />
         </div>
       )}

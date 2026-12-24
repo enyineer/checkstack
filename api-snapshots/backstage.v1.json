@@ -49,6 +49,10 @@
             "minLength": 1,
             "type": "string"
           },
+          "ignoredByName": {
+            "maxLength": 256,
+            "type": "string"
+          },
           "location": {
             "maxLength": 2000,
             "minLength": 1,
@@ -91,6 +95,11 @@
     "applyTeamSync": {
       "input": {
         "properties": {
+          "previewId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
+          },
           "providerId": {
             "maxLength": 255,
             "minLength": 1,
@@ -98,7 +107,8 @@
           }
         },
         "required": [
-          "providerId"
+          "providerId",
+          "previewId"
         ],
         "type": "object"
       },
@@ -116,11 +126,26 @@
             "minimum": -9007199254740991,
             "type": "integer"
           },
-          "orphanTeamIds": {
+          "orphanTeams": {
             "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
             },
             "type": "array"
           },
@@ -163,7 +188,7 @@
           "updated",
           "added",
           "removed",
-          "orphanTeamIds",
+          "orphanTeams",
           "unresolvedMembers"
         ],
         "type": "object"
@@ -227,6 +252,8 @@
         },
         "required": [
           "providerId",
+          "backstageKey",
+          "checkstackProvider",
           "matches"
         ],
         "type": "object"
@@ -295,6 +322,10 @@
               "ignoredBy": {
                 "maxLength": 256,
                 "minLength": 1,
+                "type": "string"
+              },
+              "ignoredByName": {
+                "maxLength": 256,
                 "type": "string"
               },
               "location": {
@@ -398,6 +429,10 @@
                   "minLength": 1,
                   "type": "string"
                 },
+                "ignoredByName": {
+                  "maxLength": 256,
+                  "type": "string"
+                },
                 "location": {
                   "maxLength": 2000,
                   "minLength": 1,
@@ -459,6 +494,10 @@
                 "ignoredBy": {
                   "maxLength": 256,
                   "minLength": 1,
+                  "type": "string"
+                },
+                "ignoredByName": {
+                  "maxLength": 256,
                   "type": "string"
                 },
                 "location": {
@@ -590,18 +629,34 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "accounts": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "email": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      },
+                      "userId": {
+                        "maxLength": 128,
+                        "minLength": 1,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "userId",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
                 "key": {
                   "maxLength": 2000,
                   "minLength": 1,
                   "type": "string"
-                },
-                "userIds": {
-                  "items": {
-                    "maxLength": 128,
-                    "minLength": 1,
-                    "type": "string"
-                  },
-                  "type": "array"
                 },
                 "userRefs": {
                   "items": {
@@ -615,7 +670,7 @@
               "required": [
                 "key",
                 "userRefs",
-                "userIds"
+                "accounts"
               ],
               "type": "object"
             },
@@ -651,6 +706,27 @@
             "items": {
               "additionalProperties": false,
               "properties": {
+                "account": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "email": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "userId": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "userId",
+                    "name"
+                  ],
+                  "type": "object"
+                },
                 "key": {
                   "maxLength": 2000,
                   "minLength": 1,
@@ -670,7 +746,8 @@
               "required": [
                 "userRef",
                 "userId",
-                "key"
+                "key",
+                "account"
               ],
               "type": "object"
             },
@@ -790,9 +867,24 @@
                   },
                   "orphan": {
                     "items": {
-                      "maxLength": 256,
-                      "minLength": 1,
-                      "type": "string"
+                      "additionalProperties": false,
+                      "properties": {
+                        "systemKey": {
+                          "maxLength": 256,
+                          "minLength": 1,
+                          "type": "string"
+                        },
+                        "systemName": {
+                          "maxLength": 500,
+                          "minLength": 1,
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "systemName",
+                        "systemKey"
+                      ],
+                      "type": "object"
                     },
                     "type": "array"
                   },
@@ -800,6 +892,11 @@
                     "maxLength": 500,
                     "minLength": 1,
                     "type": "string"
+                  },
+                  "unchangedCount": {
+                    "maximum": 9007199254740991,
+                    "minimum": 0,
+                    "type": "integer"
                   },
                   "update": {
                     "items": {
@@ -853,6 +950,7 @@
                 "required": [
                   "create",
                   "update",
+                  "unchangedCount",
                   "orphan",
                   "summary"
                 ],
@@ -890,13 +988,33 @@
       "output": {
         "additionalProperties": false,
         "properties": {
-          "orphanTeamIds": {
+          "orphanTeams": {
             "items": {
-              "maxLength": 128,
-              "minLength": 1,
-              "type": "string"
+              "additionalProperties": false,
+              "properties": {
+                "id": {
+                  "maxLength": 128,
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "name": {
+                  "maxLength": 200,
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "name"
+              ],
+              "type": "object"
             },
             "type": "array"
+          },
+          "previewId": {
+            "maxLength": 128,
+            "minLength": 1,
+            "type": "string"
           },
           "summary": {
             "maxLength": 500,
@@ -990,8 +1108,9 @@
         },
         "required": [
           "teams",
-          "orphanTeamIds",
-          "summary"
+          "orphanTeams",
+          "summary",
+          "previewId"
         ],
         "type": "object"
       }

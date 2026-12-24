@@ -1,13 +1,13 @@
 ---
 title: Ship metrics to a stream
-description: Send OTLP metrics, add a Prometheus scrape source, or push JSON datapoints into a Checkstack metric stream.
+description: Send OTLP metrics, add a Prometheus scrape source, or push JSON values into a Checkstack metric stream.
 ---
 
 This walkthrough gets metrics flowing into a [metric stream](/checkstack/user-guide/concepts/metric-streams/). Create the stream first (**Settings > Organization > Telemetry > Metric streams**, `/settings/telemetry/metric-streams`), then pick the source that fits each producer - a stream can use all of them at once.
 
 ## Push with a source token
 
-Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **New source**, pick **Send metrics (OpenTelemetry or JSON)**, and create it. The `ckms_...` token is shown **once** on success - copy it immediately, along with the ready-to-paste snippets shown beside it. Send it as `Authorization: Bearer <token>`. If it leaks, rotate the token from the source's rotate action (the key icon on the row); disable or delete the source to revoke it.
+Push sources authenticate with a per-source token minted when you add the source. Open the stream's **Sources** tab, click **New source**, pick **Send metrics (OpenTelemetry or JSON)**, and create it. A dialog shows the `ckms_...` token **once** - copy it, or copy one of the ready-to-paste snippets below it. Send it as `Authorization: Bearer <token>`. If it leaks, choose **Replace token** in the source's "..." menu; the old token stops working at once. Turn the source off or delete it to stop it for good.
 
 ### OTLP
 
@@ -61,9 +61,9 @@ satellite instead of leaving it on the core:
    picker only offers satellites you have read access to that advertise the
    `telemetry-pull` capability.
 2. Save the source. The core pushes the source config to the satellite, and the
-   satellite polls the exporter on the interval and forwards the datapoints.
+   satellite polls the exporter on the interval and forwards the values.
 
-The core accepts scraped datapoints only for a source actually bound to the
+The core accepts scraped values only for a source actually bound to the
 sending satellite, so binding is the authorization. If the source needs a bearer
 token, Checkstack delivers it just in time over the secure channel for each run;
 it is never stored on the satellite and never travels in the pushed config.
@@ -98,9 +98,9 @@ curl -X POST http://satellite.internal:4318/ingest/metrics \
 ```
 
 See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/#telemetry-forwarding-and-scraping)
-for the full set of telemetry flags. Buffered datapoints dropped during a
+for the full set of telemetry flags. Buffered values dropped during a
 satellite disconnect surface as **Dropped in transit** on the stream's overview.
 
 ## Verify and use
 
-Within a minute of the first datapoints, the stream's **Metrics** tab lists the discovered names, types, and series. From there, create a **Metric stream** health check - the metric and label pickers autocomplete from what actually arrived. If nothing shows up, check the token (401s), the per-request limits (413/429), or the scrape source's last run error.
+Within a minute of the first values, the stream's **Metrics** tab lists the discovered names, types, and series. From there, create a **Metric stream** health check - the metric and label pickers autocomplete from what actually arrived. If nothing shows up, check the token (401s), the per-request limits (413/429), or the scrape source's last run error.

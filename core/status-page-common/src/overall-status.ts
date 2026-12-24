@@ -30,14 +30,14 @@ export const OverallStatusSummarySchema = z.object({
 });
 export type OverallStatusSummary = z.infer<typeof OverallStatusSummarySchema>;
 
-/** Default human label per status (matches the per-widget pill copy). */
+/** Default human label per status, in words a visitor of the page knows. */
 const OVERALL_STATUS_LABEL: Record<OverallStatus, string> = {
   operational: "All systems operational",
   degraded: "Degraded performance",
   partial_outage: "Partial outage",
   major_outage: "Major outage",
-  maintenance: "Under maintenance",
-  unknown: "Status unknown",
+  maintenance: "Maintenance",
+  unknown: "Status not available",
 };
 
 /** Default banner label for a derived overall status. */
@@ -46,8 +46,8 @@ export function overallStatusLabel(status: OverallStatus): string {
 }
 
 /**
- * Worst-status-wins precedence. Higher number = more severe and therefore wins
- * the rollup. `unknown` sits at the very bottom (rank 0) so any real signal
+ * Which status wins when no system is down (see {@link rollupOverallStatus} for
+ * the whole rule). Higher number = more severe. `unknown` sits at the very bottom (rank 0) so any real signal
  * outranks it; it only survives when NO widget contributed a status at all.
  *
  * `maintenance` ranks above `operational` (it is a real, surfaced state) but
@@ -82,17 +82,17 @@ function statusesFromBlock(block: ResolvedBlock): OverallStatus[] {
       const parsed = GroupStatusDtoSchema.safeParse(block.data);
       if (!parsed.success) return [];
       // The group's own rolled-up status plus each member (member statuses are
-      // already reflected in the group status, but including them is harmless
-      // under worst-wins and is robust to a group with an empty members list).
+      // already reflected in the group status, but counting them too is what
+      // tells some systems down from all of them down).
       return [parsed.data.status, ...parsed.data.systems.map((s) => s.status)];
     }
     case BUILTIN_WIDGET_IDS.uptime: {
       const parsed = UptimeDtoSchema.safeParse(block.data);
-      if (!parsed.success || parsed.data.bars.length === 0) return [];
-      // Use only the most recent bar: the rollup reflects CURRENT health, not a
-      // historical bad day. Bars are oldest-first, so the last one is "today".
-      const latest = parsed.data.bars.at(-1);
-      return latest ? [latest.status] : [];
+      // The bars are history: a day with a short outage stays red although the
+      // system is back. Only the status of right now counts.
+      return parsed.success && parsed.data.currentStatus
+        ? [parsed.data.currentStatus]
+        : [];
     }
     case BUILTIN_WIDGET_IDS.incidents: {
       // An OPEN incident shown on the page counts with the status the owning

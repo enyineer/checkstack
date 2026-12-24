@@ -12,17 +12,17 @@ export const oncallRoutes = createRoutes({
       path: "/",
       ia: {
         parent: IaNodes.incidents,
-        label: "On-call",
+        label: "On-call schedules",
         icon: "PhoneCall",
         order: 5,
-        keywords: ["rotation", "schedule", "pager", "escalation", "shift"],
+        keywords: ["on-call", "oncall", "rotation", "schedule", "pager", "escalation", "shift"],
       },
     },
     pages: {
       path: "/pages",
       ia: {
         parent: IaNodes.incidents,
-        label: "On-call pages",
+        label: "On-call alerts",
         icon: "BellRing",
         order: 6,
         keywords: [
@@ -37,7 +37,7 @@ export const oncallRoutes = createRoutes({
     },
     pageDetail: {
       path: "/pages/:pageId",
-      ia: { parentRoute: "pages", label: "Page" },
+      ia: { parentRoute: "pages", label: "On-call alert" },
     },
     scheduleCreate: {
       path: "/schedules/new",
@@ -54,14 +54,14 @@ export const oncallRoutes = createRoutes({
         label: "Escalation policies",
         icon: "ListOrdered",
         order: 7,
-        keywords: ["escalation", "policy", "levels"],
+        keywords: ["escalation", "policy", "levels", "steps"],
       },
     },
     pagingSync: {
       path: "/paging-sync",
       ia: {
         parent: IaNodes.incidents,
-        label: "Paging sync",
+        label: "Sync with other tools",
         icon: "Share2",
         order: 8,
         keywords: [
@@ -71,17 +71,18 @@ export const oncallRoutes = createRoutes({
           "mirror",
           "sync",
           "paging",
+          "paging sync",
           "external",
         ],
       },
     },
     policyCreate: {
       path: "/policies/new",
-      ia: { parentRoute: "policies", label: "New policy" },
+      ia: { parentRoute: "policies", label: "New escalation policy" },
     },
     policyEdit: {
       path: "/policies/:policyId",
-      ia: { parentRoute: "policies", label: "Policy" },
+      ia: { parentRoute: "policies", label: "Escalation policy" },
     },
   },
 });

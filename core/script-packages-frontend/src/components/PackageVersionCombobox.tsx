@@ -112,7 +112,8 @@ export const PackageVersionCombobox: React.FC<PackageVersionComboboxProps> = ({
       {hasSuggestions && (
         <PopoverContent
           align="start"
-          className="w-[--radix-popover-trigger-width] p-0"
+          flush
+          className="w-[var(--radix-popover-trigger-width)]"
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
           onPointerDownOutside={(e) => {

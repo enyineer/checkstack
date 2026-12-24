@@ -37,13 +37,13 @@ export const GOALERT_READ_QUERY = `query CheckstackOnCall($scheduleId: ID!, $sta
   }
 }`;
 
-/** Connection (integration) config of a GoAlert instance. */
+/** Connection (integration) config of a GoAlert server. */
 export const GoAlertConnectionSchema = defineForm(
   z
     .object({
       baseUrl: field.ui(configString({}).url().max(2048), {
         label: "GoAlert URL",
-        description: "Base URL of your GoAlert instance",
+        description: "The address you open GoAlert with, for example https://goalert.example.com.",
         placeholder: "https://goalert.example.com",
         section: "connection",
       }),
@@ -65,7 +65,7 @@ export const GoAlertConnectionSchema = defineForm(
           .default("apiKey"),
         {
           label: "Sign in with",
-          description: "Authentication mode",
+          description: "An API key can only read, so it is the safer choice.",
           section: "auth",
         },
       ),
@@ -75,7 +75,7 @@ export const GoAlertConnectionSchema = defineForm(
           .optional(),
         {
           label: "API key",
-          description: "GoAlert GraphQL API key",
+          description: "The token GoAlert shows once when you create the key.",
           help: {
             summary:
               "In GoAlert open Admin > API Keys > Create, role User, and paste the query below exactly. Copy the token it shows once.",
@@ -90,7 +90,7 @@ export const GoAlertConnectionSchema = defineForm(
           .optional(),
         {
           label: "Username",
-          description: "GoAlert username",
+          description: "The user Checkstack signs in as. Use one made for it.",
           help: {
             summary: "A dedicated GoAlert user with the User role is enough.",
           },
@@ -103,7 +103,7 @@ export const GoAlertConnectionSchema = defineForm(
           .optional(),
         {
           label: "Password",
-          description: "GoAlert password",
+          description: "The password of that user.",
           section: "auth",
         },
       ),
@@ -138,7 +138,7 @@ export const GoAlertConnectionSchema = defineForm(
       {
         id: "connection",
         title: "Connection",
-        description: "Which GoAlert instance Checkstack reads schedules from.",
+        description: "Which GoAlert server Checkstack reads schedules from.",
       },
       {
         id: "auth",

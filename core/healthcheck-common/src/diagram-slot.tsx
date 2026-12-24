@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import type React from "react";
 import {
@@ -108,13 +109,18 @@ export function defineDiagramExtension<TAggregatedResult = unknown>({
     HealthCheckDiagramSlotContext<TAggregatedResult>
   >;
 }): Extension<typeof HealthCheckDiagramSlot> {
+  const pluginId = declaringPluginId({
+    plugin,
+    what: "defineDiagramExtension",
+    args: { id, component: Component },
+  });
   return extensionScope({ plugin }).slot(HealthCheckDiagramSlot, {
     id,
     component: (ctx: HealthCheckDiagramSlotContext) => {
       if (
         !diagramMatchesStrategy({
           ctxStrategyId: ctx.strategyId,
-          pluginId: plugin.pluginId,
+          pluginId,
           strategyId,
         })
       ) {

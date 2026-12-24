@@ -20,6 +20,12 @@ import {
   type VisualizationOptionsEditorProps,
 } from "@checkstack/dashboards-common";
 
+import {
+  barGaugeContentHeight,
+  gaugeContentHeight,
+  statContentHeight,
+} from "../lib/content-height";
+
 /**
  * Built-in visualizations, contributed through the SAME slot third-party
  * plugins use. Renderers and option editors are lazy so the charting code only
@@ -98,6 +104,7 @@ export const builtinVisualizations = [
     icon: Hash,
     order: 1,
     OptionsEditor: lazyEditor((m) => m.StatOptionsEditor),
+    contentHeight: statContentHeight,
     load: () => import("./StatViz").then((m) => ({ default: m.StatViz })),
   }),
   defineDashboardVisualization({
@@ -106,6 +113,7 @@ export const builtinVisualizations = [
     icon: Gauge,
     order: 2,
     OptionsEditor: lazyEditor((m) => m.GaugeOptionsEditor),
+    contentHeight: gaugeContentHeight,
     load: () => import("./GaugeViz").then((m) => ({ default: m.GaugeViz })),
   }),
   defineDashboardVisualization({
@@ -114,6 +122,7 @@ export const builtinVisualizations = [
     icon: BarChart3,
     order: 3,
     OptionsEditor: lazyEditor((m) => m.BarGaugeOptionsEditor),
+    contentHeight: barGaugeContentHeight,
     load: () =>
       import("./BarGaugeViz").then((m) => ({ default: m.BarGaugeViz })),
   }),
@@ -123,6 +132,7 @@ export const builtinVisualizations = [
     icon: Activity,
     order: 4,
     OptionsEditor: lazyEditor((m) => m.StatusOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./StatusViz").then((m) => ({ default: m.StatusViz })),
   }),
   defineDashboardVisualization({
@@ -131,6 +141,7 @@ export const builtinVisualizations = [
     icon: Table2,
     order: 5,
     OptionsEditor: lazyEditor((m) => m.TableOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./TableViz").then((m) => ({ default: m.TableViz })),
   }),
   defineDashboardVisualization({
@@ -139,6 +150,7 @@ export const builtinVisualizations = [
     icon: ScrollText,
     order: 6,
     OptionsEditor: lazyEditor((m) => m.LogsOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./LogsViz").then((m) => ({ default: m.LogsViz })),
   }),
   defineDashboardVisualization({
@@ -147,6 +159,7 @@ export const builtinVisualizations = [
     icon: Type,
     order: 7,
     OptionsEditor: lazyEditor((m) => m.TextOptionsEditor),
+    contentHeight: "auto",
     load: () => import("./TextViz").then((m) => ({ default: m.TextViz })),
   }),
   defineDashboardVisualization({

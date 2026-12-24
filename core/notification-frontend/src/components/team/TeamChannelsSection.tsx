@@ -3,7 +3,6 @@ import { BellOff, Hash, Plus } from "lucide-react";
 import { lucideIconSchema, resolveRoute, doneText } from "@checkstack/common";
 import {
   ActionIcon,
-  Badge,
   Button,
   DeleteIconButton,
   IconButton,
@@ -16,6 +15,7 @@ import {
   formatRelativeTime,
   LoadingSpinner,
   QueryErrorState,
+  StatusBadge,
   linkClass,
   cn,
 } from "@checkstack/ui";
@@ -165,33 +165,33 @@ function TeamChannelRow({
     if (confirmed) remove.mutate({ id: channel.id });
   };
 
-  const badgeVariant =
-    status.kind === "active" ? "outline" : status.kind === "off" ? "secondary" : "destructive";
   const pending = describePending(channel.pendingCount);
 
   return (
     <li className="space-y-1 p-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <DynamicIcon
-          name={lucideIconSchema.parse(strategy?.icon ?? "Hash")}
-          className="h-5 w-5 shrink-0 text-muted-foreground"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{channel.name}</p>
-          <p className="truncate text-xs text-muted-foreground">
-            {channel.strategyDisplayName} · {channel.destination}
-          </p>
-          <p className="truncate text-xs text-muted-foreground">
-            {describeTeamSchedule(channel.schedule)}
-            {pending && ` · ${pending}`}
-            {channel.lastDeliveredAt && ` · Last delivery ${formatRelativeTime(channel.lastDeliveredAt)}`}
-          </p>
+      {/* On a phone the text keeps the whole width; the state and buttons go below it. */}
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="flex min-w-0 items-start gap-3 sm:flex-1 sm:items-center">
+          <DynamicIcon
+            name={lucideIconSchema.parse(strategy?.icon ?? "Hash")}
+            className="h-5 w-5 shrink-0 text-muted-foreground"
+          />
+          <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+            <p className="text-sm font-medium">{channel.name}</p>
+            <p className="text-xs text-muted-foreground">
+              {channel.strategyDisplayName} · {channel.destination}
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {describeTeamSchedule(channel.schedule)}
+              {pending && ` · ${pending}`}
+              {channel.lastDeliveredAt && ` · Last delivery ${formatRelativeTime(channel.lastDeliveredAt)}`}
+            </p>
+          </div>
         </div>
-        <Badge variant={badgeVariant} title={status.hint}>
-          {status.label}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-2">
+        <StatusBadge size="sm" status={status.status} label={status.label} />
         {!readOnly && remove.allowed && (
-          <>
+          <span className="ml-auto flex items-center gap-1">
             <IconButton
               size="sm"
               label={`Edit ${channel.name}`}
@@ -211,8 +211,9 @@ function TeamChannelRow({
               label={`Delete ${channel.name}`}
               onClick={() => void requestDelete()}
             />
-          </>
+          </span>
         )}
+        </div>
       </div>
       <p className="text-xs text-muted-foreground">{status.hint}</p>
     </li>

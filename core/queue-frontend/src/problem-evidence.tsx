@@ -6,7 +6,7 @@ import { queueLagProblem } from "@checkstack/queue-common";
 
 const scope = extensionScope({ plugin: pluginMetadata });
 
-/** "Queue lag" evidence: how many jobs waited against the thresholds. */
+/** "Too many waiting jobs" evidence: how many jobs waited against the thresholds. */
 export const queueLagEvidence = defineProblemEvidenceRenderer({
   scope,
   kind: queueLagProblem,
@@ -15,10 +15,10 @@ export const queueLagEvidence = defineProblemEvidenceRenderer({
       facts={[
         { label: "Jobs waiting", value: evidence.pending },
         {
-          label: "Lag",
+          label: "Level",
           value:
             evidence.lagSeverity === "none"
-              ? "Below warning"
+              ? "Fine again"
               : evidence.lagSeverity === "critical"
                 ? "Critical"
                 : "Warning",

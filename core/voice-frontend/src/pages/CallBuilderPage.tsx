@@ -9,7 +9,15 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, requiredMessage, editorTitle } from "@checkstack/common";
+import {
+  CHANGES_SAVED,
+  countLabel,
+  doneText,
+  editorTitle,
+  requiredMessage,
+  resolveSettingsPath,
+  userFacingErrorText,
+} from "@checkstack/common";
 import {
   FALLBACK_LOCALE,
   ensurePositions,
@@ -17,6 +25,7 @@ import {
   VoiceApi,
   voiceAccess,
   voiceRoutes,
+  voiceSettingsPage,
   type FlowGraph,
   type ScriptLine,
   type StoredCallFlow,
@@ -69,7 +78,9 @@ const EDIT_SECTIONS = CREATE_SECTIONS.filter(
   (section) => section.id !== "ownership",
 );
 
-const home = () => resolveRoute(voiceRoutes.routes.home);
+/** The list of call flows: where the builder is opened from and goes back to. */
+const flowsList = () =>
+  resolveSettingsPath({ page: voiceSettingsPage, section: "flows" });
 
 function draftOf({
   flow,
@@ -89,8 +100,8 @@ function draftOf({
 /**
  * The call builder: ONE page to create (`/settings/voice/builder/new`) and edit
  * (`/settings/voice/builder/:flowId`) a call flow. The flow is a graph of
- * nodes: a canvas with an inspector on a tablet or desktop, an outline with a
- * bottom sheet on a phone. It is validated live (Save is blocked while a node
+ * steps: a canvas with an inspector on a tablet or desktop, an outline with a
+ * bottom sheet on a phone. It is validated live (Save is blocked while a step
  * has a problem), previewed as a script, and can be tried with a test call to
  * your own number.
  */
@@ -116,7 +127,7 @@ const CallBuilderContent: React.FC = () => {
       <PageLayout title={title}>
         <QueryErrorState
           error={typesRead.error}
-          resource="the call flow node types"
+          resource="the steps a call can have"
           onRetry={() => void typesRead.refetch()}
         />
       </PageLayout>
@@ -141,7 +152,7 @@ const CallBuilderContent: React.FC = () => {
   const notFound = (
     <NotFound
       subject="call flow"
-      backTo={{ label: "voice calls", to: home() }}
+      backTo={{ label: "call flows", to: flowsList() }}
     />
   );
   if (isObjectMissing(flowRead)) return notFound;
@@ -212,7 +223,7 @@ function CallBuilderForm({
     toast: { ok: doneText({ thing: "Call flow", done: "created" }), fail: "Could not create the call flow" },
     onSuccess: () => {
       guard.markSaved();
-      void navigate(home(), { replace: true });
+      void navigate(flowsList(), { replace: true });
     },
     onError: (error) => {
       const inline = teamCreateErrorMessage(error);
@@ -224,7 +235,7 @@ function CallBuilderForm({
     gateInput: { id: flow?.id ?? "" },
     onSuccess: () => {
       guard.markSaved();
-      void navigate(home());
+      void navigate(flowsList());
     },
   });
   const gate = mode === "create" ? createMutation : updateMutation;
@@ -284,7 +295,7 @@ function CallBuilderForm({
       void navigate(-1);
       return;
     }
-    void navigate(home());
+    void navigate(flowsList());
   };
 
   // The preview is rendered by the backend (it compiles every node with its node type), once the edit rests.
@@ -300,7 +311,10 @@ function CallBuilderForm({
   const saveFailure = createMutation.error ?? updateMutation.error;
   const saveError =
     saveFailure && submitAttempted && !ownerTeamError
-      ? extractErrorMessage(saveFailure, "Could not save.")
+      ? userFacingErrorText({
+          error: saveFailure,
+          fallback: "Could not save the call flow.",
+        })
       : undefined;
   const nameError =
     submitAttempted && draft.name.trim() === ""
@@ -310,7 +324,7 @@ function CallBuilderForm({
   return (
     <PageLayout
       title={editorTitle({ kind: "call flow", mode, name: flow?.name })}
-      subtitle="What a call says and what each key does."
+      subtitle="What people hear when Checkstack calls, and what happens when they press a key."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -318,7 +332,7 @@ function CallBuilderForm({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("basics")}
-          description="A name people recognize, and whether this is the flow used when nothing more specific applies."
+          description="A name people recognize, and whether calls use this flow by default."
           summary={draft.name.trim() || "No name yet"}
         >
           <div className="grid gap-2">
@@ -346,8 +360,8 @@ function CallBuilderForm({
               <Label htmlFor="vc-default">Default flow</Label>
               <p className="mt-1 text-xs text-muted-foreground">
                 {baseline.isDefault
-                  ? "This is the default of its scope. Make another flow the default to change it."
-                  : "Used for calls of this scope (the team, or everyone) that do not name a flow. A team default wins over the global default."}
+                  ? "This is the default flow. To change that, make another flow the default."
+                  : "Calls use the default flow when an escalation policy does not pick another one."}
               </p>
             </div>
           </div>
@@ -355,8 +369,8 @@ function CallBuilderForm({
 
         <EditorSection
           {...editor.sectionProps("flow")}
-          description="What the call says, and where each key, answer or silence leads. Connect every output; the call can loop back to a question a few times."
-          summary={`${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
+          description="What people hear, step by step. Every answer needs a next step: a key, a spoken answer, and no answer at all."
+          summary={`${countLabel({ count: draft.graph.nodes.length, singular: "step" })}${validation.valid ? "" : `, ${validation.errors.length} to fix`}`}
           actions={
             <div className="flex items-center gap-2">
               <span className="text-xs text-muted-foreground">Language</span>
@@ -377,14 +391,15 @@ function CallBuilderForm({
             locale={locale}
             issues={validation.errors}
             nodeTypes={nodeTypes}
+            submitAttempted={submitAttempted}
           />
         </EditorSection>
 
         {mode === "create" && (
           <EditorSection
             {...editor.sectionProps("ownership")}
-            description="A flow owned by a team is managed by that team. Choose No team (access by role) to use it for everyone."
-            summary={draft.ownerTeamId ? "Owned by a team" : "Global"}
+            description="The owning team can change this flow, and calls to that team use its default flow first. With no owning team, the flow is for everyone."
+            summary={draft.ownerTeamId ? "For one team" : "For everyone"}
           >
             <TeamOwnershipPicker
               value={draft.ownerTeamId}
@@ -402,7 +417,7 @@ function CallBuilderForm({
         <EditorSection
           {...editor.sectionProps("preview")}
           description="The whole call as a script, with sample values, and a test call to your own number."
-          summary={`${script.length} line${script.length === 1 ? "" : "s"}`}
+          summary={countLabel({ count: script.length, singular: "line" })}
         >
           <ScriptPreview lines={script} />
           <TestCallPanel
@@ -421,7 +436,7 @@ function CallBuilderForm({
           mode={mode}
           createLabel="Create call flow"
           summary={[
-            `${draft.graph.nodes.length} step${draft.graph.nodes.length === 1 ? "" : "s"}${draft.isDefault ? ", the default flow" : ""}`,
+            `${countLabel({ count: draft.graph.nodes.length, singular: "step" })}${draft.isDefault ? ", the default flow" : ""}`,
           ]}
           issues={issues}
           dirty={dirty}

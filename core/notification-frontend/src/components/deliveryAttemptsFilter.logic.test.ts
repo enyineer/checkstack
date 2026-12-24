@@ -47,10 +47,10 @@ describe("filter state", () => {
   });
 
   it("explains an empty result differently when filtered", () => {
-    expect(emptyStateCopy({ filters: DEFAULT_ATTEMPT_FILTERS }).title).toBe("No delivery attempts yet");
+    expect(emptyStateCopy({ filters: DEFAULT_ATTEMPT_FILTERS }).title).toBe("No deliveries yet");
     expect(
       emptyStateCopy({ filters: { ...DEFAULT_ATTEMPT_FILTERS, channel: "x" } }).title,
-    ).toBe("No attempts match these filters");
+    ).toBe("No deliveries match these filters");
   });
 });
 

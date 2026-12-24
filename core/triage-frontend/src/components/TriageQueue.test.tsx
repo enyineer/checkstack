@@ -320,7 +320,7 @@ describe("TriageQueue", () => {
     const Lag = () => <span>queue lag 4m</span>;
     const Action = ({ group }: TriageGroupContext) => {
       seen.push(group.systemId);
-      return <button type="button">Page on-call for {group.systemName}</button>;
+      return <button type="button">Alert the people on call for {group.systemName}</button>;
     };
     const Detail = ({ group }: TriageGroupContext) => (
       <p>Runbook of {group.systemName}</p>
@@ -346,7 +346,7 @@ describe("TriageQueue", () => {
     fireEvent.click(view.getByRole("button", { name: "Being handled (1)" }));
     fireEvent.click(view.getByRole("button", { name: "Show details of billing" }));
     expect(
-      await view.findByRole("button", { name: "Page on-call for billing" }),
+      await view.findByRole("button", { name: "Alert the people on call for billing" }),
     ).toBeTruthy();
     expect(view.getByText("Runbook of billing")).toBeTruthy();
     expect(view.queryByText("Runbook of checkout-api")).toBeNull();

@@ -1,7 +1,7 @@
 import { definePluginMetadata } from "@checkstack/common";
 
 /**
- * Plugin metadata for the direct-SIP voice provider.
+ * Plugin metadata for the direct-SIP phone provider.
  */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "voice-sip",

@@ -258,7 +258,13 @@ function CollectorGroup({
           ({ rule }) => computeAssertionKey({ assertion: rule }),
         )
       : undefined,
-    labelForKey: labelForAssertionKey,
+    labelForKey: ({ key }) =>
+      labelForAssertionKey({
+        key,
+        fields: rawFields
+          .filter((field) => field.collectorId === group.collectorId)
+          .map((field) => ({ field: field.name, label: field.label, unit: field.unit })),
+      }),
   });
 
   return (

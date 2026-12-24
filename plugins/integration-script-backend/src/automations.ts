@@ -122,7 +122,7 @@ export const shellRunConfigSchema = z.object({
         }),
       meta: {
         "x-help": {
-          summary: "Extra variables the script can read, as a JSON object of names and values.",
+          summary: "Extra variables the script can read, as JSON with names and values.",
           details:
             "Unlike the script itself, values here DO accept {{ }} templates, which makes this the place to hand a computed value to the script. Use the secret mapping below for passwords and tokens, never this field.",
           example: '{ "TARGET_HOST": "{{ trigger.payload.systemName }}.internal" }',
@@ -520,7 +520,7 @@ export function createScriptRunAction(
     // runs the code against a fake context and shows its output.
     label: "Run script (TypeScript)",
     description:
-      "Execute a TypeScript/JavaScript module in a sandboxed Bun subprocess",
+      "Run a TypeScript or JavaScript module, protected by the script safety settings",
     category: "Script",
     icon: "Code",
     config: new Versioned({

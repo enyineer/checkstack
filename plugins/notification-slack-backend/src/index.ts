@@ -90,7 +90,7 @@ const slackUserConfigSchema = defineForm(
   z.object({
     webhookUrl: field.ui(configString({}).url().max(2048), {
       label: "Webhook URL",
-      description: "Slack incoming webhook URL",
+      description: "The address Slack gives a channel for messages from other tools. It starts with https://hooks.slack.com/.",
       help: {
         summary:
           "Create one in Slack under Apps > Incoming Webhooks > Add New Webhook to Workspace, then pick the channel.",
@@ -189,8 +189,6 @@ export function slackTargetOf({
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Slack Notifications
-
 Slack notifications are delivered via incoming webhooks that users configure individually.
 Each user provides their own webhook URL in their notification settings.
 
@@ -210,13 +208,11 @@ settings unlock more:
 `.trim();
 
 const userInstructions = `
-## Create a Slack Incoming Webhook
-
 1. Go to [Slack API Apps](https://api.slack.com/apps) and create a new app (or select existing)
 2. Under **Features**, click **Incoming Webhooks** and toggle it **On**
 3. Click **Add New Webhook to Workspace**
 4. Select a channel where you want to receive notifications
-5. Copy the **Webhook URL** and paste it in the field above
+5. Copy the **Webhook URL** and paste it into **Webhook URL**
 
 Optional: to get incident updates as replies in one thread, also enter the
 **channel ID** of that channel (open the channel details in Slack, the ID is at the
@@ -655,7 +651,7 @@ function createSlackStrategy({
         return slackChannelOptions({ channels, query });
       },
       instructions:
-        "Pick the team's Slack channel from the list (when your admin configured the bot token, invite the bot to the channel first), or create an incoming webhook for it (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. A webhook plus the channel ID gets incident updates as one thread. The verification code is posted to the channel.",
+        "Pick the team's Slack channel from the list (when your admin configured the bot token, invite the bot to the channel first), or create an incoming webhook for it (Slack app > Incoming Webhooks > Add New Webhook) and paste its URL. A webhook plus the channel ID gets incident updates as one thread.",
     },
 
     interactions: slackInteractionHandler,

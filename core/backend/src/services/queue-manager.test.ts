@@ -534,7 +534,7 @@ describe("QueueManagerImpl — setActiveBackend (provider selection + lifecycle)
   test("throws when the target plugin is not registered", async () => {
     const { manager } = makeManager([fakePlugin("memory")]);
     await expect(manager.setActiveBackend({ pluginId: "redis", config: {} })).rejects.toThrow(
-      /not found/i,
+      /is not installed/,
     );
   });
 
@@ -823,7 +823,7 @@ describe("QueueManagerImpl — uninstalling the active backend's plugin", () => 
 
     expect(live.stop).toHaveBeenCalled();
     await expect(proxy.enqueue({ data: "after" })).rejects.toThrow(
-      /unavailable.*queue-bullmq.*uninstalled/,
+      /unavailable.*was removed with its plugin/,
     );
     expect(live.enqueued).toEqual(["before"]);
     const state: QueueActiveState = manager.getActiveState();
@@ -916,7 +916,7 @@ describe("QueueManagerImpl — testBackend", () => {
   test("an unknown backend is an error, not a result", async () => {
     const { manager } = makeManager([fakePlugin("memory")]);
     await expect(manager.testBackend({ pluginId: "nope", config: {} })).rejects.toThrow(
-      /not found/,
+      /is not installed/,
     );
   });
 });

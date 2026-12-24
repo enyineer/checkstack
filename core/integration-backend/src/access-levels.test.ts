@@ -59,6 +59,7 @@ const store = {
 } as unknown as ConnectionStore;
 
 const router = createIntegrationRouter({
+    listUsageContributors: () => [],
   db: {} as unknown as SafeDatabase<typeof schema>,
   providerRegistry: registry,
   connectionStore: store,

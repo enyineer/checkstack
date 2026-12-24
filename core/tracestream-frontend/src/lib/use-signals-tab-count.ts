@@ -33,5 +33,9 @@ export function useTracesTabCount({
     keepPrevious: true,
   });
   // A badge count, not an empty state: an unread count shows no badge.
-  return toSignalsTabCount({ result: readyData(read) });
+  return toSignalsTabCount({
+    result: readyData(read),
+    total: { singular: "trace" },
+    problems: { singular: "with errors", plural: "with errors" },
+  });
 }

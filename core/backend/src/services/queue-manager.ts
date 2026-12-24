@@ -176,7 +176,7 @@ export class QueueManagerImpl implements QueueManager {
         }
         this.logger.info(`📋 Queue backend '${plugin.id}' is running`);
       } catch (error) {
-        this.unavailableReason = `The configuration of queue backend '${plugin.id}' could not be loaded: ${extractErrorMessage(error)}`;
+        this.unavailableReason = `The settings of ${plugin.label} could not be loaded: ${extractErrorMessage(error)}`;
         this.logger.error(this.unavailableReason);
       } finally {
         this.loadingBackend = undefined;
@@ -247,9 +247,11 @@ export class QueueManagerImpl implements QueueManager {
       return;
     }
     this.backendReady = false;
-    const reason = `The active queue backend '${plugin.id}' was removed because plugin '${ownerPluginId}' was uninstalled.`;
+    const reason = `${plugin.label} was removed with its plugin. Choose another queue.`;
     this.unavailableReason = reason;
-    this.logger.error(`Queue unavailable, jobs cannot be enqueued: ${reason}`);
+    this.logger.error(
+      `Queue unavailable, jobs cannot be enqueued: plugin '${ownerPluginId}' with queue '${plugin.id}' was uninstalled.`,
+    );
     for (const [name, proxy] of this.queueProxies.entries()) {
       void proxy.detach({ reason }).catch((error: unknown) => {
         this.logger.error(`Failed to stop queue ${name}`, error);
@@ -288,8 +290,8 @@ export class QueueManagerImpl implements QueueManager {
         pluginId,
         reason:
           pluginId === ""
-            ? "No queue backend is installed."
-            : `The active queue backend '${pluginId}' is not installed.`,
+            ? "No queue is installed."
+            : "The plugin of the chosen queue is not installed. Install it, or choose another queue.",
       };
     }
     return { status: "active", pluginId };
@@ -332,7 +334,7 @@ export class QueueManagerImpl implements QueueManager {
     if (!plugin) {
       throw pluginError({
         code: "CSP716",
-        message: `Queue backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+        message: "This queue is not installed. Install the plugin that provides it, or choose another queue.",
       });
     }
     const validated = await validateSubmittedConfig({
@@ -385,7 +387,7 @@ export class QueueManagerImpl implements QueueManager {
     if (!newPlugin) {
       throw pluginError({
         code: "CSP716",
-        message: `Queue backend '${pluginId}' not found. Install the plugin that provides it, or choose another backend.`,
+        message: "This queue is not installed. Install the plugin that provides it, or choose another queue.",
       });
     }
 

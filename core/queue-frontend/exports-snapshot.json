@@ -5,7 +5,6 @@
     ".": {
       "QueueApi": "const",
       "QueueConfigurationDto": "type",
-      "QueueLagAlert": "const",
       "QueuePluginDto": "type",
       "UpdateQueueConfiguration": "type",
       "queuePlugin": "const"

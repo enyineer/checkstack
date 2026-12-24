@@ -5,9 +5,6 @@ import {
   CardTitle,
   CardDescription,
   CardContent,
-  CardFooter,
-  SettingsSaveBar,
-  useEditorForm,
 } from "@checkstack/ui";
 import {
   MissingAccessNotice,
@@ -18,30 +15,17 @@ import {
   StreamSystemLinksEditor,
   type StreamSystemSuggestions,
 } from "./StreamSystemLinksEditor";
-import { isLinksDraftDirty } from "./stream-system-links-card.logic";
 
 export interface StreamSystemLinksSettingsCardProps {
-  /**
-   * Seed-once discriminator (the stream id). The draft is seeded from
-   * `savedSystemIds` exactly once per key and is NOT reset by background
-   * refetches of the same stream - see {@link useEditorForm}. Load the
-   * links query with `gcTime: 0` so a stale-while-revalidate entry cannot race
-   * the one-shot seed.
-   */
-  streamKey: string;
-  /**
-   * The stream's currently-saved linked system ids, or `undefined` while the
-   * links query is still loading. Save stays disabled until this resolves.
-   */
+  streamId: string;
+  /** The stored system ids, `undefined` while loading. For the access notes. */
   savedSystemIds: string[] | undefined;
-  /** Persist the new full link set. The caller owns the gated mutation. */
-  onSave: (systemIds: string[]) => void;
-  /** True while the caller's save mutation is in flight. */
-  saving: boolean;
-  /**
-   * Whether the caller may manage links (the gated mutation's `allowed`). When
-   * false the editor is read-only and the Save footer is hidden.
-   */
+  /** The system ids on screen, not saved yet. */
+  systemIds: string[];
+  onSystemIdsChange: (systemIds: string[]) => void;
+  /** Nothing can be changed now: loading, saving, or not allowed. */
+  disabled: boolean;
+  /** The caller may change the links; `false` also says who can. */
   canManage: boolean;
   /** Observed `service.name` values feeding the editor's suggestion chips. */
   suggestions?: StreamSystemSuggestions;
@@ -64,21 +48,15 @@ export interface StreamSystemLinksSettingsCardProps {
 }
 
 /**
- * Shared "Linked systems" settings card embedded by every stream plugin
- * (logstream / metricstream / tracestream) in its Settings tab. Owns the draft
- * + dirty + save-button semantics ONCE so the three tabs cannot drift: seeds a
- * local draft from `savedSystemIds` per `streamKey`, disables Save until the
- * draft actually differs from the saved set (order-insensitive), shows a
- * "Saving..." label while `saving`, and hides the Save footer entirely for
- * users who cannot manage. The plugin supplies the RPC (its gated
- * `setSystemLinks` mutation) via `onSave` / `saving` / `canManage`; this card
- * knows nothing plugin-specific beyond the copy in `description`.
+ * The "Linked systems" card of a stream's Settings tab (logs, metrics and
+ * traces). The stream page owns the draft and saves it with its one save bar.
  */
 export function StreamSystemLinksSettingsCard({
-  streamKey,
+  streamId,
   savedSystemIds,
-  onSave,
-  saving,
+  systemIds,
+  onSystemIdsChange,
+  disabled,
   canManage,
   suggestions,
   allowAnyReadable,
@@ -86,16 +64,6 @@ export function StreamSystemLinksSettingsCard({
   title = "Linked systems",
   description,
 }: StreamSystemLinksSettingsCardProps) {
-  const { form: draft, setForm: setDraft } = useEditorForm<string[], string[]>({
-    data: savedSystemIds,
-    key: () => streamKey,
-    toForm: (ids) => ids,
-    initial: [],
-  });
-
-  const dirty = isLinksDraftDirty({ draft, saved: savedSystemIds });
-  const disabled = !canManage || saving;
-
   return (
     <Card>
       <CardHeader>
@@ -104,8 +72,8 @@ export function StreamSystemLinksSettingsCard({
       </CardHeader>
       <CardContent>
         <StreamSystemLinksEditor
-          value={draft}
-          onChange={setDraft}
+          value={systemIds}
+          onChange={onSystemIdsChange}
           disabled={disabled}
           suggestions={suggestions}
           allowAnyReadable={allowAnyReadable}
@@ -117,7 +85,7 @@ export function StreamSystemLinksSettingsCard({
                 subject="this stream"
                 action="edit"
                 resourceType={accessResourceType}
-                resourceId={streamKey}
+                resourceId={streamId}
                 inheritedFrom={{
                   parentType: catalogResourceTypes.system,
                   parentIds: savedSystemIds ?? [],
@@ -127,7 +95,7 @@ export function StreamSystemLinksSettingsCard({
             )}
             <ResourceManagedBy
               resourceType={accessResourceType}
-              resourceId={streamKey}
+              resourceId={streamId}
               inheritedFrom={{
                 parentType: catalogResourceTypes.system,
                 parentIds: savedSystemIds ?? [],
@@ -137,16 +105,6 @@ export function StreamSystemLinksSettingsCard({
           </div>
         )}
       </CardContent>
-      {canManage && (
-        <CardFooter className="block">
-          <SettingsSaveBar
-            dirty={dirty}
-            pending={saving}
-            onSave={() => onSave(draft)}
-            onDiscard={() => setDraft(savedSystemIds ?? [])}
-          />
-        </CardFooter>
-      )}
     </Card>
   );
 }

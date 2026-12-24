@@ -7,7 +7,11 @@ import {
 } from "@checkstack/common";
 import { type RpcClient, type SafeDatabase } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { notificationRoutes } from "@checkstack/notification-common";
+import {
+  bodyWithTimes,
+  notificationRoutes,
+  type NotificationDetails,
+} from "@checkstack/notification-common";
 import type * as schema from "./schema";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import {
@@ -326,6 +330,8 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     notification: {
       title: string;
       body?: string;
+      /** Times, written into the body in this person's time zone. */
+      details?: NotificationDetails;
       importance: NotificationPayload["importance"];
       /** The alert type id (e.g. `healthcheck.unhealthy`), when known. */
       alertType?: string;
@@ -347,6 +353,12 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
     const userSchedule = scheduleForUser({
       schedules: fanOut.schedules,
       userId,
+    });
+    const body = bodyWithTimes({
+      body: notification.body,
+      details: notification.details,
+      timeZone: userSchedule.quiet.timeZone,
+      now: clock(),
     });
 
     for (const strategy of strategyRegistry.getStrategies()) {
@@ -383,7 +395,7 @@ export function createExternalDelivery(deps: ExternalDeliveryDeps) {
         const { importance } = notification;
         const payload: NotificationPayload = {
           title: notification.title,
-          body: notification.body,
+          body,
           importance,
           action: qualifiedAction,
           subjects: qualifiedSubjects,

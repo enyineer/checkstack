@@ -185,6 +185,9 @@ export function buildCreatePayload({
   };
 }
 
+/** Every source sends to at least one stream. */
+export const CHOOSE_STREAM_MESSAGE = "Choose at least one stream.";
+
 /** Inline problems of the source editor, by the field they belong to. */
 export interface SourceEditorErrors {
   name?: string;
@@ -209,7 +212,7 @@ export function validateSourceEditor({
 }): SourceEditorErrors {
   const errors: SourceEditorErrors = {};
   if (values.name.trim().length === 0) errors.name = requiredMessage({ field: "name" });
-  if (!configValid) errors.config = "Fix the highlighted configuration fields.";
+  if (!configValid) errors.config = "Fix the marked fields.";
   const min = descriptor.pull?.minIntervalSeconds;
   if (
     isPullType(descriptor) &&
@@ -217,10 +220,10 @@ export function validateSourceEditor({
     min !== undefined &&
     values.intervalSeconds < min
   ) {
-    errors.intervalSeconds = `The poll interval must be at least ${min} seconds.`;
+    errors.intervalSeconds = `Choose ${min} seconds or more.`;
   }
   if (bindingsToArray({ descriptor, selection: values.bindings }).length === 0) {
-    errors.bindings = "Route at least one signal to a stream.";
+    errors.bindings = CHOOSE_STREAM_MESSAGE;
   }
   return errors;
 }

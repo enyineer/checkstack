@@ -50,7 +50,7 @@ const webhookUserConfigSchemaV1 = defineForm(
   z.object({
     url: field.ui(configString({}).url().max(2048), {
       label: "Webhook URL",
-      description: "Webhook URL to POST notifications to (https recommended)",
+      description: "The address Checkstack sends each notification to. Use https.",
       placeholder: "https://example.com/hooks/checkstack",
       section: "endpoint",
     }),
@@ -82,22 +82,17 @@ type WebhookUserConfig = z.infer<typeof webhookUserConfigSchemaV1>;
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Generic outgoing webhooks
-
 This channel lets each user register their own HTTPS endpoint. Checkstack POSTs a
-JSON payload to that URL for every notification the user is subscribed to.
+JSON message to that URL for every notification that person gets.
 
 - Users configure their own URL (and optional signing secret) in their personal
   notification settings.
-- URLs that resolve to the Checkstack server itself, to cloud-metadata or to
-  link-local addresses are rejected. Other private addresses are allowed, so an
-  endpoint in your own network works.
-- Set a request **timeout** below.
+- Addresses of the Checkstack server itself and internal addresses of cloud
+  providers are blocked for safety. An endpoint in your own network works.
+- **Request timeout** says how long Checkstack waits for an answer.
 `.trim();
 
 const userInstructions = `
-## Set up your webhook
-
 1. Enter the **URL** of an HTTPS endpoint you control. Checkstack must be able to
    reach it.
 2. Optionally set a **signing secret**. When set, each request includes an
@@ -107,8 +102,8 @@ const userInstructions = `
 3. The request body is a stable JSON envelope (\`version\`, \`type\`, \`title\`,
    \`body\`, \`importance\`, \`action\`, \`subjects\`, \`timestamp\`).
 
-> **Note**: Addresses of the Checkstack server itself and cloud-metadata
-> addresses are blocked. Other addresses in your own network work.
+> **Note**: Addresses of the Checkstack server itself and internal addresses
+> of cloud providers are blocked for safety. Other addresses in your own network work.
 `.trim();
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━

@@ -4,8 +4,7 @@ import {
   type FieldErrorMap,
   type JsonSchema,
 } from "@checkstack/ui";
-import { type PluginIcon } from "@checkstack/common";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { countLabel, type PluginIcon, type StatusOrNeutral } from "@checkstack/common";
 
 /**
  * Pure rules of the delivery channel list and setup page (Settings >
@@ -13,7 +12,7 @@ import type { StatusOrNeutral } from "@checkstack/common";
  * looks like and whether it changed.
  */
 
-/** A delivery strategy as `getDeliveryStrategies` returns it. */
+/** A delivery channel as `getDeliveryStrategies` returns it. */
 export interface DeliveryStrategy {
   qualifiedId: string;
   displayName: string;
@@ -31,6 +30,10 @@ export interface DeliveryStrategy {
   /** Layout config schema for admin customization (logo, colors, etc.) */
   layoutConfigSchema?: Record<string, unknown>;
   enabled: boolean;
+  /** Whether it has every setting it needs to deliver (the server's verdict). */
+  configured: boolean;
+  /** What its last deliveries say. */
+  delivery: { state: "unknown" | "working" } | { state: "failing"; reason: string };
   /** The saved settings, secrets removed. Undefined until something is saved. */
   config?: Record<string, unknown>;
   /** The secret settings that hold a stored value (a blank input keeps only these). */
@@ -81,38 +84,55 @@ export function hasConfigFields({ strategy }: { strategy: DeliveryStrategy }): b
 }
 
 /**
- * Whether required settings are still missing: the channel declares required
- * fields and nothing has been saved. A channel whose fields are all optional
- * (Slack, Discord) is never "not configured".
+ * What the list says about a channel. The server decides whether it is set up
+ * (`configured`) and how its last deliveries went (`delivery`).
  */
-export function isConfigMissing({ strategy }: { strategy: DeliveryStrategy }): boolean {
-  const required = strategy.configSchema.required;
-  const hasRequired = Array.isArray(required) && required.length > 0;
-  return hasRequired && strategy.config === undefined;
-}
-
-export type ChannelStatus = "enabled" | "disabled" | "not-configured";
+export type ChannelStatus = "not-set-up" | "off" | "on" | "working" | "not-working";
 
 /** The status of a channel: missing settings win over the on/off switch. */
-export function channelStatus({ strategy }: { strategy: DeliveryStrategy }): ChannelStatus {
-  if (isConfigMissing({ strategy })) return "not-configured";
-  return strategy.enabled ? "enabled" : "disabled";
+export function channelStatus({
+  strategy,
+}: {
+  strategy: Pick<DeliveryStrategy, "configured" | "enabled" | "delivery">;
+}): ChannelStatus {
+  if (!strategy.configured) return "not-set-up";
+  if (!strategy.enabled) return "off";
+  switch (strategy.delivery.state) {
+    case "working": {
+      return "working";
+    }
+    case "failing": {
+      return "not-working";
+    }
+    case "unknown": {
+      return "on";
+    }
+  }
 }
 
-/** The badge a status shows: one word, glyph kind. */
+/**
+ * The glyph and word of a status. "On" without deliveries has no green: nobody
+ * knows yet whether it works.
+ */
 export function statusBadgeOf({ status }: { status: ChannelStatus }): {
   status: StatusOrNeutral;
   label: string;
 } {
   switch (status) {
-    case "enabled": {
-      return { status: "up", label: "Enabled" };
+    case "working": {
+      return { status: "up", label: "Working" };
     }
-    case "not-configured": {
-      return { status: "nodata", label: "Not configured" };
+    case "not-working": {
+      return { status: "down", label: "Not working" };
     }
-    default: {
-      return { status: "paused", label: "Disabled" };
+    case "not-set-up": {
+      return { status: "nodata", label: "Not set up" };
+    }
+    case "on": {
+      return { status: "neutral", label: "On, not used lately" };
+    }
+    case "off": {
+      return { status: "neutral", label: "Off" };
     }
   }
 }
@@ -125,6 +145,8 @@ export interface ChannelRow {
   icon: PluginIcon | undefined;
   status: ChannelStatus;
   badge: { status: StatusOrNeutral; label: string };
+  /** Why it does not work, from its last delivery. */
+  reason: string | undefined;
   /** "Set up" while required settings are missing, otherwise "Edit". */
   actionLabel: "Set up" | "Edit";
 }
@@ -147,7 +169,11 @@ export function channelRows({
         icon: strategy.icon,
         status,
         badge: statusBadgeOf({ status }),
-        actionLabel: status === "not-configured" ? "Set up" : "Edit",
+        reason:
+          status === "not-working" && strategy.delivery.state === "failing"
+            ? strategy.delivery.reason
+            : undefined,
+        actionLabel: status === "not-set-up" ? "Set up" : "Edit",
       };
     });
 }
@@ -234,11 +260,6 @@ export function channelSaveSummary({
     : `Saves the ${name} settings. The channel stays off.`;
 }
 
-/** What the Test panel says it will do (and what it needs). */
-export function channelTestHint({ name }: { name: string }): string {
-  return `Sends a test message to your own ${name} address with the settings above, without saving them. Add your address under Settings > Personal > Notification settings first if you have none.`;
-}
-
 /** Why the test cannot run yet, when it cannot. */
 export function channelTestDisabledReason({
   issueCount,
@@ -265,7 +286,7 @@ export function channelSaveErrors({
 /** Short summary of the layout section when collapsed. */
 export function layoutSummary({ value }: { value: Record<string, unknown> }): string {
   const set = Object.values(value).filter((entry) => !isBlank(entry)).length;
-  return set === 0 ? "Default layout" : `${set} ${set === 1 ? "option" : "options"} set`;
+  return set === 0 ? "Default layout" : `${countLabel({ count: set, singular: "option" })} set`;
 }
 
 /**

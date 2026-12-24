@@ -1392,6 +1392,9 @@
     "oncall_whoIsOnCallForGroups": {
       "effect": "read"
     },
+    "oncall_whoIsOnCallForSchedules": {
+      "effect": "read"
+    },
     "oncall_whoIsOnCallForSystem": {
       "effect": "read"
     },
@@ -2372,6 +2375,7 @@
     "oncall.updateSchedule": "oncall_updateSchedule",
     "oncall.whoIsOnCallForGroup": "oncall_whoIsOnCallForGroup",
     "oncall.whoIsOnCallForGroups": "oncall_whoIsOnCallForGroups",
+    "oncall.whoIsOnCallForSchedules": "oncall_whoIsOnCallForSchedules",
     "oncall.whoIsOnCallForSystem": "oncall_whoIsOnCallForSystem",
     "oncall.whoIsOnCallForTeam": "oncall_whoIsOnCallForTeam",
     "outbound-proxy.describeTrustedCertificates": "outbound-proxy_describeTrustedCertificates",

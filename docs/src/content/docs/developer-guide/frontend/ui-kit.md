@@ -33,7 +33,7 @@ description: "The shared @checkstack/ui components that replace hand-rolled butt
 | A combobox popover row (`role="option"`) | `ListboxOption` |
 | A list row that is one button with free-form content (opens a drawer or detail) | `RowButton` |
 | A popover menu row (`role="menuitem"`) | `DropdownMenuItem` (`disabled`, `tone`, `dense`, `selected`) inside a `MenuList` (`ariaLabel`, `onClose`), which names the menu and brings the arrow keys |
-| `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`) |
+| `<dl>` label/value grid | `FactList` (`size`, `layout`, `columns`, `divided`, `mono`, `labelWidth`; from `10rem` up the label goes above its value on a phone) |
 | `<table>` | `Table` (`density="compact"`, `bare`) |
 | `<details>` or a hand-written `aria-expanded` row | `Disclosure` (`variant="row"`), `useDisclosure`, `SectionCard collapsible` |
 | A bordered `div` with padding | `Panel` inside a page or card; `SectionCard` / `Card` for a section |

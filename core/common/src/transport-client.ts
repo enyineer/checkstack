@@ -1,3 +1,5 @@
+import { declaringPluginId } from "./plugin-arguments";
+
 /**
  * Generic transport client interface for remote command execution.
  *
@@ -55,5 +57,10 @@ export function defineTransportPlugin<TClient>({
 }: {
   pluginMetadata: { pluginId: string };
 }): TransportPluginRef<TClient> {
-  return { pluginId: pluginMetadata.pluginId, transportClient: {} };
+  const pluginId = declaringPluginId({
+    plugin: pluginMetadata,
+    argument: "pluginMetadata",
+    what: "defineTransportPlugin",
+  });
+  return { pluginId, transportClient: {} };
 }

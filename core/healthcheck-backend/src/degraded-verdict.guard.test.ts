@@ -4,7 +4,8 @@ import { join, relative } from "node:path";
 import { healthProblemSeverity } from "@checkstack/healthcheck-common";
 import { severityImportance } from "@checkstack/problems-common";
 import { evaluateHealthStatus } from "./state-evaluator";
-import { mapHealthStatus, rollupStatus } from "./status-page/rollup";
+import { rollupOverallStatus } from "@checkstack/status-page-common";
+import { resolvePublicSystemStatus } from "./status-page/rollup";
 
 /**
  * Guard: `degraded` is its own verdict everywhere a check status travels. A
@@ -44,11 +45,11 @@ describe("degraded verdict is never collapsed", () => {
   });
 
   it("the status page shows degraded as degraded, not as an outage", () => {
-    expect(mapHealthStatus("degraded")).toBe("degraded");
-    expect(rollupStatus([mapHealthStatus("healthy"), mapHealthStatus("degraded")])).toBe(
-      "degraded",
-    );
-    expect(mapHealthStatus("unhealthy")).toBe("major_outage");
+    const status = (health: "up" | "degraded" | "down") =>
+      resolvePublicSystemStatus({ health, issues: [] });
+    expect(status("degraded")).toBe("degraded");
+    expect(rollupOverallStatus([status("up"), status("degraded")])).toBe("degraded");
+    expect(status("down")).toBe("major_outage");
   });
 
   it("no source maps a non-healthy status straight to unhealthy", () => {

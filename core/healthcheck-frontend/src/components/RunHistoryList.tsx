@@ -1,7 +1,6 @@
 import React from "react";
 import { Skeleton, VirtualList, cn, useDateFormatters } from "@checkstack/ui";
 import { Archive, GitCompare } from "lucide-react";
-import { RESULT_VERDICT_WORD, type ResultVerdict } from "@checkstack/common";
 import type { AggregatedBucket } from "@checkstack/healthcheck-common";
 import type { RunHistoryRow } from "./runHistoryRows.logic";
 import {
@@ -12,19 +11,12 @@ import {
   type HealthCheckRunDetailed,
 } from "./HealthCheckRunsTable";
 import { HealthStatusPill } from "./HealthStatusPill";
+import { RunsEmptyState } from "./RunsEmptyState";
 import {
   kindStyles,
   type HealthDisplayKind,
 } from "./healthcheckDisplay.logic";
-import { decidingRuleText, runVerdict } from "./run-viewer.logic";
-
-const VERDICT_DISPLAY: Record<ResultVerdict, { kind: HealthDisplayKind; label: string }> = {
-  passed: { kind: "up", label: RESULT_VERDICT_WORD.passed },
-  degraded: { kind: "degraded", label: RESULT_VERDICT_WORD.degraded },
-  failed: { kind: "down", label: RESULT_VERDICT_WORD.failed },
-  transportFailure: { kind: "down", label: RESULT_VERDICT_WORD.transportFailure },
-  error: { kind: "down", label: RESULT_VERDICT_WORD.error },
-};
+import { runOutcome, runReason } from "./run-viewer.logic";
 
 export interface RunHistoryListProps {
   rows: RunHistoryRow<HealthCheckRunDetailed>[];
@@ -47,7 +39,9 @@ export interface RunHistoryListProps {
    * "Removed environment", which is only true if the full list was supplied.
    */
   environmentLabels: EnvironmentLabel[];
-  emptyMessage: string;
+  /** A filter is set: an empty list then says so and offers to clear it. */
+  filtered: boolean;
+  onClearFilters: () => void;
   /** Height classes for the scroll container. */
   className?: string;
 }
@@ -65,7 +59,7 @@ function estimateRowSize({
 }): number {
   switch (item.kind) {
     case "run": {
-      return 76;
+      return 92;
     }
     case "retentionDivider": {
       return 40;
@@ -114,7 +108,8 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
   loading,
   isStale,
   environmentLabels,
-  emptyMessage,
+  filtered,
+  onClearFilters,
   className,
 }) => {
   const formatters = useDateFormatters();
@@ -139,13 +134,8 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
 
   if (rows.length === 0) {
     return (
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground",
-          className,
-        )}
-      >
-        {emptyMessage}
+      <div className={className}>
+        <RunsEmptyState filtered={filtered} onClear={onClearFilters} />
       </div>
     );
   }
@@ -178,13 +168,13 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
         getKey={rowKey}
         estimateSize={estimateRowSize}
         scrollToIndex={selectedIndex === -1 ? undefined : selectedIndex}
-        className="h-full rounded-md border"
+        className="h-full rounded-md border border-border bg-card"
         renderItem={({ item }) => {
           switch (item.kind) {
             case "run": {
               const run = item.run;
-              const verdict = VERDICT_DISPLAY[runVerdict(run)];
-              const deciding = decidingRuleText(run);
+              const verdict = runOutcome(run);
+              const deciding = runReason(run);
               const selected = run.id === selectedRunId;
               const marked = run.id === markedRunId;
               // Roving tabindex: the selected run (or the first when none is
@@ -212,14 +202,14 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                     <span
                       className={cn(
                         "absolute inset-y-0 left-0 w-1",
-                        kindStyles[verdict.kind].accent,
+                        kindStyles[verdict.status].accent,
                       )}
                       aria-hidden
                     />
                   )}
                   <div className="flex items-center justify-between gap-2 pl-1">
                     <span className="flex items-center gap-1.5">
-                      <HealthStatusPill status={verdict.kind} label={verdict.label} />
+                      <HealthStatusPill status={verdict.status} label={verdict.word} />
                       {marked && (
                         <span className="flex items-center gap-0.5 text-xs text-muted-foreground">
                           <GitCompare className="h-3 w-3" aria-hidden />
@@ -232,7 +222,7 @@ export const RunHistoryList: React.FC<RunHistoryListProps> = ({
                     </span>
                   </div>
                   {deciding && (
-                    <p className="mt-1 truncate pl-1 text-xs text-muted-foreground" title={deciding}>
+                    <p className="mt-1 line-clamp-2 pl-1 text-xs text-foreground [overflow-wrap:anywhere]" title={deciding}>
                       {deciding}
                     </p>
                   )}

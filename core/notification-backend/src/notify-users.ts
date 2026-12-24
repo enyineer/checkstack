@@ -3,7 +3,10 @@ import { inArray } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import { extractErrorMessage, resolveText } from "@checkstack/common";
-import { qualifyNotificationUrls } from "@checkstack/notification-common";
+import {
+  qualifyNotificationUrls,
+  type NotificationDetails,
+} from "@checkstack/notification-common";
 import type { FanOutAcknowledge } from "./external-delivery";
 import type {
   ExternalDelivery,
@@ -17,6 +20,7 @@ export interface NotifyUsersInput {
   userIds: string[];
   title: string;
   body: string;
+  details?: NotificationDetails;
   importance?: NotifyUsersImportance;
   urgency: "normal" | "page";
   action?: { label: string; url: string };
@@ -117,6 +121,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
           importance,
           collapseKey: input.collapseKey,
           subjects: input.subjects,
+          details: input.details,
           idempotencyKey: input.idempotencyKey,
         })),
       )
@@ -166,6 +171,7 @@ export function createNotifyUsers(deps: NotifyUsersDeps) {
             notification: {
               title: input.title,
               body: input.body,
+              details: input.details,
               importance,
               urgency: input.urgency,
               ...(input.callFlowId ? { callFlowId: input.callFlowId } : {}),

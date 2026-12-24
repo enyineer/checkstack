@@ -73,9 +73,9 @@ export const MetricStreamConfigSchema = z.object({
    * later reclaims series that stop reporting. */
   seriesCap: field
     .number({
-      label: "Series cap",
+      label: "Series to keep",
       description:
-        "Maximum distinct series kept. New series past the cap are dropped and counted; existing series keep updating.",
+        "A series is one metric with one set of labels. New series above the limit are not stored; the others keep their values.",
       unit: "series",
       integer: true,
       min: 100,
@@ -86,8 +86,8 @@ export const MetricStreamConfigSchema = z.object({
   /** Hours to keep minute-grain buckets before rolling them up to hourly. */
   minuteRetentionHours: field
     .duration({
-      label: "Minute buckets",
-      description: "How long minute buckets are kept before they roll up to hourly buckets.",
+      label: "Keep values per minute for",
+      description: "How long the values are kept per minute. After that they are kept per hour.",
       storedAs: "h",
       presets: ["24h", "48h", "7d"],
       min: "1h",
@@ -99,8 +99,8 @@ export const MetricStreamConfigSchema = z.object({
   /** Days to keep hourly buckets and important events. */
   hourlyRetentionDays: field
     .duration({
-      label: "Hourly buckets and events",
-      description: "How long hourly buckets and important events are kept.",
+      label: "Keep values per hour for",
+      description: "How long the values per hour and the important events are kept.",
       storedAs: "d",
       presets: ["30d", "90d", "365d"],
       min: "1d",
@@ -112,10 +112,10 @@ export const MetricStreamConfigSchema = z.object({
   /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
   softDatapointsPerMinute: field
     .number({
-      label: "Soft rate limit",
+      label: "Values to accept per minute",
       description:
-        "Datapoints accepted per minute before senders are asked to back off. 0 turns the limit off.",
-      unit: "datapoints/min",
+        "Senders are asked to try again later when more values arrive. 0 turns the limit off.",
+      unit: "values/min",
       integer: true,
       min: 0,
       max: 100_000_000,
@@ -126,9 +126,9 @@ export const MetricStreamConfigSchema = z.object({
   /** Hard cap on datapoints accepted in a single ingest request (400/partial). */
   maxDatapointsPerRequest: field
     .number({
-      label: "Max datapoints per request",
-      description: "Hard cap on datapoints accepted in one ingest request.",
-      unit: "datapoints",
+      label: "Values to accept per request",
+      description: "A request with more values is cut off after this many.",
+      unit: "values",
       integer: true,
       min: 1,
       max: 1_000_000,

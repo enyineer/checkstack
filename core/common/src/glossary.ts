@@ -51,6 +51,8 @@ export const GLOSSARY = [
     except: "The product of somebody else calls its own thing an instance, or a pod in Kubernetes.",
   },
   { use: "Expires in", not: ["ttl"] },
+  { use: "Network access", not: ["egress"] },
+  { use: "Files a script can see", not: ["confinement"] },
   { use: "Search and navigation statistics", not: ["findability"] },
   { use: "Usage reports", not: ["usage reporting"] },
   { use: "Run", not: ["execution"] },

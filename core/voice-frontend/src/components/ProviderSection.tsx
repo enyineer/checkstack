@@ -3,6 +3,7 @@ import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   VoiceApi,
+  voiceSettingsPage,
   type SpeechReadiness,
   type VoiceProviderInfo,
 } from "@checkstack/voice-common";
@@ -17,6 +18,7 @@ import {
   OptionCardGroup,
   LoadingSpinner,
   QueryErrorState,
+  SettingsLink,
   SettingsSaveBar,
   type JsonSchema,
 } from "@checkstack/ui";
@@ -130,9 +132,7 @@ function ProviderForm({
         >
           {provider.active
             ? "Places calls now"
-            : provider.usesPlatformSpeech
-              ? "Step 2: Use this provider"
-              : "Use this provider"}
+            : "Use this provider"}
         </Button>
       </SettingsSaveBar>
       {blockReason !== undefined && !provider.active && (
@@ -148,7 +148,7 @@ function ProviderForm({
   );
 }
 
-/** The voice provider settings: which provider places calls and its credentials. */
+/** The phone provider settings: which provider places calls and its credentials. */
 export function ProviderSection(): React.ReactElement {
   const client = usePluginClient(VoiceApi);
   const providers = client.listProviders.useGatedQuery({}, { gcTime: 0 });
@@ -161,7 +161,7 @@ export function ProviderSection(): React.ReactElement {
     return (
       <QueryErrorState
         error={providers.error}
-        resource="the voice providers"
+        resource="the phone providers"
         onRetry={() => void providers.refetch()}
       />
     );
@@ -169,7 +169,7 @@ export function ProviderSection(): React.ReactElement {
   if (providers.state === "denied")
     return (
       <p className="text-sm text-muted-foreground">
-        You may not see the voice providers.
+        You may not see the phone providers.
       </p>
     );
   if (providers.state !== "ready") return <LoadingSpinner />;
@@ -185,30 +185,32 @@ export function ProviderSection(): React.ReactElement {
     <div className="space-y-4">
       {statusFailed && (
         <Alert tone="warning">
-          <AlertTitle>Could not check the speech engine</AlertTitle>
+          <AlertTitle>Could not check the voices</AlertTitle>
           <AlertDescription>
-            The status of the text-to-speech engine could not be read.
+            Checkstack could not find out whether calls have a voice to speak
+            with. Reload the page to try again.
           </AlertDescription>
         </Alert>
       )}
       {tts && !tts.available && (
         <Alert tone="danger">
-          <AlertTitle>No speech engine</AlertTitle>
+          <AlertTitle>Calls have no voice</AlertTitle>
           <AlertDescription>
-            {tts.reason ?? "No text-to-speech engine is available."} Calls
-            cannot be placed until one is.
+            {tts.reason ?? "No voice is ready."} Calls cannot be placed until
+            one is ready. See{" "}
+            <SettingsLink page={voiceSettingsPage} section="speech" />.
           </AlertDescription>
         </Alert>
       )}
       {list.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          No voice provider is installed. Install a provider plugin (SIP or
+          No phone provider is installed. Install a provider plugin (SIP or
           Twilio) to place calls.
         </p>
       ) : (
         <>
           <OptionCardGroup
-            ariaLabel="Voice providers"
+            ariaLabel="Phone providers"
             columns={3}
             value={selected?.id}
             onValueChange={setSelectedId}

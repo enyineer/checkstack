@@ -20,6 +20,9 @@
       "path": "../healthcheck-backend"
     },
     {
+      "path": "../healthcheck-common"
+    },
+    {
       "path": "../notification-backend"
     },
     {

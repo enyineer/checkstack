@@ -1,3 +1,4 @@
+import { loadErrorText, userFacingError } from "@checkstack/common";
 import type { DataFrame } from "@checkstack/dashboards-common";
 import type { GatedRead } from "@checkstack/frontend-api";
 
@@ -11,12 +12,15 @@ export interface PanelQueryRead {
    * neutral "pick a system" state, never the error state.
    */
   needsInput?: string;
+  /** The data source is not installed: an error that trying again cannot fix. */
+  notInstalled?: boolean;
 }
 
-/** A query of the panel that did not produce data, for the header badges. */
+/** A query of the panel that failed. */
 export interface PanelQueryProblem {
   refId: string;
-  message: string;
+  /** Put into words where it is shown (`QueryErrorState`), never here. */
+  error: Error;
 }
 
 /**
@@ -29,30 +33,33 @@ export type PanelBodyState =
   | { kind: "denied" }
   /** Nothing to draw until the reader picks something (a neutral prompt). */
   | { kind: "needs-input"; message: string }
+  | { kind: "not-installed" }
   | { kind: "error"; problems: PanelQueryProblem[] }
   | { kind: "data"; frames: DataFrame[] };
 
-/** What a panel's header shows next to its title. */
-export interface PanelHeaderState {
+/** What a panel says about its queries besides drawing their data. */
+export interface PanelQueryStatus {
   /** A query is in flight (initial load or background refresh). */
   fetching: boolean;
-  /** Queries that failed (the error badge). */
+  /** Queries that failed. */
   errors: PanelQueryProblem[];
-  /** Queries the caller may not read (the no-access badge). */
+  /** Queries the caller may not read (refused by the app or by the server). */
   denied: string[];
 }
 
-/** PURE: the header badges of a panel from its query reads. */
-export function panelHeaderState({
+/** PURE: how the queries of a panel went, from their reads. */
+export function panelQueryStatus({
   results,
 }: {
   results: readonly PanelQueryRead[];
-}): PanelHeaderState {
+}): PanelQueryStatus {
   const errors: PanelQueryProblem[] = [];
   const denied: string[] = [];
   for (const { refId, read } of results) {
-    if (read.state === "error") errors.push({ refId, message: read.error.message });
     if (read.state === "denied") denied.push(refId);
+    if (read.state !== "error") continue;
+    if (userFacingError({ error: read.error }).kind === "denied") denied.push(refId);
+    else errors.push({ refId, error: read.error });
   }
   return {
     fetching: results.some(
@@ -67,12 +74,13 @@ export function panelHeaderState({
  * PURE: the body of a panel from its query reads.
  *
  * - Any READY read: the visualization draws the ready frames (the failed or
- *   denied queries are reported by the header badges).
+ *   denied queries are named under it, see `partialResultNote`).
  * - Otherwise a query that needs the reader to pick something (a system):
  *   the neutral "needs input" prompt, never an error.
  * - Otherwise a query still loading (or not started yet): loading.
  * - Otherwise a failed query: the error state, never "no data".
- * - Otherwise every query is denied: "no access".
+ * - Otherwise a denied query: "no access".
+ * - Otherwise no data source is installed: that, without "Try again".
  * - No queries at all: data with no frames (text panels, dividers).
  */
 export function panelBodyState({
@@ -96,7 +104,40 @@ export function panelBodyState({
   ) {
     return { kind: "loading" };
   }
-  const problems = panelHeaderState({ results }).errors;
+  const problems = panelQueryStatus({
+    results: results.filter(({ notInstalled }) => !notInstalled),
+  }).errors;
   if (problems.length > 0) return { kind: "error", problems };
-  return { kind: "denied" };
+  return results.every(({ notInstalled }) => notInstalled)
+    ? { kind: "not-installed" }
+    : { kind: "denied" };
+}
+
+function queryNames(refIds: string[]): string {
+  return `${refIds.length === 1 ? "query" : "queries"} ${refIds.join(", ")}`;
+}
+
+/**
+ * PURE: the line under a panel that draws only some of its queries, so a chart
+ * never looks complete when it is not. `undefined` when nothing is missing (or
+ * nothing is drawn: the body then says why).
+ */
+export function partialResultNote({
+  results,
+}: {
+  results: readonly PanelQueryRead[];
+}): string | undefined {
+  if (!results.some(({ read }) => read.state === "ready")) return undefined;
+  const { errors, denied } = panelQueryStatus({ results });
+  const waiting = results.flatMap(({ refId, needsInput }) =>
+    needsInput === undefined ? [] : [refId],
+  );
+  const parts = [
+    ...(errors.length > 0
+      ? [loadErrorText({ thing: queryNames(errors.map(({ refId }) => refId)) })]
+      : []),
+    ...(denied.length > 0 ? [`You do not have access to ${queryNames(denied)}.`] : []),
+    ...(waiting.length > 0 ? [`No system picked for ${queryNames(waiting)}.`] : []),
+  ];
+  return parts.length === 0 ? undefined : parts.join(" ");
 }

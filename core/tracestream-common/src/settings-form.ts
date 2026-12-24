@@ -52,15 +52,14 @@ export const traceStreamSettingsForm = defineForm(
       STREAM_DETAILS_SECTION,
       {
         id: "sampling",
-        title: "Sampling",
+        title: "What to keep",
         description:
-          "Tail sampling decides per complete trace whether its spans are kept. Every trace keeps a summary.",
+          "Every trace keeps a summary. Choose which ones also keep all their steps.",
       },
-      { id: "caps", title: "Cardinality and rate" },
+      { id: "caps", title: "Limits" },
       {
         id: "retention",
-        title: "Retention",
-        description: "Retention is tiered: spans of retained traces, summaries of every trace, then aggregates.",
+        title: "How long to keep it",
       },
     ],
   },

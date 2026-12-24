@@ -31,7 +31,7 @@ describe("blockSummary", () => {
         displayName: "System health",
         config: { items: [{ systemId: "a" }, { systemId: "b" }, { systemId: "c" }] },
       }),
-    ).toBe("System health · 3 items");
+    ).toBe("System health · 3 systems");
   });
 
   it("leads with the block heading when the author set one", () => {

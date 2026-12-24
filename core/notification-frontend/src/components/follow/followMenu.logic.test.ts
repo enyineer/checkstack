@@ -1,12 +1,18 @@
 import { describe, expect, it } from "bun:test";
 import type { FollowSetting } from "@checkstack/notification-common";
 import {
+  alertTypeReason,
   followButtonLabel,
   followMenuAction,
+  followMenuTitle,
   followStatusLine,
+  showsFollowSettings,
   toggleAlertType,
   withImportance,
   type AlertTypeEntry,
+  type FollowMenuStatus,
+  type FollowScope,
+  type NamedAlertType,
 } from "./followMenu.logic";
 
 const INC = "incident.incidents";
@@ -105,39 +111,143 @@ describe("withImportance", () => {
   });
 });
 
+const one = { kind: "one" as const, label: "checkout-api" };
+const incidents = { kind: "all" as const, things: "incidents" };
+const everything = { kind: "everything" as const };
+const scopes: FollowScope[] = [one, incidents, everything];
+const kinds = ["following", "inherited", "muted", "off"] as const;
+const named = (entry: AlertTypeEntry, title: string): NamedAlertType => ({ ...entry, title });
+const viaAll = (state: AlertTypeEntry["state"]): AlertTypeEntry => ({
+  alertTypeId: INC,
+  state,
+  via: { targetTypeId: "notification.everything", resourceKey: "*", label: "Everything" },
+});
+
 describe("followButtonLabel", () => {
-  it("names the alert type on list pages and the parent when inherited", () => {
-    expect(followButtonLabel({ kind: "off", alertTypeTitle: "Incidents" })).toBe("Follow incidents");
-    expect(followButtonLabel({ kind: "inherited", viaLabel: "Production" })).toBe("Following via Production");
+  it("says what the page is about in every state, never why", () => {
+    for (const scope of scopes) {
+      for (const kind of kinds) {
+        const label = followButtonLabel({ kind, scope });
+        expect(label).not.toMatch(/everything|\bvia\b/i);
+        expect(label).toMatch(/^(Follow|Following|Muted)( incidents)?$/);
+      }
+    }
   });
 
-  it("never writes \"via Everything\" for the instance-wide follow", () => {
-    expect(followButtonLabel({ kind: "inherited", viaLabel: "Everything" })).toBe("Following everything");
+  it("names the alerts only on a list page", () => {
+    expect(followButtonLabel({ kind: "inherited", scope: one })).toBe("Following");
+    expect(followButtonLabel({ kind: "off", scope: incidents })).toBe("Follow incidents");
+    expect(followButtonLabel({ kind: "following", scope: incidents })).toBe("Following incidents");
   });
 });
 
-describe("followMenuAction and followStatusLine", () => {
+describe("followMenuTitle", () => {
+  it("is the thing, or all of its kind", () => {
+    expect(scopes.map((scope) => followMenuTitle({ scope }))).toEqual([
+      "checkout-api",
+      "All incidents",
+      "Everything",
+    ]);
+  });
+});
+
+describe("followMenuAction", () => {
   const via = { kind: "inherited" as const, via: { label: "Production" } };
   it("offers exactly one action for each state", () => {
-    const action = (status: Parameters<typeof followMenuAction>[0]["status"], direct: FollowSetting | null) =>
-      followMenuAction({ status, direct, isEverything: false }).kind;
+    const action = (status: FollowMenuStatus, direct: FollowSetting | null) =>
+      followMenuAction({ status, direct, scope: one }).kind;
     expect(action({ kind: "off" }, null)).toBe("follow");
     expect(action({ kind: "following" }, follow(null))).toBe("unfollow");
     expect(action(via, null)).toBe("mute");
     expect(action(via, mute([INC]))).toBe("unmute");
     expect(action({ kind: "muted" }, mute(null))).toBe("unmute");
-    expect(followMenuAction({ status: via, direct: null, isEverything: true }).kind).toBe("follow");
+    expect(followMenuAction({ status: via, direct: null, scope: everything }).kind).toBe("follow");
   });
 
-  it("says why alerts arrive", () => {
-    expect(followStatusLine({ status: via, direct: null })).toBe(
-      "You get these alerts because you follow Production.",
+  it("offers Follow on a list page although other alerts are followed", () => {
+    expect(
+      followMenuAction({ status: { kind: "off" }, direct: follow([MNT]), scope: incidents }).kind,
+    ).toBe("follow");
+  });
+
+  it("names what a mute turns off", () => {
+    expect(followMenuAction({ status: via, direct: null, scope: one }).hint).toBe(
+      "Turns off every alert about checkout-api.",
     );
-    expect(followStatusLine({ status: via, direct: mute([INC]) })).toBe(
+  });
+});
+
+describe("followStatusLine", () => {
+  const line = ({
+    via,
+    direct = null,
+    alertTypes,
+  }: {
+    via: string;
+    direct?: FollowSetting | null;
+    alertTypes: NamedAlertType[];
+  }) =>
+    followStatusLine({
+      status: { kind: "inherited", via: { label: via } },
+      direct,
+      scope: one,
+      alertTypes,
+    });
+
+  it("says why alerts arrive", () => {
+    const group = [named(viaGroup("following"), "Incidents")];
+    expect(line({ via: "Production", alertTypes: group })).toBe(
+      "You follow Production, so this one is included.",
+    );
+    expect(line({ via: "Production", direct: mute([MNT]), alertTypes: group })).toBe(
       "You get the checked alerts because you follow Production.",
     );
-    expect(followStatusLine({ status: { kind: "off" }, direct: null })).toBe(
-      "You get no alerts about this.",
+  });
+
+  it("only says \"everything\" when that is what is followed", () => {
+    const inc = named(viaAll("following"), "Incidents");
+    const other = named({ alertTypeId: MNT, state: "off" }, "Maintenance");
+    expect(line({ via: "Everything", alertTypes: [inc] })).toBe(
+      'You follow "Incidents" everywhere, so this one is included.',
     );
+    expect(line({ via: "Everything", alertTypes: [inc, { ...inc, alertTypeId: MNT }] })).toBe(
+      "You follow everything, so this one is included.",
+    );
+    expect(line({ via: "Everything", alertTypes: [inc, other] })).toBe(
+      "You get the checked alerts because you follow them everywhere.",
+    );
+  });
+
+  it("speaks about all incidents on the incidents page", () => {
+    const say = (kind: "following" | "off") =>
+      followStatusLine({ status: { kind }, direct: null, scope: incidents });
+    expect(say("following")).toBe("You get alerts about all incidents you can see.");
+    expect(say("off")).toBe("You only get alerts about the incidents you follow one by one.");
+  });
+});
+
+describe("alertTypeReason", () => {
+  it("explains a row only when the first line does not", () => {
+    const entry = named(viaGroup("following"), "Incidents");
+    const reason = (status: FollowMenuStatus, e = entry) =>
+      alertTypeReason({ entry: e, status, alertTypes: [e] });
+    expect(reason({ kind: "inherited", via: { label: "Production" } })).toBeUndefined();
+    expect(reason({ kind: "following" })).toBe("On because you follow Production");
+    expect(reason({ kind: "following" }, named(viaGroup("muted"), "Incidents"))).toBe(
+      "Off because you muted Production",
+    );
+    expect(reason({ kind: "off" }, named(here("off"), "Incidents"))).toBeUndefined();
+  });
+});
+
+describe("showsFollowSettings", () => {
+  it("hides settings of a wider follow on a list page", () => {
+    const shows = (direct: FollowSetting | null, scope: FollowScope = incidents) =>
+      showsFollowSettings({ scope, direct, alertTypeId: INC });
+    expect(shows(follow([INC]))).toBe(true);
+    expect(shows(follow([INC, MNT]))).toBe(false);
+    expect(shows(follow(null))).toBe(false);
+    expect(shows(follow(null), one)).toBe(true);
+    expect(shows(mute(null), one)).toBe(false);
   });
 });

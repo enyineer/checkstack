@@ -3,7 +3,7 @@ title: "Connect Twilio for voice calls"
 description: "Let Checkstack phone people through your Twilio account: credentials, the public webhook address, signature checks and a test call."
 ---
 
-The **Twilio** voice provider places phone calls through your Twilio account. The callee hears the call flow's prompts and can press keys ("press 1 to acknowledge") or, in a listen step, answer by speaking; Twilio recognizes the words and Checkstack acts on them. This page covers what to prepare in Twilio and what to enter in Checkstack.
+The **Twilio** phone provider places phone calls through your Twilio account. The callee hears the call flow's prompts and can press keys ("press 1 to acknowledge") or, in a listen step, answer by speaking; Twilio recognizes the words and Checkstack acts on them. This page covers what to prepare in Twilio and what to enter in Checkstack.
 
 ## Before you start
 
@@ -18,7 +18,7 @@ You need:
 
 ## Settings
 
-Open Settings, then Organization, then **Voice calls**, choose **Twilio** and fill in:
+Open **Settings > Organization > Voice calls > Phone provider**, choose **Twilio** and fill in:
 
 | Setting | Meaning |
 |---------|---------|

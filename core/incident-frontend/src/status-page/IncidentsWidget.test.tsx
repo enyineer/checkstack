@@ -55,7 +55,7 @@ describe("incidents renderer", () => {
     // The pill shows the owner-supplied label, else the raw severity (CSS capitalizes it).
     expect(q.getByText("major")).toBeTruthy();
     expect(q.getByText("Monitoring")).toBeTruthy();
-    expect(q.getByText("Affected: Payments")).toBeTruthy();
+    expect(q.getByText("Affected systems: Payments")).toBeTruthy();
   });
 
   it("lists a resolved incident under the recently-resolved header", () => {

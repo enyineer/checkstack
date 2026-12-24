@@ -36,9 +36,7 @@ test.describe("notifications & subscriptions", () => {
     // filter or mark as read, so none of those controls is drawn.
     await expect(page.getByText("No notifications yet", { exact: true })).toBeVisible();
     await expect(
-      page.getByText(
-        "No notifications yet. Follow a system, group or incident and what happens to it shows up here.",
-      ),
+      page.getByText("New alerts from the systems you follow appear here."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   });
@@ -127,7 +125,7 @@ test.describe("notifications & subscriptions", () => {
     const discordRow = page.getByRole("listitem").filter({
       hasText: "Get notifications in Discord",
     });
-    await expect(discordRow.getByText("Disabled")).toBeVisible();
+    await expect(discordRow.getByText("Off", { exact: true })).toBeVisible();
 
     // Opening the row leads to the channel's setup page: Test and Status
     // sections, and the enable switch starts off.
@@ -139,7 +137,7 @@ test.describe("notifications & subscriptions", () => {
       page.getByRole("heading", { name: "Discord", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("switch", { name: /Enable this channel/ }),
+      page.getByRole("switch", { name: /Use this channel/ }),
     ).not.toBeChecked();
     await expect(
       page.getByRole("button", { name: "Run test" }),
@@ -156,8 +154,8 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
 
     // The delivery-attempts inspector is a section too; empty on a fresh DB.
-    await page.getByRole("tab", { name: "Delivery attempts" }).click();
-    await expect(page.getByText("No delivery attempts yet")).toBeVisible();
+    await page.getByRole("tab", { name: "Deliveries" }).click();
+    await expect(page.getByText("No deliveries yet")).toBeVisible();
   });
 
   test("the navbar notification bell is present and links to the inbox", async ({

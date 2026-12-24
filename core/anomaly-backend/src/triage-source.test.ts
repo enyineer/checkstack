@@ -53,14 +53,14 @@ describe("foldAnomalyRows", () => {
 });
 
 describe("deriveAnomalyTriageDrafts", () => {
-  test("a single metric reads as a human phrase with observed vs normal and its unit", () => {
+  test("a single metric reads as a human phrase with its usual value and unit", () => {
     const [draft] = deriveAnomalyTriageDrafts({ rows: [row({})] });
     expect(draft).toMatchObject({
       kind: "anomaly.anomaly",
       severity: "warn",
       status: "degraded",
       title: "Response time above normal",
-      detail: "observed 412 ms vs normal 300 ms",
+      detail: "412 ms, usually about 300 ms",
       since: "2026-06-01T10:00:00.000Z",
       dedupeKey: "cfg-1:",
       problemHref: null,

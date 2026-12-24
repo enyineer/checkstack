@@ -36,7 +36,7 @@ describe("the outcome card editor", () => {
       const view = renderAction({ action });
       expect(view.getByLabelText(/Then says/)).toBeTruthy();
       expect(view.queryByRole("radio")).toBeNull();
-      expect(view.queryByText(/escalate to the next level/i)).toBeNull();
+      expect(view.queryByText(/escalate to the next (level|step)/i)).toBeNull();
     },
   );
 });

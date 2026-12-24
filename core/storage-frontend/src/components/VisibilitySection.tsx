@@ -11,14 +11,14 @@ import {
   IdText,
   Panel,
 } from "@checkstack/ui";
-import { visibilitySummary } from "../storage.logic";
+import { storageOptionName, visibilitySummary } from "../storage.logic";
 
 export interface VisibilitySectionProps {
   visibility: readonly PodVisibility[];
   adapters: readonly AdapterInfo[];
 }
 
-/** Whether every running instance reaches the same files through a shared folder. */
+/** Whether every running server reaches the same files through a shared folder. */
 export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
   visibility,
   adapters,
@@ -26,9 +26,7 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
   <div className="space-y-3">
     {visibility.map((entry) => {
       const summary = visibilitySummary({ visibility: entry });
-      const name =
-        adapters.find((adapter) => adapter.id === entry.adapterId)
-          ?.displayName ?? "Unknown adapter";
+      const name = storageOptionName({ adapters, id: entry.adapterId });
       return (
         <Panel key={entry.adapterId} padding="lg" className="space-y-3">
           <p className="text-base font-bold">{name}</p>
@@ -55,12 +53,10 @@ export const VisibilitySection: React.FC<VisibilitySectionProps> = ({
             </Alert>
           ) : (
             <p className="flex items-start gap-2 text-sm">
-              {summary.tone === "ok" && (
-                <CheckCircle2
-                  className="mt-0.5 size-4 shrink-0 text-status-up-text"
-                  aria-hidden
-                />
-              )}
+              <CheckCircle2
+                className="mt-0.5 size-4 shrink-0 text-status-up-text"
+                aria-hidden
+              />
               {summary.headline}
             </p>
           )}

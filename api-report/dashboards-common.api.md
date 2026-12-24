@@ -162,7 +162,7 @@ const DashboardVisibilitySchema: z.ZodEnum<{ public: "public"; authenticated: "a
 
 ### DashboardVisualizationMetadata
 ```ts
-interface DashboardVisualizationMetadata extends SlotOrdering { id: string; label: Text; description: Text; icon?: DashboardIcon; acceptsQueries: boolean; accepts: DataFrameKind[]; options: Versioned<StoredDocument>; defaultOptions: Record<string, unknown>; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; newPanelTitle?: Text; OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>; }
+interface DashboardVisualizationMetadata extends SlotOrdering { id: string; label: Text; description: Text; icon?: DashboardIcon; acceptsQueries: boolean; accepts: DataFrameKind[]; options: Versioned<StoredDocument>; defaultOptions: Record<string, unknown>; defaultSize: { w: number; h: number; }; minSize?: { w: number; h: number; }; chrome?: "card" | "none"; contentHeight?: "auto" | ((props: VisualizationContentProps) => number); newPanelTitle?: Text; OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>; }
 ```
 
 ### DashboardVisualizationSlot
@@ -182,7 +182,7 @@ type DashboardWallPayload = z.infer<typeof DashboardWallPayloadSchema>;
 
 ### DashboardWallPayloadSchema
 ```ts
-const DashboardWallPayloadSchema: z.ZodObject<{ dashboard: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodNullable<z.ZodString>; panels: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; w: z.ZodNumber; h: z.ZodNumber; }, z.core.$strip>; ...[len=4832 sha1=a715c2192dd0]
+const DashboardWallPayloadSchema: z.ZodObject<{ dashboard: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodNullable<z.ZodString>; panels: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y: z.ZodNumber; w: z.ZodNumber; h: z.ZodNumber; }, z.core.$strip>; ...[len=5660 sha1=c8dd1f619629]
 ```
 
 ### DashboardWallScope
@@ -217,7 +217,7 @@ type DataFrameKind = DataFrame["kind"];
 
 ### DataFrameSchema
 ```ts
-const DataFrameSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; otherCount: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; notice: z.ZodOptional<z.ZodString>; }, z. ...[len=1332 sha1=1fddf4c39ad9]
+const DataFrameSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; otherCount: z.ZodOptional<z.ZodNumber>; merged: z.ZodOptional<z.ZodObject<{ size: z.ZodNumber; counts ...[len=1746 sha1=0de586d240a1]
 ```
 
 ### DataSourceAiGuide
@@ -345,6 +345,11 @@ type LogsOptions = z.infer<typeof LogsOptionsSchema>;
 const LogsOptionsSchema: z.ZodObject<{ showTime: z.ZodDefault<z.ZodBoolean>; wrapLines: z.ZodDefault<z.ZodBoolean>; sortOrder: z.ZodDefault<z.ZodEnum<{ desc: "desc"; asc: "asc"; }>>; }, z.core.$strip>
 ```
 
+### MergedPoints
+```ts
+interface MergedPoints { size: number; counts: boolean; reduced: Record<Reducer, number | null>; }
+```
+
 ### MissingCapability
 ```ts
 interface MissingCapability { capabilityId: string; title: string; publicSafe: boolean; }
@@ -442,7 +447,7 @@ type TableCell = string | number | null;
 
 ### TableColumn
 ```ts
-interface TableColumn { key: string; label: string; type: TableColumnType; unit?: DashboardUnit; }
+interface TableColumn { key: string; label: string; type: TableColumnType; unit?: DashboardUnit; labelKey?: string; }
 ```
 
 ### TableColumnType
@@ -507,7 +512,7 @@ const ThresholdsSchema: z.ZodObject<{ mode: z.ZodDefault<z.ZodEnum<{ none: "none
 
 ### TimeSeries
 ```ts
-interface TimeSeries { id: string; name: string; unit?: DashboardUnit; points: TimeSeriesPoint[]; otherCount?: number; }
+interface TimeSeries { id: string; name: string; unit?: DashboardUnit; points: TimeSeriesPoint[]; otherCount?: number; merged?: MergedPoints; }
 ```
 
 ### TimeSeriesFrame
@@ -543,6 +548,11 @@ type UpdateDashboardInput = z.infer<typeof UpdateDashboardInputSchema>;
 ### UpdateDashboardInputSchema
 ```ts
 const UpdateDashboardInputSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodOptional<z.ZodString>; description: z.ZodOptional<z.ZodNullable<z.ZodString>>; tags: z.ZodOptional<z.ZodArray<z.ZodString>>; panels: z.ZodOptional<z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; title: z.ZodDefault<z.ZodString>; description: z.ZodOptional<z.ZodString>; gridPos: z.ZodObject<{ x: z.ZodNumber; y ...[len=1220 sha1=05a626ef2f3c]
+```
+
+### VisualizationContentProps
+```ts
+type VisualizationContentProps = Pick<VisualizationProps, "frames" | "options" | "width">;
 ```
 
 ### VisualizationOptionsEditorProps
@@ -602,7 +612,7 @@ type WallPanelSnapshot = z.infer<typeof WallPanelSnapshotSchema>;
 
 ### WallPanelSnapshotSchema
 ```ts
-const WallPanelSnapshotSchema: z.ZodObject<{ panelId: z.ZodString; widget: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional< ...[len=3850 sha1=846b2b498d5b]
+const WallPanelSnapshotSchema: z.ZodObject<{ panelId: z.ZodString; widget: z.ZodOptional<z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional< ...[len=4678 sha1=72257048803b]
 ```
 
 ### WallQueryState
@@ -612,7 +622,7 @@ type WallQueryState = z.infer<typeof WallQueryStateSchema>;
 
 ### WallQueryStateSchema
 ```ts
-const WallQueryStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; otherCount ...[len=1888 sha1=005da7ee474d]
+const WallQueryStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumber; v: z.ZodNullable<z.ZodNumber>; }, z.core.$strip>>; otherCount ...[len=2302 sha1=2c60d55158d0]
 ```
 
 ### WallWidgetState
@@ -622,7 +632,7 @@ type WallWidgetState = z.infer<typeof WallWidgetStateSchema>;
 
 ### WallWidgetStateSchema
 ```ts
-const WallWidgetStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumbe ...[len=1827 sha1=c81a512e8768]
+const WallWidgetStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ status: z.ZodLiteral<"ok">; visualization: z.ZodString; title: z.ZodOptional<z.ZodString>; frames: z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"timeseries">; series: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; unit: z.ZodOptional<z.ZodString>; points: z.ZodArray<z.ZodObject<{ t: z.ZodNumbe ...[len=2241 sha1=5e762eca26af]
 ```
 
 ### WidgetPanelOptionsSchema
@@ -750,6 +760,11 @@ function findPublicAccessGaps({ requirements, registry, anonymousRules, }: { req
 function framesToTable({ frames, reducer, }: { frames: DataFrame[]; reducer?: Reducer; }): TableFrame
 ```
 
+### mergePoints
+```ts
+function mergePoints({ series, max, }: { series: TimeSeries; max: number; }): TimeSeries
+```
+
 ### migrateStoredDocument
 ```ts
 function migrateStoredDocument({ document, versioned, }: { document: StoredDocument; versioned: Pick<Versioned<StoredDocument>, "version" | "migrations">; }): StoredDocument
@@ -772,7 +787,7 @@ function readExploreQueryParams({ params, }: { params: URLSearchParams; }): Expl
 
 ### reduceSeries
 ```ts
-function reduceSeries({ points, reducer, }: { points: TimeSeriesPoint[]; reducer: Reducer; }): number | null
+function reduceSeries({ series, reducer, }: { series: Pick<TimeSeries, "points" | "merged">; reducer: Reducer; }): number | null
 ```
 
 ### resolveDataSourceRequirement

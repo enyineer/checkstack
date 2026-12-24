@@ -44,6 +44,6 @@ export const sandboxPolicyChangedHook = defineHook({
   id: "sandbox-policy.changed",
   legacyIds: ["script-sandbox.policy-changed"],
   version: 1,
-  description: "The script sandbox policy changed.",
+  description: "The script safety settings changed.",
   payload: SandboxPolicyChangedPayloadSchema,
 });

@@ -1,12 +1,11 @@
-import { CHANGES_SAVED } from "@checkstack/common";
 import { useRef } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { useStreamSettingsPart } from "@checkstack/telemetry-frontend";
 import {
   Input,
   Label,
   Button,
   DeleteIconButton,
-  SettingsSaveBar,
   Panel,
   useEditorForm,
   SettingsSection,
@@ -39,12 +38,12 @@ const FIELD_META: Record<
   { label: string; pathExample: string; regexExample: string }
 > = {
   traceId: {
-    label: "Trace id",
+    label: "Trace ID",
     pathExample: "ctx.trace_id",
     regexExample: "trace_id=([0-9a-f]+)",
   },
   spanId: {
-    label: "Span id",
+    label: "Step ID",
     pathExample: "ctx.span_id",
     regexExample: "span_id=([0-9a-f]+)",
   },
@@ -76,9 +75,8 @@ function FieldRuleEditor({
       <Label>{meta.label}</Label>
       <div className="space-y-2">
         <p className="text-xs text-muted-foreground">
-          Attribute paths, tried in order. The first string value found wins
-          (dot notation into the line attributes, e.g.{" "}
-          <code>{meta.pathExample}</code>).
+          Where it stands in the attributes of a line. The first one found is
+          used, for example <code>{meta.pathExample}</code>.
         </p>
         <div className="space-y-2">
           {form.attributePaths.map((row) => (
@@ -87,7 +85,7 @@ function FieldRuleEditor({
                 value={row.path}
                 disabled={disabled}
                 placeholder={meta.pathExample}
-                aria-label={`${meta.label} attribute path`}
+                aria-label={`${meta.label} attribute`}
                 className="min-w-0 flex-1 font-mono text-xs"
                 onChange={(e) =>
                   setPaths(
@@ -100,7 +98,7 @@ function FieldRuleEditor({
               <DeleteIconButton
                 type="button"
                 disabled={disabled}
-                label={`Remove ${meta.label} attribute path`}
+                label={`Remove ${meta.label} attribute`}
                 onClick={() =>
                   setPaths(form.attributePaths.filter((r) => r.id !== row.id))
                 }
@@ -120,23 +118,23 @@ function FieldRuleEditor({
           }
         >
           <Plus className="size-4" />
-          Add path
+          Add an attribute
         </Button>
       </div>
 
       <div className="space-y-2">
         <Label className="text-xs font-medium text-muted-foreground" optional>
-          Body regex
+          Regular expression
         </Label>
         <p className="text-xs text-muted-foreground">
-          Applied to the line body when no attribute path matched;
-          capture group 1 is the id (e.g. <code>{meta.regexExample}</code>).
+          Used on the message when no attribute holds it. The part in brackets is
+          the ID, for example <code>{meta.regexExample}</code>.
         </p>
         <Input
           value={form.bodyRegex}
           disabled={disabled}
           placeholder={meta.regexExample}
-          aria-label={`${meta.label} body regex`}
+          aria-label={`${meta.label} regular expression`}
           className="font-mono text-xs"
           onChange={(e) => onChange({ ...form, bodyRegex: e.target.value })}
         />
@@ -173,33 +171,35 @@ export function TraceExtractionSection({
   const mintId = () => `path-new-${nextId.current++}`;
 
   const updateMutation = client.updateStream.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the trace extraction rules" },
+    toast: { fail: "Could not save how to find the trace" },
     gateInput: { id: stream.id },
   });
 
-  const disabled = !canManage || updateMutation.isPending;
-
-  const handleSave = () => {
+  const { pending } = useStreamSettingsPart({
+    id: "trace-ids",
+    dirty: editor.dirty,
+    canSave: canManage,
+    reset: editor.reset,
     // `{}` (not undefined) clears any previously-saved rules, since the config
     // merge replaces the key with whatever we send.
-    void editor.submit((value) =>
-      updateMutation.mutateAsync({
-        id: stream.id,
-        body: { config: { traceExtraction: formToTraceExtraction(value) ?? {} } },
-      }),
-    );
-  };
+    save: () =>
+      editor.submit((value) =>
+        updateMutation.mutateAsync({
+          id: stream.id,
+          body: { config: { traceExtraction: formToTraceExtraction(value) ?? {} } },
+        }),
+      ),
+  });
+  const disabled = !canManage || pending;
 
   return (
     <SettingsSection
       id="trace-correlation"
-      title="Trace correlation"
+      title="Find the trace of a line"
       description={
         <>
-          Pull trace and span ids out of sources that don&apos;t send them
-          natively (plain-text logs, syslog, custom JSON). Rules apply only when
-          a line has no id yet - OTLP ids always win. Extracted ids are
-          normalized (dashes stripped, lowercased) before they are stored.
+          Read the trace ID from logs that do not send it on their own, such as
+          plain text or syslog. A line that already has one keeps it.
         </>
       }
     >
@@ -215,15 +215,6 @@ export function TraceExtractionSection({
           />
         ))}
       </div>
-      {canManage && (
-        <SettingsSaveBar
-          className="mt-4"
-          dirty={editor.dirty}
-          pending={updateMutation.isPending}
-          onSave={handleSave}
-          onDiscard={editor.reset}
-        />
-      )}
     </SettingsSection>
   );
 }

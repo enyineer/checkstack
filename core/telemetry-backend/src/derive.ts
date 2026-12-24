@@ -33,7 +33,7 @@ import {
   type EventBus,
   type HookUnsubscribe,
 } from "@checkstack/backend-api";
-import { type Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   type SourceBinding,
   type TelemetryRecord,
@@ -341,7 +341,7 @@ export function createDeriveDispatcher({
       });
       await recordSuccess(entry.row.id);
     } catch (error) {
-      await recordFailure(entry.row.id, String(error));
+      await recordFailure(entry.row.id, extractErrorMessage(error));
       logger.warn(
         `telemetry derive: source ${entry.row.id} process failed: ${String(error)}`,
       );

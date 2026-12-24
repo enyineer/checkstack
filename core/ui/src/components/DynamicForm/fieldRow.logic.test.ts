@@ -26,6 +26,15 @@ describe("isMarkedOptional", () => {
       expect(isMarkedOptional({ key, schema: { properties, required: ["url"] } })).toBe(false);
     }
   });
+
+  it("makes no claim about a field that only some choices show", () => {
+    const properties: Record<string, JsonSchemaProperty> = {
+      url: text,
+      signIn: { ...text, enum: ["apiKey", "password"] },
+      apiKey: { ...text, "x-hidden-when": { signIn: ["password"] } },
+    };
+    expect(isMarkedOptional({ key: "apiKey", schema: { properties, required: ["url"] } })).toBe(false);
+  });
 });
 
 describe("fieldHint", () => {

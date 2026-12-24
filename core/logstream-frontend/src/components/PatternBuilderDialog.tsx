@@ -17,9 +17,9 @@ import {
   ResultViewer,
   DialogCancel,
 } from "@checkstack/ui";
-import { extractErrorMessage, doneText } from "@checkstack/common";
+import { userFacingErrorText, doneText, loadErrorText } from "@checkstack/common";
 import { LogstreamApi } from "@checkstack/logstream-common";
-import { Sparkles, Wand2 } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { useDebouncedValue } from "@checkstack/ui";
 import {
   WILDCARD,
@@ -53,7 +53,7 @@ export interface PatternBuilderDialogProps {
    * Convert a raw pasted log line into a masked template, server-side (the
    * `maskLine` proc). Masking MUST run on the backend so the builder can never
    * drift from the ingest matcher, so when this is omitted the paste box is
-   * hidden and the operator authors a raw template in advanced mode instead.
+   * hidden and the pattern is typed by hand instead.
    */
   maskLine?: (body: string) => Promise<string>;
   /** Called with the new pattern id so the Patterns tab can highlight it. */
@@ -126,7 +126,9 @@ export function PatternBuilderDialog({
     onError: (error) => {
       // A failure (a duplicate template is a friendly 409) shows the server's
       // message inline rather than as a toast, right above the buttons.
-      setConflictError(extractErrorMessage(error, "Could not create the pattern."));
+      setConflictError(
+        userFacingErrorText({ error, fallback: "Could not create the pattern." }),
+      );
     },
   });
 
@@ -150,7 +152,7 @@ export function PatternBuilderDialog({
       setChips(templateToChips(masked));
       setPasteInput("");
     } catch (error) {
-      setPasteError(extractErrorMessage(error));
+      setPasteError(userFacingErrorText({ error }));
     } finally {
       setPasting(false);
     }
@@ -172,11 +174,9 @@ export function PatternBuilderDialog({
     if (!canSave) {
       // Create stays enabled; pressing it says what is missing.
       setBlockedReason(
-        showPasteBox
-          ? "Paste a log line and turn it into a pattern first."
-          : template.trim() === ""
-            ? "Enter a template first."
-            : "Keep at least one fixed word: a pattern of only wildcards matches every line.",
+        template.trim() === ""
+          ? "Enter a pattern first."
+          : "Keep at least one fixed word: a pattern without one matches every line.",
       );
       return;
     }
@@ -202,16 +202,18 @@ export function PatternBuilderDialog({
         <DialogHeader>
           <DialogTitle>New pattern</DialogTitle>
           <DialogDescription>
-            Click the parts of the line that vary between log lines: each one
-            becomes a wildcard that matches any value. A new pattern classifies
-            new lines from now on; existing lines are not reclassified.
+            {showPasteBox
+              ? "Start from a log line you want to find again."
+              : advanced
+                ? "Type the words that stay the same. New lines that match belong to this pattern."
+                : "Click the parts that change from line to line. New lines that match belong to this pattern."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           {advanced ? (
             <div className="space-y-1.5">
-              <Label htmlFor="pattern-raw-template">Template</Label>
+              <Label htmlFor="pattern-raw-template">Pattern</Label>
               <Textarea
                 id="pattern-raw-template"
                 value={rawTemplate}
@@ -227,14 +229,14 @@ export function PatternBuilderDialog({
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                Type the fixed skeleton and use{" "}
+                Write{" "}
                 <code className="rounded bg-surface-inset px-1">{WILDCARD}</code>{" "}
-                for each part that varies.
+                for each part that changes.
               </p>
             </div>
           ) : showPasteBox ? (
             <div className="space-y-1.5">
-              <Label htmlFor="pattern-paste">Paste a sample log line</Label>
+              <Label htmlFor="pattern-paste">Log line</Label>
               <Textarea
                 id="pattern-paste"
                 value={pasteInput}
@@ -251,23 +253,12 @@ export function PatternBuilderDialog({
                 autoFocus
               />
               {pasteError && <FormError>{pasteError}</FormError>}
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => void handlePaste()}
-                  disabled={pasting}
-                >
-                  <Wand2 className="size-4" />
-                  {pasting ? "Reading line..." : "Turn into a pattern"}
-                </Button>
-              </div>
             </div>
           ) : chips.length > 0 ? (
             <ChipEditor chips={chips} onToggle={handleToggleChip} />
           ) : (
             <p className="rounded-md border bg-surface-inset p-3 text-sm text-muted-foreground">
-              Switch to advanced mode below to author a template by hand.
+              Choose "Type it by hand" below to write the pattern.
             </p>
           )}
 
@@ -289,7 +280,7 @@ export function PatternBuilderDialog({
             size="sm"
             onClick={advanced ? exitAdvanced : enterAdvanced}
           >
-            {advanced ? "Back to guided" : "Advanced: edit the raw template"}
+            {advanced ? "Back to clicking" : "Type it by hand"}
           </Button>
           <div className="flex gap-2">
             <DialogCancel
@@ -298,13 +289,24 @@ export function PatternBuilderDialog({
             >
               Cancel
             </DialogCancel>
-            <Button
-              type="button"
-              onClick={handleSave}
-              disabled={createMutation.isPending}
-            >
-              {createMutation.isPending ? "Creating..." : "Create pattern"}
-            </Button>
+            {/* One main button per step (DEF-60). */}
+            {showPasteBox ? (
+              <Button
+                type="button"
+                onClick={() => void handlePaste()}
+                disabled={pasting}
+              >
+                {pasting ? "Reading the line..." : "Next"}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={handleSave}
+                disabled={createMutation.isPending}
+              >
+                {createMutation.isPending ? "Creating..." : "Create pattern"}
+              </Button>
+            )}
           </div>
         </DialogFooter>
       </DialogContent>
@@ -334,8 +336,8 @@ function ChipEditor({
                 onClick={() => onToggle(index)}
                 title={
                   chip.toggleable
-                    ? "Wildcard - click to make this a fixed word"
-                    : "Detected as a value - always a wildcard"
+                    ? "Can be anything. Click to make it a fixed word."
+                    : "Found as a value, so it can always be anything."
                 }
                 icon={<Sparkles aria-hidden />}
                 className="font-mono"
@@ -348,7 +350,7 @@ function ChipEditor({
             <Chip
               key={key}
               onClick={() => onToggle(index)}
-              title="Click to make this a wildcard"
+              title="Click if this part changes from line to line"
               className="font-mono"
             >
               {chip.text}
@@ -357,8 +359,7 @@ function ChipEditor({
         })}
       </Panel>
       <p className="text-xs text-muted-foreground">
-        Highlighted parts are wildcards. Click any word to switch it between
-        fixed and wildcard.
+        Highlighted parts can be anything. Click a word to switch it.
       </p>
     </div>
   );
@@ -389,7 +390,7 @@ function LivePreview({
   if (!active) {
     return (
       <Panel surface="inset" className="text-xs text-muted-foreground">
-        Mark at least one fixed word to preview matches.
+        Keep at least one fixed word to see which lines match.
       </Panel>
     );
   }
@@ -398,7 +399,7 @@ function LivePreview({
     <Panel surface="inset" className="space-y-2">
       {isError ? (
         <p className="text-xs text-muted-foreground">
-          Preview is unavailable right now. You can still save the pattern.
+          {loadErrorText({ thing: "the matching lines" })} You can still create the pattern.
         </p>
       ) : (
         <>

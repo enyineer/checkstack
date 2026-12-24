@@ -71,6 +71,24 @@ describe.skipIf(!process.env.CHECKSTACK_SCAFFOLD_MONOREPO)(
       }
       run(["bun", "install"]);
       run(["bun", "run", "generate"]);
+      // Checks that compare with the base branch need one. The checkout of this
+      // job is shallow, so the plugins become a commit on top of HEAD, as a
+      // contributor's are (the worktree is detached: no branch moves).
+      run(["git", "add", "--all"]);
+      run([
+        "git",
+        "-c",
+        "user.name=scaffold",
+        "-c",
+        "user.email=scaffold@localhost",
+        "-c",
+        "commit.gpgsign=false",
+        "commit",
+        "--quiet",
+        "--no-verify",
+        "--message",
+        "feat: add the scaffolded plugins",
+      ]);
     }, 1_800_000);
 
     afterAll(() => {

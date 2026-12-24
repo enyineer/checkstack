@@ -81,18 +81,18 @@ export const AuthErrorPage = () => {
           )}
         </CardContent>
         <CardFooter className="flex gap-2 justify-center">
-          <Link to={resolveRoute(authRoutes.routes.login)}>
-            <Button variant="primary">
+          <Button variant="primary" asChild>
+            <Link to={resolveRoute(authRoutes.routes.login)}>
               <LogIn className="mr-2 h-4 w-4" />
               {view.suggestConnect ? "Sign in" : "Try again"}
-            </Button>
-          </Link>
-          <Link to="/">
-            <Button variant="secondary">
+            </Link>
+          </Button>
+          <Button variant="secondary" asChild>
+            <Link to="/">
               <Home className="mr-2 h-4 w-4" />
               Go home
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         </CardFooter>
       </Card>
     </div>

@@ -3,6 +3,7 @@ import {
   defineNotificationStrategy,
   type NotificationStrategy,
 } from "../core/notification-backend-api/src/index";
+import { isChannelConfigured } from "../core/notification-backend/src/channel-state";
 import { backstageStrategy } from "../plugins/notification-backstage-backend/src/index";
 import { discordStrategy } from "../plugins/notification-discord-backend/src/index";
 import { gotifyStrategy } from "../plugins/notification-gotify-backend/src/index";
@@ -43,6 +44,21 @@ const CHANNELS: Array<{
   { name: "webex", strategy: webexStrategy },
   { name: "webhook", strategy: webhookStrategy },
 ] as never;
+
+/**
+ * The least an admin has to enter for each channel. A channel that is not
+ * listed needs nothing: its defaults are enough, so it is set up from the
+ * start and never says "Not set up".
+ */
+const MINIMUM: Record<string, Record<string, unknown>> = {
+  backstage: { baseUrl: "https://backstage.example.com", token: "t" },
+  gotify: { serverUrl: "https://gotify.example.com" },
+  pushover: { apiToken: "t" },
+  smtp: { host: "smtp.example.com", fromAddress: "checkstack@example.com" },
+  teams: { tenantId: "contoso.onmicrosoft.com", clientId: "c", clientSecret: "s" },
+  telegram: { botToken: "t" },
+  webex: { botToken: "t" },
+};
 
 const BODY =
   "**Checkout down** - see [the runbook](https://x.test/rb) and `kubectl get pods`.";
@@ -122,6 +138,34 @@ describe("built-in notification channels", () => {
         if (strategy.messageFormat.id === "html") {
           expect(link).not.toContain("<!channel>");
         }
+      });
+
+      it("has guides that point to a field by its name (DEF-55)", () => {
+        const guideOf = (guide: unknown): string =>
+          typeof guide === "function"
+            ? String((guide as (input: object) => string)({ publicBaseUrl: undefined }))
+            : String(guide ?? "");
+        const guides = [
+          strategy.adminInstructions,
+          strategy.userInstructions,
+          strategy.team?.instructions,
+        ].map(guideOf);
+        expect(guides.some((guide) => guide !== "")).toBe(true);
+        for (const guide of guides) {
+          // The guide can stand anywhere on the page, beside or over the fields.
+          expect(guide).not.toMatch(/\b(?:above|below|SSRF|link-local)\b|\u2192|\u2014/i);
+          // The page has a title already.
+          expect(guide.trimStart()).not.toMatch(/^#/);
+        }
+      });
+
+      it("is set up with its needed settings, and only then", async () => {
+        const stored = strategy.config.schema.parse(MINIMUM[name] ?? {});
+        const configured = (saved: unknown) =>
+          isChannelConfigured({ strategy: strategy as never, stored: saved });
+        expect(configured(stored)).toBe(true);
+        // Nothing saved: enough only for a channel that needs nothing.
+        expect(configured(undefined)).toBe(!(name in MINIMUM));
       });
 
       it("keeps its contact resolution's requirements", () => {

@@ -37,6 +37,7 @@
     "@checkstack/backend-api": "workspace:*",
     "@checkstack/cache-utils": "workspace:*",
     "@checkstack/common": "workspace:*",
+    "@checkstack/integration-backend-api": "workspace:*",
     "@checkstack/notification-backend-api": "workspace:*",
     "@checkstack/notification-common": "workspace:*",
     "@checkstack/outbound-proxy-backend-api": "workspace:*",

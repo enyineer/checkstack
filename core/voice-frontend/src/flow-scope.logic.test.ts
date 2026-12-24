@@ -15,12 +15,12 @@ const names = new Map([["t1", "Payments"]]);
 describe("flow scope labels", () => {
   it("names the team a flow belongs to", () => {
     const f = flow({ kind: "team", teamId: "t1" });
-    expect(flowScopeLabel({ flow: f, teamNames: names })).toBe("Team: Payments");
+    expect(flowScopeLabel({ flow: f, teamNames: names })).toBe("Payments");
     expect(flowDefaultLabel({ flow: f, teamNames: names })).toBe("Default for Payments");
   });
   it("falls back to a generic name for a team the caller cannot see", () => {
     const f = flow({ kind: "team", teamId: "nope" });
-    expect(flowScopeLabel({ flow: f, teamNames: names })).toBe("Team: A team");
+    expect(flowScopeLabel({ flow: f, teamNames: names })).toBe("A team");
     expect(flowDefaultLabel({ flow: f, teamNames: names })).toBe("Default for a team");
   });
   it("calls a global flow everyone's", () => {

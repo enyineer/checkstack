@@ -2,7 +2,13 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, test } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { Info } from "lucide-react";
-import { Alert, AlertContent, AlertIcon } from "./Alert";
+import {
+  Alert,
+  AlertContent,
+  AlertDescription,
+  AlertIcon,
+  AlertTitle,
+} from "./Alert";
 
 afterEach(cleanup);
 
@@ -33,6 +39,20 @@ describe("Alert layout", () => {
     );
     expect(row(container).children).toHaveLength(2);
     expect(row(container).children[1].textContent).toBe("Text with emphasis.");
+  });
+
+  test("a title and a description placed directly are one block, not two columns", () => {
+    const { container } = render(
+      <Alert>
+        <AlertIcon>
+          <Info />
+        </AlertIcon>
+        <AlertTitle>No AI connection</AlertTitle>
+        <AlertDescription>Add one first.</AlertDescription>
+      </Alert>,
+    );
+    expect(row(container).children).toHaveLength(2);
+    expect(row(container).children[1].children).toHaveLength(2);
   });
 
   test("composed children keep their own layout", () => {

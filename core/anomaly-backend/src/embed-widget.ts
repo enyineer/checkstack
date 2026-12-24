@@ -153,7 +153,7 @@ const activeSectionWidget = defineEmbedWidget({
   id: "activeSection",
   surface: "entity-section",
   label: "Anomalies",
-  description: "The confirmed anomalies on the systems this entity links to.",
+  description: "The confirmed anomalies on the linked systems.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "anomaly.listAnomaliesPage", inputMapping: { systemIds: "systemIds" } },
   layout: LAYOUT,

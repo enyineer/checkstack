@@ -20,6 +20,7 @@ import {
 } from "@checkstack/ui";
 import { Antenna, Plus } from "lucide-react";
 import {
+  STREAM_KIND_WORDS,
   TelemetryApi,
   telemetryAccess,
   telemetryResourceTypes,
@@ -42,7 +43,7 @@ export interface StreamSourcesSectionProps {
 /**
  * Embeddable "Sources" section for a stream detail page. Lists the telemetry
  * source instances bound to this stream for its signal and lets managers add,
- * edit, delete, test and (for webhook types) rotate them.
+ * edit, delete and test them.
  *
  * SELF-HIDING: renders nothing when the signal has no contributed source types
  * AND the stream has no bound sources, so a stream page shows no empty shell
@@ -137,9 +138,7 @@ export function StreamSourcesSection({
           <div>
             <CardTitle>Sources</CardTitle>
             <CardDescription>
-              Pluggable sources that ingest telemetry into this stream, whether
-              pushed to an endpoint, pulled on a schedule, received on a webhook,
-              or accepted by a listener.
+              What sends {STREAM_KIND_WORDS[signal].data} to this stream.
             </CardDescription>
           </div>
           {canCreate && sourceTypes.length > 0 && (
@@ -155,7 +154,7 @@ export function StreamSourcesSection({
           <EmptyState
             icon={<Antenna className="h-6 w-6" />}
             title={emptyStateTitle({ resource: "sources", scope: sourcesRead.scope })}
-            description="Create a source to push, pull, or receive telemetry into this stream."
+            description={`Create a source that sends ${STREAM_KIND_WORDS[signal].data} to this ${STREAM_KIND_WORDS[signal].singular}.`}
             actions={
               canCreate && sourceTypes.length > 0 ? (
                 <Button onClick={openCreate}>

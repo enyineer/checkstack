@@ -55,7 +55,7 @@ const WALL_MAX_DATA_POINTS = 300;
 
 /** Message of the tile a widget panel becomes on a wall screen. */
 export const WIDGET_UNSUPPORTED_MESSAGE =
-  "Not available on wall screens: this widget loads its data in the browser.";
+  "Not available on wall screens: this panel loads its data in the browser.";
 
 /** The creator as a principal the access checks understand. */
 export function creatorPrincipal(creator: TriageWallCreator): AuthUser {
@@ -312,7 +312,7 @@ export function createDashboardWallView(
     } catch (error) {
       if (error instanceof UncachedState) return error.state;
       deps.onReaderError({ dataSourceId: `widget:${widgetId}`, error });
-      return { status: "error", message: loadErrorText({ thing: "this widget" }) };
+      return { status: "error", message: loadErrorText({ thing: "this panel" }) };
     }
   }
 

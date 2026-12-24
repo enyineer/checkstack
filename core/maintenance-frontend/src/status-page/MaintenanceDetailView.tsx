@@ -1,14 +1,14 @@
 import React from "react";
-import { Wrench } from "lucide-react";
-import { preloadMarkdownHtml, StatusBadge, statusKindStyles } from "@checkstack/ui";
+import { preloadMarkdownHtml, StatusBadge } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
   type PublicEventDetailContext,
 } from "@checkstack/status-page-common";
 import {
-  BackLink,
+  AffectedSystems,
   Description,
+  DetailHeading,
   DetailShell,
   ErrorShell,
   LoadingShell,
@@ -53,40 +53,32 @@ export const PublicMaintenanceDetailView: React.FC<PublicEventDetailContext> = (
 
   useDocumentTitle({ title: data?.title });
 
-  if (read.state === "loading") return <LoadingShell />;
+  const at = { slug, backHref };
+  if (read.state === "loading") return <LoadingShell {...at} />;
   if (read.state === "error") {
-    return (
-      <ErrorShell
-        backHref={backHref}
-        slug={slug}
-        error={read.error}
-        onRetry={() => void read.refetch()}
-      />
-    );
+    return <ErrorShell {...at} onRetry={() => void read.refetch()} />;
   }
   // Denied (published pages switched off for anonymous) or no such item.
-  if (!data) return <NotFoundShell backHref={backHref} slug={slug} kind="Maintenance" />;
+  if (!data) return <NotFoundShell {...at} kind="Maintenance" />;
 
   return (
-    <DetailShell slug={slug} backHref={backHref}>
-      <BackLink href={backHref} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Wrench
-          className={`size-5 ${statusKindStyles[maintenanceStatusKind(data.status)].text}`}
-        />
-        <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
-        {/* Maintenance carries no severity, so its LIFECYCLE gets the hue -
-            one colored dimension per row (see `StatusBadge`). */}
-        <StatusBadge status={maintenanceStatusKind(data.status)} size="sm" label={maintenanceStatusLabel(data.status)} />
-      </div>
-      <p className="mt-2 text-sm tabular-nums text-muted-foreground">
-        {formatAtRange({ from: data.startAt, to: data.endAt })}
-      </p>
-      {data.systems.length > 0 && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Affecting: {data.systems.join(", ")}
-        </p>
-      )}
+    <DetailShell {...at}>
+      <DetailHeading
+        kind="Scheduled maintenance"
+        title={data.title}
+        badges={
+          // Maintenance carries no severity, so its LIFECYCLE gets the hue -
+          // one colored dimension per row (see `StatusBadge`).
+          <StatusBadge
+            status={maintenanceStatusKind(data.status)}
+            size="sm"
+            label={maintenanceStatusLabel(data.status)}
+          />
+        }
+      >
+        <p>{formatAtRange({ from: data.startAt, to: data.endAt })}</p>
+        <AffectedSystems systems={data.systems} />
+      </DetailHeading>
       {/* What the maintenance involves. */}
       <Description
         description={data.description}

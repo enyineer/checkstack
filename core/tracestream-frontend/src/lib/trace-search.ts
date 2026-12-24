@@ -20,8 +20,6 @@ export interface TraceSearchFilters {
   maxDurationMs: number | null;
   /** Exact trace id lookup; when set, other facets are ignored server-side. */
   traceId: string | null;
-  from: Date | null;
-  to: Date | null;
 }
 
 export const EMPTY_TRACE_FILTERS: TraceSearchFilters = {
@@ -31,8 +29,6 @@ export const EMPTY_TRACE_FILTERS: TraceSearchFilters = {
   minDurationMs: null,
   maxDurationMs: null,
   traceId: null,
-  from: null,
-  to: null,
 };
 
 /** True when any facet narrows the result set (drives a "clear" affordance). */
@@ -45,37 +41,6 @@ export function hasActiveTraceFilters(filters: TraceSearchFilters): boolean {
     filters.maxDurationMs !== null ||
     (filters.traceId !== null && filters.traceId.trim().length > 0)
   );
-}
-
-/**
- * Fallback "last 24 hours" window used while the user has not picked a range.
- * The end is quantized UP to the next minute boundary so every call within the
- * same minute yields an identical window (stable query keys, no refetch flash).
- */
-export function defaultTraceRange({ now = Date.now() }: { now?: number } = {}): {
-  startDate: Date;
-  endDate: Date;
-} {
-  const end = Math.ceil(now / 60_000) * 60_000;
-  return {
-    startDate: new Date(end - 24 * 60 * 60 * 1000),
-    endDate: new Date(end),
-  };
-}
-
-/** The user's explicit window, else the quantized 24h fallback. */
-export function effectiveTraceRange({
-  from,
-  to,
-  now = Date.now(),
-}: {
-  from: Date | null;
-  to: Date | null;
-  now?: number;
-}): { startDate: Date; endDate: Date } {
-  return from && to
-    ? { startDate: from, endDate: to }
-    : defaultTraceRange({ now });
 }
 
 export interface ToTraceSearchInput {

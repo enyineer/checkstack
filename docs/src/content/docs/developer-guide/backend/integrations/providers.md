@@ -18,6 +18,9 @@ interface IntegrationProvider<TConnection = unknown>
   /** Setup help shown on the provider's connections page. */
   documentation?: ProviderDocumentation;
 
+  /** What uses its connections, as a plural phrase. Default "Automations". */
+  usedBy?: Text;
+
   /** Called when an operator clicks "Test connection". */
   testConnection?(params: { config: TConnection }): Promise<ConnectionTestOutcome>;
 
@@ -306,13 +309,40 @@ Resolve `connectionStoreRef` inside `execute` (and `dryRun`) rather than at regi
 > [!IMPORTANT]
 > Never cast `connection.config` to a hand-written type. A stored config that no longer matches the schema throws `ConnectionConfigInvalidError` (field paths only, never values) instead of reaching your code malformed. `getConnectionWithCredentials` on the store is for platform code that handles every provider generically (masking, secret reporting).
 
+## Say what uses a connection
+
+A connection can be deleted while something still needs it, so the question before that lists what uses it by name. A plugin that stores connection ids of its own (automations, on-call schedules and voice calls do) reports them through `connectionUsageExtensionPoint`:
+
+```ts
+import { connectionUsageExtensionPoint } from "@checkstack/integration-backend-api";
+
+env.getExtensionPoint(connectionUsageExtensionPoint).register({
+  id: pluginMetadata.pluginId,
+  label: "Report",
+  // The rule that lets a person see the object.
+  access: { pluginMetadata, rule: reportAccess.read },
+  listUses: async ({ connectionId }) => {
+    const rows = await db
+      .select({ id: reports.id, name: reports.name })
+      .from(reports)
+      .where(eq(reports.connectionId, connectionId));
+    return rows.map((row) => ({ objectId: row.id, objectName: row.name }));
+  },
+});
+```
+
+Return every use. The platform names only those the person may read, by the global rule or by a team grant on `objectId`, and counts the rest. Read shared storage, so that every server answers the same. When `listUses` throws, the question says that not everything could be checked.
+
+The answer is also a read of the API: `integration.getConnectionUsage`.
+
 ## Best practices
 
 1. Use `secret({ id })` for every credential: API keys, tokens, passwords.
 2. Bound every string field (`.max(...)`) so a stored config cannot grow without limit.
 3. Implement `testConnection` so operators can validate a connection before an automation depends on it.
 4. Return `[]` from `getConnectionOptions` when a dependent field is not filled in yet, instead of throwing.
-5. Evolve the connection schema with a new `Versioned` version and a `migrationChain`; never change a released version in place.
+5. Set `usedBy` when something other than automations uses your connections, for example `usedBy: "On-call schedules"`. The page of the provider and the save bar say it.
+6. Evolve the connection schema with a new `Versioned` version and a `migrationChain`; never change a released version in place.
 
 ## Testing providers
 

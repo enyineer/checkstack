@@ -9,14 +9,14 @@ import {
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { incidentRoutes } from "@checkstack/incident-common";
-import { problemsRoutes } from "@checkstack/problems-common";
+import { IncidentApi, incidentRoutes } from "@checkstack/incident-common";
+import { ProblemsApi, problemsRoutes } from "@checkstack/problems-common";
 import { oncallRoutes, type Page } from "@checkstack/oncall-common";
 import {
   NotFound,
   Card,
   FactList,
-  LoadingSpinner,
+  MetaLine,
   PageLayout,
   QueryBoundary,
   SectionCard,
@@ -30,17 +30,68 @@ import { PageActions } from "../components/PageActions";
 import { pageStatus } from "../components/PageStatus";
 import { PageTimeline } from "../components/PageTimeline";
 import {
-  acknowledgementLine,
   describeSyncLink,
-  escalationCountdown,
+  escalationLine,
+  handledBy,
   positionLabel,
+  stepPlanOf,
+  stepPlans,
+  type StepPlan,
 } from "../pages.logic";
 
-const Facts: React.FC<{ page: Page }> = ({ page }) => {
+/**
+ * A link that carries the name of what it opens. While the name is not known
+ * (or could not be read) the alert's own title stands in: an alert about a
+ * problem or an incident takes its title from it. Plain text for somebody who
+ * may not open the target.
+ */
+const NamedLink: React.FC<{
+  canOpen: boolean;
+  to: string;
+  name: string | undefined;
+  fallback: string;
+}> = ({ canOpen, to, name, fallback }) =>
+  canOpen ? (
+    <Link to={to} className={linkClass}>
+      {name ?? fallback}
+    </Link>
+  ) : (
+    <>{fallback}</>
+  );
+
+/** The step count and the readable policy of an alert ("Step 2 of 3"). */
+function usePolicyOf({ page }: { page: Page | undefined }) {
+  const client = usePluginClient(OncallApi);
+  const read = client.getPolicy.useGatedQuery(
+    { id: page?.policyId ?? "" },
+    { enabled: !!page?.policyId },
+  );
+  const policy = readyData(read) ?? undefined;
+  const plan = page
+    ? stepPlanOf({
+        page,
+        plans: stepPlans({ policies: policy ? [policy] : [] }),
+      })
+    : undefined;
+  return { policy, plan };
+}
+
+const Facts: React.FC<{
+  page: Page;
+  plan: StepPlan | undefined;
+  canOpenPolicy: boolean;
+}> = ({ page, plan, canOpenPolicy }) => {
   const now = useNow({ intervalMs: 15_000 });
   const { dateTime: stamp } = useDateFormatters();
-  const countdown = escalationCountdown({ page, now });
-  const ack = acknowledgementLine({ page });
+  const problemRead = usePluginClient(ProblemsApi).getProblem.useGatedQuery(
+    { id: page.problemId ?? "" },
+    { enabled: !!page.problemId, retry: false },
+  );
+  const incidentRead = usePluginClient(IncidentApi).getIncident.useGatedQuery(
+    { id: page.incidentId ?? "" },
+    { enabled: !!page.incidentId, retry: false },
+  );
+  const handler = handledBy({ page });
   return (
     <Card className="p-4">
       <FactList
@@ -63,36 +114,54 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
           !!page.problemId && {
             label: "Problem",
             value: (
-              <Link
+              <NamedLink
+                canOpen={!isObjectMissing(problemRead)}
                 to={resolveRoute(problemsRoutes.routes.detail, {
                   problemId: page.problemId,
                 })}
-                className={linkClass}
-              >
-                Open the problem
-              </Link>
+                name={readyData(problemRead)?.title}
+                fallback={page.title}
+              />
             ),
           },
           !!page.incidentId && {
             label: "Incident",
             value: (
-              <Link
+              <NamedLink
+                canOpen={!isObjectMissing(incidentRead)}
                 to={resolveRoute(incidentRoutes.routes.detail, {
                   incidentId: page.incidentId,
                 })}
-                className={linkClass}
-              >
-                Open the incident
-              </Link>
+                name={readyData(incidentRead)?.title}
+                fallback={page.title}
+              />
             ),
           },
           {
             label: "Escalation policy",
-            value: page.policyName ?? "Schedule only",
+            value: page.policyId ? (
+              canOpenPolicy ? (
+                <Link
+                  to={resolveRoute(oncallRoutes.routes.policyEdit, {
+                    policyId: page.policyId,
+                  })}
+                  className={linkClass}
+                >
+                  {page.policyName ?? "Unknown policy"}
+                </Link>
+              ) : (
+                (page.policyName ?? "Unknown policy")
+              )
+            ) : (
+              "None, only the people on the schedule"
+            ),
           },
           {
-            label: "Where it is",
-            value: `${positionLabel({ page })}${countdown ? `. ${countdown}` : ""}`,
+            label: page.status === "open" ? "Current step" : "Reached",
+            value:
+              page.status === "open"
+                ? escalationLine({ page, now, plan })
+                : positionLabel({ page, plan }),
           },
           {
             label: "Opened",
@@ -102,13 +171,13 @@ const Facts: React.FC<{ page: Page }> = ({ page }) => {
                 : ""
             }`,
           },
-          !!ack &&
+          !!handler &&
             !!page.acknowledgedAt && {
-              label: "Acknowledged",
-              value: `${ack}, ${stamp(page.acknowledgedAt)}`,
+              label: "Handled by",
+              value: `${handler}, since ${stamp(page.acknowledgedAt)}`,
             },
           !!page.resolvedAt && { label: "Resolved", value: stamp(page.resolvedAt) },
-          !!page.expiredAt && { label: "Expired", value: stamp(page.expiredAt) },
+          !!page.expiredAt && { label: "Ended without an answer", value: stamp(page.expiredAt) },
         ]}
       />
     </Card>
@@ -123,6 +192,8 @@ const PageDetailPageContent: React.FC = () => {
     { refetchInterval: 15_000, keepPrevious: true },
   );
   const detail = readyData(read) ?? null;
+  const { policy, plan } = usePolicyOf({ page: detail?.page });
+  const now = useNow({ intervalMs: 15_000 });
   useBreadcrumbLabel({
     routeId: oncallRoutes.routes.pageDetail.id,
     label: detail?.page.title,
@@ -131,35 +202,49 @@ const PageDetailPageContent: React.FC = () => {
   if (isObjectMissing(read)) {
     return (
       <NotFound
-        subject="page"
-        backTo={{ label: "pages", to: resolveRoute(oncallRoutes.routes.pages) }}
+        subject="on-call alert"
+        backTo={{ label: "on-call alerts", to: resolveRoute(oncallRoutes.routes.pages) }}
       />
     );
   }
 
   return (
     <PageLayout
-      title={detail?.page.title ?? "Page"}
+      title={detail?.page.title ?? "On-call alert"}
+      loadingKind="detail"
       actions={
         detail ? <PageActions page={detail.page} size="md" /> : undefined
       }
       status={detail ? pageStatus({ status: detail.page.status }) : undefined}
+      meta={
+        detail ? (
+          <MetaLine
+            facts={[
+              detail.page.systemName,
+              detail.page.status === "open" &&
+                escalationLine({ page: detail.page, now, plan }),
+              detail.page.status === "acknowledged" &&
+                `${detail.page.acknowledgedBy?.name ?? "Somebody"} is handling it`,
+            ]}
+          />
+        ) : undefined
+      }
     >
       <QueryBoundary
         query={read}
-        resource="page"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        resource="on-call alert"
+        kind="detail"
       >
         {(data) =>
           data && (
             <div className="space-y-6">
-              <Facts page={data.page} />
+              <Facts
+                page={data.page}
+                plan={plan}
+                canOpenPolicy={policy !== undefined}
+              />
               {data.syncLinks.length > 0 && (
-                <SectionCard title="Mirrored to">
+                <SectionCard title="Sent to other tools">
                   <ul className="divide-y divide-border">
                     {data.syncLinks.map((link) => (
                       <li
@@ -185,7 +270,7 @@ const PageDetailPageContent: React.FC = () => {
                             rel="noreferrer noopener"
                             className={linkClass}
                           >
-                            Open there
+                            Open in {link.providerLabel}
                           </a>
                         )}
                       </li>

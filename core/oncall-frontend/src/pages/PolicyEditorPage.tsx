@@ -10,7 +10,7 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, doneText, CHANGES_SAVED, loadErrorText, editorTitle } from "@checkstack/common";
+import { countLabel, userFacingErrorText, resolveRoute, doneText, CHANGES_SAVED, loadErrorText, editorTitle } from "@checkstack/common";
 import {
   oncallAccess,
   oncallRoutes,
@@ -68,6 +68,7 @@ import {
   newPolicyDraft,
   policyFieldAnchors,
   policyIssues,
+  stepStart,
   type LevelDraft,
   type PolicyDraft,
   type PolicySectionId,
@@ -110,7 +111,7 @@ const PolicyEditorPageContent: React.FC = () => {
       <PageLayout title={editorTitle({ kind: "escalation policy", mode: "edit" })}>
         <QueryErrorState
           error={read.error}
-          resource="the policy"
+          resource="the escalation policy"
           onRetry={() => void read.refetch()}
         />
       </PageLayout>
@@ -185,7 +186,7 @@ function PolicyEditorForm({
   );
 
   const createMutation = client.createPolicy.useGatedMutation({
-    toast: { ok: doneText({ thing: "Policy", done: "created" }), fail: "Could not create the policy" },
+    toast: { ok: doneText({ thing: "Escalation policy", done: "created" }), fail: "Could not create the escalation policy" },
     onSuccess: (created) => {
       setSavedWarnings(created.warnings);
       guard.markSaved();
@@ -200,7 +201,7 @@ function PolicyEditorForm({
     },
   });
   const updateMutation = client.updatePolicy.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the policy" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the escalation policy" },
     gateInput: { id: policy?.id ?? "" },
     onSuccess: (saved) => {
       setSavedWarnings(saved.warnings);
@@ -213,7 +214,7 @@ function PolicyEditorForm({
   const errors = derivePolicyErrors({ draft });
   const issues = policyIssues({ errors, draft });
 
-  // Who the chain reaches that cannot acknowledge beyond their own pages. A
+  // Who the chain reaches that cannot acknowledge beyond the alerts sent to them. A
   // failed or denied check shows nothing rather than a false all-clear: the
   // same list also comes back from the save.
   const levelsKey = useDebouncedValue(
@@ -241,7 +242,7 @@ function PolicyEditorForm({
     () =>
       [
         { id: "general", title: "Basics" },
-        { id: "levels", title: "Levels" },
+        { id: "levels", title: "Steps" },
       ] as const satisfies ReadonlyArray<{
         id: PolicySectionId;
         title: string;
@@ -298,14 +299,17 @@ function PolicyEditorForm({
   const saveFailure = createMutation.error ?? updateMutation.error;
   const saveError =
     saveFailure && submitAttempted && !ownerTeamError
-      ? extractErrorMessage(saveFailure, "Could not save.")
+      ? userFacingErrorText({
+          error: saveFailure,
+          fallback: "Could not save the escalation policy.",
+        })
       : undefined;
   const nameError = show(errors.name);
 
   return (
     <PageLayout
       title={editorTitle({ kind: "escalation policy", mode, name: policy?.name })}
-      subtitle="Decide who is reached first, and who next when nobody answers."
+      subtitle="Decide who is alerted first, and who next when nobody answers."
       maxWidth="full"
       allowed={gate.allowed}
       loading={gate.accessLoading}
@@ -313,10 +317,10 @@ function PolicyEditorForm({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("general")}
-          description="A name people recognize, and whether the whole chain runs again when nobody answers."
-          summary={`${draft.name.trim() || "No name yet"} - ${describeChain({ draft })}`}
+          description="A name people recognize, and whether all steps run again when nobody answers."
+          summary={`${draft.name.trim() || "No name yet"}. ${describeChain({ draft })}`}
         >
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor={policyFieldAnchors.name} required>
               Name
             </Label>
@@ -331,7 +335,7 @@ function PolicyEditorForm({
             />
             <FormError>{nameError}</FormError>
           </div>
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor="ep-description">Description</Label>
             <Input
               id="ep-description"
@@ -339,8 +343,8 @@ function PolicyEditorForm({
               onChange={(event) => update({ description: event.target.value })}
             />
           </div>
-          <div className="grid gap-2 sm:max-w-xs">
-            <Label htmlFor="ep-repeat">Repeat the whole chain</Label>
+          <div className="grid grid-cols-1 gap-2 sm:max-w-xs">
+            <Label htmlFor="ep-repeat">Repeat all steps</Label>
             <NumberInput
               id="ep-repeat"
               value={draft.repeatCount}
@@ -367,7 +371,7 @@ function PolicyEditorForm({
 
         <EditorSection
           {...editor.sectionProps("levels")}
-          description="Level 1 is reached first. If nobody acknowledges within its wait, the next level is reached too."
+          description="Step 1 is alerted at once. If nobody acknowledges within its wait, the next step is alerted too."
           summary={describeChain({ draft })}
           actions={
             <Button
@@ -379,7 +383,7 @@ function PolicyEditorForm({
               }
             >
               <Plus className="mr-1 h-3.5 w-3.5" />
-              Add level
+              Add step
             </Button>
           }
         >
@@ -389,6 +393,7 @@ function PolicyEditorForm({
                 key={level.key}
                 level={level}
                 index={index}
+                start={stepStart({ draft, index })}
                 isLast={index === draft.levels.length - 1}
                 repeatCount={draft.repeatCount}
                 error={show(errors.level[level.key])}
@@ -418,18 +423,16 @@ function PolicyEditorForm({
                 </AlertIcon>
                 <AlertContent>
                 <AlertTitle>
-                  {shownWarnings.length === 1
-                    ? "One person cannot acknowledge beyond their own pages"
-                    : `${shownWarnings.length} people cannot acknowledge beyond their own pages`}
+                  {`${countLabel({ count: shownWarnings.length, singular: "person", plural: "people" })} can only acknowledge alerts sent to them`}
                 </AlertTitle>
                 <AlertDescription>
-                  They are paged and can acknowledge each page they are paged
-                  on, but not from Home triage, and they cannot resolve pages.
-                  Give them the page operate permission to change that.
+                  They are alerted and can acknowledge the alerts sent to them,
+                  but not others from Home, and they cannot resolve any. Give
+                  them the right to respond to on-call alerts to change that.
                 </AlertDescription>
                 <ul className="mt-1 list-disc pl-5 text-sm">
                   {shownWarnings.map((warning) => (
-                    <li key={warning.userId}>
+                    <li key={warning.userId} className="break-words">
                       {warning.name ?? "Unknown person"}
                     </li>
                   ))}
@@ -444,7 +447,7 @@ function PolicyEditorForm({
 
         <EditorSaveBar
           mode={mode}
-          createLabel="Create policy"
+          createLabel="Create escalation policy"
           summary={[describeChain({ draft })]}
           issues={issues}
           dirty={dirty}
@@ -469,7 +472,9 @@ const DEFAULT_FLOW = "default";
 const LevelCard: React.FC<{
   level: LevelDraft;
   index: number;
-  /** The last level has no next level: it repeats the chain or gives up. */
+  /** When this step is alerted, counted from the start: "15 min later". */
+  start: string;
+  /** The last step has no next one: it starts over or gives up. */
   isLast: boolean;
   repeatCount: number;
   error?: string;
@@ -485,6 +490,7 @@ const LevelCard: React.FC<{
 }> = ({
   level,
   index,
+  start,
   isLast,
   repeatCount,
   error,
@@ -515,20 +521,21 @@ const LevelCard: React.FC<{
         actions={
           <DeleteIconButton
             type="button"
-            label={`Remove level ${index + 1}`}
+            label={`Remove step ${index + 1}`}
             onClick={onRemove}
           />
         }
       >
-        Level {index + 1}
+        Step {index + 1}
       </Subheading>
-      <div className="grid gap-2 sm:max-w-xs">
+      <p className="text-sm text-muted-foreground">{start}</p>
+      <div className="grid grid-cols-1 gap-2 sm:max-w-xs">
         <Label htmlFor={`${prefix}-timeout`}>
           {isLast
             ? repeatCount > 0
               ? "Wait this long before starting over"
               : "Wait this long before giving up"
-            : `Wait this long before level ${index + 2}`}
+            : `Wait this long before step ${index + 2}`}
         </Label>
         <NumberInput
           id={`${prefix}-timeout`}
@@ -541,7 +548,7 @@ const LevelCard: React.FC<{
         />
       </div>
       {(flows !== null || flowsFailed) && (
-        <div className="grid gap-2 sm:max-w-sm">
+        <div className="grid grid-cols-1 gap-2 sm:max-w-sm">
           <Label htmlFor={`${prefix}-flow`}>Call flow</Label>
           {flows === null ? (
             <p className="text-sm text-muted-foreground">
@@ -556,7 +563,7 @@ const LevelCard: React.FC<{
             >
               <SelectTrigger
                 id={`${prefix}-flow`}
-                aria-label={`Call flow for level ${index + 1}`}
+                aria-label={`Call flow for step ${index + 1}`}
               >
                 <SelectValue />
               </SelectTrigger>
@@ -582,14 +589,14 @@ const LevelCard: React.FC<{
           )}
         </div>
       )}
-      <div className="grid gap-2">
-        <Label>Reaches</Label>
+      <div className="grid grid-cols-1 gap-2">
+        <Label>Alerts</Label>
         {level.targets.length === 0 ? (
           <p className="text-sm text-muted-foreground">
             Nobody yet. Add a schedule, a person or a team.
           </p>
         ) : (
-          <ul className="divide-y divide-border rounded-md border border-border">
+          <ul className="divide-y divide-border rounded-md border border-border bg-card">
             {level.targets.map((target) => (
               <li
                 key={`${target.kind}:${target.id}`}
@@ -598,7 +605,7 @@ const LevelCard: React.FC<{
                 <span className="w-16 shrink-0 text-xs text-muted-foreground">
                   {TARGET_KIND_LABELS[target.kind]}
                 </span>
-                <span className="flex-1 truncate">
+                <span className="min-w-0 flex-1 break-words">
                   {nameOf(target.kind, target.id)}
                 </span>
                 <Button
@@ -622,7 +629,7 @@ const LevelCard: React.FC<{
           </ul>
         )}
         <SegmentedControl
-          ariaLabel={`Kind of target for level ${index + 1}`}
+          ariaLabel={`Who to add to step ${index + 1}`}
           size="sm"
           value={kind}
           onValueChange={setKind}
@@ -634,7 +641,7 @@ const LevelCard: React.FC<{
         />
         {kind === "user" ? (
           <UserPicker
-            aria-label={`Add a person to level ${index + 1}`}
+            aria-label={`Add a person to step ${index + 1}`}
             value={null}
             excludeIds={
               new Set(
@@ -649,7 +656,7 @@ const LevelCard: React.FC<{
           />
         ) : (
           <Select value="" onValueChange={add}>
-            <SelectTrigger aria-label={`Add a ${kind} to level ${index + 1}`}>
+            <SelectTrigger aria-label={`Add a ${kind} to step ${index + 1}`}>
               <SelectValue placeholder={`Add a ${kind}`} />
             </SelectTrigger>
             <SelectContent>

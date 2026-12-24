@@ -29,8 +29,8 @@ const EXCEPTIONS: readonly Exception[] = [
   },
   {
     file: "core/backend-api/src/script-sandbox/wrapper.ts",
-    words: ["namespace"],
-    reason: "Linux namespaces, in the report for the person who sets up the sandbox.",
+    words: ["namespace", "confinement"],
+    reason: "Linux namespaces and what they confine, in the report for the person who sets up the server.",
   },
   {
     file: "core/common/src/capabilities.ts",
@@ -71,6 +71,11 @@ const EXCEPTIONS: readonly Exception[] = [
     file: "core/ui/src/components/CodeEditor/scriptContext.ts",
     words: ["login"],
     reason: "The login shell of a Unix user ($SHELL), in the help of the script editor.",
+  },
+  {
+    file: "core/telemetry-frontend/src/lib/push-snippets.logic.ts",
+    words: ["collector"],
+    reason: "OpenTelemetry Collector is the name of a product.",
   },
   {
     file: "docs/src/content/docs/user-guide/guides/ship-logs.md",
