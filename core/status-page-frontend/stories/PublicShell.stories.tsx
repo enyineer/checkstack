@@ -49,7 +49,7 @@ const StatusList = () => (
 /** The same screen in a 320 px wide column. */
 const phone: Story["decorators"] = [
   (Story) => (
-    <div className="w-80 overflow-hidden border-r border-border">
+    <div className="w-full max-w-80 overflow-hidden border-r border-border">
       <Story />
     </div>
   ),
@@ -61,12 +61,12 @@ export const Statuses: Story = {
 };
 export const StatusesPhone: Story = { ...Statuses, name: "Statuses (320)", decorators: phone };
 
-/** The owner's color, dark whatever the visitor's device prefers. */
+/** The owner's color, readable in both themes. (Storybook sets the theme itself, so no fixed one here.) */
 export const Branded: Story = {
   args: {
     identity: {
       title: "A company with a very long name and an international status page",
-      theme: { mode: "dark", brandColorHsl: "262 83% 58%" },
+      theme: { mode: "auto", brandColorHsl: "262 83% 58%" },
     },
     meta: <p className="text-xs text-muted-foreground">Updated just now.</p>,
     children: <StatusList />,

@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react";
-import { MemoryRouter, Link } from "react-router";
+import { Link } from "react-router";
 import { CircleAlert, CircleCheck } from "lucide-react";
 import { BackLink, Button, CardContent } from "@checkstack/ui";
 import { AuthCardHeader } from "../src/components/AuthCardHeader";
@@ -18,13 +18,6 @@ const meta: Meta<typeof AuthMessageCard> = {
   title: "Auth/Sign-in cards",
   component: AuthMessageCard,
   parameters: { layout: "padded" },
-  decorators: [
-    (Story) => (
-      <MemoryRouter>
-        <Story />
-      </MemoryRouter>
-    ),
-  ],
 };
 export default meta;
 type Story = StoryObj<typeof AuthMessageCard>;

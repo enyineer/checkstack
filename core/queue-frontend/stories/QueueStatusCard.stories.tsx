@@ -43,7 +43,7 @@ export const InMemory: Story = {
 };
 
 /** Too many jobs wait, and old ones were left out: still no second box. */
-export const RunningLate: Story = {
+export const JobsLate: Story = {
   args: {
     backendName: "BullMQ (Redis)",
     stats: {
