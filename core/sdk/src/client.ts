@@ -2883,7 +2883,7 @@ export interface CheckstackClient {
      */
     getSatelliteStrategyReadiness: InferClient<typeof SatelliteApi>["getSatelliteStrategyReadiness"];
     /**
-     * List the satellite agent capabilities that plugins describe (id, label, explainer).
+     * List the extra features a satellite can have, as plugins describe them (id, label, explainer).
      */
     listCapabilityDescriptions: InferClient<typeof SatelliteApi>["listCapabilityDescriptions"];
     /**
@@ -3016,7 +3016,7 @@ export interface CheckstackClient {
      */
     listSecretNames: InferClient<typeof SecretsApi>["listSecretNames"];
     /**
-     * List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown).
+     * List secrets as metadata only: name, description, backend, whether a value is stored, and how often its value should be replaced, with the status (none, ok, due, overdue, unknown).
      */
     listSecrets: InferClient<typeof SecretsApi>["listSecrets"];
     /**

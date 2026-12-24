@@ -64,7 +64,7 @@ describe("buildSatelliteDeployCommand", () => {
         expect(calls[0]).toEqual(["run", "--rm", image, "print-seccomp"]);
         expect(calls.length).toBe(replacesContainer ? 3 : 2);
         // The old container still holds the name, so it goes first.
-        if (replacesContainer) expect(calls[1]).toEqual(["rm", "-f", "checkstack-satellite"]);
+        if (replacesContainer) expect(calls[1]).toEqual(["rm", "-fv", "checkstack-satellite"]);
         const start = calls.at(-1) ?? [];
         expect(start).toContain(`CHECKSTACK_CORE_URL=${args.coreUrl}`);
         expect(start).toContain(`CHECKSTACK_SATELLITE_CLIENT_ID=${args.clientId}`);

@@ -2542,7 +2542,7 @@ function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, comma
 
 ### ShownOnceDialogProps
 ```ts
-interface ShownOnceDialogProps { open: boolean; onOpenChange: (open: boolean) => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
+interface ShownOnceDialogProps { open: boolean; onOpenChange: (open: boolean) => void; noun: string; value: string; hint?: React.ReactNode; details?: ReadonlyArray<{ label: string; value: string; }>; command?: { label: string; code: string; note?: React.ReactNode; }; children?: React.ReactNode | ((props: { markCopied: () => void; }) => React.ReactNode); }
 ```
 
 ### Skeleton
@@ -3947,7 +3947,7 @@ const useConfirm: () => ConfirmHelpers
 
 ### useConnectorSetup
 ```ts
-function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; leadSections?: Rea ...[len=1287 sha1=29f748f9541f]
+function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, idPrefix, typeId, typeTitle, leadSections, extraSections, extraIssues, hasTest, hasStatus, }: { prefix: string; mode: "create" | "edit"; schema: JsonSchema | undefined; value: Record<string, unknown>; stored?: Record<string, unknown>; keptSecrets?: readonly string[]; idPrefix: string; typeId: string | undefined; typeTit ...[len=1318 sha1=d28b353b0246]
 ```
 
 ### useCopyToClipboard

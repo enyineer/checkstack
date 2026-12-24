@@ -143,8 +143,8 @@ describe("SatelliteListPage rows", () => {
     expect(command).toContain("CHECKSTACK_SATELLITE_TOKEN='new-token'");
     expect(command).toContain(`CHECKSTACK_SATELLITE_CLIENT_ID='${satellite.id}'`);
     // The old container still holds the name.
-    expect(command.indexOf("docker rm -f checkstack-satellite")).toBeGreaterThan(-1);
-    expect(command.indexOf("docker rm -f")).toBeLessThan(command.indexOf("docker run -d"));
+    expect(command.indexOf("docker rm -fv checkstack-satellite")).toBeGreaterThan(-1);
+    expect(command.indexOf("docker rm -fv")).toBeLessThan(command.indexOf("docker run -d"));
     // The browser image is offered here too.
     act(() => view.getByRole("radio", { name: "With browser" }).click());
     expect(document.querySelector("pre")?.textContent).toContain("checkstack-satellite-browser:latest");

@@ -85,7 +85,7 @@ export function buildSatelliteDeployCommand({
   return [
     `docker run --rm ${image} \\`,
     "  print-seccomp > checkstack-userns.json",
-    ...(replacesContainer ? [`docker rm -f ${CONTAINER_NAME}`] : []),
+    ...(replacesContainer ? [`docker rm -fv ${CONTAINER_NAME}`] : []),
     "docker run -d \\",
     `  --name ${CONTAINER_NAME} \\`,
     "  --restart unless-stopped \\",

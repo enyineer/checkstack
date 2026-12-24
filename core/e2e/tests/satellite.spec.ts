@@ -133,10 +133,11 @@ test.describe("satellites", () => {
     // -browser image, and "Standard" switches back.
     const command = dialog.locator("pre");
     // Everything is filled in: the address of this instance and the token.
-    await expect(command).toContainText(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
-    await expect(command).toContainText(/CHECKSTACK_SATELLITE_TOKEN='csat_[^']+'/);
+    const filledIn = (await command.textContent()) ?? "";
+    expect(filledIn).toMatch(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
+    expect(filledIn).toMatch(/CHECKSTACK_SATELLITE_TOKEN='csat_[^']+'/);
     // A new satellite has no container to remove.
-    await expect(command).not.toContainText("docker rm -f");
+    await expect(command).not.toContainText("docker rm");
     await expect(command).toContainText("checkstack-satellite:latest");
     await expect(command).not.toContainText("checkstack-satellite-browser");
     await dialog.getByRole("radio", { name: "With browser" }).click();
@@ -174,9 +175,10 @@ test.describe("satellites", () => {
 
     const dialog = page.getByRole("dialog", { name: "Copy your satellite token now" });
     const command = dialog.locator("pre");
-    await expect(command).toContainText("docker rm -f checkstack-satellite");
-    await expect(command).toContainText(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
-    const token = /CHECKSTACK_SATELLITE_TOKEN='(csat_[^']+)'/.exec((await command.textContent()) ?? "")?.[1];
+    await expect(command).toContainText("docker rm -fv checkstack-satellite");
+    const filledIn = (await command.textContent()) ?? "";
+    expect(filledIn).toMatch(/CHECKSTACK_CORE_URL='https?:\/\/[^'<>]+'/);
+    const token = /CHECKSTACK_SATELLITE_TOKEN='(csat_[^']+)'/.exec(filledIn)?.[1];
     expect(token).toBeTruthy();
     await expect(dialog.getByText(token!, { exact: true })).toBeVisible();
     await dialog.getByRole("button", { name: "I have saved it" }).click();
