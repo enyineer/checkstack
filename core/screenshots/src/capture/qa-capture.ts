@@ -84,11 +84,14 @@ export async function lookups({ databaseUrl }: { databaseUrl: string }) {
     check: await one(`select c.id from plugin_healthcheck.health_check_configurations c join plugin_healthcheck.system_health_checks s on s.configuration_id=c.id join plugin_catalog.systems y on y.id=s.system_id where y.name='checkout-api' limit 1`),
     run: undefined as string | undefined,
     failedRun: undefined as string | undefined,
-    incidentActive: await one(`select id from plugin_incident.incidents where status<>'resolved' limit 1`),
+    incidentActive: await one(`select id from plugin_incident.incidents where status<>'resolved' order by (title like 'Checkout%') desc limit 1`),
     incidentResolved: await one(`select id from plugin_incident.incidents where status='resolved' limit 1`),
     maintenance: await one(`select id from plugin_maintenance.maintenances order by start_at limit 1`),
+    /** One that the first status page shows. */
+    publicMaintenance: await one(`select id from plugin_maintenance.maintenances where title='Payment provider switch' limit 1`),
     slo: await one(`select id from plugin_slo.slo_objectives limit 1`),
     dashboard: await one(`select id from plugin_dashboards.dashboards limit 1`),
+    publicDashboard: await one(`select id from plugin_dashboards.dashboards where visibility='public' limit 1`),
     statusPage: await one(`select id from plugin_statuspage.status_pages limit 1`),
     statusSlug: await one(`select slug from plugin_statuspage.status_pages limit 1`),
     schedule: await one(`select id from plugin_oncall.schedules order by name limit 1`),
@@ -258,10 +261,10 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "status-page-new", route: "/status-pages/new", state: "New status page" });
   add({ area: "", name: "status-page-public", route: `/statuspage/view/${i.statusSlug}`, state: "Public status page (anonymous)", who: "anon", variants: D }, [i.statusSlug]);
   add({ area: "", name: "status-page-public-incident", route: `/statuspage/view/${i.statusSlug}/incident/${i.incidentActive}`, state: "Public status page incident", who: "anon" }, [i.statusSlug, i.incidentActive]);
-  add({ area: "", name: "status-page-public-maintenance", route: `/statuspage/view/${i.statusSlug}/maintenance/${i.maintenance}`, state: "Public status page maintenance", who: "anon" }, [i.statusSlug, i.maintenance]);
+  add({ area: "", name: "status-page-public-maintenance", route: `/statuspage/view/${i.statusSlug}/maintenance/${i.publicMaintenance}`, state: "Public status page maintenance", who: "anon" }, [i.statusSlug, i.publicMaintenance]);
   add({ area: "", name: "dashboards", route: "/dashboards", state: "Dashboards list" });
   add({ area: "", name: "dashboard-view", route: `/dashboards/${i.dashboard}`, state: "Dashboard (populated panels)", variants: D }, [i.dashboard]);
-  add({ area: "", name: "dashboard-public", route: `/dashboards/public/${i.dashboard}`, state: "Public dashboard route", who: "anon" }, [i.dashboard]);
+  add({ area: "", name: "dashboard-public", route: `/dashboards/public/${i.publicDashboard}`, state: "Public dashboard route", who: "anon" }, [i.publicDashboard]);
 
   // ---- 06 automation / integrations / notifications ---------------------------------
   add({ area: "", name: "automations", route: "/automations", state: "Automations list", variants: D });
@@ -357,7 +360,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "secret-detail", route: `/settings/secrets/secret/${i.secret}`, state: "Secret detail" }, [i.secret]);
   add({ area: "", name: "secrets-backend-setup", route: "/settings/secrets/backend/setup", state: "Secrets storage backend" });
   add({ area: "", name: "storage", route: "/settings/storage", state: "Storage" });
-  add({ area: "", name: "storage-adapter", route: "/settings/storage/adapter/local", state: "Storage adapter setup" });
+  add({ area: "", name: "storage-adapter", route: "/settings/storage/adapter/storage-local.local", state: "Storage adapter setup" });
   add({ area: "", name: "updates", route: "/settings/about/updates", state: "Updates" });
   add({ area: "", name: "usage-reporting", route: "/settings/about/usage-reports", state: "Usage reports" });
   for (const [page, section] of [["api-tokens", "tokens"], ["automations", "retention"], ["embeds", "surfaces"], ["health-checks", "notification-defaults"], ["problems", "retention"], ["queue-and-cache", "queue"], ["satellites", "satellites"], ["storage", "adapters"], ["appearance", "theme"], ["wall-links", "links"]] as const) {
@@ -386,7 +389,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   add({ area: "", name: "overlay-environment-picker", route: "/", state: "Environment picker open", pre: async (p) => { await p.getByRole("button", { name: /environments/i }).first().click(); await p.waitForTimeout(600); } });
   add({ area: "", name: "home-sections-expanded", route: "/", state: "Home with Reliability and Announcements cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
   add({ area: "", name: "overlay-keyboard-shortcuts", route: "/", state: "Keyboard shortcuts dialog (desktop only: the button is max-md:hidden)", pre: clickText(/^Keyboard shortcuts/), variants: ["desktop"] });
-  add({ area: "", name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Take the tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
+  add({ area: "", name: "overlay-tour", route: "/", state: "Guided tour opened from the account menu", pre: async (p) => { await p.getByRole("button", { name: /Alex Rivera/ }).first().click({ timeout: 6000 }); await p.getByRole("menuitem", { name: /Take the tour/ }).click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
   const dialogs: [string, string, string, RegExp, RegExp?][] = [
     ["", "groups-new-dialog", "/systems/groups", /^(New|Add|Create)/i],
     ["", "groups-delete-dialog", "/systems/groups", /^More actions for Payments$/, /^Delete/],
@@ -405,7 +408,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
     ["", "slo-delete-dialog", "/slos", /^More actions for checkout-api/, /^Delete/],
     ["", "log-streams-new-dialog", "/settings/telemetry/log-streams", /^(New|Add|Create)/i],
     ["", "satellites-new-dialog", "/settings/satellites", /^(New|Add|Create)/i],
-    ["", "script-packages-add-dialog", "/settings/script-packages", /^(New|Add|Create|Install)/i],
+    // Script packages adds a package with a form on the page (the dlg2-script-package-* shots), so there is no dialog to open here.
     ["", "automation-delete-dialog", "/automations", /^More actions/, /^Delete/],
     ["", "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
     ["", "oncall-delete-schedule-dialog", "/oncall", /^More actions for Payments primary/, /^Delete/],

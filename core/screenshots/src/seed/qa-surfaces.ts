@@ -76,7 +76,7 @@ export async function ensureSeriesDashboard({ client }: { client: CheckstackClie
     title: SERIES_DASHBOARD,
     description: "Charts with two, five and fourteen series.",
     tags: ["storefront"],
-    visibility: "authenticated",
+    visibility: "public",
     visibleRoleIds: [],
     panels: [
       panel({ id: "two", title: "Sessions by device", metric: two, style: "line", x: 0, y: 0, w: 12 }),
