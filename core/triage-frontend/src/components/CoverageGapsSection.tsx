@@ -38,7 +38,7 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
       <SectionCard title={TITLE}>
         <SectionCardError
           error={read.error}
-          resource="the gaps"
+          resource="the coverage gaps"
           onRetry={() => void read.refetch()}
         />
       </SectionCard>

@@ -333,7 +333,7 @@ function ScheduleEditorForm({
   const guard = useUnsavedChangesGuard({ dirty });
 
   const showError = <T,>(value: T | undefined): T | undefined =>
-    touched || submitAttempted ? value : undefined;
+    submitAttempted ? value : undefined;
 
   const save = () => {
     if (saving) return;
@@ -412,8 +412,9 @@ function ScheduleEditorForm({
           fallback: "Could not save the schedule.",
         })
       : undefined;
-  const nameError = showError(errors.name);
-  const zoneError = showError(errors.timeZone);
+  // Before the first save only a field that was changed and left says what is wrong.
+  const nameError = touched ? errors.name : showError(errors.name);
+  const zoneError = touched ? errors.timeZone : showError(errors.timeZone);
   const peopleCount = new Set(draft.layers.flatMap((l) => l.participants)).size;
 
   return (
@@ -458,7 +459,9 @@ function ScheduleEditorForm({
               id={scheduleFieldAnchors.name}
               value={draft.name}
               onChange={(event) => update({ name: event.target.value })}
-              onBlur={() => setTouched(true)}
+              onBlur={() => {
+                if (draft.name !== baseline.name) setTouched(true);
+              }}
               placeholder="Platform on-call"
               autoFocus={mode === "create"}
               aria-invalid={nameError ? true : undefined}
@@ -485,7 +488,9 @@ function ScheduleEditorForm({
               onValueChange={(next) => update({ timeZone: typeof next === "string" ? next : "" })}
               search={zoneSource.search}
               resolveSelected={zoneSource.resolveSelected}
-              onBlur={() => setTouched(true)}
+              onBlur={() => {
+                if (draft.timeZone !== baseline.timeZone) setTouched(true);
+              }}
               invalid={zoneError ? true : undefined}
             />
             <FormError>{zoneError}</FormError>

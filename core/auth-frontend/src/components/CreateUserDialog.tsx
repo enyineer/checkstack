@@ -193,9 +193,10 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
                   ))}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  New users get Viewer: they can see everything but change
-                  nothing. Choose more or other roles to give them more. With
-                  no role ticked they only get what their teams give them.
+                  New users get Viewer: they can see systems and what runs on
+                  them, but change nothing. Choose more or other roles to give
+                  them more. With no role ticked they only get what their teams
+                  give them.
                 </p>
               </fieldset>
             )}

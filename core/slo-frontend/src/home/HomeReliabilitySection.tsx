@@ -185,7 +185,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   if (scope.state === "error") {
     return (
       <SectionCard title={TITLE}>
-        <SectionCardError error={scope.error} resource="the reliability" onRetry={() => void scope.refetch()} />
+        <SectionCardError error={scope.error} resource="the SLOs and maintenance windows" onRetry={() => void scope.refetch()} />
       </SectionCard>
     );
   }

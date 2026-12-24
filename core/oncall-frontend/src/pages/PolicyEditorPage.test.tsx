@@ -196,6 +196,20 @@ describe("policy editor: create", () => {
     expect(callsTo(view.calls, "createPolicy")).toEqual([]);
   });
 
+  it("says nothing about the other fields when only the name was filled in and left", async () => {
+    const view = await renderPlugin({
+      plugin: oncallPlugin,
+      route: oncallRoutes.routes.policyCreate,
+      apis: api(),
+    });
+    const name = await view.findByLabelText(/^Name/);
+    fireEvent.blur(name);
+    expect(view.queryByText("Enter a name.")).toBeNull();
+    typeInto(name, "Payments");
+    fireEvent.blur(name);
+    expect(view.container.textContent).not.toContain("Step 1 needs somebody to alert");
+  });
+
   it("is refused for a caller who may not create policies", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
