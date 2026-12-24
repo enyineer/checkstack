@@ -37,6 +37,7 @@ import {
   refreshAfterFormConnect,
   type ConnectPlan,
 } from "./sign-in-methods.logic";
+import { forgetSignInMessage, peekSignInMessage } from "./sign-in-message";
 
 type FormPlan = Extract<ConnectPlan, { kind: "form" }>;
 
@@ -124,9 +125,11 @@ export const SignInMethodsCard: React.FC = () => {
         body: JSON.stringify({ ...formValues, [LINK_INTENT_PARAM]: token }),
       });
       if (response.redirected) {
-        // Failures redirect to the auth error page with `?error=`.
+        // A refusal redirects to the sign-in error page. Say here what it would.
         const failure = new URL(response.url).searchParams.get("error");
-        setError(describeAuthError({ error: failure ?? undefined }).message);
+        const message = peekSignInMessage();
+        forgetSignInMessage();
+        setError(describeAuthError({ error: failure ?? undefined, message }).message);
         return;
       }
       const data: unknown = await response.json().catch(() => ({}));

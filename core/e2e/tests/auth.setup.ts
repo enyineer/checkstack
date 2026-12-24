@@ -38,6 +38,12 @@ setup("authenticate (onboard first admin)", async ({ page }) => {
   await page.locator("#password").fill(ADMIN_USER.password);
   await page.locator("#confirmPassword").fill(ADMIN_USER.password);
 
+  // Every address the page goes through from here (LATE-9: the sign-in form
+  // appeared for seconds between setup and Home).
+  const visited: string[] = [];
+  page.on("framenavigated", (frame) => {
+    if (frame === page.mainFrame()) visited.push(new URL(frame.url()).pathname);
+  });
   await page.getByRole("button", { name: "Complete setup" }).click();
 
   // On success the page briefly shows a confirmation card, auto-signs in, then
@@ -50,6 +56,7 @@ setup("authenticate (onboard first admin)", async ({ page }) => {
     page.getByRole("button", { name: ADMIN_USER.name }),
   ).toBeVisible({ timeout: 15_000 });
   await expect(page).not.toHaveURL(/\/(login|auth\/onboarding)/);
+  expect(visited.filter((path) => path !== "/")).toEqual([]);
   await expectNoErrorBoundary({ page });
 
   // The first page after setup, hard-loaded.

@@ -1,302 +1,186 @@
-import React, { useState, useEffect, useMemo } from "react";
-import { useNavigate } from "react-router";
-import { User, Lock, Mail, CheckCircle, AlertCircle, Circle } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Link, useNavigate } from "react-router";
+import { CircleCheck, Mail, User } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import {
-  AuthApi,
-  authRoutes,
-  passwordSchema,
-  evaluatePasswordCriteria,
-} from "@checkstack/auth-common";
+import { AuthApi, authRoutes } from "@checkstack/auth-common";
 import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   Button,
-  Input,
-  Label,
-  Card,
   CardContent,
   CardFooter,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
-  usePerformance,
-  cn,
-  FormError,
+  FormRow,
+  Input,
   useFormErrors,
 } from "@checkstack/ui";
 import { getAuthClientLazy } from "../lib/auth-client";
-import { PasswordField } from "./PasswordField";
 import { AuthCardHeader } from "./AuthCardHeader";
+import {
+  AuthCardLoading,
+  AuthFailure,
+  AuthLandingCard,
+  AuthMessageCard,
+} from "./AuthLandingCard";
+import { NewPasswordFields, useNewPassword } from "./NewPasswordFields";
+
+/**
+ * Where the first setup is. The read "is a first administrator needed?" turns
+ * to "no" as soon as our own request succeeded, so only `form` may take it as
+ * "somebody else is done, go to sign in" (that showed a sign-in form for
+ * seconds to the person who had just created their account).
+ */
+type SetupStep = "form" | "creating" | "opening" | "sign-in";
 
 export const OnboardingPage = () => {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [loading, setLoading] = useState(false);
+  const password = useNewPassword({ confirmId: "confirmPassword" });
+  const [step, setStep] = useState<SetupStep>("form");
   const [error, setError] = useState<string>();
-  const [success, setSuccess] = useState(false);
-
-  // Live, per-criterion password feedback bound to the shared password schema's
-  // rules: each requirement ticks green as the user types instead of only
-  // surfacing as a destructive list on submit. `passwordValid` mirrors
-  // `passwordSchema.safeParse(...).success` (the criteria are in lock-step with
-  // the schema) and gates the submit button.
-  const passwordCriteria = useMemo(
-    () => evaluatePasswordCriteria(password),
-    [password],
-  );
-  const passwordValid = useMemo(
-    () => passwordCriteria.every((criterion) => criterion.met),
-    [passwordCriteria],
-  );
 
   const authClient = usePluginClient(AuthApi);
   const completeOnboardingMutation =
     authClient.completeOnboarding.useMutation();
   const betterAuthClient = getAuthClientLazy();
-  const { isLowPower } = usePerformance();
 
-  // Check if onboarding is needed
   const onboardingRead = authClient.getOnboardingStatus.useGatedQuery({});
   const onboardingStatus = readyData(onboardingRead);
-  const checkingStatus = onboardingRead.state === "loading";
+  const doneByOthers = onboardingStatus?.needsOnboarding === false;
 
-  // Redirect if onboarding not needed
+  const leaving = doneByOthers && step === "form" && error === undefined;
+
+  // Somebody opens this page of an installation that is already set up.
   useEffect(() => {
-    if (onboardingStatus && !onboardingStatus.needsOnboarding) {
-      navigate(resolveRoute(authRoutes.routes.login));
-    }
-  }, [onboardingStatus, navigate]);
+    if (leaving) navigate(resolveRoute(authRoutes.routes.login), { replace: true });
+  }, [leaving, navigate]);
 
   const formErrors = useFormErrors();
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!password.check()) return;
     setError(undefined);
-
-    // Validate password match
-    if (password !== confirmPassword) {
-      setError("Passwords do not match");
-      return;
-    }
-
-    // Validate password strength
-    const result = passwordSchema.safeParse(password);
-    if (!result.success) {
-      setError(result.error.issues[0].message);
-      return;
-    }
-
-    setLoading(true);
+    setStep("creating");
     try {
-      const response = await completeOnboardingMutation.mutateAsync({
+      await completeOnboardingMutation.mutateAsync({
         name,
         email,
-        password,
+        password: password.password,
       });
-
-      if (response.success) {
-        // Auto-login the user
-        const loginRes = await betterAuthClient.signIn.email({
-          email,
-          password,
-        });
-
-        if (loginRes.error) {
-          setError("Account created but login failed. Please login manually.");
-        } else {
-          setSuccess(true);
-          // Redirect to dashboard
-          setTimeout(() => {
-            globalThis.location.href = "/";
-          }, 1500);
-        }
-      }
     } catch (error_) {
-      const message =
-        userFacingErrorText({ error: error_, fallback: "Could not finish the setup." });
-      setError(message);
-    } finally {
-      setLoading(false);
+      setError(
+        userFacingErrorText({ error: error_, fallback: "Could not finish the setup." }),
+      );
+      setStep("form");
+      // The answer may have got lost after the account was created, or somebody
+      // else was faster: ask again, so this does not stay a form that can only fail.
+      void onboardingRead.refetch();
+      return;
+    }
+    // The account exists. From here on the form must never come back.
+    try {
+      const signedIn = await betterAuthClient.signIn.email({
+        email,
+        password: password.password,
+      });
+      if (signedIn.error) {
+        setStep("sign-in");
+        return;
+      }
+      setStep("opening");
+      // A full page load: the whole app starts with the new session. This card
+      // stays until the browser shows it.
+      globalThis.location.href = "/";
+    } catch {
+      setStep("sign-in");
     }
   };
 
-  // Loading state
-  if (checkingStatus) {
-    return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <CardContent className="pt-6">
-            <div className="space-y-4">
-              <div
-                className={cn(
-                  "h-4 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-              <div
-                className={cn(
-                  "h-10 bg-muted rounded",
-                  !isLowPower && "animate-pulse",
-                )}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // No form while leaving: it could only be refused.
+  if (onboardingRead.state === "loading" || leaving) return <AuthCardLoading />;
 
-  // Success state
-  if (success) {
+  if (step === "opening") {
     return (
-      <div className="min-h-[80dvh] flex items-center justify-center">
-        <Card className="w-full max-w-md">
-          <AuthCardHeader
-            icon={<CheckCircle className="h-5 w-5 text-primary" />}
-            title="Setup complete"
-            description="Your admin account has been created. Redirecting to the dashboard..."
-          />
-        </Card>
-      </div>
-    );
-  }
-
-  return (
-    <div className="min-h-[80dvh] flex items-center justify-center">
-      <Card className="w-full max-w-md">
+      <AuthLandingCard>
         <AuthCardHeader
-          title="Welcome to Checkstack"
-          description="Create your administrator account to get started."
+          icon={<CircleCheck className="h-5 w-5 text-success" />}
+          title="Your account is ready"
+          description="Opening Checkstack..."
         />
-        <form {...formErrors.formProps({ onSubmit: handleSubmit })}>
-          <CardContent className="space-y-4">
-            {error && (
-              <Alert tone="danger">
-                <AlertIcon>
-                  <AlertCircle className="h-4 w-4" />
-                </AlertIcon>
-                <AlertContent>
-                  <AlertTitle>Error</AlertTitle>
-                  <AlertDescription>{error}</AlertDescription>
-                </AlertContent>
-              </Alert>
-            )}
+      </AuthLandingCard>
+    );
+  }
 
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                leadingIcon={<User />}
-                id="name"
-                type="text"
-                placeholder="Your name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                required
-                autoFocus
-              />
-              <FormError>{formErrors.errorOf("name")}</FormError>
-            </div>
+  const signInButton = (
+    <Button className="w-full" asChild>
+      <Link to={resolveRoute(authRoutes.routes.login)}>Sign in</Link>
+    </Button>
+  );
+  if (step === "sign-in") {
+    return (
+      <AuthMessageCard
+        icon={<CircleCheck className="h-5 w-5 text-success" />}
+        title="Your account is ready"
+        description="Sign in to continue."
+        action={signInButton}
+      />
+    );
+  }
+  if (doneByOthers && step === "form" && error !== undefined) {
+    return (
+      <AuthMessageCard
+        title="Checkstack is already set up"
+        description="The first administrator account exists. Sign in to continue."
+        action={signInButton}
+      />
+    );
+  }
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                leadingIcon={<Mail />}
-                id="email"
-                type="email"
-                placeholder="admin@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-              <FormError>{formErrors.errorOf("email")}</FormError>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <PasswordField
-                leadingIcon={<Lock />}
-                id="password"
-                placeholder="Create a strong password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-              />
-              <FormError>{formErrors.errorOf("password")}</FormError>
-              <ul className="space-y-1 pt-1">
-                {passwordCriteria.map((criterion) => (
-                  <li
-                    key={criterion.id}
-                    className={cn(
-                      "flex items-center gap-2 text-sm transition-colors",
-                      criterion.met
-                        ? "text-success"
-                        : "text-muted-foreground",
-                    )}
-                  >
-                    {criterion.met ? (
-                      <CheckCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    ) : (
-                      <Circle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    )}
-                    <span>{criterion.label}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">Confirm password</Label>
-              <PasswordField
-                leadingIcon={<Lock />}
-                id="confirmPassword"
-                placeholder="Confirm your password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
-              <FormError>{formErrors.errorOf("confirmPassword")}</FormError>
-              {confirmPassword && password !== confirmPassword && (
-                <FormError>The passwords do not match.</FormError>
-              )}
-            </div>
-
-          </CardContent>
-          <CardFooter className="flex-col gap-2">
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={
-                loading ||
-                !passwordValid ||
-                password !== confirmPassword ||
-                !name ||
-                !email
-              }
-            >
-              {loading ? "Creating Account..." : "Complete setup"}
-            </Button>
-            {!loading &&
-              (!passwordValid ||
-                password !== confirmPassword ||
-                !name ||
-                !email) && (
-                <p className="text-center text-xs text-muted-foreground">
-                  Fill in every field and meet each password rule to continue.
-                </p>
-              )}
-          </CardFooter>
-        </form>
-      </Card>
-    </div>
+  const creating = step === "creating";
+  return (
+    <AuthLandingCard>
+      <AuthCardHeader
+        title="Welcome to Checkstack"
+        description="Create your administrator account to get started."
+      />
+      <form
+        onSubmitCapture={password.attempt}
+        {...formErrors.formProps({ onSubmit: (e) => void handleSubmit(e) })}
+      >
+        <CardContent className="grid gap-4">
+          {error && <AuthFailure>{error}</AuthFailure>}
+          <FormRow label="Name" htmlFor="name" error={formErrors.errorOf("name")}>
+            <Input
+              leadingIcon={<User />}
+              id="name"
+              type="text"
+              autoComplete="name"
+              placeholder="Your name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+              autoFocus
+            />
+          </FormRow>
+          <FormRow label="Email" htmlFor="email" error={formErrors.errorOf("email")}>
+            <Input
+              leadingIcon={<Mail />}
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </FormRow>
+          <NewPasswordFields field={password} errorOf={formErrors.errorOf} />
+        </CardContent>
+        <CardFooter>
+          <Button type="submit" className="w-full" disabled={creating}>
+            {creating ? "Creating your account..." : "Complete setup"}
+          </Button>
+        </CardFooter>
+      </form>
+    </AuthLandingCard>
   );
 };

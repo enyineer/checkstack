@@ -77,7 +77,7 @@ Checkstack plugins installed. Nothing is mocked:
 Catalog entity (checkstack.dev/system-id annotation)
   > Checkstack entity tab
   > "Connect Checkstack"
-  > Checkstack OAuth consent pop-up ("Authorize access" > Allow)
+  > Checkstack OAuth consent pop-up ("Allow access?" > Allow)
   > the tab renders the linked system's live widgets AS the viewer
 ```
 

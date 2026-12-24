@@ -13,7 +13,7 @@ export function KindOverview() {
     <div className="space-y-8">
       <nav aria-label="On this page" data-nav-ok="inline anchor links" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {GITOPS_OVERVIEW_SECTIONS.map((section) => (
-          <a key={section.id} href={`#gitops-${section.id}`} className={cn("inline-flex items-center", linkClass, touchTarget)}>
+          <a key={section.id} href={`#gitops-${section.id}`} className={cn("inline-flex min-h-6 items-center", linkClass, touchTarget)}>
             {section.title}
           </a>
         ))}

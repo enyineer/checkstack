@@ -23,6 +23,7 @@ import {
   usePerformance,
   Label,
   Panel,
+  ProgressBar,
   Subheading,
 } from "@checkstack/ui";
 import {
@@ -218,18 +219,7 @@ export const ClassCard: React.FC<ClassCardProps> = ({
               {move.moved} of {move.total} ({percent}%)
             </span>
           </div>
-          <div
-            role="progressbar"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={percent}
-            className="h-2 w-full overflow-hidden rounded bg-surface-inset"
-          >
-            <div
-              className="h-full bg-primary"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+          <ProgressBar value={percent} ariaLabel="Moving files" />
           <p className="text-xs text-muted-foreground">
             {formatBytes(move.bytesMoved)} moved so far.
           </p>

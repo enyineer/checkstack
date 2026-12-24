@@ -1,49 +1,37 @@
-/**
- * Utilities for handling authentication error redirects
- * to the frontend error page with proper encoding.
- */
-import { isBrandedInstance } from "@checkstack/common";
+import {
+  authRoutes,
+  SIGN_IN_MESSAGE_CODE,
+  signInMessageCookie,
+} from "@checkstack/auth-common";
+import { isBrandedInstance, resolveRoute } from "@checkstack/common";
 import { z } from "zod";
+import { isSecureBaseUrl } from "./link-flow";
 
 /**
- * Encode an error message for the URL (better-auth uses underscores for
- * spaces).
- *
- * @public A sign-in method that redirects builds its error link with it.
- */
-export function encodeAuthError({ message }: { message: string }): string {
-  return message.replaceAll(" ", "_");
-}
-
-/**
- * The full redirect URL of the error page.
+ * Send the browser to the sign-in error page, which shows `message` once. The
+ * address says only that there is a message; the message itself is in a cookie
+ * for one minute, so nobody can write a link that shows their own words.
  * `frontendUrl` defaults to the `BASE_URL` env var.
- *
- * @public A sign-in method that redirects builds its error link with it.
  */
-export function buildAuthErrorUrl({
-  message,
-  frontendUrl,
-}: {
-  /** User-friendly error message. */
-  message: string;
-  frontendUrl?: string;
-}): string {
-  const base = frontendUrl || process.env.BASE_URL;
-  const encoded = encodeAuthError({ message });
-  return `${base}/auth/error?error=${encodeURIComponent(encoded)}`;
-}
-
-/** An HTTP redirect response to the auth error page. */
 export function redirectToAuthError({
   message,
-  frontendUrl,
+  frontendUrl = process.env.BASE_URL,
 }: {
-  /** User-friendly error message. */
+  /** A sentence for the person who signs in. The browser can read it. */
   message: string;
   frontendUrl?: string;
 }): Response {
-  return Response.redirect(buildAuthErrorUrl({ message, frontendUrl }), 302);
+  const params = new URLSearchParams({ error: SIGN_IN_MESSAGE_CODE });
+  return new Response(undefined, {
+    status: 302,
+    headers: {
+      Location: `${frontendUrl ?? ""}${resolveRoute(authRoutes.routes.error)}?${params}`,
+      "Set-Cookie": signInMessageCookie({
+        message,
+        secure: isSecureBaseUrl({ baseUrl: frontendUrl }),
+      }),
+    },
+  });
 }
 
 const SIGN_IN_REFUSED_BRAND = Symbol.for("checkstack.auth-backend-api.SignInRefusedError");

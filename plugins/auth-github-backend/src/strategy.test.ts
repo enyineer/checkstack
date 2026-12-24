@@ -33,4 +33,11 @@ describe("github strategy declaration", () => {
       ["homepage", "https://cs.example"],
     ]);
   });
+
+  it("is set up only with a client id and a secret, although both are optional", () => {
+    const isConfigured = githubStrategy.isConfigured;
+    expect(isConfigured?.({ config: {} })).toBe(false);
+    expect(isConfigured?.({ config: { clientId: "id" } })).toBe(false);
+    expect(isConfigured?.({ config: { clientId: "id", clientSecret: "s" } })).toBe(true);
+  });
 });

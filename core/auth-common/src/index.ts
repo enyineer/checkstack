@@ -80,6 +80,7 @@ export * from "./explain-access";
 export * from "./tour";
 export * from "./hooks";
 export * from "./account-linking";
+export * from "./sign-in-message";
 export {
   type AuthClientFlow,
   type AuthFormField,

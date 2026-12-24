@@ -1,5 +1,10 @@
 import { describe, expect, it } from "bun:test";
-import { BOOTSTRAP_CONNECT_REFUSED_CODE } from "@checkstack/auth-common";
+import {
+  BOOTSTRAP_CONNECT_REFUSED_CODE,
+  LINK_REQUEST_PENDING_MESSAGE,
+  REGISTRATION_CLOSED_CODE,
+  SIGN_IN_MESSAGE_CODE,
+} from "@checkstack/auth-common";
 import {
   connectRedirectUrl,
   authErrorChrome,
@@ -91,17 +96,41 @@ describe("describeAuthError", () => {
     expect(view.linkPending).toBe(false);
   });
 
-  it("recognizes the underscored message a SAML redirect sends", () => {
+  it("recognizes the message SAML and LDAP send for a pending request", () => {
     const view = describeAuthError({
-      error: "An_account_with_this_email_address_already_exists,_so_this_sign-in_is_waiting_for_administrator_approval._To_use_it_right_away,_sign_in_with_your_existing_method_and_connect_it_under_Settings_>_Profile_>_Sign-in_methods.",
+      error: SIGN_IN_MESSAGE_CODE,
+      message: LINK_REQUEST_PENDING_MESSAGE,
     });
-    expect(view.suggestConnect).toBe(true);
+    expect(view.linkPending).toBe(true);
   });
 
-  it("keeps the older messages", () => {
-    expect(describeAuthError({ error: undefined }).message).toContain("unexpected");
-    expect(describeAuthError({ error: "access_denied" }).message).toContain("canceled");
-    expect(describeAuthError({ error: "Something_odd" }).message).toBe("Something odd");
+  it("explains the codes of a canceled sign-in and of closed registration", () => {
+    const shown = (error: string) => describeAuthError({ error }).message;
+    expect(shown("access_denied")).toContain("canceled");
+    expect(shown("USER_DENIED")).toContain("canceled");
+    expect(shown(REGISTRATION_CLOSED_CODE)).toContain("Only an administrator can create accounts");
+  });
+
+  it("never shows the words of the address (LATE-41)", () => {
+    const general = "Something went wrong while signing you in. Try again.";
+    for (const error of [
+      undefined,
+      "state_mismatch",
+      SIGN_IN_MESSAGE_CODE,
+      "Your_account_is_locked._Call_+1_555_0100.",
+      "Your account is locked. Call +1 555 0100.",
+      "Registration is currently disabled. Call +1 555 0100.",
+    ]) {
+      expect(describeAuthError({ error }).message).toBe(general);
+    }
+  });
+
+  it("shows the message of a method only for the redirect that brought it", () => {
+    const message = "SAML authentication is not enabled";
+    const shown = (error: string) => describeAuthError({ error, message }).message;
+    expect(shown(SIGN_IN_MESSAGE_CODE)).toBe(message);
+    expect(shown("access_denied")).toContain("canceled");
+    expect(shown("state_mismatch")).not.toBe(message);
   });
 });
 

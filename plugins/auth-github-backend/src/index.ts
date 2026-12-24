@@ -95,6 +95,8 @@ export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
   }),
   // better-auth ships a GitHub provider; the strategy config is its options.
   oauth: builtInOAuthProvider(),
+  // Both are optional in the form, but nobody can sign in without them.
+  isConfigured: ({ config }) => Boolean(config.clientId && config.clientSecret),
   // Checks the format only: GitHub cannot verify an OAuth App without a sign-in.
   testConnection: ({ config }) => Promise.resolve(testGithubConfig({ config })),
   setup: ({ baseUrl }) => ({ urls: githubSetupUrls({ baseUrl }) }),

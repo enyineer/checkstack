@@ -15,7 +15,7 @@ import {
   useSeedFormOnOpen,
   DialogCancel,
 } from "@checkstack/ui";
-import { userFacingErrorText } from "@checkstack/common";
+import { requiredMessage, userFacingErrorText } from "@checkstack/common";
 import type { RoleDto } from "@checkstack/auth-common";
 import { sortRolesForAssignment } from "./access/role-order.logic";
 import { initialNewUserRoleIds } from "./access/new-user-roles.logic";
@@ -23,6 +23,7 @@ import {
   deriveCreateUserErrors,
   hasCreateUserErrors,
 } from "./create-user.logic";
+import { NewPasswordFields, useNewPassword } from "./NewPasswordFields";
 
 interface CreateUserDialogProps {
   open: boolean;
@@ -52,7 +53,7 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
 }) => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const password = useNewPassword({ id: "create-password" });
   const defaultRoleIds = initialNewUserRoleIds({
     assignableRoleIds: assignableRoles.map((role) => role.id),
   });
@@ -66,32 +67,34 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
   useSeedFormOnOpen(open, () => {
     setName("");
     setEmail("");
-    setPassword("");
+    password.reset();
     setSelectedRoleIds(defaultRoleIds);
     setSubmitAttempted(false);
     setSaveError(undefined);
   });
 
-  const errors = deriveCreateUserErrors({ name, email, password });
-  // Name and email complain after the first submit; the password rules show
-  // as soon as you type one, so you can fix it before submitting.
+  const errors = deriveCreateUserErrors({ name, email });
+  // Fields complain after the first submit; the password rules are always there.
   const nameError = submitAttempted ? errors.name : undefined;
   const emailError = submitAttempted ? errors.email : undefined;
-  const passwordErrors =
-    submitAttempted || password !== "" ? errors.password : [];
+  const passwordError =
+    submitAttempted && password.password === ""
+      ? requiredMessage({ field: "password" })
+      : undefined;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitAttempted(true);
     setSaveError(undefined);
-    if (hasCreateUserErrors(errors)) return;
+    // The password check moves the focus, so it only runs once the rest is fine.
+    if (hasCreateUserErrors(errors) || !password.check()) return;
 
     setLoading(true);
     try {
       await onSubmit({
         name: name.trim(),
         email: email.trim(),
-        password,
+        password: password.password,
         roleIds: selectedRoleIds,
       });
       onOpenChange(false);
@@ -121,7 +124,11 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
             Create an account that signs in with an email and password.
           </DialogDescription>
         </DialogHeader>
-        <form noValidate onSubmit={(e) => void handleSubmit(e)}>
+        <form
+          noValidate
+          onSubmitCapture={password.attempt}
+          onSubmit={(e) => void handleSubmit(e)}
+        >
           <div className="grid gap-4">
             <FormRow
               label="Name"
@@ -155,37 +162,11 @@ export const CreateUserDialog: React.FC<CreateUserDialogProps> = ({
                 aria-invalid={emailError ? true : undefined}
               />
             </FormRow>
-            <FormRow
-              label="Password"
-              htmlFor="create-password"
-              required
-              hint="At least 8 characters with an uppercase letter, a lowercase letter and a number."
-            >
-              <Input
-                id="create-password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="new-password"
-                aria-invalid={passwordErrors.length > 0 ? true : undefined}
-                aria-describedby={
-                  passwordErrors.length > 0
-                    ? "create-password-errors"
-                    : undefined
-                }
-              />
-              {passwordErrors.length > 0 && (
-                <ul
-                  id="create-password-errors"
-                  role="alert"
-                  className="list-disc space-y-1 pl-5 text-sm text-destructive"
-                >
-                  {passwordErrors.map((message) => (
-                    <li key={message}>{message}</li>
-                  ))}
-                </ul>
-              )}
-            </FormRow>
+            <NewPasswordFields
+              field={password}
+              errorOf={() => passwordError}
+              showRequired
+            />
             {assignableRoles.length > 0 && (
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-sm font-medium leading-none">

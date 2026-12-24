@@ -64,4 +64,24 @@ test.describe("auth error page: refused Connect", () => {
       });
     }
   });
+
+  test("a link cannot put its own words on the page", async ({ page }) => {
+    await page.goto("/auth/error?error=Your_account_is_locked._Call_555_0100.");
+    await expect(
+      page.getByText("Something went wrong while signing you in. Try again."),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText("555")).toHaveCount(0);
+  });
+
+  test("the message of a sign-in method shows once", async ({ page }) => {
+    // The real redirect of a method that is switched off, through the browser.
+    await page.goto("/api/auth-saml/saml/login");
+    await expect(page).toHaveURL(/\/auth\/error\?error=sign_in_refused$/, { timeout: 30_000 });
+    await expect(page.getByText("Sign-in with SAML is turned off.")).toBeVisible();
+    expect(await page.evaluate(() => document.cookie)).not.toContain("sign-in-message");
+    await page.reload();
+    await expect(
+      page.getByText("Something went wrong while signing you in. Try again."),
+    ).toBeVisible();
+  });
 });

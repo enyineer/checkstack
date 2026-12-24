@@ -3,6 +3,22 @@ import { pluginError } from "@checkstack/common/host";
 export type PluginHttpHandler = (req: Request) => Promise<Response>;
 
 /**
+ * Where a plugin's handler answers. The slash between the plugin and its path
+ * is ours to add: "saml/login" once became `/api/auth-samlsaml/login`, which
+ * nobody calls.
+ */
+export function pluginHttpPath({
+  pluginId,
+  path,
+}: {
+  pluginId: string;
+  path: string;
+}): string {
+  const own = path.replace(/^\/+/, "");
+  return own === "" ? `/api/${pluginId}` : `/api/${pluginId}/${own}`;
+}
+
+/**
  * The raw HTTP handlers plugins mount, by full path (`/api/<pluginId>/...` and
  * `/.well-known/...`), with the plugin that owns each path.
  *

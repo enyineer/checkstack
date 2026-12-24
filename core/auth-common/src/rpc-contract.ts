@@ -103,6 +103,8 @@ const StrategyDtoSchema = registryMetaDtoSchema.extend({
   /** How the platform wires the method; see `authStrategyKindSchema`. */
   kind: authStrategyKindSchema,
   enabled: z.boolean(),
+  /** Whether it has every setting it needs to sign somebody in. */
+  configured: z.boolean(),
   configVersion: z.number(),
   configSchema: z.record(z.string(), z.unknown()),
   config: z.record(z.string(), z.unknown()).optional(),
@@ -3583,6 +3585,8 @@ export const authContract = {
       /**
        * Whether the calling strategy is enabled (the admin's Authentication
        * Settings toggle). A strategy MUST refuse to mint sessions when false.
+       * Check it before reading `config`: a method nobody has set up yet
+       * answers `enabled: false` with an empty `config`.
        */
       enabled: z.boolean(),
     }),

@@ -210,6 +210,10 @@ export const GENERIC_PROMPT_SECTIONS: readonly PromptSection[] = [
     id: "access-scope",
     title: "Access scope",
     body: ACCESS_SCOPE_INSTRUCTION,
+    compactBody:
+      "Tool results show only what the person you work for may see. Never " +
+      "declare an all-clear from an empty result: say what you checked and " +
+      "that your view may be limited.",
   },
   {
     id: "untrusted-data",

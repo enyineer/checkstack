@@ -34,6 +34,7 @@ const strategies: AuthStrategy[] = [
     label: "Email and password",
     kind: "local-credential",
     enabled: true,
+    configured: true,
     configVersion: 1,
     configSchema: {},
     userCount: 0,

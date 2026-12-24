@@ -67,7 +67,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70152 sha1=b45f9be92ca6]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70178 sha1=9611b9111005]
 ```
 
 ### AuthClientFlow
@@ -525,6 +525,11 @@ type PreviewRoleChangeOutput = z.infer<typeof PreviewRoleChangeOutputSchema>;
 const PreviewRoleChangeOutputSchema: z.ZodObject<{ valid: z.ZodBoolean; issues: z.ZodArray<z.ZodObject<{ code: z.ZodString; path: z.ZodString; message: z.ZodString; fix: z.ZodString; }, z.core.$strip>>; summary: z.ZodString; diff: z.ZodObject<{ gainedCapabilities: z.ZodArray<z.ZodString>; lostCapabilities: z.ZodArray<z.ZodString>; gainedRules: z.ZodArray<z.ZodString>; lostRules: z.ZodArray<z.ZodString>; adminLevelGained: z.ZodArray<z.ZodString>; }, z.core.$strip>; effectiveCapabilities: z.ZodArray<z.ZodString>; affected: z.ZodObject<{ users: z.ZodNumber; applications: z.ZodNumber; guests: z.ZodBoolean; }, z.core.$strip>; warnings: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
+### REGISTRATION_CLOSED_CODE
+```ts
+const REGISTRATION_CLOSED_CODE: "registration_closed"
+```
+
 ### RESPONDER_ROLE_ID
 ```ts
 const RESPONDER_ROLE_ID: "responder"
@@ -613,6 +618,11 @@ type RoleKind = (typeof ROLE_KINDS)[number];
 ### RoleKindSchema
 ```ts
 const RoleKindSchema: z.ZodEnum<{ custom: "custom"; anonymous: "anonymous"; preset: "preset"; }>
+```
+
+### SIGN_IN_MESSAGE_CODE
+```ts
+const SIGN_IN_MESSAGE_CODE: "sign_in_refused"
 ```
 
 ### SendLinkCodeResult
@@ -717,7 +727,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70139 sha1=71f7d4d75032]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70165 sha1=5abaf2ccf847]
 ```
 
 ### authGrantHooks
@@ -880,6 +890,11 @@ const profileSettingsPage: { readonly pluginId: string; readonly id: "profile"; 
 function projectCreatedApplicationForModel(output: unknown): unknown
 ```
 
+### readSignInMessage
+```ts
+function readSignInMessage({ cookies, secure, }: { cookies: string; secure: boolean; }): string | undefined
+```
+
 ### refreshTokenTtlSecondsSchema
 ```ts
 const refreshTokenTtlSecondsSchema: z.ZodNumber
@@ -938,6 +953,11 @@ const revokeSessionOutputSchema: z.ZodObject<{ revoked: z.ZodBoolean; }, z.core.
 ### roleKindOf
 ```ts
 function roleKindOf({ roleId }: { roleId: string; }): RoleKind
+```
+
+### signInMessageCookie
+```ts
+function signInMessageCookie({ message, secure, }: { message: string; secure: boolean; }): string
 ```
 
 ### signInPathReturningTo

@@ -3,16 +3,5 @@
     "core/common/src/settings.ts": {
       "capability": 1
     }
-  },
-  "W2-P": {
-    "core/auth-frontend/src/components/LoginPage.tsx": {
-      "log in": 1
-    },
-    "core/auth-frontend/src/components/RegisterPage.tsx": {
-      "login": 1
-    },
-    "core/auth-frontend/src/components/ResetPasswordPage.tsx": {
-      "log in": 1
-    }
   }
 }
