@@ -43,7 +43,7 @@ export interface ConnectionUsageExtensionPoint {
 export const connectionUsageExtensionPoint =
   createExtensionPoint<ConnectionUsageExtensionPoint>({
     plugin: pluginMetadata,
-    id: "connection-usage",
+    id: "connectionUsage",
     contributions: { register: { ids: "given" } },
     description:
       "Report what uses an integration connection, so it is shown before one is deleted.",

@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { notificationRoutes } from "@checkstack/notification-common";
-import { Button, DynamicIcon, StatusBadge } from "@checkstack/ui";
+import { Button, DynamicIcon, FormError, StatusBadge } from "@checkstack/ui";
 import { channelRows, type DeliveryStrategy } from "./deliveryChannels.logic";
 
 /**
@@ -37,9 +37,9 @@ export function DeliveryChannelList({
               <p className="font-medium">{row.name}</p>
               <p className="text-sm text-muted-foreground">{row.description}</p>
               {row.reason && (
-                <p className="mt-1 text-sm text-destructive [overflow-wrap:anywhere]">
+                <FormError live={false} className="mt-1 [overflow-wrap:anywhere]">
                   Last delivery: {row.reason}
-                </p>
+                </FormError>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-3">

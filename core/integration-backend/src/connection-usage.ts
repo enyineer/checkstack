@@ -59,7 +59,7 @@ export async function aggregateConnectionUsage({
 /** The contributors, the same on every pod: every pod loads every plugin. */
 export function createConnectionUsageRegistry() {
   const contributors = createOwnedRegistry<ConnectionUsageContributor>({
-    name: "integration.connection-usage",
+    name: "integration.connectionUsage",
     idMode: "global", notNamespaced: "the id is the plugin id, checked in validate",
     idOf: (contributor) => contributor.id,
     validate: ({ id, owner }) => {

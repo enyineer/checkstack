@@ -36,9 +36,7 @@ test.describe("notifications & subscriptions", () => {
     // filter or mark as read, so none of those controls is drawn.
     await expect(page.getByText("No notifications yet", { exact: true })).toBeVisible();
     await expect(
-      page.getByText(
-        "No notifications yet. Follow a system, group or incident and what happens to it shows up here.",
-      ),
+      page.getByText("New alerts from the systems you follow appear here."),
     ).toBeVisible();
     await expect(page.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   });

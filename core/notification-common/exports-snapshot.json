@@ -140,7 +140,6 @@
       "followClosure": "function",
       "followDetails": "function",
       "followRef": "function",
-      "formatNotificationTime": "function",
       "identityProcedures": "const",
       "isEverything": "function",
       "markdownSubjectSyntax": "const",

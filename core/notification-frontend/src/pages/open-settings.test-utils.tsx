@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { SETTINGS_ROOT_PATH } from "@checkstack/common";
 import {
   renderPlugin,
   type RenderPluginOptions,
@@ -23,7 +24,7 @@ function OpenAt({ path, shell: SettingsShell }: { path: string; shell: Shell }) 
   return (
     <>
       <output data-testid="address">{`${location.pathname}${location.search}`}</output>
-      {opened && location.pathname.startsWith("/settings") && (
+      {opened && location.pathname.startsWith(SETTINGS_ROOT_PATH) && (
         <SettingsShell>
           <NotificationSettingsPage />
         </SettingsShell>

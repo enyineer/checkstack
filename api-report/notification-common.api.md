@@ -690,11 +690,6 @@ function followDetails({ alertType, target, component, }: { alertType: AlertType
 function followRef<TResource>(target: NotificationTarget<TResource>, resourceKey: string): FollowRef
 ```
 
-### formatNotificationTime
-```ts
-function formatNotificationTime({ time, timeZone, now, }: { time: Pick<NotificationTime, "start" | "end">; timeZone: string; now: Date; }): string
-```
-
 ### identityProcedures
 ```ts
 const identityProcedures: { getMyChannelIdentities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ strategyId: z.ZodString; displayName: z.ZodString; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; status: z.ZodEnum<{ active: "active"; paused: "paused"; none: "none"; suggested: "suggested"; }>; address: z.Zo ...[len=8366 sha1=d5adc5bb433a]

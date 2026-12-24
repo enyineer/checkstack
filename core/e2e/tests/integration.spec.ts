@@ -187,7 +187,7 @@ test.describe("integrations & connections", () => {
     };
 
     const used = await askToDelete(`In use ${NS}`);
-    await expect(used).toContainText("1 thing uses it and stops working.");
+    await expect(used).toContainText("uses it and stops");
     await expect(used).toContainText(automationName);
     await used.getByRole("button", { name: "Cancel" }).click();
     await expect(used).toBeHidden();

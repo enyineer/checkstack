@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { unregisterAllRegistriesByOwner } from "@checkstack/backend-api/host";
 import { createFilterAccessibleIds } from "@checkstack/command-backend-api";
 import type { ConnectionUsageContributor } from "@checkstack/integration-backend-api";
 import { aggregateConnectionUsage, createConnectionUsageRegistry } from "./connection-usage";
@@ -94,6 +95,14 @@ describe("what uses a connection", () => {
     });
     expect(usage.uses).toHaveLength(2);
     expect(usage.complete).toBe(false);
+  });
+
+  it("forgets the source of a plugin that is uninstalled", () => {
+    const registry = createConnectionUsageRegistry();
+    registry.register({ contributor: automations, owner: { pluginId: "automation" } });
+    expect(registry.list()).toHaveLength(1);
+    unregisterAllRegistriesByOwner({ pluginId: "automation" });
+    expect(registry.list()).toEqual([]);
   });
 
   it("refuses a source that speaks for another plugin", () => {

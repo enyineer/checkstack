@@ -7,7 +7,7 @@ Slots and extension points owned by `@checkstack/integration-backend-api`. This 
 
 ## Backend extension points
 
-### `integration.connection-usage`
+### `integration.connectionUsage`
 
 Report what uses an integration connection, so it is shown before one is deleted.
 
