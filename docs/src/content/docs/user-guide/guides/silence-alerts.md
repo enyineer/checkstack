@@ -74,8 +74,8 @@ The two flags above silence at the system level, for everyone who follows it. If
 1. Open the page of the noisy thing (a system, a health check, an incident, ...) and click the chevron next to its **Follow** button.
 2. Pick one:
    - **Mute** stops you hearing about it at all, even through a group or "everything" you follow. You keep hearing about everything else you follow.
-   - Turn off alert types you do not need, or raise the minimum importance to **Warnings+** or **Critical**.
-   - **Unfollow** removes a follow you set on this thing. If the button says **Following via `<name>`**, the follow is on a parent: mute here, or change the follow on the parent.
+   - Turn off alert types you do not need, or raise the minimum importance to **Warnings and critical** or **Critical**.
+   - **Unfollow** removes a follow you set on this thing. If the menu says "You follow `<name>`, so this one is included.", the follow is on a parent: mute here, or change the follow on the parent.
 
 **Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) lists everything you follow or muted, with **Unfollow** and **Unmute** on each row.
 
@@ -98,7 +98,7 @@ Silencing is intentionally narrow. The following dispatch paths bypass the silen
 - **Direct dispatches from third-party plugins** that bypass the platform's silencing check.
 - **Notifications about resources not attached to the silencing record** - silencing is per-system. If an incident silences System A and System B starts failing, System B's notifications still fire.
 
-If you flag a record as silenced and a notification keeps firing through what should be a silenced channel, check the delivery log (**Delivery attempts**) for the row and look at the dispatch source. The dispatcher for that channel probably does not consult the silencing check; the engineering side of the contract is documented in [Alert silencing (developer)](/checkstack/developer-guide/architecture/alert-silencing/).
+If you flag a record as silenced and a notification keeps firing through what should be a silenced channel, check the delivery log (**Deliveries**) for the row and look at the dispatch source. The dispatcher for that channel probably does not consult the silencing check; the engineering side of the contract is documented in [Alert silencing (developer)](/checkstack/developer-guide/architecture/alert-silencing/).
 
 ## See also
 

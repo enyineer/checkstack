@@ -287,8 +287,8 @@ const SystemHub: React.FC<{ system: System; requestedTab: string | undefined }> 
       maxWidth="full"
       actions={
         <div className="flex items-center gap-2">
-          {/* Server-backed state: a follow inherited from a group reads
-              "Following via <group>". Hidden for guests. */}
+          {/* Server-backed state: a follow inherited from a group is
+              explained in its menu. Hidden for guests. */}
           <FollowButton
             target={catalogSystemTarget}
             resourceKey={system.id}

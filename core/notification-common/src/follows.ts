@@ -196,6 +196,8 @@ export interface AlertType<TAbout extends AnyNotificationTarget = AnyNotificatio
   readonly localId: string;
   readonly aboutTargets: readonly TAbout[];
   readonly replacesSpecLocalIds?: readonly string[];
+  /** What a list page's Follow button follows (see `AlertTypeInput.things`). */
+  readonly things?: Text;
   /** Qualified rules a recipient must also hold (see `AlertTypeInput.readRules`). */
   readonly readRuleIds: readonly string[];
   /** Build a dispatch subject; `parents` replaces stored parent edges. */
@@ -213,6 +215,12 @@ export interface AlertTypeInput<TAbout extends AnyNotificationTarget> extends Al
   id: string;
   /** The targets this alert type's notifications are about. */
   about: readonly TAbout[];
+  /**
+   * What the alerts are about, in the plural and as it reads inside a sentence
+   * ("health checks"). A list page's button reads "Follow health checks" and
+   * its menu "All health checks". Omit when the label already says it.
+   */
+  things?: Text;
   /**
    * Local ids of this plugin's old subscription specs. Their subscribers are
    * turned into followers of this alert type once, at registration.
@@ -246,6 +254,7 @@ export function defineAlertType<TAbout extends AnyNotificationTarget>(
     icon: input.icon,
     aboutTargets: input.about,
     replacesSpecLocalIds: input.replacesSpecLocalIds,
+    ...(input.things ? { things: input.things } : {}),
     readRuleIds: (input.readRules ?? []).map((rule) => rule.qualifiedId),
     about: (target, resourceKey, options) => ({
       targetTypeId: target.id,

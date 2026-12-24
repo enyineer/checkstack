@@ -32,7 +32,7 @@ export interface CatalogSystemRowProps {
  * a density-aware description, and - for signed-in users - a compact Follow
  * button so a system can be followed right from the catalog. Its state comes
  * from the server, so a follow inherited from a group shows here too
- * ("Following via <group>"). Compact
+ * (the menu names the group). Compact
  * density drops the inline description to a `title` tooltip and tightens
  * spacing.
  *

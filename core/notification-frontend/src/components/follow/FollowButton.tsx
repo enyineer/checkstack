@@ -31,17 +31,23 @@ import { useFollowState } from "./FollowStates";
 import { FollowEnvironmentsSection } from "./FollowEnvironmentsSection";
 import { TeamFollowSection } from "./TeamFollowSection";
 import { NoChannelHint } from "./NoChannelHint";
+import { ScrollHint } from "./ScrollHint";
 import type { FollowEnvironmentOption } from "./followEnvironments.logic";
 import { useFollowDetails } from "./followDetails";
 import {
   alertTypeOn,
   type AlertTypeEntry,
+  alertTypeReason,
   followButtonLabel,
-  followViaPhrase,
   followMenuAction,
+  followMenuTitle,
   followStatusLine,
   followEverythingSetting,
   muteSetting,
+  showsFollowSettings,
+  type FollowMenuStatus,
+  type FollowScope,
+  type NamedAlertType,
   toggleAlertType,
   withImportance,
 } from "./followMenu.logic";
@@ -91,8 +97,8 @@ export type FollowButtonProps =
     };
 
 const IMPORTANCE_OPTIONS: Array<{ value: FollowImportance; label: string }> = [
-  { value: "info", label: "Everything" },
-  { value: "warning", label: "Warnings+" },
+  { value: "info", label: "All" },
+  { value: "warning", label: "Warnings and critical" },
   { value: "critical", label: "Critical" },
 ];
 
@@ -116,11 +122,21 @@ function FollowButtonInner(props: FollowButtonProps) {
         resourceKey: props.resourceKey,
         ...(props.parents ? { parents: [...props.parents] } : {}),
       };
-  const label = isEverything ? "everything" : props.label;
   const presetAlertType = isEverything ? props.alertType : undefined;
+  const scope: FollowScope = !isEverything
+    ? { kind: "one", label: props.label }
+    : presetAlertType
+      ? {
+          kind: "all",
+          things: presetAlertType.things
+            ? resolveText(presetAlertType.things)
+            : resolveText(presetAlertType.label).toLowerCase(),
+        }
+      : { kind: "everything" };
+  const title = followMenuTitle({ scope });
 
   const { state, loading } = useFollowState(subject);
-  // Labels only: unreadable alert types show their raw id.
+  // Names only: the menu works without them.
   const alertTypes = readyData(
     client.listAlertTypes.useGatedQuery(undefined, { staleTime: 5 * 60_000 }),
   );
@@ -146,14 +162,13 @@ function FollowButtonInner(props: FollowButtonProps) {
         targetTypeId: subject.targetTypeId,
         resourceKey: subject.resourceKey,
         setting,
-        ...(isEverything ? {} : { label }),
+        ...(scope.kind === "one" ? { label: scope.label } : {}),
       });
     }
   };
 
   const direct = state?.direct ?? null;
   const applicable = (state?.alertTypes ?? []).map((t) => t.alertTypeId);
-  const status = state ? followButtonStatus({ state }) : { kind: "off" as const };
 
   // A list page's button is about one alert type on "everything".
   const presetEntry = presetAlertType
@@ -162,24 +177,36 @@ function FollowButtonInner(props: FollowButtonProps) {
   const presetOn = presetAlertType
     ? alertTypeOn({ state, alertTypeId: presetAlertType.id })
     : false;
-  const kind = presetAlertType ? (presetOn ? "following" : "off") : status.kind;
-  const text = followButtonLabel({
-    kind,
-    viaLabel: status.kind === "inherited" ? status.via.label : undefined,
-    alertTypeTitle: presetAlertType ? resolveText(presetAlertType.label) : undefined,
-  });
+  const status: FollowMenuStatus = presetAlertType
+    ? { kind: presetOn ? "following" : "off" }
+    : state
+      ? followButtonStatus({ state })
+      : { kind: "off" };
+  const { kind } = status;
+  const text = followButtonLabel({ kind, scope });
+  const named: NamedAlertType[] = (state?.alertTypes ?? []).map((t) => ({
+    ...t,
+    title: titleOf.get(t.alertTypeId) ?? "Other alerts",
+  }));
+  // A list page's menu is about its own alerts, not about every kind there is.
+  const listed = presetAlertType
+    ? named.filter((t) => t.alertTypeId === presetAlertType.id)
+    : named;
 
   const toggle = ({ entry, on }: { entry: AlertTypeEntry; on: boolean }) => {
     const result = toggleAlertType({ direct, entry, on, applicable });
     if (result.kind === "set") store(result.setting);
   };
 
+  const togglePreset = (alertType: AlertType) =>
+    toggle({
+      entry: presetEntry ?? { alertTypeId: alertType.id, state: "off" },
+      on: !presetOn,
+    });
+
   const primaryClick = () => {
     if (presetAlertType) {
-      toggle({
-        entry: presetEntry ?? { alertTypeId: presetAlertType.id, state: "off" },
-        on: !presetOn,
-      });
+      togglePreset(presetAlertType);
       return;
     }
     if (kind === "off" || kind === "inherited") {
@@ -192,9 +219,16 @@ function FollowButtonInner(props: FollowButtonProps) {
     setOpen(true);
   };
 
-  const statusLine = followStatusLine({ status, direct });
-  const action = followMenuAction({ status, direct, isEverything });
-  const runAction = () =>
+  const statusLine = followStatusLine({ status, direct, scope, alertTypes: named });
+  const action = followMenuAction({ status, direct, scope });
+  const ownSettings = showsFollowSettings({ scope, direct, alertTypeId: presetAlertType?.id });
+  const runAction = () => {
+    // Only this page's alerts: removing the stored follow would also turn off
+    // every other kind of alert.
+    if (presetAlertType) {
+      togglePreset(presetAlertType);
+      return;
+    }
     store(
       action.kind === "follow"
         ? followEverythingSetting()
@@ -202,20 +236,21 @@ function FollowButtonInner(props: FollowButtonProps) {
           ? muteSetting()
           : null,
     );
+  };
 
   const menu = (
     <PopoverContent
-      className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-80 flex-col overflow-hidden p-0"
+      className="flex max-h-[min(32rem,var(--radix-popover-content-available-height))] w-[min(20rem,calc(100vw-1.5rem))] flex-col overflow-hidden p-0"
       align="end"
       collisionPadding={12}
     >
       <div className="flex items-start gap-3 border-b border-border px-4 py-3">
         <FollowGlyph kind={kind} className="mt-0.5" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">
-            {isEverything ? "Everything" : label}
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">{title}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {statusLine}
           </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{statusLine}</p>
         </div>
       </div>
 
@@ -233,47 +268,47 @@ function FollowButtonInner(props: FollowButtonProps) {
           ) : null}
           {action.label}
         </Button>
-        {action.hint && <p className="text-xs text-muted-foreground">{action.hint}</p>}
+        {action.hint && (
+          <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+            {action.hint}
+          </p>
+        )}
       </div>
 
       {(kind === "following" || kind === "inherited") && (
         <NoChannelHint onNavigate={() => setOpen(false)} />
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {(state?.alertTypes.length ?? 0) > 0 && (
+      <ScrollHint>
+        {listed.length > 0 && (
           <div className="px-4 py-3">
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Notify me about</p>
             <ul className="-mx-2">
-              {state?.alertTypes.map((t) => {
+              {listed.map((t) => {
                 const Details = details.get(t.alertTypeId);
                 const on = t.state === "following";
                 const locked = toggleAlertType({ direct, entry: t, on: !on, applicable });
-                const reason = locked.kind === "locked" ? locked.reason : undefined;
+                const lockReason = locked.kind === "locked" ? locked.reason : undefined;
+                const reason = lockReason ?? alertTypeReason({ entry: t, status, alertTypes: named });
                 const showDetails = Details && on && !isEverything && expanded === t.alertTypeId;
                 return (
                   <li key={t.alertTypeId} className="rounded px-2 hover:bg-hover">
                     <div className="flex min-h-8 items-center gap-2 text-sm">
-                      <Label className="font-normal leading-normal flex min-w-0 flex-1 items-center gap-2" title={reason}>
+                      <Label className="font-normal leading-normal flex min-w-0 flex-1 items-center gap-2">
                         <Checkbox
                           checked={on}
-                          disabled={pending || reason !== undefined}
+                          disabled={pending || lockReason !== undefined}
                           onCheckedChange={(checked: boolean) => toggle({ entry: t, on: checked })}
                         />
-                        <span className="truncate">{titleOf.get(t.alertTypeId) ?? "Unknown alert type"}</span>
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{t.title}</span>
                       </Label>
-                      {t.via && (
-                        <span className="max-w-28 shrink-0 truncate text-xs text-muted-foreground">
-                          {t.state === "muted" ? "muted at" : "via"} {followViaPhrase({ label: t.via.label })}
-                        </span>
-                      )}
                       {Details && on && !isEverything && (
                         <Button
                           size="sm"
                           variant="ghost"
                           className="h-6 shrink-0 px-1.5 text-xs"
                           aria-expanded={showDetails}
-                          aria-label={`Choose what about ${titleOf.get(t.alertTypeId) ?? "Unknown alert type"}`}
+                          aria-label={`Choose what about ${t.title}`}
                           onClick={() =>
                             setExpanded(expanded === t.alertTypeId ? undefined : t.alertTypeId)
                           }
@@ -286,7 +321,7 @@ function FollowButtonInner(props: FollowButtonProps) {
                         </Button>
                       )}
                     </div>
-                    {reason && <p className="pb-1.5 pl-6 text-xs text-muted-foreground">{reason}</p>}
+                    {reason && <p className="pb-1.5 pl-6 text-xs text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>}
                     {showDetails && (
                       // A plugin's panel can list many items (anomaly fields):
                       // it scrolls in its own box so the menu keeps its size.
@@ -301,7 +336,7 @@ function FollowButtonInner(props: FollowButtonProps) {
           </div>
         )}
 
-        {direct && (props.environments?.length ?? 0) > 0 && (
+        {direct && ownSettings && (props.environments?.length ?? 0) > 0 && (
           <FollowEnvironmentsSection
             subject={subject}
             direct={direct}
@@ -312,7 +347,7 @@ function FollowButtonInner(props: FollowButtonProps) {
           />
         )}
 
-        {direct?.mode === "follow" && (
+        {direct && ownSettings && (
           <div className="border-t border-border px-4 py-3">
             <p className="mb-1.5 text-xs font-medium text-muted-foreground">Only when at least</p>
             <SegmentedControl
@@ -328,8 +363,8 @@ function FollowButtonInner(props: FollowButtonProps) {
         )}
 
         {/* Teams never follow "everything": only what they can read. */}
-        {!isEverything && <TeamFollowSection subject={subject} label={label} />}
-      </div>
+        {scope.kind === "one" && <TeamFollowSection subject={subject} label={scope.label} />}
+      </ScrollHint>
 
       <div className="border-t border-border px-4 py-2">
         <Link
@@ -337,13 +372,13 @@ function FollowButtonInner(props: FollowButtonProps) {
           className={cn(linkClass, "text-xs")}
           onClick={() => setOpen(false)}
         >
-          Everything you follow
+          All my notification settings
         </Link>
       </div>
     </PopoverContent>
   );
 
-  const ariaLabel = isEverything ? text : `${text}: ${label}`;
+  const ariaLabel = scope.kind === "one" ? `${text}: ${scope.label}` : text;
 
   if (props.compact) {
     return (
@@ -381,13 +416,13 @@ function FollowButtonInner(props: FollowButtonProps) {
           aria-label={ariaLabel}
         >
           <FollowGlyph kind={kind} size="sm" />
-          <span className="max-w-48 truncate">{text}</span>
+          <span>{text}</span>
         </Button>
         <PopoverTrigger asChild>
           <Button
             variant="secondary"
             className="rounded-l-none border-l border-l-border px-1.5"
-            aria-label={`Follow settings: ${label}`}
+            aria-label={`Follow settings: ${title}`}
             disabled={loading}
           >
             <ChevronDown className="size-3.5" aria-hidden />
@@ -402,7 +437,7 @@ function FollowButtonInner(props: FollowButtonProps) {
 /**
  * The bell for each follow state, distinguishable at a glance: following is a
  * filled bell in the neutral ink color (a blue bell next to gray row
- * actions read as a link), covered-by-a-parent an outlined ringing bell, muted a struck-through bell, off a faint outline.
+ * actions read as a link), covered by something else you follow an outlined ringing bell, muted a struck-through bell, off a faint outline.
  */
 function FollowGlyph({
   kind,

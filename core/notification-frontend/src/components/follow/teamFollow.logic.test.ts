@@ -30,7 +30,7 @@ describe("teamFollowRowState", () => {
         ...base,
         direct: { mode: "mute", alertTypeIds: null, minImportance: "info" },
       }),
-    ).toEqual({ checked: false, locked: true, hint: "muted" });
+    ).toEqual({ checked: false, locked: true, hint: "Muted by this team" });
   });
 
   it("names a broader follow that already covers the resource", () => {
@@ -44,6 +44,6 @@ describe("teamFollowRowState", () => {
         },
       ],
     });
-    expect(row).toEqual({ checked: false, locked: false, hint: "via Payments" });
+    expect(row).toEqual({ checked: false, locked: false, hint: "Included, because it follows Payments" });
   });
 });

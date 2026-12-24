@@ -23,7 +23,7 @@ import { groupFollows } from "./followingList.logic";
 
 const IMPORTANCE_TEXT: Record<MyFollow["minImportance"], string> = {
   info: "",
-  warning: "Warnings and up",
+  warning: "Warnings and critical",
   critical: "Critical only",
 };
 
@@ -34,7 +34,7 @@ const IMPORTANCE_TEXT: Record<MyFollow["minImportance"], string> = {
 export const FollowingSection = () => {
   const client = usePluginClient(NotificationApi);
   const followsRead = client.listMyFollows.useGatedQuery();
-  // Badge labels only: unreadable alert types show their raw id.
+  // Badge labels only: without them a badge says "Other alerts".
   const alertTypes = readyData(
     client.listAlertTypes.useGatedQuery(undefined, { staleTime: 5 * 60_000 }),
   );
@@ -119,11 +119,11 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
     <li className="flex items-center justify-between gap-4 px-3 py-2">
       <div className="min-w-0">
         {follow.href ? (
-          <Link to={follow.href} className={cn(linkClass, "block truncate text-sm font-medium")}>
+          <Link to={follow.href} className={cn(linkClass, "block text-sm font-medium [overflow-wrap:anywhere]")}>
             {follow.label}
           </Link>
         ) : (
-          <p className="truncate text-sm font-medium">{follow.label}</p>
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">{follow.label}</p>
         )}
         <div className="mt-1 flex flex-wrap gap-1">
           {follow.mode === "mute" ? (
@@ -134,7 +134,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
             ) : (
               follow.alertTypeIds.map((id) => (
                 <Badge key={id} variant="secondary">
-                  {titleOf.get(id) ?? "Unknown alert type"} muted
+                  {titleOf.get(id) ?? "Other alerts"} muted
                 </Badge>
               ))
             )
@@ -143,7 +143,7 @@ function FollowRow({ follow, titleOf }: { follow: MyFollow; titleOf: Map<string,
           ) : (
             follow.alertTypeIds.map((id) => (
               <Badge key={id} variant="secondary">
-                {titleOf.get(id) ?? "Unknown alert type"}
+                {titleOf.get(id) ?? "Other alerts"}
               </Badge>
             ))
           )}
