@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { AutomationDefinition } from "@checkstack/automation-common";
 import { createOutcomeRegistry } from "./outcome-registry";
-import { assertTargetsReadable, listOutcomeInfos } from "./router-outcomes";
+import { assertTargetsReadable, isRecordedFiring, listOutcomeInfos } from "./router-outcomes";
 import { healthOutcome, HEALTH_OUTCOME_ID } from "../dispatch/outcome-test-fixtures";
 import { fakeReader, lookupOf, sampleCatalog } from "./fake-target-providers";
 import type { EventOutcomeSpec } from "@checkstack/automation-backend-api";
@@ -102,5 +102,26 @@ describe("assertTargetsReadable", () => {
       providers: providers(new Set(["g_pay"])),
       reader: fakeReader,
     });
+  });
+});
+
+describe("isRecordedFiring", () => {
+  const payload = { outcome: { id: "incident.incident_opened", params: { minSeverity: "minor" } } };
+  const fired = (input: Partial<Parameters<typeof isRecordedFiring>[0]>) =>
+    isRecordedFiring({
+      payload,
+      outcomeId: "incident.incident_opened",
+      params: { minSeverity: "minor" },
+      ...input,
+    });
+
+  it("is a record of this outcome with the settings of now", () => {
+    expect(fired({})).toBe(true);
+  });
+
+  it("is not one of another outcome, other settings, or a payload without a record", () => {
+    expect(fired({ outcomeId: "incident.incident_resolved" })).toBe(false);
+    expect(fired({ params: { minSeverity: "critical" } })).toBe(false);
+    expect(fired({ payload: {} })).toBe(false);
   });
 });

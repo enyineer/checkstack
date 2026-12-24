@@ -14,10 +14,12 @@ async function explain({
   h,
   trigger,
   changed,
+  occurred,
 }: {
   h: Harness;
   trigger: Record<string, unknown>;
   changed?: ReturnType<typeof healthChange>;
+  occurred?: boolean;
 }) {
   const automation = outcomeAutomation({ trigger });
   return explainOutcomeTrigger({
@@ -26,7 +28,7 @@ async function explain({
     trigger: automation.definition.triggers[0]!,
     triggerId: "t0",
     source: changed
-      ? { kind: "change", changed }
+      ? { kind: "change", changed, occurred }
       : { kind: "none", note: "No sample change." },
   });
 }
@@ -49,6 +51,19 @@ describe("explainOutcomeTrigger", () => {
     expect(all).toContain("It starts a run for this system");
     expect(JSON.stringify(result.items)).toContain("Payments");
     expect(result.outcome.edge?.verdict).toBeDefined();
+  });
+
+  it("each: a recorded firing matches although the member recovered since", async () => {
+    const h = makeOutcomeHarness();
+    const input = {
+      h,
+      trigger: { target: { groups: ["g_pay"] } },
+      changed: healthChange({ systemId: "s1", prevStatus: "unhealthy", nextStatus: "healthy" }),
+    };
+    expect((await explain(input)).matched).toBe(false);
+    const recorded = await explain({ ...input, occurred: true });
+    expect(recorded.matched).toBe(true);
+    expect(titles(recorded.items).join("\n")).toContain("happened");
   });
 
   it("each: a member outside the target does not match and says why", async () => {

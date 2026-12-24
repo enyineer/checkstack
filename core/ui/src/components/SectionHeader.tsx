@@ -27,7 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       {...props}
     >
       <div className="min-w-0">
-        <h2 className="truncate text-xl font-semibold tracking-tight text-foreground">
+        <h2 className="truncate text-sm font-semibold leading-5 text-foreground">
           {title}
         </h2>
         {description && (

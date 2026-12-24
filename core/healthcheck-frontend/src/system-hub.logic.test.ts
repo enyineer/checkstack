@@ -10,15 +10,18 @@ const check = ({
   id,
   status,
   paused = false,
+  recentRuns = [{}],
 }: {
   id: string;
   status: HubCheck["status"];
   paused?: boolean;
+  recentRuns?: HubCheck["recentRuns"];
 }): HubCheck => ({
   configurationId: id,
   configurationName: id,
   status,
   paused,
+  recentRuns,
 });
 
 describe("checksTabState", () => {
@@ -59,6 +62,22 @@ describe("overviewCheckRows", () => {
       ["paused", "paused"],
     ]);
     expect(hidden).toBe(1);
+  });
+
+  it("shows a check that never ran as no data, not as up", () => {
+    const { rows } = overviewCheckRows({
+      checks: [
+        check({ id: "up", status: "healthy" }),
+        check({ id: "new", status: "healthy", recentRuns: [] }),
+        check({ id: "new-paused", status: "healthy", paused: true, recentRuns: [] }),
+      ],
+      limit: 3,
+    });
+    expect(rows.map((row) => [row.id, row.status])).toEqual([
+      ["new", "nodata"],
+      ["new-paused", "paused"],
+      ["up", "up"],
+    ]);
   });
 });
 

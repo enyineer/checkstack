@@ -107,4 +107,11 @@ describe("describeHealthCheckDraft run volume", () => {
     const [first] = describeHealthCheckDraft(base);
     expect(first).toContain("(about 288 runs a day per environment and location)");
   });
+  it("counts a single run in the singular", () => {
+    const daily = { ...base, intervalSeconds: 86_400 };
+    expect(describeHealthCheckDraft(daily)[0]).toContain("(about 1 run a day per environment and location)");
+    expect(
+      describeHealthCheckDraft({ ...daily, runVolume: { runsPerDay: 1, breakdown: "1 environment x 1 location" } })[0],
+    ).toContain("(about 1 run a day, 1 environment x 1 location)");
+  });
 });

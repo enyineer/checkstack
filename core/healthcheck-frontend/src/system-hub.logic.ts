@@ -12,6 +12,8 @@ export interface HubCheck {
   configurationName: string;
   status: HealthCheckStatus;
   paused: boolean;
+  /** The latest runs; empty until the check ran once on this system. */
+  recentRuns: readonly unknown[];
 }
 
 /**
@@ -60,7 +62,11 @@ export function overviewCheckRows({
     .map((check) => ({
       id: check.configurationId,
       name: check.configurationName,
-      status: healthStatusToKind({ status: check.status, paused: check.paused }),
+      // The backend answers "healthy" for a check that never ran: nothing said so.
+      status: healthStatusToKind({
+        status: check.recentRuns.length === 0 ? "unknown" : check.status,
+        paused: check.paused,
+      }),
     }))
     .toSorted(
       (a, b) =>

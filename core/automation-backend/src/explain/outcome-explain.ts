@@ -59,7 +59,15 @@ export interface OutcomeTriggerExplanation {
 
 /** The source of an outcome check: a change of one instance, or none. */
 export type OutcomeCheckSource =
-  | { kind: "change"; changed: EntityChanged }
+  | {
+      kind: "change";
+      changed: EntityChanged;
+      /**
+       * The event is a recorded firing of this very outcome with the same
+       * settings: it did happen, whatever the member looks like now.
+       */
+      occurred?: boolean;
+    }
   | { kind: "none"; note: string };
 
 // ─── Membership with reasons ─────────────────────────────────────────────
@@ -373,7 +381,10 @@ export async function explainOutcomeTrigger({
       if (!membership.inTarget) matched = false;
 
       // Outcome edge.
-      if (outcome.shape === "event") {
+      if (source.occurred) {
+        check.edge = { verdict: "matched" };
+        items.push({ kind: "trigger", tone: "ok", title: `"${label}" happened` });
+      } else if (outcome.shape === "event") {
         let hit = false;
         try {
           hit = outcome.matches({ changed, params });

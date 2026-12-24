@@ -3,7 +3,9 @@
  * testable with fakes: the save-time target RLAC gate of create / update, the
  * `listOutcomes` catalog, and the outcome checks of `checkEvent`.
  */
+import { isDeepStrictEqual } from "node:util";
 import { ORPCError } from "@orpc/server";
+import { z } from "zod";
 import { resolveOptionalText, resolveText } from "@checkstack/common";
 import type {
   AutomationDefinition,
@@ -13,6 +15,7 @@ import type {
 } from "@checkstack/automation-common";
 
 import type { DispatchDeps, LoadedAutomation } from "../dispatch/types";
+import { parseOutcomeParams } from "../dispatch/outcome-gate";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import {
   buildMemberChange,
@@ -141,6 +144,31 @@ function entityOf(
   return typeof kind === "string" && typeof id === "string" ? { kind, id } : undefined;
 }
 
+/**
+ * Whether `payload` is a recorded firing of `trigger`'s outcome with the
+ * settings the trigger has now. The member's own prev / next are not stored,
+ * so its state now cannot tell; the record can.
+ */
+export function isRecordedFiring({
+  payload,
+  outcomeId,
+  params,
+}: {
+  payload: Record<string, unknown>;
+  outcomeId: string;
+  /** The trigger's settings now, defaults filled in as the record has them. */
+  params: unknown;
+}): boolean {
+  const fired = z
+    .object({ id: z.string(), params: z.unknown() })
+    .safeParse(payload.outcome);
+  return (
+    fired.success &&
+    fired.data.id === outcomeId &&
+    isDeepStrictEqual(fired.data.params, params)
+  );
+}
+
 /** A realistic change for one instance: current state + last change. */
 async function memberChange({
   deps,
@@ -238,7 +266,18 @@ export async function buildOutcomeChecks({
           ? await memberChange({ deps, reads, kind: entity.kind, instanceId: entity.id })
           : undefined;
       source = changed
-        ? { kind: "change", changed }
+        ? {
+            kind: "change",
+            changed,
+            occurred: isRecordedFiring({
+              payload,
+              outcomeId: outcome.qualifiedId,
+              // Settings that cannot be read are reported by the check itself.
+              params: await parseOutcomeParams(outcome, trigger.config).catch(
+                () => {},
+              ),
+            }),
+          }
         : {
             kind: "none",
             note: entity

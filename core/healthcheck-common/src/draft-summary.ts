@@ -183,6 +183,10 @@ function runsPerDay(intervalSeconds: number): number {
   return intervalSeconds > 0 ? Math.floor(86_400 / intervalSeconds) : 0;
 }
 
+function aboutRunsADay(runs: number): string {
+  return `about ${runs.toLocaleString("en-US")} ${runs === 1 ? "run" : "runs"} a day`;
+}
+
 /**
  * The review summary: one line per topic, in reading order. Every line is a
  * full sentence.
@@ -197,8 +201,8 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     locations.push(input.satelliteName?.(id) ?? "a satellite");
   }
   const volume = input.runVolume
-    ? `about ${input.runVolume.runsPerDay.toLocaleString("en-US")} runs a day, ${input.runVolume.breakdown}`
-    : `about ${runsPerDay(input.intervalSeconds).toLocaleString("en-US")} runs a day per environment and location`;
+    ? `${aboutRunsADay(input.runVolume.runsPerDay)}, ${input.runVolume.breakdown}`
+    : `${aboutRunsADay(runsPerDay(input.intervalSeconds))} per environment and location`;
   lines.push(
     `${input.name || "This check"} runs ${checkKind(input.strategyLabel)} ${every} from ${
       locations.length > 0 ? locations.join(", ") : "no location"
