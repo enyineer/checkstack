@@ -87,7 +87,6 @@ export interface IngestPipeline {
 
 /** Per-stream pod-local bookkeeping: activity debounce + per-kind event dedup. */
 interface StreamState {
-  lastFlushMs: number;
   lastActivityBroadcastMs: number;
   pendingSpansDelta: number;
   lastEventMs: Record<string, number>;
@@ -138,7 +137,6 @@ export function createIngestPipeline({
     let s = state.get(streamId);
     if (!s) {
       s = {
-        lastFlushMs: 0,
         lastActivityBroadcastMs: 0,
         pendingSpansDelta: 0,
         lastEventMs: {},
@@ -224,11 +222,6 @@ export function createIngestPipeline({
     const s = stateFor(streamId);
     const config = streamConfigs.get(streamId) ?? DEFAULT_TRACE_STREAM_CONFIG;
 
-    const elapsedMs =
-      s.lastFlushMs > 0 ? Math.max(1, flushAt.getTime() - s.lastFlushMs) : flushIntervalMs;
-    s.lastFlushMs = flushAt.getTime();
-    const rateEstimate = Math.round((items.length / elapsedMs) * 60_000);
-
     // Cap per trace (root-priority) and build the insert rows ONCE, outside the
     // transaction; the aggregate fold happens inside, over only the spans the
     // store actually persisted (idempotent re-deliveries fold into nothing).
@@ -291,7 +284,7 @@ export function createIngestPipeline({
         await ports.activity.touch({
           streamId,
           receivedAt: flushAt,
-          rateEstimate,
+          received: items.length,
           droppedSpans: spanCapDropped,
         });
       });
@@ -309,7 +302,7 @@ export function createIngestPipeline({
         logger.error(
           `tracestream: flush retry failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "span" })}: ${String(retryError)}`,
         );
-        await countDroppedBatch(streamId, flushAt, rateEstimate, items.length);
+        await countDroppedBatch(streamId, flushAt, items.length);
         return;
       }
     }
@@ -379,14 +372,13 @@ export function createIngestPipeline({
   async function countDroppedBatch(
     streamId: string,
     flushAt: Date,
-    rateEstimate: number,
     droppedSpans: number,
   ): Promise<void> {
     try {
       await storage.activity.touch({
         streamId,
         receivedAt: flushAt,
-        rateEstimate,
+        received: droppedSpans,
         droppedSpans,
       });
     } catch (error) {

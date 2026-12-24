@@ -50,6 +50,13 @@
       "when": 1796784323949,
       "tag": "0006_conscious_sunset_bain",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798098871710,
+      "tag": "0007_mushy_firebrand",
+      "breakpoints": true
     }
   ]
 }

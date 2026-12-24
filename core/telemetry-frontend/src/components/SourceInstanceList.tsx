@@ -81,7 +81,8 @@ export function SourceInstanceList({
         const liveness = push ? derivePushLiveness(source) : null;
         return (
           <Panel as="li" key={source.id} className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
+            {/* On a phone the actions go below, or they leave no room for the name. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
                   <DynamicIcon

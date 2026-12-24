@@ -1,0 +1,1 @@
+ALTER TABLE "log_stream_activity" ALTER COLUMN "approx_rate_per_minute" SET DATA TYPE double precision;

@@ -45,14 +45,14 @@ export function SpanDetailPanel({ span }: SpanDetailPanelProps) {
       <FactList
         layout="stacked"
         columns={2}
-        className="grid-cols-2"
+        className="grid-cols-1 min-[400px]:grid-cols-2"
         facts={[
           { label: "Duration", value: <FieldValue>{formatSpanDuration(span.durationMs)}</FieldValue> },
           { label: "Kind", value: <FieldValue>{spanKindLabel(span.kind)}</FieldValue> },
           { label: "Start", value: <FieldValue><DateTimeText value={span.startTs} mode="datetime-ms" /></FieldValue> },
           { label: "End", value: <FieldValue><DateTimeText value={span.endTs} mode="datetime-ms" /></FieldValue> },
-          { label: "Span ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
-          { label: "Parent", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : <NoValue />}</FieldValue> },
+          { label: "Step ID", value: <FieldValue><IdText value={span.spanId} /></FieldValue> },
+          { label: "Parent step", value: <FieldValue>{span.parentSpanId ? <IdText value={span.parentSpanId} /> : <NoValue />}</FieldValue> },
         ]}
       />
 

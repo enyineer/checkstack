@@ -1,0 +1,1 @@
+ALTER TABLE "trace_stream_activity" ALTER COLUMN "approx_spans_per_minute" SET DATA TYPE double precision;

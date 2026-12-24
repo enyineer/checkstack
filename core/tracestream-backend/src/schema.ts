@@ -243,7 +243,8 @@ export const traceOpHourlyBuckets = pgTable(
 export const traceStreamActivity = pgTable("trace_stream_activity", {
   streamId: text("stream_id").primaryKey(),
   lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
-  approxSpansPerMinute: bigint("approx_spans_per_minute", { mode: "number" })
+  /** Fractions matter: see `rateAfterFlushSql`. */
+  approxSpansPerMinute: doublePrecision("approx_spans_per_minute")
     .notNull()
     .default(0),
   droppedSpansCount: bigint("dropped_spans_count", { mode: "number" })

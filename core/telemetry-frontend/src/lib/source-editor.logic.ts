@@ -222,7 +222,7 @@ export function sourceSaveSummary({
   descriptor: SourceTypeDescriptor | null;
   values: SourceEditorValues;
 }): string[] {
-  if (!descriptor) return ["Choose a source type to start."];
+  if (!descriptor) return []; // The save bar already says "Choose a source type first."
   const name = values.name.trim();
   const routed = bindingsToArray({ descriptor, selection: values.bindings }).length;
   const target =

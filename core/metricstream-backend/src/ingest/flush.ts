@@ -228,7 +228,7 @@ export async function writeFlushPlan({
   fold,
   config,
   flushAt,
-  rateEstimate,
+  received,
 }: {
   runner: Runner;
   storage: FlushStorage;
@@ -236,7 +236,7 @@ export async function writeFlushPlan({
   fold: SeriesFold;
   config: MetricStreamConfig;
   flushAt: Date;
-  rateEstimate: number;
+  received: number;
 }): Promise<FlushOutcome> {
   const allSeriesIds = [...fold.series.keys()];
   const existing = await storage.selectExistingSeriesIds({
@@ -334,7 +334,7 @@ export async function writeFlushPlan({
     runner,
     streamId,
     receivedAt: flushAt,
-    rateEstimate,
+    received,
     droppedSeries: dropped.length,
     droppedDatapoints,
   });
@@ -352,7 +352,6 @@ interface StreamFlushState {
   lastActivityBroadcastMs: number;
   pendingDatapointsDelta: number;
   lastSeriesCapEventMs: number;
-  lastFlushMs: number;
 }
 
 /** The stream flusher: drives one flush cycle across every stream in a drained batch. */
@@ -372,7 +371,6 @@ export function createMetricFlusher({
   signalService,
   configResolver,
   logger,
-  flushIntervalMs,
   now = () => new Date(),
 }: {
   db: SafeDatabase<typeof schema>;
@@ -381,8 +379,6 @@ export function createMetricFlusher({
   signalService: SignalService;
   configResolver: StreamConfigResolver;
   logger: Logger;
-  /** Timer period, used to seed the first flush's rate estimate. */
-  flushIntervalMs: number;
   now?: () => Date;
 }): MetricFlusher {
   const state = new Map<string, StreamFlushState>();
@@ -394,7 +390,6 @@ export function createMetricFlusher({
         lastActivityBroadcastMs: 0,
         pendingDatapointsDelta: 0,
         lastSeriesCapEventMs: 0,
-        lastFlushMs: 0,
       };
       state.set(streamId, s);
     }
@@ -408,14 +403,6 @@ export function createMetricFlusher({
     if (items.length === 0) return;
     const flushAt = now();
     const s = stateFor(streamId);
-
-    // Instantaneous per-flush rate estimate for the denormalized activity row.
-    const elapsedMs =
-      s.lastFlushMs > 0
-        ? Math.max(1, flushAt.getTime() - s.lastFlushMs)
-        : flushIntervalMs;
-    s.lastFlushMs = flushAt.getTime();
-    const rateEstimate = (items.length / elapsedMs) * 60_000;
 
     const config = await configResolver.resolve(streamId);
     const fold = await foldDatapoints({ streamId, items });
@@ -432,7 +419,7 @@ export function createMetricFlusher({
             fold,
             config,
             flushAt,
-            rateEstimate,
+            received: items.length,
           }),
       });
     } catch (error) {

@@ -42,7 +42,7 @@ export const LogToTraceConfigSchema = z.object({
     .resource({
       type: DERIVE_INPUT_LOG_STREAM_TYPE,
       action: "manage",
-      label: "Input log stream",
+      label: "Log stream to read",
       description:
         "The log stream to make traces from. Only lines that carry a W3C trace id and span id count. You must be able to change this stream.",
     })

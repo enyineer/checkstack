@@ -165,18 +165,46 @@ describe.skipIf(!isIntegrationEnabled())("logstream storage (integration)", () =
       streamId: "s4",
       receivedAt: t1,
       flushAt: t1,
-      rateEstimate: 120,
+      received: 120,
     });
     await touchStreamActivity({
       runner,
       streamId: "s4",
       receivedAt: t2,
       flushAt: t2,
-      rateEstimate: 240,
+      received: 240,
     });
     const activity = await readStreamActivity({ runner, streamId: "s4" });
     expect(activity?.lastReceivedAt).toEqual(t2);
     expect(activity?.approxRatePerMinute).toBe(240);
+  });
+
+  it("counts a burst as its lines and a steady stream at its real rate", async () => {
+    const runner = test.db;
+    const start = Date.parse("2026-07-12T10:00:00Z");
+    const flush = ({ streamId, atMs, received }: { streamId: string; atMs: number; received: number }) => {
+      const at = new Date(start + atMs);
+      return touchStreamActivity({ runner, streamId, receivedAt: at, flushAt: at, received });
+    };
+    const rateOf = async (streamId: string) =>
+      (await readStreamActivity({ runner, streamId }))?.approxRatePerMinute;
+
+    // 60 lines at once are 60 per minute, not 60 for each flush of a minute.
+    await flush({ streamId: "burst", atMs: 0, received: 60 });
+    expect(await rateOf("burst")).toBe(60);
+    // Half a minute later half of the burst still counts.
+    await flush({ streamId: "burst", atMs: 30_000, received: 1 });
+    expect(await rateOf("burst")).toBe(31);
+
+    // One line each two seconds: 30 per minute. Rounded sums would climb forever.
+    for (let i = 0; i < 300; i++) {
+      await flush({ streamId: "slow", atMs: i * 2000, received: 1 });
+    }
+    expect(await rateOf("slow")).toBe(30);
+
+    // One batch a minute, as from a scrape.
+    for (let i = 0; i < 3; i++) await flush({ streamId: "scrape", atMs: i * 60_000, received: 100 });
+    expect(await rateOf("scrape")).toBe(100);
   });
 
   it("accumulates satellite in-transit drops on conflict (upsert)", async () => {

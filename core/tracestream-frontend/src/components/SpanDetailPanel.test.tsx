@@ -31,5 +31,7 @@ describe("SpanDetailPanel", () => {
     const text = view.container.textContent ?? "";
     expect(text).toContain("05.100");
     expect(text).toContain("05.451");
+    expect(text).toContain("Step ID");
+    expect(text).not.toMatch(/\bspan id\b/i);
   });
 });

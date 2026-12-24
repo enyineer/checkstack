@@ -369,7 +369,7 @@ inputStreamId: field
   .resource({
     type: DERIVE_INPUT_LOG_STREAM_TYPE, // foreignResourceType({ qualified: "logstream.stream" })
     action: "manage",
-    label: "Input log stream",
+    label: "Log stream to read",
   })
   .max(100),
 ```

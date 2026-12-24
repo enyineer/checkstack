@@ -595,7 +595,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
     await storage.summaries.upsertFromFlush({ summaries: [flush({ streamId, traceId: "tr", startTs: now, lastSpanAt: now })] });
     await storage.opBuckets.foldSpans({ folds: [{ streamId, serviceName: "svc", spanName: "op", bucketStart: now, durationsMs: [1], errorCount: 0 }] });
     await storage.serviceOps.touch({ streamId, serviceCap: 10, operationCapPerService: 10, entries: [{ serviceName: "svc", spanName: "op", kind: "server", seenAt: now }] });
-    await storage.activity.touch({ streamId, receivedAt: now, rateEstimate: 1 });
+    await storage.activity.touch({ streamId, receivedAt: now, received: 1 });
     await storage.importantEvents.insert({ streamId, ts: now, type: "silence", title: "x" });
     await storage.systemLinks.setSystemLinks({ streamId, systemIds: ["sys-1"] });
 
@@ -811,7 +811,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream storage (integration)", ()
 
     // A later `touch` advances receive activity but leaves the drop total intact.
     const now = new Date();
-    await storage.activity.touch({ streamId: streamA, receivedAt: now, rateEstimate: 12 });
+    await storage.activity.touch({ streamId: streamA, receivedAt: now, received: 12 });
     const after = await storage.activity.read({ streamId: streamA });
     expect(after?.droppedInTransitCount).toBe(7);
     expect(after?.approxSpansPerMinute).toBe(12);
