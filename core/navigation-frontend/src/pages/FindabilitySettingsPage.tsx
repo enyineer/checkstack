@@ -177,12 +177,18 @@ function ReportBody({
 
   return (
     <div className="space-y-6 text-sm">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3">
         <Total label="Page views" value={totals.pageViews} />
-        <Total label="Searches that led to a page" value={totals.searchNavigations} />
-        <Total label="Searches given up" value={totals.searchesAbandoned} />
-        <Total label="Searches that found nothing" value={totals.searchesWithoutResults} />
         <Total label="Pages left at once" value={totals.deadEnds} />
+      </div>
+
+      <div className="space-y-2">
+        <Subheading>Searches</Subheading>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Total label="Led to a page" value={totals.searchNavigations} />
+          <Total label="Given up" value={totals.searchesAbandoned} />
+          <Total label="Found nothing" value={totals.searchesWithoutResults} />
+        </div>
       </div>
 
       <ReportTable
@@ -232,7 +238,7 @@ function Total({
   label: string;
   value: number;
 }): React.ReactElement {
-  return <StatTile label={label} value={String(value)} />;
+  return <StatTile label={label} value={value.toLocaleString("en-US")} />;
 }
 
 function ReportTable({

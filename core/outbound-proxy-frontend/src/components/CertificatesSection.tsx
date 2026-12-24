@@ -210,10 +210,10 @@ export function CertificatesSection({
               <AlertTitle>Certificates need attention</AlertTitle>
               <AlertDescription>
                 {attention.expired > 0 &&
-                  `${attention.expired} expired or not yet valid. `}
+                  `${certificateCountLabel({ count: attention.expired })} expired or not valid yet. `}
                 {attention.expiringSoon > 0 &&
-                  `${attention.expiringSoon} expire within 30 days. `}
-                Replace them before connections start failing.
+                  `${certificateCountLabel({ count: attention.expiringSoon })} ${attention.expiringSoon === 1 ? "expires" : "expire"} within 30 days. `}
+                Replace each one before connections fail.
               </AlertDescription>
             </AlertContent>
           </Alert>

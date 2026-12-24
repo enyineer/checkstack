@@ -133,7 +133,9 @@ export function TestSection({
                       className="h-4 w-4 text-status-down-text"
                       aria-hidden
                     />
-                    The certificate is not trusted: {tls.error}
+                    {tls.chain.length > 0
+                      ? "The certificate is not trusted."
+                      : "The server did not show a certificate."}
                   </>
                 )}
                 {tls.viaProxy && (
@@ -142,6 +144,13 @@ export function TestSection({
               </p>
               {tls.hint && (
                 <p className="text-sm text-muted-foreground">{tls.hint}</p>
+              )}
+              {tls.error && (
+                <Disclosure label="What the server reported">
+                  <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                    {tls.error}
+                  </p>
+                </Disclosure>
               )}
               <ol className="space-y-2">
                 {tls.chain.map((certificate, index) => {

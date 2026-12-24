@@ -66,123 +66,125 @@ export function AboutPage() {
 
   return (
     <SettingsPageLayout title="About this installation">
-      {/* Hero Section */}
-      <AboutHero />
+      <div className="space-y-6">
+        {/* Hero Section */}
+        <AboutHero />
 
-      {/* Plugin-contributed sections. Each contribution is self-contained and
-          gates itself, so the general About page stays ignorant of any specific
-          plugin. */}
-      <ExtensionSlot slot={AboutSectionsSlot} />
+        {/* Plugin-contributed sections. Each contribution is self-contained and
+            gates itself, so the general About page stays ignorant of any specific
+            plugin. */}
+        <ExtensionSlot slot={AboutSectionsSlot} />
 
-      {/* License Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Scale className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">License</CardTitle>
-          </div>
-          <CardDescription>
-            Checkstack is licensed under the{" "}
-            <strong className="text-foreground">
-              Elastic License 2.0 (ELv2)
-            </strong>
-            .
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {/* Allowed panel: glyph shape + word, never hue alone. */}
-            <div className={PANEL_CLASS}>
-              <Subheading
-                headingLevel={4}
-                icon={<StatusGlyph status="up" />}
-                className="text-status-up-text"
-              >
-                Allowed
-              </Subheading>
-              <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
-                <li className="py-1.5 first:pt-0">Use inside your company</li>
-                <li className="py-1.5">Personal projects</li>
-                <li className="py-1.5">Research and education</li>
-                <li className="py-1.5">Changing it and passing it on</li>
-                <li className="py-1.5 last:pb-0">
-                  Building your own applications on top of it
-                </li>
-              </ul>
+        {/* License Section */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <Scale className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">License</CardTitle>
             </div>
-            {/* Not-allowed panel: glyph shape + word. */}
-            <div className={PANEL_CLASS}>
-              <Subheading
-                headingLevel={4}
-                icon={<StatusGlyph status="down" />}
-                className="text-status-down-text"
-              >
-                Not allowed
-              </Subheading>
-              <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
-                <li className="py-1.5 first:pt-0">Selling it as a managed service</li>
-                <li className="py-1.5 last:pb-0">
-                  Removing or bypassing its license checks
-                </li>
-              </ul>
+            <CardDescription>
+              Checkstack is licensed under the{" "}
+              <strong className="text-foreground">
+                Elastic License 2.0 (ELv2)
+              </strong>
+              .
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Allowed panel: glyph shape + word, never hue alone. */}
+              <div className={PANEL_CLASS}>
+                <Subheading
+                  headingLevel={4}
+                  icon={<StatusGlyph status="up" />}
+                  className="text-status-up-text"
+                >
+                  Allowed
+                </Subheading>
+                <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
+                  <li className="py-1.5 first:pt-0">Use inside your company</li>
+                  <li className="py-1.5">Personal projects</li>
+                  <li className="py-1.5">Research and education</li>
+                  <li className="py-1.5">Changing it and passing it on</li>
+                  <li className="py-1.5 last:pb-0">
+                    Building your own applications on top of it
+                  </li>
+                </ul>
+              </div>
+              {/* Not-allowed panel: glyph shape + word. */}
+              <div className={PANEL_CLASS}>
+                <Subheading
+                  headingLevel={4}
+                  icon={<StatusGlyph status="down" />}
+                  className="text-status-down-text"
+                >
+                  Not allowed
+                </Subheading>
+                <ul className="mt-3 divide-y divide-border/60 text-sm text-muted-foreground">
+                  <li className="py-1.5 first:pt-0">Selling it as a managed service</li>
+                  <li className="py-1.5 last:pb-0">
+                    Removing or bypassing its license checks
+                  </li>
+                </ul>
+              </div>
             </div>
-          </div>
-          <p className="text-xs text-muted-foreground mt-4">
-            Do you want to offer Checkstack as a managed service? You need a
-            commercial license.{" "}
-            <a
-              href="mailto:hi@enking.dev"
-              className={linkClass}
-            >
-              Contact us
-            </a>
-          </p>
-        </CardContent>
-      </Card>
+            <p className="text-xs text-muted-foreground mt-4">
+              Do you want to offer Checkstack as a managed service? You need a
+              commercial license.{" "}
+              <a
+                href="mailto:hi@enking.dev"
+                className={linkClass}
+              >
+                Contact us
+              </a>
+            </p>
+          </CardContent>
+        </Card>
 
-      {/* Version Information Section */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center gap-3">
-            <Info className="h-5 w-5 text-muted-foreground" />
-            <CardTitle className="text-lg">Version information</CardTitle>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {error ? (
-            <QueryErrorState
-              error={error}
-              resource="version"
-              onRetry={() => void load()}
-            />
-          ) : aboutInfo ? (
-            <div className="space-y-6">
-              <StatTile
-                label="Checkstack release"
-                value={`v${aboutInfo.releaseVersion}`}
-                note={
-                  <a
-                    href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={cn(linkClass, "text-xs")}
-                  >
-                    Release notes and Docker tag
-                  </a>
-                }
+        {/* Version Information Section */}
+        <Card>
+          <CardHeader>
+            <div className="flex items-center gap-3">
+              <Info className="h-5 w-5 text-muted-foreground" />
+              <CardTitle className="text-lg">Version information</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {error ? (
+              <QueryErrorState
+                error={error}
+                resource="version"
+                onRetry={() => void load()}
               />
-              <AboutPlugins plugins={aboutInfo.plugins} />
-            </div>
-          ) : (
-            <LoadingSkeleton kind="detail" />
-          )}
-        </CardContent>
-      </Card>
+            ) : aboutInfo ? (
+              <div className="space-y-6">
+                <StatTile
+                  label="Checkstack release"
+                  value={`v${aboutInfo.releaseVersion}`}
+                  note={
+                    <a
+                      href={`${RELEASE_TAG_URL}${aboutInfo.releaseVersion}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={cn(linkClass, "text-xs")}
+                    >
+                      Release notes and Docker tag
+                    </a>
+                  }
+                />
+                <AboutPlugins plugins={aboutInfo.plugins} />
+              </div>
+            ) : (
+              <LoadingSkeleton kind="detail" />
+            )}
+          </CardContent>
+        </Card>
 
-      {/* Footer Attribution */}
-      <p className="text-center text-xs text-muted-foreground py-4">
-        Built for reliability engineers everywhere
-      </p>
+        {/* Footer Attribution */}
+        <p className="text-center text-xs text-muted-foreground py-4">
+          Built for reliability engineers everywhere
+        </p>
+      </div>
     </SettingsPageLayout>
   );
 }
