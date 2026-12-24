@@ -13,7 +13,7 @@ import { setHandlerBodyLimit } from "./http-body-limits";
 import type { AnyContractRouter } from "@orpc/contract";
 import { wellKnownHandlerKey } from "./well-known";
 import { declareTopLevelMount } from "./top-level-handlers";
-import type { PluginHttpHandlers } from "./plugin-http-handlers";
+import { pluginHttpPath, type PluginHttpHandlers } from "./plugin-http-handlers";
 import {
   coreServices,
   AuthService,
@@ -627,7 +627,7 @@ export function registerCoreServices({
           );
           return;
         }
-        const fullPath = `/api/${pluginId}${path === "/" ? "" : path}`;
+        const fullPath = pluginHttpPath({ pluginId, path });
         setHandlerBodyLimit({ handler, maxBodyBytes });
         pluginHttpHandlers.add({ path: fullPath, handler, owner: pluginId });
         rootLogger.debug(

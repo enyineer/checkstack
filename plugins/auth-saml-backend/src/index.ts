@@ -810,7 +810,7 @@ export default createBackendPlugin({
             });
           }
         },
-          path: "saml/login",
+          path: "/saml/login",
         });
 
         // The Connect binding is single-use: every ACS answer clears it.
@@ -980,7 +980,7 @@ export default createBackendPlugin({
         rpc.registerHttpHandler({
           handler: async (req: Request) =>
             withSamlLinkBindingCleared({ response: await handleAcs(req) }),
-          path: "saml/acs",
+          path: "/saml/acs",
         }
         );
 
@@ -1002,7 +1002,7 @@ export default createBackendPlugin({
             return new Response("Failed to generate metadata", { status: 500 });
           }
         },
-          path: "saml/metadata",
+          path: "/saml/metadata",
         });
 
         logger.debug("✅ SAML authentication initialized");
