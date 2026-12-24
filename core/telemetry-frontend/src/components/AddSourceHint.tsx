@@ -27,8 +27,8 @@ export function AddSourceHint({ signal, streamId }: AddSourceHintProps) {
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     TelemetryApi.contract.createSource,
   );
-  const sources = client.listSources.useGatedQuery({ streamId, signal });
   // false-all-clear-safe: a failed read shows nothing here, never "No source".
+  const sources = client.listSources.useGatedQuery({ streamId, signal });
   if (!canCreate || sources.state !== "ready") return null;
   if ((readyData(sources)?.sources.length ?? 0) > 0) return null;
 
