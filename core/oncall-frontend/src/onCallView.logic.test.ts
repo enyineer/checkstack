@@ -181,6 +181,16 @@ describe("summarizeOnCall", () => {
     ]);
   });
 
+  test("the question says when the next step is the same person", () => {
+    const steps = [
+      { step: 1, afterMinutes: 0, names: ["Bo"] },
+      { step: 2, afterMinutes: 5, names: ["Bo"] },
+    ];
+    expect(alertQuestion({ plan: { steps, skipped: [] }, systemName: "api" })?.next).toBe(
+      "If nobody answers in 5 minutes, Bo is alerted again.",
+    );
+  });
+
   test("the question names the person, the system and who is next (BC-5)", () => {
     expect(
       alertQuestion({

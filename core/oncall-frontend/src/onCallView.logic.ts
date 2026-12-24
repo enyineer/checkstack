@@ -92,10 +92,12 @@ export function alertQuestion({
         (_, count: string) => `${count} ${count === "1" ? "minute" : "minutes"}`,
       )
     : "";
+  const samePeople =
+    second !== undefined && nameList({ names: second.names }) === nameList({ names: first.names });
   return {
     title: `Alert ${nameList({ names: first.names })}${systemName ? ` for ${systemName}` : ""}?`,
     next: second
-      ? `If nobody answers in ${wait}, ${nameList({ names: second.names })} ${new Set(second.names).size === 1 ? "is" : "are"} next.`
+      ? `If nobody answers in ${wait}, ${nameList({ names: second.names })} ${new Set(second.names).size === 1 ? "is" : "are"} ${samePeople ? "alerted again" : "next"}.`
       : "Nobody else is alerted if they do not answer.",
   };
 }

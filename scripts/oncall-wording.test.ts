@@ -68,12 +68,20 @@ describe("on-call wording (X-12)", () => {
 });
 
 /**
- * A long name must be cut, not push its card off a phone. `flex-1 truncate`
+ * A long name must wrap or be cut, not push its card off a phone. `flex-1 truncate`
  * needs `min-w-0`, and a one-column grid needs `grid-cols-1`: without them the
  * column is as wide as the name (GH-9). The pixels are checked in
  * `core/e2e/tests/oncall-phone.spec.ts`.
  */
 describe("long names stay inside their card (GH-9)", () => {
+  test("the people of a layer and a step are not cut to a few letters", () => {
+    const cut = [
+      "core/oncall-frontend/src/components/LayerEditor.tsx",
+      "core/oncall-frontend/src/pages/PolicyEditorPage.tsx",
+    ].filter((file) => readFileSync(path.join(ROOT, file), "utf8").includes("truncate"));
+    expect(cut).toEqual([]);
+  });
+
   test("every on-call row and grid may shrink", () => {
     const found: string[] = [];
     for (const file of new Glob("core/oncall-frontend/src/**/*.tsx").scanSync(ROOT)) {

@@ -185,11 +185,11 @@ for (const size of PHONES) {
     test("long names stay inside their cards in both editors", async ({ page }) => {
       await page.goto(`/oncall/policies/${ids.policy}`);
       const steps = page.getByRole("region", { name: "Steps" });
-      await expect(steps.getByText(LONG)).toBeVisible({ timeout: NAV });
+      await expect(steps.getByText(LONG).first()).toBeVisible({ timeout: NAV });
       await expectNothingWiderThan({ page, card: steps });
       await page.goto(`/oncall/schedules/${ids.schedule}`);
       const layer = page.getByTestId("layer-editor").first();
-      await expect(layer.getByText(LONG)).toBeVisible({ timeout: NAV });
+      await expect(layer.getByText(LONG).first()).toBeVisible({ timeout: NAV });
       await expectNothingWiderThan({ page, card: layer });
       await expectNothingWiderThan({
         page,

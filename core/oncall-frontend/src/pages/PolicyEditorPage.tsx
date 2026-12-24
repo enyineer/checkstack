@@ -432,7 +432,7 @@ function PolicyEditorForm({
                 </AlertDescription>
                 <ul className="mt-1 list-disc pl-5 text-sm">
                   {shownWarnings.map((warning) => (
-                    <li key={warning.userId}>
+                    <li key={warning.userId} className="break-words">
                       {warning.name ?? "Unknown person"}
                     </li>
                   ))}
@@ -605,7 +605,7 @@ const LevelCard: React.FC<{
                 <span className="w-16 shrink-0 text-xs text-muted-foreground">
                   {TARGET_KIND_LABELS[target.kind]}
                 </span>
-                <span className="min-w-0 flex-1 truncate">
+                <span className="min-w-0 flex-1 break-words">
                   {nameOf(target.kind, target.id)}
                 </span>
                 <Button

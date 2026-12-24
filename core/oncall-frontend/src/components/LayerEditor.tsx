@@ -222,51 +222,53 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
             {layer.participants.map((userId, at) => (
               <li
                 key={userId}
-                className="flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm"
+                className="flex min-w-0 flex-wrap items-center gap-x-2 px-3 py-1.5 text-sm"
               >
                 <span className="w-5 shrink-0 text-xs text-muted-foreground">
                   {at + 1}
                 </span>
-                <span className="min-w-0 flex-1 truncate">{nameOf(userId)}</span>
-                {!layer.simultaneous && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Move ${nameOf(userId)} earlier`}
-                      disabled={at === 0}
-                      onClick={() => movePerson(at, at - 1)}
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Move ${nameOf(userId)} later`}
-                      disabled={at === layer.participants.length - 1}
-                      onClick={() => movePerson(at, at + 1)}
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </Button>
-                  </>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Remove ${nameOf(userId)}`}
-                  onClick={() =>
-                    onChange({
-                      participants: layer.participants.filter(
-                        (p) => p !== userId,
-                      ),
-                    })
-                  }
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
+                <span className="min-w-32 flex-1 break-words">{nameOf(userId)}</span>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {!layer.simultaneous && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Move ${nameOf(userId)} earlier`}
+                        disabled={at === 0}
+                        onClick={() => movePerson(at, at - 1)}
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Move ${nameOf(userId)} later`}
+                        disabled={at === layer.participants.length - 1}
+                        onClick={() => movePerson(at, at + 1)}
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove ${nameOf(userId)}`}
+                    onClick={() =>
+                      onChange({
+                        participants: layer.participants.filter(
+                          (p) => p !== userId,
+                        ),
+                      })
+                    }
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </li>
             ))}
           </ol>
