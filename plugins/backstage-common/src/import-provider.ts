@@ -1,4 +1,4 @@
-import { defineForm, field } from "@checkstack/common";
+import { defineForm, field, qualifyId } from "@checkstack/common";
 import { CHECKSTACK_API_VERSION, DELETION_POLICIES } from "@checkstack/gitops-common";
 import { z } from "zod";
 
@@ -6,6 +6,7 @@ import {
   BACKSTAGE_ANNOTATION_IMPORT,
   isImportAnnotationEnabled,
 } from "./annotations";
+import { pluginMetadata } from "./plugin-metadata";
 import { backstageGroupTeamsKind, backstageTeamKind } from "./team-fields";
 import {
   backstageEntityRefSchema,
@@ -33,6 +34,18 @@ import {
  * synthesized System manifest, the dry-run plan) are testable without a network
  * or a database; the backend scraper only fetches the catalog and calls them.
  */
+
+/** The local id of the import provider type (stored qualified, see below). */
+export const BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID = "import";
+
+/**
+ * The id provider rows store for the import: the GitOps registry qualifies the
+ * local id with this plugin's id, so it is `backstage.import`.
+ */
+export const BACKSTAGE_IMPORT_PROVIDER_TYPE_ID = qualifyId({
+  pluginId: pluginMetadata.pluginId,
+  localId: BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
+});
 
 /**
  * The provider form's extra fields: the frozen import config without the

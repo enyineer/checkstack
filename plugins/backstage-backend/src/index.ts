@@ -18,6 +18,7 @@ import {
   backstageImportPlanSchema,
   backstageContract,
   backstageProviderName,
+  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   pluginMetadata,
   type TeamSyncOptions,
 } from "@checkstack/backstage-common";
@@ -25,7 +26,6 @@ import {
 import { buildBackstageGuidance } from "./ai/guidance";
 import { createBackstageEntityLinkProvider } from "./entity-link-provider";
 import {
-  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   createBackstageImportProviderType,
   readBackstageAnnotatedEntities,
   readBackstageGroups,
@@ -46,6 +46,7 @@ import {
 } from "./team-sync";
 import { createBackstageTeamSyncStore } from "./team-sync-store";
 import type {
+  AccountNamesPort,
   IdentityMappingAuthPort,
   IdentityMappingCatalogPort,
 } from "./identity-mapping";

@@ -1,9 +1,20 @@
-import { createFrontendPlugin } from "@checkstack/frontend-api";
 import {
+  createFrontendPlugin,
+  defineFieldRenderer,
+  extensionScope,
+  FieldRendererSlot,
+} from "@checkstack/frontend-api";
+import {
+  backstageGroupTeamsKind,
   backstageLegacyRedirects,
   backstageSettingsPage,
+  backstageTeamKind,
   pluginMetadata,
 } from "@checkstack/backstage-common";
+
+import { GroupTeamsField, TeamField } from "./fields/TeamFields";
+
+const ext = extensionScope({ plugin: pluginMetadata });
 
 const loadPage = () =>
   import("./pages/BackstagePage").then((m) => ({ default: m.BackstagePage }));
@@ -27,6 +38,17 @@ export const backstagePlugin = createFrontendPlugin({
       },
     ],
   },
+  extensions: [
+    // The import provider's team settings are picked by name, never typed.
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.team",
+      ...defineFieldRenderer({ kind: backstageTeamKind, component: TeamField }),
+    }),
+    ext.slot(FieldRendererSlot, {
+      id: "field-renderer.group-teams",
+      ...defineFieldRenderer({ kind: backstageGroupTeamsKind, component: GroupTeamsField }),
+    }),
+  ],
 });
 
 export default backstagePlugin;

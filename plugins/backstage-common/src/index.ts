@@ -27,6 +27,8 @@ export {
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
+  BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
+  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   backstageImportExtrasSchema,
   backstageImportPlanEntrySchema,
   backstageImportPlanSchema,

@@ -1,8 +1,7 @@
-import { pluginMetadata } from "@checkstack/backstage-common";
-import { qualifyId } from "@checkstack/common";
 import { type GitOpsProviderPreviewArgs, type GitOpsProviderType } from "@checkstack/gitops-backend-api";
 import {
   BACKSTAGE_ANNOTATION_SYSTEM_ID,
+  BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
@@ -266,22 +265,10 @@ export async function previewBackstageImport(
   });
 }
 
-/** The local id of the import provider type (stored qualified, see below). */
-const IMPORT_PROVIDER_LOCAL_ID = "import";
-
-/**
- * The id provider rows store for this type: the GitOps registry qualifies the
- * local id with this plugin's id, so it is `backstage.import`.
- */
-export const BACKSTAGE_IMPORT_PROVIDER_TYPE_ID = qualifyId({
-  pluginId: pluginMetadata.pluginId,
-  localId: IMPORT_PROVIDER_LOCAL_ID,
-});
-
 /** The Backstage import provider type, registered with GitOps by this plugin. */
 export function createBackstageImportProviderType(): GitOpsProviderType {
   return {
-    id: IMPORT_PROVIDER_LOCAL_ID,
+    id: BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
     label: "Backstage",
     icon: "Blocks",
     description:

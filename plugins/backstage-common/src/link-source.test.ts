@@ -56,7 +56,10 @@ describe("describeLinkSource", () => {
 
   it("maps a known pseudo-location to words", () => {
     expect(describeLinkSource({ location: "review:accepted" })).toEqual({
-      text: "accepted in the review",
+      text: "Accepted suggestion",
+    });
+    expect(describeLinkSource({ location: "import:backstage" })).toEqual({
+      text: "Backstage import",
     });
   });
 

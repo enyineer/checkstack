@@ -1,10 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import type { Logger } from "@checkstack/common";
-import { foldBackstageEntityName } from "@checkstack/backstage-common";
+import { BACKSTAGE_IMPORT_PROVIDER_TYPE_ID, foldBackstageEntityName } from "@checkstack/backstage-common";
 
 import { topLevelSecretFields } from "@checkstack/common";
 import {
-  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   createBackstageImportProviderType,
 } from "./import-provider";
 
