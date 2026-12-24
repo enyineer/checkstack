@@ -7,7 +7,7 @@ afterEach(() => cleanup());
 
 const satellites = [
   { id: "a", name: "Frankfurt" },
-  { id: "b", name: "Plain site", unavailableReason: "This server can't run browser checks." },
+  { id: "b", name: "Plain site", unavailableReason: "Plain site has no browser installed." },
 ];
 
 describe("LocationsEditor availability", () => {
@@ -22,8 +22,7 @@ describe("LocationsEditor availability", () => {
       />,
     );
     const note = view.getByTestId("location-unavailable-satellites");
-    expect(note.textContent).toContain("Plain site is not offered for this check");
-    expect(note.textContent).toContain("can't run browser checks");
+    expect(note.textContent).toBe("Plain site has no browser installed.");
   });
 
   it("keeps an already selected unavailable satellite visible as a warning", () => {
@@ -37,12 +36,12 @@ describe("LocationsEditor availability", () => {
       />,
     );
     expect(view.getByTestId("location-unavailable-satellites").textContent).toContain(
-      "Plain site is selected but cannot run this check",
+      "Plain site has no browser installed. The check fails there: remove it or choose another satellite.",
     );
   });
 
   it("disables choosing an unavailable Local, but still lets an existing choice be removed", () => {
-    const reason = "This server can't run browser checks.";
+    const reason = "The Checkstack server has no browser installed.";
     const unchecked = render(
       <LocationsEditor
         idPrefix="t"
@@ -55,7 +54,7 @@ describe("LocationsEditor availability", () => {
     );
     const box = unchecked.getByRole("checkbox");
     expect(box.hasAttribute("disabled")).toBe(true);
-    expect(unchecked.getByTestId("location-unavailable-local").textContent).toContain("Not offered");
+    expect(unchecked.getByTestId("location-unavailable-local").textContent).toBe(reason);
     cleanup();
 
     const checked = render(
@@ -69,6 +68,6 @@ describe("LocationsEditor availability", () => {
       />,
     );
     expect(checked.getByRole("checkbox").hasAttribute("disabled")).toBe(false);
-    expect(checked.getByTestId("location-unavailable-local").textContent).toContain("will fail here");
+    expect(checked.getByTestId("location-unavailable-local").textContent).toBe(`${reason} The check fails there.`);
   });
 });

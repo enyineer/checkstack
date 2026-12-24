@@ -465,7 +465,7 @@ export function buildHealthcheckKind(
 
               if (!matchCollector) {
                 throw new Error(
-                  `Unknown collector "${c.collectorId}". ` +
+                  `Unknown check item "${c.collectorId}". ` +
                     `Available: ${allCollectors
                       .map((col) => col.qualifiedId)
                       .join(", ")}`,

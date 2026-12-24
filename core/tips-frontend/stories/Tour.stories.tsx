@@ -36,7 +36,7 @@ const chapters: ChapterCardData[] = [
   {
     id: "incident.respond",
     title: "Incidents",
-    promise: "Follow what is broken, and declare incidents and keep people informed.",
+    promise: "Follow what is broken, report incidents and keep people informed.",
     level: "operate",
     state: "new",
   },
@@ -60,25 +60,23 @@ const chapters: ChapterCardData[] = [
 const steps: StepViewData[] = [
   {
     id: "declare",
-    title: "Declare an incident",
-    text: "Incidents are opened by people, not automatically. Give it a title, a severity and the systems it affects.",
-    canOpen: false,
+    title: "Report an incident",
+    text: "Give it a title, say how bad it is and which systems it affects.",
     hasAnchor: true,
-    action: { label: "Open incidents" },
+    open: { label: "Report an incident" },
     done: true,
   },
   {
     id: "update",
     title: "Post updates",
     text: "Add an update whenever something changes, so everyone follows along without asking.",
-    canOpen: true,
     hasAnchor: true,
+    open: { label: "Open it" },
   },
   {
     id: "resolve",
     title: "Resolve it",
     text: "Resolve the incident when the problem is over. The timeline stays as the record.",
-    canOpen: false,
     hasAnchor: false,
   },
 ];
@@ -87,7 +85,7 @@ const promptItems: PromptItemData[] = [
   {
     chapterId: "incident.respond",
     title: "Incidents",
-    promise: "Declare incidents and keep people informed.",
+    promise: "Report incidents and keep people informed.",
     reason: "gained-access",
   },
   {
@@ -104,6 +102,7 @@ export const PanelChapterList: Story = {
     <div className="w-[26rem] max-w-full rounded-md border border-border bg-card">
       <TourChapterListView
         chapters={chapters}
+        more={chapters.slice(2).map((chapter) => ({ ...chapter, id: `${chapter.id}.more` }))}
         onOpen={noop}
         heading="What you can do"
       />
@@ -131,7 +130,6 @@ export const PanelChapterSteps: Story = {
             onSelect={noop}
             onShow={noop}
             onOpen={noop}
-            onAction={noop}
           />
         ))}
       </TourChapterShell>
@@ -157,28 +155,25 @@ export const PanelFirstSteps: Story = {
         {[
           {
             id: "add-system",
-            title: "Create a system",
-            text: "Register the first service you want to monitor. Everything else attaches to it.",
-            canOpen: false,
+            title: "Add a system",
+            text: "A system is a service you want to watch, such as your website. A name is enough to start.",
             hasAnchor: true,
-            action: { label: "New system" },
+            open: { label: "New system" },
             done: true,
           },
           {
             id: "attach-check",
-            title: "Attach a health check",
-            text: "Create a health check and assign it to the system so Checkstack watches it.",
-            // The action already goes there, so no second "Open it".
-            canOpen: false,
+            title: "Add a health check",
+            text: "Let Checkstack look at your system on a schedule. When something is wrong, you see it on Home.",
             hasAnchor: true,
-            action: { label: "Open health checks" },
+            open: { label: "Open health checks" },
           },
           {
             id: "connect-channel",
-            title: "Choose how you get alerts",
-            text: "Link a channel such as email or chat so you hear about problems.",
-            canOpen: true,
+            title: "Get your alerts by email or chat",
+            text: "Connect your own email or chat, so you hear about problems without watching Home.",
             hasAnchor: true,
+            open: { label: "Open it" },
           },
         ].map((step, index) => (
           <TourStepView
@@ -189,7 +184,6 @@ export const PanelFirstSteps: Story = {
             onSelect={noop}
             onShow={noop}
             onOpen={noop}
-            onAction={noop}
           />
         ))}
       </TourChapterShell>
@@ -213,13 +207,12 @@ export const PanelChapterStepsReadOnly: Story = {
         {steps.slice(0, 2).map((step, index) => (
           <TourStepView
             key={step.id}
-            step={{ ...step, action: undefined, done: undefined }}
+            step={{ ...step, open: { label: "Open it" }, done: undefined }}
             index={index}
             active={index === 0}
             onSelect={noop}
             onShow={noop}
             onOpen={noop}
-            onAction={noop}
           />
         ))}
       </TourChapterShell>
@@ -246,7 +239,7 @@ export const NewForYouPrompt: Story = {
   render: () => <TourPromptView items={promptItems} onShow={noop} onLater={noop} onNeverAgain={noop} onDismiss={noop} />,
 };
 
-/** "Open the tour" in the account menu, new chapters counted. */
+/** "Take the tour" in the account menu, new chapters counted. */
 export const HelpMenuList: Story = {
   render: () => (
     <div

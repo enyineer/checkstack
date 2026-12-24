@@ -1,13 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import { emptyDraft } from "./editor-draft.logic";
 import {
-  createSaveLabel,
+  checkItemsNote,
   editorIssues,
   initialExpandedSections,
   isTestShortcut,
   issuesBySection,
   type EditorIssueInput,
   resolveEditorDeepLink,
+  rulesSummary,
+  saveBarWarning,
   sectionAnchor,
 } from "./editor-sections.logic";
 
@@ -65,9 +67,9 @@ describe("editorIssues", () => {
       needsManagedSystem: true,
     });
     expect(issues.map((issue) => [issue.section, issue.anchor])).toEqual([
-      ["what", "hc-name-name"],
       ["what", "hc-strategy-config"],
       ["what", "hc-item-e1"],
+      ["what", "hc-name-name"],
       ["rules", "hc-rules-e1"],
       ["where", "hc-schedule-intervalSeconds"],
       ["where", "hc-defaults-locations"],
@@ -147,10 +149,86 @@ describe("isTestShortcut", () => {
   });
 });
 
-describe("createSaveLabel", () => {
-  it("names what a create save does", () => {
-    expect(createSaveLabel({ systemCount: 0 })).toBe("Save without running");
-    expect(createSaveLabel({ systemCount: 2 })).toBe("Save and start");
+describe("checkItemsNote (BC-46, BC-49)", () => {
+  const ask = (input: Partial<Parameters<typeof checkItemsNote>[0]> = {}) =>
+    checkItemsNote({
+      mode: "create",
+      strategy: { connectionIsTheCheck: true, example: "the answer of a query" },
+      itemCount: 0,
+      offeredCount: 2,
+      ...input,
+    });
+
+  it("says that a check of the connection alone is fine", () => {
+    expect(ask()).toEqual({
+      text: "This check tests the connection. You can also look at more, for example the answer of a query.",
+      tone: "neutral",
+      blocksSave: false,
+    });
+  });
+
+  it("asks for something to look at, in the words of the type, and blocks a new check without it", () => {
+    const strategy = { connectionIsTheCheck: false, example: "a web address" };
+    expect(ask({ strategy })).toEqual({
+      text: "Add what this check should look at, for example a web address.",
+      tone: "warning",
+      blocksSave: true,
+    });
+    // A stored check may be saved as it is: the person came to change something else.
+    expect(ask({ strategy, mode: "edit" })?.blocksSave).toBe(false);
+  });
+
+  it("says nothing with an item, without a type, or when the type offers none", () => {
+    expect(ask({ itemCount: 1 })).toBeUndefined();
+    expect(ask({ strategy: undefined })).toBeUndefined();
+    expect(ask({ offeredCount: 0 })).toBeUndefined();
+  });
+});
+
+describe("saveBarWarning (BC-42)", () => {
+  const ask = (input: Partial<Parameters<typeof saveBarWarning>[0]> = {}) =>
+    saveBarWarning({ mode: "create", systemCount: 0, attempted: false, complete: false, itemsNote: undefined, ...input });
+
+  it("says nothing on a form somebody just opened", () => {
+    expect(ask()).toBeUndefined();
+  });
+
+  it("points at the systems after a save attempt, or once everything else is filled in", () => {
+    const warning = { message: "Choose a system, or it will not run yet.", anchor: "hc-systems" };
+    expect(ask({ attempted: true })).toEqual(warning);
+    expect(ask({ complete: true })).toEqual(warning);
+    expect(ask({ complete: true, systemCount: 1 })).toBeUndefined();
+  });
+
+  it("warns about a stored check that looks at nothing", () => {
+    const itemsNote = { text: "Add what this check should look at.", tone: "warning" as const, blocksSave: false };
+    expect(ask({ mode: "edit", itemsNote })).toEqual({ message: itemsNote.text, anchor: "hc-items" });
+  });
+});
+
+describe("rulesSummary", () => {
+  it("counts in words", () => {
+    expect(rulesSummary({ ruleCount: 0, itemCount: 1 })).toBe("No rules yet");
+    expect(rulesSummary({ ruleCount: 1, itemCount: 1 })).toBe("1 rule");
+    expect(rulesSummary({ ruleCount: 3, itemCount: 2 })).toBe("3 rules for 2 check items");
+  });
+});
+
+describe("issues name the field (BC-44)", () => {
+  it("says what is missing and points at the field itself", () => {
+    const issues = editorIssues({
+      ...base,
+      itemConfigValid: { e1: false },
+      itemProblems: { e1: [{ path: "url", message: "Enter a URL.", kind: "required", fieldId: "field-url" }] },
+    });
+    expect(issues).toEqual([{ section: "what", anchor: "field-url", message: "HTTP request: enter a URL" }]);
+  });
+
+  it("anchors a missing check item at the check items", () => {
+    const missingItems = "Add what this check should look at, for example a web address.";
+    expect(editorIssues({ ...base, draft: { ...base.draft, collectors: [] }, missingItems })).toEqual([
+      { section: "what", anchor: "hc-items", message: missingItems },
+    ]);
   });
 });
 

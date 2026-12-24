@@ -127,6 +127,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
       id: "widgets",
       label: "Widgets",
       order: 5,
+      emptyState: { title: "No widgets yet", things: "widgets", description: "Widgets show here." },
       source: hookSource,
       load,
     });
@@ -183,7 +184,7 @@ describe("defineSystemTab / defineSystemTabSection", () => {
     it("a denied read hides the tab without a count", () => {
       expect(
         systemTabStateOfRead({ read: staticRead({ state: "denied" }), mapper }),
-      ).toEqual({ visible: false, loading: false });
+      ).toEqual({ visible: false, loading: false, denied: true });
     });
 
     it("an idle read hides the tab", () => {

@@ -30,7 +30,7 @@ export interface OutcomeTriggerIssue {
 }
 
 export const TRIGGER_TARGET_REQUIRED_MESSAGE =
-  "An outcome trigger needs a target: pick the systems, groups, environments or teams it is about.";
+  "Pick the systems this is about.";
 
 export const TRIGGER_TARGET_FORBIDDEN_MESSAGE =
   "Only outcome triggers take a target. Remove target, or pick an outcome trigger.";
@@ -117,7 +117,7 @@ export function collectOutcomeTriggerIssues({
       } else if (!outcome.supportsAggregate) {
         issues.push({
           path: ["triggers", i, "behavior"],
-          message: `This outcome cannot count its targeted instances, so behavior ${behavior} is not available. Use behavior each.`,
+          message: `This outcome cannot count what its target covers, so behavior ${behavior} is not available. Use behavior each.`,
         });
       }
     }

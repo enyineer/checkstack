@@ -64,9 +64,8 @@ export const ConditionsEditor: React.FC<{
     </CardHeader>
     <CardContent className="space-y-2 p-3">
       {value.length === 0 && (
-        <p className="text-xs italic text-muted-foreground">
-          Step 2, "If": add a condition to run the actions only when
-          it holds, for example only for critical severity or only at night.
+        <p className="text-sm text-muted-foreground">
+          No conditions: it runs every time. Add one to run only in some cases.
         </p>
       )}
       {value.map((condition, index) => (
@@ -147,6 +146,8 @@ const ConditionCard: React.FC<{
 
   const { visible: showErrors, touch } = useCardErrorVisibility({
     key: conditionKey({ index }),
+    path: ["conditions", index],
+    open: panel.open,
   });
   // Leaving the editor counts as touching the card.
   const wasSelected = React.useRef(false);
@@ -167,9 +168,9 @@ const ConditionCard: React.FC<{
     [definition, triggers],
   );
   const summary = summarizeCondition(value, {
-    names,
+    targets: names,
     subjectCardinality,
-    outcomeLabel: (id) =>
+    outcome: (id) =>
       outcomes.find((outcome) => outcome.qualifiedId === id)?.conditionLabel ??
       triggers.find((trigger) => trigger.qualifiedId === id)?.outcome?.conditionLabel,
   });
@@ -196,14 +197,13 @@ const ConditionCard: React.FC<{
         id={`condition-${stableKey}`}
         title={title}
         summary={summary}
-        category="Condition"
         icon="Funnel"
         onOpenSheet={panel.open}
         actions={menuItems}
         errors={showErrors ? issues : undefined}
         className={panel.selected ? STEP_SELECTED_CLASS : undefined}
       />
-      <StepPanelPortal item={panel} title={title} description="Pre-run condition">
+      <StepPanelPortal item={panel} title={title} description="Condition">
         <ConditionEditor
           value={value}
           onChange={onChange}

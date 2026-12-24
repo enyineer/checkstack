@@ -110,6 +110,11 @@ const INCIDENT_UPDATED: Signal<{ incidentId: string; systemIds: string[]; action
 type Incident = z.infer<typeof IncidentSchema>;
 ```
 
+### IncidentActionsSlot
+```ts
+const IncidentActionsSlot: SlotDefinition<{ incident: IncidentWithSystems; }, SlotOrdering>
+```
+
 ### IncidentApi
 ```ts
 const IncidentApi: ClientDefinition<{ listIncidents: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{ limit: z.ZodDefault<z.ZodNumber>; offset: z.ZodDefault<z.ZodNumber>; status: z.ZodOptional<z.ZodEnum<{ resolved: "resolved"; monitoring: "monitoring"; investigating: "investigating"; identified: "identified"; fixing: "fixing"; }>>; systemId: z.ZodOptional<z.ZodString>; includeRe ...[len=22330 sha1=bfcf11a76402]

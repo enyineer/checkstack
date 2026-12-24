@@ -110,15 +110,14 @@ type TraceStreamAggregatedResult = InferAggregatedResult<
   typeof traceStreamAggregatedFields
 >;
 
-const SETUP_INSTRUCTIONS = `Select the **trace stream** to evaluate. This check does not probe anything -
-it reads the stream's pre-aggregated trace metrics each tick.
+const SETUP_INSTRUCTIONS = `Select the **trace stream** to evaluate. The check reads the traces that
+already arrived; it contacts no server.
 
-Set the check **interval** to the cadence you want the trace metrics evaluated
-at (60s is a good default). Add the **Window metrics** collector and assert on
-its fields, e.g. \`errorSpanCount >= 5\` over the window, or
-\`secondsSinceLastSpan < 600\` to alert when a stream goes silent. Add an
-**Operation latency** collector to assert on a service/operation's \`p95Ms\`. A
-debounced fast-path also re-evaluates within seconds of an error burst.`;
+Every minute is a good start for **How often**. Add the check item **Window
+metrics** and a rule on it, for example more than 5 failed spans in the window,
+or no trace for 10 minutes. Add **Operation latency** to watch how long one
+operation of a service takes. When many errors arrive at once, the check runs
+again within seconds.`;
 
 // ============================================================================
 // STRATEGY
@@ -139,6 +138,8 @@ export class TraceStreamHealthStrategy
   // A well-known category id (see StrategyCategory); the category is an open
   // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
+  connectionIsTheCheck = false;
+  example = "the error rate of a service";
   setupInstructions = SETUP_INSTRUCTIONS;
 
   /** The stream the check reads is where to look next: "Open stream" leads the problem page. */

@@ -60,20 +60,20 @@ function row({
 }
 
 describe("deriveSloSignal", () => {
-  test("emits an error signal for a breaching objective", () => {
+  test("a missed SLO is an error that makes the system Degraded, never Down", () => {
     const signal = deriveSloSignal(
       row({
         objective: { id: "obj-1", target: 99.9, windowDays: 30 },
-        status: { isBreaching: true, errorBudgetRemainingPercent: -5 },
+        status: { isBreaching: true, currentAvailability: 99.5, errorBudgetRemainingPercent: -5 },
       }),
     );
 
     expect(signal).toEqual({
       source: SLO_SIGNAL_SOURCE_ID,
       tone: "error",
-      status: "down",
+      status: "degraded",
       label: "SLO missed",
-      detail: "99.9% target over 30 days",
+      detail: "Up 99.5% of the last 30 days, target 99.9%",
       href: "/slos/obj-1",
       accessRule: expect.objectContaining({ id: "slo.read" }),
       iconName: "Target",

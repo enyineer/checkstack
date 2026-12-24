@@ -34,7 +34,7 @@ export const AUTOMATION_SHELL_ENV: readonly ShellEnvVar[] = [
   {
     name: "CHECKSTACK_TRIGGER_PAYLOAD_<FIELD>",
     description:
-      "One var per field of the trigger payload: its path uppercased with non-alphanumeric runs collapsed to '_' (e.g. incidentId -> CHECKSTACK_TRIGGER_PAYLOAD_INCIDENTID).",
+      "One variable per field of the event that started the run: its path uppercased with non-alphanumeric runs collapsed to '_' (e.g. incidentId -> CHECKSTACK_TRIGGER_PAYLOAD_INCIDENTID).",
   },
   {
     name: "CHECKSTACK_ARTIFACT_<STEP>_<FIELD>",

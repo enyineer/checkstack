@@ -10,7 +10,7 @@ import {
   describeAssertionSet,
   describeHealthCheckDraft,
 } from "@checkstack/healthcheck-common";
-import { normalizeAssertionSet, type AssertionSet } from "@checkstack/common";
+import { countLabel, normalizeAssertionSet, type AssertionSet } from "@checkstack/common";
 import {
   computeFieldDiff,
   type AiFieldDiff,
@@ -209,7 +209,7 @@ export function createHealthcheckUpdateTool(): RegisteredAiTool<
         ? ""
         : " Systems that follow the check's defaults get the new values; systems that override a setting keep their own.";
     return {
-      summary: `Update health check "${merged.name}" (strategy "${strategy.displayName}", every ${merged.intervalSeconds}s, ${merged.collectors?.length ?? 0} collector(s)). ${draftLines.join(" ")}${defaultsNote}`,
+      summary: `Update health check "${merged.name}" (${strategy.displayName}, every ${merged.intervalSeconds}s, ${countLabel({ count: merged.collectors?.length ?? 0, singular: "check item" })}). ${draftLines.join(" ")}${defaultsNote}`,
       payload: input,
       diff,
     };

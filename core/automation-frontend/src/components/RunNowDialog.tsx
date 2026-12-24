@@ -1,27 +1,43 @@
 import React from "react";
-import { HelpLabel } from "../editor/HelpLabel";
 import { Play } from "lucide-react";
 import {
   Button,
   Dialog,
+  DialogCancel,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
+  Disclosure,
+  FormGrid,
+  FormRow,
+  Input,
+  LoadingSkeleton,
+  ResourcePicker,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
   Textarea,
-  DialogCancel,
-  FormError,
+  Toggle,
+  resolveLocalResources,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AutomationApi, type Trigger } from "@checkstack/automation-common";
-import { initialRunNowPayload, parseRunNowPayload } from "../pages/run-now.logic";
+import { insideSentence, summarizeTrigger } from "../editor/item-summary";
+import { describeTarget } from "../editor/outcomes.logic";
+import { useTargetNamesOf } from "../editor/target/TargetNamesContext";
+import {
+  initialRunNowPayload,
+  parseRunNowPayload,
+  runNowFields,
+  setAt,
+  triggerOptions,
+  valueAt,
+  type RunNowField,
+} from "../pages/run-now.logic";
 
 export interface RunNowDialogProps {
   open: boolean;
@@ -33,12 +49,13 @@ export interface RunNowDialogProps {
   onRun: (input: { triggerId: string | undefined; payload: Record<string, unknown> }) => void;
 }
 
+/** Systems one search of the picker shows. */
+const SEARCH_LIMIT = 20;
+
 /**
- * "Run now" for event-driven automations: choose which trigger to simulate
- * and edit the event payload, pre-filled from that trigger's most recent run
- * (a real example) or, if it never fired, a skeleton from its payload schema.
- * Before, Run now always sent an empty payload, so every `choose` branch and
- * template saw nothing and the run did nothing.
+ * "Run now": which trigger, which system, and the other values of the event.
+ * They start from the trigger's latest run (a real event), else from an
+ * example. The whole event can be written by hand under "Advanced".
  */
 export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   open,
@@ -49,8 +66,7 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   onRun,
 }) => {
   const client = usePluginClient(AutomationApi);
-  // Prefill only: a denied or failed read falls back to the schema skeleton
-  // (or the raw trigger id as its name).
+  // Only a better start: without them the form starts from an empty event.
   const triggerInfosRead = client.listTriggers.useGatedQuery({}, { enabled: open });
   const recentRunsRead = client.listRuns.useGatedQuery(
     { automationId, limit: 50, offset: 0 },
@@ -58,102 +74,252 @@ export const RunNowDialog: React.FC<RunNowDialogProps> = ({
   );
   const triggerInfos = readyData(triggerInfosRead);
   const recentRuns = readyData(recentRunsRead);
-  const examplesLoading =
-    triggerInfosRead.state === "loading" || recentRunsRead.state === "loading";
+  const loading = triggerInfosRead.state === "loading" || recentRunsRead.state === "loading";
+  const nameOfTarget = useTargetNamesOf(triggers);
 
   const [triggerId, setTriggerId] = React.useState<string | undefined>();
-  const [payloadText, setPayloadText] = React.useState("{}");
+  const [text, setText] = React.useState("{}");
   const [source, setSource] = React.useState<"last-run" | "schema">("schema");
 
   const selected = triggers.find((t) => (t.id ?? t.event) === triggerId) ?? triggers[0];
   const selectedKey = selected ? (selected.id ?? selected.event) : undefined;
-  const info = triggerInfos?.items.find((t) => t.qualifiedId === selected?.event);
+  const infoOf = (event: string) => triggerInfos?.items.find((t) => t.qualifiedId === event);
+  const info = selected && infoOf(selected.event);
 
-  // (Re)seed the payload whenever the dialog opens or the trigger changes,
-  // once the example data is available.
+  // Start over when the dialog opens or the trigger changes, once the example
+  // data is there.
   const seededFor = React.useRef<string | undefined>(undefined);
   React.useEffect(() => {
     if (!open) {
       seededFor.current = undefined;
       return;
     }
-    if (!selectedKey || examplesLoading) return;
+    if (!selected || !selectedKey || loading) return;
     if (seededFor.current === selectedKey) return;
     seededFor.current = selectedKey;
     const initial = initialRunNowPayload({
-      triggerId: selectedKey,
+      trigger: selected,
       recentRuns: recentRuns?.items ?? [],
       payloadSchema: info?.payloadSchema,
+      isOutcome: info?.outcome !== undefined,
     });
-    setPayloadText(JSON.stringify(initial.payload, undefined, 2));
+    setText(JSON.stringify(initial.payload, undefined, 2));
     setSource(initial.source);
-  }, [open, selectedKey, examplesLoading, recentRuns, info]);
+  }, [open, selected, selectedKey, loading, recentRuns, info]);
 
-  const parsed = parseRunNowPayload(payloadText);
+  const parsed = parseRunNowPayload(text);
+  const fields = runNowFields(info?.payloadSchema);
+  const options = triggerOptions({
+    triggers,
+    nameOf: (event) => infoOf(event)?.displayName ?? "A trigger that is no longer installed",
+    detailOf: (trigger) => {
+      if (trigger.target) return describeTarget({ target: trigger.target, names: nameOfTarget });
+      const summary = summarizeTrigger(trigger);
+      return summary && insideSentence(summary);
+    },
+  });
+
+  const searchSystems = async ({ query }: { query: string }) => {
+    const { options: found } = await client.searchTargetOptions.call({
+      dimension: "systems",
+      query,
+      limit: SEARCH_LIMIT,
+    });
+    return { items: found, hasMore: false };
+  };
+  const resolveSystems = async (ids: string[]) => {
+    const { options: found } = await client.searchTargetOptions.call({ dimension: "systems", ids });
+    return resolveLocalResources({ items: found, ids });
+  };
+
+  const renderField = (field: RunNowField) => {
+    const id = `run-now-${field.path.join("-")}`;
+    const payload = parsed.ok ? parsed.payload : {};
+    const value = valueAt({ payload, path: field.path });
+    const change = (next: unknown) =>
+      setText(
+        JSON.stringify(setAt({ payload, path: field.path, value: next }), undefined, 2),
+      );
+    const disabled = !parsed.ok;
+    let control: React.ReactElement;
+    switch (field.kind) {
+      case "system": {
+        const shared = {
+          id,
+          noun: "system",
+          disabled,
+          search: searchSystems,
+          resolveSelected: resolveSystems,
+        };
+        control = field.many ? (
+          <ResourcePicker
+            {...shared}
+            mode="multiple"
+            value={
+              Array.isArray(value)
+                ? value.filter((entry): entry is string => typeof entry === "string")
+                : []
+            }
+            onValueChange={change}
+          />
+        ) : (
+          <ResourcePicker
+            {...shared}
+            value={typeof value === "string" && value !== "" ? value : null}
+            onValueChange={(next) => change(next ?? "")}
+          />
+        );
+        break;
+      }
+      case "choice": {
+        control = (
+          <Select
+            value={typeof value === "string" ? value : ""}
+            onValueChange={change}
+            disabled={disabled}
+          >
+            <SelectTrigger id={id}>
+              <SelectValue placeholder="Choose one" />
+            </SelectTrigger>
+            <SelectContent>
+              {field.options.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        );
+        break;
+      }
+      case "yes-no": {
+        control = (
+          <Toggle
+            id={id}
+            checked={value === true}
+            onCheckedChange={change}
+            disabled={disabled}
+            ariaLabel={field.label}
+          />
+        );
+        break;
+      }
+      case "number": {
+        control = (
+          <Input
+            id={id}
+            type="number"
+            value={typeof value === "number" ? value : ""}
+            onChange={(event) =>
+              change(event.target.value === "" ? undefined : Number(event.target.value))
+            }
+            disabled={disabled}
+          />
+        );
+        break;
+      }
+      case "text": {
+        control = (
+          <Input
+            id={id}
+            value={typeof value === "string" ? value : ""}
+            onChange={(event) =>
+              change(event.target.value === "" && !field.required ? undefined : event.target.value)
+            }
+            disabled={disabled}
+          />
+        );
+        break;
+      }
+    }
+    return (
+      <FormRow
+        key={id}
+        label={field.label}
+        htmlFor={id}
+        optional={!field.required && field.kind !== "system"}
+        hint={
+          field.kind === "system"
+            ? "Conditions and steps about \"this run's system\" use it."
+            : undefined
+        }
+      >
+        {control}
+      </FormRow>
+    );
+  };
+
+  const [systemField, otherFields] = [
+    fields.find((field) => field.kind === "system"),
+    fields.filter((field) => field.kind !== "system"),
+  ];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg">
+      <DialogContent size="lg" anchor="top">
         <DialogHeader>
           <DialogTitle>Run now</DialogTitle>
           <DialogDescription>
-            Start a run as if the trigger fired with this event. Edit the
-            payload to try different cases.
+            Starts a real run, as if this had just happened. Its steps do what
+            they always do.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
-          {triggers.length > 1 && (
-            <div className="space-y-1">
-              <Label htmlFor="run-now-trigger">Trigger</Label>
-              <Select value={selectedKey} onValueChange={(value) => setTriggerId(value)}>
-                <SelectTrigger id="run-now-trigger">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {triggers.map((t) => {
-                    const key = t.id ?? t.event;
-                    const name =
-                      triggerInfos?.items.find((i) => i.qualifiedId === t.event)?.displayName ??
-                      t.event;
-                    return (
-                      <SelectItem key={key} value={key}>
-                        {name} (id: {key})
+        {loading ? (
+          <LoadingSkeleton kind="form" />
+        ) : (
+          <div className="space-y-4">
+            {triggers.length > 1 && (
+              <FormRow label="What happened?" htmlFor="run-now-trigger">
+                <Select value={selectedKey} onValueChange={(value) => setTriggerId(value)}>
+                  <SelectTrigger id="run-now-trigger">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {options.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
                       </SelectItem>
-                    );
-                  })}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="space-y-1">
-            <HelpLabel helpId="test.runNow" htmlFor="run-now-payload" className="text-sm" subject="Run now">
-              Event payload (JSON)
-            </HelpLabel>
-            <p className="text-xs text-muted-foreground">
-              {source === "last-run"
-                ? "Pre-filled from this trigger's most recent run."
-                : "Pre-filled with this trigger's fields - fill in the values."}
-            </p>
-            <Textarea
-              id="run-now-payload"
-              value={payloadText}
-              onChange={(event) => setPayloadText(event.target.value)}
-              className="min-h-64 font-mono text-xs"
-              spellCheck={false}
-            />
-            {!parsed.ok && <FormError className="text-xs">{parsed.error}</FormError>}
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormRow>
+            )}
+            {systemField && renderField(systemField)}
+            {otherFields.length > 0 && <FormGrid>{otherFields.map((field) => renderField(field))}</FormGrid>}
+            {source === "last-run" && (
+              <p className="text-xs text-muted-foreground">
+                These are the values of the last run this trigger started.
+              </p>
+            )}
+            <Disclosure label="Advanced: write the whole event">
+              <FormRow
+                label="Event (JSON)"
+                htmlFor="run-now-payload"
+                hint="Templates read these fields as trigger.payload."
+                error={parsed.ok ? undefined : parsed.error}
+                className="mt-2"
+              >
+                <Textarea
+                  id="run-now-payload"
+                  value={text}
+                  onChange={(event) => setText(event.target.value)}
+                  className="min-h-64 font-mono text-xs"
+                  spellCheck={false}
+                />
+              </FormRow>
+            </Disclosure>
           </div>
-        </div>
+        )}
         <DialogFooter>
           <DialogCancel onClick={() => onOpenChange(false)}>Cancel</DialogCancel>
           <Button
-            disabled={!parsed.ok || pending || !selected}
+            disabled={!parsed.ok || pending || loading || !selected}
             onClick={() => {
               if (!parsed.ok) return;
               onRun({ triggerId: selected?.id, payload: parsed.payload });
             }}
           >
-            <Play className="mr-1 h-4 w-4" />
+            <Play className="mr-1 h-4 w-4" aria-hidden />
             Run
           </Button>
         </DialogFooter>

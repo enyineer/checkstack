@@ -41,6 +41,7 @@ import {
   type Environment,
 } from "@checkstack/catalog-common";
 import { CatalogBasicsFields } from "../components/CatalogBasicsFields";
+import { MANAGED_IN_GIT_TITLE } from "../components/manage/rowActionSlots";
 import { CustomFieldsEditor } from "../components/CustomFieldsEditor";
 import { CLONE_SCOPE_NOTE } from "../components/catalog-clone.logic";
 import { catalogSaveError } from "../components/catalog-editor.logic";
@@ -248,7 +249,10 @@ const EnvironmentForm: React.FC<{
     ? issues.find((issue) => issue.anchor === ANCHORS.fields)?.message
     : undefined;
   const attachedCount = editing ? source.systemIds.length : 0;
-  const summary = editing
+  // Nothing is saved on a page that cannot be edited.
+  const summary = locked
+    ? []
+    : editing
     ? [
         saveSummaryLine({ mode: "update", noun: "environment", name: draft.name, fields: draft.fields }),
         attachedCount === 0
@@ -363,7 +367,7 @@ const EnvironmentForm: React.FC<{
           dirty={dirty}
           pending={saving}
           results={results}
-          readOnlyReason={locked ? "Managed by GitOps" : undefined}
+          readOnlyReason={locked ? MANAGED_IN_GIT_TITLE : undefined}
           onSave={() => void save()}
           onDiscard={editing ? () => setDraft(savedBaseline) : undefined}
           onCancel={() => void cancel()}

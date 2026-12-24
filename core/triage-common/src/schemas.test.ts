@@ -53,7 +53,7 @@ const output: GetIssuesOutput = {
         },
       ],
       foldedTotal: 3,
-      downstreamSystemIds: ["sys-2"],
+      downstream: [{ systemId: "sys-2", status: "down", since: null }],
       acknowledgement: {
         byUserId: "u1",
         byName: "Nico",
@@ -73,6 +73,7 @@ const output: GetIssuesOutput = {
   checkedSources: ["incident.issues"],
   earlySignals: null,
   outsideScope: null,
+  spanningIssues: [],
   inaccessibleSources: [],
   failedSources: [],
   generatedAt: "2026-12-07T10:06:00.000Z",

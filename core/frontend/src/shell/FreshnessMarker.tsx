@@ -60,8 +60,11 @@ function usePageReads({ intervalMs }: { intervalMs: number }): PageReads {
  */
 export function FreshnessMarker({
   className,
+  readOnly = false,
 }: {
   className?: string;
+  /** A wall screen: say it, but offer no button. */
+  readOnly?: boolean;
 }): React.ReactElement | null {
   const { isLowPower } = usePerformance();
   const queryClient = useQueryClient();
@@ -79,8 +82,8 @@ export function FreshnessMarker({
       mode={state.mode}
       updatedAt={state.updatedAt}
       pausedAt={state.pausedAt}
-      onToggle={scope.paused ? scope.resume : scope.pause}
-      onRetry={retry}
+      onToggle={readOnly ? undefined : scope.paused ? scope.resume : scope.pause}
+      onRetry={readOnly ? undefined : retry}
       className={className}
     />
   );

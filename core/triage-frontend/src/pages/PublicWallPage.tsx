@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { usePluginClient, useSlotExtensions } from "@checkstack/frontend-api";
+import { usePluginClient, useSlotExtensions, useWallZoomStyle } from "@checkstack/frontend-api";
 import { resolveRoute, loadErrorText } from "@checkstack/common";
 import {
   TriageApi,
@@ -63,7 +63,6 @@ const PublicWallBody: React.FC = () => {
           ? Math.max(REFRESH_MS, data.retryAfterSeconds * 1000)
           : REFRESH_MS,
       refetchIntervalInBackground: true,
-      keepPrevious: true,
     },
   );
 
@@ -167,13 +166,19 @@ const PublicWallBody: React.FC = () => {
 
 /**
  * The anonymous wall a wall link opens (`/triage/wall#<token>`): no sign-in,
- * no app chrome, forced dark (not persisted). Everything shown comes from the
+ * no app chrome, forced dark (not persisted), larger on a wider screen. Everything shown comes from the
  * link's frozen scope through the server's public-safe snapshot.
  */
-export const PublicWallPage: React.FC = () => (
-  <ThemeProvider forcedTheme="dark">
-    <div className="min-h-dvh bg-background p-4 font-sans text-foreground md:p-6">
-      <PublicWallBody />
-    </div>
-  </ThemeProvider>
-);
+export const PublicWallPage: React.FC = () => {
+  const zoomStyle = useWallZoomStyle();
+  return (
+    <ThemeProvider forcedTheme="dark">
+      <div
+        style={zoomStyle}
+        className="min-h-[calc(100dvh/var(--wall-zoom,1))] bg-background p-4 font-sans text-foreground md:p-6"
+      >
+        <PublicWallBody />
+      </div>
+    </ThemeProvider>
+  );
+};

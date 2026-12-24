@@ -1,11 +1,12 @@
 import type { SystemFailingItem } from "@checkstack/catalog-common";
+import type { BannerFact } from "../system-hub/outageBanner.logic";
 
 const KIND_LABELS: Record<SystemFailingItem["kind"], string> = {
   check: "Health check",
   slo: "SLO",
   anomaly: "Anomaly",
   dependency: "Dependency",
-  stream: "Signal",
+  stream: "Logs and metrics",
 };
 
 /** The word that prefixes a failing item so its name is not read as a bare number. */
@@ -32,4 +33,22 @@ export function tabCountTitle({
   }
   if (total === undefined) return "";
   return total === 1 ? "1 in total" : `${total} in total`;
+}
+
+/**
+ * The facts above the "Failing" list: without the failing item itself and
+ * without any fact the list already links to, so no reason is printed twice.
+ */
+export function previewFacts({
+  facts,
+  failing,
+}: {
+  facts: readonly BannerFact[];
+  failing: readonly Pick<SystemFailingItem, "href">[];
+}): BannerFact[] {
+  const listed = new Set(failing.map((item) => item.href));
+  return facts.filter(
+    (fact) =>
+      fact.id !== "failing" && !(fact.link && listed.has(fact.link.href)),
+  );
 }

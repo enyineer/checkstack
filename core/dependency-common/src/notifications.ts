@@ -13,7 +13,7 @@ export const dependencyAlertType = defineAlertType({
   about: [catalogSystemTarget],
   label: "Dependency impact",
   things: "dependencies",
-  description: "A system's upstream dependencies becoming unhealthy.",
+  description: "A system that another one depends on fails or recovers.",
   icon: "Network",
   replacesSpecLocalIds: ["system", "group"],
 });

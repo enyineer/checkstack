@@ -73,7 +73,7 @@ export function filterSampleFor({
   }
   return {
     payload: schemaPayload,
-    label: "Built from the trigger's schema (not real data)",
+    label: "Made-up values, not real data",
     key: "schema",
   };
 }

@@ -141,22 +141,40 @@ export function ruleSampleForStep({
   };
 }
 
-/** A line about the whole run ("Stopped at step Log in: ..."), from the flow's own result fields. */
+/** The line about the whole run, and whether it is a failure. */
+export interface FlowOutcome {
+  status: "passed" | "failed";
+  text: string;
+}
+
+/** The whole run in one sentence ("Stopped at Who am I: status code should be 200, but was 401."). */
 export function describeFlowOutcome({
   values,
+  trace,
+  steps,
 }: {
   values: Record<string, unknown> | undefined;
-}): string | undefined {
+  trace: readonly TraceStep[] | undefined;
+  steps: readonly RequestStep[];
+}): FlowOutcome | undefined {
   if (!values) return undefined;
   const failedStep = typeof values.failedStep === "string" ? values.failedStep : undefined;
-  const reason = typeof values.failureReason === "string" ? values.failureReason : undefined;
-  if (failedStep) {
-    return reason ? `Stopped at ${failedStep}: ${reason}` : `Stopped at ${failedStep}.`;
+  if (failedStep !== undefined) {
+    const traced = trace?.find((step) => step.id === failedStep);
+    const name = traced?.name ?? steps.find((step) => step.id === failedStep)?.name ?? failedStep;
+    const reason = traced?.failure ?? (typeof values.failureReason === "string" ? values.failureReason : undefined);
+    return {
+      status: "failed",
+      text: reason ? `Stopped at ${name}: ${reason.replace(/\.$/, "")}.` : `Stopped at ${name}.`,
+    };
   }
   const passed = values.stepsPassed;
   const total = values.stepsTotal;
   if (typeof passed === "number" && typeof total === "number") {
-    return `${passed} of ${total} step${total === 1 ? "" : "s"} passed.`;
+    return {
+      status: passed === total ? "passed" : "failed",
+      text: `${passed} of ${total} step${total === 1 ? "" : "s"} passed.`,
+    };
   }
   return undefined;
 }

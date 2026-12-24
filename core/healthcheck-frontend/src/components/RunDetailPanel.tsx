@@ -8,7 +8,7 @@ import {
   type HealthCheckRun,
   type RunCaptures,
 } from "@checkstack/healthcheck-common";
-import type { ResultEnvelope } from "@checkstack/common";
+import { userFacingErrorText, type ResultEnvelope } from "@checkstack/common";
 import {
   Button,
   EmptyState,
@@ -298,7 +298,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
           : {})}
       />
       {testNow.error && (
-        <FormError>Run again failed: {testNow.error.message}</FormError>
+        <FormError>{userFacingErrorText({ error: testNow.error, fallback: "The check could not run again." })}</FormError>
       )}
 
     </div>

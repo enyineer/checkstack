@@ -16,7 +16,7 @@ import {
  */
 export const TEST_KINDS: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition> = new Map(
   [
-    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "check", label: "Check", reason: "Failing check" }),
+    defineTriageIssueKind({ plugin: { pluginId: "test" }, id: "check", label: "Check", reason: "Failing check", canReportDown: true }),
     defineTriageIssueKind({
       plugin: { pluginId: "test" },
       id: "incident",
@@ -24,6 +24,8 @@ export const TEST_KINDS: ReadonlyMap<TriageIssueKind, TriageIssueKindDefinition>
       reason: "Open incident",
       primaryActionLabel: "Open incident",
       absorbs: ["test.check"],
+      canReportDown: true,
+      spansSystems: true,
     }),
     defineTriageIssueKind({
       plugin: { pluginId: "test" },

@@ -43,9 +43,9 @@ const COPY = {
     fieldOverridesTitle: "Per-metric settings",
     fieldOverridesDescription:
       "Tune anomaly detection for specific metrics. Each metric uses its recommended settings until you change it here.",
-    notifyLabel: "Send notifications on confirmed anomalies",
+    notifyLabel: "Notify when an anomaly is confirmed",
     notifyDescription:
-      "Notify the followers of the system when an anomaly transitions to confirmed.",
+      "The followers of the system get a notification.",
   },
   assignment: {
     enabledLabel: "Use different settings on this system",
@@ -54,9 +54,9 @@ const COPY = {
     fieldOverridesTitle: "Per-metric settings on this system",
     fieldOverridesDescription:
       "Change anomaly settings for specific metrics on this system only. Other systems that run this check are unaffected.",
-    notifyLabel: "Send notifications on confirmed anomalies",
+    notifyLabel: "Notify when an anomaly is confirmed",
     notifyDescription:
-      "Notify the followers of this system when an anomaly transitions to confirmed.",
+      "The followers of this system get a notification.",
   },
 } as const;
 
@@ -91,8 +91,8 @@ export function AnomalySettingsForm({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
-        <div className="space-y-0.5">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
+        <div className="min-w-0 flex-[1_1_14rem] space-y-0.5">
           <Label className="text-base font-medium">{copy.enabledLabel}</Label>
           <div className="text-sm text-muted-foreground">
             {copy.enabledDescription}
@@ -113,10 +113,10 @@ export function AnomalySettingsForm({
 
       <FormGrid className="rounded-lg border border-border/70 bg-card p-[var(--d-pad)]">
         <FormRow
-          label="Baseline window"
+          label="Learn from the last"
           htmlFor="baselineWindow"
-          hint="How much history each metric's baseline uses."
-          more={{ summary: "A longer window is smoother, but slower to follow a change that is meant to stay." }}
+          hint="How much history decides what is usual."
+          more={{ summary: "A longer period is steadier, but slower to follow a change that is meant to stay." }}
         >
           <Select
             value={baselineWindow}

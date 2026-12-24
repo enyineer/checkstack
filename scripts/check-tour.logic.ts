@@ -7,6 +7,7 @@
  * See `docs/src/content/docs/developer-guide/frontend/tour-chapters.md`.
  */
 import { IA_LEVEL1, IaNodes } from "../core/common/src/ia.ts";
+import { resolveText } from "../core/common/src/index.ts";
 import {
   chapterRoutes,
   resolveContributedChapters,
@@ -26,6 +27,7 @@ export type TourGapKind =
   | "duplicate-chapter"
   | "orphan-step"
   | "unrevealable-anchor"
+  | "wrong-anchor"
   | "empty-contributed-chapter";
 
 export interface TourGap {
@@ -55,6 +57,7 @@ const NAV_PREFIX = "nav:";
 
 interface ListedRoute {
   id: string;
+  path: string;
   parentNode: string;
 }
 
@@ -91,7 +94,7 @@ function listedRoutes({
       allIds.add(app.id);
       const ia = app.ia;
       if (ia && "parent" in ia && ia.listed !== false) {
-        listed.push({ id: app.id, parentNode: ia.parent });
+        listed.push({ id: app.id, path: app.path, parentNode: ia.parent });
       }
     }
   }
@@ -119,12 +122,16 @@ function navAnchorProblem({
     return nodes.has(value as never) ? undefined : `no IA node "${value}"`;
   }
   if (kind === "route") {
-    const level1 = new Set<string>(IA_LEVEL1.map((node) => node.id));
     const route = listed.find((entry) => entry.id === value);
     if (!route) return `"${value}" is not a listed route`;
-    return level1.has(route.parentNode)
-      ? undefined
-      : `"${value}" is not a sidebar child (its parent "${route.parentNode}" is not a level-1 node)`;
+    const parent = IA_LEVEL1.find((node) => node.id === route.parentNode);
+    if (!parent) {
+      return `"${value}" is not a sidebar child (its parent "${route.parentNode}" is not a level-1 node)`;
+    }
+    // The page a level-1 entry opens has no entry of its own under it.
+    return route.path.replace(/\/$/, "") === parent.landing
+      ? `"${value}" is the page of the "${parent.id}" entry itself (use navAnchor(IaNodes.${parent.id}))`
+      : undefined;
   }
   if (kind === "settings") {
     return settingsPageIds.has(value)
@@ -260,6 +267,15 @@ export function auditTour({
       for (const step of level.steps) {
         if (!step.anchor) continue;
         usedAnchors.add(step.anchor);
+        if (
+          step.anchor.startsWith(NAV_PREFIX) &&
+          /\btop bar\b/i.test(resolveText(step.text))
+        ) {
+          gaps.push({
+            kind: "wrong-anchor",
+            message: `${chapter.id}/${step.id}: the text names the top bar, but anchor "${step.anchor}" is in the sidebar (put tourAnchor(...) on the element in the top bar)`,
+          });
+        }
         if (step.anchor.startsWith(NAV_PREFIX)) {
           const problem = navAnchorProblem({
             anchor: step.anchor,

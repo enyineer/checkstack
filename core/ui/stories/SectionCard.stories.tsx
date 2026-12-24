@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { ArrowDown, ArrowUp, PinOff } from "lucide-react";
 import { Badge } from "../src/components/Badge";
@@ -13,6 +14,7 @@ import {
   SectionCardSkeletonRows,
   SectionCardSubheading,
   SectionFooterRow,
+  ShowMoreRow,
 } from "../src/components/SectionCard";
 import { LightAndDarkPanes } from "./support/ThemePane";
 
@@ -243,6 +245,35 @@ export const FoldedGroup: Story = {
       </SectionCard>
       <SectionCard title="Reliability" collapsible defaultCollapsed summary="1 SLO at risk">
         <SectionCardMessage>All fine.</SectionCardMessage>
+      </SectionCard>
+    </div>
+  ),
+};
+
+const Unfolding = () => {
+  const [open, setOpen] = useState(false);
+  return (
+    <SectionCard title="Changed">
+      <SectionCardList>
+        <SectionCardRow title="Checkout slow" />
+        {open && <SectionCardRow title="Payments down" />}
+        {open && <SectionCardRow title="Search index late" />}
+      </SectionCardList>
+      <ShowMoreRow hidden={2} expanded={open} onToggle={() => setOpen(!open)} />
+    </SectionCard>
+  );
+};
+
+/** The last row of a list that is cut short: it unfolds the rest, or leads to the full list. */
+export const ShowMore: Story = {
+  render: () => (
+    <div className="max-w-2xl space-y-4">
+      <Unfolding />
+      <SectionCard title="Problems of the platform">
+        <SectionCardList>
+          <SectionCardRow title="GitOps sync failed" status="down" />
+        </SectionCardList>
+        <ShowMoreRow hidden={12} to="/problems" />
       </SectionCard>
     </div>
   ),

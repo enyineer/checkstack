@@ -1,3 +1,4 @@
+import type { ClauseDraft } from "./draft";
 import {
   evaluate,
   isTruthy,
@@ -6,7 +7,7 @@ import {
   type TemplateContext,
 } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
-import type { ExplanationClause } from "@checkstack/automation-common";
+import { noNames, type NamedKind, type ReaderName } from "./reader-names";
 
 /**
  * Split a bare filter expression into its top-level `&&` parts, ignoring `&&`
@@ -87,16 +88,76 @@ function readPath({
 }
 
 export function describeValue(value: unknown): string {
-  if (value === undefined) return "(not set)";
-  if (typeof value === "string") return JSON.stringify(value);
+  if (value === undefined) return "empty";
+  if (value === null || value === "") return "empty";
+  if (typeof value === "string") return value;
   return JSON.stringify(value) ?? String(value);
+}
+
+const OPERATOR_WORDS: Readonly<Record<string, string>> = {
+  "==": "is",
+  "!=": "is not",
+  ">": "is above",
+  ">=": "is at least",
+  "<": "is below",
+  "<=": "is at most",
+};
+
+/** `field op value`: what the condition builder writes for one comparison. */
+const COMPARISON = /^([A-Za-z_][\w.]*(?:\[\d+\])?) (==|!=|>=|<=|>|<) ("[^"\\]*"|'[^'\\]*'|-?\d+(?:\.\d+)?|true|false)$/;
+const PATH = /^[A-Za-z_][\w.]*$/;
+
+/** What a field that holds an id points at: `systemId`, `systemIds[0]`, `environmentId`. */
+const NAMED_FIELD = /(?:^|\.)(system|environment)Ids?(?:\[\d+\])?$/;
+
+function namedKindOf(path: string): NamedKind | undefined {
+  return NAMED_FIELD.exec(path)?.[1] as NamedKind | undefined;
+}
+
+/** `trigger.payload.newStatus` -> `new status`: the last part of a path, as words. */
+export function readableValue(path: string): string {
+  const kind = namedKindOf(path);
+  if (kind) return kind;
+  if (!PATH.test(path)) return path;
+  return (path.split(".").at(-1) ?? path)
+    .replaceAll("_", " ")
+    .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+}
+
+/**
+ * One part of a filter in words ("severity is high"), with the expression it
+ * stands for. Anything but a plain comparison stays as the author wrote it.
+ * A system or an environment is named, never shown as an id.
+ */
+export function readableExpression({
+  expression,
+  names = noNames,
+}: {
+  expression: string;
+  names?: ReaderName;
+}): { expression: string; code?: string } {
+  const match = COMPARISON.exec(expression.trim());
+  if (!match) return { expression };
+  const [, path = "", operator = "", literal = ""] = match;
+  const field = readableValue(path);
+  const text = literal.replaceAll(/^["']|["']$/g, "");
+  const kind = namedKindOf(path);
+  const value = kind && text !== "" ? names({ kind, id: text }) : text;
+  const words =
+    literal === "true"
+      ? `${field}: ${operator === "==" ? "yes" : "no"}`
+      : literal === "false"
+        ? `${field}: ${operator === "==" ? "no" : "yes"}`
+        : `${field} ${OPERATOR_WORDS[operator]} ${value === "" ? "empty" : value}`;
+  return { expression: words, code: expression };
 }
 
 export interface FilterExplanation {
   /** `undefined` when the filter itself could not be evaluated. */
   passed: boolean | undefined;
   error?: string;
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 /**
@@ -108,26 +169,33 @@ export function explainFilter({
   filter,
   scope,
   filters,
+  names = noNames,
 }: {
   filter: string;
   scope: Record<string, unknown>;
   filters: FilterRegistry;
+  /** Names of the systems and environments the filter mentions. */
+  names?: ReaderName;
 }): FilterExplanation {
   const context = scope as TemplateContext;
   const evaluateOne = (expression: string): boolean =>
     isTruthy(evaluate(parseCondition(expression), context, { filters }));
 
-  const clauses: ExplanationClause[] = splitTopLevelAnd(filter).map(
+  const clauses: ClauseDraft[] = splitTopLevelAnd(filter).map(
     (expression) => {
       const path = LEFT_PATH.exec(expression)?.[1];
+      const raw = path === undefined ? undefined : readPath({ path, scope });
+      const kind = path === undefined ? undefined : namedKindOf(path);
       const actual =
         path === undefined
           ? undefined
-          : describeValue(readPath({ path, scope }));
+          : kind && typeof raw === "string" && raw !== ""
+            ? names({ kind, id: raw })
+            : describeValue(raw);
       try {
-        return { expression, passed: evaluateOne(expression), actual };
+        return { ...readableExpression({ expression, names }), passed: evaluateOne(expression), actual };
       } catch (error) {
-        return { expression, actual, error: extractErrorMessage(error) };
+        return { ...readableExpression({ expression, names }), actual, error: extractErrorMessage(error) };
       }
     },
   );

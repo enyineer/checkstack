@@ -60,17 +60,15 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "db.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "PostgreSQL server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(5432)
-    .describe("PostgreSQL port"),
+    .describe("Usually 5432."),
   database: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
@@ -79,11 +77,11 @@ export const postgresConfigSchema = baseStrategyConfigSchema.extend({
   user: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Database user.",
+      "The user the check signs in as. Reading rights are enough.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
-    .describe("Database password"),
+    .describe("The password of this user."),
   ssl: configBoolean({}).default(false).describe("Use SSL connection")
     .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
@@ -298,14 +296,16 @@ export class PostgresHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "PostgreSQL";
   description = "Connect to a PostgreSQL database and run a query";
   category = StrategyCategory.DATABASE;
+  connectionIsTheCheck = true;
+  example = "a query to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "database",
-      label: "Database",
+      label: "PostgreSQL database",
       description: "Connect to PostgreSQL and run a query.",
       icon: "Database",
-      featuredOrder: 4,
+      featuredOrder: 5,
       collectors: [{ collectorId: "healthcheck-postgres.query" }],
     },
   ];

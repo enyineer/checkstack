@@ -69,8 +69,9 @@ export const sloSystemHubExtensions = [
     configurable: true,
     emptyState: {
       title: "No SLOs yet",
+      things: "SLOs",
       description:
-        "An SLO sets a target for this system's availability and tracks how much error budget is left. Add the first one to start tracking it.",
+        "An SLO is a target such as up 99.9% of the time over 30 days. Checkstack shows how much downtime this system may still have.",
       action: addSloAction,
     },
     // Badge: the same query (and key) the tab body issues.

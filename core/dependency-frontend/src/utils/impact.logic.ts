@@ -28,7 +28,7 @@ export interface DependencyImpactPresentation {
 
 /**
  * Present a dependency edge's `impactType` as an impact descriptor rather than a
- * status. The label classifies the edge ("Critical impact") and the description
+ * status. The label says what a failure does ("On failure: stops working") and the description
  * spells out the concrete, directional consequence using the two system names,
  * so it can never be misread as "this dependency is down/degraded right now".
  *
@@ -52,23 +52,23 @@ export function presentDependencyImpact({
   switch (impactType) {
     case "critical": {
       return {
-        label: "Critical impact",
+        label: "On failure: stops working",
         tone: "critical",
-        description: `Critical dependency. If ${upstream} goes down, ${downstream} is treated as down.`,
+        description: `When ${upstream} is down, ${downstream} counts as down too.`,
       };
     }
     case "degraded": {
       return {
-        label: "Degrading impact",
+        label: "On failure: works worse",
         tone: "degraded",
-        description: `If ${upstream} is affected, ${downstream} is treated as degraded.`,
+        description: `While ${upstream} has a problem, ${downstream} counts as degraded.`,
       };
     }
     case "informational": {
       return {
-        label: "Informational",
+        label: "Only for information",
         tone: "informational",
-        description: `Linked for context only. ${upstream}'s status does not affect ${downstream}.`,
+        description: `Problems of ${upstream} do not change the status of ${downstream}.`,
       };
     }
   }

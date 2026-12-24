@@ -20,7 +20,6 @@ import type { SignalService } from "@checkstack/signal-common";
 import type { QueueManager } from "@checkstack/queue-api";
 import {
   extractErrorMessage,
-  resolveText,
   type InferClient,
   type Logger,
 } from "@checkstack/common";
@@ -160,7 +159,6 @@ export function createHealthCheckMutations(deps: HealthCheckMutationDeps) {
   }) =>
     assertSatellitesCanRun({
       strategyId,
-      strategyLabel: resolveText(registry.getStrategy(strategyId)?.label ?? strategyId),
       satelliteIds,
       readSatellites,
     });

@@ -1,7 +1,7 @@
 import React from "react";
 import type { StatusOrNeutral } from "@checkstack/common";
 import { StatusBadge, type PageHeaderStatus } from "@checkstack/ui";
-import type { MaintenanceStatus } from "@checkstack/maintenance-common";
+import { maintenanceStatusToKind, type MaintenanceStatus } from "@checkstack/maintenance-common";
 
 /**
  * Impact rank for maintenance status: active windows sort first, then upcoming,
@@ -15,32 +15,22 @@ export const maintenanceStatusRank: Record<MaintenanceStatus, number> = {
   cancelled: 3,
 };
 
-/** Maps a maintenance status to its status + human label. */
+const STATUS_LABELS: Record<MaintenanceStatus, string> = {
+  scheduled: "Scheduled",
+  in_progress: "In progress",
+  completed: "Completed",
+  cancelled: "Canceled",
+};
+
+/**
+ * The mark and the word of a maintenance status. The mark comes from
+ * `maintenanceStatusToKind`, so the list, the page and Home show the same one.
+ */
 export function presentMaintenanceStatus(status: MaintenanceStatus): {
   status: StatusOrNeutral;
   label: string;
 } {
-  switch (status) {
-    case "in_progress": {
-      return { status: "degraded", label: "In progress" };
-    }
-    case "scheduled": {
-      // Neutral: an upcoming planned window is informational (a word only), not
-      // an unknown/inert state.
-      return { status: "neutral", label: "Scheduled" };
-    }
-    case "completed": {
-      return { status: "up", label: "Completed" };
-    }
-    case "cancelled": {
-      // `nodata` (gray) is correct here: a cancelled window is a voided no-op,
-      // genuinely inert - it carries no good/bad/informational signal.
-      return { status: "nodata", label: "Canceled" };
-    }
-    default: {
-      return { status: "nodata", label: status };
-    }
-  }
+  return { status: maintenanceStatusToKind({ status }), label: STATUS_LABELS[status] };
 }
 
 /**

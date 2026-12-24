@@ -66,12 +66,10 @@ export const grpcConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently dial an empty host).
-  host: configString({ "x-templatable": true })
+  host: configString({ "x-templatable": true, "x-placeholder": "grpc.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "gRPC server hostname.",
-    ),
-  port: z.number().int().min(1).max(65_535).describe("gRPC port"),
+    .describe("The name or IP address of the server."),
+  port: z.number().int().min(1).max(65_535).describe("Often 50051, or 443 with TLS."),
   service: z
     .string()
     .max(MAX_IDENTIFIER_CHARS)
@@ -318,6 +316,8 @@ export class GrpcHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Ask a gRPC server for its health using the standard gRPC health protocol";
   category = StrategyCategory.APPLICATION;
+  connectionIsTheCheck = false;
+  example = "the health of a service";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

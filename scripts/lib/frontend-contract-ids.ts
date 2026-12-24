@@ -52,7 +52,7 @@ const SKIP =
 
 function listSourceFiles({ dir }: { dir: string }): string[] {
   const out: string[] = [];
-  for (const name of readdirSync(dir)) {
+  for (const name of readdirSync(dir).toSorted()) {
     const full = path.join(dir, name);
     const rel = path.relative(ROOT, full);
     if (SKIP.test(rel)) continue;
@@ -150,7 +150,16 @@ function collectCall({
             ts.isShorthandPropertyAssignment(property)
               ? propertyName({ name: property.name })
               : undefined;
-          if (key) result.messages[`${pluginId}.${key}`] = owner.name;
+          if (key) {
+            const id = `${pluginId}.${key}`;
+            const other = result.messages[id];
+            // Two texts for one key: which one a person reads depends on the
+            // package that loads last.
+            if (other !== undefined && other !== owner.name) {
+              throw new Error(`Message "${id}" is defined in ${other} and in ${owner.name}. Export it from one of them.`);
+            }
+            result.messages[id] = owner.name;
+          }
         }
       }
       break;

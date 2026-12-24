@@ -65,7 +65,7 @@ export const incidentTourContribution = defineTourContribution({
             {
               id: "declare",
               title: "Declare an incident",
-              text: "Incidents are opened by people, not automatically.",
+              text: "Incidents tell people about an outage.",
               anchor: navAnchor(IaNodes.incidents),
               route: incidentRoutes.routes.overview,
               action: {
@@ -93,9 +93,10 @@ Rules `defineTourChapter` enforces (a mistake fails when the module loads, in yo
 - The id is `<pluginId>.<key>` in lowercase kebab-case.
 - Levels are unique and ascend (`view`, `operate`, `edit`, `admin`). Levels are cumulative: a person sees the steps of every level up to the highest they can use. The first level holds the chapter's core steps (2 to 4); each higher level lists only the steps it ADDS (1 to 4), so a higher level never hides what the chapter is for. A step id repeated in a higher level replaces that step's text in place; use it sparingly.
 - A chapter has at most 8 steps across all levels, with unique kebab-case step ids.
-- Each level's `promise` still covers the chapter's core purpose and names what the level adds (for example "See what needs attention, and acknowledge or snooze problems"). The panel shows no level label; it shows a "You can view" badge only when a person can just read a chapter that offers more.
+- Each level's `promise` still covers the chapter's core purpose and names what the level adds (for example "See what needs attention, and say what you are handling"). The panel shows no level label; it shows a "You can view" badge only when a person can just read a chapter that offers more.
 - `stepsAtLevel({ chapter, level })` returns the cumulative steps with the level that introduced each one.
-- No em dashes in text. Write in the words of the audience (a viewer reads "follow", an editor reads "build").
+- No em dashes in text. Write in plain words, the way a person would say it to a colleague, and use the names the app shows ("Owning team", "Remind me later"). No plugin names, no ids.
+- A step has ONE button: its `action` when the person may do it, else a link to its `route`. So give a step a `route` even when it has an `action`.
 - `since` is the product version that introduced the chapter; bump `version` when you rewrite one, so people who saw the old text are offered the update.
 
 ## Gates are contract procedures
@@ -123,7 +124,7 @@ Pick the procedure that matches the level: a list or read procedure for `view`, 
 
 `navAnchor` (from `@checkstack/common`) returns the string the shell stamps on the element (`nav:node:<iaNode>`, `nav:route:<routeId>`, `nav:settings:<pageId>`), so a step cannot point at a name that does not exist. Do not write those strings by hand.
 
-"Show me where" always has an answer. A sidebar entry that has no layout box (the phone's navigation drawer is closed, or its group is folded) is revealed through the shell's `useShellNavigation()` capability from `@checkstack/frontend-api`: `revealNavEntry({ anchor })` opens the drawer on a phone and unfolds the group that holds the entry, the highlight rings it above the drawer, and closing the drawer or pressing the ringed entry ends it. An anchor that is nowhere reports back to the step, which shows "This is on another page." (with **Open it** when the step has a route). Only the main sidebar can be revealed: `check:tour` fails a step anchored on a Settings navigation entry (`nav:settings:*`, `unrevealable-anchor`), because that navigation only exists on the Settings pages. Anchor the Settings entry (`navAnchor(IaNodes.settings)`) or an element on the page instead.
+"Show me where" always has an answer. A sidebar entry that has no layout box (the phone's navigation drawer is closed, or its group is folded) is revealed through the shell's `useShellNavigation()` capability from `@checkstack/frontend-api`: `revealNavEntry({ anchor })` opens the drawer on a phone and unfolds the group that holds the entry, the highlight rings it above the drawer, and closing the drawer or pressing the ringed entry ends it. This works on a Settings page too, where the Settings list stands in the place of the main menu: the sidebar shows the main menu while the ring is on it. An anchor that is nowhere reports back to the step, which says "This is on another page." for an element of a page and "Your menu does not have this entry." for a menu entry. Only the main sidebar can be revealed: `check:tour` fails a step anchored on a Settings navigation entry (`nav:settings:*`, `unrevealable-anchor`), because that navigation only exists on the Settings pages. Anchor the Settings entry (`navAnchor(IaNodes.settings)`) or an element on the page instead.
 
 For a button or panel on your own page, spread `tourAnchor` on the element and name the same id in a step:
 
@@ -192,8 +193,8 @@ export const catalogTourContribution = defineTourContribution({
       order: 10, // lower first
       step: {
         id: "add-system",
-        title: "Create a system",
-        text: "Register the first service you want to monitor.",
+        title: "Add a system",
+        text: "A system is a thing you want to watch, such as a website or a database.",
         anchor: navAnchor(IaNodes.systems),
         gate: catalogContract.createSystem, // required: this step's own access
         action: {
@@ -265,6 +266,8 @@ The prompt appears at most once per session, batches everything new, and offers 
 
 - a listed workspace route (under Systems, Monitors, Incidents, Explore or Automations) belongs to no chapter. Add it to a chapter's `covers` or a step `route`, or, for a page a chapter would add nothing to, exempt it in its own plugin's contribution: `defineTourContribution({ exempt: [{ route, reason }] })`. Settings pages are found through the Settings navigation, so they need no chapter (a chapter may still cover one);
 - a step anchor names a node, route, settings page or element that does not exist;
+- a step is anchored on the route of a page that a level-1 entry opens (`navAnchor(problemsRoutes.routes.overview)`): such a page has no entry of its own, so use the level-1 entry (`navAnchor(IaNodes.problems)`);
+- a step's text speaks of the top bar while its anchor is a menu entry (`wrong-anchor`);
 - an anchor is declared in source but no step uses it;
 - an exemption is stale: the route is gone, is covered by a chapter, or does not need one. `defineTourContribution` rejects an exemption without a real reason when the module loads.
 
@@ -278,6 +281,7 @@ A chapter is data the assistant can read: `tour.listMyChapters` returns the chap
 
 - Your plugin's chapter is validated when the module loads, so importing it in a test covers the shape.
 - Test an action's gate with the gate harness: `harness.holdTeam({ canCreate: true })` proves a team creator sees it, `harness.hold([...])` a global-rule holder, and an empty harness hides it.
+- `bun run test scripts/tour-chapters.test.ts` goes through every chapter, step by step, against the real sidebar: each menu entry a step points at must be there, on Home and on a Settings page, with the sidebar open and as a rail. It also refuses words that a new person does not know.
 - `bun run test scripts/check-tour.logic.test.ts` covers the guard itself.
 
 ## Ordering and construction

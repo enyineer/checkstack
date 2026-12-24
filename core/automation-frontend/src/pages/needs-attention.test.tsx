@@ -2,7 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import type { Automation } from "@checkstack/automation-common";
-import { NeedsAttention } from "./AutomationsListPanel";
+import { LastRunCell, NeedsAttention } from "./AutomationsListPanel";
 
 afterEach(() => cleanup());
 
@@ -28,5 +28,22 @@ describe("the automations list says which automation cannot run as written", () 
     cleanup();
     const empty = render(<NeedsAttention automation={{ ...base, needsAttention: { reasons: [] } }} />);
     expect(empty.container.textContent).toBe("");
+  });
+});
+
+describe("the last run in the automations list", () => {
+  it("never calls a run with a failed step successful, and says why it failed", () => {
+    const view = render(
+      <LastRunCell
+        lastRun={{
+          status: "success",
+          startedAt: new Date("2026-12-22T10:00:00Z"),
+          failedSteps: 1,
+          problem: "Jira did not accept the sign-in.",
+        }}
+      />,
+    );
+    expect(view.getByText("Finished with errors")).toBeTruthy();
+    expect(view.getByTitle("Jira did not accept the sign-in.")).toBeTruthy();
   });
 });

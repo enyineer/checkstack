@@ -62,10 +62,9 @@ async function createHealthCheck(page: Page, name: string): Promise<void> {
   await page
     .getByRole("radio", { name: /Website or API/ })
     .click({ timeout: NAV });
-  // Drop the template's request item (it needs a URL); a name is enough.
-  await page.getByRole("button", { name: /^Remove / }).click();
+  await page.getByRole("combobox", { name: /^URL\b/ }).fill("https://shop.example.com");
   await page.getByRole("textbox", { name: /^Name\b/ }).fill(name);
-  await page.getByRole("button", { name: "Save without running" }).click();
+  await page.getByRole("button", { name: "Create health check" }).click();
   // Create hands over to the new check's editor.
   await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {
     timeout: NAV,

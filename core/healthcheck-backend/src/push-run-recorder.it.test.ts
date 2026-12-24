@@ -72,6 +72,8 @@ class StubStrategy extends HealthCheckStrategyBase<
 > {
   id = "push";
   category = "other" as const;
+  connectionIsTheCheck = false;
+  example = "a job";
   label = "Stub push";
   transport = stubTransport;
   capabilities = { execution: "push" as const };

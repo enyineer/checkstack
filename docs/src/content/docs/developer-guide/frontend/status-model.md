@@ -45,12 +45,17 @@ isProblemStatus("nodata"); // true (down, degraded and nodata need attention)
 
 ## One status per system
 
-A system has exactly one status, and every surface shows the same one: the Systems list (status column and its worst-first order), the system page header and its per-environment subline, Home, the sidebar badge, the favicon, the wall and the `system.issues` AI tool.
+A system has exactly one status, and every surface shows the same one: the Systems list (status column and its worst-first order), the system page header and its per-environment subline, Home, the sidebar badge, the dependency map, the favicon, the wall and the `system.issues` AI tool.
 
 The status is the worst of two inputs:
 
-1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, breaching SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded.
+1. **The issue verdict**: the worst status across the system's triage issues, which covers failing checks, missed SLOs, open major and critical incidents, anomalies, dependency problems, stream alerts and an active maintenance. A **minor** incident is neutral (informational): it has no status, so it never turns a system down or degraded. A missed SLO is `degraded`, never `down`: it looks back over days, so the system may be fine right now. Only something that is broken now (a failing check, an incident, a dependency that is down) makes a system `down`.
 2. **The measured health**: what the system's checks report, or `nodata` when it has none.
+
+A dependency problem counts by its "On failure" setting: "stops working" takes the system down with its dependency, "works worse" makes it degraded, and "only for information" does not change it. So a system without a single check can be `down`.
+
+> [!IMPORTANT]
+> Read verdicts with `verdictsFromGroups`, never with `groups.map(...)`. When one `triage.getIssues` answer holds both a system and the system that causes its problem, the affected one has no group of its own. It is listed in the cause's `downstream`, with its own status, and `verdictsFromGroups` includes it.
 
 `nodata` only wins when nothing else is known. A system with passing checks and an open major incident is `down`. A system with healthy checks and only a minor incident is `up`. A system with no checks and no issues is `nodata`, never a false `up`.
 
@@ -76,11 +81,14 @@ resolveEnvironmentStatus({
 | Systems list | `buildSystemsTableRows` combines the batched `triage.getIssues` verdicts with the bulk health filler (`CatalogBrowseHealthSlot`), so the status column and the worst-first sort agree with Home. The health filter and group rollups use `overlayVerdicts`. Both inputs are read for the selected environment (`getIssues({ environmentId })` and `getBulkSystemHealthStatus({ environmentId })`), so an environment-scoped view never mixes slices. |
 | Systems list, Signals column | The health badge (`SystemHealthBadge`) receives the row's resolved status through `SystemStateBadgesSlot` (`resolvedStatus`) and shows it (Down or Degraded; Up and No data show no badge), so it never contradicts the Status column. No per-row query. |
 | System page header | `resolveBannerStatus` (triage verdict plus the hub's rollup). |
+| System page facts and preview drawer | `buildOutageBanner` names the reason. When no check of the system itself fails, the "Reason" fact is the dependency that is down ("payments-service is down"). |
+| Dependency map: box, minimap and List view | `resolveUpstreamStatus`, the same function as the "Depends on" rail. The verdict already counts a failing dependency, so the map does not combine it again. |
+| Sidebar: starred and recent systems | `navDecoratorModel`. |
 | Environment subline | `catalog.getSystemSituation` folds the triage issues into each environment (`resolveEnvironmentStatus`), so "production down" never contradicts the header. |
 | Wall tiles | `buildWallSnapshot` (the verdict, else the strip's measured health). |
 | Home, sidebar badge, favicon | The triage group status and `worstStatus` of the visible groups. |
 | System page rail: "Depends on" | `resolveUpstreamStatus` (`dependency-frontend`): one batched `triage.getIssues` for all upstream systems plus the bulk check health. |
-| System page rail: "Affected downstream" | The hub already resolves it: `catalog.getSystemSituation` overlays each downstream system's triage verdict (read as the caller) on its check health in `reach.downstream[].status` (`overlayStatusVerdicts`, in catalog-backend), so the rail, AI and MCP consumers see the same status. The frontend renders it as is. |
+| System page rail: "Used by" | The hub already resolves it: `catalog.getSystemSituation` overlays each downstream system's triage verdict (read as the caller) on its check health in `reach.downstream[].status` (`overlayStatusVerdicts`, in catalog-backend), so the rail, AI and MCP consumers see the same status. The frontend renders it as is. |
 | Dashboards "Health status" panel, in the app and on the wall | The panel's rolled-up "System" row: `buildHealthStatusFrame({ verdict, verdictReason })` (`healthcheck-common`), fed by `useHealthStatusData` in the app and by `healthStatusSnapshotReader` on the wall. The row's detail names the cause: when the triage verdict made the status it is the top issue (`verdictReason`: "Open incident: Checkout outage (+1 more)"; the wall shows only the kind, "Open incident", because it is anonymous), otherwise a health override ("Forced by ..."). On the wall the verdict is read as the link's creator (`readIssues`), so it is narrowed to the triage sources the creator may read. |
 
 Per-signal widgets stay per-signal on purpose: the Checks card on a system page counts checks ("2 of 2 checks up"). It describes one input; the status is the verdict. (The health badge in the Systems list Signals column is not per-signal: it shows the row's resolved status. On other surfaces that mount the same badge slot without a resolved status, it reports checks.) The same holds for the per-check rows of the dashboards "Health status" panel: only its "System" row is the resolved status.
@@ -95,7 +103,7 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 | `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
 | `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labeled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
-| `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. |
+| `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. Only for the SLO's own pages; on its system, on Home and in a dashboard a missed SLO is `degraded`. |
 | `logstream-common` | `logEventToKind`, `logSeverityToKind` | A log error spike is `degraded`, silence is `nodata`. |
 | `metricstream-common` | `metricEventToKind` | `scrape_failing` is `down`. |
 | `dashboards-common` | `dashboardStatusToKind({ status })` | For `status` table columns. |

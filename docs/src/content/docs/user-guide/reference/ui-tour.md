@@ -37,7 +37,7 @@ Each feature has a single entry and a single page. **Systems**, **Incidents**, *
 
 ### Triage
 
-The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - in one table, a row per system, worst first, and folds every healthy system into one line. Click a count above the table to filter it, and a row to expand its issues and actions. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
+The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, missed SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - in one table, a row per system, worst first, and folds every healthy system into one line. Click a count above the table to filter it, and a row to expand its issues and actions. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
 
 ### Pinned dashboards
 
@@ -55,10 +55,10 @@ Opens when you click any system (`/systems/<id>`). A status banner at the top sa
 
 - **Overview** - summary cards for checks, SLOs and open incidents.
 - **Checks** - the health checks assigned to this system, with their latest results and history.
-- **SLOs** - the system's objectives and error budgets.
+- **SLOs** - the system's SLOs and the downtime they have left.
 - **Incidents** - incidents and maintenance windows touching the system.
 - **Anomalies** - active spikes and drift on the system's metrics.
-- **Signals** - the log, metric and trace streams linked to the system.
+- **Logs and metrics** - the log, metric and trace streams linked to the system.
 - **Dependencies** - what the system depends on and what depends on it.
 - **Dashboards** - dashboards built for this system.
 - **Settings** - about, contacts, links, groups, ownership and access, notifications, assistant memory, and delete.
@@ -67,11 +67,11 @@ The header's **...** menu collects actions such as **New health check**, **New S
 
 ### Dependency map
 
-The visual graph of every dependency between systems (`/systems/map`). Click a system to connect it to another; each edge's color shows its impact type.
+How your systems depend on each other (`/systems/map`), as a map or a list. It opens on failing systems. Drag from the dot on the right of a system to another one to connect them; the color of a line shows what a failure does.
 
 ### Groups and Environments
 
-**Groups** (`/systems/groups`) bundles systems by team, product area or domain. **Environments** (`/systems/environments`) defines where systems run, with custom fields that health checks can template. See [Environments](/checkstack/user-guide/concepts/environments/).
+**Groups** (`/systems/groups`) keeps the systems of one team or product together. **Environments** (`/systems/environments`) defines where systems run, with custom fields that health checks can template. See [Environments](/checkstack/user-guide/concepts/environments/).
 
 ## Monitors
 
@@ -89,11 +89,11 @@ Open a check from a system's **Checks** tab for its history on that system (`/he
 
 ### SLOs
 
-One table of every objective, worst first (`/slos`), and a page per objective (`/slos/<id>`) with its trend, downtime timeline, attribution and streaks. See [SLOs](/checkstack/user-guide/concepts/slo/).
+One table of every objective, worst first (`/slos`), and a page per objective (`/slos/<id>`) with its trend, its downtime and the causes, and the days on target. See [SLOs](/checkstack/user-guide/concepts/slo/).
 
 ### Anomalies
 
-Every detected anomaly (`/anomalies`), with **Open**, **Suppressed** and **History** views, and the detection **Rules** per health check. See [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
+Every detected anomaly (`/anomalies`), with **Open**, **Possible**, **Ignored** and **History** views, and the detection **Settings** per health check. See [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
 
 ## Incidents
 

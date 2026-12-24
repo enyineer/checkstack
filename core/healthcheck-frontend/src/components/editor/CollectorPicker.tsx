@@ -21,6 +21,11 @@ interface CollectorPickerProps {
   strategyId: string;
 }
 
+/**
+ * The check items a check of this type can still get. The dialog around it
+ * carries the title; an item that is in the check and can be there only once
+ * is disabled.
+ */
 export const CollectorPicker: React.FC<CollectorPickerProps> = ({
   availableCollectors,
   configuredCollectors,
@@ -42,10 +47,7 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
   if (loading) {
     return (
-      <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Add check item</h2>
-        <Spinner label="Loading collectors..." />
-      </div>
+      <Spinner label="Loading check items..." />
     );
   }
 
@@ -71,19 +73,10 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
             }
             disabled={alreadyAdded && !collector.allowMultiple}
             badge={
-              collector.allowMultiple || alreadyAdded ? (
-                <span className="flex gap-1.5">
-                  {collector.allowMultiple && (
-                    <Badge variant="outline" className="text-xs">
-                      Multiple
-                    </Badge>
-                  )}
-                  {alreadyAdded && (
-                    <Badge variant="secondary" className="text-xs">
-                      Added
-                    </Badge>
-                  )}
-                </span>
+              alreadyAdded ? (
+                <Badge variant="secondary" className="text-xs">
+                  Added
+                </Badge>
               ) : undefined
             }
           />
@@ -94,33 +87,28 @@ export const CollectorPicker: React.FC<CollectorPickerProps> = ({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-semibold">Add check item</h2>
-        <p className="text-sm text-muted-foreground">
-          Select a collector to add to this health check.
-        </p>
-      </div>
-
       {availableCollectors.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
           <Search className="h-8 w-8 mb-3 opacity-40" />
-          <p className="text-sm">No collectors available for this strategy.</p>
+          <p className="text-sm">This check type has nothing else to look at.</p>
         </div>
       ) : (
         <div className="space-y-6">
           {builtInCollectors.length > 0 && (
             <section>
-              <Subheading variant="label" className="mb-3">
-                Built-in
-              </Subheading>
-              {renderCollectorCards({ collectors: builtInCollectors, label: "Built-in collectors" })}
+              {externalCollectors.length > 0 && (
+                <Subheading variant="label" className="mb-3">
+                  Of this check type
+                </Subheading>
+              )}
+              {renderCollectorCards({ collectors: builtInCollectors, label: "Of this check type" })}
             </section>
           )}
 
           {externalCollectors.length > 0 && (
             <section>
-              <Subheading variant="label" className="mb-3">External</Subheading>
-              {renderCollectorCards({ collectors: externalCollectors, label: "External collectors" })}
+              <Subheading variant="label" className="mb-3">Works with this check type too</Subheading>
+              {renderCollectorCards({ collectors: externalCollectors, label: "Works with this check type too" })}
             </section>
           )}
         </div>

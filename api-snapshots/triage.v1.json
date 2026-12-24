@@ -720,9 +720,44 @@
                     }
                   ]
                 },
-                "downstreamSystemIds": {
+                "downstream": {
                   "items": {
-                    "type": "string"
+                    "additionalProperties": false,
+                    "properties": {
+                      "since": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "up",
+                              "degraded",
+                              "down",
+                              "maintenance",
+                              "nodata",
+                              "paused"
+                            ],
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "systemId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "systemId",
+                      "status",
+                      "since"
+                    ],
+                    "type": "object"
                   },
                   "type": "array"
                 },
@@ -817,6 +852,9 @@
                         ]
                       },
                       "source": {
+                        "type": "string"
+                      },
+                      "spanningId": {
                         "type": "string"
                       },
                       "status": {
@@ -1003,7 +1041,7 @@
                 "since",
                 "issues",
                 "foldedTotal",
-                "downstreamSystemIds",
+                "downstream",
                 "acknowledgement",
                 "snoozedUntil",
                 "fingerprint"
@@ -1123,6 +1161,161 @@
             },
             "type": "object"
           },
+          "spanningIssues": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "accessRule": {
+                  "type": "string"
+                },
+                "acknowledgement": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "properties": {
+                        "at": {
+                          "type": "string"
+                        },
+                        "byName": {
+                          "type": "string"
+                        },
+                        "byUserId": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "byUserId",
+                        "byName",
+                        "at",
+                        "note"
+                      ],
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "actionLabel": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "inScope": {
+                  "type": "boolean"
+                },
+                "kind": {
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*\\.[a-z][a-z0-9_]{0,63}$",
+                  "type": "string"
+                },
+                "kindLabel": {
+                  "type": "string"
+                },
+                "reference": {
+                  "type": "string"
+                },
+                "severity": {
+                  "enum": [
+                    "critical",
+                    "error",
+                    "warn",
+                    "info"
+                  ],
+                  "type": "string"
+                },
+                "severityLabel": {
+                  "type": "string"
+                },
+                "since": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "source": {
+                  "type": "string"
+                },
+                "status": {
+                  "anyOf": [
+                    {
+                      "enum": [
+                        "up",
+                        "degraded",
+                        "down",
+                        "maintenance",
+                        "nodata",
+                        "paused"
+                      ],
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "systemCount": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "systems": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "type": "array"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "updatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "source",
+                "kind",
+                "kindLabel",
+                "severity",
+                "status",
+                "title",
+                "since",
+                "updatedAt",
+                "systems",
+                "systemCount",
+                "inScope",
+                "acknowledgement"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          },
           "systemStatuses": {
             "additionalProperties": {
               "anyOf": [
@@ -1176,6 +1369,7 @@
         },
         "required": [
           "groups",
+          "spanningIssues",
           "healthy",
           "totals",
           "snoozed",

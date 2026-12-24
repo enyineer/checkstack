@@ -10,7 +10,9 @@ import type {
 import type { StatusPageApi } from "@checkstack/status-page-common";
 import {
   automationRoutes,
-  runStatusToKind,
+  RUN_RESULT_LABELS,
+  runResult,
+  runResultToKind,
   type AutomationApi,
 } from "@checkstack/automation-common";
 import type { GitOpsApi, ProvenanceEvent } from "@checkstack/gitops-common";
@@ -95,11 +97,9 @@ export async function readAutomationActivity({
       kind: "automation-run" as const,
       at: run.startedAt,
       title:
-        run.status === "failed" && run.errorMessage
-          ? `${automation.name} failed · ${run.errorMessage}`.slice(0, 200)
-          : `${automation.name} ${run.status}`,
+        `${automation.name}: ${RUN_RESULT_LABELS[runResult(run)].toLowerCase()}${run.problem ? ` · ${run.problem}` : ""}`.slice(0, 200),
       status:
-        statusKindOrUndefined(runStatusToKind({ status: run.status })) ?? null,
+        statusKindOrUndefined(runResultToKind(run)) ?? null,
       actor: automation.name,
       href: resolveRoute(automationRoutes.routes.runDetail, {
         automationId: automation.id,
@@ -131,16 +131,15 @@ export function gitopsSourceLabel({
   return `${filePath} (${repository})`;
 }
 
-/** One-line title of a GitOps sync event. */
+/** One-line title of a GitOps sync event. The commit is on the GitOps page. */
 export function gitopsEventTitle(event: ProvenanceEvent): string {
   const source = gitopsSourceLabel(event);
-  const hash = event.hash ? ` @${event.hash.slice(0, 7)}` : "";
   switch (event.outcome) {
     case "created": {
-      return `Created from ${source}${hash}`;
+      return `Created from ${source}`;
     }
     case "updated": {
-      return `Synced from ${source}${hash}`;
+      return `Synced from ${source}`;
     }
     case "deleted": {
       return `Deleted: removed from ${source}`;

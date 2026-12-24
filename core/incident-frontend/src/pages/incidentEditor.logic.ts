@@ -214,11 +214,15 @@ export function incidentSaveSummary({
   fromProblemCount: number;
 }): string[] {
   const severity = incidentSeverityLabel({ severity: draft.severity });
-  const systems = systemsPhrase(draft.systemIds.length);
+  // Until a system is chosen there is nothing to say about systems.
+  const count = draft.systemIds.length;
+  const systems = systemsPhrase(count);
+  const kind = severity.toLowerCase();
+  const article = /^[aeiou]/.test(kind) ? "an" : "a";
   const lines = [
     mode === "create"
-      ? `Reports a ${severity.toLowerCase()} incident affecting ${systems}.`
-      : `Saves the incident as ${severity.toLowerCase()}, affecting ${systems}.`,
+      ? `Reports ${article} ${kind} incident${count > 0 ? ` affecting ${systems}` : ""}.`
+      : `Saves the incident as ${kind}${count > 0 ? `, affecting ${systems}` : ""}.`,
   ];
   if (draft.healthOverride !== "none") {
     lines.push(
@@ -226,7 +230,7 @@ export function incidentSaveSummary({
     );
   }
   if (draft.suppressNotifications) {
-    lines.push("Health change notifications for the systems are paused while it is open.");
+    lines.push("Alerts about the systems are held back while it is open.");
   }
   if (fromProblemCount > 0) {
     lines.push(

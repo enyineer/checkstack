@@ -65,7 +65,7 @@ const gate = proc({
   .input(z.object({}))
   .output(z.object({}));
 
-function chapterFor({ anchor }: { anchor?: string }) {
+function chapterFor({ anchor, text = "Look." }: { anchor?: string; text?: string }) {
   return defineTourChapter({
     plugin: metadata,
     id: "things",
@@ -80,7 +80,7 @@ function chapterFor({ anchor }: { anchor?: string }) {
         gate,
         promise: "See things.",
         steps: [
-          { id: "a", title: "A", text: "Look.", anchor },
+          { id: "a", title: "A", text, anchor },
           { id: "b", title: "B", text: "Look again.", route: routes.routes.list },
         ],
       },
@@ -94,9 +94,11 @@ const EXTRA_EXEMPT: TourExemption[] = [
 
 function pluginWith({
   anchor,
+  text,
   exempt = EXTRA_EXEMPT,
 }: {
   anchor?: string;
+  text?: string;
   exempt?: TourExemption[];
 }): FrontendPlugin {
   return createFrontendPlugin({
@@ -111,7 +113,7 @@ function pluginWith({
       defineTourChapters({
         scope: extensionScope({ plugin: metadata }),
         contribution: defineTourContribution({
-          chapters: [chapterFor({ anchor })],
+          chapters: [chapterFor({ anchor, text })],
           exempt,
         }),
       }),
@@ -158,6 +160,46 @@ describe("auditTour", () => {
     expect(audit("nav:route:demo.list")).toEqual([]);
     expect(audit("nav:route:demo.hidden")).toEqual(["unknown-anchor"]);
     expect(audit("nav:settings:missing")).toEqual(["unknown-anchor"]);
+  });
+
+  it("refuses the page a level-1 entry opens: it has no entry of its own (LATE-2)", () => {
+    const { landing } = createRoutes({
+      plugin: { pluginId: "demo" },
+      mount: "/systems",
+      routes: {
+        landing: {
+          path: "/",
+          ia: { parent: IaNodes.systems, label: "Systems", icon: "Box" },
+        },
+      },
+    }).routes;
+    const base = pluginWith({ anchor: "nav:route:demo.landing" });
+    const gaps = auditTour({
+      plugins: [
+        {
+          ...base,
+          routes: [
+            ...(base.routes ?? []),
+            { route: landing, element: null, gate: { signedIn: true } },
+          ],
+        },
+      ],
+      sourceAnchors: [],
+    });
+    expect(gaps.map((gap) => gap.message)).toEqual([
+      expect.stringContaining('listed route "demo.landing"'),
+      expect.stringContaining("use navAnchor(IaNodes.systems)"),
+    ]);
+  });
+
+  it("refuses a sidebar anchor for a step about the top bar (LATE-12)", () => {
+    const gaps = (anchor: string) =>
+      auditTour({
+        plugins: [pluginWith({ anchor, text: "The bell in the top bar." })],
+        sourceAnchors: anchor.startsWith("nav:") ? [] : [anchor],
+      }).map((gap) => gap.kind);
+    expect(gaps("nav:node:settings")).toEqual(["wrong-anchor"]);
+    expect(gaps("demo.bell")).toEqual([]);
   });
 
   it("every sidebar anchor can be revealed on a narrow screen; Settings pages cannot", () => {

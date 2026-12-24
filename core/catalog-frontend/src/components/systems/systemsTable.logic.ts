@@ -136,6 +136,24 @@ export function buildSystemsTableRows({
 }
 
 /**
+ * The systems of one group in the order of the table: worst first, then by
+ * name. By name alone while no health source reported a status.
+ */
+export function sortSystemsWorstFirst({
+  systems,
+  statusBySystemId,
+}: {
+  systems: readonly System[];
+  statusBySystemId: ReadonlyMap<string, StatusKind> | undefined;
+}): System[] {
+  const statusOf = (system: System): StatusKind => statusBySystemId?.get(system.id) ?? "nodata";
+  return systems.toSorted(
+    (a, b) =>
+      compareStatusWorstFirst({ a: statusOf(a), b: statusOf(b) }) || a.name.localeCompare(b.name),
+  );
+}
+
+/**
  * The one resolved status of every system (issue verdict combined with check
  * health), keyed by system id, for surfaces that render per-row state badges
  * without building table rows (the Configure list).
@@ -158,4 +176,24 @@ export function resolveSystemStatuses({
       }),
     ]),
   );
+}
+
+/** Group chips a row shows before the rest moves behind "+N more". */
+const GROUP_CHIPS = 3;
+
+/**
+ * The groups a row shows as chips and how many it folds away. One group more
+ * than the limit is shown too: "+1 more" would take the same room. PURE.
+ */
+export function splitGroupChips<T extends { name: string }>({
+  groups,
+}: {
+  groups: readonly T[];
+}): { shown: T[]; moreCount: number } {
+  const sorted = groups.toSorted((a, b) => a.name.localeCompare(b.name));
+  if (sorted.length <= GROUP_CHIPS + 1) return { shown: sorted, moreCount: 0 };
+  return {
+    shown: sorted.slice(0, GROUP_CHIPS),
+    moreCount: sorted.length - GROUP_CHIPS,
+  };
 }

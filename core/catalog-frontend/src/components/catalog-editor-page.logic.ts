@@ -179,13 +179,17 @@ export function saveSummaryLine({
   fields: ReadonlyArray<CustomFieldRow>;
 }): string {
   const trimmed = name.trim();
-  const fieldsLine = customFieldsSummary({ fields }).toLowerCase();
+  const hasFields = Object.keys(rowsToMetadata(fields)).length > 0;
+  // No fields is the normal case: saying so would only raise a question.
+  const withFields = hasFields
+    ? ` with ${customFieldsSummary({ fields })}`
+    : "";
   if (mode === "create") {
     return trimmed === ""
-      ? `Creates a new ${noun} with ${fieldsLine}.`
-      : `Creates "${trimmed}" with ${fieldsLine}.`;
+      ? `Creates a new ${noun}${withFields}.`
+      : `Creates "${trimmed}"${withFields}.`;
   }
   return trimmed === ""
-    ? `Updates this ${noun} with ${fieldsLine}.`
-    : `Updates "${trimmed}" with ${fieldsLine}.`;
+    ? `Updates this ${noun}${withFields}.`
+    : `Updates "${trimmed}"${withFields}.`;
 }

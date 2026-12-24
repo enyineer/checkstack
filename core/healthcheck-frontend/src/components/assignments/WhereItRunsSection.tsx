@@ -9,7 +9,7 @@ import {
   type RegisterEditorPart,
 } from "@checkstack/healthcheck-common";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { DynamicForm, Panel, Subheading, type JsonSchema } from "@checkstack/ui";
+import { DynamicForm, Panel, Subheading, cn, type JsonSchema } from "@checkstack/ui";
 import { describeRunCost } from "../editor/editor-draft.logic";
 import { KeptMounted } from "./KeptMounted";
 import { EnvironmentsEditor, LocationsEditor, type SatelliteOption } from "./SettingEditors";
@@ -45,6 +45,8 @@ export interface WhereItRunsSectionProps {
   checkReadOnly: boolean;
   /** Whether the caller may add systems at all. */
   canAddSystems: boolean;
+  /** A new check without a system: the picker stands out, it is the next step. */
+  highlightPicker?: boolean;
   readOnlyReason: (systemId: string) => string | undefined;
   configurationId: string | undefined;
   registerPart: RegisterEditorPart;
@@ -82,6 +84,7 @@ export function WhereItRunsSection({
   platformNotificationPolicy,
   checkReadOnly,
   canAddSystems,
+  highlightPicker = false,
   readOnlyReason,
   configurationId,
   registerPart,
@@ -135,7 +138,12 @@ export function WhereItRunsSection({
             <p className="text-xs text-muted-foreground">The check runs on every system listed here.</p>
           </div>
           {canAddSystems && (
-            <div className="w-full max-w-xs">
+            <Panel
+              padding={highlightPicker ? "md" : "none"}
+              className={cn("w-full max-w-xs", highlightPicker ? "border-primary ring-1 ring-primary" : "border-transparent")}
+              {...(highlightPicker ? { "data-testid": "hc-first-system" } : {})}
+            >
+              {highlightPicker && <p className="mb-2 text-sm font-medium">Choose a system to start this check.</p>}
               <ScopedResourcePicker
                 resourceType={catalogResourceTypes.system}
                 action="manage"
@@ -148,7 +156,7 @@ export function WhereItRunsSection({
                   if (id) onAdd({ id, name: systemName(id) });
                 }}
               />
-            </div>
+            </Panel>
           )}
         </div>
         <SystemsTable
@@ -207,7 +215,7 @@ export function WhereItRunsSection({
         </p>
       ) : (
         <div className="space-y-1">
-          <fieldset disabled={checkReadOnly} className="min-w-0 max-w-md">
+          <fieldset disabled={checkReadOnly} className="min-w-0 max-w-xl">
             <DynamicForm
               schema={scheduleSchema}
               value={{ intervalSeconds }}

@@ -30,10 +30,10 @@ const StateProbe = memo(function StateProbe({
   input: SystemTabStateInput;
   onReport: ReportState;
 }) {
-  const { visible, count, problemCount, loading } = useProbeState(input);
+  const { visible, count, problemCount, loading, denied, partial } = useProbeState(input);
   useEffect(() => {
-    onReport(reportKey, { visible, count, problemCount, loading });
-  }, [onReport, reportKey, visible, count, problemCount, loading]);
+    onReport(reportKey, { visible, count, problemCount, loading, denied, partial });
+  }, [onReport, reportKey, visible, count, problemCount, loading, denied, partial]);
   return null;
 });
 
@@ -52,7 +52,7 @@ const AccessGatedProbe: React.FC<{
   const { onReport, reportKey } = probe;
   useEffect(() => {
     if (!loading && !allowed) {
-      onReport(reportKey, { visible: false, loading: false });
+      onReport(reportKey, { visible: false, loading: false, denied: true });
     }
   }, [loading, allowed, onReport, reportKey]);
   if (loading || !allowed) return null;

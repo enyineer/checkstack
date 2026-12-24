@@ -118,7 +118,7 @@ describe("applyDemotions (rule 4)", () => {
       status: "maintenance",
       expectedDuringMaintenance: true,
     });
-    expect(out.find((i) => i.source === "slo")?.severity).toBe("error");
+    expect(out.find((i) => i.source === "slo")?.severity).toBe("warn");
     expect(out).toHaveLength(3);
   });
 
@@ -290,7 +290,7 @@ describe("foldDownstream (rule 3)", () => {
   const set = (systemId: string, drafts: TriageIssueDraft[], kind: string): SystemIssueSet => ({
     systemId,
     issues: mergeDrafts({ sources: [src(kind, kind, drafts)] }),
-    downstreamSystemIds: [],
+    downstream: [],
   });
 
   it("folds a dependency-only system under its failing upstream", () => {
@@ -301,7 +301,10 @@ describe("foldDownstream (rule 3)", () => {
       ],
     });
     expect(out.map((s) => s.systemId)).toEqual(["api"]);
-    expect(out[0].downstreamSystemIds).toEqual(["web"]);
+    // Folded, but never without a status: other lists show it on its own row.
+    expect(out[0].downstream).toEqual([
+      { systemId: "web", status: "degraded", since: out[0].issues[0].since },
+    ]);
   });
 
   it("does not fold when the system has its own problem too", () => {
@@ -313,7 +316,7 @@ describe("foldDownstream (rule 3)", () => {
           src("slo", "slo", [draft({ systemId: "web" })]),
         ],
       }),
-      downstreamSystemIds: [],
+      downstream: [],
     };
     const out = foldDownstream({
       sets: [set("api", [draft({ systemId: "api" })], "check"), web],

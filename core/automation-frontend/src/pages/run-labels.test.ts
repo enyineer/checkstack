@@ -1,21 +1,21 @@
 import { describe, expect, it } from "bun:test";
-import { describeRunSubject, describeStepKind, describeStepPath } from "./run-labels";
+import { describeRunSubject, describeStepPath, stepNote } from "./run-labels";
 
 describe("describeRunSubject", () => {
   it("names a Jira issue and its phase", () => {
-    expect(describeRunSubject({ payload: { issueKey: "OPS-1", lifecycle: "closed", event: "deleted" }, contextKey: "c:OPS-1" })).toBe(
+    expect(describeRunSubject({ payload: { issueKey: "OPS-1", lifecycle: "closed", event: "deleted" } })).toBe(
       "OPS-1 · closed",
     );
   });
   it("names an incident or a system", () => {
-    expect(describeRunSubject({ payload: { title: "DB down" }, contextKey: "inc-1" })).toBe("DB down");
-    expect(describeRunSubject({ payload: { systemName: "Payments", newStatus: "degraded" }, contextKey: null })).toBe(
+    expect(describeRunSubject({ payload: { title: "DB down" } })).toBe("DB down");
+    expect(describeRunSubject({ payload: { systemName: "Payments", newStatus: "degraded" } })).toBe(
       "Payments · degraded",
     );
   });
-  it("falls back to the context key, then nothing", () => {
-    expect(describeRunSubject({ payload: {}, contextKey: "sys-1" })).toBe("sys-1");
-    expect(describeRunSubject({ payload: {}, contextKey: null })).toBeUndefined();
+  it("says nothing when the event names nothing, never an id", () => {
+    expect(describeRunSubject({ payload: { systemId: "sys-1" } })).toBeUndefined();
+    expect(describeRunSubject({ payload: {} })).toBeUndefined();
   });
 });
 
@@ -33,10 +33,22 @@ describe("describeStepPath", () => {
   });
 });
 
-describe("describeStepKind", () => {
-  it("names a step like the editor does, never by its stored kind", () => {
-    expect(describeStepKind({ kind: "wait_for_trigger" })).toBe("Wait for trigger");
-    expect(describeStepKind({ kind: "set_subject" })).toBe("Set this run's system");
-    expect(describeStepKind({ kind: "future_kind" })).toBe("future_kind");
+describe("stepNote", () => {
+  it("is red only for a step that failed", () => {
+    expect(stepNote({ step: { status: "failed", errorMessage: "HTTP 401" } })).toEqual({
+      text: "Failed",
+      tone: "danger",
+    });
+    expect(stepNote({ step: { status: "skipped", errorMessage: "disabled" } })).toEqual({
+      text: "Skipped: this step is switched off",
+      tone: "neutral",
+    });
+    expect(
+      stepNote({ step: { status: "failed", errorMessage: "condition gate failed" } })?.tone,
+    ).toBe("neutral");
+    expect(stepNote({ step: { status: "success" } })).toBeUndefined();
+    expect(stepNote({ step: { status: "waiting" }, runOver: true })?.text).toBe(
+      "It was still waiting when the run ended",
+    );
   });
 });

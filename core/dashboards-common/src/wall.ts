@@ -67,6 +67,7 @@ const TableFrameSchema = z.object({
       label: z.string(),
       type: z.enum(["string", "number", "time", "status"]),
       unit: z.string().optional(),
+      labelKey: z.string().optional(),
     }),
   ),
   rows: z.array(z.record(z.string(), z.union([z.string(), z.number(), z.null()]))),

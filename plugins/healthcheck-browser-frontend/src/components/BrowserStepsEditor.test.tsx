@@ -177,10 +177,10 @@ describe("step cards", () => {
 
 describe("unavailable runtime", () => {
   it("says so in the empty state and the editor, and disables Test", () => {
-    const reason = "Browser unavailable: no browser is installed on this node.";
+    const reason = "The Checkstack server has no browser installed.";
     const view = mount({ unavailableReason: reason, test: {} });
     expect(screen.getByTestId("browser-unavailable").textContent).toContain(reason);
-    expect(screen.getByTestId("browser-unavailable").textContent).toContain("checkstack-browser");
+    expect(screen.getByTestId("browser-unavailable").textContent).toContain("You can build the steps now");
     fireEvent.click(screen.getByRole("button", { name: "Start from scratch" }));
     expect(screen.getByTestId("browser-unavailable")).toBeTruthy();
     const testButton = view.getByRole("button", { name: /Test steps/ }) as HTMLButtonElement;

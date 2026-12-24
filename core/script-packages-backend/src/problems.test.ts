@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import type { AuditAdvisory } from "@checkstack/script-packages-common";
 import { buildVulnerabilityStory, reportVulnerabilityProblems } from "./problems";
@@ -20,14 +20,14 @@ describe("buildVulnerabilityStory", () => {
       story: buildVulnerabilityStory({ advisory, installedVersion: "1.6.0", condition: "bad" }),
     });
     expect(resolveStoredText(story.headline)).toBe(
-      "Script package 'axios' has a critical security advisory: Server-side request forgery in axios",
+      "Script package “axios” has a critical security advisory: Server-side request forgery in axios",
     );
     const group = story.findings[0]!;
     expect(resolveStoredText(group.symptom)).toBe("Known security advisory");
     const item = group.items[0]!;
     expect(resolveStoredText(item.label)).toBe("Advisory in axios");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Severity", "critical"],
       ["Installed version", "1.6.0"],
       ["Affected versions", "<1.7.4"],
@@ -50,7 +50,7 @@ describe("buildVulnerabilityStory", () => {
 
   it("copes with a missing title and clips a very long one", () => {
     const none = buildVulnerabilityStory({ advisory: { ...advisory, title: "" }, installedVersion: null, condition: "bad" });
-    expect(resolveStoredText(none.headline)).toBe("Script package 'axios' has a critical security advisory");
+    expect(resolveStoredText(none.headline)).toBe("Script package “axios” has a critical security advisory");
     const long = buildVulnerabilityStory({ advisory: { ...advisory, title: "x".repeat(400) }, installedVersion: null, condition: "bad" });
     expect(resolveStoredText(long.headline).length).toBeLessThan(260);
   });

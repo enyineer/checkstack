@@ -1,9 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
+  ProblemEventTypeSchema,
+  ProblemStateSchema,
+  type ProblemEventType,
+} from "@checkstack/problems-common";
+import {
   flattenEvidence,
   isHeadlineRedundant,
   problemDurationMs,
   problemEventLabel,
+  problemEventText,
   problemFlappingLine,
   problemLifecycleLine,
   problemMetaFacts,
@@ -20,13 +26,11 @@ const at = (iso: string) => new Date(`2026-06-01T${iso}:00Z`);
 
 describe("problem display", () => {
   it("labels and colors states", () => {
-    expect(problemStateLabel({ state: "flapping" })).toBe("Flapping");
+    expect(problemStateLabel({ state: "flapping" })).toBe("On and off");
     expect(problemStateStatus({ state: "open" })).toBe("down");
     expect(problemStateStatus({ state: "recovering" })).toBe("degraded");
     expect(problemStateStatus({ state: "closed" })).toBe("up");
-    expect(problemEventLabel({ type: "relapsed" })).toBe(
-      "Failed again while recovering",
-    );
+    expect(problemEventLabel({ type: "relapsed" })).toBe("Came back");
   });
 
   it("tempers an open problem's color by its severity", () => {
@@ -61,13 +65,13 @@ describe("problem display", () => {
         problem: { ...base, state: "open" },
         formatTime: fmt,
       }),
-    ).toBe("It is failing now.");
+    ).toBe("Still open.");
     expect(
       problemLifecycleLine({
         problem: { ...base, state: "recovering", closeAt: at("10:05") },
         formatTime: fmt,
       }),
-    ).toBe("It passed again and closes at 10:05 unless it fails again.");
+    ).toBe("Recovering. Closes at 10:05 unless it comes back.");
     expect(
       problemLifecycleLine({
         problem: {
@@ -79,7 +83,7 @@ describe("problem display", () => {
         formatTime: fmt,
       }),
     ).toBe(
-      "It keeps coming back: flapped 3 times. It closes at 11:00 if it stays healthy.",
+      "It keeps coming back (3 times so far). Closes at 11:00 if it does not.",
     );
     expect(
       problemLifecycleLine({
@@ -91,7 +95,7 @@ describe("problem display", () => {
         },
         formatTime: fmt,
       }),
-    ).toBe("It closed at 12:00 after flapping once.");
+    ).toBe("Closed at 12:00. It came back once before that.");
   });
 
   it("flattens nested evidence into rows", () => {
@@ -138,7 +142,7 @@ describe("problem display", () => {
     );
     expect(
       problemRecoveryLine({ recoveryMs: 120_000, formatDuration: dur }),
-    ).toBe("2m healthy before it closes");
+    ).toBe("Closes 2m after it recovered, unless it comes back");
   });
 
   it("does not promise a future close on a closed flapping problem", () => {
@@ -151,7 +155,7 @@ describe("problem display", () => {
         formatTime: fmt,
         formatDuration: dur,
       }),
-    ).toBe("Came back 1 time since 04:38.");
+    ).toBe("Came back once since 04:38.");
     expect(
       problemFlappingLine({
         problem: { ...flapped, flapCount: 4, state: "flapping" },
@@ -160,7 +164,7 @@ describe("problem display", () => {
         formatDuration: dur,
       }),
     ).toBe(
-      "Came back 4 times since 04:38. It closes after 30m without failing; nobody is notified about each return.",
+      "Came back 4 times since 04:38. It closes after 30m without coming back. Nobody is notified about each return.",
     );
   });
 
@@ -191,6 +195,58 @@ describe("problem display", () => {
   });
 });
 
+describe("words that fit every kind of problem", () => {
+  // A vulnerable package never "failed" and a stream is never "healthy": the
+  // shared sentences must not talk like a health check.
+  const HEALTH_CHECK_WORDS = /\b(fail\w*|pass\w*|healthy|flapp\w*)\b/i;
+
+  it("uses no health-check words in a state, an event or a lifecycle sentence", () => {
+    const said = [
+      ...ProblemStateSchema.options.flatMap((state) => [
+        problemStateLabel({ state }),
+        problemLifecycleLine({
+          problem: { state, flapCount: 2, closeAt: at("10:05"), closedAt: at("11:00") },
+          formatTime: fmt,
+        }),
+        problemFlappingLine({
+          problem: { state, flapCount: 2, flapStartedAt: at("04:38") },
+          stableMs: 60_000,
+          formatTime: fmt,
+          formatDuration: () => "1m",
+        }),
+      ]),
+      ...ProblemEventTypeSchema.options.map((type) => problemEventLabel({ type })),
+      problemRecoveryLine({ recoveryMs: 60_000, formatDuration: () => "1m" }),
+      problemRecoveryLine({ recoveryMs: 0, formatDuration: () => "0s" }),
+    ];
+    for (const text of said) expect(text).not.toMatch(HEALTH_CHECK_WORDS);
+  });
+});
+
+describe("problemEventText", () => {
+  const read = (type: ProblemEventType, note: string | null) =>
+    problemEventText({ event: { type, note }, title: "Checkout failing" });
+
+  it("says who handles it, for new and for old entries", () => {
+    expect(read("responder", "Ada is handling it")).toEqual({ label: "Ada is handling it" });
+    expect(read("responder", "Responder: Ada")).toEqual({ label: "Ada is handling it" });
+    expect(read("responder", "Responder cleared")).toEqual({ label: "Nobody is handling it" });
+    expect(read("responder", null)).toEqual({ label: "Nobody is handling it" });
+  });
+
+  it("names a severity change by the words the reader sees, and drops one between equal words", () => {
+    expect(read("escalated", "warning -> critical").note).toBe("From Warning to Critical");
+    expect(read("escalated", "From warning to critical").note).toBe("From Warning to Critical");
+    expect(read("escalated", "error -> critical").note).toBeUndefined();
+  });
+
+  it("never says the same thing twice", () => {
+    expect(read("opened", "Checkout failing").note).toBeUndefined();
+    expect(read("linked", "Linked: Linked: Incident Checkout down").note).toBe("Incident Checkout down");
+    expect(read("closed", "Closed").note).toBeUndefined();
+  });
+});
+
 describe("responder line", () => {
   it("names the responder, or says nobody is handling it", () => {
     expect(
@@ -203,7 +259,7 @@ describe("responder line", () => {
       problemResponderLine({ responderUserId: null, responderName: null }),
     ).toBe("Nobody is handling it yet");
     expect(problemResponderLine({})).toBe("Nobody is handling it yet");
-    expect(problemEventLabel({ type: "responder" })).toBe("Responder changed");
+    expect(problemEventLabel({ type: "responder" })).toBe("Responder");
   });
 
   it("speaks to the viewer and goes past tense once the problem is closed", () => {

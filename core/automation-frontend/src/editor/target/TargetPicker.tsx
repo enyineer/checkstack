@@ -295,10 +295,10 @@ export const TargetPickerView: React.FC<TargetPickerViewProps> = ({
             className="max-h-48 space-y-0.5 overflow-y-auto"
           >
             {options.loading && options.options.length === 0 ? (
-              <Spinner label="Searching..." className="mx-2 my-2" />
+              <Spinner label="Searching…" className="mx-2 my-2" />
             ) : options.available === false ? (
               <p className="px-2 py-2 text-xs italic text-muted-foreground">
-                {options.message ?? `No plugin on this instance provides ${meta.plural}.`}
+                {options.message ?? `No installed plugin provides ${meta.plural}.`}
               </p>
             ) : options.options.length === 0 ? (
               <p className="px-2 py-2 text-xs italic text-muted-foreground">
@@ -439,12 +439,12 @@ const TargetPreviewChip: React.FC<{
   target: Target | undefined;
 }> = ({ preview, target }) => {
   let text: string;
-  if (!hasInclude(target)) text = "Pick at least one to include";
-  else if (preview.error) text = "Preview unavailable";
-  else if (preview.loading && !preview.result) text = "Checking...";
+  if (!hasInclude(target)) text = "Pick at least one";
+  else if (preview.error) text = "Could not check";
+  else if (preview.loading && !preview.result) text = "Checking…";
   else if (preview.result) {
-    text = previewChipText(preview.result) ?? preview.result.message ?? "No target provider";
-  } else text = "Checking...";
+    text = previewChipText(preview.result) ?? preview.result.message ?? "Nothing to pick from";
+  } else text = "Checking…";
   const invalid = (preview.result?.issues.length ?? 0) > 0;
   return (
     <Badge
@@ -575,9 +575,9 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
             : (searchData?.available ?? true),
         message:
           search.state === "error"
-            ? `${loadErrorText({ thing: "the options" })} ${search.error.message}`
+            ? loadErrorText({ thing: "the list" })
             : search.state === "denied"
-              ? "You are not allowed to search these targets."
+              ? "You may not search these."
               : searchData?.message,
         options: searchData?.options ?? [],
       }}
@@ -589,9 +589,9 @@ export const TargetPicker: React.FC<TargetPickerProps> = ({
               result: previewData,
               error:
                 preview.state === "error"
-                  ? preview.error.message
+                  ? "Could not check which systems this covers."
                   : preview.state === "denied"
-                    ? "You are not allowed to preview this target."
+                    ? "You may not see which systems this covers."
                     : undefined,
             }
           : undefined

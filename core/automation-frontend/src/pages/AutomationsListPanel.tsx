@@ -28,7 +28,7 @@ import {
   parsedFacetValue,
   type DataTableFacet,
   type ListColumns,
-  LoadingSpinner,
+  LoadingSkeleton,
   NoResultsState,
   useConfirm,
   Accordion,
@@ -53,21 +53,14 @@ import {
   nextFoldedGroups,
 } from "./automation-grouping";
 
+/** What the switch of an automation says, by its stored status. */
+const STATUS_WORD: Record<Automation["status"], string> = {
+  enabled: "On",
+  disabled: "Off",
+};
+
 /**
- * Lists every automation the operator can see, with quick enable / disable
- * toggle and delete. Creating one starts on the Templates tab.
- *
- * Status filter, name + last-run columns, and a tiny mode badge per row.
- * Pagination defers to a "Load more" button rather than numbered pagers —
- * the most common operation here is "find the one I broke", which a
- * single sorted list of recent activity covers without a pager UX.
- */
-/**
- * Cache shape of the `listAutomations` loader: the paginated wrapper around the
- * automation rows. Used to type the optimistic snapshot/patch on the toggle.
- */
-/**
- * Enabled/disabled, as pills: two short options a reader benefits from seeing
+ * On/off, as pills: two short options a reader benefits from seeing
  * at a glance. `value` mirrors what the server filters on, so the facet stays
  * meaningful if this list ever filters client-side.
  */
@@ -76,8 +69,8 @@ const AUTOMATION_STATUS_FACET: DataTableFacet<Automation> = {
   label: "Status",
   kind: "pills",
   options: [
-    { value: "enabled", label: "Enabled" },
-    { value: "disabled", label: "Disabled" },
+    { value: "enabled", label: STATUS_WORD.enabled },
+    { value: "disabled", label: STATUS_WORD.disabled },
   ],
   value: (automation) => automation.status,
 };
@@ -228,7 +221,7 @@ const AutomationListContent: React.FC = () => {
 
   const columns: ListColumns<Automation> = {
     status: {
-      width: "7rem",
+      width: "5rem",
       // Enabled sorts before disabled.
       sortValue: (automation) => (automation.status === "enabled" ? 0 : 1),
       cell: (automation) =>
@@ -241,16 +234,12 @@ const AutomationListContent: React.FC = () => {
                 enabled,
               })
             }
-            ariaLabel={
-              automation.status === "enabled"
-                ? "Disable automation"
-                : "Enable automation"
-            }
+            ariaLabel={`${automation.name}: on or off`}
           />
         ) : (
           <StatusBadge
             status={automation.status === "enabled" ? "up" : "neutral"}
-            label={automation.status}
+            label={STATUS_WORD[automation.status]}
           />
         ),
     },
@@ -273,7 +262,7 @@ const AutomationListContent: React.FC = () => {
         header: "Triggers",
         priority: "medium",
         card: true,
-        width: "12rem",
+        width: "10rem",
         cell: (automation) => (
           <div className="flex flex-wrap gap-1">
             {automation.definition.triggers.slice(0, 3).map((trigger, index) => (
@@ -293,9 +282,6 @@ const AutomationListContent: React.FC = () => {
                 +{automation.definition.triggers.length - 3}
               </Badge>
             )}
-            <Badge variant="secondary" className="text-xs">
-              {automation.definition.mode}
-            </Badge>
           </div>
         ),
       },
@@ -315,7 +301,7 @@ const AutomationListContent: React.FC = () => {
         value: (automation) => automation.updatedAt,
         priority: "low",
         card: true,
-        width: "9rem",
+        width: "8rem",
       }),
     ],
     // The name opens the automation; the row's own controls open its runs and
@@ -341,9 +327,6 @@ const AutomationListContent: React.FC = () => {
         onFiltersChange={filters.setState}
         facets={[AUTOMATION_STATUS_FACET]}
         noun={{ singular: "automation", plural: "automations" }}
-        // The list groups into several tables, so there is no single one
-        // to search; the status facet is the whole control here.
-        searchable={false}
       />
       {systemFilter && (
         <div className="flex items-center gap-2 text-sm">
@@ -368,9 +351,7 @@ const AutomationListContent: React.FC = () => {
         query={query}
         resource="automations"
         loading={
-          <div className="p-6">
-            <LoadingSpinner />
-          </div>
+          <LoadingSkeleton kind="table" />
         }
         empty={({ scope }) => (
           <AutomationsEmptyState
@@ -453,10 +434,6 @@ const AutomationListContent: React.FC = () => {
 export const AutomationsListPanel = AutomationListContent;
 
 /**
- * The automation's most recent run at a glance: status pill + when, with the
- * error as a tooltip - so a failing automation stands out in the list.
- */
-/**
  * A stored automation that cannot run as written (it names something that no
  * longer exists): says so in the list, with the reason, without opening it.
  */
@@ -471,13 +448,17 @@ export const NeedsAttention: React.FC<{ automation: Automation }> = ({ automatio
   );
 };
 
-const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ lastRun }) => {
+/**
+ * How the last run ended and when, with what went wrong as a tooltip, so a
+ * failing automation stands out in the list.
+ */
+export const LastRunCell: React.FC<{ lastRun: Automation["lastRun"] }> = ({ lastRun }) => {
   if (!lastRun) {
     return <span className="text-xs text-muted-foreground">Never run</span>;
   }
   return (
-    <div className="flex items-center gap-2" title={lastRun.errorMessage}>
-      <RunStatusPill status={lastRun.status} />
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5" title={lastRun.problem}>
+      <RunStatusPill run={lastRun} />
       <DateTimeText value={lastRun.startedAt} className="text-xs text-muted-foreground" />
     </div>
   );

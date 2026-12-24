@@ -391,10 +391,10 @@ export const SetSubjectActionBody: React.FC<{
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2">
-        <Label className="text-xs">Mode</Label>
+        <Label className="text-xs">Systems it had before</Label>
         <SegmentedControl
           size="sm"
-          ariaLabel="Mode"
+          ariaLabel="Systems it had before"
           value={mode}
           onValueChange={(next) => update({ ...config, mode: next })}
           options={[
@@ -438,8 +438,8 @@ export const FindArtifactActionBody: React.FC<{
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <HelpLabel helpId="action.findArtifact" subject="Find artifact">
-          Artifact type
+        <HelpLabel helpId="action.findArtifact" subject="Find a result">
+          What to look for
         </HelpLabel>
         <Select
           value={config.type}
@@ -447,7 +447,7 @@ export const FindArtifactActionBody: React.FC<{
           disabled={disabled}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Pick what to look for" />
+            <SelectValue placeholder="Pick one" />
           </SelectTrigger>
           <SelectContent>
             {artifactTypes.map((type) => (
@@ -477,7 +477,7 @@ export const FindArtifactActionBody: React.FC<{
             {
               value: "any_automation",
               label: "Any automation",
-              title: "Every automation the run-as account can read.",
+              title: "Every automation the service account may see.",
               disabled,
             },
             { value: "one", label: "One automation", disabled },
@@ -494,7 +494,7 @@ export const FindArtifactActionBody: React.FC<{
             disabled={disabled}
           />
           <p className="text-xs text-muted-foreground">
-            The run-as account needs read access to that automation.
+            The service account must be allowed to see that automation.
           </p>
         </div>
       ) : undefined}
@@ -562,8 +562,8 @@ export const CloseArtifactActionBody: React.FC<{
   disabled?: boolean;
 }> = ({ value, onChange, completionProvider, disabled }) => (
   <div className="space-y-1">
-    <HelpLabel helpId="action.closeArtifact" subject="Close artifact">
-      Artifact
+    <HelpLabel helpId="action.closeArtifact" subject="Close a result">
+      Which result
     </HelpLabel>
     <TemplateValueInput
       value={value.close_artifact.artifact}
@@ -573,8 +573,8 @@ export const CloseArtifactActionBody: React.FC<{
       disabled={disabled}
     />
     <p className="text-xs text-muted-foreground">
-      Later runs no longer find it as open. Nothing happens when it is not set
-      or already closed.
+      Later runs no longer find it as open. Nothing happens when there is none
+      or it is done already.
     </p>
   </div>
 );
@@ -620,7 +620,7 @@ export const DelayActionBody: React.FC<{
       </div>
       {"template" in delay ? (
         <div className="space-y-1">
-          <Label className="text-xs">Template (renders to seconds)</Label>
+          <Label className="text-xs">How many seconds, as a template</Label>
           <TemplateValueInput
             value={delay.template}
             onValueChange={(next) =>

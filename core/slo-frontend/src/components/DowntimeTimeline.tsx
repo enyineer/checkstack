@@ -1,7 +1,7 @@
 import React from "react";
 import { Badge, DateTimeText, formatDateTime, usePerformance } from "@checkstack/ui";
 import { Clock } from "lucide-react";
-import { formatDowntimeDuration, upstreamSystemLabel } from "./sloDisplay.logic";
+import { formatDowntimeDuration, dependencyLabel } from "./sloDisplay.logic";
 
 interface DowntimeEvent {
   id: string;
@@ -10,11 +10,12 @@ interface DowntimeEvent {
   durationSeconds: number | null;
   attributionType: "self" | "upstream";
   upstreamSystemId: string | null;
-  upstreamSystemName: string | null;
 }
 
 interface DowntimeTimelineProps {
   events: DowntimeEvent[];
+  /** Names of the systems the person may see, by id. */
+  systemNames: ReadonlyMap<string, string>;
 }
 
 /**
@@ -23,13 +24,14 @@ interface DowntimeTimelineProps {
  */
 export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
   events,
+  systemNames,
 }) => {
   const { isLowPower } = usePerformance();
 
   if (events.length === 0) {
     return (
       <div className="text-sm text-muted-foreground text-center py-4">
-        No downtime events in the current window
+        No downtime in this period
       </div>
     );
   }
@@ -68,7 +70,7 @@ export const DowntimeTimeline: React.FC<DowntimeTimelineProps> = ({
                   >
                     {isSelf
                       ? "This system"
-                      : `Upstream: ${upstreamSystemLabel({ name: event.upstreamSystemName })}`}
+                      : `Dependency: ${dependencyLabel({ systemId: event.upstreamSystemId, systemNames })}`}
                   </Badge>
                   {isOngoing && (
                     <Badge variant="destructive">Ongoing</Badge>

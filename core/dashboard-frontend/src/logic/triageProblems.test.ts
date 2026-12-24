@@ -39,7 +39,7 @@ const group = (over: Partial<TriageGroup> & { systemId: string }): TriageGroup =
   since: "2026-12-08T10:00:00.000Z",
   issues: [issue({ systemId: over.systemId })],
   foldedTotal: 1,
-  downstreamSystemIds: [],
+      downstream: [],
   acknowledgement: null,
   snoozedUntil: null,
   fingerprint: "healthcheck:error",

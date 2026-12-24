@@ -155,12 +155,8 @@ test("a team with automation-create rights gets the full create flow incl. servi
 
     // POSITIVE "select a service account": the Run-as picker resolves under the
     // team grant (getBindableApplications is not global-gated), lists the seeded
-    // service account, and it can be selected - no 403. The picker lives in
-    // the collapsed "Advanced" card.
-    await memberPage.getByRole("button", { name: /^Advanced/ }).click();
-    await expect(
-      memberPage.getByText("Run as (service account)"),
-    ).toBeVisible({ timeout: NAV });
+    // service account, and it can be selected - no 403.
+    await expect(memberPage.locator("#runAs")).toBeVisible({ timeout: NAV });
     await memberPage.locator("#runAs").click();
     const option = memberPage.getByRole("option", { name: SA_NAME });
     await expect(option).toBeVisible({ timeout: NAV });
@@ -183,7 +179,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await memberPage.getByRole("button", { name: "Add trigger" }).click();
     const triggerPicker = memberPage.getByRole("dialog", { name: "Add trigger" });
     await expect(triggerPicker).toBeVisible();
-    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("tab", { name: "Events" }).click();
     await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
     const triggerSheet = memberPage.getByRole("complementary", { name: /Edit Interval/ });
     await expect(triggerSheet).toBeVisible({ timeout: NAV });
@@ -193,7 +189,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await triggerSheet.getByRole("button", { name: "Close editor" }).click();
     await expect(triggerSheet).toBeHidden({ timeout: NAV });
 
-    const save = memberPage.getByRole("button", { name: "Save" });
+    const save = memberPage.getByRole("button", { name: "Create automation" });
     await expect(save).toBeEnabled({ timeout: NAV });
     await save.click();
     // Create succeeds and redirects to the new automation's edit page.
@@ -217,7 +213,7 @@ test("a team with automation-create rights gets the full create flow incl. servi
     await expect(nameField).toHaveValue(AUTOMATION_NAME, { timeout: NAV });
     await expect(nameField).toBeEnabled();
     await nameField.fill(renamed);
-    const saveEdit = memberPage.getByRole("button", { name: "Save" });
+    const saveEdit = memberPage.getByRole("button", { name: "Save changes" });
     await expect(saveEdit).toBeEnabled({ timeout: NAV });
     await saveEdit.click();
     await expect(memberPage.getByText("Changes saved.")).toBeVisible({

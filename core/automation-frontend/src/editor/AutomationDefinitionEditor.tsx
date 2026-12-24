@@ -16,6 +16,7 @@ import { TriggersEditor } from "./TriggersEditor";
 import { ConditionsEditor } from "./ConditionsEditor";
 import { ActionListEditor } from "./ActionListEditor";
 import { ValidationProvider, type DefinitionIssue } from "./editor-validation";
+import { CardListBoundary } from "./validation-visibility-context";
 import { useScriptDiagnostics } from "./useScriptDiagnostics";
 import { collectScriptActions } from "./script-actions";
 import { ScriptServicesBooter } from "./ScriptServicesBooter";
@@ -35,8 +36,8 @@ export interface AutomationDefinitionEditorProps {
    */
   automationId?: string;
   /**
-   * Run preselected as the example data every test tool uses ("Debug in
-   * editor" on a run page passes `?exampleRun=<runId>`).
+   * Run preselected as the example data every test tool uses ("Edit
+   * automation" on a run page passes `?exampleRun=<runId>`).
    */
   initialExampleRunId?: string;
   /** Called when the author picks other example data (keeps the URL in sync). */
@@ -110,20 +111,21 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
 
   return (
     <ValidationProvider issues={issues}>
+    <CardListBoundary>
     <TargetNamesProvider definition={value}>
     {hasScriptActions && <ScriptServicesBooter />}
     <div className="space-y-4">
       {registryError && (
         <QueryErrorState
           error={registryError}
-          resource="the automation registry (triggers, actions, outcomes)"
+          resource="what automations can react to and do"
           onRetry={retryRegistry}
         />
       )}
       {loading && (
         <Card className="border-dashed">
           <CardContent className="p-3">
-            <Spinner label="Loading registry…" />
+            <Spinner label="Loading what automations can do…" />
           </CardContent>
         </Card>
       )}
@@ -163,6 +165,7 @@ const EditorBody: React.FC<AutomationDefinitionEditorProps> = ({
       </Card>
     </div>
     </TargetNamesProvider>
+    </CardListBoundary>
     </ValidationProvider>
   );
 };

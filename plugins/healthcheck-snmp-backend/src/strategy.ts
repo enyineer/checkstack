@@ -59,6 +59,8 @@ export class SnmpHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "SNMP";
   description = "Read a value from an SNMP agent and check it";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a value to read";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

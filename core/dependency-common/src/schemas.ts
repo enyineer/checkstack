@@ -30,19 +30,19 @@ export const IMPACT_TYPE_LABELS: Record<
   { label: string; description: string }
 > = {
   informational: {
-    label: "Info",
+    label: "Only for information",
     description:
-      "Shows the link; the upstream's problems never change this system's status.",
+      "Shows the link. Problems of the other system never change this system's status.",
   },
   degraded: {
-    label: "Degraded",
+    label: "It works worse",
     description:
-      "This system shows as degraded while the upstream has a problem.",
+      "This system shows as degraded while the other system has a problem.",
   },
   critical: {
-    label: "Critical",
+    label: "It stops working",
     description:
-      "Degraded when the upstream is degraded, down when it is down.",
+      "This system shows as down while the other system is down, and as degraded while it is degraded.",
   },
 };
 

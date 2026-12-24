@@ -25,14 +25,14 @@ export const dependencyTourContribution = defineTourContribution({
       {
         id: "map",
         title: "Open the dependency map",
-        text: "The map draws the systems you can see and the links between them, so you can tell who is affected when something upstream fails.",
+        text: "The map draws the systems you can see and the links between them, so you can tell who is affected when one of them fails.",
         anchor: navAnchor(dependencyRoutes.routes.map),
         route: dependencyRoutes.routes.map,
       },
       {
         id: "warnings",
         title: "Read the warnings",
-        text: "A system whose upstream is unhealthy is flagged, so you can start at the cause instead of the symptom.",
+        text: "A system is marked when something it relies on is down, so you can start at the cause.",
         anchor: navAnchor(dependencyRoutes.routes.map),
       },
       ],
@@ -40,12 +40,12 @@ export const dependencyTourContribution = defineTourContribution({
     {
       level: "edit",
       gate: dependencyContract.createDependency,
-      promise: "See what depends on what, and model how your systems depend on each other.",
+      promise: "See what depends on what, and connect the systems that rely on each other.",
       steps: [
 {
         id: "link",
-        title: "Create a dependency",
-        text: "Connect a system to the one it relies on. Impact then flows downstream, and SLO attribution can use it.",
+        title: "Connect two systems",
+        text: "Say which system relies on which. When one fails, Checkstack shows who else is affected.",
         anchor: navAnchor(dependencyRoutes.routes.map),
       },
 ],

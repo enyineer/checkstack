@@ -35,16 +35,14 @@ const lookupConfigSchema = z.object({
   // Templatable: supports `{{ environment.hostname }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `execute` (an empty
   // render must not silently resolve nothing and look healthy).
-  hostname: configString({ "x-templatable": true })
+  hostname: configString({ "x-templatable": true, "x-placeholder": "www.example.com" })
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Hostname to resolve.",
-    ),
+    .describe("The name to look up."),
   recordType: field
     .enum(["A", "AAAA", "CNAME", "MX", "TXT", "NS", "SOA", "SRV", "CAA", "PTR"], {
       label: "Record type",
-      description: "What to ask the DNS server for.",
+      description: "What to ask for: A finds an IPv4 address, MX a mail server.",
       labels: {
         A: { label: "A", description: "IPv4 address" },
         AAAA: { label: "AAAA", description: "IPv6 address" },

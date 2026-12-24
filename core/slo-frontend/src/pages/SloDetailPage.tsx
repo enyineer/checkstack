@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
   isObjectMissing,
   readyData,
@@ -14,18 +14,26 @@ import {
   MissingAccessNotice,
   ResourceManagedBy,
 } from "@checkstack/auth-frontend";
-import { SLO_TIER_WORD, sloAccess, sloResourceTypes, sloRoutes } from "@checkstack/slo-common";
-import { resolveRoute } from "@checkstack/common";
+import {
+  formatAvailability,
+  sloAccess,
+  sloDowntimeLeftPercent,
+  sloResourceTypes,
+  sloRoutes,
+} from "@checkstack/slo-common";
+import { countLabel, resolveRoute } from "@checkstack/common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
+import { sloRowView } from "./sloIndex.logic";
 import { SloApi } from "../api";
 import {
-  classifyBurnRate,
-  describeBudgetRemaining,
   describeMeasures,
+  downtimeLeftStatus,
+  formatDowntimeMinutes,
+  paceTone,
   sloIdentity,
 } from "../components/sloDisplay.logic";
 import { useCheckNames } from "../useCheckNames";
-import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
-import { ErrorBudgetBar } from "../components/ErrorBudgetBar";
+import { CatalogApi, catalogResourceTypes, catalogRoutes } from "@checkstack/catalog-common";
 import { StreakCounter } from "../components/StreakCounter";
 import { AttributionChart } from "../components/AttributionChart";
 import { DowntimeTimeline } from "../components/DowntimeTimeline";
@@ -42,16 +50,15 @@ import {
   CardHeader,
   CardTitle,
   PageLayout,
-  LoadingSpinner,
   QueryBoundary,
   QueryErrorState,
   Skeleton,
-  formatPercent,
   HIDDEN_SYSTEM_LABEL,
   NO_VALUE,
+  SloScale,
   StatTile,
+  linkClass,
   ActionIcon,
-  type Tone,
 } from "@checkstack/ui";
 import {
   Clock,
@@ -61,13 +68,6 @@ import {
   LineChart,
 } from "lucide-react";
 import { subDays } from "date-fns";
-
-const BURN_RATE_TONE: Record<ReturnType<typeof classifyBurnRate>, Tone> = {
-  unknown: "neutral",
-  good: "success",
-  warn: "neutral",
-  bad: "danger",
-};
 
 /**
  * A card fed by one read: hidden when the caller may not read it, the error
@@ -168,16 +168,22 @@ const SloDetailPageContent: React.FC = () => {
       resourceIds: data?.objective ? [data.objective.id] : [],
     });
 
+  // Names of the dependencies that took the system down (the events know ids).
+  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
+  const systemNames = useMemo(
+    () => new Map((systemsData?.systems ?? []).map((system) => [system.id, system.name])),
+    [systemsData],
+  );
+
   const checkNames = useCheckNames();
+  const checkId = data?.objective?.healthCheckConfigurationId ?? null;
+  const checkName =
+    data?.status?.healthCheckConfigurationName ?? checkNames.get(checkId ?? "");
+  const measures = describeMeasures({ healthCheckConfigurationId: checkId, checkName });
   const identity = data?.objective
     ? sloIdentity({
         systemName: systemData?.name ?? HIDDEN_SYSTEM_LABEL,
-        measures: describeMeasures({
-          healthCheckConfigurationId: data.objective.healthCheckConfigurationId,
-          checkName: checkNames.get(
-            data.objective.healthCheckConfigurationId ?? "",
-          ),
-        }),
+        measures,
         target: data.objective.target,
         windowDays: data.objective.windowDays,
       })
@@ -186,10 +192,8 @@ const SloDetailPageContent: React.FC = () => {
 
   if (objectiveQuery.state === "loading") {
     return (
-      <PageLayout title="SLO">
-        <div className="p-12 flex justify-center">
-          <LoadingSpinner />
-        </div>
+      <PageLayout title="SLO" loading loadingKind="detail">
+        <></>
       </PageLayout>
     );
   }
@@ -218,19 +222,45 @@ const SloDetailPageContent: React.FC = () => {
   }
 
   const { objective, status } = objectiveQuery.data;
-  const systemName = systemData?.name ?? HIDDEN_SYSTEM_LABEL;
+  const view = sloRowView({ status });
+  const { warningPercent, criticalPercent, fastBurnMultiplier } =
+    objective.burnRateThresholds;
+  const days = countLabel({ count: objective.windowDays, singular: "day" });
 
   return (
     <PageLayout
       title={identity ?? "SLO"}
-      status={
-        status.isBreaching
-          ? { kind: "down", label: SLO_TIER_WORD.breaching }
-          : status.hasOpenDowntime
-            ? { kind: "degraded", label: SLO_TIER_WORD.degraded }
-            : { kind: "up", label: SLO_TIER_WORD.healthy }
+      status={{ kind: view.kind, label: view.word }}
+      meta={
+        <span>
+          Target for{" "}
+          {systemData ? (
+            <Link
+              to={resolveRoute(catalogRoutes.routes.systemDetail, {
+                systemId: objective.systemId,
+              })}
+              className={linkClass}
+            >
+              {systemData.name}
+            </Link>
+          ) : (
+            HIDDEN_SYSTEM_LABEL
+          )}
+          , measured by{" "}
+          {checkId && checkNames.has(checkId) ? (
+            <Link
+              to={resolveRoute(healthcheckRoutes.routes.edit, { configId: checkId })}
+              className={linkClass}
+            >
+              {measures}
+            </Link>
+          ) : checkId ? (
+            (checkName ?? "one health check")
+          ) : (
+            "all its health checks"
+          )}
+        </span>
       }
-      subtitle={`Reliability target for ${systemName}.`}
       actions={
         !manageLoading && canManageSlo(objective.id) ? (
           <Button
@@ -265,48 +295,49 @@ const SloDetailPageContent: React.FC = () => {
       {/* Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <StatTile
-          label="Current availability"
+          label={`Up over ${days}`}
           value={
             status.currentAvailability === null
               ? NO_VALUE
-              : formatPercent(status.currentAvailability, {
-                  alreadyPercent: true,
-                  fractionDigits: 2,
-                })
+              : `${formatAvailability({ value: status.currentAvailability, target: objective.target })}%`
           }
           note={`Target: ${objective.target}%`}
         />
 
         <StatTile
-          label="Error budget"
-          value={`${
-            describeBudgetRemaining({
-              remainingMinutes: status.errorBudgetRemainingMinutes,
-            }).value
-          } min left`}
+          label="Downtime left"
+          value={
+            view.remainingPercent === null
+              ? NO_VALUE
+              : `${sloDowntimeLeftPercent({ remainingPercent: view.remainingPercent })}%`
+          }
           note={
-            status.errorBudgetRemainingMinutes <= 0
-              ? "The budget is used up."
-              : undefined
+            view.remainingPercent === null
+              ? undefined
+              : `${formatDowntimeMinutes({ minutes: status.errorBudgetRemainingMinutes })} of the ${formatDowntimeMinutes({ minutes: status.errorBudgetTotalMinutes })} allowed over ${days}`
           }
           footer={
-            <ErrorBudgetBar
-              consumedPercent={100 - status.errorBudgetRemainingPercent}
-              warningThreshold={objective.burnRateThresholds.warningPercent}
-              criticalThreshold={objective.burnRateThresholds.criticalPercent}
-              label="Budget consumption"
+            <SloScale
+              remainingPercent={view.remainingPercent}
+              status={downtimeLeftStatus({
+                kind: view.kind,
+                remainingPercent: view.remainingPercent,
+                warningPercent,
+                criticalPercent,
+              })}
             />
           }
         />
 
         <StatTile
-          label="Burn rate"
-          value={
-            status.burnRate === null ? NO_VALUE : `${status.burnRate.toFixed(1)}x`
+          label="Pace"
+          value={view.paceText ?? NO_VALUE}
+          tone={
+            view.paceText === null
+              ? "neutral"
+              : paceTone({ burnRate: status.burnRate, fastBurnMultiplier })
           }
-          tone={BURN_RATE_TONE[classifyBurnRate({ burnRate: status.burnRate })]}
-          hoverTitle="How fast the error budget is being used"
-          note="1x uses the budget up exactly at the end of the window."
+          note={`How fast the allowed downtime is used. Within pace, it lasts for the ${days}.`}
         />
       </div>
 
@@ -315,7 +346,7 @@ const SloDetailPageContent: React.FC = () => {
         <ReadCard
           read={streaksQuery}
           resource="streaks"
-          title="Compliance streak"
+          title="Days on target"
           icon={<Flame className="w-4 h-4" />}
         >
           {(streaks) => {
@@ -329,7 +360,7 @@ const SloDetailPageContent: React.FC = () => {
               />
             ) : (
               <div className="text-sm text-muted-foreground">
-                Streaks will be calculated after the first daily snapshot
+                Counted once a day, starting tomorrow.
               </div>
             );
           }}
@@ -365,13 +396,15 @@ const SloDetailPageContent: React.FC = () => {
           <CardHeader>
             <CardTitle className="text-sm flex items-center gap-2">
               <BarChart3 className="w-4 h-4" />
-              Budget attribution
+              What used up the allowed downtime
             </CardTitle>
           </CardHeader>
           <CardContent>
             <AttributionChart
               attribution={status.attribution}
-              totalBudgetMinutes={status.errorBudgetTotalMinutes}
+              allowedMinutes={status.errorBudgetTotalMinutes}
+              countsDependencies={objective.dependencyExclusion === "strict"}
+              systemNames={systemNames}
             />
           </CardContent>
         </Card>
@@ -381,7 +414,7 @@ const SloDetailPageContent: React.FC = () => {
       <ReadCard
         read={snapshotsQuery}
         resource="the availability trend"
-        title="Availability trend"
+        title="Up per day"
         icon={<LineChart className="w-4 h-4" />}
       >
         {({ snapshots }) => (
@@ -402,11 +435,11 @@ const SloDetailPageContent: React.FC = () => {
       {/* Downtime Events Timeline */}
       <ReadCard
         read={eventsQuery}
-        resource="downtime events"
-        title="Recent downtime events"
+        resource="recent downtime"
+        title="Recent downtime"
         icon={<Clock className="w-4 h-4" />}
       >
-        {({ events }) => <DowntimeTimeline events={events} />}
+        {({ events }) => <DowntimeTimeline events={events} systemNames={systemNames} />}
       </ReadCard>
     </PageLayout>
   );

@@ -115,6 +115,7 @@ export * from "./tls-session-fields";
 export * from "./check-item-grade";
 export * from "./sensitive-headers";
 export * from "./check-type-label";
+export * from "./step-time";
 export {
   CAPTURE_IMAGES_MAX_BYTES,
   CAPTURE_IMAGES_MAX_COUNT,

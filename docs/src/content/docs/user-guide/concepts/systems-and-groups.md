@@ -32,16 +32,16 @@ Below the header, **tabs** split the system's data. Each tab shows a count, with
 |-----|---------------|
 | **Overview** | Summary cards: the checks (worst first), the SLOs and the open incidents. |
 | **Checks** | Every health check assigned to the system, with its history. |
-| **SLOs** | The system's service-level objectives and their error budgets. |
+| **SLOs** | The system's service-level objectives and the downtime they have left. |
 | **Incidents** | Every incident reported against the system, plus its maintenance windows. |
 | **Anomalies** | Active spikes and drift on the system's metrics. |
-| **Signals** | The log, metric and trace streams linked to the system. |
+| **Logs and metrics** | The log, metric and trace streams linked to the system. |
 | **Dependencies** | What the system depends on and what depends on it. Managers edit the edges here. |
 | **Dashboards** | Dashboards built for the system. |
 | **Automations** | The automations that acted on this system and their latest runs. Open a run to see its steps. Shown only once an automation has run for the system. |
 | **Settings** | About, contacts, links, groups, ownership and access, notifications, assistant memory, and the danger zone (delete). |
 
-A tab without data is hidden from read-only viewers. If you can manage the system, tabs you can set up (checks, SLOs, incidents, signals, dependencies, dashboards) stay visible so you can add the first item: an empty **Checks** or **SLOs** tab shows a short explanation and a **New health check** or **New SLO** button (only if you may create one). The breadcrumb names the system's group when it has one ("Systems > Payments > checkout-api"; with several groups, the first in the Groups order). Old maintenance links open the **Incidents** tab scrolled to its **Maintenance** section. Each tab has its own URL (`/systems/<id>/checks`, `/systems/<id>/incidents`, ...), so you can share a link to it. The **...** menu in the header collects the actions other plugins add, such as **New health check**, **New SLO**, **Declare incident** and **Schedule maintenance**. **Ask about this system** opens the Assistant panel with the system already in context, together with a one-line summary of its situation (status, open incident, breaching SLOs).
+A tab without data is hidden from read-only viewers. If you can manage the system, tabs you can set up (checks, SLOs, incidents, logs and metrics, dependencies, dashboards) stay visible so you can add the first item: every empty tab says what will be there and offers the button that adds the first item (only if you may create one). The breadcrumb names the system's group when it has one ("Systems > Payments > checkout-api"; with several groups, the first in the Groups order). Old maintenance links open the **Incidents** tab scrolled to its **Maintenance** section. Each tab has its own URL (`/systems/<id>/checks`, `/systems/<id>/incidents`, ...), so you can share a link to it. The **...** menu in the header collects the actions other plugins add, such as **New health check**, **New SLO**, **Declare incident** and **Schedule maintenance**. **Ask the assistant** opens the Assistant panel with the system already in context, together with a one-line summary of its situation (status, open incident, breaching SLOs).
 
 Everything on the page respects your access: a source you may not read is shown as not visible to you rather than as "all clear", and dependent systems you may not see are only counted. The same information is available to the AI assistant through `catalog.getSystemSituation` and `catalog.getSystemActivity`.
 
@@ -55,7 +55,8 @@ A **Group** is a flat label that bundles related systems together. Use groups to
 
 - **Teams.** "Payments", "Identity", "Platform".
 - **Tiers.** "Tier 1", "Customer-facing", "Internal-only".
-- **Domains.** "Production", "Staging" as flat labels. For real deployment context - per-environment health, custom fields, or one check that fans out per environment - use [Environments](/checkstack/user-guide/concepts/environments/) instead of cloning a system or relying on a group.
+
+Use [Environments](/checkstack/user-guide/concepts/environments/) for production, staging and regions: they give you health per environment, custom fields and checks that run once per environment. A group cannot do that.
 
 Groups are flat. Checkstack does not nest groups inside other groups today. A system can belong to multiple groups, so you can cross-cut by team and by tier at the same time.
 
@@ -66,7 +67,7 @@ Groups are managed on **Systems > Groups** (`/systems/groups`). You can drag sys
 
 Everyone still **sees** every group (they are shared organizing labels), but **creating, renaming, and deleting** them is team-scoped: you need the global group-manage rule, a group create-capability grant, or - because a system creator may also create groups - a System create-capability grant. New groups are owned by your team, and you can only rename or delete the ones your team owns. Reordering the browse order stays an admin action. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 
-Each row on the Groups page carries an **owned by \<team\>** badge so you can see at a glance which team may rename or delete it, and a team admin can re-assign a group to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **add a system to**, or **delete** many groups at once.
+Each row on the Groups page carries an **owned by \<team\>** badge so you can see at a glance which team may rename or delete it, and a team admin can re-assign a group to another team with the per-row **Scope to team** action (the same control systems have). Selecting the checkbox on rows you manage reveals a bulk bar to **scope to team**, **add a system to**, or **delete** many groups at once. A bulk delete runs as one step and tells you in one message how many went and why any were kept, for example because they are managed in Git.
 
 > [!TIP]
 > Drag-and-drop assignment is keyboard-operable. Focus a system's drag handle, press Space or Enter to pick it up, move between groups with the arrow keys, and press Space or Enter again to drop it (Escape cancels). The assign button on each system row is an equivalent pointer-free alternative.
@@ -75,11 +76,11 @@ Each row on the Groups page carries an **owned by \<team\>** badge so you can se
 
 A **Dependency** is a directional edge between two systems: "Payment API depends on Payment DB". When the upstream system is unhealthy, the downstream system's effective state reflects that impact.
 
-Each dependency carries an **impact type**:
+Each dependency answers "How bad is it when this fails?":
 
-- **`informational`** records the link in the dependency map but does not change downstream state.
-- **`degraded`** marks the downstream system as degraded if the upstream is unhealthy.
-- **`critical`** marks the downstream system as unhealthy if the upstream is unhealthy.
+- **Only for information** (`informational`) records the link on the dependency map and never changes the status of the system that depends on it.
+- **It works worse** (`degraded`) shows the dependent system as degraded while the other one has a problem.
+- **It stops working** (`critical`) shows the dependent system as down while the other one is down.
 
 ```text
             depends on
@@ -88,39 +89,43 @@ Payment API  ---------->  Payment DB
    impactType: critical
 ```
 
-### Scoping a dependency (check / environment matrix)
+### Counting only some checks
 
 By default a dependency watches the upstream system's overall health: any failing check, in any environment, drives the impact at the edge's impact type. That is the behavior when you configure nothing.
 
-For finer control you can add **scope cells** - a small matrix that narrows the dependency to specific slices of the upstream, each with its own severity. Each cell pins:
+For finer control, open **Only some checks count** and add rules. Each rule names:
 
 - a **check** (a specific health check of the upstream, or "any check"), and
 - an **environment** (a specific environment of the upstream, or "any environment"), and
-- a **severity** (informational / degraded / critical) applied when that slice is affected.
+- how bad it is when that part fails.
 
-When a dependency has any cells, **only those slices are watched** (they replace the whole-system watch), and the worst result across cells wins. Examples:
+As soon as there is a rule, **only what the rules name counts**, and the worst result wins. Examples:
 
-- "Payment API depends on Payment DB **only in `prod`**" - one cell: any check, environment `prod`, critical.
-- "Payment API only goes degraded when Payment DB's **TLS check in `prod`** fails" - one cell: check `TLS`, environment `prod`, degraded.
-- Mix cells with different severities: a `staging` outage is `degraded` while a `prod` outage is `critical`.
+- "Payment API depends on Payment DB **only in `prod`**" - one rule: any check, environment `prod`, it stops working.
+- "Payment API only goes degraded when Payment DB's **TLS check in `prod`** fails" - one rule: check `TLS`, environment `prod`, it works worse.
+- Use several rules: an outage in `staging` makes it work worse, one in `prod` stops it.
 
-Because each environment is evaluated on its own, a scoped dependency can catch an environment-specific outage that the upstream's overall status (worst-wins across environments) would otherwise hide.
+Because each environment is evaluated on its own, such a dependency can catch an environment-specific outage that the upstream's overall status (worst-wins across environments) would otherwise hide.
 
-A dependency can also be marked **transitive** to let it cascade further down the chain. Transitive cascades currently use the upstream's overall status (per-environment cascades are not yet propagated across multiple hops).
+Turn on **Indirect failures count too** to also warn when something behind the other system fails. This uses the overall status of the systems further away, not their status per environment.
 
 > [!IMPORTANT]
 > Dependencies do not auto-open incidents. They affect derived health state and which alerts get suppressed in cascades, nothing more. See [Incidents](/checkstack/user-guide/concepts/incidents/) for the human workflow.
 
-The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - muted gray for informational, the degraded status color for degraded, the down status color for critical - matching the legend, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the link blue.
+The dependency map lives under **Systems > Dependency map** (`/systems/map`). Node positions are saved per user, so your layout follows you across devices. Each edge line is colored end-to-end by its impact type - muted gray for informational, the degraded status color for degraded, the down status color for critical - as the legend under the map explains, so you can read an edge's impact from any point along the line and not just its arrowhead. Selecting an edge turns the whole line the link blue.
 
-The map arranges any box you have not placed yourself with an automatic layered layout: upstream systems sit to the right of the systems that depend on them, columns are ordered to minimize crossing edges, and systems with no dependencies are laid out in a compact grid to the side. Boxes you have already positioned never move - new systems drop into the free space below your saved layout. The toolbar sits above the map: **Refresh**, **Fit** (fits the map to the view but never zooms out past half size, so boxes stay readable; pan for the rest), and the two layout controls below. Your layout saves on its own a moment after you move a box; the toolbar shows the save status instead of a save button. On a phone the legend starts collapsed and the minimap is hidden. The layout controls:
+The map opens on what needs attention: failing systems and their neighbors, at a size you can read. Drag to see the rest, or click **Fit** to see more at once. Systems without any dependency are not drawn. They are in the closed list **N systems without dependencies** under the map, with an **Add dependency** link next to each one you can manage and a button that shows them on the map.
 
-- **Center on box** - select a system, then rebuild the layout around it, with everything it depends on fanning out to one side and everything that depends on it to the other. Useful when you only care about one central system.
-- **Reset layout** - re-arrange every box with the automatic layered layout, discarding your saved positions.
+Switch between **Map** and **List** at the top. The list names every connected system, worst first, with what it depends on and what uses it. A phone opens the list.
+
+The map arranges every system you have not placed yourself: what a system depends on sits to its right, and columns are ordered so that few lines cross. Systems you have placed never move, new ones go into the free space below. Your layout saves on its own a moment after you move a system. A system gets its place when it has its first dependency. The layout controls:
+
+- **Center on system** - select a system, then rebuild the layout around it, with everything it depends on fanning out to one side and everything that depends on it to the other. Useful when you only care about one central system.
+- **Reset layout** - arrange all systems automatically. This replaces your saved positions.
 
 ### The dependencies tab on a system
 
-Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbor links to its own system page and carries a live health dot and the edge's impact severity, so you can trace impact without opening the full map. The panel and the dependency map are one capability, **View dependencies**: anyone who holds it sees both, and it can be given to guests through the Anonymous role (guests only see edges between systems that are not team-private). Editing edges needs **Edit dependencies** or manage access to the source system through a team grant. If you can manage the system, the tab shows the dependency editor instead, so you add and remove edges in place. The right rail repeats the upstream list under **Depends on**.
+Each system page has a **Dependencies** tab listing what the system depends on (upstream) and what depends on it (downstream). Every neighbor links to its own system page and shows its status and what a failure does, so you can trace impact without opening the full map. The panel and the dependency map are one capability, **View dependencies**: anyone who holds it sees both, and it can be given to guests through the Anonymous role (guests only see edges between systems that are not team-private). Editing edges needs **Edit dependencies** or manage access to the source system through a team grant. If you can manage the system, you add, edit and delete dependencies right there. The right rail repeats the upstream list under **Depends on**.
 
 > [!NOTE]
 > The full dependency map is gated by its own access rule and is only available to signed-in users (granted to them by default via their role). It cannot be granted to anonymous visitors: the map exposes the entire system topology, so its access rule is not usable by the anonymous role. Per-system dependency *warnings* (the badges and dashboard signals) stay public, so anonymous visitors still see when a system is affected by an upstream problem - they just do not get the full topology view.

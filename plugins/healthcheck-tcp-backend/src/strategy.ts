@@ -43,11 +43,9 @@ export const tcpConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true })
+  host: configString({ "x-templatable": true, "x-placeholder": "server.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Hostname or IP address.",
-    ),
+    .describe("The name or IP address of the server."),
   port: z.number().int().min(1).max(65_535).describe("TCP port number"),
 });
 
@@ -260,6 +258,8 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "TCP port";
   description = "Check that a TCP port accepts connections, and optionally read its greeting";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "the greeting of the server";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
@@ -267,7 +267,7 @@ export class TcpHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Port",
       description: "Check that a TCP port accepts connections.",
       icon: "Network",
-      featuredOrder: 2,
+      featuredOrder: 3,
       collectors: [],
     },
   ];

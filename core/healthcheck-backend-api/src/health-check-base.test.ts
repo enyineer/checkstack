@@ -41,6 +41,8 @@ class PingStrategy extends HealthCheckStrategyBase<
 > {
   id = "ping";
   category = "other" as const;
+  connectionIsTheCheck = true;
+  example = "a host to ping";
   label = "Ping";
   config = new Versioned({ version: 1, schema: pingConfigSchema });
   aggregatedResult = new VersionedAggregated({

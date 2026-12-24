@@ -145,6 +145,7 @@ describe("health-check strategy templates", () => {
       .map((entry) => entry.key);
     expect(featured).toEqual([
       "healthcheck-http.http/website",
+      "healthcheck-http.http/flow",
       "healthcheck-tcp.tcp/port",
       "healthcheck-browser.browser/browser-flow",
       "healthcheck-postgres.postgres/database",

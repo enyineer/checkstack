@@ -895,7 +895,7 @@ describe("template: warn me when an SLO has little downtime left", () => {
         action: "automation.notify_user",
         config: expect.objectContaining({
           userId: "user-1",
-          body: expect.stringContaining("Only 20% of the error budget of objective obj-1"),
+          body: expect.stringContaining("Only 20% of the allowed downtime of an SLO is left"),
         }),
       }),
     ]);

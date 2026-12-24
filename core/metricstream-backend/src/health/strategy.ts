@@ -109,14 +109,13 @@ type MetricStreamAggregatedResult = InferAggregatedResult<
   typeof metricStreamAggregatedFields
 >;
 
-const SETUP_INSTRUCTIONS = `Select the **metric stream** to evaluate. This check does not probe anything -
-it reads the stream's pre-aggregated metric buckets each tick.
+const SETUP_INSTRUCTIONS = `Select the **metric stream** to evaluate. The check reads the metrics that
+already arrived; it contacts no server.
 
-Set the check **interval** to the cadence you want the metrics evaluated at
-(60s is a good default). Add the **Metric window** collector, pick a metric
-(and optionally exact-match label filters), and assert on its fields, e.g.
-\`avgValue < 500\` over the window, \`ratePerSecond > 100\` for a counter, or
-\`secondsSinceLastSample < 600\` to alert when a metric goes stale.`;
+Every minute is a good start for **How often**. Add the check item **Metric
+window**, pick a metric (and labels, if you want only some of its series), and
+add a rule on it, for example an average below 500, or no new value for 10
+minutes.`;
 
 // ============================================================================
 // STRATEGY
@@ -137,6 +136,8 @@ export class MetricStreamHealthStrategy
   // A well-known category id (see StrategyCategory); the category is an open
   // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
+  connectionIsTheCheck = false;
+  example = "a metric";
   setupInstructions = SETUP_INSTRUCTIONS;
 
   /** The stream the check reads is where to look next: "Open stream" leads the problem page. */

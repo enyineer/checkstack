@@ -110,7 +110,7 @@ describe("Metric anomaly problem", () => {
     await edge("confirmed");
     const [problem] = sim.problems();
     expect(problem!.summary).toBe(
-      "Response time left its normal range (observed 250 ms vs normal 100 ms).",
+      "Response time left its normal range (250 ms, usually about 100 ms).",
     );
     expect(problem!.title).not.toContain("collectors.");
   });

@@ -42,7 +42,7 @@ type CatalogAccessCaller = { type: "user" | "application"; id: string; accessRul
 
 ### CatalogApi
 ```ts
-const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=27211 sha1=8b50c5a68480]
+const CatalogApi: ClientDefinition<{ getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id ...[len=29390 sha1=91f76aa6975c]
 ```
 
 ### CatalogBrowseDataBoundarySlot
@@ -63,6 +63,21 @@ const CatalogBrowseHealthSlot: SlotDefinition<CatalogBrowseHealthSlotContext, Sl
 ### CatalogBrowseHealthSlotContext
 ```ts
 interface CatalogBrowseHealthSlotContext { systemIds: string[]; onStatuses: (statuses: CatalogHealthStatuses) => void; onLoading?: (loading: boolean) => void; }
+```
+
+### CatalogBulkDeleteResult
+```ts
+type CatalogBulkDeleteResult = z.infer<typeof BulkDeleteResultSchema>;
+```
+
+### CatalogBulkDeleteStatus
+```ts
+type CatalogBulkDeleteStatus = z.infer<typeof CatalogBulkDeleteStatusSchema>;
+```
+
+### CatalogBulkDeleteStatusSchema
+```ts
+const CatalogBulkDeleteStatusSchema: z.ZodEnum<{ error: "error"; deleted: "deleted"; forbidden: "forbidden"; notFound: "notFound"; managedInGit: "managedInGit"; }>
 ```
 
 ### CatalogContract
@@ -158,11 +173,6 @@ interface EnvironmentPreviewOption { id: string; name: string; }
 ### EnvironmentSchema
 ```ts
 const EnvironmentSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; systemIds: z.ZodArray<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; fieldsHidden: z.ZodOptional<z.ZodBoolean>; isDefault: z.ZodBoolean; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>
-```
-
-### FROM_SYSTEM_PARAM
-```ts
-const FROM_SYSTEM_PARAM: "fromSystem"
 ```
 
 ### GetSystemActivityInputSchema
@@ -412,7 +422,7 @@ interface SystemTabContext { system: System; situation: SystemSituation | undefi
 
 ### SystemTabEmptyState
 ```ts
-interface SystemTabEmptyState { title: Text; description: Text; action?: Extension<typeof SystemActionsSlot>; }
+interface SystemTabEmptyState { title: Text; things: Text; description: Text; action?: Extension<typeof SystemActionsSlot>; }
 ```
 
 ### SystemTabGlobalLink
@@ -442,7 +452,7 @@ type SystemTabMetadata = (SystemTabMetadataBase & { kind?: "owned"; useTabState:
 
 ### SystemTabMetadataBase
 ```ts
-interface SystemTabMetadataBase extends SlotOrdering { id: SystemTabId; label: Text; pinned?: "end"; gate?: Gate; configurable?: boolean; emptyState?: SystemTabEmptyState; globalLink?: (input: { systemId: string; systemName: string; }) => SystemTabGlobalLink | null; }
+interface SystemTabMetadataBase extends SlotOrdering { id: SystemTabId; label: Text; pinned?: "end"; gate?: Gate; configurable?: boolean; emptyState: SystemTabEmptyState; globalLink?: (input: { systemId: string; systemName: string; }) => SystemTabGlobalLink | null; }
 ```
 
 ### SystemTabProcedureSource
@@ -467,7 +477,7 @@ const SystemTabSectionsSlot: SlotDefinition<SystemTabContext, SystemTabSectionMe
 
 ### SystemTabState
 ```ts
-interface SystemTabState { visible: boolean; count?: number; problemCount?: number; loading: boolean; }
+interface SystemTabState { visible: boolean; count?: number; problemCount?: number; loading: boolean; denied?: boolean; partial?: boolean; }
 ```
 
 ### SystemTabStateArgs
@@ -522,7 +532,7 @@ function catalogConfigureHref({ create, created, }?: { create?: boolean; created
 
 ### catalogContract
 ```ts
-const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=27198 sha1=8f1a92940451]
+const catalogContract: { getEntities: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; metadata: z.ZodNullable<z.ZodRecord<z.ZodString, z.ZodUnknown>>; createdAt: z.ZodDate; updatedAt: z.ZodDate; }, z.core.$strip>>; groups: z.ZodArray<z.ZodObject<{ id: z.ZodStrin ...[len=29377 sha1=68072d96e742]
 ```
 
 ### catalogCreateEnvironmentHref
@@ -685,11 +695,6 @@ function orderSystemTabs<T extends Pick<SystemTabMetadataBase, "id" | "order" | 
 ### pluginMetadata
 ```ts
 const pluginMetadata: { pluginId: string; title: string; }
-```
-
-### readFromSystemParam
-```ts
-function readFromSystemParam({ params, }: { params: URLSearchParams; }): string | undefined
 ```
 
 ### safeLinkHref

@@ -41,6 +41,10 @@ const PLUGINS: Record<string, Entry> = {
     kind: "exempt",
     reason: "Owner of the systems: its own tables cascade and it emits the tombstone.",
   },
+  "core/automation-backend": {
+    kind: "exempt",
+    reason: "A run records what it was about. It is history, read by system only, and run retention deletes it.",
+  },
   "core/incident-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },
   "core/maintenance-backend": { kind: "handled", marker: "coreHooks.resourceDeleted", file: "src/index.ts" },
   "core/dependency-backend": { kind: "handled", marker: "CATALOG_SYSTEM_ENTITY_KIND", file: "src/index.ts" },

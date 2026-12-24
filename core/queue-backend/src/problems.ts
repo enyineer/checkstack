@@ -2,7 +2,7 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
 } from "@checkstack/problems-backend-api";
-import { toStoredText } from "@checkstack/common";
+import { measuredValueText, toStoredText, type MeasuredValue } from "@checkstack/common";
 import {
   severityImportance,
   type ProblemEvidenceOf,
@@ -37,8 +37,8 @@ export function calculateLagSeverity({
   return "none";
 }
 
-function jobs(count: number): string {
-  return `${count} ${count === 1 ? "job" : "jobs"}`;
+function jobs(count: number): MeasuredValue {
+  return { type: "number", value: count, unit: count === 1 ? "job" : "jobs" };
 }
 
 /** Stable ids of the "Queue lag" story, shared by every report of the problem. */
@@ -72,7 +72,7 @@ export function buildQueueLagStory({
     findings: [
       {
         id: QUEUE_LAG_STORY_IDS.group,
-        symptom: toStoredText({ ref: m.lagSymptom }),
+        symptom: toStoredText({ ref: severity === "none" ? m.lagSymptomCaughtUp : m.lagSymptom }),
         items: [
           {
             id: QUEUE_LAG_STORY_IDS.item,
@@ -83,7 +83,8 @@ export function buildQueueLagStory({
               {
                 field: toStoredText({ ref: m.factJobsWaiting }),
                 value: jobs(pending),
-                expected: `under ${jobs(thresholds.warningThreshold)}`,
+                expected: `under ${measuredValueText({ value: jobs(thresholds.warningThreshold) })}`,
+                worseWhen: "higher",
               },
               {
                 field: toStoredText({ ref: m.factWarning }),

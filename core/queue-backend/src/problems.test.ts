@@ -8,7 +8,7 @@ import {
   type LagSeverity,
 } from "@checkstack/queue-common";
 import { normalizeStory } from "@checkstack/problems-common";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import {
   buildQueueLagProblemDispatch,
   buildQueueLagStory,
@@ -118,7 +118,7 @@ describe("Queue lag story", () => {
     const item = group.items[0]!;
     expect(resolveStoredText(item.label)).toBe("Job queue");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value }), f.expected])).toEqual([
       ["Jobs waiting", "150 jobs", "under 100 jobs"],
       ["Warning level", "100 jobs", undefined],
       ["Critical level", "500 jobs", undefined],

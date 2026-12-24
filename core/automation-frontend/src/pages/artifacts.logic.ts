@@ -183,7 +183,7 @@ export function toArtifactRow({
   const link = artifact.key ? entityLinks[artifact.key] : undefined;
   let key: ArtifactKeyDisplay = { kind: "none" };
   if (link) key = { kind: "link", label: link.label, href: link.href };
-  else if (artifact.key) key = { kind: "text", text: artifact.key };
+  else if (artifact.key && !isOpaqueId(artifact.key)) key = { kind: "text", text: artifact.key };
   return {
     id: artifact.id,
     typeLabel: artifactTypeLabel({ type: artifact.artifactType, types }),
@@ -203,6 +203,13 @@ export function toArtifactRow({
   };
 }
 
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+
+/** An id nobody can read. A key like "OPS-12" is a name, a UUID is not. */
+export function isOpaqueId(value: string): boolean {
+  return UUID.test(value);
+}
+
 /** The distinct keys of `artifacts`, sorted (a stable entity-link query key). */
 export function distinctArtifactKeys({
   artifacts,
@@ -214,14 +221,16 @@ export function distinctArtifactKeys({
   return [...keys].toSorted();
 }
 
-/** "incidentId" / "issue_key" -> "Incident id" / "Issue key". */
+/** "incidentId" / "issue_key" -> "Incident" / "Issue key". */
 export function humanizeFieldName({ name }: { name: string }): string {
   const words = name
     .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
     .replaceAll(/[_-]+/g, " ")
     .trim()
     .toLowerCase();
-  return words.length > 0 ? words[0].toUpperCase() + words.slice(1) : words;
+  // "id" says nothing: the value is a name, a link or a key.
+  const named = words.replace(/(?<=\S) ids$/, "s").replace(/(?<=\S) id$/, "");
+  return named.length > 0 ? named[0].toUpperCase() + named.slice(1) : named;
 }
 
 /** One readable field of an artifact's data. */
@@ -275,9 +284,8 @@ function schemaProperty({
 function formatScalar(value: unknown): string {
   if (value === null || value === undefined) return NO_VALUE;
   if (typeof value === "string") return value === "" ? NO_VALUE : value;
-  if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
-  }
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return String(value);
   return JSON.stringify(value);
 }
 
@@ -286,7 +294,7 @@ function isScalar(value: unknown): boolean {
 }
 
 /**
- * The artifact's data as label/value pairs: nested objects are flattened
+ * What a step created as label/value pairs: nested objects are flattened
  * ("Issue · Key"), lists of plain values joined, anything deeper shown as
  * JSON. Labels come from the type's JSON Schema `title` when it declares one,
  * else from the field name. Pure.
@@ -345,6 +353,8 @@ export function artifactDataEntries({
       const ids = (Array.isArray(child) ? child : [child]).filter(
         (item): item is string => typeof item === "string" && item.length > 0,
       );
+      // An id without a name is not worth a line; "All data" still has it.
+      if (!kind && typeof child === "string" && isOpaqueId(child)) continue;
       entries.push({
         path: childPath.join("."),
         label: childLabels.join(" · "),

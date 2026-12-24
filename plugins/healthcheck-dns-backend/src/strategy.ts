@@ -255,6 +255,8 @@ export class DnsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "DNS";
   description = "Look up DNS records and check the answers";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a DNS record";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

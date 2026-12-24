@@ -115,6 +115,13 @@ export const automationRuns = pgTable(
      * runs created before subjects existed.
      */
     subject: jsonb("subject").$type<RunSubject>(),
+    /**
+     * Every system this run is or was about: the systems of its subject when it
+     * started plus those a step added later. Only grows, so a run stays listed
+     * for a system after a step moved it on. What "runs of this system" reads;
+     * `context_key` is only the system for triggers about exactly one.
+     */
+    systemIds: text("system_ids").array().notNull().default(sql`'{}'::text[]`),
     /** "pending" | "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped" */
     status: text("status").notNull().default("pending"),
     errorMessage: text("error_message"),
@@ -141,6 +148,7 @@ export const automationRuns = pgTable(
       t.contextKey,
       t.startedAt.desc(),
     ),
+    systemIdsIdx: index("automation_runs_system_ids_idx").using("gin", t.systemIds),
     /** Run retention: finished runs older than the cutoff (`retention.ts`). */
     finishedIdx: index("automation_runs_finished_idx").on(t.finishedAt),
   }),
@@ -178,6 +186,10 @@ export const automationRunSteps = pgTable(
   },
   (t) => ({
     runIdx: index("automation_run_steps_run_idx").on(t.runId),
+    // "Which of these runs had a failed step": few rows, read for every list.
+    failedIdx: index("automation_run_steps_failed_idx")
+      .on(t.runId)
+      .where(sql`${t.status} = 'failed'`),
   }),
 );
 

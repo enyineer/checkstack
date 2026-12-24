@@ -51,9 +51,9 @@ test.describe("status page - announcement block renders on the public bundle (#2
       page.getByRole("heading", { name: "New announcement", level: 1 }),
     ).toBeVisible();
 
-    await page.getByLabel("Title", { exact: true }).fill(ANNOUNCEMENT_TITLE);
+    await page.getByRole("textbox", { name: /^Title/ }).fill(ANNOUNCEMENT_TITLE);
     await page.getByRole("textbox", { name: "Message" }).fill(ANNOUNCEMENT_MESSAGE);
-    // Audience defaults to "Everyone" (all) and the announcement is shown by
+    // "Who sees it" defaults to "Everyone" (all) and the announcement is shown by
     // default, which is exactly what the public status-page widget surfaces.
     await page.getByRole("button", { name: "Create announcement" }).click();
     await expect(page).toHaveURL(/\/settings\/announcements$/, {

@@ -10,7 +10,6 @@ import { EditorSaveBar, EditorSection, EditorSectionIndex } from "@checkstack/ui
 import {
   EDITOR_SECTIONS,
   SECTION_TITLES,
-  createSaveLabel,
   sectionAnchor,
   type EditorSectionId,
 } from "../src/components/editor/editor-sections.logic";
@@ -38,6 +37,8 @@ const strategies: HealthCheckStrategyDto[] = [
     displayName: "HTTP",
     category: "networking",
     categoryLabel: "Networking",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
     templates: [
@@ -56,6 +57,8 @@ const strategies: HealthCheckStrategyDto[] = [
     displayName: "TCP",
     category: "networking",
     categoryLabel: "Networking",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
     templates: [{ id: "port", label: "Port", icon: "Plug", featured: 1, collectors: [] }],
@@ -66,6 +69,8 @@ const strategies: HealthCheckStrategyDto[] = [
     description: "Resolve a name and check the records.",
     category: "networking",
     categoryLabel: "Networking",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 0,
     configSchema: { type: "object", properties: {} },
   },
@@ -115,7 +120,7 @@ function SectionsDemo() {
           expanded={expanded.includes("rules")}
           onExpandedChange={toggle("rules")}
           issueCount={1}
-          summary="2 rules across 1 check item"
+          summary="2 rules"
         >
           <p className="text-sm">One rule editor per check item.</p>
         </EditorSection>
@@ -184,11 +189,11 @@ export const SaveFooterWithBlockers: Story = {
   render: () => (
     <EditorSaveBar
       mode="create"
-      createLabel={createSaveLabel({ systemCount: 1 })}
+      createLabel="Create health check"
       summary={["HTTP check on api.example.com every minute", "Runs on Payments API"]}
       issues={[
-        { section: "what", anchor: "hc-name-name", message: "Enter a name" },
-        { section: "rules", anchor: "hc-rules-1", message: "Fix the rules of HTTP request" },
+        { section: "what", anchor: "hc-name-name", message: "Enter a name." },
+        { section: "rules", anchor: "hc-rules-1", message: "Fix the rules of HTTP request." },
       ]}
       dirty
       pending={false}
@@ -204,9 +209,10 @@ export const SaveFooterWithoutSystem: Story = {
   render: () => (
     <EditorSaveBar
       mode="create"
-      createLabel={createSaveLabel({ systemCount: 0 })}
+      createLabel="Create health check"
       summary={["HTTP check on api.example.com every minute"]}
-      warning="This check will not run until you assign a system."
+      warning="Choose a system, or it will not run yet."
+      warningAnchor="hc-systems"
       issues={[]}
       dirty
       pending={false}

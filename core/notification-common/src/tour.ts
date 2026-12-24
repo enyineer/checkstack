@@ -31,7 +31,7 @@ export const notificationTourContribution = defineTourContribution({
         id: "bell",
         title: "Read your inbox",
         text: "The bell in the top bar holds your notifications. Mark them read or remove them when you are done.",
-        anchor: navAnchor(IaNodes.settings),
+        anchor: "notification.bell",
       },
       {
         id: "subscribe",
@@ -55,8 +55,8 @@ export const notificationTourContribution = defineTourContribution({
       order: 29,
       step: {
         id: "enable-channel",
-        title: "Set up how Checkstack sends alerts (admin)",
-        text: "Channels such as email or chat ship switched off. Turn one on for everyone under Settings, Notification routing, so people can connect it.",
+        title: "Choose how alerts are sent",
+        text: "Email and chat are switched off at first. Turn one on for everyone under Settings, Notification routing.",
         anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.routing,
         gate: notificationContract.updateDeliveryStrategy,
@@ -67,8 +67,8 @@ export const notificationTourContribution = defineTourContribution({
       order: 30,
       step: {
         id: "connect-channel",
-        title: "Choose how you get alerts",
-        text: "Link a channel such as email or chat in your notification settings so you hear about problems without watching Home.",
+        title: "Get your alerts by email or chat",
+        text: "Connect your own email or chat, so you hear about problems without watching Home.",
         anchor: navAnchor(IaNodes.settings),
         route: notificationRoutes.routes.settings,
         // Personal feature: every signed-in person can link a channel.

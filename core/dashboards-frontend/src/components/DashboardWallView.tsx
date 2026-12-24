@@ -211,7 +211,7 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
   return (
     <div
       className="flex flex-col gap-3 overflow-hidden [&_*]:[scrollbar-width:none] [&_*::-webkit-scrollbar]:hidden"
-      style={{ height: `calc(100dvh - ${PAGE_PADDING})` }}
+      style={{ height: `calc(100dvh / var(--wall-zoom, 1) - ${PAGE_PADDING})` }}
       data-testid="dashboard-wall-view"
     >
       <header className="flex shrink-0 flex-wrap items-end justify-between gap-4">

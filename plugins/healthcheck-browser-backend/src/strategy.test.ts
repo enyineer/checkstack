@@ -12,7 +12,7 @@ import { TRACKER_BLOCKLIST } from "./worker/domain-block";
 const unavailable = {
   available: false as const,
   code: "no-browser" as const,
-  reason: "This server can't run browser checks.",
+  reason: "No browser is installed here.",
   detail: "This node has no browser.",
 };
 const available = { available: true as const, executablePath: "/usr/bin/chromium" };
@@ -65,7 +65,12 @@ describe("browser strategy config", () => {
 describe("browser strategy readiness and availability", () => {
   it("reports why a node cannot run browsers", () => {
     const strategy = new BrowserHealthCheckStrategy({ assess: () => unavailable });
-    expect(strategy.readiness()).toEqual({ ready: false, reason: unavailable.reason });
+    expect(strategy.readiness()).toEqual({
+      ready: false,
+      code: "missing",
+      needs: "browser",
+      reason: unavailable.reason,
+    });
     expect(new BrowserHealthCheckStrategy({ assess: () => available }).readiness()).toEqual({ ready: true });
   });
 
@@ -75,7 +80,7 @@ describe("browser strategy readiness and availability", () => {
       BrowserUnavailableError,
     );
     await expect(strategy.createClient({ config: { timeout: 30_000 } })).rejects.toThrow(
-      "This server can't run browser checks.",
+      "No browser is installed here.",
     );
   });
 

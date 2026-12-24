@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { PUBLIC_GATE } from "@checkstack/common";
 import {
   ExtensionComponent,
+  PANEL_SCROLL_ATTRIBUTE,
   ShellRightPanelSlot,
   accessApiRef,
   useApi,
@@ -262,7 +263,7 @@ function BottomDock({
           <IconButton onClick={close} label={`Close ${name}`} icon={<X />} />
         </div>
       </div>
-      <div id={bodyId} className="min-h-0 flex-1 overflow-y-auto">
+      <div id={bodyId} {...{ [PANEL_SCROLL_ATTRIBUTE]: "" }} className="min-h-0 flex-1 overflow-y-auto">
         {children}
       </div>
     </aside>
@@ -330,7 +331,7 @@ function OpenPanel({
               {label} panel
             </SheetDescription>
           </SheetHeader>
-          <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <div {...{ [PANEL_SCROLL_ATTRIBUTE]: "" }} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
             {body}
           </div>
         </SheetContent>
@@ -354,7 +355,7 @@ function OpenPanel({
         />
       </div>
       {/* Its own scroll area: nothing in it pins below the app's top bar. */}
-      <div className="min-h-0 flex-1 overflow-y-auto [--page-gutter:0px] [--shell-top-offset:0px]">
+      <div {...{ [PANEL_SCROLL_ATTRIBUTE]: "" }} className="min-h-0 flex-1 overflow-y-auto [--page-gutter:0px] [--shell-top-offset:0px]">
         {body}
       </div>
     </aside>

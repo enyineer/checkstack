@@ -27,9 +27,6 @@ function disabledReason({
 }): string | null {
   if (loading) return "Checking who is on call";
   if (!result) return loadErrorText({ thing: "who is on call" });
-  if (!result.attached) {
-    return "Nobody is on call for this system: attach an on-call schedule first";
-  }
   if (result.unknownReason) {
     return `Who is on call is unknown: ${result.unknownReason}`;
   }
@@ -49,8 +46,8 @@ export interface PageOnCallButtonProps {
  * every channel they use, and escalates until somebody acknowledges.
  *
  * Renders nothing until the access verdict is known (no flash) and nothing
- * when the caller may not page. Disabled with a reason while nobody is
- * attached to the system.
+ * when the caller may not page, or when nobody is set up to be on call for the
+ * system. Disabled with a reason while the answer is not known.
  */
 export const PageOnCallButton: React.FC<PageOnCallButtonProps> = ({
   systemId,
@@ -73,9 +70,12 @@ export const PageOnCallButton: React.FC<PageOnCallButtonProps> = ({
   });
   if (page.accessLoading || !page.allowed) return null;
 
+  const result = readyData(onCall);
+  if (result && !result.attached) return null;
+
   const reason = disabledReason({
     loading: onCall.state === "loading" || onCall.state === "idle",
-    result: readyData(onCall),
+    result,
   });
   const disabled = reason !== null;
 

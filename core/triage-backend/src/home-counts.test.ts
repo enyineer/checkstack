@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { AuthUser } from "@checkstack/backend-api";
 import { defineAccessRule, testPluginMetadata } from "@checkstack/common";
-import type { TriageIssue, TriageIssueDraft } from "@checkstack/triage-common";
+import type { TriageIssueDraft } from "@checkstack/triage-common";
 import type { TriageAckStore } from "./ack-store";
 import { createTriageRegistry } from "./registry";
 import { createTriageService, type TriageSourceCache } from "./service";
@@ -75,25 +75,14 @@ describe("earlySignalSystemIds", () => {
 });
 
 describe("countOutsideScope", () => {
-  const issue = (systemId: string, status: TriageIssue["status"], environmentId: string | null = null) =>
-    ({ id: `i-${systemId}`, systemId, status, environmentId }) as TriageIssue;
-
   it("counts down and degraded groups, plus the downstream systems folded under them", () => {
-    const issuesBySystem = new Map<string, TriageIssue[]>([
-      ["s1", [issue("s1", "down")]],
-      ["s2", [issue("s2", "degraded")]],
-      ["s3", [issue("s3", "down")]],
-      ["s4", [issue("s4", "maintenance")]],
-    ]);
     expect(
       countOutsideScope({
         groups: [
-          { systemId: "s1", status: "down", downstreamSystemIds: ["s3"] },
-          { systemId: "s2", status: "degraded", downstreamSystemIds: [] },
-          { systemId: "s4", status: "maintenance", downstreamSystemIds: [] },
+          { systemId: "s", status: "down", downstream: [{ systemId: "s3", status: "down", since: null }] },
+          { systemId: "s", status: "degraded", downstream: [] },
+          { systemId: "s", status: "maintenance", downstream: [] },
         ],
-        issuesBySystem,
-        environmentId: null,
       }),
     ).toEqual({ down: 2, degraded: 1 });
   });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
+  byUrgency,
   filterBySystem,
   incidentDisplayId,
   openIncidentBadgeLabel,
@@ -38,5 +39,33 @@ describe("filterBySystem", () => {
     expect(
       filterBySystem({ items, systemId: "b" }).map((item) => item.id),
     ).toEqual(["2"]);
+  });
+});
+
+describe("byUrgency", () => {
+  const incident = (
+    id: string,
+    severity: "minor" | "major" | "critical",
+    status: "investigating" | "resolved",
+    day: number,
+  ) => ({ id, severity, status, createdAt: new Date(Date.UTC(2026, 0, day)) });
+
+  it("puts open incidents first, the worst of them on top, then the newest", () => {
+    const items = [
+      incident("resolved-critical", "critical", "resolved", 9),
+      incident("major-old", "major", "investigating", 1),
+      incident("resolved-minor-newer", "minor", "resolved", 10),
+      incident("major-new", "major", "investigating", 5),
+      incident("critical", "critical", "investigating", 2),
+    ];
+    expect(byUrgency({ items }).map((item) => item.id)).toEqual([
+      "critical",
+      "major-new",
+      "major-old",
+      "resolved-minor-newer",
+      "resolved-critical",
+    ]);
+    // The list it was given stays as it is.
+    expect(items[0]?.id).toBe("resolved-critical");
   });
 });

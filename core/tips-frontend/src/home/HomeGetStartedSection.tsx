@@ -75,6 +75,7 @@ export function useGetStartedState(): {
             actionHref: step.action?.gate === step.gate ? step.action?.href : undefined,
           }),
           done: done && !done.loading ? done.allowed : undefined,
+          unknown: done?.loading ?? false,
         };
       },
     );
@@ -94,7 +95,11 @@ export function useGetStartedState(): {
 
   // Not signed in, still loading or failed (no answer is no checklist): never
   // a checklist that may be wrong. A guest has no tour.
-  const ready = model.ready && !tip.isLoading && teams !== undefined;
+  const ready =
+    model.ready &&
+    !tip.isLoading &&
+    teams !== undefined &&
+    steps.every((step) => !step.unknown);
 
   return { ready, view, dismiss: tip.dismiss };
 }

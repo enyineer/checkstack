@@ -135,7 +135,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.catalog, name: "systems-table", route: "/systems", state: "Systems, table view", variants: D });
   add({ area: A.catalog, name: "systems-grouped", route: "/systems", state: "Systems, grouped view", pre: clickText(/^Grouped$/) });
   add({ area: A.catalog, name: "systems-preview-drawer", route: "/systems", state: "System preview drawer open", pre: async (p) => { await p.getByRole("button", { name: /^Preview checkout-api/ }).first().click(); await p.waitForTimeout(1200); } });
-  add({ area: A.catalog, name: "systems-configure", route: "/systems", state: "Systems > Configure", pre: clickText(/^Configure$/) });
+  add({ area: A.catalog, name: "systems-configure", route: "/systems", state: "Systems > Edit list", pre: clickText(/^Edit list$/) });
   add({ area: A.catalog, name: "systems-new", route: "/systems/new", state: "New system form (empty)" });
   add({ area: A.catalog, name: "groups", route: "/systems/groups", state: "Groups" });
   add({ area: A.catalog, name: "environments", route: "/systems/environments", state: "Environments" });
@@ -333,9 +333,9 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.home, name: "overlay-user-menu", route: "/", state: "User menu open", pre: async (p) => { await p.getByRole("button", { name: /Alex Rivera/ }).first().click({ timeout: 6000 }); await p.waitForTimeout(500); } });
   add({ area: A.home, name: "overlay-assistant-panel", route: "/", state: "Assistant side panel open", pre: async (p) => { await p.getByRole("button", { name: /assistant/i }).first().click(); await p.waitForTimeout(1200); } });
   add({ area: A.home, name: "overlay-environment-picker", route: "/", state: "Environment picker open", pre: async (p) => { await p.getByRole("button", { name: /environments/i }).first().click(); await p.waitForTimeout(600); } });
-  add({ area: A.home, name: "home-sections-expanded", route: "/", state: "Home with Reliability, Announcements and Welcome cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/, /^Welcome to Checkstack/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
+  add({ area: A.home, name: "home-sections-expanded", route: "/", state: "Home with Reliability and Announcements cards expanded", pre: async (p) => { for (const n of [/^Reliability/, /^Announcements/]) { await p.getByRole("button", { name: n }).first().click({ timeout: 6000 }).catch(() => {}); await p.waitForTimeout(500); } } });
   add({ area: A.home, name: "overlay-keyboard-shortcuts", route: "/", state: "Keyboard shortcuts dialog (desktop only: the button is max-md:hidden)", pre: clickText(/^Keyboard shortcuts/), variants: ["desktop"] });
-  add({ area: A.home, name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Welcome to Checkstack/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(600); await p.getByRole("button", { name: /Take the full tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
+  add({ area: A.home, name: "overlay-tour", route: "/", state: "Guided tour started from the welcome card", pre: async (p) => { await p.getByRole("button", { name: /Take the tour/ }).first().click({ timeout: 8000 }); await p.waitForTimeout(1500); }, variants: ["desktop"] });
   const dialogs: [string, string, string, RegExp][] = [
     [A.catalog, "groups-new-dialog", "/systems/groups", /^(New|Add|Create)/i],
     [A.catalog, "groups-delete-dialog", "/systems/groups", /^Delete Payments$/],
@@ -366,7 +366,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   }
   // Delete lives in the row's "More actions" menu, not on a button of its own.
   add({ area: A.checks, name: "dialog-health-check-delete-dialog", route: "/health-checks", state: "Delete confirmation opened from the first row's More actions menu", pre: async (p) => { await p.locator("main").getByRole("button", { name: "More actions" }).first().click({ timeout: 8000 }); await p.waitForTimeout(400); await p.getByText("Delete", { exact: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
-  for (const f of ["Open", "Early signals", "Suppressed", "History"]) {
+  for (const f of ["Open", "Possible", "Ignored", "History"]) {
     add({ area: A.signals, name: `anomalies-filter-${f.toLowerCase().replaceAll(' ', "-")}`, route: "/anomalies", state: `Anomalies filter: ${f}`, pre: clickText(new RegExp(`^${f}`)), variants: ["desktop"] });
   }
   add({ area: A.home, name: "overlay-sidebar-collapsed", route: "/", state: "Sidebar collapsed", pre: async (p) => { await p.getByRole("button", { name: /collapse/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(600); }, variants: ["desktop"] });

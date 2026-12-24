@@ -87,7 +87,7 @@ setup: async ({ config, identity, fire }) => {
 
 ### Where the editor lists a trigger (`pickerGroup`)
 
-The editor's trigger picker has two tabs: **Outcomes** (purpose-specific outcomes, worded as what happens) and **Advanced: events** (every other trigger). Outcome triggers are always on **Outcomes**. A plain trigger goes to **Advanced: events** unless it declares `pickerGroup: "outcomes"`: set that for a moment users care about in its own right, such as a problem opening or closing. It is listed on **Outcomes** under its `category`, as a trigger only (never a condition), and is hidden while a target is picked there, since a plain trigger takes no target. The value reaches the editor as `TriggerInfo.pickerGroup`; it has no runtime effect.
+The editor's trigger picker has two tabs: **Outcomes** (purpose-specific outcomes, worded as what happens) and **Events** (every other trigger). Outcome triggers are always on **Outcomes**. A plain trigger goes to **Events** unless it declares `pickerGroup: "outcomes"`: set that for a moment users care about in its own right, such as a problem opening or closing. It is listed on **Outcomes** under its `category`, as a trigger only (never a condition), and is hidden while a target is picked there, since a plain trigger takes no target. The value reaches the editor as `TriggerInfo.pickerGroup`; it has no runtime effect.
 
 ```ts
 triggers.register(

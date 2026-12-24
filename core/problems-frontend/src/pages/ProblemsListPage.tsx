@@ -6,12 +6,14 @@ import { ProblemsApi } from "@checkstack/problems-common";
 import {
   Button,
   PageLayout,
+  SearchInput,
   SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  useDebouncedValue,
 } from "@checkstack/ui";
 import { ProblemsList } from "../components/ProblemsList";
 import {
@@ -50,7 +52,7 @@ export function ProblemsListPage() {
   // so a filtered list can be shared, bookmarked and survives a reload.
   const [searchParams, setSearchParams] = useSearchParams();
   const filters = parseProblemsFilters({ searchParams });
-  const { view, systemId, kindId } = filters;
+  const { view, systemId, kindId, search } = filters;
   const update = (patch: Partial<typeof filters>) =>
     setSearchParams(
       (prev) =>
@@ -61,12 +63,14 @@ export function ProblemsListPage() {
   const kinds = readyData(client.listProblemKinds.useGatedQuery({}));
   const scope = useGlobalScopeOptional();
   const environmentId = scope?.environmentId ?? undefined;
-  const filtered = systemId !== undefined || kindId !== undefined;
+  // Typed text reaches the server once the typing pauses.
+  const searched = useDebouncedValue(search?.trim() || undefined, 250);
+  const filtered =
+    systemId !== undefined || kindId !== undefined || searched !== undefined;
   return (
     <PageLayout
       title="Problems"
-      maxWidth="5xl"
-      subtitle="Things that went wrong: failing now, recovering, failing on and off, or closed."
+      subtitle="Things that went wrong, from the moment they start until they are over."
       actions={
         <SegmentedControl
           value={view}
@@ -77,7 +81,13 @@ export function ProblemsListPage() {
         />
       }
     >
-      <div className="mb-4 grid gap-2 sm:grid-cols-2" data-testid="problems-filters">
+      <div className="mb-4 grid gap-2 sm:grid-cols-3" data-testid="problems-filters">
+        <SearchInput
+          what="problems"
+          value={search ?? ""}
+          maxLength={200}
+          onValueChange={(next) => update({ search: next || undefined })}
+        />
         <ScopedResourcePicker
           resourceType={SYSTEM_RESOURCE_TYPE}
           action="read"
@@ -109,14 +119,15 @@ export function ProblemsListPage() {
         countView={view}
         {...(systemId ? { systemIds: [systemId] } : {})}
         {...(kindId ? { kindIds: [kindId] } : {})}
+        {...(searched ? { search: searched } : {})}
         {...(environmentId ? { environmentId } : {})}
         limit={100}
         emptyTitle={view === "active" ? "No open problems" : "No problems"}
         emptyDescription={
           filtered
-            ? "No problems match these filters. Clear a filter to see more."
+            ? "No problems match these filters. Clear one to see more."
             : view === "active"
-              ? "Nothing is failing right now. Problems open when something fails, for example a health check."
+              ? "Nothing is wrong right now. A problem opens when something fails, for example a health check."
               : "No problems match this view."
         }
         emptyActions={

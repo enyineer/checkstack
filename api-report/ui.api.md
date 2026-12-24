@@ -927,12 +927,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, warningAnchor, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; warningAnchor?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -958,6 +958,11 @@ function EditorSectionIndex({ sections, issues, active, onJump, }: EditorSection
 ### EditorSectionIndexProps
 ```ts
 interface EditorSectionIndexProps { sections: ReadonlyArray<EditorSectionDef & { anchor: string; }>; issues: Readonly<Record<string, number>>; active?: string; onJump: (anchor: string) => void; }
+```
+
+### EditorSectionJump
+```ts
+function EditorSectionJump({ sections, issues, onJump, }: Omit<EditorSectionIndexProps, "active">): React.ReactElement
 ```
 
 ### EditorSectionProps
@@ -993,6 +998,16 @@ const EmptyState: React.FC<EmptyStateProps>
 ### ErrorDetailsProvider
 ```ts
 function ErrorDetailsProvider({ show, children, }: { show: boolean; children: React.ReactNode; }): React.ReactElement
+```
+
+### EventDetailLayout
+```ts
+function EventDetailLayout({ notice, figure, badge, facts, description, updates, related, links, systems, access, }: EventDetailLayoutProps): React.ReactElement
+```
+
+### EventDetailLayoutProps
+```ts
+interface EventDetailLayoutProps { notice?: React.ReactNode; figure: { label: string; value: string; }; badge?: React.ReactNode; facts: ReadonlyArray<Fact | null | undefined | false>; description?: React.ReactNode; updates: React.ReactNode; related?: React.ReactNode; links?: React.ReactNode; systems: ReadonlyArray<{ id: string; label: string; to: string; }>; access?: React.ReactNode; }
 ```
 
 ### Fact
@@ -1482,7 +1497,7 @@ const MarkdownEditor: React.FC<MarkdownEditorProps>
 
 ### MarkdownEditorProps
 ```ts
-interface MarkdownEditorProps { value: string; onValueChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
+interface MarkdownEditorProps { value: string; onValueChange: (value: string) => void; placeholder?: string; rows?: number; id?: string; disabled?: boolean; invalid?: boolean; ariaDescribedBy?: string; showToolbar?: boolean; onMentionSearch?: (props: { query: string; }) => Promise<MarkdownMentionOption[]>; className?: string; }
 ```
 
 ### MarkdownMentionOption
@@ -1508,6 +1523,16 @@ function MenuList({ ariaLabel, onClose, className, children }: MenuListProps): R
 ### MenuListProps
 ```ts
 interface MenuListProps { ariaLabel: string; onClose?: () => void; className?: string; children: React.ReactNode; }
+```
+
+### MetaLine
+```ts
+function MetaLine({ facts, className }: MetaLineProps): React.ReactElement | null
+```
+
+### MetaLineProps
+```ts
+interface MetaLineProps { facts: ReadonlyArray<React.ReactNode>; className?: string; }
 ```
 
 ### MinWidthColumn
@@ -2090,11 +2115,6 @@ interface RuleFlip { ruleId: string; label: string; before: string; after: strin
 const SEARCH_TRIGGER_LABEL: "Search..."
 ```
 
-### SHELL_STICKY_TOP_CLASS
-```ts
-const SHELL_STICKY_TOP_CLASS: "top-[var(--shell-top-offset,0px)]"
-```
-
 ### STEP_SELECTED_CLASS
 ```ts
 const STEP_SELECTED_CLASS: "border-primary ring-2 ring-primary/40"
@@ -2510,6 +2530,11 @@ interface ShellScrollDocument { querySelector: (selector: string) => Element | n
 interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHeight: number; viewportTop: number; }
 ```
 
+### ShowMoreRow
+```ts
+const ShowMoreRow: React.FC<{ hidden: number; } & ({ to: string; expanded?: undefined; onToggle?: undefined; } | { to?: undefined; expanded: boolean; onToggle: () => void; })>
+```
+
 ### ShownOnceDialog
 ```ts
 function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement
@@ -2688,11 +2713,6 @@ interface StatusUpdateTimelineProps<TStatus extends string, T extends StatusUpda
 ### StepBadge
 ```ts
 const StepBadge: React.FC<StepBadgeProps>
-```
-
-### StepBadgeDescription
-```ts
-interface StepBadgeDescription { status: StatusOrNeutral; parts: string[]; ariaLabel: string; }
 ```
 
 ### StepBadgeProps
@@ -3405,11 +3425,6 @@ function deriveServerFieldErrors({ issues, schema, }: { issues: ServerValidation
 function describeFormPart({ schema, values, part, keepExistingSecretFields, }: { schema: JsonSchema; values: Record<string, unknown>; part: FormPart; keepExistingSecretFields?: string[]; }): { fieldCount: number; changed: string[]; hasErrors: boolean; }
 ```
 
-### describeStepBadge
-```ts
-function describeStepBadge({ status, durationMs, variableCount, }: { status: StepRunStatus; durationMs?: number; variableCount?: number; }): StepBadgeDescription
-```
-
 ### detectPreset
 ```ts
 function detectPreset(range: DateRange): DateRangePreset
@@ -3428,6 +3443,11 @@ function displayOrderOf<T extends StepTypeOptionBase>(options: readonly T[]): T[
 ### editorSectionAnchor
 ```ts
 function editorSectionAnchor({ prefix, section, }: { prefix: string; section: string; }): string
+```
+
+### findFieldElement
+```ts
+function findFieldElement({ id }: { id: string; }): HTMLElement | undefined
 ```
 
 ### focusRing
@@ -3735,6 +3755,11 @@ function resolveEffectiveStatuses<TStatus extends string>(statusChanges: Readonl
 function resolveIntlZone({ preference, }: { preference: TimeZonePreference; }): string | undefined
 ```
 
+### resolveLocalResources
+```ts
+function resolveLocalResources({ items, ids, }: { items: readonly PickableResource[]; ids: readonly string[]; }): SelectedResource[]
+```
+
 ### resolveSystemLabel
 ```ts
 function resolveSystemLabel({ systems, systemId, }: { systems: ReadonlyArray<{ id: string; name: string; }>; systemId: string; }): string
@@ -3757,7 +3782,7 @@ function scrollShellTo({ top, behavior, doc, }: { top: number; behavior?: Scroll
 
 ### scrollToEditorAnchor
 ```ts
-function scrollToEditorAnchor({ anchor, isSection, }: { anchor: string; isSection: boolean; }): void
+function scrollToEditorAnchor({ anchor, isSection, }: { anchor: string; isSection: boolean; }): boolean
 ```
 
 ### searchLocalResources
@@ -3798,6 +3823,11 @@ function setTimeZonePreference({ preference, }: { preference: TimeZonePreference
 ### settleHighlight
 ```ts
 function settleHighlight({ ids, current, }: { ids: readonly string[]; current: string | undefined; }): string | undefined
+```
+
+### shortSystemNames
+```ts
+function shortSystemNames({ names }: { names: readonly string[]; }): string
 ```
 
 ### splitSchemaSections
@@ -3843,6 +3873,11 @@ function stripMarkdown(markdown: string): string
 ### subscribeShellScroll
 ```ts
 function subscribeShellScroll({ onScroll, doc, }: { onScroll: () => void; doc?: Document | undefined; }): () => void
+```
+
+### systemsColumn
+```ts
+function systemsColumn<TData>({ names, ...overrides }: { names: (row: TData) => readonly string[]; } & FactOverrides<TData>): ListFactColumn<TData>
 ```
 
 ### tableMinWidth

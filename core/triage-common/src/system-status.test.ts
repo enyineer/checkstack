@@ -13,12 +13,19 @@ describe("sinceFromGroups", () => {
   it("maps each group to when its problem began", () => {
     const since = sinceFromGroups({
       groups: [
-        { systemId: "a", since: "2026-12-07T10:00:00.000Z" },
-        { systemId: "b", since: null },
-        { systemId: "c", since: "not a date" },
+        {
+          systemId: "a",
+          since: "2026-12-07T10:00:00.000Z",
+          downstream: [
+            { systemId: "folded", status: "down", since: "2026-12-07T11:00:00.000Z" },
+          ],
+        },
+        { systemId: "b", since: null, downstream: [] },
+        { systemId: "c", since: "not a date", downstream: [] },
       ],
     });
     expect(since.get("a")?.toISOString()).toBe("2026-12-07T10:00:00.000Z");
+    expect(since.get("folded")?.toISOString()).toBe("2026-12-07T11:00:00.000Z");
     expect(since.get("b")).toBeNull();
     expect(since.get("c")).toBeNull();
     expect(since.has("d")).toBe(false);
@@ -28,8 +35,12 @@ describe("sinceFromGroups", () => {
 describe("verdictsFromGroups / overlayStatusVerdicts", () => {
   const verdicts = verdictsFromGroups({
     groups: [
-      { systemId: "major", status: "down" },
-      { systemId: "minor", status: null },
+      {
+        systemId: "major",
+        status: "down",
+        downstream: [{ systemId: "folded", status: "degraded", since: null }],
+      },
+      { systemId: "minor", status: null, downstream: [] },
     ],
   });
 
@@ -37,6 +48,8 @@ describe("verdictsFromGroups / overlayStatusVerdicts", () => {
     expect(verdicts.get("major")).toBe("down");
     expect(verdicts.get("minor")).toBeNull();
     expect(verdicts.has("clean")).toBe(false);
+    // Folded under "major", but it still has a status of its own.
+    expect(verdicts.get("folded")).toBe("degraded");
   });
 
   it("a system with healthy checks and an open major incident is down", () => {

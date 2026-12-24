@@ -46,7 +46,7 @@ export const containerConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.endpoint }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently probe an empty endpoint).
-  endpoint: configString({ "x-templatable": true })
+  endpoint: configString({ "x-templatable": true, "x-placeholder": "http://socket-proxy:2375" })
     .min(1)
     .max(MAX_URL_CHARS)
     .default("http://socket-proxy:2375")
@@ -161,6 +161,8 @@ export class ContainerHealthCheckStrategy
   description =
     "Check a Docker or Podman container through a read-only socket proxy (the raw socket is never exposed)";
   category = StrategyCategory.CONTAINERIZATION;
+  connectionIsTheCheck = true;
+  example = "the status of the container";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

@@ -42,14 +42,15 @@ describe("buildSloDigestNotification", () => {
     ]);
   });
 
-  test("lists best and worst performers by system name, falling back to the id", () => {
+  test("lists best and worst performers by system name, never by a raw id", () => {
     const n = buildSloDigestNotification({ digest, systemNames: names });
     expect(n.body).toContain("**Best performers**");
-    expect(n.body).toContain("- Payments API: 99.99% available, 12 day streak");
-    // No name known: the id is shown; no streak: no streak suffix.
-    expect(n.body).toContain("- sys-b: 99.9% available\n");
-    expect(n.body).toContain("**Least error budget left**");
-    expect(n.body).toContain("- Checkout: 0% of the budget left, 98.5% available");
+    expect(n.body).toContain("- Payments API: up 99.98%, 12 days on target");
+    // No name known: a plain phrase; no streak: no streak suffix.
+    expect(n.body).toContain("- A deleted system: up 99.9%\n");
+    expect(n.body).not.toContain("sys-");
+    expect(n.body).toContain("**Least downtime left**");
+    expect(n.body).toContain("- Checkout: 0% of the allowed downtime left, up 98.5%");
   });
 
   test("a breaching week is a warning with the count in the title, never critical", () => {

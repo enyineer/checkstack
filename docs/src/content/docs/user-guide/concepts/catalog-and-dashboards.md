@@ -23,7 +23,7 @@ An **issue** is one piece of "needs attention" state that a feature reports abou
 |--------|----------------|
 | [Health checks](/checkstack/user-guide/concepts/health-checks/) | A check is failing or degraded, one issue per check and environment. |
 | [Incidents](/checkstack/user-guide/concepts/incidents/) | An incident is open against the system. |
-| [SLOs](/checkstack/user-guide/concepts/slo/) | An objective is breaching or its error budget is at risk. |
+| [SLOs](/checkstack/user-guide/concepts/slo/) | An SLO is missed or has little downtime left. The system reads Degraded, never Down. |
 | [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/) | A metric is behaving unusually. |
 | Dependencies | An upstream system the system relies on has a problem. |
 | [Maintenances](/checkstack/user-guide/concepts/maintenances/) | A maintenance window is active for the system. |

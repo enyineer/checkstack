@@ -1,9 +1,12 @@
 import { formatDateTime } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
 import {
+  RUN_RESULT_LABELS,
   automationRoutes,
+  runResult,
   sampleEventPayload,
   type ExampleScopeResult,
+  type RunOutcome,
   type TriggerInfo,
 } from "@checkstack/automation-common";
 
@@ -125,15 +128,12 @@ export function exampleScopeQueryInput({
     : { automationId };
 }
 
-/** "10/12/2026, 14:02:11 - failed" */
-export function runOptionLabel({
+/** "10/12/2026, 14:02:11 - Finished with errors" */
+function runOptionLabel({
   startedAt,
-  status,
-}: {
-  startedAt: Date | string;
-  status: string;
-}): string {
-  return `${formatDateTime(startedAt)} - ${status}`;
+  ...outcome
+}: RunOutcome & { startedAt: Date | string }): string {
+  return `${formatDateTime(startedAt)} - ${RUN_RESULT_LABELS[runResult(outcome)]}`;
 }
 
 export interface RunOption {
@@ -150,7 +150,7 @@ export function buildRunOptions({
   choice,
   result,
 }: {
-  runs: ReadonlyArray<{ id: string; startedAt: Date | string; status: string }>;
+  runs: ReadonlyArray<RunOutcome & { id: string; startedAt: Date | string }>;
   choice: ExampleDataChoice;
   result: ExampleScopeResult | undefined;
 }): RunOption[] {
@@ -163,10 +163,7 @@ export function buildRunOptions({
   }
   const label =
     result?.runId === choice.runId && result.runAt
-      ? runOptionLabel({
-          startedAt: result.runAt,
-          status: result.runStatus ?? "run",
-        })
+      ? formatDateTime(result.runAt)
       : `Run ${choice.runId.slice(0, 8)}`;
   return [{ key: choiceKey({ choice }), label }, ...options];
 }
@@ -185,7 +182,7 @@ export function describeExampleSource({
 }): { text: string; tone: ExampleSourceTone } {
   if (choice.kind === "schema") {
     return {
-      text: "Values are built from each trigger's schema. They are not real data.",
+      text: "These are made-up values, not real data.",
       tone: "info",
     };
   }
@@ -194,21 +191,20 @@ export function describeExampleSource({
   }
   if (result.missingRunId) {
     return {
-      text: "The run you picked is no longer stored, so its data cannot be used. The test tools use an example built from the trigger's schema instead.",
+      text: "The run you picked is no longer stored, so its data cannot be used. The test tools use a made-up example instead.",
       tone: "warning",
     };
   }
   if ((result.source === "run" || result.source === "last-run") && result.runAt) {
     const when = formatDateTime(result.runAt);
-    const status = result.runStatus ? `, ${result.runStatus}` : "";
     const which = result.source === "run" ? "the run" : "the latest run";
     return {
-      text: `Values come from ${which} at ${when}${status}. Fields that look like secrets are hidden.`,
+      text: `Values come from ${which} at ${when}. Fields that look like secrets are hidden.`,
       tone: "info",
     };
   }
   return {
-    text: "This automation has not run yet, so values are built from the trigger's schema. They are not real data.",
+    text: "This automation has not run yet, so these are made-up values, not real data.",
     tone: "info",
   };
 }

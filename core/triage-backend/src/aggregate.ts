@@ -9,6 +9,7 @@ import {
   severityToTone,
   worseSeverity,
   type TriageAcknowledgement,
+  type TriageDownstreamSystem,
   type TriageGroup,
   type TriageIssue,
   type TriageIssueDraft,
@@ -76,6 +77,38 @@ function earliest(a: string | null, b: string | null): string | null {
   return a <= b ? a : b;
 }
 
+/**
+ * What a kind may claim about a system. Only a kind with `canReportDown` can
+ * say Down; every other kind reads as Degraded at worst, in status and in
+ * severity, so a missed SLO never looks like an outage. Pure.
+ */
+export function capForKind({
+  kind,
+  severity,
+  status,
+}: {
+  kind: Pick<TriageIssueKindDefinition, "canReportDown">;
+  severity: TriageSeverity;
+  status: StatusKind | null;
+}): { severity: TriageSeverity; status: StatusKind | null } {
+  if (kind.canReportDown) return { severity, status };
+  return {
+    severity: severity === "critical" || severity === "error" ? "warn" : severity,
+    status: status === "down" ? "degraded" : status,
+  };
+}
+
+/** `${source}:${dedupeKey}`: the same underlying object on every system. */
+export function spanningIdOf({
+  sourceId,
+  dedupeKey,
+}: {
+  sourceId: string;
+  dedupeKey: string;
+}): string {
+  return `${sourceId}:${dedupeKey}`;
+}
+
 function toIssue({
   sourceId,
   defaultKind: sourceKind,
@@ -92,6 +125,11 @@ function toIssue({
     draft.kind === undefined
       ? sourceKind
       : (kinds.get(draft.kind) ?? { ...OTHER_TRIAGE_ISSUE_KIND, id: draft.kind });
+  const { severity, status } = capForKind({
+    kind,
+    severity: draft.severity,
+    status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
+  });
   const issue: TriageIssue = {
     id: issueIdOf({ sourceId, systemId: draft.systemId, dedupeKey: draft.dedupeKey }),
     systemId: draft.systemId,
@@ -101,9 +139,9 @@ function toIssue({
     kind: kind.id,
     kindLabel: resolveText(kind.label),
     kindReason: resolveText(kind.reason),
-    severity: draft.severity,
-    tone: severityToTone({ severity: draft.severity }),
-    status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
+    severity,
+    tone: severityToTone({ severity }),
+    status,
     title: draft.title,
     since: draft.since ?? null,
     foldedCount: draft.foldedCount ?? 1,
@@ -123,6 +161,9 @@ function toIssue({
   }
   if (draft.causedBySystemId !== undefined) {
     issue.causedBySystemId = draft.causedBySystemId;
+  }
+  if (kind.spansSystems) {
+    issue.spanningId = spanningIdOf({ sourceId, dedupeKey: draft.dedupeKey });
   }
   return issue;
 }
@@ -376,13 +417,14 @@ export function hashFingerprint({ fingerprint }: { fingerprint: string }): strin
 export interface SystemIssueSet {
   systemId: string;
   issues: TriageIssue[];
-  downstreamSystemIds: string[];
+  downstream: TriageDownstreamSystem[];
 }
 
 /**
  * Rule 3 (downstream): a system whose ONLY issues name an upstream cause
  * (`causedBySystemId`, set by the dependency source) caused by upstream systems that are themselves in the list WITH a problem of their
- * own folds under the first such upstream ("Affected downstream: N"). In a
+ * own folds under the first such upstream ("Affected downstream: N"). It keeps
+ * its own status there, so a surface that shows it on its own row still knows it. In a
  * dependency cycle where both sides only have dependency issues, neither is a
  * root, so nothing is hidden.
  */
@@ -400,7 +442,7 @@ export function foldDownstream({
   const out = new Map(
     sets.map((s) => [
       s.systemId,
-      { ...s, downstreamSystemIds: [...s.downstreamSystemIds] },
+      { ...s, downstream: [...s.downstream] },
     ]),
   );
   for (const set of sets) {
@@ -411,7 +453,8 @@ export function foldDownstream({
     if (!causes.every((c) => roots.has(c))) continue;
     const root = out.get(causes[0]);
     if (!root) continue;
-    root.downstreamSystemIds.push(set.systemId);
+    const { status, since } = summarize({ issues: set.issues });
+    root.downstream.push({ systemId: set.systemId, status, since });
     out.delete(set.systemId);
   }
   return [...out.values()];
@@ -496,6 +539,36 @@ export function compareGroups(a: TriageGroup, b: TriageGroup): number {
   );
 }
 
+/** The acknowledgement that still applies: none once the system got worse. */
+export function activeAcknowledgement({
+  ack,
+  descriptor,
+}: {
+  ack: StoredAck | undefined;
+  descriptor: string;
+}): TriageAcknowledgement | null {
+  if (!ack || isEscalation({ previous: ack.fingerprint, current: descriptor })) {
+    return null;
+  }
+  return { byUserId: ack.byUserId, byName: ack.byName, at: ack.at, note: ack.note };
+}
+
+/** The end of the caller's snooze that still applies, else `null`. */
+export function activeSnooze({
+  snooze,
+  descriptor,
+  now,
+}: {
+  snooze: StoredSnooze | undefined;
+  descriptor: string;
+  now: Date;
+}): string | null {
+  if (!snooze || new Date(snooze.until).getTime() <= now.getTime()) return null;
+  return isEscalation({ previous: snooze.fingerprint, current: descriptor })
+    ? null
+    : snooze.until;
+}
+
 export interface BuildGroupsResult {
   /** Visible groups, sorted. */
   groups: TriageGroup[];
@@ -536,7 +609,7 @@ export function buildGroups({
   for (const [systemId, issues] of issuesBySystem) {
     const visible = filterByEnvironment({ issues, environmentId });
     if (visible.length > 0) {
-      sets.push({ systemId, issues: visible, downstreamSystemIds: [] });
+      sets.push({ systemId, issues: visible, downstream: [] });
     }
   }
 
@@ -550,31 +623,18 @@ export function buildGroups({
     const summary = summarize({ issues });
     const description = describe.get(set.systemId);
 
-    let acknowledgement: TriageAcknowledgement | null = null;
     const ack = acks.get(set.systemId);
-    if (ack) {
-      if (isEscalation({ previous: ack.fingerprint, current: descriptor })) {
-        escalatedAckSystemIds.push(set.systemId);
-      } else {
-        acknowledgement = {
-          byUserId: ack.byUserId,
-          byName: ack.byName,
-          at: ack.at,
-          note: ack.note,
-        };
-      }
-    }
+    const acknowledgement = activeAcknowledgement({ ack, descriptor });
+    if (ack && !acknowledgement) escalatedAckSystemIds.push(set.systemId);
+    const snoozedUntil = activeSnooze({
+      snooze: snoozes.get(set.systemId),
+      descriptor,
+      now,
+    });
 
-    let snoozedUntil: string | null = null;
-    const snooze = snoozes.get(set.systemId);
-    if (
-      snooze &&
-      new Date(snooze.until).getTime() > now.getTime() &&
-      !isEscalation({ previous: snooze.fingerprint, current: descriptor })
-    ) {
-      snoozedUntil = snooze.until;
-    }
-
+    const downstream = set.downstream.toSorted((a, b) =>
+      a.systemId.localeCompare(b.systemId),
+    );
     const group: TriageGroup = {
       systemId: set.systemId,
       systemName: description?.name ?? set.systemId,
@@ -589,7 +649,7 @@ export function buildGroups({
       since: summary.since,
       issues,
       foldedTotal: summary.foldedTotal,
-      downstreamSystemIds: set.downstreamSystemIds.toSorted(),
+      downstream,
       acknowledgement,
       snoozedUntil,
       fingerprint: hashFingerprint({ fingerprint: descriptor }),

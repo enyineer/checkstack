@@ -96,6 +96,8 @@ describe("HealthCheck Router", () => {
               label: "HTTP",
               description: "Check HTTP",
               category: "networking",
+              connectionIsTheCheck: false,
+              example: "a web address",
               config: {
                 version: 1,
                 schema: z.object({}),
@@ -121,6 +123,7 @@ describe("HealthCheck Router", () => {
     const contributed = {
       id: "preset",
       label: "Preset",
+      category: "messaging" as const,
       collectors: [
         {
           collectorId: "healthcheck-http.request",
@@ -142,6 +145,8 @@ describe("HealthCheck Router", () => {
               id: "http",
               label: "HTTP",
               category: "networking",
+              connectionIsTheCheck: false,
+              example: "a web address",
               templates: [{ id: "own", label: "Own", collectors: [] }],
               config: { version: 1, schema: z.object({}) },
               aggregatedResult: { schema: z.object({}) },
@@ -167,6 +172,9 @@ describe("HealthCheck Router", () => {
       takenIds: ["own"],
     });
     expect(result[0].templates?.map((template) => template.id)).toEqual(["own", "preset"]);
+    // A template with a group of its own is listed under it (BC-54).
+    expect(result[0].templates?.[1]).toMatchObject({ category: "messaging", categoryLabel: "Messaging" });
+    expect(result[0].templates?.[0]?.category).toBeUndefined();
     expect(result[0].templates?.[1]?.collectors[0]?.assertions).toEqual(contributed.collectors[0]?.assertions);
   });
 
@@ -178,6 +186,8 @@ describe("HealthCheck Router", () => {
             id: "mainframe",
             label: "Mainframe",
             category: "database",
+            connectionIsTheCheck: false,
+            example: "a web address",
             setupInstructions: "Install the agent first.",
             docsUrl: "https://docs.example.test/mainframe",
             order: 5,
@@ -198,6 +208,8 @@ describe("HealthCheck Router", () => {
       id: "acme.mainframe",
       category: "database",
       categoryLabel: "Databases",
+      connectionIsTheCheck: false,
+      example: "a web address",
       categoryOrder: 1,
       setupInstructions: "Install the agent first.",
       docsUrl: "https://docs.example.test/mainframe",

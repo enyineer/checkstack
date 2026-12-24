@@ -20,7 +20,7 @@ const TITLE = "Coverage gaps";
  * Home's "Coverage gaps" (H, lower band): how many systems of the scope lack
  * an owner, health checks or an alert route, each a link to fix them.
  * Nothing renders at zero gaps, while loading or for a caller who may not read
- * it; a failed read says so with a Retry; a partial answer says it may be
+ * it; a failed read says so with a way to try again; a partial answer says it may be
  * missing a gap.
  */
 export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
@@ -41,7 +41,7 @@ export const CoverageGapsSection: React.FC<HomeSectionContext> = ({
           kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
-              Retry
+              Try again
             </SectionCardAction>
           }
         >

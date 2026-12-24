@@ -44,7 +44,7 @@ export const gitopsTourContribution = defineTourContribution({
 {
         id: "providers",
         title: "Open GitOps",
-        text: "Settings, GitOps lists the Git repositories Checkstack syncs from and the last result of each sync. It appears for people who can run a sync or change providers.",
+        text: "Settings, GitOps lists the Git repositories Checkstack syncs from and the last result of each sync. You see it when you may run a sync or change the repositories.",
         anchor: navAnchor(IaNodes.settings),
         route: gitopsRoutes.routes.home,
       },
@@ -63,8 +63,8 @@ export const gitopsTourContribution = defineTourContribution({
       steps: [
 {
         id: "provider",
-        title: "Create a provider",
-        text: "Point Checkstack at a repository, a branch and a path with your YAML files. Credentials are kept as secrets.",
+        title: "Connect a repository",
+        text: "Point Checkstack at a repository, a branch and a path with your YAML files. Its password or token is kept as a secret.",
         anchor: navAnchor(IaNodes.settings),
         route: gitopsRoutes.routes.home,
         action: { label: "Open GitOps", gate: gitopsContract.createProvider, href: resolveRoute(gitopsRoutes.routes.home) },
@@ -72,7 +72,7 @@ export const gitopsTourContribution = defineTourContribution({
 {
         id: "kinds",
         title: "Learn the file format",
-        text: "The Kind registry documents every kind of file Checkstack understands and checks a manifest before you commit it.",
+        text: "The GitOps page explains every file Checkstack understands, and checks a file for you before you commit it.",
         anchor: navAnchor(IaNodes.settings),
       },
 {

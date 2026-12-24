@@ -1,12 +1,7 @@
 /**
- * Pure summary-string derivation for the collapsed item cards (actions,
- * triggers, conditions) in the visual editor. Each helper turns a piece of
- * the definition into a single compact line shown under the card title in
- * its collapsed Home-Assistant-style summary row.
- *
- * Kept free of any React / `@checkstack/ui` imports so the logic is
- * unit-testable under bun (the UI barrel drags Monaco's vscode-only modules,
- * which break bun's test runner).
+ * What a card in the visual editor says under its title: one plain line about
+ * what happens ("Waits 5 minutes", "Tries 2 paths"). Never an id, a template
+ * or an expression: those belong into the open editor. Pure.
  */
 import type {
   ActionInput,
@@ -25,41 +20,63 @@ import type {
   VariablesInput,
   WaitForTriggerInput,
   WaitUntilInput,
+  OutcomeCondition,
 } from "@checkstack/automation-common";
+import { countLabel, formatDuration } from "@checkstack/common";
+import { humanizeKey } from "@checkstack/ui";
 import { actionKindOf } from "./action-helpers";
 import { kindOf } from "./condition-kind";
 import {
+  OPERATOR_META,
+  parseFilterExpression,
+  type FilterCondition,
+  type FilterLiteral,
+} from "./filter-builder";
+import {
+  forPhrase,
+  literalSystemIds,
   summarizeOutcomeCondition,
   summarizeOutcomeTrigger,
   type SubjectCardinality,
   type TargetNameLookup,
 } from "./outcomes.logic";
-import type { OutcomeCondition } from "@checkstack/automation-common";
-import { formatDuration, countLabel } from "@checkstack/common";
+
+/** Display names for the ids a definition stores. Every one may be unknown. */
+export interface SummaryNames {
+  /** Names of systems, groups, environments and teams (shared lookup). */
+  targets?: TargetNameLookup;
+  /** What an action does, from the registry ("Open a new incident"). */
+  action?: (actionId: string) => string | undefined;
+  /** A trigger's display name ("Incident resolved"). */
+  trigger?: (eventId: string) => string | undefined;
+  /** A result type's display name ("Jira issue"). */
+  result?: (typeId: string) => string | undefined;
+  /** Condition label of an outcome id ("System is in maintenance"). */
+  outcome?: (outcomeId: string) => string | undefined;
+  /** Whether runs are about one system or several. */
+  subjectCardinality?: SubjectCardinality;
+}
 
 /** Collapse internal whitespace and clip to `max` chars with an ellipsis. */
-function clip(text: string, max = 80): string {
+function clip(text: string, max = 120): string {
   const normalized = text.replaceAll(/\s+/g, " ").trim();
   if (normalized.length <= max) return normalized;
   return `${normalized.slice(0, max - 1)}…`;
 }
 
-/** Local (post-dot) name of a fully-qualified id, e.g. `plugin.foo` -> `foo`. */
-function localName(qualified: string): string {
-  return qualified.includes(".")
-    ? qualified.slice(qualified.lastIndexOf(".") + 1)
-    : qualified;
+function capitalize(text: string): string {
+  return text.length > 0 ? text[0]!.toUpperCase() + text.slice(1) : text;
+}
+
+/** Text somebody typed, with every `{{ ... }}` as an ellipsis. */
+function withoutTemplates(text: string): string {
+  return text.replaceAll(/\{\{[^{}]*\}\}/g, "…");
 }
 
 /**
- * One-line summary for a trigger's collapsed card: the trigger id plus a hint
- * of the gating filter / dwell window when set. Never the event id (it is
- * plugin-defined; the title carries its display name). Returns `undefined`
- * when there is nothing meaningful to show beyond the title.
- *
- * An outcome trigger (its registry entry is an outcome, or it carries a
- * target) reads as a sentence: "When group payments -> System becomes
- * unhealthy · every time".
+ * What a trigger's card says: when it starts a run, beyond the event the title
+ * names. An outcome trigger (its registry entry is an outcome, or it carries a
+ * target) reads "When group Payments: System becomes unhealthy, every time".
  */
 export function summarizeTrigger(
   trigger: Trigger,
@@ -68,80 +85,68 @@ export function summarizeTrigger(
     names,
   }: {
     outcomeLabel?: string;
-    /** Display names of target ids (shared lookup), for "group Payments". */
     names?: TargetNameLookup;
   } = {},
 ): string | undefined {
   if (outcomeLabel !== undefined || trigger.target !== undefined) {
     return clip(
-      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? "this trigger", names }),
-      120,
+      summarizeOutcomeTrigger({ trigger, label: outcomeLabel ?? "this happens", names }),
     );
   }
   const parts: string[] = [];
-  // The id is what `choose` branches test (`trigger.id == 'opened'`), so show
-  // it up front - otherwise that string has no visible anchor in the editor.
-  if (trigger.id) parts.push(`named "${trigger.id}"`);
-  // The event id (`automation.interval`) is plugin-defined and never shown:
-  // the card title already carries the event's display name.
-  if (trigger.filter) parts.push("with a condition");
-  if (trigger.for) parts.push("after a wait");
+  if (trigger.filter) parts.push("only when its condition is met");
+  if (trigger.for) parts.push(forPhrase(trigger.for));
   if (trigger.window) {
-    const rate = `${countLabel({ count: trigger.window.count, singular: "time" })} within ${trigger.window.minutes} min`;
-    parts.push(trigger.window.partitionBy ? `${rate}, counted per value` : rate);
+    parts.push(
+      `after it happened ${countLabel({ count: trigger.window.count, singular: "time" })} within ${formatDuration({ ms: trigger.window.minutes * 60_000 })}`,
+    );
   }
-  if (parts.length === 0) return undefined;
-  return clip(parts.join(" · "));
+  return parts.length === 0 ? undefined : clip(capitalize(parts.join(", ")));
 }
 
-/** First few stops of a human time string for a duration-ish value. */
 function summarizeDelay(value: DelayInput): string {
-  if ("template" in value.delay) {
-    return value.delay.template
-      ? `delay ${value.delay.template}`
-      : "delay (template)";
-  }
-  return `delay ${formatDuration({ ms: value.delay.seconds * 1000, style: "compact" })}`;
+  if ("template" in value.delay) return "Waits for a time worked out during the run";
+  return `Waits ${formatDuration({ ms: value.delay.seconds * 1000 })}`;
 }
 
 function summarizeStop(value: StopInput): string {
-  const reason = value.stop.reason ? `: ${value.stop.reason}` : "";
-  return `${value.stop.error ? "fail run" : "stop run"}${reason}`;
+  const reason = value.stop.reason ? `: ${withoutTemplates(value.stop.reason)}` : "";
+  return `${value.stop.error ? "Stops the run as failed" : "Stops the run"}${reason}`;
 }
 
 function summarizeVariables(value: VariablesInput): string {
-  const keys = Object.keys(value.variables);
-  if (keys.length === 0) return "no variables";
-  return `set ${keys.join(", ")}`;
+  const count = Object.keys(value.variables).length;
+  if (count === 0) return "No values yet";
+  return `Keeps ${countLabel({ count, singular: "value" })} for later steps`;
 }
 
 function summarizeChoose(value: ChooseInput): string {
-  const branches = value.choose.length;
-  const elseHint = value.else && value.else.length > 0 ? " + else" : "";
-  return `${branches} branch${branches === 1 ? "" : "es"}${elseHint}`;
+  const paths = `Tries ${countLabel({ count: value.choose.length, singular: "path" })}`;
+  return value.else && value.else.length > 0
+    ? `${paths}, and does something else when none fits`
+    : paths;
 }
 
 function summarizeParallel(value: ParallelInput): string {
-  const n = value.parallel.length;
-  return `${n} branch${n === 1 ? "" : "es"}`;
+  return `Does ${countLabel({ count: value.parallel.length, singular: "step" })} at the same time`;
 }
 
 function summarizeSequence(value: SequenceInput): string {
-  const n = value.sequence.length;
-  return `${n} step${n === 1 ? "" : "s"}`;
+  return `Does ${countLabel({ count: value.sequence.length, singular: "step" })} in order`;
 }
 
 function summarizeRepeat(value: RepeatInput): string {
   const mode = value.repeat;
-  if ("count" in mode) return `count ${mode.count}`;
-  if ("for_each" in mode) return `for each ${mode.for_each || "…"}`;
-  if ("while" in mode) return `while ${mode.while || "…"}`;
-  return `until ${mode.until || "…"}`;
-}
-
-function summarizeWaitForTrigger(value: WaitForTriggerInput): string {
-  const event = value.wait_for_trigger.event || "any event";
-  return `wait for ${event}`;
+  if ("count" in mode) {
+    const count = Number(mode.count);
+    return Number.isFinite(count)
+      ? `Repeats ${countLabel({ count, singular: "time" })}`
+      : "Repeats a number of times worked out during the run";
+  }
+  if ("for_each" in mode) return "Repeats for each entry of a list";
+  return "while" in mode
+    ? "Repeats while its condition is met"
+    : "Repeats until its condition is met";
 }
 
 /**
@@ -156,190 +161,268 @@ export function unwrapTemplate(text: string): string {
   return inner;
 }
 
-/** "this run's system ← artifacts.open_incident.incident" / "add 2 systems". */
-function summarizeSetSubject(value: SetSubjectInput): string {
-  const { from, systems, mode } = value.set_subject;
-  const verb = mode === "add" ? "add to this run's systems" : "this run's system";
-  if (from) return `${verb} ← ${unwrapTemplate(from)}`;
-  const count = systems?.length ?? 0;
-  return `${verb} ← ${count} ${count === 1 ? "system" : "systems"}`;
+/** The names of `ids`, or how many systems they are when a name is unknown. */
+function systemsPhrase({
+  ids,
+  names,
+}: {
+  ids: readonly string[];
+  names: SummaryNames;
+}): string {
+  const known = ids.flatMap((id) => names.targets?.({ dimension: "systems", id }) ?? []);
+  return known.length === ids.length && known.length > 0 && known.length <= 3
+    ? new Intl.ListFormat("en").format(known)
+    : countLabel({ count: ids.length, singular: "system" });
 }
 
-/** "open integration-jira.issue for this run's system" / "… from any automation". */
-function summarizeFindArtifact(value: FindArtifactInput): string {
+function summarizeSetSubject(value: SetSubjectInput, names: SummaryNames): string {
+  const { from, systems, mode } = value.set_subject;
+  const what = from
+    ? "the system of an earlier step"
+    : systemsPhrase({ ids: systems ?? [], names });
+  if (!from && (systems?.length ?? 0) === 0) return "Pick the systems this is about";
+  return mode === "add"
+    ? `Makes the run also about ${what}`
+    : `Makes the run about ${what}`;
+}
+
+function summarizeFindArtifact(value: FindArtifactInput, names: SummaryNames): string {
   const { type, from, key, state } = value.find_artifact;
-  const what = `${state === "any" ? "" : `${state ?? "open"} `}${type || "artifact"}`;
+  const label = names.result?.(type);
+  const stateWord = state === "any" ? "" : `${state ?? "open"} `;
+  const what = label
+    ? `the newest ${stateWord}${label}`
+    : `the newest ${stateWord}result`;
   const about =
     key === undefined
       ? ""
       : key.trim() === "subject"
-        ? " for this run's system"
-        : ` for ${unwrapTemplate(key)}`;
+        ? " of this run's system"
+        : " of one system";
   const source =
     from === "any_automation"
-      ? " from any automation"
+      ? ", from any automation"
       : from && from !== "this_automation"
-        ? ` from automation ${from}`
+        ? ", from another automation"
         : "";
-  return `${what}${about}${source}`;
+  return `Looks for ${what}${about}${source}`;
 }
 
-/** "close artifacts.open_issue.issue". */
 function summarizeCloseArtifact(value: CloseArtifactInput): string {
-  const ref = unwrapTemplate(value.close_artifact.artifact);
-  return ref ? `close ${ref}` : "close …";
+  return unwrapTemplate(value.close_artifact.artifact)
+    ? "Marks the result of an earlier step as done"
+    : "Pick the result to close";
 }
 
-function summarizeWaitUntil(value: WaitUntilInput): string {
-  return `wait until ${summarizeCondition(value.wait_until.condition)}`;
+function summarizeProvider(value: ProviderAction, names: SummaryNames): string | undefined {
+  if (!value.action) return "Pick what this step does";
+  const does = names.action?.(value.action)?.replace(/\.$/, "");
+  const ids = literalSystemIds(value.config);
+  if (ids.length === 0) return does;
+  const systems = systemsPhrase({ ids, names });
+  return does ? `${does}, for ${systems}` : `For ${systems}`;
 }
 
 /**
- * One-line summary for an action's collapsed card. Provider actions surface
- * the local action name; structural kinds surface a compact shape hint
- * (branch / step counts, repeat mode, delay length, …). Returns `undefined`
- * when nothing beyond the kind label is meaningful.
+ * What an action's card says. `undefined` only when nothing is known beyond
+ * the title (an action whose plugin is gone).
  */
-export function summarizeAction(action: ActionInput): string | undefined {
-  const kind = actionKindOf(action);
-  switch (kind) {
+export function summarizeAction(
+  action: ActionInput,
+  names: SummaryNames = {},
+): string | undefined {
+  const text = actionSentence(action, names);
+  return text === undefined ? undefined : clip(text);
+}
+
+function actionSentence(action: ActionInput, names: SummaryNames): string | undefined {
+  switch (actionKindOf(action)) {
     case "action": {
-      const provider = action as ProviderAction;
-      if (!provider.action) return undefined;
-      return clip(localName(provider.action));
+      return summarizeProvider(action as ProviderAction, names);
     }
     case "choose": {
-      return clip(summarizeChoose(action as ChooseInput));
+      return summarizeChoose(action as ChooseInput);
     }
     case "parallel": {
-      return clip(summarizeParallel(action as ParallelInput));
+      return summarizeParallel(action as ParallelInput);
     }
     case "sequence": {
-      return clip(summarizeSequence(action as SequenceInput));
+      return summarizeSequence(action as SequenceInput);
     }
     case "repeat": {
-      return clip(summarizeRepeat(action as RepeatInput));
+      return summarizeRepeat(action as RepeatInput);
     }
     case "delay": {
-      return clip(summarizeDelay(action as DelayInput));
+      return summarizeDelay(action as DelayInput);
     }
     case "stop": {
-      return clip(summarizeStop(action as StopInput));
+      return summarizeStop(action as StopInput);
     }
     case "variables": {
-      return clip(summarizeVariables(action as VariablesInput));
+      return summarizeVariables(action as VariablesInput);
     }
     case "wait_for_trigger": {
-      return clip(summarizeWaitForTrigger(action as WaitForTriggerInput));
+      const event = (action as WaitForTriggerInput).wait_for_trigger.event;
+      const name = event ? names.trigger?.(event) : undefined;
+      return name ? `Waits for: ${name}` : "Waits until something happens";
     }
     case "wait_until": {
-      return clip(summarizeWaitUntil(action as WaitUntilInput));
+      const { condition } = (action as WaitUntilInput).wait_until;
+      return `Waits until: ${summarizeCondition(condition, names)}`;
     }
     case "set_subject": {
-      return clip(summarizeSetSubject(action as SetSubjectInput));
+      return summarizeSetSubject(action as SetSubjectInput, names);
     }
     case "find_artifact": {
-      return clip(summarizeFindArtifact(action as FindArtifactInput));
+      return summarizeFindArtifact(action as FindArtifactInput, names);
     }
     case "close_artifact": {
-      return clip(summarizeCloseArtifact(action as CloseArtifactInput));
+      return summarizeCloseArtifact(action as CloseArtifactInput);
     }
     case "condition": {
-      return undefined;
+      return `Goes on only when: ${summarizeCondition((action as { condition: ConditionInput }).condition, names)}`;
     }
   }
 }
 
-/**
- * One-line summary for a condition's collapsed card. Expressions show their
- * (clipped) source; structured kinds show a readable shape; combinators show
- * a child count. Always returns a non-empty string (a bare empty expression
- * reads as "empty expression").
- */
+/** `trigger.payload.severity` -> "Severity"; `trigger.id` -> "Trigger". */
+function fieldWords(path: string): string {
+  const segments = path.match(/[\w-]+/g) ?? [];
+  const last = segments.at(-1);
+  if (!last) return "Value";
+  if (last === "id" && segments.length > 1) return humanizeKey(segments.at(-2)!);
+  return humanizeKey(last);
+}
+
+function literalWords(value: FilterLiteral | undefined): string {
+  if (value === null || value === undefined) return "empty";
+  if (typeof value === "boolean") return value ? "yes" : "no";
+  return String(value).replaceAll("_", " ");
+}
+
+function rowSentence(row: FilterCondition): string {
+  const field = fieldWords(row.field);
+  const operator =
+    row.operator === "equals"
+      ? "is"
+      : row.operator === "not_equals"
+        ? "is not"
+        : OPERATOR_META[row.operator].label;
+  switch (OPERATOR_META[row.operator].arity) {
+    case "none": {
+      return `${field} ${operator}`;
+    }
+    case "single": {
+      return `${field} ${operator} ${literalWords(row.value)}`;
+    }
+    case "multi": {
+      return `${field} ${operator} ${(row.values ?? []).map((v) => literalWords(v)).join(", ")}`;
+    }
+  }
+}
+
+/** "Severity is high" inside a sentence; a word such as "URL" keeps its capitals. */
+export function insideSentence(text: string): string {
+  return /^[A-Z][^A-Z]/.test(text) ? text[0]!.toLowerCase() + text.slice(1) : text;
+}
+
+/** An expression in words, or that it is one when it cannot be put into words. */
+function expressionSentence(source: string): string {
+  if (source === "") return "Write the condition";
+  const parsed = parseFilterExpression(source);
+  if (!parsed.ok || parsed.model.conditions.length === 0) return "A condition you wrote yourself";
+  const [first, ...rest] = parsed.model.conditions.map((row) => rowSentence(row));
+  return [first, ...rest.map((row) => insideSentence(row))].join(` ${parsed.model.combinator} `);
+}
+
+/** What a condition's card says. Always a non-empty line. */
 export function summarizeCondition(
   condition: ConditionInput,
-  {
-    outcomeLabel,
-    names,
-    subjectCardinality,
-  }: {
-    /** Condition label of an outcome id ("System is in maintenance"). */
-    outcomeLabel?: (outcomeId: string) => string | undefined;
-    /** Display names of target ids (shared lookup). */
-    names?: TargetNameLookup;
-    /** Whether runs are about one system or several ("any of this run's systems"). */
-    subjectCardinality?: SubjectCardinality;
-  } = {},
+  names: SummaryNames = {},
 ): string {
-  const kind = kindOf(condition);
-  switch (kind) {
+  return clip(conditionSentence(condition, names));
+}
+
+function conditionSentence(condition: ConditionInput, names: SummaryNames): string {
+  switch (kindOf(condition)) {
     case "expr": {
-      const expr = typeof condition === "string" ? condition.trim() : "";
-      return expr ? clip(expr) : "empty expression";
+      return expressionSentence(typeof condition === "string" ? unwrapTemplate(condition.trim()) : "");
     }
     case "and": {
-      const n = (condition as { and: ConditionInput[] }).and.length;
-      return `all of ${n}`;
+      const count = (condition as { and: ConditionInput[] }).and.length;
+      return `All of ${countLabel({ count, singular: "condition" })}`;
     }
     case "or": {
-      const n = (condition as { or: ConditionInput[] }).or.length;
-      return `any of ${n}`;
+      const count = (condition as { or: ConditionInput[] }).or.length;
+      return `Any of ${countLabel({ count, singular: "condition" })}`;
     }
     case "not": {
-      return "not (…)";
+      return `Not: ${conditionSentence((condition as { not: ConditionInput }).not, names)}`;
     }
     case "numeric_state": {
-      const ns = (condition as { numeric_state: { value: string | number; above?: number; below?: number } })
-        .numeric_state;
-      const bounds: string[] = [];
-      if (ns.above !== undefined) bounds.push(`> ${ns.above}`);
-      if (ns.below !== undefined) bounds.push(`< ${ns.below}`);
-      return clip(`${ns.value} ${bounds.join(" and ")}`.trim());
+      const { value, above, below } = (
+        condition as { numeric_state: { value: string | number; above?: number; below?: number } }
+      ).numeric_state;
+      const bounds = [
+        above === undefined ? undefined : `above ${above}`,
+        below === undefined ? undefined : `below ${below}`,
+      ].filter((bound) => bound !== undefined);
+      const field = typeof value === "number" ? String(value) : fieldWords(unwrapTemplate(value));
+      return bounds.length === 0
+        ? "Set the numbers to compare with"
+        : `${field} is ${bounds.join(" and ")}`;
     }
     case "time": {
-      const t = (condition as { time: { after?: string; before?: string } })
-        .time;
-      const range = [t.after, t.before].filter(Boolean).join(" - ");
-      return range ? `time ${range}` : "time of day";
+      const { after, before } = (condition as { time: { after?: string; before?: string } }).time;
+      if (after && before) return `Between ${after} and ${before}`;
+      if (after) return `After ${after}`;
+      return before ? `Before ${before}` : "At certain times";
     }
     case "state": {
-      const s = (condition as { state: { entity: string; status: string } })
-        .state;
-      return clip(`${s.entity || "system"} is ${s.status}`);
+      const { entity, status } = (condition as { state: { entity: string; status: string } }).state;
+      const system = names.targets?.({ dimension: "systems", id: entity }) ?? "The system";
+      return `${system} is ${literalWords(status)}`;
     }
     case "outcome": {
       const outcome = condition as OutcomeCondition;
-      return clip(
-        summarizeOutcomeCondition({
-          condition: outcome,
-          label: outcomeLabel?.(outcome.outcome.id),
-          names,
-          provision: subjectCardinality,
-        }),
-        120,
-      );
+      return summarizeOutcomeCondition({
+        condition: outcome,
+        label: names.outcome?.(outcome.outcome.id),
+        names: names.targets,
+        provision: names.subjectCardinality,
+      });
     }
   }
 }
 
 /**
- * Collapsed-card summary for a PRODUCING step: append where its output is
- * referenced (`→ artifacts.open_incident`), so the `artifacts.<id>` an
- * operator types elsewhere is visibly tied to this card. Non-producers and
- * steps without an id keep their summary unchanged.
+ * Whether another step reads the result of step `id` (`artifacts.<id>` or
+ * `artifacts["<id>"]` anywhere in the definition).
  */
-export function withArtifactReference({
-  summary,
+export function isResultUsed({
+  definition,
   id,
-  produces,
+}: {
+  definition: unknown;
+  id: string;
+}): boolean {
+  const text = JSON.stringify(definition).replaceAll(String.raw`\"`, "'").replaceAll('"', "'");
+  if (text.includes(`artifacts['${id}']`)) return true;
+  return text
+    .split(`artifacts.${id}`)
+    .slice(1)
+    .some((rest) => !/^[\w-]/.test(rest));
+}
+
+/** A producing step says that later steps use its result, when they do. */
+export function withResultNote({
+  summary,
+  used,
 }: {
   summary: string | undefined;
-  id: string | undefined;
-  produces: string | undefined;
+  used: boolean;
 }): string | undefined {
-  if (!produces || !id) return summary;
-  // Plain words; the `artifacts.<id>` path an author types elsewhere is shown
-  // in the step's expanded view, not in the one-line summary.
-  const ref = `saves its result as "${id}"`;
-  return summary ? `${summary}, ${ref}` : `Saves its result as "${id}"`;
+  if (!used) return summary;
+  const note = "later steps use its result";
+  return summary ? `${summary}, ${note}` : capitalize(note);
 }

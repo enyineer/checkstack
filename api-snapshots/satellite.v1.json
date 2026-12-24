@@ -98,8 +98,20 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "code": {
+                          "enum": [
+                            "missing",
+                            "unsafe",
+                            "failed"
+                          ],
+                          "type": "string"
+                        },
                         "label": {
                           "maxLength": 200,
+                          "type": "string"
+                        },
+                        "needs": {
+                          "maxLength": 100,
                           "type": "string"
                         },
                         "ready": {
@@ -271,8 +283,20 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "code": {
+                          "enum": [
+                            "missing",
+                            "unsafe",
+                            "failed"
+                          ],
+                          "type": "string"
+                        },
                         "label": {
                           "maxLength": 200,
+                          "type": "string"
+                        },
+                        "needs": {
+                          "maxLength": 100,
                           "type": "string"
                         },
                         "ready": {
@@ -383,8 +407,20 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "code": {
+                            "enum": [
+                              "missing",
+                              "unsafe",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
                           "label": {
                             "maxLength": 200,
+                            "type": "string"
+                          },
+                          "needs": {
+                            "maxLength": 100,
                             "type": "string"
                           },
                           "ready": {
@@ -527,8 +563,20 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "code": {
+                            "enum": [
+                              "missing",
+                              "unsafe",
+                              "failed"
+                            ],
+                            "type": "string"
+                          },
                           "label": {
                             "maxLength": 200,
+                            "type": "string"
+                          },
+                          "needs": {
+                            "maxLength": 100,
                             "type": "string"
                           },
                           "ready": {
@@ -663,8 +711,20 @@
                     {
                       "additionalProperties": false,
                       "properties": {
+                        "code": {
+                          "enum": [
+                            "missing",
+                            "unsafe",
+                            "failed"
+                          ],
+                          "type": "string"
+                        },
                         "label": {
                           "maxLength": 200,
+                          "type": "string"
+                        },
+                        "needs": {
+                          "maxLength": 100,
                           "type": "string"
                         },
                         "ready": {
@@ -831,8 +891,20 @@
                 {
                   "additionalProperties": false,
                   "properties": {
+                    "code": {
+                      "enum": [
+                        "missing",
+                        "unsafe",
+                        "failed"
+                      ],
+                      "type": "string"
+                    },
                     "label": {
                       "maxLength": 200,
+                      "type": "string"
+                    },
+                    "needs": {
+                      "maxLength": 100,
                       "type": "string"
                     },
                     "ready": {

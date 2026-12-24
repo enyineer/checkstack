@@ -175,6 +175,8 @@ export const ResultRuleOutcomeSchema = z.object({
   itemLabel: z.string().optional(),
   /** Top-level rules only: the severity a failure sets. */
   severity: RuleSeveritySchema.optional(),
+  /** The rule comes from the item's own settings (a step's checks), not from the rules somebody wrote. */
+  derived: z.boolean().optional(),
 });
 export type ResultRuleOutcome = z.infer<typeof ResultRuleOutcomeSchema>;
 
@@ -186,6 +188,8 @@ export const ResultGroupOutcomeSchema = z.object({
   state: z.enum(["pass", "fail", "skipped", "error"]),
   message: z.string().optional(),
   itemId: z.string().optional(),
+  /** See the rule outcome's `derived`. */
+  derived: z.boolean().optional(),
 });
 export type ResultGroupOutcome = z.infer<typeof ResultGroupOutcomeSchema>;
 
@@ -217,11 +221,15 @@ export const ResultEnvelopeSchema = z.object({
       z.object({
         itemId: z.string(),
         itemLabel: z.string().optional(),
+        /** What several of these items are called: "requests". */
+        itemNoun: z.string().optional(),
         message: z.string().max(2000),
       }),
     )
     .max(50)
     .optional(),
+  /** How many items (check items) ran, failed ones included. */
+  itemCount: z.number().int().nonnegative().optional(),
   /** Fields a value pick may target (pick mode), per section id. */
   assertable: z
     .array(AssertableFieldDtoSchema.extend({ sectionId: z.string().optional() }))

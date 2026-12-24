@@ -34,7 +34,7 @@ import {
 // ============================================================================
 
 const consistencyConfigSchema = z.object({
-  hostname: configString({ "x-templatable": true })
+  hostname: configString({ "x-templatable": true, "x-placeholder": "example.com" })
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
     .describe(

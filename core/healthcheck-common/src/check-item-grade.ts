@@ -70,3 +70,39 @@ const RANK: Record<CheckItemVerdict, number> = {
 export function worseCheckItemVerdict(a: CheckItemVerdict, b: CheckItemVerdict): CheckItemVerdict {
   return RANK[b] > RANK[a] ? b : a;
 }
+
+/**
+ * The rules that decide one check item, in evaluation order: the rules it
+ * derives from its own settings (the checks of a multi-step request's steps),
+ * then the rules somebody wrote. An item without written rules whose type
+ * declares `defaultRulesWhenUnruled` (a push ping) is graded by the type's
+ * default rules. The ONE place that decides this, for a real run, a test and
+ * the editor's re-grade after a rule changed.
+ */
+export function decidingRules<TRule>({
+  written,
+  derived,
+  defaults,
+  defaultRulesWhenUnruled,
+}: {
+  written: ReadonlyArray<TRule>;
+  derived: ReadonlyArray<TRule>;
+  defaults: ReadonlyArray<TRule>;
+  defaultRulesWhenUnruled: boolean;
+}): { rules: ReadonlyArray<TRule>; derivedCount: number } {
+  if (written.length === 0 && defaultRulesWhenUnruled) return { rules: defaults, derivedCount: 0 };
+  return { rules: [...derived, ...written], derivedCount: derived.length };
+}
+
+/** The verdict of already graded top-level rules and groups: the worst severity that failed. */
+export function verdictOfOutcomes({
+  outcomes,
+}: {
+  outcomes: ReadonlyArray<{ state: "pass" | "fail" | "skipped" | "error"; severity?: "unhealthy" | "degraded" }>;
+}): CheckItemVerdict {
+  let verdict: CheckItemVerdict = "healthy";
+  for (const { state, severity } of outcomes) {
+    if (state === "fail" || state === "error") verdict = worseCheckItemVerdict(verdict, severity ?? "unhealthy");
+  }
+  return verdict;
+}

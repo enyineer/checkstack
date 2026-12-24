@@ -34,6 +34,12 @@ export const automationSystemHubExtensions = [
     id: SystemTabIds.automations,
     label: "Automations",
     order: 90,
+    emptyState: {
+      title: "No automation runs yet",
+      things: "automation runs",
+      description:
+        "When an automation runs for this system, its runs show here.",
+    },
     source: {
       api: AutomationApi,
       procedure: "listRunsForSystem",

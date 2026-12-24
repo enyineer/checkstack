@@ -9,8 +9,7 @@ import { Glob } from "bun";
  * Below `lg` the document scrolls and the top bar is `position: sticky`, so a
  * page element written `sticky top-0` pins at the viewport top, hidden behind
  * the (higher, opaque) bar. A page-level sticky header must use
- * `SHELL_STICKY_TOP_CLASS` (`top-[var(--shell-top-offset,0px)]`, 0 inside
- * `<main>` from `lg` up) or `top-[var(--shell-top-offset...)]` directly.
+ * `top-[var(--shell-top-offset,0px)]` (0 inside `<main>` from `lg` up).
  *
  * Offsets that are right as they are carry a `shell-sticky-ok: <reason>` comment
  * on the same line or up to 4 lines above: a sticky inside its own scrollport

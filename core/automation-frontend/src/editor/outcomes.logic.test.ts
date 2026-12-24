@@ -100,7 +100,7 @@ describe("behaviors", () => {
     expect(entityNoun(eventOutcome)).toBe("incident");
     // The platform never infers a noun from the entity kind's spelling.
     expect(entityNoun({ ...eventOutcome, noun: undefined })).toBe("system");
-    expect(behaviorOptions(stateOutcome)[1]!.description).toContain("first targeted system");
+    expect(behaviorOptions(stateOutcome)[1]!.description).toContain("the first system");
   });
 });
 
@@ -166,7 +166,7 @@ describe("sentences", () => {
         names,
       }),
     ).toBe(
-      "When group payments: System becomes unhealthy · when all of them match · with a condition",
+      "When group payments: System becomes unhealthy, when all of them match, only when its condition is met",
     );
     expect(
       summarizeOutcomeCondition({

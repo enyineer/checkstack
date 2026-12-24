@@ -1,5 +1,5 @@
-import { defineMessages, toStoredText, type StoredText } from "@checkstack/common";
-import type { ProblemStoryInput } from "@checkstack/problems-common";
+import { defineMessages, toStoredText } from "@checkstack/common";
+import type { ProblemStoryInput, StoryFactInput } from "@checkstack/problems-common";
 import {
   TELEMETRY_SOURCE_FAILING_THRESHOLD,
   TELEMETRY_STORY_NAMESPACE,
@@ -11,9 +11,10 @@ import {
 const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    failing: 'Telemetry source "{source}" failed {count} runs in a row, so no data comes in from it',
-    recovered: 'Telemetry source "{source}" is running again',
+    failing: "Telemetry source “{source}” failed {count} runs in a row, so no data comes in from it",
+    recovered: "Telemetry source “{source}” is running again",
     symptom: "Runs keep failing",
+    symptomRecovered: "Runs succeed again",
     source: "{source}",
     ofType: "{type} source",
     factFailures: "Failed runs in a row",
@@ -53,10 +54,10 @@ export function telemetrySourceProblemStory({
     resourceType: telemetrySourceResource.type,
     resourceId: sourceId,
   };
-  const facts: Array<{ field: StoredText; value: string; expected?: string }> = [
+  const facts: StoryFactInput[] = [
     {
       field: toStoredText({ ref: messages.factFailures }),
-      value: String(failing ? consecutiveFailures : 0),
+      value: { type: "number", value: failing ? consecutiveFailures : 0 },
       expected: `under ${TELEMETRY_SOURCE_FAILING_THRESHOLD}`,
     },
   ];
@@ -74,7 +75,7 @@ export function telemetrySourceProblemStory({
     findings: [
       {
         id: "runs",
-        symptom: toStoredText({ ref: messages.symptom }),
+        symptom: toStoredText({ ref: failing ? messages.symptom : messages.symptomRecovered }),
         items: [
           {
             id: sourceId,

@@ -32,7 +32,11 @@ function hasActiveMaintenance(maintenances: MaintenanceWithSystems[]): boolean {
  * Realtime updates arrive via the SignalAutoInvalidator (auto-invalidates
  * `[["maintenance"]]` queries when MAINTENANCE_UPDATED fires).
  */
-export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
+export const SystemMaintenanceBadge: React.FC<Props> = ({
+  system,
+  resolvedStatus,
+  statusShown,
+}) => {
   const maintenanceClient = usePluginClient(MaintenanceApi);
   const badgeData = useSystemMaintenanceBadgeDataOptional();
 
@@ -55,6 +59,8 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({ system }) => {
   const hasActive = badgeData ? providerHasActive : localHasActive;
 
   if (!hasActive) return;
+  // The status beside it already says "Maintenance".
+  if (statusShown && resolvedStatus === "maintenance") return;
   return (
     <StatusBadge
       status="maintenance"

@@ -205,7 +205,7 @@ describe("row mapping", () => {
 
 describe("artifact data", () => {
   it("humanizes field names", () => {
-    expect(humanizeFieldName({ name: "incidentId" })).toBe("Incident id");
+    expect(humanizeFieldName({ name: "incidentId" })).toBe("Incident");
     expect(humanizeFieldName({ name: "issue_key" })).toBe("Issue key");
     expect(humanizeFieldName({ name: "" })).toBe("");
   });
@@ -226,8 +226,8 @@ describe("artifact data", () => {
       { path: "incidentId", label: "Incident", value: "inc-1" },
       { path: "issue.key", label: "Issue · Key", value: "OPS-1" },
       { path: "issue.labels", label: "Issue · Labels", value: "a, b" },
-      { path: "systemIds", label: "System ids", value: "-" },
-      { path: "resolved", label: "Resolved", value: "false" },
+      { path: "systemIds", label: "Systems", value: "-" },
+      { path: "resolved", label: "Resolved", value: "No" },
       { path: "note", label: "Note", value: "-" },
       { path: "parts", label: "Parts", value: '[{"id":1}]' },
     ]);
@@ -261,5 +261,33 @@ describe("artifact data", () => {
       schema: undefined,
     });
     expect(entries).toEqual([{ path: "a.b.c.d", label: "A · B · C · D", value: '{"e":1}' }]);
+  });
+});
+
+describe("ids and yes/no values", () => {
+  const uuid = "0f8fad5b-d9cb-469f-a165-70867728950e";
+
+  it("writes Yes for true and leaves out an id without a name", () => {
+    const entries = artifactDataEntries({
+      data: { configurationId: uuid, enqueued: true, enabled: false },
+      schema: undefined,
+    });
+    expect(entries.map((entry) => [entry.label, entry.value])).toEqual([
+      ["Enqueued", "Yes"],
+      ["Enabled", "No"],
+    ]);
+  });
+
+  it("keeps an id the schema can name", () => {
+    const [entry] = artifactDataEntries({
+      data: { configurationId: uuid },
+      schema: {
+        properties: { configurationId: { title: "Health check", "x-entity": "healthcheck.healthcheck" } },
+      },
+    });
+    expect(entry).toMatchObject({
+      label: "Health check",
+      entity: { kind: "healthcheck.healthcheck", ids: [uuid] },
+    });
   });
 });

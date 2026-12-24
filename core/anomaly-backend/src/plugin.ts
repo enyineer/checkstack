@@ -171,7 +171,7 @@ export const plugin = createBackendPlugin({
         entityPoint.declareNonReactiveState({
           table: "anomaly_baselines",
           reason: "bookkeeping",
-          note: "Rolling per-field statistics the detectors compare runs against. The anomaly rows are the `anomaly` entity.",
+          note: "Rolling per-field statistics the detectors compare runs against. The anomaly rows themselves are reactive.",
         });
         const entityWriter = createAnomalyEntityWriter({
           getHandle: () => anomalyEntity,

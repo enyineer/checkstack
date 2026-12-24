@@ -27,7 +27,7 @@ const ANOMALY_ENGINE_DEFAULTS: { readonly enabled: true; readonly sensitivity: 1
 
 ### ANOMALY_FIELD_SECTIONS
 ```ts
-const ANOMALY_FIELD_SECTIONS: { readonly detection: { readonly id: "detection"; readonly title: "Detection"; }; readonly drift: { readonly id: "drift"; readonly title: "Trend drift"; readonly description: "Catches gradual degradation that never triggers a single spike."; }; }
+const ANOMALY_FIELD_SECTIONS: { readonly detection: { readonly id: "detection"; readonly title: "Detection"; }; readonly drift: { readonly id: "drift"; readonly title: "Slow changes"; readonly description: "Catches a value that gets worse little by little, without one sudden jump."; }; }
 ```
 
 ### ANOMALY_SENSITIVITY_LABELS
@@ -385,9 +385,9 @@ function computeStdDev(values: number[], mean?: number): number
 function computeThresholds(mean: number, stdDev: number, direction: AnomalyDirection, sensitivity?: number): Thresholds
 ```
 
-### describeAnomalyObservation
+### describeAnomalyReading
 ```ts
-function describeAnomalyObservation({ fieldPath, observedValue, baselineValue, }: { fieldPath: string; observedValue: string | number | boolean; baselineValue: number | null | undefined; }): string
+function describeAnomalyReading({ fieldPath, observedValue, baselineValue, }: { fieldPath: string; observedValue: string | number | boolean; baselineValue: number | null | undefined; }): string
 ```
 
 ### detectDrift
@@ -448,6 +448,11 @@ const pluginMetadata: { pluginId: string; title: string; }
 ### resolveEffectiveConfig
 ```ts
 function resolveEffectiveConfig(path: string, templateConfig?: AnomalySettings, assignmentConfig?: Partial<AnomalySettings>, schemaDefaults?: SchemaDefaults): EffectiveConfig
+```
+
+### roundAnomalyValue
+```ts
+function roundAnomalyValue({ value }: { value: number; }): number
 ```
 
 ### sensitivityFromMultiplier

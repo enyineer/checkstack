@@ -5,13 +5,14 @@ import type {
   ExplanationItem,
   ExplanationTone,
 } from "@checkstack/automation-common";
-import { cn } from "@checkstack/ui";
+import { cn, CodeBlock, Disclosure } from "@checkstack/ui";
+import { ExplanationText } from "./ExplanationText";
 
 const TONE_ICON: Record<
   ExplanationTone,
   { icon: React.ComponentType<{ className?: string }>; className: string; label: string }
 > = {
-  ok: { icon: CheckCircle2, className: "text-success", label: "OK" },
+  ok: { icon: CheckCircle2, className: "text-success", label: "Fine" },
   info: { icon: Info, className: "text-muted-foreground", label: "Info" },
   warn: { icon: AlertTriangle, className: "text-warning", label: "Warning" },
   error: { icon: XCircle, className: "text-destructive", label: "Problem" },
@@ -29,18 +30,17 @@ function clauseVerdict(clause: ExplanationClause): {
 } {
   if (clause.passed === false || clause.error) {
     return {
-      label: clause.passed === undefined ? "?" : "fails",
+      label: clause.passed === undefined ? "Not known" : "No",
       className: "text-destructive",
     };
   }
-  if (clause.passed) return { label: "holds", className: "text-success" };
-  return { label: "?", className: "text-muted-foreground" };
+  if (clause.passed) return { label: "Yes", className: "text-success" };
+  return { label: "Not known", className: "text-muted-foreground" };
 }
 
 /**
- * Filter / condition parts with their verdict and actual value. Parts of a
- * structured condition carry a `depth`: all / any / not groups head their
- * children, which are indented beneath them with a guide line.
+ * The parts of a filter or condition: met or not, and the value it had. Parts
+ * of a group carry a `depth` and are indented under it with a guide line.
  */
 export const ClauseList: React.FC<{
   clauses: readonly ExplanationClause[];
@@ -53,23 +53,23 @@ export const ClauseList: React.FC<{
         <li
           key={clauseIndex}
           className={cn(
-            "space-y-0.5 font-mono text-xs",
+            "space-y-0.5 text-xs",
             depth > 0 && "border-l border-border pl-2",
             INDENT_CLASS[Math.min(depth, INDENT_CLASS.length - 1)],
           )}
           data-depth={depth}
         >
           <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className={verdict.className}>{verdict.label}</span>
-            <code>{clause.expression}</code>
+            <span className={cn("font-medium", verdict.className)}>{verdict.label}</span>
+            <span title={clause.code}>{clause.expression}</span>
             {clause.actual !== undefined && (
               <span className="text-muted-foreground">
-                actual: {clause.actual}
+                was: {clause.actual}
               </span>
             )}
             {clause.expected !== undefined && (
               <span className="text-muted-foreground">
-                expected: {clause.expected}
+                needed: {clause.expected}
               </span>
             )}
             {clause.error && (
@@ -77,8 +77,8 @@ export const ClauseList: React.FC<{
             )}
           </div>
           {clause.detail && (
-            <p className="font-sans text-xs text-muted-foreground">
-              {clause.detail}
+            <p className="text-muted-foreground">
+              <ExplanationText text={clause.detailParts ?? clause.detail} />
             </p>
           )}
         </li>
@@ -89,8 +89,8 @@ export const ClauseList: React.FC<{
 
 /**
  * Ordered list of plain-language explanation items (run page, event check).
- * Each item shows what happened, why, what to try, and - for filters and
- * conditions - every part with the value it actually had.
+ * Each item says what happened, why and what to try; a filter or condition
+ * lists its parts with the value each had. The raw error is under "Details".
  */
 export const ExplanationItems: React.FC<{ items: readonly ExplanationItem[] }> = ({
   items,
@@ -107,10 +107,12 @@ export const ExplanationItems: React.FC<{ items: readonly ExplanationItem[] }> =
         >
           <Icon className={cn("mt-0.5 h-4 w-4 shrink-0", tone.className)} aria-label={tone.label} />
           <div className="min-w-0 flex-1 space-y-1 text-sm">
-            <p className="font-medium">{item.title}</p>
+            <p className="font-medium">
+              <ExplanationText text={item.titleParts ?? item.title} />
+            </p>
             {item.detail && (
               <p className="text-xs text-muted-foreground whitespace-pre-wrap">
-                {item.detail}
+                <ExplanationText text={item.detailParts ?? item.detail} />
               </p>
             )}
             {item.clauses && item.clauses.length > 0 && (
@@ -121,6 +123,11 @@ export const ExplanationItems: React.FC<{ items: readonly ExplanationItem[] }> =
                 <span className="font-medium">Try: </span>
                 {item.suggestion}
               </p>
+            )}
+            {item.error && (
+              <Disclosure label="Details" className="text-xs text-muted-foreground">
+                <CodeBlock code={item.error} ariaLabel="Error of the step" wrap />
+              </Disclosure>
             )}
           </div>
         </li>

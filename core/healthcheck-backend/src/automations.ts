@@ -317,7 +317,7 @@ export const numericStateTrigger = defineNumericStateTrigger({
   id: "numeric_state",
   label: "Numeric threshold",
   description:
-    "Fires when a health-check numeric field (latency, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
+    "Fires when a health-check numeric field (latency, a value of a check item) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
   category: "Health",
   icon: "Gauge",
   hook: healthCheckHooks.checkCompleted,
@@ -422,18 +422,17 @@ const assignmentToggleConfigSchema = z.object({
 
 const assignmentArtifactSchema = z.object({
   systemId: entityRef("catalog.system"),
-  configurationId: z.string(),
-  enabled: z.boolean().optional(),
-  enqueued: z.boolean().optional(),
+  configurationId: entityRef("healthcheck.healthcheck").meta({ title: "Health check" }),
+  enabled: z.boolean().optional().meta({ title: "Switched on" }),
+  enqueued: z.boolean().optional().meta({ title: "Check started" }),
 });
 
 export type AssignmentArtifact = z.infer<typeof assignmentArtifactSchema>;
 
 export const assignmentArtifactType = defineArtifactType({
   id: "assignment",
-  label: "Healthcheck assignment",
-  description:
-    "Identifies the system↔configuration assignment touched by an automation action",
+  label: "Health check of a system",
+  description: "The health check, and the system it runs for, that a step started or switched",
   schema: assignmentArtifactSchema,
 });
 

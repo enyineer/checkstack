@@ -32,7 +32,7 @@ clicking **Run** returns the object built from your sample `trigger.payload`.
 In the health check editor, pick the system and environment under **Test as** in the test panel and press **Test now** (`Ctrl`/`Cmd` + `Enter`). The script runs with that system's and environment's real context, so `context.environment.fields` and the `$CHECKSTACK_ENV_*` variables hold real values; there is no sample context to edit. A health-check script is graded differently from an automation action, and the panel shows it the way a real run records it:
 
 - **Shell script:** a non-zero exit code is a completed run (**Check completed**); the check item's rules (by default **Exit code equals 0**) decide whether that is healthy.
-- **Inline script:** the returned `success`, `message` and `value` are shown. Returning `success: false` (or throwing, or a script that does not compile) fails the run with your message: the panel shows **Inline script failed: `<your message>`** and the verdict **Failed**, exactly as a real run records it.
+- **TypeScript script:** the returned `success`, `message` and `value` are shown. Returning `success: false` (or throwing, or a script that does not compile) fails the run with your message: the panel shows **Inline script failed: `<your message>`** and the verdict **Failed**, exactly as a real run records it.
 - **Could not complete:** a script that cannot start or runs past its timeout fails the run before any rule is checked. The panel shows **Could not run** with the reason.
 
 The result lists the fields a real run records (`exitCode`, `success`, `message`, `value`, `executionTimeMs`, `timedOut`); stdout and stderr are separate sections. Pick a value to add a rule on it. The item's environment variables, working directory and secret environment variables are applied as in a real run.
@@ -112,10 +112,10 @@ export default async function () {
 The sample context starts from the editor's **Example data** (the latest run by default), so you rarely edit JSON by hand. To replay one particular run:
 
 1. In the sample context header, open the example data dropdown. It is the same choice as **Example data** above the triggers, so changing it here changes it for every test tool in the editor.
-2. Pick a recent run. Its trigger payload and artifacts populate the sample context. Pick **Schema example** for values built from the trigger's fields instead.
+2. Pick a recent run. Its trigger payload and artifacts populate the sample context. Pick **Made-up example** for values built from the trigger's fields instead.
 3. Click **Run** to replay your script against that run's data.
 
-You can also start from the run: **Debug in editor** on a run's page opens the editor with that run already selected.
+You can also start from the run: **Edit automation** on a run's page opens the editor with that run already selected.
 
 Fields that look like secrets (a key named like `token`, `password` or `apiKey`) are shown as `[redacted]`, the same as in every other test tool. If your script needs such a value, type a test value into the sample context. Picking other example data replaces your edits to the sample context. If a run has already finished, its variables and loop values are no longer stored: the trigger and artifacts are still reconstructed, `var` is empty, and the panel says so. If the run itself is no longer stored, the editor says so and the sample falls back to the schema example.
 

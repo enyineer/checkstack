@@ -269,7 +269,7 @@ export class SnmpInterfacesCollector implements CollectorStrategy<
   typeof interfacesAggregatedFields
 > {
   id = "snmp-interfaces";
-  label = "SNMP interfaces";
+  label = "Interface traffic and errors";
   instanceNoun = { singular: "interface", plural: "interfaces" };
   description =
     "Interface status, traffic and errors from IF-MIB, with rates over a short sample";

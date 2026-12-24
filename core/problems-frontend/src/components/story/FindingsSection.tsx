@@ -9,7 +9,6 @@ import {
 import type { DiffGroup, DiffItem, FindingState, StoryDiff } from "@checkstack/problems-common";
 import {
   chipOverflow,
-  factChangeAria,
   factValueText,
   findingStateLabel,
   groupSummary,
@@ -54,7 +53,7 @@ const ItemRow: React.FC<{ item: DiffItem; closed: boolean }> = ({ item, closed }
             key: fact.field.key,
             label: t(fact.field),
             value: (
-              <span className="tabular-nums [overflow-wrap:anywhere]" aria-label={factChangeAria({ fact })}>
+              <span className="tabular-nums [overflow-wrap:anywhere]">
                 {factValueText({ fact })}
                 {fact.expected !== undefined && (
                   <span className="ml-2 text-xs text-muted-foreground">(expected {fact.expected})</span>
@@ -138,7 +137,7 @@ export const FindingsSection: React.FC<{ diff: StoryDiff; closed?: boolean }> = 
 }) => (
   <section aria-labelledby="problem-findings-title" data-testid="problem-findings">
     <h2 id="problem-findings-title" className="mb-2 text-sm font-semibold text-foreground">
-      What is affected
+      {closed ? "What was affected" : "What is affected"}
     </h2>
     <ul className="space-y-2">
       {diff.groups.map((group) => (

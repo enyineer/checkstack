@@ -1,9 +1,10 @@
 import { formatClockTime, formatRelativeTime } from "@checkstack/ui";
 import {
+  compareStatusWorstFirst,
   formatDuration,
   type StatusKind,
 } from "@checkstack/common";
-import { resolveSystemStatus } from "@checkstack/triage-common";
+import { resolveSystemStatus, type TriageIssue } from "@checkstack/triage-common";
 import type { SystemSituation } from "@checkstack/catalog-common";
 
 /** An outage length in the shared compact style: "45 s", "34 min", "2 h 5 min". */
@@ -25,7 +26,12 @@ function plural(count: number, one: string, many: string): string {
 const BANNER_STATUSES = new Set<StatusKind>(["down", "degraded", "maintenance"]);
 
 /** Which fact of the banner grid a cell is. */
-export type BannerFactId = "since" | "failing" | "response" | "reach";
+export type BannerFactId =
+  | "since"
+  | "failing"
+  | "dependency"
+  | "response"
+  | "reach";
 
 /**
  * One cell of the banner's two-column fact grid: a muted label over a line
@@ -34,7 +40,7 @@ export type BannerFactId = "since" | "failing" | "response" | "reach";
  */
 export interface BannerFact {
   id: BannerFactId;
-  /** "Down for", "Failing", "Incident", "Impact". */
+  /** "Down for", "Failing", "Reason", "Incident", "Impact". */
   label: string;
   /** Mono, bold: the number the eye lands on ("34 min"). */
   lead?: string;
@@ -43,6 +49,12 @@ export interface BannerFact {
   /** The rest of the line ("since 13:48 in production"). */
   text: string;
 }
+
+/** What the banner reads of a triage issue. */
+export type BannerIssue = Pick<
+  TriageIssue,
+  "title" | "status" | "causedBySystemId"
+>;
 
 /** The banner's content, or null when the system needs no banner. */
 export interface OutageBannerModel {
@@ -112,20 +124,62 @@ function sinceFact({
   };
 }
 
+/**
+ * What is wrong first. "Failing" is the word for a check that fails now. An
+ * SLO or an unusual value is not failing, it is the reason the system is
+ * Degraded: an SLO says its whole sentence itself.
+ */
 function failingFact(situation: SystemSituation | undefined): BannerFact | null {
   const worst = situation?.failing[0];
   if (!worst) return null;
+  const isCheck = worst.kind === "check";
   const parts: string[] = [];
   const locations = worst.locations;
-  parts.push(
-    locations && locations.total > 0
-      ? `${worst.name} from ${locations.failing} of ${plural(locations.total, "location", "locations")}`
-      : worst.name,
-  );
-  if (worst.lastResult) parts.push(worst.lastResult);
+  if (worst.kind !== "slo" || !worst.lastResult) {
+    parts.push(
+      locations && locations.total > 0
+        ? `${worst.name} from ${locations.failing} of ${plural(locations.total, "location", "locations")}`
+        : worst.name,
+    );
+  }
+  if (worst.lastResult) {
+    // "Response time is unusual: 720 ms, usually about 300 ms".
+    if (isCheck || worst.kind === "slo") parts.push(worst.lastResult);
+    else parts[0] = `${worst.name}: ${worst.lastResult}`;
+  }
   const more = (situation?.failing.length ?? 0) - 1;
-  if (more > 0) parts.push(`${more} more failing`);
-  return { id: "failing", label: "Failing", text: parts.join(" · ") };
+  if (more > 0) {
+    const allChecks = situation?.failing.every((item) => item.kind === "check");
+    parts.push(allChecks ? `${more} more failing` : plural(more, "more problem", "more problems"));
+  }
+  return { id: "failing", label: isCheck ? "Failing" : "Reason", text: parts.join(" · ") };
+}
+
+/**
+ * Which dependency took the system down ("payments-service is down"). Without it
+ * a system with no failing check of its own is red for no stated reason.
+ */
+function dependencyFact(
+  issues: readonly BannerIssue[],
+): BannerFact | null {
+  const [worst, ...more] = issues
+    .flatMap((issue) =>
+      issue.causedBySystemId && issue.status
+        ? [{ title: issue.title, status: issue.status }]
+        : [],
+    )
+    .toSorted((a, b) => compareStatusWorstFirst({ a: a.status, b: b.status }));
+  if (!worst) return null;
+  return {
+    id: "dependency",
+    label: "Reason",
+    text: [
+      worst.title,
+      ...(more.length > 0
+        ? [plural(more.length, "more dependency", "more dependencies")]
+        : []),
+    ].join(" · "),
+  };
 }
 
 function responseFact({
@@ -181,11 +235,14 @@ const defaultFormatTime = (date: Date) => formatClockTime({ value: date });
 export function buildOutageBanner({
   status,
   situation,
+  issues = [],
   now,
   formatTime = defaultFormatTime,
 }: {
   status: StatusKind | undefined;
   situation: SystemSituation | undefined;
+  /** The system's open issues from triage; none while triage has not answered. */
+  issues?: readonly BannerIssue[];
   now: Date;
   formatTime?: (date: Date) => string;
 }): OutageBannerModel | null {
@@ -194,6 +251,7 @@ export function buildOutageBanner({
   const facts = [
     sinceFact({ status, situation, now, formatTime }),
     inMaintenance ? null : failingFact(situation),
+    inMaintenance ? null : dependencyFact(issues),
     responseFact({ situation, now }),
     inMaintenance ? null : reachFact(situation),
   ].filter((fact): fact is BannerFact => fact !== null);

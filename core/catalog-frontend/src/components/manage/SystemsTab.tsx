@@ -1,8 +1,6 @@
 import { useMemo, useState } from "react";
 import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
 import {
-  ActionIcon,
-  Button,
   DataTable,
   type ListColumns,
   type RowActionSet,
@@ -32,6 +30,7 @@ import type { Environment, Group, System } from "../../api";
 import { CatalogApi } from "../../api";
 import { AssignMenu } from "./AssignMenu";
 import { NoSystemsEmptyState } from "../systems/NoSystemsEmptyState";
+import { BulkBar } from "./BulkBar";
 import { MembershipChips } from "./MembershipChips";
 import { CatalogBrowseDataBoundary } from "../browse/CatalogBrowseDataBoundary";
 
@@ -61,6 +60,9 @@ export interface SystemsTabProps {
   onDeleteSystem: (id: string) => void;
   onBulkDeleteSystems: (ids: string[]) => void;
   onAddToGroup: (systemId: string, groupId: string) => void;
+  /** Several at once, with one message. */
+  onAddManyToGroups: (pairs: { systemId: string; groupId: string }[]) => void;
+  onAddManyToEnvironment: (systemIds: string[], environmentId: string) => void;
   onRemoveFromGroup: (groupId: string, systemId: string) => void;
   onAddToEnvironment: (systemId: string, environmentId: string) => void;
   onRemoveFromEnvironment: (systemId: string, environmentId: string) => void;
@@ -224,21 +226,22 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
   return (
     <div>
       {selectedVisible.length > 0 && (
-        <div className="mb-3 flex items-center gap-3 rounded-md border border-border bg-muted/40 px-3 py-2">
-          <span className="text-sm font-medium">
-            {selectedVisible.length} selected
-          </span>
+        <BulkBar
+          selectedCount={selectedVisible.length}
+          // The rows that go leave the selection; the ones that stay keep it.
+          onDelete={() => onBulkDeleteSystems(selectedVisible)}
+        >
           <AssignMenu
             triggerLabel="Assign selected systems to a group"
             trigger={<span>Assign to group</span>}
             items={allGroups.map((g) => ({ id: g.id, label: g.name }))}
             emptyLabel="No groups yet"
             onSelect={(groupId) => {
-              for (const sysId of selectedVisible) {
-                if (!systemGroupMap.get(sysId)?.includes(groupId)) {
-                  onAddToGroup(sysId, groupId);
-                }
-              }
+              props.onAddManyToGroups(
+                selectedVisible
+                  .filter((id) => !systemGroupMap.get(id)?.includes(groupId))
+                  .map((systemId) => ({ systemId, groupId })),
+              );
               clearSelection();
             }}
           />
@@ -248,11 +251,12 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
             items={allEnvironments.map((e) => ({ id: e.id, label: e.name }))}
             emptyLabel="No environments yet"
             onSelect={(envId) => {
-              for (const sysId of selectedVisible) {
-                if (!systemEnvMap.get(sysId)?.includes(envId)) {
-                  onAddToEnvironment(sysId, envId);
-                }
-              }
+              props.onAddManyToEnvironment(
+                selectedVisible.filter(
+                  (id) => !systemEnvMap.get(id)?.includes(envId),
+                ),
+                envId,
+              );
               clearSelection();
             }}
           />
@@ -266,18 +270,7 @@ export function SystemsTab(props: SystemsTabProps): React.ReactElement {
               onDone: clearSelection,
             }}
           />
-          <Button
-            variant="destructive"
-            size="sm"
-            onClick={() => {
-              onBulkDeleteSystems(selectedVisible);
-              clearSelection();
-            }}
-          >
-            <ActionIcon kind="delete" className="mr-1.5 h-4 w-4" />
-            Delete
-          </Button>
-        </div>
+        </BulkBar>
       )}
 
       {/*
@@ -345,7 +338,7 @@ function GroupChips({
       canAdd={canManage}
       canRemove={() => canManage}
       isLocked={isLocked}
-      lockReason="Managed by GitOps"
+      lockReason={MANAGED_IN_GIT_TITLE}
       onAdd={(groupId) => onAddToGroup(system.id, groupId)}
       onRemove={(groupId) => onRemoveFromGroup(groupId, system.id)}
       removeLabel={(item) => `Remove ${system.name} from ${item.label}`}
@@ -388,7 +381,7 @@ function EnvChips({
       canAdd={canManage}
       canRemove={() => canManage}
       isLocked={isLocked}
-      lockReason="Managed by GitOps"
+      lockReason={MANAGED_IN_GIT_TITLE}
       onAdd={(envId) => onAddToEnvironment(system.id, envId)}
       onRemove={(envId) => onRemoveFromEnvironment(system.id, envId)}
       removeLabel={(item) => `Remove ${system.name} from ${item.label}`}

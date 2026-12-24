@@ -366,7 +366,7 @@ describe("collectProposeIssues — runAs action permissions", () => {
       rpcClient: ruleClient({ runAsRules: [] }),
     });
     const issue = issues.find((i) => i.path.join(".") === "actions.0.action");
-    expect(issue?.message).toMatch(/not permitted to run/);
+    expect(issue?.message).toMatch(/may not run/);
     expect(issue?.message).toMatch(/integration-jira\.create_issue\.manage/);
   });
 
@@ -378,7 +378,7 @@ describe("collectProposeIssues — runAs action permissions", () => {
       }),
     });
     expect(
-      issues.some((i) => /not permitted to run/.test(i.message)),
+      issues.some((i) => /may not run/.test(i.message)),
     ).toBe(false);
   });
 
@@ -388,7 +388,7 @@ describe("collectProposeIssues — runAs action permissions", () => {
       rpcClient: ruleClient({ runAsRules: ["*"] }),
     });
     expect(
-      issues.some((i) => /not permitted to run/.test(i.message)),
+      issues.some((i) => /may not run/.test(i.message)),
     ).toBe(false);
   });
 });

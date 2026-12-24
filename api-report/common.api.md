@@ -1408,7 +1408,7 @@ type ResultEnvelope = z.infer<typeof ResultEnvelopeSchema>;
 
 ### ResultEnvelopeSchema
 ```ts
-const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4843 sha1=a7fcda6a0c15]
+const ResultEnvelopeSchema: z.ZodObject<{ verdict: z.ZodEnum<{ failed: "failed"; error: "error"; degraded: "degraded"; passed: "passed"; transportFailure: "transportFailure"; }>; summary: z.ZodString; durationMs: z.ZodOptional<z.ZodNumber>; at: z.ZodOptional<z.ZodString>; location: z.ZodOptional<z.ZodObject<{ id: z.ZodOptional<z.ZodString>; label: z.ZodString; }, z.core.$strip>>; environment: z.Zo ...[len=4996 sha1=b1d645c117e7]
 ```
 
 ### ResultGroupOutcome
@@ -1418,7 +1418,7 @@ type ResultGroupOutcome = z.infer<typeof ResultGroupOutcomeSchema>;
 
 ### ResultGroupOutcomeSchema
 ```ts
-const ResultGroupOutcomeSchema: z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; itemId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const ResultGroupOutcomeSchema: z.ZodObject<{ groupId: z.ZodString; mode: z.ZodEnum<{ any: "any"; all: "all"; none: "none"; }>; label: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ degraded: "degraded"; unhealthy: "unhealthy"; }>; state: z.ZodEnum<{ error: "error"; pass: "pass"; fail: "fail"; skipped: "skipped"; }>; message: z.ZodOptional<z.ZodString>; itemId: z.ZodOptional<z.ZodString>; derived: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>
 ```
 
 ### ResultHeadersSection
@@ -1438,7 +1438,7 @@ type ResultRuleOutcome = z.infer<typeof ResultRuleOutcomeSchema>;
 
 ### ResultRuleOutcomeSchema
 ```ts
-const ResultRuleOutcomeSchema: z.ZodObject<{ ruleId: z.ZodString; groupId: z.ZodOptional<z.ZodString>; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; ...[len=1742 sha1=6488f0f720a3]
+const ResultRuleOutcomeSchema: z.ZodObject<{ ruleId: z.ZodString; groupId: z.ZodOptional<z.ZodString>; field: z.ZodString; jsonPath: z.ZodOptional<z.ZodString>; operator: z.ZodEnum<{ includes: "includes"; endsWith: "endsWith"; startsWith: "startsWith"; matches: "matches"; equals: "equals"; notEquals: "notEquals"; lessThan: "lessThan"; lessThanOrEqual: "lessThanOrEqual"; greaterThan: "greaterThan"; ...[len=1780 sha1=c9f302fa6b1b]
 ```
 
 ### ResultSection

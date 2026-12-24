@@ -258,10 +258,17 @@ describe("maintenanceSaveSummary", () => {
       suppressNotifications: true,
     };
     expect(maintenanceSaveSummary({ mode: "create", draft, now: NOW })).toEqual([
-      `Schedules "DB upgrade" for Today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 2 systems.`,
-      "Health notifications for these systems are held back while it runs.",
+      `Schedules "DB upgrade" for today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 2 systems.`,
+      "Alerts about these systems are held back while it runs.",
       "Followers are notified when you save.",
     ]);
+  });
+
+  test("says nothing about systems until one is chosen", () => {
+    const draft = { ...newMaintenanceDraft({ now: NOW, systemIds: [] }), title: "" };
+    expect(maintenanceSaveSummary({ mode: "create", draft, now: NOW })[0]).toBe(
+      `Schedules a maintenance window for today ${clock(11, 15)} to ${clock(12, 15)} (1 hour).`,
+    );
   });
 
   test("edit: says followers are not told about an edit", () => {
@@ -271,7 +278,7 @@ describe("maintenanceSaveSummary", () => {
     };
     const lines = maintenanceSaveSummary({ mode: "edit", draft, now: NOW });
     expect(lines[0]).toBe(
-      `Saves a maintenance window for Today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 1 system.`,
+      `Saves a maintenance window for today ${clock(11, 15)} to ${clock(12, 15)} (1 hour) on 1 system.`,
     );
     expect(lines[2]).toContain("not notified");
   });

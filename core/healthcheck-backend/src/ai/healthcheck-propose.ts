@@ -15,6 +15,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { z } from "zod";
+import { countLabel } from "@checkstack/common";
 import {
   buildPreviewDetails,
   type AiPreviewDetail,
@@ -165,7 +166,7 @@ export function draftTargetIssues({
       if (!strategyFields.has(key)) {
         issues.push({
           path: ["config", key],
-          message: `"${key}" is not a setting of the ${strategy.displayName} strategy, so it would be dropped and the check would not use it.${collectorHint}`,
+          message: `"${key}" is not a setting of the ${strategy.displayName} check type, so it would be dropped and the check would not use it.${collectorHint}`,
         });
       }
     }
@@ -179,7 +180,7 @@ export function draftTargetIssues({
       if (!fields.has(key)) {
         issues.push({
           path: ["collectors", index, "config", key],
-          message: `"${key}" is not a setting of the ${collector.displayName} collector, so it would be dropped. Get its config fields with healthcheck.getCapabilitySchema.`,
+          message: `"${key}" is not a setting of the ${collector.displayName} check item, so it would be dropped. Get its config fields with healthcheck.getCapabilitySchema.`,
         });
       }
     }
@@ -192,7 +193,7 @@ export function draftTargetIssues({
   if (everyTemplateHasCollector && (input.collectors ?? []).length === 0) {
     issues.push({
       path: ["collectors"],
-      message: `A ${strategy.displayName} check needs at least one collector: without one it runs but probes nothing. Add ${templateCollectorIds.join(" or ")} with its config (for HTTP: collectorId "healthcheck-http.request", config { url }).`,
+      message: `A ${strategy.displayName} check needs at least one check item: without one it runs but looks at nothing. Add ${templateCollectorIds.join(" or ")} with its config (for HTTP: collectorId "healthcheck-http.request", config { url }).`,
     });
   }
   return issues;
@@ -360,6 +361,8 @@ export async function validateHealthcheckDraft({
     displayName: input.strategyId,
     category: "other",
     categoryLabel: "Other",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 99,
     configSchema: {},
   };
@@ -596,7 +599,7 @@ export function createHealthcheckProposeTool(): RegisteredAiTool<
       assignmentDefaults: input.assignmentDefaults,
       systemNames: systemName ? [systemName] : [],
     });
-    const summary = `Create health check "${input.name}" using strategy "${strategy.displayName}" with ${collectorCount} collector(s), running every ${input.intervalSeconds}s${scriptNote}. ${draftLines.join(" ")}${assignmentNote}`;
+    const summary = `Create health check "${input.name}" of type "${strategy.displayName}" with ${countLabel({ count: collectorCount, singular: "check item" })}, running every ${input.intervalSeconds}s${scriptNote}. ${draftLines.join(" ")}${assignmentNote}`;
 
     return {
       summary,

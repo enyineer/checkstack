@@ -12,6 +12,7 @@ import {
   makeIssuesOutput,
 } from "../testing/fixtures";
 import { useExpandedRows } from "../hooks/useExpandedRows";
+import { buildAttentionRows } from "../logic/attention-rows.logic";
 import { TriageQueue } from "./TriageQueue";
 
 /**
@@ -90,7 +91,7 @@ const GROUP_VARIANTS: readonly { name: string; group: TriageGroup }[] = [
 const Harness = ({ initial }: { initial: GetIssuesOutput }) => {
   const [data, setData] = useState(initial);
   const [showQueue, setShowQueue] = useState(true);
-  const expansion = useExpandedRows({ groupCount: data.groups.length });
+  const expansion = useExpandedRows({ rowCount: data.groups.length });
   return (
     <>
       <button
@@ -130,12 +131,11 @@ const Harness = ({ initial }: { initial: GetIssuesOutput }) => {
       {showQueue && (
         <TriageQueue
           data={data}
+          rows={buildAttentionRows({ data })}
           toneFilter={null}
           onClearFilter={() => {}}
           grantedRules={[]}
           now={FIXTURE_NOW}
-          scopeLabel="My teams"
-          onShowAll={() => {}}
           expansion={expansion}
         />
       )}

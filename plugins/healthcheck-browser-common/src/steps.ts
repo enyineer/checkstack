@@ -603,7 +603,7 @@ export const browserStepsKind = defineFieldKind({
 export const browserStepsSchema = field.custom(browserStepsKind, {
   label: "Steps",
   description:
-    "Ordered browser steps (goto, click, fill, check, extract, script, ...).",
+    "What the browser does, step by step.",
 });
 
 /** Versioned steps config: what a collector stores. */

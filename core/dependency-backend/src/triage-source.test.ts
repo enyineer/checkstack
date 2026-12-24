@@ -146,7 +146,7 @@ describe("deriveDependencyTriageDrafts", () => {
     });
     expect(drafts.map((d) => [d.dedupeKey, d.severity, d.detail])).toEqual([
       ["u1", "warn", "uses DB"],
-      ["u2", "warn", "Upstream degraded"],
+      ["u2", "warn", "Dependency degraded"],
     ]);
   });
 });

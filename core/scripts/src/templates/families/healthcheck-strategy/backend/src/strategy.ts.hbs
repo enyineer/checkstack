@@ -142,6 +142,10 @@ export class {{localNamePascal}}HealthCheckStrategy extends HealthCheckStrategyB
   label = "{{localTitle}} URL";
   description = "Check that a URL answers a request";
   category = StrategyCategory.NETWORKING;
+  // `connect` below makes no request, so a check without a check item would
+  // test nothing: the editor asks for one before it saves a new check.
+  connectionIsTheCheck = false;
+  example = "a web address";
 
   transport = {{localNameCamel}}TransportPlugin;
 

@@ -427,6 +427,6 @@ const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id t
 ext.slot(SystemTabsSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: SystemTabContext
-  metadata: { id, label, useTabState }, // required fields of SystemTabMetadata
+  metadata: { id, label, emptyState, useTabState }, // required fields of SystemTabMetadata
 });
 ```

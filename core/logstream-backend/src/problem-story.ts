@@ -5,6 +5,7 @@ import {
   LOGSTREAM_STORY_NAMESPACE,
   LOGSTREAM_STORY_STREAM_KIND,
   logstreamResource,
+  logstreamStreamStoryLink,
   pluginMetadata,
 } from "@checkstack/logstream-common";
 
@@ -12,13 +13,12 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     headline:
-      'Log stream "{stream}" logged {count} error lines in one minute, far more than its usual {usual} a minute',
+      "Log stream “{stream}” logged {count} error lines in one minute, far more than its usual {usual} a minute",
     symptom: "More error lines than usual",
     item: "Error and fatal lines",
     inStream: "in {stream}",
     factCount: "In the spiking minute",
     factUsual: "Usual per minute",
-    openStream: "Open stream",
     logStream: "Log stream",
     linkedSystem: "Linked system",
   },
@@ -75,12 +75,13 @@ export function logSpikeProblemStory({
             facts: [
               {
                 field: toStoredText({ ref: messages.factCount }),
-                value: String(errorFatalCount),
+                value: { type: "number", value: errorFatalCount },
                 expected: `under ${round({ value: threshold })}`,
+                worseWhen: "higher",
               },
               {
                 field: toStoredText({ ref: messages.factUsual }),
-                value: round({ value: trailingAvgPerMinute }),
+                value: { type: "number", value: Number(trailingAvgPerMinute.toFixed(1)) },
               },
             ],
           },
@@ -89,7 +90,7 @@ export function logSpikeProblemStory({
     ],
     links: [
       { ...link, label: toStoredText({ ref: messages.logStream }), role: "subject" },
-      { ...link, label: toStoredText({ ref: messages.openStream }), role: "primary" },
+      logstreamStreamStoryLink({ streamId, role: "primary" }),
       ...linkedSystemIds.slice(0, MAX_LINKED_SYSTEMS).map((systemId) =>
         catalogSystemStoryLink({
           systemId,

@@ -96,7 +96,7 @@ The bundled plugins send these alert types:
 | Maintenance | `maintenance-backend` | "Scheduled maintenance starting in 15 minutes." |
 | Dependency impact | `dependency-backend` | "Checkout API impacted because Payment DB is unhealthy." |
 | Satellite connectivity | `satellite-backend` | "Satellite offline: eu-west-1 probe." |
-| SLO digest | `slo-backend` | "Weekly SLO digest: 1 breaching." Follow it on the SLOs page. |
+| SLO digest | `slo-backend` | "Weekly SLO digest: 1 missed." Follow it on the SLOs page. |
 
 Pick the ones you want in the Follow menu: "incidents only", "anomalies only", or all of them.
 

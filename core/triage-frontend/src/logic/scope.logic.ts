@@ -1,5 +1,4 @@
 import {
-  TRIAGE_ALL_SCOPE,
   type TriageScope,
   type TriageScopeInfo,
   type TriageScopeOption,
@@ -31,15 +30,6 @@ export function scopeOptions({
   return options;
 }
 
-/** " in My teams" / " in Starred" / "" (All needs no qualifier). */
-export function scopeSuffix({
-  scope,
-}: {
-  scope: Pick<TriageScopeInfo, "id" | "label">;
-}): string {
-  return scope.id === TRIAGE_ALL_SCOPE ? "" : ` in ${scope.label}`;
-}
-
 /**
  * Why a scope shows nothing at all (no problems AND no healthy systems), in the
  * words of the scope's own provider (an unstarred Starred, a teamless My
@@ -55,7 +45,5 @@ export function emptyScopeText({
 }): string | null {
   if (healthyCount !== 0) return null;
   // Nothing to watch at all: never an all-clear headline (UX critic M2).
-  return (
-    scope.emptyText ?? "No systems yet. Create a system to start monitoring it."
-  );
+  return scope.emptyText ?? "No systems yet. Add the first system you want to watch.";
 }

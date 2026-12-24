@@ -30,26 +30,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
   ],
-  "W2-A": [
-    "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",
-  ],
-  "W2-B": [
-    "core/incident-frontend/src/pages/IncidentEditorPage.tsx",
-    "core/maintenance-frontend/src/components/MaintenanceUpdateForm.tsx",
-    "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx",
-  ],
-  "W2-C": [
-    "core/catalog-frontend/src/components/ContactsEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyMapPage.tsx",
-  ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloEditorPage.tsx",
-  ],
-  "W2-E": [
-    "core/healthcheck-frontend/src/components/RunDetailPanel.tsx",
-    "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx",
-  ],
   "W2-G": [
     "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
     "core/logstream-frontend/src/components/PatternBuilderDialog.tsx",
@@ -63,11 +43,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
-  ],
-  "W2-J": [
-    "core/automation-frontend/src/editor/ScriptTestRenderer.tsx",
-    "core/automation-frontend/src/editor/target/TargetPicker.tsx",
-    "core/automation-frontend/src/pages/PlaygroundPanel.tsx",
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
@@ -124,31 +99,12 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   "W1-F": [
     "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
   ],
-  "W2-B": [
-    "core/announcement-frontend/src/pages/AnnouncementManagePage.tsx",
-    "core/incident-frontend/src/pages/IncidentDetailPage.tsx",
-    "core/incident-frontend/src/pages/IncidentsPage.tsx",
-    "core/maintenance-frontend/src/pages/MaintenanceDetailPage.tsx",
-    "core/maintenance-frontend/src/pages/MaintenancesPage.tsx",
-  ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloDetailPage.tsx",
-  ],
   "W2-H": [
     "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",
   ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",
     "core/status-page-frontend/src/pages/StatusPagesListPage.tsx",
-  ],
-  "W2-J": [
-    "core/automation-frontend/src/pages/AllRunsPanel.tsx",
-    "core/automation-frontend/src/pages/ArtifactsPage.tsx",
-    "core/automation-frontend/src/pages/AutomationEditPage.tsx",
-    "core/automation-frontend/src/pages/AutomationsListPanel.tsx",
-    "core/automation-frontend/src/pages/RunDetailPage.tsx",
-    "core/automation-frontend/src/pages/RunsPage.tsx",
-    "core/automation-frontend/src/pages/TemplatesPanel.tsx",
   ],
   "W2-L": [
     "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",

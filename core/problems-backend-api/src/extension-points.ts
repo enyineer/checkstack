@@ -59,7 +59,7 @@ export interface ProblemNotifyContext<
    * between the send and the outbox stamp then sends nothing twice.
    */
   idempotencyKey: string;
-  /** "flapped 6 times in 2 h" for `recovered` / `flapping`, else null. */
+  /** "came back 6 times in 2 h" for `recovered` / `flapping`, else null. */
   flapSummary: string | null;
   /**
    * Kinds with `defaultFollowers: "gate-rule-holders"`: the users holding the

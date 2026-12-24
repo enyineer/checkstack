@@ -108,7 +108,7 @@ describe("SLO editor page", () => {
     const headings = view
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
-    expect(headings).toEqual(["What to measure", "Target", "Error budget", "Ownership"]);
+    expect(headings).toEqual(["What to measure", "Target", "Allowed downtime", "Ownership"]);
     // The target preview states what the default target allows.
     expect(
       view.getAllByText(/about 43 minutes of downtime allowed/).length,

@@ -1,4 +1,5 @@
 import { ORPCError } from "@orpc/server";
+import { readinessText, type SatelliteStrategyReadinessMap } from "@checkstack/satellite-common";
 
 /** What the satellite plugin reports for the given satellites (S2S read). */
 export type SatelliteReadinessReader = (
@@ -7,12 +8,7 @@ export type SatelliteReadinessReader = (
   ReadonlyArray<{
     id: string;
     name: string;
-    strategyReadiness: Readonly<
-      Record<
-        string,
-        { ready: true } | { ready: false; reason: string }
-      >
-    >;
+    strategyReadiness: Readonly<SatelliteStrategyReadinessMap>;
   }>
 >;
 
@@ -20,6 +16,7 @@ export type SatelliteReadinessReader = (
 export interface UnreadySatellite {
   id: string;
   name: string;
+  /** Why, with the satellite named: "EU West has no browser installed." */
   reason: string;
 }
 
@@ -44,31 +41,21 @@ export function findUnreadySatellites({
       unready.push({
         id: satellite.id,
         name: satellite.name,
-        reason: verdict.reason,
+        reason: readinessText({ location: satellite.name, verdict }),
       });
     }
   }
   return unready;
 }
 
-/** The BAD_REQUEST message naming each satellite and why it cannot run the check. */
+/** The message naming each satellite and why it cannot run the check. */
 export function describeUnreadySatellites({
-  strategyLabel,
   unready,
 }: {
-  strategyLabel: string;
   unready: ReadonlyArray<UnreadySatellite>;
 }): string {
-  const lines = unready.map(
-    (satellite) => `"${satellite.name}": ${satellite.reason}`,
-  );
-  const head =
-    unready.length === 1
-      ? `Satellite ${lines[0]}`
-      : `These satellites cannot run ${strategyLabel} checks: ${lines.join(" | ")}`;
-  return unready.length === 1
-    ? `${head} (it cannot run ${strategyLabel} checks; pick another satellite or fix this one).`
-    : `${head}. Pick other satellites or fix these.`;
+  const next = unready.length === 1 ? "Choose another satellite." : "Choose other satellites.";
+  return [...unready.map((satellite) => satellite.reason), next].join(" ");
 }
 
 /**
@@ -79,12 +66,10 @@ export function describeUnreadySatellites({
  */
 export async function assertSatellitesCanRun({
   strategyId,
-  strategyLabel,
   satelliteIds,
   readSatellites,
 }: {
   strategyId: string;
-  strategyLabel: string;
   satelliteIds: readonly string[] | undefined;
   readSatellites: SatelliteReadinessReader | undefined;
 }): Promise<void> {
@@ -93,6 +78,6 @@ export async function assertSatellitesCanRun({
   const unready = findUnreadySatellites({ strategyId, satellites });
   if (unready.length === 0) return;
   throw new ORPCError("BAD_REQUEST", {
-    message: describeUnreadySatellites({ strategyLabel, unready }),
+    message: describeUnreadySatellites({ unready }),
   });
 }

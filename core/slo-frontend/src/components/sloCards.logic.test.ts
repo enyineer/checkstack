@@ -7,11 +7,15 @@ import {
 } from "./sloCards.logic";
 
 function item(
-  overrides: Partial<SloCardInput["status"]> & { id?: string; target?: number } = {},
+  overrides: Partial<SloCardInput["status"]> & {
+    id?: string;
+    target?: number;
+    healthCheckConfigurationId?: string | null;
+  } = {},
 ): SloCardInput {
-  const { id = "o1", target = 99.9, ...status } = overrides;
+  const { id = "o1", target = 99.9, healthCheckConfigurationId = null, ...status } = overrides;
   return {
-    objective: { id, target, windowDays: 30 },
+    objective: { id, target, windowDays: 30, healthCheckConfigurationId },
     status: {
       currentAvailability: 99.82,
       errorBudgetRemainingPercent: 31,
@@ -28,16 +32,16 @@ describe("formatTimeToEmpty", () => {
   it("lasts remaining x window / burn rate", () => {
     // 31% of 30 days at 2.4x = 3.875 days.
     expect(formatTimeToEmpty({ remainingPercent: 31, windowDays: 30, burnRate: 2.4 })).toBe(
-      "~4 days",
+      "4 days",
     );
     expect(formatTimeToEmpty({ remainingPercent: 10, windowDays: 30, burnRate: 3 })).toBe(
-      "~1 day",
+      "1 day",
     );
     expect(formatTimeToEmpty({ remainingPercent: 5, windowDays: 30, burnRate: 30 })).toBe(
-      "~1 hour",
+      "1 hour",
     );
     expect(formatTimeToEmpty({ remainingPercent: 5, windowDays: 30, burnRate: 10 })).toBe(
-      "~4 hours",
+      "4 hours",
     );
   });
 });
@@ -45,23 +49,23 @@ describe("formatTimeToEmpty", () => {
 describe("sloNote", () => {
   it("spells out the burn and the time to empty when burning too fast", () => {
     expect(sloNote({ remainingPercent: 31, burnRate: 2.4, windowDays: 30 })).toBe(
-      "31% of budget left · burning 2.4× too fast · empty in ~4 days",
+      "31% of the allowed downtime left, used 2.4 times too fast, all used up in about 4 days",
     );
   });
-  it("says steady at or under pace", () => {
+  it("says nothing about a pace that is fine", () => {
     expect(sloNote({ remainingPercent: 64, burnRate: 0.8, windowDays: 30 })).toBe(
-      "64% of budget left · steady",
+      "64% of the allowed downtime left",
     );
     expect(sloNote({ remainingPercent: 64, burnRate: 1, windowDays: 30 })).toBe(
-      "64% of budget left · steady",
+      "64% of the allowed downtime left",
     );
   });
   it("handles no burn rate, an empty budget and no data", () => {
     expect(sloNote({ remainingPercent: 40, burnRate: null, windowDays: 30 })).toBe(
-      "40% of budget left",
+      "40% of the allowed downtime left",
     );
     expect(sloNote({ remainingPercent: 0, burnRate: 5, windowDays: 30 })).toBe(
-      "Error budget used up",
+      "The allowed downtime is used up",
     );
     expect(sloNote({ remainingPercent: null, burnRate: null, windowDays: 30 })).toBe(
       "No data yet",
@@ -74,20 +78,42 @@ describe("buildSloCards", () => {
     const [card] = buildSloCards({ items: [item({ isBreaching: true })] });
     expect(card).toEqual({
       id: "o1",
-      name: "Availability",
+      name: "Overall availability",
       targetLabel: "target 99.9% over 30 days",
-      status: "down",
+      // On a system a missed SLO is Degraded, never Down.
+      status: "degraded",
       value: "99.82",
       remainingPercent: 31,
-      note: "31% of budget left · burning 2.4× too fast · empty in ~4 days",
+      note: "31% of the allowed downtime left, used 2.4 times too fast, all used up in about 4 days",
     });
   });
 
   it("names a check-bound objective after the check", () => {
     const [card] = buildSloCards({
-      items: [item({ healthCheckConfigurationName: "https /health" })],
+      items: [item({
+          healthCheckConfigurationId: "c1",
+          healthCheckConfigurationName: "https /health",
+        })],
     });
     expect(card?.name).toBe("https /health");
+  });
+
+  it("a check whose name is not known is one check, not the whole system", () => {
+    const [card] = buildSloCards({ items: [item({ healthCheckConfigurationId: "c1" })] });
+    expect(card?.name).toBe("One health check");
+  });
+
+  it("sorts a missed SLO before one at risk although both are Degraded", () => {
+    const cards = buildSloCards({
+      items: [
+        item({ id: "risk", errorBudgetRemainingPercent: 10 }),
+        item({ id: "missed", isBreaching: true, errorBudgetRemainingPercent: 0 }),
+      ],
+    });
+    expect(cards.map((card) => [card.id, card.status])).toEqual([
+      ["missed", "degraded"],
+      ["risk", "degraded"],
+    ]);
   });
 
   it("reads no availability as no data with an empty ruler", () => {

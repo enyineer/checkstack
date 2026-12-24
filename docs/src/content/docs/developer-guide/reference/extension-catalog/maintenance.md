@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/maintenance-common`. This page 
 
 ### `maintenance.details`
 
-Slot for extending maintenance detail views. Plugins can add additional content or actions to maintenance details.
+The end of the maintenance page, under the affected systems: who can manage the maintenance and other facts about it.
 
 - Export: `MaintenanceDetailsSlot` from `@checkstack/maintenance-common`
 - Defined in: `core/maintenance-common/src/slots.ts`

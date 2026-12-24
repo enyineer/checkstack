@@ -77,7 +77,7 @@ describe("liveTestOutcome", () => {
     expect(outcome.envelope.rules).toBeUndefined();
     expect(outcome.envelope.verdict).toBe("passed");
     expect(describeLastTest({ outcome, stale: true })).toBe(
-      "Last test: the check completed (sample from before your latest changes).",
+      "Last test: the check completed. You changed the check since then.",
     );
   });
 
@@ -146,5 +146,91 @@ describe("liveTestOutcome", () => {
       expect(outcome.envelope.verdict).toBe("failed");
       expect(outcome.failedItems.map((item) => item.label)).toEqual(["TypeScript script"]);
     });
+  });
+
+  describe("the server's answer stands", () => {
+    const stepRule = {
+      ruleId: "check_out:0",
+      field: "steps.check_out.statusCode",
+      operator: "equals" as const,
+      value: 200,
+      state: "fail" as const,
+      actual: "409",
+      message: "Step check_out status should be 200, but was 409",
+      itemId: "e1",
+      severity: "unhealthy" as const,
+      derived: true,
+    };
+    const down: ResultEnvelope = {
+      ...result,
+      verdict: "failed",
+      summary: "Check out answered 409 instead of 200",
+      rules: [stepRule],
+      decidedBy: ["check_out:0"],
+    };
+
+    // Regression (LATE-1): the panel said "Passed. No rules yet" for a check that is down.
+    it("for the checks of a step, which nobody wrote as rules", () => {
+      const outcome = liveTestOutcome({
+        result: down,
+        items: [{ entryId: "e1", label: "Request", assertions: [], tested: [], assertable }],
+      });
+      expect(outcome.envelope).toBe(down);
+      expect(describeLastTest({ outcome, stale: false })).toBe("Last test: 1 rule fails on its sample.");
+    });
+
+    it("and stays when a rule is added that passes", () => {
+      const outcome = liveTestOutcome({
+        result: down,
+        items: [
+          {
+            entryId: "e1",
+            label: "Request",
+            assertions: [{ id: "a", field: "statusCode", operator: "equals", value: 200 }],
+            tested: [],
+            assertable,
+          },
+        ],
+      });
+      expect(outcome.envelope.verdict).toBe("failed");
+      expect(outcome.envelope.decidedBy).toEqual(["check_out:0"]);
+      expect(outcome.envelope.rules?.map((rule) => [rule.ruleId, rule.state])).toEqual([
+        ["check_out:0", "fail"],
+        ["a", "pass"],
+      ]);
+    });
+
+    it("for a rule on a body the sample holds only in part, and a changed one asks for a new test", () => {
+      const cut: ResultEnvelope = {
+        verdict: "passed",
+        summary: "Completed in 5 ms",
+        sections: [
+          { kind: "value", id: "e1", label: "Request", value: { statusCode: 200 } },
+          { kind: "body", id: "e1:body", label: "Response body", text: '{"a":', byteLength: 99_999, truncatedAt: 5 },
+        ],
+        rules: [{ ruleId: "b", field: "body", jsonPath: "$.z", operator: "equals", value: 1, state: "pass", itemId: "e1" }],
+      };
+      const rule = { id: "b", field: "body", jsonPath: "$.z", operator: "equals" as const, value: 1 };
+      const item = { entryId: "e1", label: "Request", assertable, tested: [rule] };
+      const same = liveTestOutcome({ result: cut, items: [{ ...item, assertions: [rule] }] });
+      expect(same.envelope.verdict).toBe("passed");
+      const withOther = liveTestOutcome({
+        result: cut,
+        items: [{ ...item, assertions: [rule, { id: "c", field: "body", jsonPath: "$.y", operator: "exists" }] }],
+      });
+      expect(withOther.envelope.rules?.map((shown) => shown.ruleId)).toEqual(["b"]);
+      expect(withOther.unchecked).toBe(1);
+      expect(describeLastTest({ outcome: withOther, stale: false })).toBe(
+        "Last test: test again to check the rules you changed.",
+      );
+    });
+  });
+
+  it("never ends the footer line in two full stops", () => {
+    const outcome = liveTestOutcome({
+      result: { ...result, verdict: "failed", itemErrors: [{ itemId: "e1", itemLabel: "Browser", message: "No match." }] },
+      items: [],
+    });
+    expect(describeLastTest({ outcome, stale: false })).toBe("Last test: Browser failed: No match.");
   });
 });

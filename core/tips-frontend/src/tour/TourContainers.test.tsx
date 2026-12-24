@@ -84,7 +84,7 @@ beforeEach(() => {
 describe("TourWelcomeCard (Home, first sign-in)", () => {
   it("shows chapters picked for the person and answers on Not now", () => {
     const { getByText, getByLabelText } = wrap(<TourWelcomeCard />);
-    expect(getByText("Welcome to Checkstack")).not.toBeNull();
+    expect(getByText("Get to know Checkstack")).not.toBeNull();
     fireEvent.click(getByLabelText("Show me: Widgets"));
     // One look does not put the card away for good: only "Not now" does.
     expect(actions.open).toHaveBeenCalledWith({
@@ -123,13 +123,13 @@ describe("first-run prompts come one at a time", () => {
         <TourWelcomeCard />
       </>,
     );
-    expect(queryByText("Welcome to Checkstack")).toBeNull();
+    expect(queryByText("Get to know Checkstack")).toBeNull();
     rerender(
       <MemoryRouter>
         <TourWelcomeCard />
       </MemoryRouter>,
     );
-    expect(queryByText("Welcome to Checkstack")).not.toBeNull();
+    expect(queryByText("Get to know Checkstack")).not.toBeNull();
   });
 });
 

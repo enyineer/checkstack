@@ -145,7 +145,7 @@ describe("Home changed section", () => {
     expect(view.getByTestId("host").textContent).toBe("");
   });
 
-  it("says it could not load, with Retry, never 'nothing changed'", async () => {
+  it("says it could not load, with Try again, never 'nothing changed'", async () => {
     const view = await renderPlugin({
       ui: mount(),
       as: userPersona({ rules: [] }),
@@ -158,7 +158,7 @@ describe("Home changed section", () => {
       ],
     });
     await view.findByText("Could not load the changes.");
-    expect(view.getByText("Retry")).toBeTruthy();
+    expect(view.getByText("Try again")).toBeTruthy();
   });
 
   it("makes no read and renders nothing for a guest", async () => {

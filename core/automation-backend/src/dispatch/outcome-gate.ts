@@ -270,7 +270,7 @@ export async function evaluateAggregate({
   if (instanceIds.length > OUTCOME_AGGREGATE_INSTANCE_CAP) {
     return {
       ok: false,
-      reason: `The target resolves to ${countLabel({ count: instanceIds.length, singular: "instance" })}; behavior ${behavior} evaluates at most ${OUTCOME_AGGREGATE_INSTANCE_CAP}. Narrow the target or use behavior each.`,
+      reason: `The target covers ${countLabel({ count: instanceIds.length, singular: "item" })}; behavior ${behavior} evaluates at most ${OUTCOME_AGGREGATE_INSTANCE_CAP}. Narrow the target or use behavior each.`,
     };
   }
   const read: EntityKindResolver | undefined = entityResolverFor?.(
@@ -321,7 +321,7 @@ export async function evaluateOutcomeGate(
     return skip(`Outcome "${trigger.event}" is not registered on this instance.`);
   }
   const target = trigger.target;
-  if (!target) return skip("The outcome trigger has no target.");
+  if (!target) return skip("The trigger does not say which systems it is about.");
   if (isSubjectTarget(target)) return skip(TRIGGER_SUBJECT_TARGET_SKIP);
   const behavior = trigger.behavior ?? "each";
   if (behavior !== "each" && outcome.shape !== "state") {
@@ -462,7 +462,7 @@ async function settleAggregate({
   payload: Record<string, unknown>;
 }): Promise<OutcomeGateResult> {
   const target = trigger.target;
-  if (!target) return skip("The outcome trigger has no target.");
+  if (!target) return skip("The trigger does not say which systems it is about.");
   if (isSubjectTarget(target)) return skip(TRIGGER_SUBJECT_TARGET_SKIP);
   const fingerprint = outcomeTriggerFingerprint(trigger);
   const lockKey = `automation.outcome-latch:${automation.id}:${triggerId}`;

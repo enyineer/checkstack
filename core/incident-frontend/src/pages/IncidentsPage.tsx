@@ -27,7 +27,7 @@ import {
   FollowButton,
   FollowStatesProvider,
 } from "@checkstack/notification-frontend";
-import { Tip, TipBanner } from "@checkstack/tips-frontend";
+import { TipBanner } from "@checkstack/tips-frontend";
 import { CatalogApi } from "@checkstack/catalog-common";
 import {
   APP_DOC_SLUGS,
@@ -40,7 +40,6 @@ import {
 } from "@checkstack/common";
 import {
   Button,
-  LoadingSpinner,
   EmptyState,
   DataTable,
   useDataTableFilters,
@@ -50,6 +49,7 @@ import {
   ActionIcon,
   Checkbox,
   linkClass,
+  systemsColumn,
   timeColumn,
   useConfirm,
   PageLayout,
@@ -58,8 +58,10 @@ import {
   QueryBoundary,
   Label,
   Panel,
+  stripMarkdown,
 } from "@checkstack/ui";
 import { Plus, AlertTriangle, ExternalLink } from "lucide-react";
+import { INCIDENT_EXPLAINED } from "../incidentTexts";
 import { incidentCreateHref } from "./incidentEditor.logic";
 import {
   incidentSeverityRank,
@@ -75,6 +77,7 @@ import {
   summarizeBulkOutcome,
 } from "./incidentConfig.logic";
 import {
+  byUrgency,
   filterBySystem,
   incidentDisplayId,
 } from "./incidentsIndex.logic";
@@ -224,9 +227,11 @@ const IncidentsPageContent: React.FC = () => {
 
   const incidents = useMemo(
     () =>
-      filterBySystem({
-        items: incidentsData?.items ?? [],
-        systemId: systemFilter,
+      byUrgency({
+        items: filterBySystem({
+          items: incidentsData?.items ?? [],
+          systemId: systemFilter,
+        }),
       }),
     [incidentsData, systemFilter],
   );
@@ -377,15 +382,8 @@ const IncidentsPageContent: React.FC = () => {
     void navigate(resolveRoute(incidentRoutes.routes.edit, { incidentId: incident.id }));
   };
 
-  const getSystemNames = (systemIds: string[]): string => {
-    const names = systemIds
-      .map((id) => resolveSystemLabel({ systems, systemId: id }))
-      .slice(0, 3);
-    if (systemIds.length > 3) {
-      names.push(`+${systemIds.length - 3} more`);
-    }
-    return names.join(", ");
-  };
+  const systemNames = (incident: IncidentWithSystems) =>
+    incident.systemIds.map((systemId) => resolveSystemLabel({ systems, systemId }));
 
   const detailHref = (incident: IncidentWithSystems) =>
     resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id });
@@ -445,26 +443,13 @@ const IncidentsPageContent: React.FC = () => {
           <>
             {incidentRef && <span className="font-mono">{incidentRef}</span>}
             {incidentRef && incident.description && " "}
-            {incident.description}
+            {incident.description && stripMarkdown(incident.description)}
           </>
         ) : undefined;
       },
     },
     facts: [
-      {
-        id: "systems",
-        header: "Systems",
-        priority: "medium",
-        card: true,
-        width: "14rem",
-        // The reference and the description are searchable too.
-        searchValue: (incident) => getSystemNames(incident.systemIds),
-        cell: (incident) => (
-          <span className="text-muted-foreground" title={getSystemNames(incident.systemIds)}>
-            {getSystemNames(incident.systemIds)}
-          </span>
-        ),
-      },
+      systemsColumn<IncidentWithSystems>({ names: systemNames }),
       timeColumn<IncidentWithSystems>({
         id: "started",
         header: "Started",
@@ -501,28 +486,10 @@ const IncidentsPageContent: React.FC = () => {
       actions={<FollowButton everything alertType={incidentAlertType} />}
       createAction={
         canCreate ? (
-          <Tip
-            plugin={incidentPluginMetadata}
-            id="report"
-            gate={{ procedure: incidentContract.createIncident }}
-            title="Incidents are deliberate, not automatic"
-            description={
-              <>
-                Incidents in Checkstack are events you open by hand for real,
-                user-visible problems. They are not created from failing health
-                checks. Report one for an outage you detected so it shows on the
-                status page and its followers get notified.{" "}
-                <IncidentLearnMore />
-              </>
-            }
-            side="bottom"
-            align="end"
-          >
-            <Button onClick={handleCreate}>
-              <Plus className="mr-2 h-4 w-4" />
-              Report incident
-            </Button>
-          </Tip>
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            Report incident
+          </Button>
         ) : undefined
       }
     >
@@ -535,9 +502,8 @@ const IncidentsPageContent: React.FC = () => {
           title="What an incident is"
           description={
             <>
-              An incident is a record of a real outage that users notice. You
-              open it yourself; failed health checks never create one. Open
-              incidents show on your status pages and notify followers.{" "}
+              {INCIDENT_EXPLAINED} Open incidents show on your status pages and
+              notify followers.{" "}
               <IncidentLearnMore />
             </>
           }
@@ -563,11 +529,7 @@ const IncidentsPageContent: React.FC = () => {
       <QueryBoundary
         query={incidentsQuery}
         resource="incidents"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {() => (
         <>
@@ -662,7 +624,7 @@ const IncidentsPageContent: React.FC = () => {
                   }
                   description={
                     canCreate
-                      ? "Incidents record real outages that users notice. Failed health checks never open one, so report it yourself when something is actually broken."
+                      ? INCIDENT_EXPLAINED
                       : listScope === "visible"
                         ? "Nothing you can see is being reported right now."
                         : "Nothing is being reported right now."

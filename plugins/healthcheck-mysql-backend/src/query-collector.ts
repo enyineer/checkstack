@@ -72,7 +72,7 @@ const queryResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Query time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -144,7 +144,7 @@ export const queryResultContract = defineCollectorResult({
   schema: queryResultSchema,
   assertable: {
     rowCount: { label: "Row count", symptom: "returned an unexpected number of rows", kind: "number" },
-    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    executionTimeMs: { label: "Query time", symptom: "ran too long", kind: "duration", unit: "ms" },
     success: { label: "Success", symptom: "could not run the query", kind: "boolean" },
     rows: {
       label: "Returned rows",

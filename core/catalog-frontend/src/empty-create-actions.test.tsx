@@ -48,6 +48,7 @@ describe("empty catalog lists offer Add once", () => {
           onDeleteGroup={() => {}}
           onBulkDeleteGroups={() => {}}
           onReorderGroups={() => {}}
+          onAddManyToGroups={() => {}}
           onAddToGroup={() => {}}
           onRemoveFromGroup={() => {}}
           onClearFilters={() => {}}

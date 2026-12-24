@@ -172,12 +172,12 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; setupInstructio ...[len=1225 sha1=7baff5cd0b09]
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; connectionIsThe ...[len=1271 sha1=b04dbcac0512]
 ```
 
 ### HealthCheckStrategyBase
 ```ts
-class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategoryId; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservationClient?: ((observation: unknow ...[len=1226 sha1=2173d84ac0ef]
+class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategoryId; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; connectionIsTheCheck: boolean; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservatio ...[len=1272 sha1=1408291e7b9a]
 ```
 
 ### HealthCheckStrategyCapabilities
@@ -267,12 +267,12 @@ interface RegisteredStrategy { strategy: HealthCheckStrategy; ownerPluginId: str
 
 ### StrategyReadiness
 ```ts
-type StrategyReadiness = { ready: true; } | { ready: false; reason: string; };
+type StrategyReadiness = { ready: true; } | { ready: false; code: "missing" | "unsafe"; needs: string; reason: string; };
 ```
 
 ### StrategyTemplate
 ```ts
-interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; featuredOrder?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; assertions?: AssertionSetInput; }>; }
+interface StrategyTemplate { id: string; label: Text; description?: Text; icon?: PluginIcon; category?: StrategyCategory; featuredOrder?: number; config?: Record<string, unknown>; collectors: ReadonlyArray<{ collectorId: string; config?: Record<string, unknown>; assertions?: AssertionSetInput; }>; }
 ```
 
 ### TransportTimings

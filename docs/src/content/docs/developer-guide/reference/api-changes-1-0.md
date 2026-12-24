@@ -159,8 +159,9 @@ Each entry says what the versioned API does now.
 
 ### navigation, triage and theme
 
-- **Access** `triage.acknowledgement.manage` is replaced by `triage.issues.operate` (acknowledge problems; read access to the system is enough). `getIssues` and `getIssueCount` are public: a guest whose Anonymous role holds "View problems" sees Home's "Needs attention" list with current issues of non-private systems, without detail text, owners, acknowledgements or snoozes. Guests without it keep the sign-in card.
+- **Access** `triage.acknowledgement.manage` is replaced by `triage.issues.operate` (acknowledge problems; read access to the system is enough). `getIssues` and `getIssueCount` are public: a guest whose Anonymous role holds "View what needs attention" sees Home's "Needs attention" list with current issues of non-private systems, without detail text, owners, acknowledgements or snoozes. Guests without it keep the sign-in card.
 - **API** `navigation.clearFindabilityData` returns `deletedRows` as an integer 0 or more (shape unchanged); `star`, `unstar`, `reorderStarred` and `setPreferences` inputs gained descriptions only.
+- **API** `triage.getIssues` answers an open incident once in the new `spanningIssues`, also the urgent ones outside the scope shown (`inScope: false`); the per-system issue points at it with `spanningId`. `outsideScope` no longer counts a system whose only problems are listed there. Issues gained `severityLabel` and `updatedAt`.
 - **API** `triage.searchWallLinkSystems` defaults `limit` to 25 and `offset` to 0 and caps `offset` at 100000; system, environment, team and link ids are limited to 255 characters.
 
 ### notification

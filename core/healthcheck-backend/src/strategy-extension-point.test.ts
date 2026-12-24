@@ -45,6 +45,8 @@ function strategyOf(id: string): HealthCheckStrategy {
     id,
     label: "Test Strategy",
     category: "other",
+    connectionIsTheCheck: true,
+    example: "a page",
     description: "A test strategy for integration testing",
     config: new Versioned({
       version: 1,

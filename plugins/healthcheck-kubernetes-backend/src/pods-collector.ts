@@ -32,7 +32,7 @@ import {
 const POD_LIMIT = 500;
 
 const podsConfigSchema = z.object({
-  namespace: configString({ "x-templatable": true })
+  namespace: configString({ "x-templatable": true, "x-placeholder": "shop" })
     .max(63)
     .optional()
     .describe("Namespace to look in. Leave empty for all namespaces.")
@@ -214,7 +214,7 @@ export class PodsCollector implements CollectorStrategy<
   typeof podsAggregatedFields
 > {
   id = "pods";
-  label = "Pod health";
+  label = "Kubernetes pods";
   instanceNoun = { singular: "pod", plural: "pods" };
   description = "Check pods matching a label are ready and not restarting";
 

@@ -302,7 +302,7 @@ await metricWindowKind.report({
             id: metric.name,
             label: toStoredText({ ref: messages.metricLabel, params: { name: metric.displayName } }),
             state: "failing",
-            facts: [{ field: toStoredText({ ref: messages.age }), value: "786 s", expected: "under 60 s" }],
+            facts: [{ field: toStoredText({ ref: messages.age }), value: { type: "duration", ms: 786_000 }, worseWhen: "higher", expected: "under 60 s" }],
           },
         ],
       },
@@ -319,7 +319,7 @@ await metricWindowKind.report({
 | --- | --- |
 | `headline` | One sentence: what is wrong. Required. |
 | `findings[]` | Groups of one symptom each, with `items[]`. An item has a stable `id` (unique inside the story, the key the comparison uses), a `label`, a `state` of `failing` or `ok`, and `facts[]`. |
-| `facts[]` | `{ field, value, expected? }`. `field` is `StoredText`; `value` is the already-formatted current value. The "then" value comes from the story at open, matched by `field.key`. |
+| `facts[]` | `{ field, value, expected?, worseWhen? }`. `field` is `StoredText`. `value` is a `MeasuredValue` (a time, a duration, a number with its unit, or text), so the page formats it for the reader; plain text is only for a value without a measure, such as an error code. The API returns the text in `value` and the typed value in `measured`; read it with `storyFactValue`. `worseWhen` is `"higher"` or `"lower"`: the direction that is bad news. The "then" value comes from the story at open, matched by `field.key`. |
 | `links[]` | Namespaced references, never URLs or names: `{ namespace, kindId, label, resourceType, resourceId, role }`. `role` is `subject` (a chip in the header), `primary` (the page's main button) or `related` (listed under "Where to look"). |
 
 Stories are capped (`STORY_LIMITS`): extra groups, items, facts and links are cut, and long texts are shortened, so you can pass an error message as it is. Group ids must be unique in the story and item ids in their group. A malformed story is left out with a warning in the log; the problem is still opened and shows its summary.
@@ -330,7 +330,7 @@ Persisted text cannot hold a function or a `MessageRef`, so a story stores `Stor
 
 ### Trend and the comparison with the start
 
-The platform stores the story at open, the latest story and the story at close, and computes `trend` (`worse`, `same`, `better`) with the pure `diffStories({ atOpen, later })` from `@checkstack/problems-common`. The diff marks each item `new`, `failing`, `recovered` or `ok` and carries `before -> now` per fact. A problem opened before stories existed has no story at open: the first story it receives becomes its baseline. Problems with no story at all read back a default story (the summary or title as headline) and the page falls back to the kind's evidence renderer.
+The platform stores the story at open, the latest story and the story at close, and computes `trend` (`worse`, `same`, `better`) with the pure `diffStories({ atOpen, later })` from `@checkstack/problems-common`. More failing items than at open is worse, fewer is better. When the same items still fail, the facts that carry `worseWhen` decide: all that moved must agree. When nothing measured can tell, there is **no trend**, and the page says nothing instead of "unchanged". The diff marks each item `new`, `failing`, `recovered` or `ok` and carries `before -> now` per fact. A problem opened before stories existed has no story at open: the first story it receives becomes its baseline. Problems with no story at all read back a default story (the summary or title as headline) and the page falls back to the kind's evidence renderer.
 
 ### Links resolve through their owner
 
@@ -667,7 +667,7 @@ The outbox also emits one hook of `problemHooks` (`@checkstack/problems-common`)
 | Hook | Timeline event | Notes |
 | --- | --- | --- |
 | `problems.problem.opened` | `opened` | |
-| `problems.problem.escalated` | `escalated` | `note` is `"<old> -> <new>"`. |
+| `problems.problem.escalated` | `escalated` | `note` is `"From <old> to <new>"`. |
 | `problems.problem.flapped` | `reopened` | The trigger is `automation.problem_flapping`. |
 | `problems.problem.recovered` | `recovering` | Only when the problem is `recovering`; a pass while flapping writes no outbox row. |
 | `problems.problem.resolved` | `closed` | |
@@ -712,7 +712,7 @@ const result = await problemsClient.setProblemResponder({
 ```
 
 - Access: the `problems.responder.operate` rule (capability "Assign problem responders", level operate) is enforced by the procedure; the handler also applies the problem's kind read gate (`canAssignResponder`, the same decision as `getProblem`), so a caller who cannot read the problem gets `NOT_FOUND`. Trusted services pass the gate. The new responder must be an existing user, otherwise `BAD_REQUEST`.
-- Every change adds a `responder` timeline event ("Responder: Ada", "Responder cleared"); a no-op writes nothing.
+- Every change adds a `responder` timeline event ("Ada is handling it", "Nobody is handling it"); a no-op writes nothing.
 - Reads: `ProblemSummary` carries `responderUserId` and `responderName` (resolved from auth when read).
 - A deleted user is cleared from every problem (through `env.onUserDeleted`).
 - Home: problems contributes a `triageResponderExtensionPoint` provider that names the responder of each system's longest-open active problem, so Home shows "Responder: <name>" without triage knowing problems.

@@ -2,6 +2,7 @@ import type { ResultEnvelope } from "@checkstack/common";
 import type { StagedSystems } from "../assignments/staged-systems.logic";
 import type { EditorSectionId } from "./editor-sections.logic";
 import type { SaveStepResult } from "./save-plan.logic";
+import type { AssertionItemInput } from "../rules/rule-tree.logic";
 import type { TestContext } from "./test-panel.logic";
 
 /**
@@ -21,6 +22,8 @@ export interface EditorHandoff {
     testedAt: number;
     fingerprint: string;
     context: TestContext;
+    /** The rules of each check item when the test ran (see `liveTestOutcome`). */
+    testedRules: Readonly<Record<string, ReadonlyArray<AssertionItemInput>>>;
     upToStep?: { collectorEntryId: string; stepId: string };
   };
   /**

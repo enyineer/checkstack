@@ -293,7 +293,7 @@ export function createWebhookSendAction({
   return defineAction({
     id: "send",
     label: "Send webhook",
-    description: "Send content to a URL",
+    description: "Sends data to a web address",
     category: "Webhook",
     icon: "Webhook",
     config: new Versioned({

@@ -19,7 +19,7 @@ import {
 import {
   verdictsFromGroups,
   groupTone,
-  countGroupsByTone,
+  countTones,
   resolveSystemStatus,
   TRIAGE_TONE_BUCKETS,
 } from "../core/triage-common/src/index.ts";
@@ -27,7 +27,15 @@ import {
   applyStatusSource,
   mergeSituation,
 } from "../core/catalog-backend/src/system-hub/merge.logic.ts";
-import { buildSystemsTableRows } from "../core/catalog-frontend/src/components/systems/systemsTable.logic.ts";
+import {
+  buildSystemsTableRows,
+  resolveSystemStatuses,
+} from "../core/catalog-frontend/src/components/systems/systemsTable.logic.ts";
+import { dependencyListRows } from "../core/dependency-frontend/src/components/dependencyMap.logic.ts";
+import { resolveUpstreamStatus } from "../core/dependency-frontend/src/components/upstreamStatus.logic.ts";
+import { navDecoratorModel } from "../core/healthcheck-frontend/src/components/navDecorator.logic.ts";
+import { DEPENDENCY_TRIAGE_KIND } from "../core/dependency-backend/src/triage-source.ts";
+import { MAINTENANCE_TRIAGE_KIND } from "../core/maintenance-backend/src/triage-source.ts";
 import { resolveBannerStatus } from "../core/catalog-frontend/src/components/system-hub/outageBanner.logic.ts";
 import { buildSystemHealthFrame } from "../core/dashboards-backend/src/core-widget-readers.ts";
 import { problemsFromGroups } from "../core/dashboard-frontend/src/logic/triageProblems.ts";
@@ -45,6 +53,8 @@ import {
   type PublicStatus,
 } from "../core/status-page-common/src/index.ts";
 import { resolvePublicSystemStatus } from "../core/healthcheck-backend/src/status-page/rollup.ts";
+import { SLO_TRIAGE_KIND, deriveSloTriageDrafts } from "../core/slo-backend/src/triage-source.ts";
+import { SloObjectiveSchema, SloStatusSchema } from "../core/slo-common/src/index.ts";
 import { incidentPublicImpact } from "../core/incident-backend/src/status-page-widget.ts";
 import { incidentSeverityToKind } from "../core/incident-common/src/index.ts";
 
@@ -76,7 +86,64 @@ const incident = (
   drafts: [{ systemId: SYSTEM, dedupeKey: "inc-12", severity, title: "INC-12", status }],
 });
 
+/** A missed SLO, exactly as the SLO plugin reports it. */
+const MISSED_SLO: SourceDrafts = {
+  sourceId: "slo.issues",
+  kinds: [SLO_TRIAGE_KIND],
+  drafts: deriveSloTriageDrafts({
+    rows: [
+      {
+        objective: SloObjectiveSchema.parse({
+          id: "slo-1",
+          systemId: SYSTEM,
+          healthCheckConfigurationId: null,
+          target: 99.9,
+          windowDays: 30,
+          dependencyExclusion: "strict",
+          excludeMaintenanceWindows: false,
+          burnRateThresholds: {},
+          createdAt: NOW,
+          updatedAt: NOW,
+        }),
+        status: SloStatusSchema.parse({
+          objectiveId: "slo-1",
+          systemId: SYSTEM,
+          target: 99.9,
+          windowDays: 30,
+          healthCheckConfigurationId: null,
+          healthCheckConfigurationName: null,
+          currentAvailability: 99.5,
+          strictAvailability: 99.5,
+          errorBudgetTotalMinutes: 43.2,
+          errorBudgetConsumedMinutes: 216,
+          errorBudgetConsumedStrictMinutes: 216,
+          errorBudgetRemainingMinutes: -172.8,
+          errorBudgetRemainingPercent: -400,
+          burnRate: 5,
+          dependencyExclusion: "strict",
+          isBreaching: true,
+          hasOpenDowntime: false,
+          attribution: [],
+        }),
+      },
+    ],
+  }),
+};
+
 const SCENARIOS: Scenario[] = [
+  {
+    // An SLO looks back over weeks. The system works now, so it is not Down.
+    name: "healthy checks + missed SLO",
+    health: "healthy",
+    sources: [MISSED_SLO],
+    expected: "degraded",
+  },
+  {
+    name: "down check + missed SLO",
+    health: "unhealthy",
+    sources: [DOWN_CHECK, MISSED_SLO],
+    expected: "down",
+  },
   {
     name: "down check + major incident without override",
     health: "unhealthy",
@@ -261,7 +328,7 @@ describe("one system status on every surface", () => {
     expect(resolveSystemStatus({ issueStatus: group.status })).toBe("degraded");
     // The summary bucket and the dashboard tone agree with the row badge.
     expect(groupTone({ group })).toBe("warn");
-    expect(countGroupsByTone({ groups })).toEqual({ error: 0, warn: 1, info: 0 });
+    expect(countTones({ tones: groups.map((entry) => groupTone({ group: entry })) })).toEqual({ error: 0, warn: 1, info: 0 });
     expect(problemsFromGroups({ groups })[0]?.worstTone).toBe("warn");
     const widgetFrame = buildSystemHealthFrame({ groups, systemCount: 1 }).frame;
     expect(
@@ -330,10 +397,207 @@ describe("one system status on every surface", () => {
     expect(offenders).toEqual([]);
   });
 
+  it("only what is broken now makes a system Down", () => {
+    // A check that fails, an incident a person declares, and a dependency that
+    // is down. An SLO, an anomaly, a log pattern or a trend is Degraded at most.
+    const MAY_SAY_DOWN = ["healthcheck-", "incident-", "dependency-"];
+    const offenders: string[] = [];
+    let scanned = 0;
+    for (const file of new Bun.Glob("{core,plugins}/*/src/**/{signals,triage-source,issue-source,system-hub}.ts").scanSync({
+      cwd: REPO_ROOT,
+    })) {
+      const pkg = file.split("/")[1] ?? "";
+      if (/^(triage|catalog)-/.test(pkg) || MAY_SAY_DOWN.some((prefix) => pkg.startsWith(prefix))) continue;
+      scanned++;
+      const source = readFileSync(join(REPO_ROOT, file), "utf8").replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
+      if (/["']down["']/.test(source)) offenders.push(file);
+    }
+    expect(scanned).toBeGreaterThan(5);
+    expect(offenders).toEqual([]);
+  });
+
   it("keeps the failing check listed next to a major incident on Home", () => {
     const issues = computeSystemIssues({
       sources: [DOWN_CHECK, incident("error", "degraded")],
     }).get(SYSTEM);
     expect(issues?.some((issue) => issue.kind === CHECK_TRIAGE_KIND.id)).toBe(true);
+  });
+});
+
+/**
+ * A list asks triage for every system in one read, a page asks for one. When the
+ * cause is in the same answer, triage folds the affected system under it: the
+ * list then said "No data" while the page said "Down". Every surface is fed the
+ * answer IT gets here.
+ */
+describe("one status for a list read and a single read", () => {
+  const CHECKOUT = "checkout-api";
+  const PAYMENTS = "payments-service";
+  const ORDERS_DB = "orders-db";
+  const NAMES: Record<string, string> = {
+    [CHECKOUT]: "checkout-api",
+    [PAYMENTS]: "payments-service",
+    [ORDERS_DB]: "orders-db",
+  };
+  const sources: SourceDrafts[] = [
+    {
+      sourceId: "healthcheck.issues",
+      kinds: [CHECK_TRIAGE_KIND],
+      drafts: [
+        { systemId: PAYMENTS, dedupeKey: "https", severity: "error", title: "HTTPS", status: "down" },
+      ],
+    },
+    {
+      sourceId: "dependency.issues",
+      kinds: [DEPENDENCY_TRIAGE_KIND],
+      drafts: [
+        {
+          systemId: CHECKOUT,
+          dedupeKey: PAYMENTS,
+          severity: "error",
+          status: "down",
+          title: "payments-service is down",
+          causedBySystemId: PAYMENTS,
+        },
+      ],
+    },
+    {
+      sourceId: "maintenance.issues",
+      kinds: [MAINTENANCE_TRIAGE_KIND],
+      drafts: [
+        {
+          systemId: ORDERS_DB,
+          dedupeKey: "m1",
+          severity: "info",
+          status: "maintenance",
+          title: "Upgrade",
+        },
+      ],
+    },
+  ];
+  /** The answer of `getIssues` for the given systems. */
+  const answerFor = (systemIds: readonly string[]) => {
+    const all = computeSystemIssues({ sources });
+    return buildGroups({
+      issuesBySystem: new Map([...all].filter(([id]) => systemIds.includes(id))),
+      globalFingerprints: new Map(),
+      describe: new Map(),
+      acks: new Map(),
+      snoozes: new Map(),
+      now: NOW,
+      includeSnoozed: true,
+      includeAcknowledged: true,
+    }).groups;
+  };
+  const everything = Object.keys(NAMES);
+  const systems = everything.map((id) => ({
+    id,
+    name: NAMES[id] ?? id,
+    description: null,
+    metadata: null,
+    createdAt: NOW,
+    updatedAt: NOW,
+  }));
+
+  const CASES: {
+    name: string;
+    systemId: string;
+    /** What the checks say; undefined = the system has none. */
+    health: "healthy" | undefined;
+    expected: StatusKind;
+  }[] = [
+    {
+      // Only its own checks or an incident can make a system Down.
+      name: "no checks, and a dependency it needs is down",
+      systemId: CHECKOUT,
+      health: undefined,
+      expected: "degraded",
+    },
+    {
+      name: "healthy checks in a maintenance",
+      systemId: ORDERS_DB,
+      health: "healthy",
+      expected: "maintenance",
+    },
+    {
+      name: "no checks in a maintenance",
+      systemId: ORDERS_DB,
+      health: undefined,
+      expected: "maintenance",
+    },
+  ];
+
+  for (const { name, systemId, health, expected } of CASES) {
+    it(name, () => {
+      const listVerdicts = verdictsFromGroups({ groups: answerFor(everything) });
+      const own = answerFor([systemId]).find((group) => group.systemId === systemId);
+      const situationStatus: StatusKind = health ? "up" : "nodata";
+      const statuses = health ? { [systemId]: health } : {};
+      const checkHealth = health ?? "unknown";
+      const mapStatus = resolveUpstreamStatus({
+        health: checkHealth,
+        verdict: listVerdicts.get(systemId),
+      });
+      const header = resolveBannerStatus({
+        triageStatus: own?.status ?? null,
+        situationStatus,
+      });
+      expect({
+        // The table and the grouped list draw the same rows.
+        systemsList: buildSystemsTableRows({
+          systems,
+          groups: [],
+          statuses,
+          verdicts: listVerdicts,
+        }).find((row) => row.system.id === systemId)?.status,
+        manageList: resolveSystemStatuses({
+          systems,
+          statuses,
+          verdicts: listVerdicts,
+        }).get(systemId),
+        // The page header and the preview drawer call the same function.
+        pageHeader: header,
+        mapBox: mapStatus,
+        mapList: dependencyListRows({
+          systems: [{ id: systemId, name: systemId, status: mapStatus ?? "nodata" }],
+          edges: [{ source: systemId, target: "other" }],
+        })[0]?.status,
+        sidebar: navDecoratorModel({
+          statuses: { [systemId]: { status: checkHealth } },
+          verdicts: listVerdicts,
+          systemId,
+        })?.kind,
+      }).toEqual({
+        systemsList: expected,
+        manageList: expected,
+        pageHeader: expected,
+        mapBox: expected,
+        mapList: expected,
+        sidebar: expected,
+      });
+    });
+  }
+
+  it("really folds the affected system, so the case above is not vacuous", () => {
+    const groups = answerFor(everything);
+    expect(groups.some((group) => group.systemId === CHECKOUT)).toBe(false);
+    expect(
+      groups.find((group) => group.systemId === PAYMENTS)?.downstream.map((s) => s.systemId),
+    ).toEqual([CHECKOUT]);
+  });
+
+  it("no screen reads a status past the shared function", () => {
+    // `groups.map((g) => [g.systemId, g.status])` drops the folded systems.
+    const offenders = [
+      ...new Bun.Glob("{core,plugins}/*/src/**/*.{ts,tsx}").scanSync({ cwd: REPO_ROOT }),
+    ].filter(
+      (file) =>
+        !/\.test\.tsx?$/.test(file) &&
+        file !== "core/triage-common/src/system-status.ts" &&
+        /\[\s*(\w+)\.systemId,\s*\1\.status\s*\]/.test(
+          readFileSync(join(REPO_ROOT, file), "utf8"),
+        ),
+    );
+    expect(offenders).toEqual([]);
   });
 });

@@ -72,7 +72,7 @@ const openProblemsSection = defineEmbedWidget({
   id: "openSection",
   surface: "entity-section",
   label: "Open problems",
-  description: "The active problems on the systems this entity links to.",
+  description: "The active problems on the systems this page is about.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "problems.listProblems", inputMapping: { systemIds: "systemIds" } },
   layout: {

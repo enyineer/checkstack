@@ -92,7 +92,7 @@ Then either point the check straight at that socket (`unix:///run/user/<uid>/pod
 2. Set:
    - **Endpoint** - `http://socket-proxy:2375` (the default), or your Podman socket path.
    - **Container** - the container name or ID to watch.
-3. Add the **Container status** and/or **Container stats** check items (**Also check**) and any rules (for example `running isTrue`, or `cpuPercent lessThan 90`).
+3. Add the **Container status** and/or **Container stats** check items (**Add check item**) and any rules (for example `running isTrue`, or `cpuPercent lessThan 90`).
 4. Choose where it runs under **Where it runs > Locations**: leave **Local (the Checkstack server)** ticked to execute on core, and/or tick a satellite on the target host.
 
 > [!IMPORTANT]

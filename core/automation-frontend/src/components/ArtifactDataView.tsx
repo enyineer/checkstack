@@ -28,7 +28,7 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
   const sortedIds = React.useMemo(() => [...new Set(ids)].toSorted(), [ids]);
   const links = useEntityLinks({ kind, ids: sortedIds });
   return (
-    <span className="font-sans">
+    <span>
       {ids.map((id, index) => {
         const link = links[id];
         return (
@@ -39,7 +39,7 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
                 {link.label}
               </Link>
             ) : (
-              <span className="text-muted-foreground">Unknown {kind}</span>
+              <span className="text-muted-foreground">Name not available</span>
             )}
           </React.Fragment>
         );
@@ -49,9 +49,9 @@ const EntityIds: React.FC<{ kind: EntityRefKind; ids: string[] }> = ({
 };
 
 /**
- * An artifact's data, readably: a label/value list (labels from the type's
- * schema titles or the field names), plus the value tree behind a disclosure for
- * anyone who needs the exact shape (e.g. to write a template reference).
+ * What a step created, readably: a label/value list (labels from the type's
+ * schema titles or the field names), plus everything it stored behind a
+ * disclosure, for anyone who needs the exact values.
  * Carries its own opaque surface so it reads the same on any page.
  */
 export const ArtifactDataView: React.FC<{
@@ -65,12 +65,11 @@ export const ArtifactDataView: React.FC<{
   return (
     <Panel surface="inset" className="space-y-2">
       {entries.length === 0 ? (
-        <EmptyHint>This artifact has no data.</EmptyHint>
+        <EmptyHint>This result has no details.</EmptyHint>
       ) : (
         <FactList
           size="sm"
-          mono
-          labelWidth="8rem"
+          labelWidth="9rem"
           facts={entries.map((entry) => ({
             key: entry.path,
             label: entry.label,
@@ -78,8 +77,8 @@ export const ArtifactDataView: React.FC<{
           }))}
         />
       )}
-      <Disclosure label="Raw JSON">
-        <ResultValue value={data} label="Raw JSON" hideLabel defaultRaw className="mt-2" />
+      <Disclosure label="All data">
+        <ResultValue value={data} label="All data" hideLabel defaultRaw className="mt-2" />
       </Disclosure>
     </Panel>
   );

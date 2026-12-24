@@ -24,6 +24,7 @@
       "INCIDENT_STATUS_LABELS": "const",
       "INCIDENT_UPDATED": "const",
       "Incident": "type",
+      "IncidentActionsSlot": "const",
       "IncidentApi": "const",
       "IncidentCreatedPayload": "type",
       "IncidentDeletedPayload": "type",

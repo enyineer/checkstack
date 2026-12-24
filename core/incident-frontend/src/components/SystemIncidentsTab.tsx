@@ -7,10 +7,7 @@ import {
   type SlotContext,
 } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import {
-  FROM_SYSTEM_PARAM,
-  SystemTabsSlot,
-} from "@checkstack/catalog-common";
+import { SystemTabsSlot } from "@checkstack/catalog-common";
 import {
   incidentRoutes,
   type IncidentWithSystems,
@@ -19,14 +16,15 @@ import {
   Button,
   DataTable,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   timeColumn,
   type ListColumns,
+  stripMarkdown,
 } from "@checkstack/ui";
 import { Plus } from "lucide-react";
 import { IncidentApi } from "../api";
-import { sortIncidentHistory } from "../utils/incident.logic";
+import { INCIDENT_EXPLAINED } from "../incidentTexts";
+import { byUrgency } from "../pages/incidentsIndex.logic";
 import {
   getIncidentSeverityBadge,
   incidentSeverityRank,
@@ -39,6 +37,9 @@ import {
 } from "../system-hub.logic";
 
 type Props = SlotContext<typeof SystemTabsSlot>;
+
+/** A shorter list is read faster than it is searched. */
+const SEARCH_FROM_ROWS = 8;
 
 /**
  * The system hub's Incidents tab: every incident reported against the system
@@ -61,11 +62,13 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   });
   // A filtered result (team grants) that is empty is "none you can see".
   const scope = read.state === "ready" ? read.scope : "all";
+  const open =
+    read.state === "ready"
+      ? read.data.items.filter((incident) => incident.status !== "resolved").length
+      : 0;
 
   const incidentHref = (incident: IncidentWithSystems): string =>
-    `${resolveRoute(incidentRoutes.routes.detail, {
-      incidentId: incident.id,
-    })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`;
+    resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id });
 
   const columns: ListColumns<IncidentWithSystems> = {
     status: {
@@ -84,7 +87,7 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
       text: (incident) => incident.title,
       to: incidentHref,
       badge: (incident) => getIncidentSeverityBadge(incident.severity),
-      description: (incident) => incident.description,
+      description: (incident) => incident.description && stripMarkdown(incident.description),
     },
     facts: [
       timeColumn<IncidentWithSystems>({
@@ -98,7 +101,10 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
   return (
     <section className="space-y-3" data-testid="system-incidents-tab">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Incidents</h2>
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <h2 className="text-base font-semibold text-foreground">Incidents</h2>
+          {open > 0 && <span className="text-sm text-muted-foreground">{open} open</span>}
+        </div>
         {canReport && (
           <Button variant="secondary" size="sm" asChild>
             <Link to={declareIncidentHref({ systemId: system.id })}>
@@ -111,29 +117,26 @@ export const SystemIncidentsTab: React.FC<Props> = ({ system }) => {
       <QueryBoundary
         query={read}
         resource="incidents"
-        loading={
-          <div className="flex justify-center py-8">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {(data) => (
       <DataTable
         noun={{ singular: "incident", plural: "incidents" }}
-        data={sortIncidentHistory(data.items)}
+        data={byUrgency({ items: data.items })}
         columns={columns}
+        searchable={data.items.length >= SEARCH_FROM_ROWS}
         getRowId={(incident) => incident.id}
         onRowClick={(incident) => void navigate(incidentHref(incident))}
         emptyState={
           scope === "visible" ? (
             <EmptyState
               title="No incidents you can see"
-              description="No incidents you can see have been reported for this system."
+              description="Nothing you can see was reported for this system."
             />
           ) : (
             <EmptyState
-              title="Clean record"
-              description="No incidents have been reported for this system. Incidents are created by hand when a real outage or user-visible issue happens. They are not generated from failing health checks."
+              title="No incidents yet"
+              description={INCIDENT_EXPLAINED}
             />
           )
         }

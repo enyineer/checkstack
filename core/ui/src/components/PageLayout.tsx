@@ -69,6 +69,11 @@ interface PageLayoutBaseProps {
    * "Full-height surfaces").
    */
   fillHeight?: boolean;
+  /**
+   * No space below the content: another block of the SAME page follows and
+   * brings the gap itself (Home stacks its lower sections under the queue).
+   */
+  flushBottom?: boolean;
   maxWidth?:
     | "sm"
     | "md"
@@ -120,6 +125,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
   allowed,
   children,
   fillHeight = false,
+  flushBottom = false,
   maxWidth = "7xl",
 }) => {
   // The browser tab names the page ("Secrets · Checkstack").
@@ -158,7 +164,7 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     return (
       <Page>
         {header}
-        <PageContent>
+        <PageContent className={flushBottom ? "pb-0 md:pb-0" : undefined}>
           <div className={MAX_WIDTH_CLASS[maxWidth]}>
             <LoadingSkeleton kind={loadingKind} />
           </div>
@@ -185,7 +191,10 @@ export const PageLayout: React.FC<PageLayoutProps> = ({
     >
       {header}
       <PageContent
-        className={fillHeight ? "flex min-h-0 flex-col" : undefined}
+        className={cn(
+          fillHeight && "flex min-h-0 flex-col",
+          flushBottom && "pb-0 md:pb-0",
+        )}
       >
         <div
           className={cn(

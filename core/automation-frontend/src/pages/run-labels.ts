@@ -1,14 +1,13 @@
+import {
+  CONDITION_GATE_MESSAGE,
+  type AutomationRunStep,
+} from "@checkstack/automation-common";
+
 /**
  * Human labels for runs: what a run was ABOUT and where a step sits, so the
  * runs list and run page read "Jira Issue Lifecycle · OPS-1 · closed" and
  * "Step 1 › branch 3 › step 1" instead of event ids and `actions[0].choose[2]`.
  */
-import { ACTION_KIND_META } from "../editor/action-helpers";
-
-/** The editor's name for a kind of step; a kind this version does not know stays as stored. */
-export function describeStepKind({ kind }: { kind: string }): string {
-  return Object.values(ACTION_KIND_META).find((meta) => meta.kind === kind)?.label ?? kind;
-}
 
 /**
  * Payload fields that name the thing a trigger is about, in priority order.
@@ -21,10 +20,8 @@ const PHASE_FIELDS = ["lifecycle", "event", "newStatus"] as const;
 
 export function describeRunSubject({
   payload,
-  contextKey,
 }: {
   payload: Record<string, unknown> | undefined;
-  contextKey: string | null | undefined;
 }): string | undefined {
   const pick = (fields: ReadonlyArray<string>): string | undefined => {
     for (const field of fields) {
@@ -33,7 +30,7 @@ export function describeRunSubject({
     }
     return undefined;
   };
-  const subject = pick(SUBJECT_FIELDS) ?? contextKey ?? undefined;
+  const subject = pick(SUBJECT_FIELDS);
   const phase = pick(PHASE_FIELDS);
   if (subject && phase) return `${subject} · ${phase}`;
   return subject ?? phase;
@@ -86,4 +83,33 @@ export function describeStepPath(actionPath: string): string {
     }
   }
   return parts.join(" › ");
+}
+
+/**
+ * One line on what happened to a step, for the step list. The reason of a
+ * failure and its raw error are in the explanation above the list; only a
+ * failed step is red.
+ */
+export function stepNote({
+  step,
+  runOver = false,
+}: {
+  step: Pick<AutomationRunStep, "status" | "errorMessage">;
+  runOver?: boolean;
+}): { text: string; tone: "danger" | "neutral" } | undefined {
+  if (step.errorMessage === CONDITION_GATE_MESSAGE) {
+    return { text: "The condition was not met, so the run ended here on purpose.", tone: "neutral" };
+  }
+  if (step.status === "failed") return { text: "Failed", tone: "danger" };
+  if (step.status === "waiting") {
+    return { text: runOver ? "It was still waiting when the run ended" : "Waiting", tone: "neutral" };
+  }
+  if (step.status !== "skipped") return undefined;
+  return {
+    text:
+      step.errorMessage === "disabled"
+        ? "Skipped: this step is switched off"
+        : "Skipped: it was not needed in this run",
+    tone: "neutral",
+  };
 }

@@ -79,7 +79,7 @@ describe("findEmptyStateAction", () => {
       useAction: () => ({ visible: true, label: "New health check" }),
     },
   });
-  const emptyState = { title: "No checks", description: "x", action: addCheck };
+  const emptyState = { title: "No checks", things: "checks", description: "x", action: addCheck };
 
   it("matches the referenced extension by its persisted full id", () => {
     expect(addCheck.id).toBe("healthcheck.system-action.add-check");
@@ -98,7 +98,7 @@ describe("findEmptyStateAction", () => {
     ).toBeUndefined();
     expect(
       findEmptyStateAction({
-        emptyState: { title: "t", description: "d" },
+        emptyState: { title: "t", things: "checks", description: "d" },
         actions: [action({ id: "other" })],
       }),
     ).toBeUndefined();

@@ -10,7 +10,8 @@ import {
 import {
   Button,
   DynamicIcon,
-  LoadingSpinner,
+  LoadingSkeleton,
+  RowButton,
   cn,
   focusRing,
   QueryBoundary,
@@ -27,10 +28,10 @@ import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
  * Presents a "Blank automation"
  * option plus a gallery of curated example templates (grouped by category)
  * contributed by core + plugins. Picking a template opens the blank editor
- * pre-seeded from it (`/automations/new/blank?template=<id>`); the operator
- * still chooses a service account and saves.
+ * pre-seeded from it (`/automations/new/blank?template=<id>`); the person
+ * still chooses who it runs as and saves.
  *
- * Each card shows what the template needs on this instance ("Needs: Jira
+ * Each card shows what the template needs on this instance ("Needs a Jira
  * connection"), derived by the backend from its actions. Ready-to-use
  * templates come first; one with an unmet requirement stays openable but says
  * what is missing and links to where to set it up.
@@ -74,7 +75,7 @@ export const TemplatesPanel: React.FC = () => {
           <div>
             <div className="font-semibold text-foreground">Blank automation</div>
             <div className="text-sm text-muted-foreground">
-              Start with an empty editor and add triggers and actions yourself.
+              Start with an empty editor and add each part yourself.
             </div>
           </div>
         </div>
@@ -87,9 +88,7 @@ export const TemplatesPanel: React.FC = () => {
       <QueryBoundary
         query={query}
         resource="templates"
-        loading={<div className="p-6">
-          <LoadingSpinner />
-        </div>}
+        loading={<LoadingSkeleton kind="cards" />}
       >
         {() => (grouped.map(([category, items]) => (
           <section key={category} className="space-y-3">
@@ -125,10 +124,8 @@ const TemplateCard: React.FC<{
   const unmet = template.requirements.filter((r) => !r.satisfied);
   return (
     <Card className="flex h-full flex-col hover:border-border-strong">
-      <Button
-        type="button"
-        variant="ghost"
-        className="group h-auto w-full flex-1 flex-col items-stretch justify-start whitespace-normal rounded-b-none p-4 text-left font-normal"
+      <RowButton
+        className="flex-1 flex-col items-stretch justify-start gap-0 rounded-t-lg p-4"
         onClick={onOpen}
       >
         <div className="flex items-start gap-3">
@@ -159,24 +156,24 @@ const TemplateCard: React.FC<{
             <ArrowRight className="ml-1 h-4 w-4" />
           </span>
         </div>
-      </Button>
+      </RowButton>
       {unmet.length > 0 && (
         <div className="space-y-1 border-t border-border px-4 py-3 text-xs text-muted-foreground">
-          <p>
-            You can open it now, but it only runs once this is set up:
-          </p>
           <ul className="space-y-1">
             {unmet.map((requirement) => (
-              <li key={`${requirement.kind}:${requirement.id}`}>
-                {requirement.setupPath ? (
+              <li
+                key={`${requirement.kind}:${requirement.id}`}
+                className="flex flex-wrap items-center justify-between gap-2"
+              >
+                <span>{requirement.label}</span>
+                {requirement.setupPath && (
                   <Link
                     to={requirement.setupPath}
+                    aria-label={`Set up the ${requirement.label}`}
                     className={cn(linkClass, "font-medium", focusRing)}
                   >
-                    Set up {requirement.label}
+                    Set it up
                   </Link>
-                ) : (
-                  <span>Set up {requirement.label}</span>
                 )}
               </li>
             ))}

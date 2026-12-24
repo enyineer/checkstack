@@ -26,7 +26,7 @@ describe("triage tour wording", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("keeps the acknowledge step about a problem", () => {
-    expect(tourLines()).toContain("Acknowledge a problem");
+  it("says who is handling a problem in the words of Home", () => {
+    expect(tourLines()).toContain("Say that you are handling it");
   });
 });

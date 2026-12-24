@@ -1,25 +1,31 @@
+import { formatMeasuredValue } from "@checkstack/ui";
 import {
   type DiffFact,
   type DiffGroup,
   type DiffItem,
   type FindingState,
+  type ProblemStory,
   type ResolvedStoryLink,
   type StoryDiff,
   type StoryTrend,
 } from "@checkstack/problems-common";
+import { isHeadlineRedundant } from "./problem-display.logic";
 
-/** "Getting worse" / "Same as when it opened" / "Getting better" (or, once closed, how it ended). */
+/**
+ * "Getting worse" / "Getting better" for an open problem. Undefined when there
+ * is nothing to say: an unchanged problem, one nothing measured can tell about,
+ * and a closed one, which has an end instead of a direction.
+ */
 export function trendLabel({
   trend,
   closed,
 }: {
-  trend: StoryTrend;
+  trend: StoryTrend | undefined;
   closed: boolean;
-}): string {
-  if (closed) {
-    return { worse: "Ended worse than it began", same: "Ended unchanged from when it began", better: "Ended better than it began" }[trend];
-  }
-  return { worse: "Trend: getting worse", same: "Trend: unchanged since it opened", better: "Trend: getting better" }[trend];
+}): string | undefined {
+  if (closed) return undefined;
+  if (trend === "worse") return "Getting worse";
+  return trend === "better" ? "Getting better" : undefined;
 }
 
 const STATE_LABELS: Record<FindingState, string> = {
@@ -89,19 +95,14 @@ export function chipOverflow({ total, limit }: { total: number; limit: number })
   return total > limit ? `+${total - limit} more` : null;
 }
 
-/** The value of a fact: `before → now` when it moved, else the current (or last known) value. */
+/** The value of a fact: "786 s, was 246 s" when it moved, else the current (or last known) value. */
 export function factValueText({ fact }: { fact: DiffFact }): string {
-  if (fact.changed && fact.before !== undefined && fact.now !== undefined) {
-    return `${fact.before} → ${fact.now}`;
-  }
-  return fact.now ?? fact.before ?? "";
-}
-
-/** Spoken form of a moved value for assistive tech: "was 246 s, now 786 s". */
-export function factChangeAria({ fact }: { fact: DiffFact }): string | undefined {
+  const value = fact.now ?? fact.before;
+  if (value === undefined) return "";
+  const text = formatMeasuredValue({ value });
   return fact.changed && fact.before !== undefined && fact.now !== undefined
-    ? `was ${fact.before}, now ${fact.now}`
-    : undefined;
+    ? `${text}, was ${formatMeasuredValue({ value: fact.before })}`
+    : text;
 }
 
 export interface HeadlineFact {
@@ -145,6 +146,32 @@ export function partitionLinks({ links }: { links: ResolvedStoryLink[] }): {
     subjects: links.filter((l) => l.link.role === "subject"),
     primary: links.find((l) => l.link.role === "primary"),
     related: links.filter((l) => l.link.role === "related"),
+  };
+}
+
+/** How a closed problem's story is told: how it began, and what is worth saying about its end. */
+export function whatHappened({
+  title,
+  story,
+  storyAtOpen,
+  failingAtClose,
+  headlineText,
+}: {
+  title: string;
+  story: ProblemStory;
+  /** Null for a problem from before stories were kept. */
+  storyAtOpen: ProblemStory | null;
+  /** Items the last story still shows as failing: some kinds keep the last bad story at close. */
+  failingAtClose: number;
+  headlineText: (story: ProblemStory) => string;
+}): { started?: string; ended?: string } {
+  const adds = (text: string) => !isHeadlineRedundant({ title, headline: text });
+  const start = headlineText(storyAtOpen ?? story);
+  const end = headlineText(story);
+  return {
+    ...(adds(start) ? { started: start } : {}),
+    // A story that still fails says what WAS wrong, not how it ended.
+    ...(storyAtOpen && failingAtClose === 0 && end !== start && adds(end) ? { ended: end } : {}),
   };
 }
 

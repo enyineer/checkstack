@@ -83,3 +83,23 @@ export const Disabled: Story = {
     <DurationInput value={{ minutes: 10 }} onValueChange={() => {}} disabled />
   ),
 };
+
+const NarrowDemo = () => {
+  const [value, setValue] = useState<number | null>(3_600_000);
+  return (
+    <div className="w-[280px]">
+      <DurationInput
+        storedAs="ms"
+        presets={["30m", "1h", "2h", "4h", "8h", "1d"]}
+        min="1m"
+        value={value}
+        onValueChange={setValue}
+      />
+    </div>
+  );
+};
+
+/** 280 px, the smallest phone: the presets wrap in full rows and stay inside. */
+export const NarrowWithPresets: Story = {
+  render: () => <NarrowDemo />,
+};

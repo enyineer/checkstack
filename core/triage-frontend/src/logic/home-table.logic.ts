@@ -1,22 +1,18 @@
-import { formatNumber } from "@checkstack/ui";
-import { STATUS_WORD } from "@checkstack/common";
 import {
   TRIAGE_TONES_WORST_FIRST,
   TRIAGE_TONE_BUCKETS,
-  countGroupsByTone,
-  groupTone,
-  type GetIssuesOutput,
+  countTones,
   type TriageGroup,
   type TriageTone,
 } from "@checkstack/triage-common";
-import type { StatusOrNeutral } from "@checkstack/common";
-import { countWithUnit } from "./group.logic";
+import { countLabel, type StatusOrNeutral } from "@checkstack/common";
+import { ageText } from "./group.logic";
 
 /** How many issue chips a row shows before folding the rest into "+N". */
 export const MAX_ISSUE_CHIPS = 3;
 
-/** Up to this many problem systems, every row starts expanded. */
-export const AUTO_EXPAND_MAX_GROUPS = 2;
+/** Up to this many rows, every row starts expanded. */
+export const AUTO_EXPAND_MAX_ROWS = 2;
 
 /** One issue chip in the Issues column. */
 export interface IssueChip {
@@ -35,8 +31,9 @@ export interface IssueChipSummary {
 }
 
 /**
- * The Issues column: the first {@link MAX_ISSUE_CHIPS} issue titles (triage
- * already sorts them worst first), a "+N" for the rest, and a downstream chip
+ * The Problems column: the first {@link MAX_ISSUE_CHIPS} issue titles (triage
+ * already sorts them worst first), equal ones merged ("... (2 problems)", so no
+ * two chips read the same), a "+N" for the rest, and a downstream chip
  * when other systems are folded under this one.
  */
 export function issueChips({
@@ -44,88 +41,85 @@ export function issueChips({
   max = MAX_ISSUE_CHIPS,
   environmentNames,
 }: {
-  group: Pick<TriageGroup, "issues" | "downstreamSystemIds">;
+  group: Pick<TriageGroup, "issues" | "downstream">;
   max?: number;
   /** Environment id -> name; a chip adds the name of its issue's environment. */
   environmentNames?: ReadonlyMap<string, string>;
 }): IssueChipSummary {
-  const chips = group.issues.slice(0, max).map((issue) => {
-    const base = issue.reference ? `${issue.reference} ${issue.title}` : issue.title;
+  const merged = new Map<string, { id: string; count: number }>();
+  for (const issue of group.issues) {
+    // An incident has a row of its own: only its number here, not its title again.
+    const base =
+      issue.reference && issue.spanningId
+        ? issue.reference
+        : issue.reference
+          ? `${issue.reference} ${issue.title}`
+          : issue.title;
     const environment = issue.environmentId
       ? environmentNames?.get(issue.environmentId)
       : undefined;
-    return {
-      id: issue.id,
-      label: environment ? `${base} (${environment})` : base,
-    };
-  });
-  const downstream = group.downstreamSystemIds.length;
+    const label = environment ? `${base} (${environment})` : base;
+    const known = merged.get(label);
+    if (known) known.count += 1;
+    else merged.set(label, { id: issue.id, count: 1 });
+  }
+  const all = [...merged].map(([label, { id, count }]) => ({
+    id,
+    label: count > 1 ? `${label} (${countLabel({ count, singular: "problem" })})` : label,
+  }));
+  const downstream = group.downstream.length;
   return {
-    chips,
-    moreCount: Math.max(0, group.issues.length - max),
+    chips: all.slice(0, max),
+    moreCount: Math.max(0, all.length - max),
     downstreamLabel: downstream > 0 ? `+${downstream} downstream` : null,
   };
-}
-
-/** The rows a tone filter keeps; every row when no filter is set. */
-export function filterGroupsByTone<
-  T extends Pick<TriageGroup, "status" | "worstSeverity">,
->({
-  groups,
-  tone,
-}: {
-  groups: readonly T[];
-  tone: TriageTone | null;
-}): T[] {
-  if (tone === null) return [...groups];
-  return groups.filter((group) => groupTone({ group }) === tone);
 }
 
 /**
  * Whether a row is expanded: the user's own toggle when there is one, else
  * the row's DEFAULT, which is frozen the first time the row is seen
  * ({@link freezeRowDefault}): expanded when Home listed only
- * {@link AUTO_EXPAND_MAX_GROUPS} or fewer systems at that moment (nothing to
- * scan, so show the detail straight away). A refetch that moves the group
+ * {@link AUTO_EXPAND_MAX_ROWS} or fewer rows at that moment (nothing to
+ * scan, so show the detail straight away). A refetch that moves the row
  * count across the limit therefore never flips a row the user has not
- * touched. `groupCount` is only the fallback for a row nobody froze yet.
+ * touched. `rowCount` is only the fallback for a row nobody froze yet.
  */
 export function isRowExpanded({
-  systemId,
+  rowId,
   toggled,
   defaults = {},
-  groupCount,
+  rowCount,
 }: {
-  systemId: string;
-  /** The user's explicit choices, keyed by system id. */
+  rowId: string;
+  /** The user's explicit choices, keyed by row id. */
   toggled: Readonly<Record<string, boolean>>;
   /** Defaults frozen at first sight (see {@link freezeRowDefault}). */
   defaults?: Readonly<Record<string, boolean>>;
-  groupCount: number;
+  rowCount: number;
 }): boolean {
   return (
-    toggled[systemId] ??
-    defaults[systemId] ??
-    groupCount <= AUTO_EXPAND_MAX_GROUPS
+    toggled[rowId] ??
+    defaults[rowId] ??
+    rowCount <= AUTO_EXPAND_MAX_ROWS
   );
 }
 
 /**
- * Record a row's default the FIRST time it is seen, from the group count at
+ * Record a row's default the FIRST time it is seen, from the row count at
  * that moment; a row already recorded keeps its default. Returns the same
  * object when nothing is new, so it can sit in a ref without churn.
  */
 export function freezeRowDefault({
   defaults,
-  systemId,
-  groupCount,
+  rowId,
+  rowCount,
 }: {
   defaults: Readonly<Record<string, boolean>>;
-  systemId: string;
-  groupCount: number;
+  rowId: string;
+  rowCount: number;
 }): Readonly<Record<string, boolean>> {
-  if (systemId in defaults) return defaults;
-  return { ...defaults, [systemId]: groupCount <= AUTO_EXPAND_MAX_GROUPS };
+  if (rowId in defaults) return defaults;
+  return { ...defaults, [rowId]: rowCount <= AUTO_EXPAND_MAX_ROWS };
 }
 
 /** What the Owner column says for one row. */
@@ -150,86 +144,72 @@ export function ownerModel({
     : { kind: "owner", team: group.ownerTeam.name };
 }
 
-/** The visible owner text: "Payments", "Payments (editor)" or "No owner". */
+/** The visible owner text: "Payments", "Payments (editor)" or "No owning team". */
 export function ownerText({ model }: { model: OwnerModel }): string {
-  if (model.kind === "none") return "No owner";
+  if (model.kind === "none") return "No owning team";
   return model.kind === "editor" ? `${model.team} (editor)` : model.team;
 }
 
-/** "Responder: Ada" or, when others handle other problems, "Responder: Ada +2 others". */
-export function responderText({
-  responder,
-}: {
-  responder: { name: string; others?: number };
-}): string {
-  const others = responder.others ?? 0;
-  if (others <= 0) return `Responder: ${responder.name}`;
-  return `Responder: ${responder.name} +${others} other${others === 1 ? "" : "s"}`;
-}
+/** "Ada is", or "Ada and 2 others are". */
+const people = ({ name, others }: { name: string; others: number }): string =>
+  others > 0 ? `${name} and ${others} other${others === 1 ? "" : "s"} are` : `${name} is`;
 
 /**
- * The Owner column: the owner text, the person handling the problems
- * ("Responder: Ada", next to the team, never instead of it) and, when someone
- * has it, who acknowledged it.
+ * Who has the row, in one line: "Alex Rivera is handling it, 44 min" once
+ * somebody said so, "Ada is working on a problem here" when a problem names a
+ * person but nobody took the whole row; others are counted. Null for nobody.
  */
-export function ownerCell({
-  group,
+export function handlingText({
+  acknowledgement,
+  responder,
+  now,
 }: {
-  group: Pick<TriageGroup, "ownerTeam" | "ownerSource" | "acknowledgement" | "responder">;
-}): { owner: string | null; responder: string | null; acknowledged: string | null } {
-  const model = ownerModel({ group });
-  return {
-    owner: model.kind === "none" ? null : ownerText({ model }),
-    responder: group.responder ? responderText({ responder: group.responder }) : null,
-    acknowledged: group.acknowledgement
-      ? `${group.acknowledgement.byName} is handling it`
-      : null,
-  };
+  acknowledgement: TriageGroup["acknowledgement"];
+  responder?: TriageGroup["responder"];
+  now: Date;
+}): string | null {
+  if (acknowledgement) {
+    const others = responder
+      ? (responder.others ?? 0) + (responder.userId === acknowledgement.byUserId ? 0 : 1)
+      : 0;
+    const age = ageText({ since: acknowledgement.at, now });
+    return `${people({ name: acknowledgement.byName, others })} handling it${age === "" || age === "now" ? "" : `, ${age}`}`;
+  }
+  if (!responder) return null;
+  return `${people({ name: responder.name, others: responder.others ?? 0 })} working on a problem here`;
 }
 
 /** One clickable count of the summary strip. */
 export interface SummaryCount {
   tone: TriageTone;
   count: number;
-  /** Lowercase word after the number ("critical"). */
+  /** The word next to the number ("Down"). */
   word: string;
   status: StatusOrNeutral;
-  /** Accessible name of the filter button ("Show only critical systems"). */
+  /** Accessible name of the filter button ("Show only down"). */
   filterLabel: string;
 }
 
-/** The Critical / Degraded / Watch counts of the summary strip, worst first. */
+/** The Down / Degraded / Watch counts of the listed rows, worst first; empty ones are left out. */
 export function summaryCounts({
-  groups,
+  rows,
 }: {
-  groups: GetIssuesOutput["groups"];
+  rows: readonly { tone: TriageTone }[];
 }): SummaryCount[] {
-  const counts = countGroupsByTone({ groups });
-  return TRIAGE_TONES_WORST_FIRST.map((tone) => {
-    const word = TRIAGE_TONE_BUCKETS[tone].label.toLowerCase();
+  const counts = countTones({ tones: rows.map((row) => row.tone) });
+  return TRIAGE_TONES_WORST_FIRST.filter((tone) => counts[tone] > 0).map((tone) => {
+    const word = TRIAGE_TONE_BUCKETS[tone].label;
     return {
       tone,
       count: counts[tone],
       word,
       status: TRIAGE_TONE_BUCKETS[tone].status,
-      filterLabel: `Show only ${word} systems`,
+      filterLabel: `Show only ${word.toLowerCase()}`,
     };
   });
 }
 
-/** "18 healthy", or null when the healthy count is unknown. */
-export function healthyCountText({
-  count,
-}: {
-  count: number | null;
-}): string | null {
-  // The glossary word ("up"), as on every status glyph (UX critic M1).
-  return count === null
-    ? null
-    : `${formatNumber(count)} ${STATUS_WORD.up.toLowerCase()}`;
-}
-
-/** The line under a filtered table that hides rows: "Showing 2 critical systems of 5." */
+/** The line over a filtered list: "Showing 2 of 5: only down". */
 export function filterNoteText({
   tone,
   shown,
@@ -240,6 +220,6 @@ export function filterNoteText({
   total: number;
 }): string {
   const word = TRIAGE_TONE_BUCKETS[tone].label.toLowerCase();
-  if (shown === 0) return `No ${word} systems right now.`;
-  return `Showing ${countWithUnit({ count: shown, unit: `${word} systems` })} of ${total}.`;
+  if (shown === 0) return `Nothing is ${word} right now.`;
+  return `Showing ${shown} of ${total}: only ${word}`;
 }
