@@ -28,6 +28,13 @@ describe("transportCause", () => {
     expect(transportCause({ message: "getaddrinfo ENOTFOUND db.internal" })).toBe("the name does not exist");
   });
 
+  it("reads a code in front of the message, and leaves other words in front alone", () => {
+    const bun = "Unable to connect. Is the computer able to access the url?";
+    expect(transportCause({ message: `ECONNREFUSED: ${bun}` })).toBe("connection refused");
+    expect(transportCause({ message: bun, code: "ConnectionRefused" })).toBe("connection refused");
+    expect(transportCause({ message: "Password: rejected by the server" })).toBe("Password: rejected by the server");
+  });
+
   it("takes the address from the error itself when nothing else names it", () => {
     expect(
       transportSentence({ record: { stage: "dns" }, message: "getaddrinfo ENOTFOUND db.internal", target: undefined }),

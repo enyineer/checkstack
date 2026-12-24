@@ -318,7 +318,7 @@ describe("ResultViewer header in a narrow panel", () => {
     // fixed basis makes the wrapping header move it to its own line.
     const { getByTestId } = render(<ResultViewer result={jsonResult} />);
     const summary = getByTestId("result-summary");
-    expect(summary.className).toContain("basis-48");
+    expect(summary.className).toContain("basis-64");
     expect(summary.className).not.toContain("flex-1");
   });
 });

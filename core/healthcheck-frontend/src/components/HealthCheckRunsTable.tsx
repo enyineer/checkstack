@@ -271,7 +271,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               cell: (run: HealthCheckRunDetailed) => {
                 const text = runReason(run);
                 return text ? (
-                  <span className="line-clamp-3 text-foreground [overflow-wrap:anywhere] md:line-clamp-2" title={text}>
+                  <span className="line-clamp-3 text-foreground [overflow-wrap:anywhere]" title={text}>
                     {text}
                   </span>
                 ) : undefined;

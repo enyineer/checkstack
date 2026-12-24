@@ -1,6 +1,6 @@
 import { SYSTEM_FILTER_PARAM } from "@checkstack/common";
 import { z } from "zod";
-import { checkTypeLabel, type HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
+import { checkTypeLabel, type HealthCheckConfiguration, type HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import {
   parsedFacetValue,
   type DataTableFacetControl,
@@ -61,43 +61,99 @@ export interface HealthCheckSystemOption {
   name: string;
 }
 
+/** Every type name the rows of one strategy can show. */
+function typeLabelsOf({
+  strategy,
+  configurations,
+}: {
+  strategy: FilterStrategy;
+  configurations: ReadonlyArray<FilterConfiguration>;
+}): string[] {
+  const starts = (strategy.templates ?? []).map(({ collectors }) => collectors.slice(0, 1).map((item) => item.collectorId));
+  const used = configurations.filter((config) => config.strategyId === strategy.id).map((config) => collectorIdsOf(config));
+  const all = [...starts, ...used];
+  return [
+    ...new Set(
+      (all.length > 0 ? all : [[]]).map(
+        (collectorIds) => checkTypeLabel({ strategy, collectorIds }) ?? strategy.displayName,
+      ),
+    ),
+  ];
+}
+
+type FilterStrategy = Pick<HealthCheckStrategyDto, "id" | "displayName" | "templates">;
+type FilterConfiguration = Pick<HealthCheckConfiguration, "strategyId" | "collectors">;
+
+function collectorIdsOf(config: FilterConfiguration): string[] {
+  return (config.collectors ?? []).map((entry) => entry.collectorId);
+}
+
 /**
- * The type filter's options, from the strategy registry, sorted by name, and
- * the option each type belongs to. Two types can carry the same label: the
- * type's own name then tells them apart ("Website or API (HTTP or HTTPS)");
- * types that still read the same are one option that matches all of them,
- * because a reader could not choose between two equal lines.
+ * The type filter: one option for every name the Type column can show, sorted,
+ * so what a reader sees in a row is what they can search for. One strategy can
+ * have several names ("Website or API", "Multi-step HTTP request"). Two
+ * strategies can share one: the strategy's own name then tells them apart
+ * ("Website or API (HTTP or HTTPS)"), and types that still read the same are
+ * one option that matches all of them.
+ *
+ * A link that names a whole strategy keeps working: it selects every type of it.
  */
 export function strategyFilter({
   strategies,
+  configurations,
+  selected,
 }: {
-  strategies: ReadonlyArray<Pick<HealthCheckStrategyDto, "id" | "displayName" | "templates">>;
-}): { options: DataTableFacetOption[]; optionOf: (strategyId: string) => string } {
-  const named = strategies.map((strategy) => ({
-    strategy,
-    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? "Unknown check type",
-  }));
+  strategies: ReadonlyArray<FilterStrategy>;
+  configurations: ReadonlyArray<FilterConfiguration>;
+  /** The value in the address. */
+  selected?: string;
+}): {
+  options: DataTableFacetOption[];
+  /** The option the address stands for. */
+  selectedOption: string | undefined;
+  /** The option a health check belongs to. */
+  optionOf: (config: FilterConfiguration) => string;
+} {
+  const types = strategies.flatMap((strategy) =>
+    typeLabelsOf({ strategy, configurations }).map((label, _index, own) => ({
+      strategy,
+      label,
+      value: own.length === 1 ? strategy.id : `${strategy.id}:${label}`,
+    })),
+  );
   const uses = new Map<string, number>();
-  for (const { label } of named) uses.set(label, (uses.get(label) ?? 0) + 1);
+  for (const { label } of types) uses.set(label, (uses.get(label) ?? 0) + 1);
 
-  const valueByLabel = new Map<string, string>();
-  const valueById = new Map<string, string>();
-  for (const { strategy, label } of named) {
-    const full =
-      (uses.get(label) ?? 0) > 1 && strategy.displayName !== label
-        ? `${label} (${strategy.displayName})`
-        : label;
-    const shared = valueByLabel.get(full);
-    // The first type of a label stands for every other one that reads the same.
-    const value = shared === undefined ? strategy.id : shared;
-    valueByLabel.set(full, value);
-    valueById.set(strategy.id, value);
+  // The first type of a name stands for every other one that reads the same.
+  const valueByName = new Map<string, string>();
+  const optionByType = new Map<string, string>();
+  for (const { strategy, label, value } of types) {
+    const name =
+      (uses.get(label) ?? 0) > 1 && strategy.displayName !== label ? `${label} (${strategy.displayName})` : label;
+    const option = valueByName.get(name) ?? value;
+    valueByName.set(name, option);
+    optionByType.set(value, option);
   }
+  const options = [...valueByName]
+    .map(([label, value]) => ({ value, label }))
+    .toSorted((a, b) => a.label.localeCompare(b.label));
+
+  const byId = new Map(strategies.map((strategy) => [strategy.id, strategy]));
+  const selectedOption = selected ? (optionByType.get(selected) ?? selected) : undefined;
+  const wholeStrategy =
+    selected && !optionByType.has(selected) ? byId.get(selected) : undefined;
+  if (wholeStrategy) options.unshift({ value: wholeStrategy.id, label: `${wholeStrategy.displayName} (all)` });
+
   return {
-    options: [...valueByLabel]
-      .map(([label, value]) => ({ value, label }))
-      .toSorted((a, b) => a.label.localeCompare(b.label)),
-    optionOf: (strategyId) => valueById.get(strategyId) ?? strategyId,
+    options,
+    selectedOption,
+    optionOf: (config) => {
+      if (config.strategyId === wholeStrategy?.id) return wholeStrategy.id;
+      const label = checkTypeLabel({ strategy: byId.get(config.strategyId), collectorIds: collectorIdsOf(config) });
+      return (
+        optionByType.get(`${config.strategyId}:${label}`) ?? optionByType.get(config.strategyId) ?? config.strategyId
+      );
+    },
   };
 }
 

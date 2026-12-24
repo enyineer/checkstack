@@ -36,10 +36,12 @@ const CODE_WORDS: Readonly<Record<string, string>> = {
 
 /** An error that is nothing but a code and an address: "connect ECONNREFUSED 10.0.0.1:5432". */
 const BARE_CODE = /^(?:Error:\s*)?(?:(?:connect|read|write|getaddrinfo|query\w+)\s+)?([A-Z][A-Za-z_]{3,})(?:\s+([\w.:[\]-]+))?$/;
+/** An error that starts with its code: "ECONNREFUSED: Unable to connect. ...". */
+const LEADING_CODE = /^(?:Error:\s*)?([A-Z][A-Za-z_]{3,}):\s/;
 /** What a driver puts in front of the error it passes on. */
 const WRAPPER = /^(?:Error:\s*)?(?:failed to connect|unable to connect|(?:connection|connect) failed):\s*/i;
 /** Texts that say no more than that connecting failed. */
-const SAYS_NOTHING = /^(?:Error:\s*)?(?:failed to connect|(?:connection|connect) failed|unable to connect)\.?$/i;
+const SAYS_NOTHING = /^(?:Error:\s*)?(?:failed to connect|(?:connection|connect) failed|unable to connect(?:\. is the computer able to access the url\?)?)\.?$/i;
 const SAYS_ONLY_TIMEOUT = /^(?:Error:\s*)?(?:(?:connection|connect|request)\s+)?(?:timed out|timeout)\.?$/i;
 
 function plainMessage(message: string | undefined): string | undefined {
@@ -70,7 +72,7 @@ export function transportCause({
   if (!text || SAYS_NOTHING.test(text)) {
     return CODE_WORDS[code ?? ""] ?? (timedOut ? CODE_WORDS.ETIMEDOUT : undefined);
   }
-  const bare = BARE_CODE.exec(text)?.[1];
+  const bare = (BARE_CODE.exec(text) ?? LEADING_CODE.exec(text))?.[1];
   return (bare ? CODE_WORDS[bare] : undefined) ?? text;
 }
 

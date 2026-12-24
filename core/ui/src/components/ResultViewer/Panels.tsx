@@ -107,12 +107,12 @@ export function VerdictHeader({
       )}
     >
       <VerdictPill verdict={result.verdict} />
-      {/* A 12rem basis makes the header WRAP the summary onto its own line in a
+      {/* A 16rem basis makes the header WRAP the summary onto its own line in a
           narrow panel (Test panel, step test) instead of squeezing it to "S…".
           The summary is the run's one-line why: it wraps (up to three lines)
           rather than cutting the rule off mid-sentence. */}
       <span
-        className="line-clamp-3 min-w-0 grow basis-48 break-words text-sm text-foreground"
+        className="line-clamp-3 min-w-0 grow basis-64 break-words text-sm text-foreground"
         title={result.summary}
         data-testid="result-summary"
       >

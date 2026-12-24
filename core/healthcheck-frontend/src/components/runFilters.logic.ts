@@ -114,7 +114,7 @@ export function runRuleControl({
     label: "Failing rule",
     kind: "select",
     options,
-    triggerClassName: "w-64",
+    triggerClassName: "md:w-64",
     ...(options.length === 0
       ? { disabled: true, disabledReason: "No rule failed in the loaded runs." }
       : {}),

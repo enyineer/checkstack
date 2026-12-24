@@ -129,11 +129,14 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       collectorIds: (config.collectors ?? []).map((entry) => entry.collectorId),
     }) ?? "Unknown check type";
 
-  const types = React.useMemo(() => strategyFilter({ strategies }), [strategies]);
-  // A link may name any of the types an option stands for.
+  // A link may name any of the types an option stands for, or a whole strategy.
   const selectedType = filters.facets[HEALTHCHECK_FACET_ID.strategy];
-  const shownFilters = selectedType
-    ? withFacetValue(filters, HEALTHCHECK_FACET_ID.strategy, types.optionOf(selectedType))
+  const types = React.useMemo(
+    () => strategyFilter({ strategies, configurations, selected: selectedType }),
+    [strategies, configurations, selectedType],
+  );
+  const shownFilters = types.selectedOption
+    ? withFacetValue(filters, HEALTHCHECK_FACET_ID.strategy, types.selectedOption)
     : filters;
 
   const rowKind = (config: HealthCheckConfiguration) =>
@@ -150,7 +153,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     },
     name: {
       text: (config) => config.name,
-      width: "18rem",
+      width: "14rem",
       description: (config) => {
         const reason = config.paused ? undefined : reasons?.get(config.id);
         return reason ? (
@@ -175,7 +178,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         header: "Systems",
         priority: "medium",
         card: true,
-        width: "9rem",
+        width: "8rem",
         sortValue: (config) => rollups?.get(config.id)?.systemIds.length ?? 0,
         cell: (config) => {
           const { text, systemId } = systemsCell({
@@ -207,7 +210,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         header: "Schedule",
         priority: "high",
         card: true,
-        width: "9rem",
+        width: "8rem",
         sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
         filterValue: (config) => (config.paused ? "paused" : "active"),
         filterOptions: HEALTHCHECK_STATUS_OPTIONS,
@@ -225,11 +228,11 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         header: "Type",
         priority: "low",
         card: true,
-        width: "10rem",
+        width: "9rem",
         sortValue: (config) => getStrategyName(config),
         // Options come from the strategy registry, so a newly installed
         // strategy appears without a second list to maintain.
-        filterValue: (config) => types.optionOf(config.strategyId),
+        filterValue: (config) => types.optionOf(config),
         filterOptions: types.options,
         filterKind: "search",
         cell: (config) => (
