@@ -2,7 +2,7 @@ import { describe, it, expect } from "bun:test";
 import { isSelfRevokingChange, type TeamGrant } from "./selfLockout";
 
 /**
- * Guards the self-lockout warning on the "Who can change this" editor: a
+ * Guards the self-lockout warning on the "Who can manage this" editor: a
  * team-scoped user could silently revoke their OWN team's only edit grant and
  * afterwards be unable to change the resource OR restore the permission.
  */

@@ -1,7 +1,9 @@
 import React from "react";
 import { ResourceManagedBy } from "@checkstack/auth-frontend";
+import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
+  maintenanceAccess,
   maintenanceResourceTypes,
   type MaintenanceWithSystems,
 } from "@checkstack/maintenance-common";
@@ -16,6 +18,13 @@ import {
 export const MaintenanceAccessMeta: React.FC<{
   maintenance: MaintenanceWithSystems;
 }> = ({ maintenance }) => {
+  const { canAccess } = useApi(accessApiRef).useResourceAccess({
+    accessRule: maintenanceAccess.maintenance.manage,
+    objectType: maintenanceResourceTypes.maintenance,
+    resourceIds: [maintenance.id],
+  });
+  // The page then shows the editor, which lists the same teams.
+  if (canAccess(maintenance.id)) return null;
   return (
     <ResourceManagedBy
       resourceType={maintenanceResourceTypes.maintenance}

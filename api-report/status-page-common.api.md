@@ -262,7 +262,7 @@ type PublishedStatusPage = z.infer<typeof PublishedStatusPageSchema>;
 
 ### PublishedStatusPageSchema
 ```ts
-const PublishedStatusPageSchema: z.ZodObject<{ slug: z.ZodString; title: z.ZodString; theme: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>; blocks: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; dtoVersion ...[len=1217 sha1=431d0cae5f2f]
+const PublishedStatusPageSchema: z.ZodObject<{ slug: z.ZodString; title: z.ZodString; theme: z.ZodObject<{ brandColorHsl: z.ZodOptional<z.ZodString>; logoUrl: z.ZodOptional<z.ZodString>; mode: z.ZodDefault<z.ZodEnum<{ auto: "auto"; light: "light"; dark: "dark"; }>>; }, z.core.$strip>; blocks: z.ZodArray<z.ZodObject<{ id: z.ZodString; type: z.ZodString; label: z.ZodOptional<z.ZodString>; dtoVersion ...[len=1272 sha1=9210e7ccb2fa]
 ```
 
 ### RendererRemote
@@ -312,7 +312,7 @@ type StatusPage = z.infer<typeof StatusPageSchema>;
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=30b169bb95a1]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=24401 sha1=712f26282647]
 ```
 
 ### StatusPageBlock
@@ -510,6 +510,16 @@ type SubscribableSystem = z.infer<typeof SubscribableSystemSchema>;
 const SubscribableSystemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>
 ```
 
+### SubscribeResult
+```ts
+type SubscribeResult = z.infer<typeof SubscribeResultSchema>;
+```
+
+### SubscribeResultSchema
+```ts
+const SubscribeResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ tryLater: "tryLater"; }>; }, z.core.$strip>], "ok">
+```
+
 ### SubscriberEmailSchema
 ```ts
 const SubscriberEmailSchema: z.ZodString
@@ -535,6 +545,16 @@ const SubscriptionCategoryDescriptorSchema: z.ZodObject<{ id: z.ZodString; label
 const SubscriptionCategoryIdSchema: z.ZodString
 ```
 
+### SubscriptionLinkResult
+```ts
+type SubscriptionLinkResult = z.infer<typeof SubscriptionLinkResultSchema>;
+```
+
+### SubscriptionLinkResultSchema
+```ts
+const SubscriptionLinkResultSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{ ok: z.ZodLiteral<true>; }, z.core.$strip>, z.ZodObject<{ ok: z.ZodLiteral<false>; reason: z.ZodEnum<{ unknown: "unknown"; closed: "closed"; }>; }, z.core.$strip>], "ok">
+```
+
 ### SystemHealthDto
 ```ts
 type SystemHealthDto = z.infer<typeof SystemHealthDtoSchema>;
@@ -542,7 +562,7 @@ type SystemHealthDto = z.infer<typeof SystemHealthDtoSchema>;
 
 ### SystemHealthDtoSchema
 ```ts
-const SystemHealthDtoSchema: z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; }, z.core.$strip>
+const SystemHealthDtoSchema: z.ZodObject<{ systems: z.ZodArray<z.ZodObject<{ label: z.ZodString; status: z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; uptimePct: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>>; uptimeDays: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
 ### TextConfigSchema
@@ -592,7 +612,7 @@ type UptimeDto = z.infer<typeof UptimeDtoSchema>;
 
 ### UptimeDtoSchema
 ```ts
-const UptimeDtoSchema: z.ZodObject<{ label: z.ZodString; uptimePct: z.ZodNumber; bars: z.ZodArray<z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>>; }, z.core.$strip>
+const UptimeDtoSchema: z.ZodObject<{ label: z.ZodString; uptimePct: z.ZodNumber; bars: z.ZodArray<z.ZodObject<{ date: z.ZodString; uptimePct: z.ZodNumber; status: z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>; }, z.core.$strip>>; currentStatus: z.ZodOptional<z.ZodEnum<{ unknown: "unknown"; maintenance: "maintenance"; degraded: "degraded"; operational: "operational"; partial_outage: "partial_outage"; major_outage: "major_outage"; }>>; }, z.core.$strip>
 ```
 
 ### WidgetBindingKind
@@ -767,7 +787,7 @@ const statusPageCapabilities: Record<"view" | "manage" | "viewPublished" | "publ
 
 ### statusPageContract
 ```ts
-const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=23872 sha1=3d8f65388f1a]
+const statusPageContract: { readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; customDomain: ...[len=24388 sha1=c737ec5f2ef7]
 ```
 
 ### statusPageParentResource

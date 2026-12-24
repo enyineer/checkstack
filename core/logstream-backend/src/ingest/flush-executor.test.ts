@@ -49,7 +49,6 @@ const PREPARE_ARGS = {
   streamId: "s1",
   config: DEFAULT_LOG_STREAM_CONFIG,
   now: new Date(100 * 60_000),
-  flushIntervalMs: 500,
 };
 
 describe("createInProcessFlushExecutor", () => {

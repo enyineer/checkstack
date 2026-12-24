@@ -14,13 +14,11 @@ import {
 import { authAccess, AuthApi } from "@checkstack/auth-common";
 import type { AuthStrategy } from "../api";
 import { StrategiesTab } from "./StrategiesTab";
-import { McpServerTab } from "./McpServerTab";
 import { RegistrationSection } from "./RegistrationSection";
 
 /**
- * Settings > Organization > Sign-in (`/settings/sign-in/<section>`): sign-in
- * strategies, self-registration and the MCP server (the OAuth authorization
- * server AI clients use). Section gates live in `signInSettingsPage`.
+ * Settings > Organization > Sign-in (`/settings/sign-in/<section>`): how people
+ * sign in and whether they may create an account. Section gates live in `signInSettingsPage`.
  */
 export const SignInSettingsPage: React.FC = () => {
   const authClient = usePluginClient(AuthApi);
@@ -28,7 +26,6 @@ export const SignInSettingsPage: React.FC = () => {
   const canManageStrategies = accessApi.useAccess(authAccess.strategies);
   const showStrategies = useSettingsSectionShown("strategies");
   const showRegistration = useSettingsSectionShown("registration");
-  const showMcp = useSettingsSectionShown("mcp");
 
   const strategiesRead = authClient.getStrategies.useGatedQuery(
     {},
@@ -43,7 +40,7 @@ export const SignInSettingsPage: React.FC = () => {
         <QueryErrorState
           error={strategiesRead.error}
           onRetry={() => void refetch()}
-          resource="sign-in strategies"
+          resource="the sign-in methods"
         />
       ) : showStrategies && strategiesRead.state === "loading" ? (
         <div className="flex justify-center py-8">
@@ -56,7 +53,6 @@ export const SignInSettingsPage: React.FC = () => {
         />
       )}
       {showRegistration && <RegistrationSection />}
-      {showMcp && <McpServerTab canManage={canManageStrategies.allowed} />}
     </SettingsPageLayout>
   );
 };

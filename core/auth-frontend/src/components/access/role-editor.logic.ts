@@ -1,12 +1,13 @@
 import type { EditorIssue } from "@checkstack/ui";
 import type { CapabilityCatalog, RoleDto } from "@checkstack/auth-common";
-import { effectiveOf } from "./capability-matrix.logic";
+import { effectiveOf, selectionText } from "./capability-matrix.logic";
 import {
   validateRoleName,
   type RoleEditorMode,
   type RoleEditorState,
 } from "./role-draft.logic";
 import { plural } from "../../lib/capability-registry";
+import { NOTHING_ALLOWED } from "./role-preview.logic";
 
 /**
  * Pure rules of the full-page role editor (`RoleEditorPage`): which role the
@@ -20,8 +21,8 @@ export type RoleSectionId = "basics" | "start" | "capabilities" | "advanced";
 export const ROLE_EDITOR_SECTIONS = [
   { id: "basics", title: "Basics" },
   { id: "start", title: "Starting point" },
-  { id: "capabilities", title: "Capabilities" },
-  { id: "advanced", title: "Extra access rules" },
+  { id: "capabilities", title: "What this role allows" },
+  { id: "advanced", title: "Detailed permissions" },
 ] as const satisfies ReadonlyArray<{ id: RoleSectionId; title: string }>;
 
 /** DOM id of the name field (the anchor of the name blocker). */
@@ -118,39 +119,21 @@ export function roleCapabilityCounts({
   return { held: effective.size, adminLevel };
 }
 
-const PRESET_LABEL: Record<RoleEditorState["basePreset"], string> = {
-  none: "nothing",
-  viewer: "Viewer",
-  responder: "Responder",
-  editor: "Editor",
-};
-
 /** The save bar's lines: what saving does, first line shown. */
 export function roleEditorSummary({
-  mode,
   state,
   catalog,
 }: {
-  mode: RoleEditorMode;
   state: RoleEditorState;
   catalog: CapabilityCatalog;
 }): string[] {
-  const { held, adminLevel } = roleCapabilityCounts({ state, catalog });
-  const trimmedName = state.name.trim();
-  const capabilities = plural({ count: held, word: "capability", pluralWord: "capabilities" });
-  const target = trimmedName === "" ? "this role" : `"${trimmedName}"`;
-  const verb = mode === "edit" ? `Saves ${target}` : `Creates ${target}`;
-  const lines = [
-    `${verb} with ${capabilities}${adminLevel > 0 ? `, ${adminLevel} of them admin-level` : ""}.`,
-    "You review the change before it is written.",
-    state.basePreset === "none"
-      ? "Starts with no capabilities."
-      : `Based on ${PRESET_LABEL[state.basePreset]}.`,
+  const counts = roleCapabilityCounts({ state, catalog });
+  const nothing = counts.held === 0 && state.extraRules.length === 0;
+  return [
+    nothing ? NOTHING_ALLOWED : selectionText(counts),
+    ...(state.extraRules.length > 0
+      ? [plural({ count: state.extraRules.length, word: "detailed permission" })]
+      : []),
+    "You see what changes before it is saved.",
   ];
-  if (state.extraRules.length > 0) {
-    lines.push(
-      `Keeps ${plural({ count: state.extraRules.length, word: "extra access rule" })}.`,
-    );
-  }
-  return lines;
 }

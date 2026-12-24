@@ -192,7 +192,6 @@ export { findFieldElement } from "./components/field-element";
 export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
-export * from "./components/InstanceScopeBanner";
 export * from "./components/NoValue";
 export * from "./components/OnOffBadge";
 export {
@@ -598,11 +597,6 @@ export {
 } from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
-export {
-  type UseUnsavedChangesOptions,
-  type UseUnsavedChangesResult,
-  useUnsavedChanges,
-} from "./hooks/useUnsavedChanges";
 export * from "./hooks/useUnsavedChangesGuard";
 export {
   type UseKeptPreviousResult,
@@ -694,6 +688,7 @@ export {
   type PorcelainTheme,
 } from "./tokens/porcelain";
 export {
+  contrastRatio,
   hexToHslTriple,
   hslTripleToHex,
 } from "./tokens/color";
@@ -715,10 +710,6 @@ export * from "./components/ClickableCard";
 export {
   isOwnControl,
 } from "./components/ownControl";
-export {
-  CreateActionOwnerContext,
-  useCreateActionScope,
-} from "./components/createActionOwner";
 export * from "./components/RadioGroup";
 export {
   OptionCard,

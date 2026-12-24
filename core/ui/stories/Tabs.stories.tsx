@@ -63,3 +63,23 @@ const OverflowingTabs = () => {
 export const Overflowing: Story = {
   render: () => <OverflowingTabs />,
 };
+
+const countedItems: TabItem[] = [
+  { id: "logs", label: "Logs", count: { problems: 54, problemWord: "errors" } },
+  { id: "metrics", label: "Metrics", count: { total: 128, totalNoun: "metrics" } },
+  { id: "traces", label: "Traces", count: { problems: 3, problemWord: "failed" } },
+];
+
+const CountedTabs = () => {
+  const [active, setActive] = useState("logs");
+  return <Tabs items={countedItems} value={active} onValueChange={setActive} />;
+};
+
+/** A count of problems says what it counts: "54 errors", not "54/9201". */
+export const ProblemWords: Story = { render: () => <CountedTabs /> };
+
+/** The same tabs on a phone. */
+export const ProblemWordsPhone: Story = {
+  render: () => <CountedTabs />,
+  globals: { viewport: { value: "phone" } },
+};

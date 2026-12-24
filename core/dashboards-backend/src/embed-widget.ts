@@ -45,7 +45,7 @@ const savedDashboardsWidget = defineEmbedWidget({
   id: "saved",
   surface: "home",
   label: "Your dashboards",
-  description: "The saved dashboards you can open, as a host widget.",
+  description: "The saved dashboards you can open.",
   appliesTo: {},
   dataSource: { procedure: "dashboards.listDashboards", inputMapping: {} },
   layout: {

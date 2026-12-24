@@ -55,13 +55,13 @@ export const LOG_PATTERN_ALERT_TOOLS = [
 
 /**
  * How to investigate a system's logs, metrics and traces together - the agent
- * equivalent of the Signals explorer (Explore > Signals). Starts from counts
+ * equivalent of the page Logs, metrics and traces (Explore > Logs and metrics). Starts from counts
  * and the multi-stream reads (scoped by system, no stream id needed) and only
  * reads raw lines once a pattern or a trace narrows the question.
  */
 export const INVESTIGATING_SIGNALS_INSTRUCTION =
   "To investigate what a system's telemetry shows, start broad and narrow " +
-  "down, as the Signals explorer does. 1) Check current problems with " +
+  "down, as the page Explore > Logs and metrics does. 1) Check current problems with " +
   "{{tool:system.issues}}. 2) Get log volume by severity for the system's " +
   "streams in one call with {{tool:logstream.severityStatsAcrossStreams}} " +
   "(pass systemIds; resolve the system id with {{tool:catalog.listSystems}}). " +
@@ -97,7 +97,7 @@ export function buildLogstreamGuidance(): AiGuidanceSection[] {
     },
     {
       id: "signals",
-      label: "Investigating signals",
+      label: "Investigating logs, metrics and traces",
       body: INVESTIGATING_SIGNALS_INSTRUCTION,
       tools: INVESTIGATING_SIGNALS_TOOLS,
     },

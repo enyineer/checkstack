@@ -224,7 +224,7 @@ describe("reconcileSpeechEngines", () => {
       desired: [{ entryId: "tts", pins: pinsFor() }],
     });
     expect(result.failed).toHaveLength(1);
-    expect(result.failed[0]?.reason).toContain("Checksum mismatch");
+    expect(result.failed[0]?.reason).toContain("not the expected one");
     const last = p.reports.at(-1)?.status;
     expect(last).toMatchObject({ state: "failed" });
     expect(
@@ -320,7 +320,7 @@ describe("reconcileSpeechEngines", () => {
       deps: p.deps,
       desired: [{ entryId: "tts", pins: pinsFor() }],
     });
-    expect(result.failed[0]?.reason).toContain("Checksum mismatch");
+    expect(result.failed[0]?.reason).toContain("not the expected one");
   });
 
   it("uninstall: an entry that is no longer desired is deleted from the volume and forgotten", async () => {

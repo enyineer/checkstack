@@ -154,13 +154,13 @@ export function canMintPersonalAccessToken({
   if (isPersonalAccessTokenPrincipal(user)) {
     return {
       allowed: false,
-      message: "A personal access token cannot create another token.",
+      message: "An API token cannot create another token. Sign in to create one.",
     };
   }
   if (user.credential) {
     return {
       allowed: false,
-      message: "An OAuth (MCP) token cannot create a personal access token.",
+      message: "An AI tool cannot create an API token. Sign in to create one.",
     };
   }
   return { allowed: true };

@@ -174,7 +174,7 @@ describe("health check GitOps lock", () => {
           });
           expect(error?.code).toBe("FORBIDDEN");
           expect(error?.message).toBe(
-            `${kind} is managed by GitOps and cannot be modified manually.`,
+            `${kind} is managed in Git. Change it in the repository.`,
           );
           expect(lock.isLocked).toHaveBeenCalledWith({
             kind,
@@ -192,7 +192,7 @@ describe("health check GitOps lock", () => {
           });
           // Anything but the lock refusal: the handler ran (and then failed on
           // the stub dependencies), which is all this case proves.
-          expect(error?.message ?? "").not.toContain("managed by GitOps");
+          expect(error?.message ?? "").not.toContain("managed in Git");
           expect(error?.code).not.toBe("BAD_REQUEST");
           expect(lock.isLocked).toHaveBeenCalledWith({
             kind,

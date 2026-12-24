@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type Ajv from "ajv";
 
 /**
@@ -26,10 +26,24 @@ const listeners = new Set<() => void>();
 /** @perCopy a lazily loaded validator and who waits for it. */
 let strictOffLoading: Promise<void> | undefined;
 
+function notify(): void {
+  for (const listener of listeners) listener();
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** A form asked for the validator and it has not arrived yet. */
+function isAjvLoading(): boolean {
+  return strictOff === undefined && strictOffLoading !== undefined;
+}
+
 /** Start (idempotently) loading Ajv; resolves once {@link getAjv} has it. */
 export function loadAjv(): Promise<void> {
-  strictOffLoading ??= Promise.all([import("ajv"), import("ajv-formats")]).then(
-    ([ajvModule, formatsModule]) => {
+  strictOffLoading ??= Promise.all([import("ajv"), import("ajv-formats")])
+    .then(([ajvModule, formatsModule]) => {
       // ajv / ajv-formats are CJS: depending on the bundler's interop the
       // dynamic-import namespace's `default` is the export itself or the
       // `module.exports` object holding it under `default`.
@@ -41,9 +55,14 @@ export function loadAjv(): Promise<void> {
       });
       unwrapDefault(formatsModule.default)(instance);
       strictOff = instance;
-      for (const listener of listeners) listener();
-    },
-  );
+      notify();
+    })
+    .catch((error: unknown) => {
+      // Not "loading" any more: the next submit tries again.
+      strictOffLoading = undefined;
+      notify();
+      throw error;
+    });
   return strictOffLoading;
 }
 
@@ -74,11 +93,29 @@ export function useAjvReady(): boolean {
     void loadAjv();
   }, []);
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    subscribe,
     () => strictOff !== undefined,
     () => false,
   );
+}
+
+/**
+ * A save that never gets lost: it runs at once, or, when a form of the page is
+ * still loading its validator, as soon as that has arrived and the page has
+ * rendered the problems it finds. Without it, a fast click on Save did nothing.
+ */
+export function useAfterValidatorLoad(run: () => void): () => void {
+  const loading = useSyncExternalStore(subscribe, isAjvLoading, () => false);
+  const [waiting, setWaiting] = useState(false);
+  const latest = useRef(run);
+  latest.current = run;
+  useEffect(() => {
+    if (!waiting || loading) return;
+    setWaiting(false);
+    latest.current();
+  }, [waiting, loading]);
+  return useCallback(() => {
+    if (isAjvLoading()) setWaiting(true);
+    else latest.current();
+  }, []);
 }

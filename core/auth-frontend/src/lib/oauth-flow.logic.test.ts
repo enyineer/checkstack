@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { MCP_WRITE_TOOLS_LABELS } from "@checkstack/auth-common";
 import {
   consentGrantedScopes,
   consentWriteLevelOptions,
@@ -109,11 +110,9 @@ describe("consentWriteLevelOptions", () => {
       ceiling: "all",
       requestedScopes: allScopes,
     });
-    expect(options.map((option) => option.label)).toEqual([
-      "None (read-only)",
-      "Non-destructive (create and update)",
-      "All (including delete and revoke)",
-    ]);
+    expect(options.map((option) => option.label)).toEqual(
+      Object.values(MCP_WRITE_TOOLS_LABELS).map((entry) => entry.label),
+    );
   });
 
   test("drops a level the client did not request (it cannot be granted)", () => {

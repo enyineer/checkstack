@@ -1,4 +1,5 @@
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
+import { ADMIN_STORAGE_STATE } from "./support/auth";
 
 /**
  * Authenticated E2E for the Script Packages admin area (run as admin).
@@ -7,7 +8,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  *  - `/settings/script-packages` (nav "Script packages") - the allowlist + install
  *    state + advanced registry/storage/audit config. Gated on
  *    `script-packages.manage`.
- *  - `/settings/script-packages/sandbox` (the "Sandbox" tab of Script packages) - the single global
+ *  - `/settings/script-packages/sandbox` (the "Script safety" tab of Script packages) - the single global
  *    script-sandbox policy editor. Gated on `script-sandbox.manage`.
  *
  * Scope deliberately avoids the "Add package" happy path: that flow proxies a
@@ -21,9 +22,9 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * Boot-once variant: the backend boots and the DB is reset ONCE, then all
  * boot-once specs run in PARALLEL against that single shared DB. The DB is
  * therefore non-empty and shared, so this file is fully data-isolated: it never
- * asserts on global table state (no "empty allowlist", no clean-audit baseline,
- * which other parallel specs could invalidate), and the only value it writes
- * (a sandbox resource cap) is namespaced via `NS`. Tests within this file still
+ * asserts on global table state (no "nothing allowed yet", no clean security
+ * check, which other parallel specs could invalidate). It allows one package of
+ * its own (`NS`), because without any the page shows its first step only. Tests within this file still
  * run serially.
  */
 test.describe.configure({ mode: "serial" });
@@ -31,15 +32,35 @@ test.describe.configure({ mode: "serial" });
 // Unique per run so parallel specs sharing one DB never collide.
 const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
 
-// A small, deterministic CPU-time value (in minutes, the field's unit for the
-// default 1m cap) derived from NS so the sandbox save is a real round-trip
-// (not a no-op) without colliding with other runs.
-const CPU_MINUTES = 2 + (Number.parseInt(NS.slice(0, 4), 36) % 8);
-
 const NAV_TIMEOUT = 30_000;
 
+/** Allowed, never installed: the name does not exist in any registry. */
+const PACKAGE = `checkstack-e2e-${NS}`;
+
 test.describe("Script Packages settings", () => {
-  test("renders the install-state, allowlist and audit cards", async ({
+  test.beforeAll(async ({ browser, baseURL }) => {
+    const admin = await browser.newContext({
+      storageState: ADMIN_STORAGE_STATE,
+      ...(baseURL === undefined ? {} : { baseURL }),
+    });
+    const added = await admin.request.post("/api/script-packages/addPackage", {
+      data: { json: { name: PACKAGE, version: "1.0.0" } },
+    });
+    expect(added.ok(), await added.text()).toBeTruthy();
+    await admin.close();
+  });
+  test.afterAll(async ({ browser, baseURL }) => {
+    const admin = await browser.newContext({
+      storageState: ADMIN_STORAGE_STATE,
+      ...(baseURL === undefined ? {} : { baseURL }),
+    });
+    await admin.request.post("/api/script-packages/removePackage", {
+      data: { json: { name: PACKAGE } },
+    });
+    await admin.close();
+  });
+
+  test("shows what is installed first, then the allowed packages and the security check", async ({
     page,
   }) => {
     await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
@@ -50,9 +71,8 @@ test.describe("Script Packages settings", () => {
       page.getByRole("heading", { name: "Script packages", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The install-state card is always present.
     await expect(
-      page.getByRole("heading", { name: "Install state" }),
+      page.getByRole("heading", { name: "Installed", exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "Install now" }),
@@ -65,11 +85,9 @@ test.describe("Script Packages settings", () => {
       page.getByRole("heading", { name: "Allowed packages" }),
     ).toBeVisible();
 
-    // The vulnerability-audit card is present. We do NOT assert the clean
-    // baseline ("No known vulnerabilities ...") for the same reason: it
-    // depends on the globally installed tree, which is shared.
+    // Its result depends on the installed packages, which are shared.
     await expect(
-      page.getByRole("heading", { name: "Vulnerability audit" }),
+      page.getByRole("heading", { name: "Security check" }),
     ).toBeVisible();
   });
 
@@ -104,22 +122,21 @@ test.describe("Script Packages settings", () => {
     await expect(addButton).toBeEnabled();
   });
 
-  test("the Advanced section exposes the registry-URL config", async ({
+  test("more settings hold the npm registry", async ({
     page,
   }) => {
     await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
 
-    // The Advanced card holds a collapsed accordion; open "Registry & storage".
     await expect(
-      page.getByRole("heading", { name: "Advanced" }),
+      page.getByRole("heading", { name: "More settings" }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await page
-      .getByRole("button", { name: "Registry & storage" })
+      .getByRole("button", { name: "npm registry" })
       .click();
 
     // The registry-URL field is revealed and pre-seeded from the resolved
     // config (the default registry). Saving requires a non-empty URL.
-    const registryUrl = page.getByLabel("Registry URL");
+    const registryUrl = page.getByLabel("Address", { exact: true });
     await expect(registryUrl).toBeVisible();
     await expect(registryUrl).not.toHaveValue("");
 
@@ -134,47 +151,80 @@ test.describe("Script Packages settings", () => {
     await registryUrl.fill("https://registry.example.test/");
     await expect(saveChanges).toBeEnabled();
   });
+
+  test("the package search fits a phone", async ({ page }) => {
+    const name = "@example-company/a-package-with-quite-a-long-name";
+    await page.route("**/api/script-packages/v1/searchPackages", (route) =>
+      route.fulfill({
+        json: { json: { items: [{ name, version: "1.2.3", description: "Helpers" }] }, meta: [] },
+      }),
+    );
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
+      const field = page.getByLabel("Package", { exact: true });
+      await expect(field).toBeVisible({ timeout: NAV_TIMEOUT });
+      await field.click();
+      await field.pressSequentially("example");
+      const option = page.getByRole("option", { name: new RegExp(name) });
+      await expect(option).toBeVisible();
+      // The menu animates in; measure it once it stands still.
+      const list = page.locator("[data-radix-popper-content-wrapper]");
+      await expect
+        .poll(async () => {
+          const [fieldBox, listBox] = [await field.boundingBox(), await list.boundingBox()];
+          return Math.abs((fieldBox?.width ?? 0) - (listBox?.width ?? 0)) <= 4;
+        })
+        .toBe(true);
+      const box = await list.boundingBox();
+      // Nearly the whole screen, so names are readable, and nothing outside it.
+      expect(box!.width).toBeGreaterThan(width * 0.7);
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+    }
+  });
 });
 
-test.describe("Script Sandbox settings", () => {
+test.describe("Script safety settings", () => {
   test("renders the global policy editor with its key controls", async ({
     page,
   }) => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
-    // The sandbox is the "Sandbox" section of the Script packages settings
+    // "Script safety" is a section of the Script packages settings
     // page: the page title is the <h2>, the section is the selected tab.
     await expect(
       page.getByRole("heading", { name: "Script packages", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
-      page.getByRole("tab", { name: "Sandbox", exact: true }),
+      page.getByRole("tab", { name: "Script safety", exact: true }),
     ).toHaveAttribute("aria-selected", "true");
 
     // The four policy section cards.
     await expect(
-      page.getByRole("heading", { name: "Global policy" }),
+      page.getByRole("heading", { name: "Protection", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Network egress" }),
+      page.getByRole("heading", { name: "Network", exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Filesystem and privilege" }),
+      page.getByRole("heading", { name: "Files and rights" }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Resource caps" }),
+      page.getByRole("heading", { name: "Limits" }),
     ).toBeVisible();
 
     // The sandbox-enabled switch and the save action are present.
     await expect(
-      page.getByRole("switch", { name: "Sandbox enabled" }),
+      page.getByRole("switch", { name: "Protect the server from scripts" }),
     ).toBeVisible();
+    // Nothing is edited yet, so there is nothing to save.
     await expect(
-      page.getByRole("button", { name: "Save changes" }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "No changes" }),
+    ).toBeDisabled();
   });
 
-  test("the destinations field shows only for the allowlist network mode", async ({
+  test("the addresses show only when some addresses are allowed", async ({
     page,
   }) => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
@@ -182,21 +232,21 @@ test.describe("Script Sandbox settings", () => {
     // The policy is secure by default: an allowlist (empty = no egress), so
     // the destinations field shows. Nothing is saved here, so the shared
     // global policy is left as it is.
-    const mode = page.getByRole("combobox", { name: "Mode", exact: true });
-    const allowList = page.getByLabel("Allowed destinations", { exact: true });
+    const mode = page.getByRole("combobox", { name: "Network access", exact: true });
+    const allowList = page.getByLabel("Allowed addresses", { exact: true });
     await expect(mode).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(mode).toContainText("Allowlist");
+    await expect(mode).toContainText("Only the addresses you list");
     await expect(allowList).toBeVisible();
 
     // Deny (loopback only) has no destinations to list: the field hides.
     await mode.click();
-    await page.getByRole("option", { name: /^Deny/ }).click();
-    await expect(mode).toContainText("Deny");
+    await page.getByRole("option", { name: /^No addresses/ }).click();
+    await expect(mode).toContainText("No addresses");
     await expect(allowList).toHaveCount(0);
 
     // Back to the allowlist: the destinations field shows again.
     await mode.click();
-    await page.getByRole("option", { name: /^Allowlist/ }).click();
+    await page.getByRole("option", { name: /^Only the addresses you list/ }).click();
     await expect(allowList).toBeVisible();
   });
 
@@ -206,22 +256,18 @@ test.describe("Script Sandbox settings", () => {
     await page.goto("/settings/script-packages/sandbox", { timeout: NAV_TIMEOUT });
 
     await expect(
-      page.getByRole("heading", { name: "Global policy" }),
+      page.getByRole("heading", { name: "Protection", exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // Set a benign, valid resource cap so the save is a real round-trip and the
-    // value is unique per run (avoids a no-op being indistinguishable).
-    const cpu = page.getByRole("spinbutton", { name: "CPU time" });
-    await cpu.fill(String(CPU_MINUTES));
+    // Another harmless value than the stored one, so there is something to save
+    // on every run and on a retry.
+    const cpu = page.getByRole("spinbutton", { name: "Processor time" });
+    await cpu.fill((await cpu.inputValue()) === "2" ? "3" : "2");
 
     await page.getByRole("button", { name: "Save changes" }).click();
 
-    // The success Alert confirms the cluster-wide policy was persisted.
     await expect(
-      page.getByRole("heading", { name: "Saved" }),
+      page.getByText(/Every server and every connected satellite uses them now/),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(
-      page.getByText(/script sandbox policy was updated/i),
-    ).toBeVisible();
   });
 });

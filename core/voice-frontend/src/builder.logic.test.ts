@@ -143,6 +143,9 @@ describe("speechNotices", () => {
     });
     expect(notices[0]!.text).toContain("The model is not installed.");
     expect(notices[0]!.text).toContain("keys");
+    expect(notices[0]!.steps.map(({ page, section }) => [page.id, section])).toEqual([
+      ["voice", "speech"],
+    ]);
   });
 
   it("mentions the missing AI connection only in assistant mode", () => {
@@ -151,5 +154,18 @@ describe("speechNotices", () => {
     expect(
       speechNotices({ mode: "assistant", speech }).map((n) => n.title),
     ).toEqual(["No AI connection"]);
+  });
+
+  it("points only at sections that exist (GH-31)", () => {
+    const off = {
+      recognition: { available: false },
+      assistant: { available: false },
+    };
+    const steps = speechNotices({ mode: "assistant", speech: off }).flatMap(
+      (notice) => notice.steps,
+    );
+    expect(steps.length).toBe(3);
+    for (const { page, section } of steps)
+      if (section !== undefined) expect(page.sections.map(({ id }) => id)).toContain(section);
   });
 });

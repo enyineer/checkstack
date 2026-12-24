@@ -6,8 +6,9 @@ import {
   type PublicEventDetailContext,
 } from "@checkstack/status-page-common";
 import {
-  BackLink,
+  AffectedSystems,
   Description,
+  DetailHeading,
   DetailShell,
   ErrorShell,
   LoadingShell,
@@ -55,44 +56,37 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
 
   useDocumentTitle({ title: data?.title });
 
-  if (read.state === "loading") return <LoadingShell />;
+  const at = { slug, backHref };
+  if (read.state === "loading") return <LoadingShell {...at} />;
   if (read.state === "error") {
-    return (
-      <ErrorShell
-        backHref={backHref}
-        slug={slug}
-        error={read.error}
-        onRetry={() => void read.refetch()}
-      />
-    );
+    return <ErrorShell {...at} onRetry={() => void read.refetch()} />;
   }
   // Denied (published pages switched off for anonymous) or no such item.
-  if (!data) return <NotFoundShell backHref={backHref} slug={slug} kind="Incident" />;
+  if (!data) return <NotFoundShell {...at} kind="Incident" />;
 
   return (
-    <DetailShell slug={slug} backHref={backHref}>
-      <BackLink href={backHref} />
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-bold tracking-tight">{data.title}</h1>
-        <StatusBadge
-          status={severityStatus(data.severity)}
-          size="sm"
-          className="capitalize"
-          label={data.severityLabel ?? data.severity}
-        />
-        {/* Same two pills as the status page's incident block: severity owns
-            the hue, the lifecycle is a neutral word (one colored dimension). */}
-        <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(data.status)} />
-      </div>
-      <p className="mt-2 text-sm tabular-nums text-muted-foreground">
-        Started {formatAt(data.startedAt)}
-        {data.resolvedAt ? ` - resolved ${formatAt(data.resolvedAt)}` : ""}
-      </p>
-      {data.systems.length > 0 && (
-        <p className="mt-1 text-sm text-muted-foreground">
-          Affected: {data.systems.join(", ")}
-        </p>
-      )}
+    <DetailShell {...at}>
+      <DetailHeading
+        kind="Incident"
+        title={data.title}
+        badges={
+          <>
+            {/* Same two pills as the status page's incident block: severity owns
+                the hue, the lifecycle is a neutral word (one colored dimension). */}
+            <StatusBadge
+              status={severityStatus(data.severity)}
+              size="sm"
+              className="capitalize"
+              label={data.severityLabel ?? data.severity}
+            />
+            <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(data.status)} />
+          </>
+        }
+      >
+        <p>Started {formatAt(data.startedAt)}</p>
+        {data.resolvedAt && <p>Resolved {formatAt(data.resolvedAt)}</p>}
+        <AffectedSystems systems={data.systems} />
+      </DetailHeading>
       <Description
         description={data.description}
         resolveMention={resolveMention}

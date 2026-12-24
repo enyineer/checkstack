@@ -1,5 +1,5 @@
 import { containsPattern } from "@checkstack/backend-api";
-import { and, asc, gte, ilike, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, gte, ilike, inArray, lt, sql, type SQL } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { StreamMetricName } from "@checkstack/metricstream-common";
 import {
@@ -14,6 +14,17 @@ import {
   metricStreams,
   metricStreamSystemLinks,
 } from "../schema";
+
+interface CountInStreamsInput {
+  streamIds: string[];
+  from: Date;
+  to: Date;
+}
+
+interface StreamCounts {
+  total: number;
+  byStream: { streamId: string; count: number }[];
+}
 
 /**
  * Multi-stream reads behind the Signals explorer's Metrics tab. Authorization
@@ -30,17 +41,12 @@ export interface MetricMultiStreamReads {
     limit: number;
   }): Promise<StreamMetricName[]>;
   /**
-   * Series seen over the window (first seen before its end, last seen after its
-   * start), counted in the given streams.
+   * Metric names with a series seen over the window (first seen before its end,
+   * last seen after its start), counted per stream: the rows the page lists.
    */
-  countSeriesInStreams(input: {
-    streamIds: string[];
-    from: Date;
-    to: Date;
-  }): Promise<{
-    total: number;
-    byStream: { streamId: string; count: number }[];
-  }>;
+  countMetricsInStreams(input: CountInStreamsInput): Promise<StreamCounts>;
+  /** The same window, counting every series (one metric name with one label set). */
+  countSeriesInStreams(input: CountInStreamsInput): Promise<StreamCounts>;
 }
 
 export function createMetricMultiStreamReads({
@@ -48,6 +54,39 @@ export function createMetricMultiStreamReads({
 }: {
   db: SafeDatabase<typeof schema>;
 }): MetricMultiStreamReads {
+  async function countSeenSeries({
+    streamIds,
+    from,
+    to,
+    count,
+  }: CountInStreamsInput & { count: SQL<string> }): Promise<StreamCounts> {
+    if (streamIds.length === 0) return { total: 0, byStream: [] };
+    // ONE grouped query on `metric_series_stream_last_seen_idx`
+    // (stream_id, last_seen_at desc): `stream_id = ANY(...)` plus the
+    // last-seen lower bound; the first-seen upper bound filters the tail.
+    const rows = await db
+      .select({
+        streamId: metricSeries.streamId,
+        count,
+      })
+      .from(metricSeries)
+      .where(
+        and(
+          inArray(metricSeries.streamId, streamIds),
+          gte(metricSeries.lastSeenAt, from),
+          lt(metricSeries.firstSeenAt, to),
+        ),
+      )
+      .groupBy(metricSeries.streamId);
+    const byStream = rows
+      .map((row) => ({ streamId: row.streamId, count: Number(row.count) }))
+      .toSorted((a, b) => a.streamId.localeCompare(b.streamId));
+    return {
+      total: byStream.reduce((sum, row) => sum + row.count, 0),
+      byStream,
+    };
+  }
+
   return {
     async resolveStreamScope(scope) {
       const streams = await db
@@ -71,33 +110,11 @@ export function createMetricMultiStreamReads({
       return resolveStreamScopeCandidates({ scope, streams, links });
     },
 
-    async countSeriesInStreams({ streamIds, from, to }) {
-      if (streamIds.length === 0) return { total: 0, byStream: [] };
-      // ONE grouped query on `metric_series_stream_last_seen_idx`
-      // (stream_id, last_seen_at desc): `stream_id = ANY(...)` plus the
-      // last-seen lower bound; the first-seen upper bound filters the tail.
-      const rows = await db
-        .select({
-          streamId: metricSeries.streamId,
-          count: sql<string>`count(*)`,
-        })
-        .from(metricSeries)
-        .where(
-          and(
-            inArray(metricSeries.streamId, streamIds),
-            gte(metricSeries.lastSeenAt, from),
-            lt(metricSeries.firstSeenAt, to),
-          ),
-        )
-        .groupBy(metricSeries.streamId);
-      const byStream = rows
-        .map((row) => ({ streamId: row.streamId, count: Number(row.count) }))
-        .toSorted((a, b) => a.streamId.localeCompare(b.streamId));
-      return {
-        total: byStream.reduce((sum, row) => sum + row.count, 0),
-        byStream,
-      };
-    },
+    countMetricsInStreams: (input) =>
+      countSeenSeries({ ...input, count: sql<string>`count(distinct ${metricSeries.name})` }),
+
+    countSeriesInStreams: (input) =>
+      countSeenSeries({ ...input, count: sql<string>`count(*)` }),
 
     async listMetricNamesInStreams({ streamIds, query, limit }) {
       if (streamIds.length === 0) return [];

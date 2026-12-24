@@ -29,7 +29,7 @@ export const automationCapabilities = defineCapabilities({
       scopedBy: { type: "catalog.system", via: "systemId" },
     },
     edit: {
-      title: "Build automations",
+      title: "Manage automations",
       description:
         "Create, change, test, enable, disable and delete automations, including the scripts they run.",
       level: "edit",

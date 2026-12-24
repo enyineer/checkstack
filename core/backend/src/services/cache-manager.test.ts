@@ -447,7 +447,7 @@ describe("CacheManagerImpl: provider lifecycle", () => {
     const state = manager.getActiveState();
     expect(state.status).toBe("unavailable");
     expect(state).toMatchObject({ pluginId: "redis" });
-    expect(errors.join("\n")).toContain("cache-redis");
+    expect(errors.join("\n")).toContain("was removed with its plugin");
     // It does NOT quietly fall back to another backend.
     expect(manager.getActivePlugin()).toBe("redis");
   });
@@ -555,7 +555,7 @@ describe("CacheManagerImpl: testBackend", () => {
       new StubConfigService(),
       createMockLogger() as unknown as Logger,
     );
-    await expect(manager.testBackend({ pluginId: "nope", config: {} })).rejects.toThrow(/not found/);
+    await expect(manager.testBackend({ pluginId: "nope", config: {} })).rejects.toThrow(/is not installed/);
   });
 });
 

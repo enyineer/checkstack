@@ -253,7 +253,6 @@ export function createIngestPipeline({
         lines,
         config,
         now: flushAt,
-        flushIntervalMs,
       });
     } catch (error) {
       logger.error(

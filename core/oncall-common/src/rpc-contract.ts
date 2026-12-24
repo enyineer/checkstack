@@ -36,6 +36,7 @@ import {
   PolicyWarningSchema,
   OverrideSchema,
   ScheduleDetailSchema,
+  ScheduleOnCallSchema,
   ScheduleSummarySchema,
   UpdateEscalationPolicyInputSchema,
   UpdateScheduleInputSchema,
@@ -63,7 +64,7 @@ const SetAttachmentFields = {
     .nullable()
     .optional()
     .describe(
-      "Alert hand-off: the NAME of a secret (Settings > Secrets) holding the external provider's service key. Only for a schedule whose provider can raise alerts, and only a secret the caller may use (see listUsableServiceSecrets). When set, pages for the system are also raised in the external provider and closed with the page. Never the key itself.",
+      "Alert hand-off: the NAME of a secret (Settings > Secrets) holding the external provider's service key. Only for a schedule whose provider can raise alerts, and only a secret the caller may use (see listUsableServiceSecrets). When set, on-call alerts for the system are also raised in the external provider and closed with the alert. Never the key itself.",
     ),
   externalPriority: z
     .string()
@@ -285,6 +286,36 @@ export const oncallContract = {
   // ===========================================================================
   // Who is on call
   // ===========================================================================
+
+  whoIsOnCallForSchedules: proc({
+    userType: "authenticated",
+    access: [oncallAccess.schedule.read],
+    // Schedules the caller cannot read are stripped from the record.
+    instanceAccess: { by: "record", key: "schedules" },
+    docs: {
+      summary:
+        "Who is on call on many schedules at once (for the list of schedules).",
+      description:
+        "Separate from the list itself, so a slow external provider never holds up the list. A schedule that could not be read answers with `unknownReason`.",
+    },
+    ai: {
+      label: "Who is on call on schedules",
+      effect: "read",
+      callAssistant: true,
+      description:
+        "Who is on call right now (or at a given time) on several on-call schedules in one call. Find the schedules with {{tool:oncall.listSchedules}}.",
+    },
+  })
+    .route({ method: "POST" })
+    .input(
+      z.object({
+        scheduleIds: z.array(ResourceIdSchema).max(200),
+        at: AtSchema,
+      }),
+    )
+    .output(
+      z.object({ schedules: z.record(z.string(), ScheduleOnCallSchema) }),
+    ),
 
   whoIsOnCallForSystem: proc({
     userType: "authenticated",
@@ -606,14 +637,14 @@ export const oncallContract = {
     instanceAccess: { by: "type" },
     docs: {
       summary:
-        "Who a policy would reach that cannot acknowledge pages beyond the ones they are paged on.",
+        "Who a policy would reach that can only acknowledge the on-call alerts sent to them.",
     },
     ai: {
       label: "Preview policy warnings",
       effect: "read",
       callAssistant: true,
       description:
-        "Check the levels of an escalation policy (before saving) and list the people it reaches who lack the page operate permission.",
+        "Check the levels of an escalation policy (before saving) and list the people it reaches who lack the permission to respond to on-call alerts.",
     },
   })
     .input(PreviewPolicyWarningsInputSchema)
@@ -651,18 +682,18 @@ export const oncallContract = {
     instanceAccess: { by: "global" },
     accessNote: {
       summary:
-        "Rows are limited to systems the caller can read (the global read rule or a team grant on the system); pages of other systems are never returned, and the count of what is hidden is not disclosed.",
+        "Rows are limited to systems the caller can read (the global read rule or a team grant on the system); alerts of other systems are never returned, and the count of what is hidden is not disclosed.",
     },
     docs: {
       summary:
-        "List pages: the open and acknowledged ones, or the resolved and expired history.",
+        "List on-call alerts: the open and acknowledged ones, or the resolved and expired history.",
     },
     ai: {
-      label: "List pages",
+      label: "List on-call alerts",
       effect: "read",
       callAssistant: true,
       description:
-        "List on-call pages (an alert that must be acknowledged, escalating to the next person when nobody answers). filter: active (open or acknowledged, default), history (resolved or expired) or all. Optionally narrow to one system. Find systems with {{tool:catalog.listSystems}}.",
+        "List on-call alerts (each must be acknowledged, escalating to the next person when nobody answers). filter: active (open or acknowledged, default), history (resolved or expired) or all. Optionally narrow to one system. Find systems with {{tool:catalog.listSystems}}.",
     },
   })
     .input(ListPagesInputSchema)
@@ -674,18 +705,18 @@ export const oncallContract = {
     instanceAccess: { by: "global" },
     accessNote: {
       summary:
-        "Returns null unless the caller can read the page's system (the global read rule or a team grant on it).",
+        "Returns null unless the caller can read the alert's system (the global read rule or a team grant on it).",
     },
     docs: {
       summary:
-        "One page with its timeline: who was notified, how, and who answered.",
+        "One on-call alert with its timeline: who was notified, how, and who answered.",
     },
     ai: {
-      label: "Get page",
+      label: "Get on-call alert",
       effect: "read",
       callAssistant: true,
       description:
-        "Get one on-call page with its timeline (levels notified, delivery results per channel, acknowledgement). Find ids with {{tool:oncall.listPages}}.",
+        "Get one on-call alert with its timeline (levels notified, delivery results per channel, acknowledgement). Find ids with {{tool:oncall.listPages}}.",
     },
   })
     .input(z.object({ pageId: ResourceIdSchema }))
@@ -702,17 +733,17 @@ export const oncallContract = {
       idParam: "systemId",
     },
     docs: {
-      summary: "Page the on-call people of a system now.",
+      summary: "Alert the people on call for a system now.",
       sideEffects: [
         "Notifies the people on call at once on every channel they use, including phone calls, and escalates until somebody acknowledges.",
-        "Returns the existing page when one is already open for the same system and problem.",
+        "Returns the existing on-call alert when one is already open for the same system and problem.",
       ],
     },
     ai: {
-      label: "Page on-call for system",
+      label: "Alert the people on call for a system",
       effect: "mutate",
       description:
-        "Page the people on call for a system: they are notified immediately as a critical page that bypasses quiet hours and digests, and it escalates to the next level when nobody acknowledges. Only when the operator asks. Needs an on-call attachment for the system; pass problemId to link the page to a problem. Find the system with {{tool:catalog.listSystems}}.",
+        "Alert the people on call for a system: they are notified immediately with a critical alert that bypasses quiet hours and digests, and it escalates to the next level when nobody acknowledges. Only when the operator asks. Needs an on-call attachment for the system; pass problemId to link the alert to a problem. Find the system with {{tool:catalog.listSystems}}.",
     },
   })
     .input(PageSystemInputSchema)
@@ -728,16 +759,16 @@ export const oncallContract = {
       idParam: "systemId",
     },
     docs: {
-      summary: "Acknowledge a page: stop escalating and take it.",
+      summary: "Acknowledge an on-call alert: stop escalating and take it.",
       sideEffects: [
         "Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.",
       ],
     },
     ai: {
-      label: "Acknowledge page",
+      label: "Acknowledge on-call alert",
       effect: "mutate",
       description:
-        "Acknowledge an on-call page so it stops escalating; the caller becomes the responder. Find the page with {{tool:oncall.listPages}}.",
+        "Acknowledge an on-call alert so it stops escalating; the caller becomes the responder. Find it with {{tool:oncall.listPages}}.",
     },
   })
     .input(AcknowledgePageInputSchema)
@@ -754,20 +785,20 @@ export const oncallContract = {
     instanceAccess: { by: "global" },
     accessNote: {
       summary:
-        "Handler-enforced: only a person the page was sent to (a `notified` timeline entry for the caller) may acknowledge it, and only while it is open. Being on call grants this single page only: no other page, no resolve, no read of other pages. Pinned by `notified-ack.test.ts`.",
+        "Handler-enforced: only a person the alert was sent to (a `notified` timeline entry for the caller) may acknowledge it, and only while it is open. Being on call grants this single alert only: no other alert, no resolve, no read of other alerts. Pinned by `notified-ack.test.ts`.",
     },
     docs: {
       summary:
-        "Acknowledge a page you were paged on, without the operate permission.",
+        "Acknowledge an on-call alert that was sent to you, without the operate permission.",
       sideEffects: [
         "Stops the pending escalation, makes the caller the problem's responder and acknowledges the system on Home.",
       ],
     },
     ai: {
-      label: "Acknowledge notified page",
+      label: "Acknowledge an on-call alert sent to me",
       effect: "mutate",
       description:
-        "Acknowledge an on-call page the signed-in user was paged on, so it stops escalating. Works without the operate permission, for that page only.",
+        "Acknowledge an on-call alert that was sent to the signed-in user, so it stops escalating. Works without the operate permission, for that alert only.",
     },
   })
     .input(AcknowledgeNotifiedPageInputSchema)
@@ -787,13 +818,13 @@ export const oncallContract = {
       idParam: "systemId",
     },
     docs: {
-      summary: "Close a page without waiting for the problem to recover.",
+      summary: "Close an on-call alert without waiting for the problem to recover.",
     },
     ai: {
-      label: "Resolve page",
+      label: "Resolve on-call alert",
       effect: "mutate",
       description:
-        "Resolve an on-call page (no further escalation). Pages of a problem resolve by themselves when it closes. Find the page with {{tool:oncall.listPages}}.",
+        "Resolve an on-call alert (no further escalation). Alerts of a problem resolve by themselves when it closes. Find it with {{tool:oncall.listPages}}.",
     },
   })
     .input(PageRefInputSchema)

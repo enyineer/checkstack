@@ -186,7 +186,7 @@ describe("executePrometheusPull", () => {
         }),
         secretResolver: echoResolver,
       }),
-    ).rejects.toThrow(/scrape request failed/);
+    ).rejects.toThrow("scrape request failed: ECONNREFUSED");
   });
 
   it("rejects a non-http(s) URL scheme at the run guard", async () => {

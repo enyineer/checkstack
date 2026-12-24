@@ -19,7 +19,7 @@ export const embedSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Embeds",
   description:
-    "Choose which widgets appear on Backstage entity tabs, entity cards and the home page.",
+    "Choose which widgets appear on the tab and the status card of Backstage components and on the home page.",
   icon: "Puzzle",
   keywords: ["widgets", "backstage", "surfaces", "embed", "home page"],
   order: 30,
@@ -29,7 +29,7 @@ export const embedSettingsPage = defineSettingsPage({
       label: "Where widgets appear",
       description:
         "Turn a place on or off, and hide individual widgets there. New widgets show up automatically.",
-      keywords: ["entity tab", "entity section", "entity card", "home page", "widgets"],
+      keywords: ["backstage tab", "backstage card", "component page", "entity tab", "entity card", "home page", "widgets"],
       gate: { procedure: embedContract.setSurfaces },
       aiTools: [
         "embed.listWidgetTypes",

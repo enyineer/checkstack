@@ -31,47 +31,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
   ],
-  "W2-G": [
-    "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/logstream-frontend/src/components/PatternBuilderDialog.tsx",
-    "core/logstream-frontend/src/components/tabs/PatternsTab.tsx",
-    "core/metricstream-frontend/src/components/CreateStreamDialog.tsx",
-    "core/telemetry-frontend/src/components/TestConnectionButton.tsx",
-    "core/tracestream-frontend/src/components/CreateStreamDialog.tsx",
-  ],
-  "W2-H": [
-    "core/dashboards-frontend/src/components/CreateDashboardDialog.tsx",
-  ],
-  "W2-I": [
-    "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
-  ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
-  ],
-  "W2-M": [
-    "core/oncall-frontend/src/components/AttachmentsSection.tsx",
-    "core/oncall-frontend/src/components/ExternalPeopleSection.tsx",
-    "core/oncall-frontend/src/components/ExternalSourceSection.tsx",
-    "core/oncall-frontend/src/components/OverridesSection.tsx",
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx",
-    "core/oncall-frontend/src/pages/PolicyEditorPage.tsx",
-    "core/oncall-frontend/src/pages/ScheduleEditorPage.tsx",
-  ],
-  "W2-N": [
-    "core/voice-frontend/src/components/PronunciationsSection.tsx",
-    "core/voice-frontend/src/components/SpeechLibrarySection.tsx",
-    "core/voice-frontend/src/pages/CallBuilderPage.tsx",
-  ],
-  "W2-O": [
-    "core/api-docs-frontend/src/EndpointDetailPanel.tsx",
-    "core/auth-frontend/src/components/ApplicationsTab.tsx",
-    "core/auth-frontend/src/components/CreateUserDialog.tsx",
-    "core/auth-frontend/src/components/ExplainAccessLink.tsx",
-    "core/auth-frontend/src/components/TeamAccessEditor.tsx",
-    "core/auth-frontend/src/components/TeamResourceGrantsEditor.tsx",
-    "core/auth-frontend/src/components/TeamsTab.tsx",
-    "core/auth-frontend/src/components/access/AccessCheckerPanel.tsx",
-  ],
   "W2-Q": [
     "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
     "core/satellite-frontend/src/components/EditSatelliteDialog.tsx",
@@ -80,11 +39,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/secrets-frontend/src/pages/SecretDetailPage.tsx",
     "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
   ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
-  ],
   "W2-T": [
     "core/ai-frontend/src/components/ConfirmCardView.tsx",
     "core/ai-frontend/src/pages/SkillsPage.tsx",
@@ -92,34 +46,10 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
 };
 
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
-  "W2-H": [
-    "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",
-  ],
-  "W2-I": [
-    "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",
-    "core/status-page-frontend/src/pages/StatusPagesListPage.tsx",
-  ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
-  ],
-  "W2-M": [
-    "core/oncall-frontend/src/pages/PageDetailPage.tsx",
-    "core/oncall-frontend/src/pages/PagesPage.tsx",
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx",
-    "core/oncall-frontend/src/pages/PoliciesPage.tsx",
-    "core/oncall-frontend/src/pages/ScheduleEditorPage.tsx",
-    "core/oncall-frontend/src/pages/SchedulesPage.tsx",
-  ],
   "W2-Q": [
     "core/satellite-frontend/src/pages/SatelliteListPage.tsx",
     "core/secrets-frontend/src/pages/BackendSetupPage.tsx",
     "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/AdapterSetupPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
   ],
   "W2-T": [
     "core/ai-frontend/src/pages/SkillsPage.tsx",

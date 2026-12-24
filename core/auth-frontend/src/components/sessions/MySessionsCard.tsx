@@ -17,11 +17,11 @@ import {
 } from "@checkstack/auth-common";
 import { resolveRoute, countLabel } from "@checkstack/common";
 import { SessionList } from "./SessionList";
-import { endSessionQuestion } from "./sessions.logic";
+import { endedText, endSessionQuestion } from "./sessions.logic";
 
 /**
  * "Sessions and connected apps" on the profile page: every browser session and
- * OAuth / MCP client of the signed-in user, each revocable, plus "sign out of
+ * connected app of the signed-in user, each revocable, plus "sign out of
  * all other sessions". Self-service procedures only (always scoped to the
  * caller), so no access gate beyond being signed in.
  */
@@ -32,7 +32,7 @@ export const MySessionsCard: React.FC = () => {
   const sessionsRead = authClient.listMySessions.useGatedQuery({});
 
   const revokeMutation = authClient.revokeMySession.useMutation({
-    toast: { ok: (result) => result.revoked ? "Signed out." : "It had already ended.", fail: "Could not sign out" },
+    toast: { ok: ({ revoked }, { kind }) => endedText({ revoked, kind }), fail: "Could not sign out" },
   });
 
   const revokeAllMutation = authClient.revokeAllMyOtherSessions.useMutation({
@@ -62,7 +62,7 @@ export const MySessionsCard: React.FC = () => {
       type: "other sessions",
       name: "all other sessions",
       effect:
-        "Every other browser and every connected app is signed out at once, including apps with offline access. This browser stays signed in.",
+        "Every other browser and every connected app has to sign in again. This browser stays signed in.",
     });
     if (confirmed) revokeAllMutation.mutate({ includeOAuthClients: true });
   };

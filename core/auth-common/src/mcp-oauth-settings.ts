@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { defineForm, defineSettings, field, withConfigMeta } from "@checkstack/common";
+import { defineSettings, field, withConfigMeta } from "@checkstack/common";
 import { authAccess } from "./access";
 
 /**
@@ -12,19 +12,19 @@ import { authAccess } from "./access";
  */
 export const MCP_OAUTH_SETTING_DESCRIPTIONS = {
   enabled:
-    "Lets AI tools such as Claude connect to Checkstack. Each person still signs in and approves every connection.",
+    "Lets AI tools such as Claude connect to Checkstack. Every person still signs in and approves each connection.",
   allowDynamicClientRegistration:
-    "Lets AI tools add themselves as apps, so you do not set each one up first. Each person still has to sign in and approve.",
+    "Then nobody has to set up each tool here first. A person still has to sign in and approve it, and tools that were added keep working after you turn this off.",
   dcrRateLimitMax:
     "How many apps one network address may add in each counting window.",
   dcrRateLimitWindowSeconds:
     "How long the count runs before it starts again.",
   writeTools:
-    "The most an AI tool may change, whatever it asks for. When people approve a connection they pick a level, and it can never go above this limit. None: read-only. Non-destructive: create and update, never delete or revoke. All: everything that person is allowed to do. The AI tool still asks for approval of each change.",
+    "The most an AI tool may change, whatever it asks for. People choose a level when they approve a connection, and it is never higher than this one.",
   accessTokenTtlSeconds:
-    "How long a connection works before the AI tool has to renew it. Renewal happens silently.",
+    "How long a connection works before the AI tool has to renew it, which it does by itself. A change applies to new connections.",
   refreshTokenTtlSeconds:
-    "How long a connection stays alive without being used. Every renewal starts the time again.",
+    "How long a connection that nobody uses keeps working. A change applies to new connections.",
 } as const;
 
 /** What the MCP server lets clients do beyond reading. */
@@ -39,16 +39,16 @@ export type McpWriteToolsPolicy = z.infer<typeof mcpWriteToolsPolicySchema>;
 /** Labels of the write-tools policies, read by the settings form and agents. */
 export const MCP_WRITE_TOOLS_LABELS = {
   none: {
-    label: "None (read-only)",
-    description: "MCP clients can only read.",
+    label: "Nothing",
+    description: "AI tools can only look.",
   },
   "non-destructive": {
-    label: "Non-destructive (create and update)",
-    description: "Clients may create and update, but never delete or revoke.",
+    label: "Create and change",
+    description: "AI tools can create and change things, but never delete or revoke them.",
   },
   all: {
-    label: "All (including delete and revoke)",
-    description: "Everything the signed-in user and the token scope allow.",
+    label: "Everything, also delete",
+    description: "AI tools can do everything the person who connected them can do.",
   },
 } as const satisfies Record<
   McpWriteToolsPolicy,
@@ -167,7 +167,8 @@ export const accessTokenTtlSecondsSchema = field.duration({
   presets: ["15m", "1h", "8h", "24h"],
   min: "5m",
   max: "24h",
-  section: "tokens",
+  section: "server",
+  advanced: true,
 });
 
 /**
@@ -182,7 +183,8 @@ export const refreshTokenTtlSecondsSchema = field.duration({
   presets: ["1d", "7d", "30d", "90d"],
   min: "1h",
   max: "365d",
-  section: "tokens",
+  section: "server",
+  advanced: true,
 });
 
 /**
@@ -191,7 +193,7 @@ export const refreshTokenTtlSecondsSchema = field.duration({
  * a default, so a row stored before a field existed still parses and keeps the
  * previous behavior (token lifetimes were added later with Better Auth's own
  * defaults, 1h / 30d). The field hints and
- * the sections declared below drive the Settings > Sign-in > MCP server form (`SettingsForm`).
+ * the sections declared below drive the Settings > AI tools form (`SettingsForm`).
  */
 export const mcpOAuthSettingsSchema = z.object({
   enabled: field
@@ -220,7 +222,7 @@ export const mcpOAuthSettingsSchema = z.object({
     .boolean({
       label: "Let AI tools register themselves",
       description: MCP_OAUTH_SETTING_DESCRIPTIONS.allowDynamicClientRegistration,
-      section: "registration",
+      section: "server",
     })
     .default(false),
   /**
@@ -237,7 +239,7 @@ export const mcpOAuthSettingsSchema = z.object({
         .positive()
         .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitMax)
         .meta({ title: "Registrations per address" }),
-      meta: { "x-section": "registration" },
+      meta: { "x-section": "server", "x-advanced": true },
     },
   ).default(5),
   dcrRateLimitWindowSeconds: withConfigMeta(
@@ -249,7 +251,8 @@ export const mcpOAuthSettingsSchema = z.object({
         .describe(MCP_OAUTH_SETTING_DESCRIPTIONS.dcrRateLimitWindowSeconds)
         .meta({ title: "Counting window" }),
       meta: {
-        "x-section": "registration",
+        "x-section": "server",
+        "x-advanced": true,
         "x-duration": { storedAs: "s", presets: ["1m", "15m", "1h", "1d"], min: "1s" },
       },
     },
@@ -260,25 +263,6 @@ export const mcpOAuthSettingsSchema = z.object({
   refreshTokenTtlSeconds: refreshTokenTtlSecondsSchema.default(
     OAUTH_TOKEN_TTL_BOUNDS.refreshToken.default,
   ),
-});
-
-// Attaches the sections to the schema, which the settings page renders from.
-defineForm(mcpOAuthSettingsSchema, {
-  sections: [
-    { id: "server", title: "Server" },
-    {
-      id: "registration",
-      title: "Self-registration",
-      description:
-        "While this is on, any AI tool that can reach this instance can register itself, up to the limit below. A registered tool still needs a person to sign in and approve it, and keeps working after you turn registration off.",
-    },
-    {
-      id: "tokens",
-      title: "Connection lifetimes",
-      description:
-        "New lifetimes apply to connections made after saving. Existing connections keep theirs. Disconnect an app to end its access now.",
-    },
-  ],
 });
 
 export type McpOAuthSettings = z.infer<typeof mcpOAuthSettingsSchema>;
@@ -308,12 +292,12 @@ export const mcpOAuthSettings = defineSettings({
   names: { get: "getMcpOAuthSettings", update: "setMcpOAuthSettings" },
   ai: {
     get: {
-      title: "Get MCP server settings",
+      title: "Get AI tool settings",
       description:
         "Get the OAuth and MCP server settings: whether the MCP server is enabled, dynamic client registration and its rate limit, the write-tool cap and the token lifetimes.",
     },
     update: {
-      title: "Update MCP server settings",
+      title: "Update AI tool settings",
       description:
         "Change the OAuth and MCP server settings and reload authentication to apply them (for example enable the MCP server or cap the write tools). Only the fields you pass change.",
     },

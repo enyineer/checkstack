@@ -75,7 +75,7 @@ async function place({
   return { events, call, provider };
 }
 
-describe("fake voice provider", () => {
+describe("fake phone provider", () => {
   it("acknowledges with the default script and the platform derives the same outcome", async () => {
     const { events, call } = await place({});
     expect(events.map((e) => e.type)).toEqual([

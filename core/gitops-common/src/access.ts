@@ -29,7 +29,7 @@ export const gitopsAccess = {
       resource: "provider", label: "GitOps provider", labelPlural: "GitOps providers",
       level: "manage",
       description:
-        "Add, edit, and remove GitOps providers and decide what happens to orphaned objects",
+        "Add, edit, and remove GitOps providers and decide what happens to items whose file is gone",
     }),
   },
 
@@ -45,7 +45,7 @@ export const gitopsAccess = {
       plugin: pluginMetadata,
       resource: "provenance", label: "GitOps provenance", labelPlural: "GitOps provenance",
       level: "read",
-      description: "View GitOps provenance (which entities are managed from Git)",
+      description: "See what is managed in Git, and in which file",
     }),
   },
 
@@ -55,7 +55,7 @@ export const gitopsAccess = {
       plugin: pluginMetadata,
       resource: "kinds", label: "GitOps kind", labelPlural: "GitOps kinds",
       level: "read",
-      description: "View entity kind definitions and schemas",
+      description: "Read the GitOps file reference",
     }),
   },
 };

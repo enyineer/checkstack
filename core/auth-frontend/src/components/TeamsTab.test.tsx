@@ -1,10 +1,10 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
-import { render, within } from "@testing-library/react";
+import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, getShellScrollElement, PageLayout, ToastProvider } from "@checkstack/ui";
 import { expectPresent } from "./access/test-dom";
 
 const realFrontendApiModule = { ...realFrontendApi };
@@ -53,6 +53,28 @@ describe("TeamsTab", () => {
     expect(screen().getAllByText("0").length).toBeGreaterThan(0);
   });
 
+  it("starts a team at its top when it is opened from far down the list", async () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        { id: "t1", name: "Payments", memberCount: 4, systemCount: 3, isManager: false },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <TeamsTab canReadTeams canManageTeams={false} onDataChange={async () => {}} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    const scroller = getShellScrollElement();
+    scroller.scrollTop = 500;
+    expect(scroller.scrollTop).toBe(500);
+    fireEvent.click(screen().getAllByRole("link", { name: "Payments" })[0]!);
+    await waitFor(() => expect(scroller.scrollTop).toBe(0));
+  });
+
   it("opens a team from its name and keeps edit and delete off for a plain member", () => {
     harness.setQueryData({
       "auth.getTeams": [
@@ -82,5 +104,34 @@ describe("TeamsTab", () => {
     expect((edit as HTMLButtonElement).disabled).toBe(true);
     expect(edit.getAttribute("title")).toBe("You can only edit teams you manage");
     expect(screen().queryByRole("button", { name: "New team" })).toBeNull();
+  });
+
+  it("puts New team in the page header and names the team and who loses what on delete", async () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        { id: "t1", name: "Payments", memberCount: 5, systemCount: 3, isManager: false },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <PageLayout title="Teams">
+              <TeamsTab canReadTeams canManageTeams onDataChange={async () => {}} />
+            </PageLayout>
+          </ConfirmProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    expect(screen().getAllByRole("button", { name: "New team" })).toHaveLength(1);
+    fireEvent.click(screen().getByRole("button", { name: "More actions for Payments" }));
+    fireEvent.click(screen().getByRole("menuitem", { name: "Delete" }));
+    expectPresent(await screen().findByText("Delete Payments?"));
+    expect(screen().getByRole("dialog").textContent).toContain(
+      "Its 5 members lose the access this team gives them.",
+    );
+    expect(harness.calls).toHaveLength(0);
+    fireEvent.click(screen().getByRole("button", { name: "Delete team" }));
+    await waitFor(() => expect(harness.calls).toHaveLength(1));
   });
 });

@@ -12,10 +12,10 @@ export const cacheSettingsSection = defineSettingsSection({
   section: {
     id: "cache",
     label: "Cache",
-    description: "Hit rate and entries of the shared cache, and its provider.",
-    keywords: ["redis", "memory", "hit rate", "entries", "evict"],
+    description: "How well the cache works and where it keeps its entries.",
+    keywords: ["redis", "memory", "hit rate", "entries", "evict", "provider", "backend"],
     gate: { anyRule: [cacheAccess.settings.manage] },
-    fields: [{ id: "cache-provider", label: "Cache provider" }],
+    fields: [{ id: "cache-provider", label: "Cache type" }],
     aiTools: [
       "cache.getRuntimeStats",
       "cache.listEntries",

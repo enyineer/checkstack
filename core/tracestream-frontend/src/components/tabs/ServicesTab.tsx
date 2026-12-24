@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { usePluginClient } from "@checkstack/frontend-api";
+import { useState } from "react";
+import { useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import { countLabel } from "@checkstack/common";
 import {
   Accordion,
@@ -16,6 +16,7 @@ import {
 } from "@checkstack/ui";
 import { Network } from "lucide-react";
 import { TracestreamApi } from "@checkstack/tracestream-common";
+import { spanKindLabel } from "../../lib/span-kind";
 import { OpBucketsSparkline } from "../OpBucketsSparkline";
 
 export interface ServicesTabProps {
@@ -33,15 +34,7 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
   const read = client.listServices.useGatedQuery({ streamId });
   const [openService, setOpenService] = useState<string | null>(null);
 
-  // A stable 24h window for the per-operation buckets (quantized to the minute
-  // so the query key does not churn on every re-render).
-  const range = useMemo(() => {
-    const end = Math.ceil(Date.now() / 60_000) * 60_000;
-    return {
-      from: new Date(end - 24 * 60 * 60 * 1000),
-      to: new Date(end),
-    };
-  }, []);
+  const range = useGlobalScope().resolved;
 
   if (read.state === "denied" || read.state === "idle") return null;
   if (read.state === "error") {
@@ -69,7 +62,7 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
       <EmptyState
         icon={<Network className="h-8 w-8" />}
         title="No services yet"
-        description="Services appear here once spans arrive on this stream. Point an OpenTelemetry exporter at a source token to get started."
+        description="Services appear once the first traces arrive."
       />
     );
   }
@@ -90,11 +83,11 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
                     {service.serviceName}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    last seen {formatRelativeTime(service.lastSeenAt)}
+                    Last seen {formatRelativeTime(service.lastSeenAt)}
                   </span>
                 </span>
                 <Badge variant="secondary">
-                  {countLabel({ count: service.operationCount, singular: "op" })}
+                  {countLabel({ count: service.operationCount, singular: "operation" })}
                 </Badge>
               </AccordionTrigger>
               <AccordionContent>
@@ -102,8 +95,8 @@ export function ServicesTab({ streamId }: ServicesTabProps) {
                   <ServiceOperations
                     streamId={streamId}
                     serviceName={service.serviceName}
-                    from={range.from}
-                    to={range.to}
+                    from={range.start}
+                    to={range.end}
                   />
                 )}
               </AccordionContent>
@@ -164,7 +157,7 @@ function ServiceOperations({
             <span className="min-w-0 truncate font-mono text-sm text-foreground">
               {op.spanName}
             </span>
-            <Badge variant="outline">{op.kind}</Badge>
+            <Badge variant="outline">{spanKindLabel(op.kind)}</Badge>
           </div>
           <OpBucketsSparkline
             streamId={streamId}

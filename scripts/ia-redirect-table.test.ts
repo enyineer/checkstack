@@ -167,7 +167,9 @@ const TABLE: ReadonlyArray<readonly [string, string]> = [
   ["/auth/settings?tab=roles", "/settings/access/roles"],
   ["/auth/settings?tab=applications", "/settings/access/applications"],
   ["/auth/settings?tab=strategies", "/settings/sign-in/strategies"],
-  ["/auth/settings?tab=mcp&x=1", "/settings/sign-in/mcp?x=1"],
+  ["/auth/settings?tab=mcp&x=1", "/settings/ai-tools?x=1"],
+  // "MCP server" moved out of Sign-in to its own page.
+  ["/settings/sign-in/mcp", "/settings/ai-tools"],
   ["/auth/settings?tab=users", "/settings/access/users"],
   ["/auth/settings?tab=teams", "/settings/access/teams"],
   ["/auth/settings?tab=registration", "/settings/sign-in/registration"],

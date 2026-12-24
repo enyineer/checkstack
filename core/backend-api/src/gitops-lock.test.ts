@@ -38,7 +38,7 @@ describe("assertNotGitOpsLocked", () => {
     }).catch((caught: unknown) => caught);
     expect(error).toMatchObject({
       code: "FORBIDDEN",
-      message: "System is managed by GitOps and cannot be modified manually.",
+      message: "System is managed in Git. Change it in the repository.",
     });
     expect(isLocked).toHaveBeenCalledWith({ kind: "System", entityId: "sys-1" });
   });

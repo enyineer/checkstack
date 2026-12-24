@@ -1,9 +1,11 @@
 import React from "react";
 import { SeriesSwatch, usePerformance, type SeriesStyle } from "@checkstack/ui";
+import { formatTimeZone } from "../time-zone-label";
 import type { Shift } from "@checkstack/oncall-common";
 import {
   dayMarks,
   describeBar,
+  nowPercent,
   personStyles,
   timelineBars,
   type TimelineBar,
@@ -34,7 +36,9 @@ export const ScheduleTimeline: React.FC<{
   from: Date;
   to: Date;
   timeZone: string;
-}> = ({ rows, from, to, timeZone }) => {
+  /** Marked with a line, so the person on call now is found at a glance. */
+  now?: Date;
+}> = ({ rows, from, to, timeZone, now }) => {
   const { isLowPower } = usePerformance();
   const marks = React.useMemo(
     () => dayMarks({ from, to, timeZone }),
@@ -53,7 +57,10 @@ export const ScheduleTimeline: React.FC<{
     [rows, from, to],
   );
 
+  const nowAt = now ? nowPercent({ now, from, to }) : null;
+
   return (
+    <div className="space-y-2">
     <div
       className="overflow-x-auto rounded-md border border-border bg-card"
       data-testid="schedule-timeline"
@@ -62,14 +69,13 @@ export const ScheduleTimeline: React.FC<{
         className="min-w-[52rem] p-3"
         data-testid="schedule-timeline-content"
       >
-        {/* The header and every row end in the same 3rem gutter: the last
-            (partial) day's label starts near the grid's end and extends into it,
-            so it is never clipped. */}
+        {/* The header and the rows end at the same edge, so the bars fill the
+            whole box. A day too short for its name keeps only its line. */}
         <div
-          className="relative ml-28 mr-12 h-5 text-xs text-muted-foreground"
+          className="relative ml-28 h-5 text-xs text-muted-foreground"
           data-testid="schedule-timeline-header"
         >
-          {marks.map((mark) => (
+          {marks.filter((mark) => mark.showLabel).map((mark) => (
             <span
               key={mark.leftPercent}
               data-testid="timeline-day-label"
@@ -111,16 +117,24 @@ export const ScheduleTimeline: React.FC<{
                     />
                   ))}
                 </ul>
+                {nowAt !== null && (
+                  <span
+                    aria-hidden="true"
+                    data-testid="timeline-now"
+                    className="absolute -inset-y-0.5 w-0.5 bg-primary"
+                    style={{ left: `${nowAt}%` }}
+                  />
+                )}
               </div>
-              <div
-                aria-hidden="true"
-                className="w-12 shrink-0"
-                data-testid={`schedule-timeline-gutter`}
-              />
             </div>
           ))}
         </div>
       </div>
+    </div>
+    <p className="text-xs text-muted-foreground">
+      Days and handoffs in {formatTimeZone({ timeZone })}.
+      {nowAt === null ? "" : " The line marks now."}
+    </p>
     </div>
   );
 };

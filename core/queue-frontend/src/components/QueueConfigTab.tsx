@@ -12,27 +12,23 @@ import {
   AlertTitle,
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
   ConnectionTestPanel,
   SettingsSaveBar,
   PluginConfigForm,
+  QueryErrorState,
+  Disclosure,
+  cn,
   useEditorForm,
-  Subheading,
 } from "@checkstack/ui";
-import { AlertTriangle, Info, Gauge, Activity } from "lucide-react";
-import { queueBackendWarning } from "./queueBackendWarning.logic";
-import { QueueLagAlert } from "./QueueLagAlert";
-import { LagThresholdsCard } from "./LagThresholdsCard";
+import { AlertTriangle } from "lucide-react";
+import { queueSwitchNote } from "./queueWording.logic";
 
 /**
- * Queue configuration tab component.
- *
- * Renders as a registered tab of its settings page.
- * Extracted from the former QueueConfigPage.
- *
- * Receives `canUpdate` from the infrastructure shell instead of
- * querying access internally (the shell handles per-tab access).
+ * The settings of the queue: which one, its connection, a test before saving
+ * and one sentence on what saving does to the waiting jobs.
  */
 export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const queueClient = usePluginClient(QueueApi);
@@ -54,7 +50,7 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const updateConfigMutation = queueClient.updateConfiguration.useMutation({
     toast: {
       ok: CHANGES_SAVED,
-      fail: "Could not save the queue configuration",
+      fail: "Could not save the queue settings",
     },
   });
   const { pluginId: selectedPluginId, config } = editor.form;
@@ -66,180 +62,108 @@ export const QueueConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
 
   const plugins: QueuePluginDto[] = pluginsList ?? [];
   const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
-  const warning = queueBackendWarning({
-    capabilities: selectedPlugin?.capabilities,
-  });
+  const inUse =
+    editor.data?.status === "active"
+      ? plugins.find((plugin) => plugin.id === editor.data?.pluginId)
+      : undefined;
+  const switchNote =
+    editor.dirty && selectedPlugin
+      ? queueSwitchNote({ from: inUse, to: selectedPlugin })
+      : undefined;
   const testMutation = queueClient.testConnection.useMutation();
   const onTest = () =>
     testMutation.mutateAsync({ pluginId: selectedPluginId, config });
-  const unavailableReason =
-    editor.data?.status === "unavailable"
-      ? (editor.data.unavailableReason ??
-        "The active queue backend is not installed.")
-      : undefined;
   const isSaving = updateConfigMutation.isPending;
   const saveBlockedReason = canUpdate
     ? selectedPluginId
       ? undefined
-      : "Select a queue type"
-    : "You may view the queue configuration but not change it";
+      : "Choose a queue type"
+    : "You can see these settings but not change them";
   const handoverWarnings = updateConfigMutation.data?.warnings ?? [];
 
+  // Never an empty form after a failed read: saving it would replace the real settings.
+  if (editor.isError) {
+    return (
+      <QueryErrorState error={editor.error} resource="queue settings" onRetry={editor.refetch} />
+    );
+  }
+
   return (
-    <div className="space-y-6">
-      <QueueLagAlert requireAccess={false} />
-      <Card>
-        <CardHeader>
-          <CardTitle>Queue configuration</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Select and configure the queue plugin
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {unavailableReason !== undefined && (
-            <Alert tone="danger">
-              <AlertIcon>
-                <AlertTriangle className="h-5 w-5" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Queue backend unavailable</AlertTitle>
-                <AlertDescription>
-                  {unavailableReason} Jobs cannot be enqueued until you install
-                  the backend again or save another one below.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+    <Card>
+      <CardHeader>
+        <CardTitle>Queue settings</CardTitle>
+        <CardDescription>Choose where jobs wait for their turn.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {handoverWarnings.length > 0 && (
+          <Alert tone="warning">
+            <AlertIcon>
+              <AlertTriangle className="h-5 w-5" />
+            </AlertIcon>
+            <AlertContent>
+              <AlertTitle>The new queue is on, but not everything moved</AlertTitle>
+              <AlertDescription>
+                Jobs that did not move will not run. If the old queue keeps them in Redis, they are
+                still stored there: once it works again, switch back and save, then switch over
+                again.
+              </AlertDescription>
+              <Disclosure label="Show details" className="mt-2">
+                <ul className="mt-1 list-disc break-words pl-4 text-xs text-muted-foreground">
+                  {handoverWarnings.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </Disclosure>
+            </AlertContent>
+          </Alert>
+        )}
 
-          {handoverWarnings.length > 0 && (
-            <Alert tone="warning">
-              <AlertIcon>
-                <AlertTriangle className="h-5 w-5" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>The new queue is active, with a problem</AlertTitle>
-                <AlertDescription>
-                  Not everything could be moved from the previous one:
-                  <ul className="mt-1 list-disc pl-4">
-                    {handoverWarnings.map((text) => (
-                      <li key={text}>{text}</li>
-                    ))}
-                  </ul>
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+        <PluginConfigForm
+          label="Queue type"
+          plugins={plugins}
+          selectedPluginId={selectedPluginId}
+          onPluginChange={(value) =>
+            editor.setForm({ pluginId: value, config: {} })
+          }
+          config={config}
+          onConfigChange={(next) => editor.patch({ config: next })}
+          onDefaultsFilled={(fill) =>
+            editor.fillDefaults((form) =>
+              form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
+            )
+          }
+          storedSecretFields={
+            selectedPluginId === editor.data?.pluginId
+              ? editor.data?.storedSecretFields
+              : undefined
+          }
+          disabled={!canUpdate}
+        />
 
-          {warning && (
-            <Alert tone="warning">
-              <AlertIcon>
-                <AlertTriangle className="h-5 w-5" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>{warning.title}</AlertTitle>
-                <AlertDescription>{warning.description}</AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          <PluginConfigForm
-            label="Queue type"
-            plugins={plugins}
-            selectedPluginId={selectedPluginId}
-            onPluginChange={(value) =>
-              editor.setForm({ pluginId: value, config: {} })
-            }
-            config={config}
-            onConfigChange={(next) => editor.patch({ config: next })}
-            onDefaultsFilled={(fill) =>
-              editor.fillDefaults((form) =>
-                form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
-              )
-            }
-            storedSecretFields={
-              selectedPluginId === editor.data?.pluginId
-                ? editor.data?.storedSecretFields
-                : undefined
-            }
+        {selectedPluginId && (
+          <ConnectionTestPanel
+            onTest={onTest}
+            resetKey={JSON.stringify({ selectedPluginId, config })}
             disabled={!canUpdate}
+            idleHint="Check that these settings work before you save. Nothing changes yet."
           />
-
-          {selectedPluginId && (
-            <ConnectionTestPanel
-              onTest={onTest}
-              resetKey={JSON.stringify({ selectedPluginId, config })}
-              disabled={!canUpdate}
-              idleHint="Check that Checkstack can reach the queue backend with these settings before you save."
-            />
-          )}
-          <SettingsSaveBar
-            dirty={editor.dirty}
-            pending={isSaving}
-            onSave={handleSave}
-            onDiscard={editor.reset}
-            blockedReason={saveBlockedReason}
-          />
-        </CardContent>
-      </Card>
-
-      {canUpdate && <LagThresholdsCard />}
-
-      {/* Performance Guidance */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Info className="h-5 w-5" />
-            Performance tuning
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2">
-              <Subheading headingLevel={4} icon={<Gauge />}>
-                Concurrency settings
-              </Subheading>
-              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
-                <li>
-                  <strong>Default (10)</strong>: Conservative, safe for most
-                  workloads
-                </li>
-                <li>
-                  <strong>Moderate (25-50)</strong>: Good for I/O-bound health
-                  checks
-                </li>
-                <li>
-                  <strong>Aggressive (100)</strong>: Maximum, monitor resource
-                  usage
-                </li>
-              </ul>
-            </div>
-
-            <div className="space-y-2">
-              <Subheading headingLevel={4} icon={<Activity />}>
-                Bottleneck indicators
-              </Subheading>
-              <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
-                <li>
-                  <strong>Jobs queueing</strong>: Increase concurrency or
-                  scale horizontally
-                </li>
-                <li>
-                  <strong>High CPU (&gt;70%)</strong>: Scale horizontally,
-                  don&apos;t increase concurrency
-                </li>
-                <li>
-                  <strong>Database connection errors</strong>: Reduce concurrency or
-                  increase pool
-                </li>
-                <li>
-                  <strong>Rate limit errors</strong>: Reduce concurrency for
-                  external checks
-                </li>
-              </ul>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+        {switchNote && (
+          <p
+            role="status"
+            className={cn("text-sm", switchNote.loses && "font-medium text-status-degraded-text")}
+          >
+            {switchNote.text}
+          </p>
+        )}
+        <SettingsSaveBar
+          dirty={editor.dirty}
+          pending={isSaving}
+          onSave={handleSave}
+          onDiscard={editor.reset}
+          blockedReason={saveBlockedReason}
+        />
+      </CardContent>
+    </Card>
   );
 };

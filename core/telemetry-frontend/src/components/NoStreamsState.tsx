@@ -1,38 +1,32 @@
-import { Link } from "react-router";
-import { accessApiRef, useApi } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
-import { Button, EmptyState } from "@checkstack/ui";
+import { useNavigate } from "react-router";
 import { Radio } from "lucide-react";
-import { TelemetryApi, telemetryRoutes } from "@checkstack/telemetry-common";
+import { emptyStreamsText, type TelemetrySignal } from "@checkstack/telemetry-common";
+import { EmptyState } from "@checkstack/ui";
+import { sourceCreateHref } from "../lib/source-editor.logic";
+import { CreateStreamButton } from "./CreateStreamButton";
 
 /**
- * The one empty state of a Signals explorer tab when the covered scope has no
- * stream at all. Telling the user to widen the time range or loosen a filter
- * would be wrong: nothing has ever been connected. "New source" shows only to
- * a caller the contract lets create one.
+ * The one empty state of a "Logs and metrics" tab when there is no stream of
+ * its kind at all. Telling the user to widen the time range or loosen a filter
+ * would be wrong: nothing has ever been connected. Creating the stream leads on
+ * to its first source.
  */
-export function NoStreamsState({
-  kind,
-}: {
-  kind: "log" | "metric" | "trace";
-}) {
-  const accessApi = useApi(accessApiRef);
-  const { allowed: canCreate } = accessApi.useProcedureAccess(
-    TelemetryApi.contract.createSource,
-  );
+export function NoStreamsState({ signal }: { signal: TelemetrySignal }) {
+  const navigate = useNavigate();
+  const { title, description, steps } = emptyStreamsText({ signal });
   return (
     <EmptyState
       icon={<Radio className="h-8 w-8" />}
-      title={`No ${kind} streams yet`}
-      description="Signals show the logs, metrics and traces sent to Checkstack. Create a source to start."
+      title={title}
+      description={description}
+      steps={[...steps]}
       actions={
-        canCreate ? (
-          <Button asChild>
-            <Link to={resolveRoute(telemetryRoutes.routes.sourceCreate)}>
-              New source
-            </Link>
-          </Button>
-        ) : undefined
+        <CreateStreamButton
+          signal={signal}
+          onCreated={(stream) =>
+            void navigate(sourceCreateHref({ signal, streamId: stream.id }))
+          }
+        />
       }
     />
   );

@@ -2,6 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
   cleanup,
+  fireEvent,
   waitFor,
   mockApi,
   provideApi,
@@ -13,6 +14,7 @@ import { catalogAccess } from "@checkstack/catalog-common";
 import {
   oncallAccess,
   oncallRoutes,
+  type EscalationPolicy,
   type OnCallResult,
   type Page,
   type PageDetail,
@@ -74,37 +76,66 @@ const basePage: Page = {
   expiredAt: null,
 };
 
+const threeSteps: EscalationPolicy = {
+  id: "pol",
+  name: "Default",
+  description: null,
+  repeatCount: 0,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+  levels: [0, 1, 2].map((position) => ({
+    id: `l${position}`,
+    position,
+    timeoutMinutes: 5,
+    callFlowId: null,
+    targets: [{ kind: "schedule" as const, id: "sch" }],
+  })),
+};
+
 const down = () => {
   throw new Error("backend down");
 };
 
 const wrap = (ui: React.ReactElement) => ui;
 
-describe("pages list", () => {
+describe("on-call alerts list", () => {
   it("shows an open page with where it is and when it escalates", async () => {
     const view = await renderPlugin({
       ui: wrap(<PagesPage />),
-      as: viewer(),
-      apis: [mockApi(OncallApi, { listPages: async () => [basePage] })],
+      as: userPersona({
+        rules: [
+          oncallAccess.page.read.qualifiedId,
+          oncallAccess.policy.read.qualifiedId,
+          catalogAccess.system.read.qualifiedId,
+        ],
+      }),
+      apis: [
+        mockApi(OncallApi, {
+          listPages: async () => [basePage],
+          listPolicies: async () => [threeSteps],
+        }),
+      ],
       overrides: [session],
     });
     expect(
       (await view.findAllByText("Checkout is failing")).length,
     ).toBeGreaterThan(0);
-    expect(view.container.textContent).toContain("Not acknowledged yet");
-    expect(view.container.textContent).toContain("Level 2");
-    expect(view.container.textContent).toContain("Escalates in");
+    await waitFor(() =>
+      expect(view.container.textContent).toContain("Step 2 of 3. Next step in"),
+    );
+    // Who is handling it is on the row, and on a phone on the card (GH-64).
+    expect(view.container.textContent).toContain("Nobody");
   });
 
-  it("shows a failed read as an error, never as 'No active pages'", async () => {
+  it("shows a failed read as an error, never as an empty list", async () => {
     const view = await renderPlugin({
       ui: wrap(<PagesPage />),
       as: viewer(),
       apis: [mockApi(OncallApi, { listPages: async () => down() })],
       overrides: [session],
     });
-    expect(await view.findByText("Could not load the pages.")).toBeTruthy();
-    expect(view.queryByText("No active pages")).toBeNull();
+    expect(await view.findByText("Could not load the on-call alerts.")).toBeTruthy();
+    expect(view.queryByText("No open on-call alerts")).toBeNull();
   });
 
   it("shows the empty state for a ready empty list", async () => {
@@ -114,7 +145,7 @@ describe("pages list", () => {
       apis: [mockApi(OncallApi, { listPages: async () => [] })],
       overrides: [session],
     });
-    expect(await view.findByText("No active pages")).toBeTruthy();
+    expect(await view.findByText("No open on-call alerts")).toBeTruthy();
   });
 
   it("offers Acknowledge only to a caller who may operate", async () => {
@@ -183,7 +214,7 @@ const ev = (
 });
 const alice = { userId: "u1", name: "Alice" };
 
-describe("page timeline", () => {
+describe("on-call alert timeline", () => {
   it("renders every event type", async () => {
     const events = [
       ev("1", "opened"),
@@ -214,42 +245,100 @@ describe("page timeline", () => {
     });
     const text = view.container.textContent ?? "";
     for (const expected of [
-      "Page opened",
-      "Notified level 1",
+      "On-call alert opened",
+      "Alerted step 1",
       "Slack delivered",
       "Phone call failed: no number saved",
-      "Escalated to level 2",
-      "Level 3 skipped",
+      "Escalated to step 2",
+      "Step 3 skipped",
       "Alice became the responder",
       "Alice acknowledged on a phone call",
-      "Page resolved",
-      "expired",
+      "Resolved",
+      "Nobody answered after the last step",
     ]) {
       expect(text).toContain(expected);
     }
   });
 });
 
-describe("page detail", () => {
-  it("shows the facts and the timeline", async () => {
-    const detail: PageDetail = {
-      page: { ...basePage, problemId: "pr1" },
-      events: [ev("1", "opened")],
-      syncLinks: [],
-    };
-    const view = await renderPlugin({
+describe("on-call alert detail", () => {
+  const detailView = ({
+    page = {},
+    as = viewer(),
+    apis = [],
+  }: {
+    page?: Partial<Page>;
+    as?: ReturnType<typeof viewer>;
+    apis?: ReturnType<typeof mockApi>[];
+  }) =>
+    renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.pageDetail,
       routeParams: { pageId: "p1" },
-      as: viewer(),
-      apis: [mockApi(OncallApi, { getPage: async () => detail })],
+      as,
+      apis: [
+        mockApi(OncallApi, {
+          getPage: async (): Promise<PageDetail> => ({
+            page: { ...basePage, ...page },
+            events: [ev("1", "opened")],
+            syncLinks: [],
+          }),
+          getPolicy: async () => ({ ...threeSteps, people: [] }),
+        }),
+        ...apis,
+      ],
       overrides: [session],
     });
+
+  it("says which step it is on, and links the problem and the policy by name (GH-66)", async () => {
+    const view = await detailView({
+      page: { problemId: "pr1" },
+      as: userPersona({
+        rules: [
+          oncallAccess.page.read.qualifiedId,
+          oncallAccess.policy.read.qualifiedId,
+          catalogAccess.system.read.qualifiedId,
+        ],
+      }),
+    });
     expect(await view.findByText("Timeline")).toBeTruthy();
-    expect(view.container.textContent).toContain("Open the problem");
+    await waitFor(() =>
+      expect(view.container.textContent).toContain("Step 2 of 3"),
+    );
+    expect(view.getByText("Current step")).toBeTruthy();
+    expect(view.container.textContent).not.toContain("Open the problem");
+    expect(
+      view.getByRole("link", { name: "Default" }).getAttribute("href"),
+    ).toContain("/pol");
   });
 
-  it("shows where the page is mirrored and how that is going", async () => {
+  it("says who is handling it right under the title", async () => {
+    const view = await detailView({
+      page: {
+        status: "acknowledged",
+        acknowledgedBy: alice,
+        acknowledgedAt: new Date(),
+        acknowledgedVia: "voice",
+      },
+    });
+    expect(await view.findByText("Alice is handling it")).toBeTruthy();
+    expect(view.container.textContent).toContain("Being handled");
+  });
+
+  it("offers Acknowledge to somebody who was alerted but may not answer for others", async () => {
+    const mine = await detailView({ page: { notifiedMe: true } });
+    expect(
+      await mine.findByRole("button", { name: /Acknowledge/ }),
+    ).toBeTruthy();
+    expect(mine.queryByRole("button", { name: /Resolve/ })).toBeNull();
+    cleanup();
+    const others = await detailView({ page: { notifiedMe: false } });
+    await others.findByText("Timeline");
+    await settle();
+    expect(others.queryByRole("button", { name: /Acknowledge/ })).toBeNull();
+  });
+
+  it("shows which other tools it was sent to and how that is going", async () => {
     const detail: PageDetail = {
       page: { ...basePage, problemId: null },
       events: [ev("1", "opened")],
@@ -282,7 +371,7 @@ describe("page detail", () => {
       apis: [mockApi(OncallApi, { getPage: async () => detail })],
       overrides: [session],
     });
-    expect(await view.findByText("Mirrored to")).toBeTruthy();
+    expect(await view.findByText("Sent to other tools")).toBeTruthy();
     expect(view.container.textContent).toContain("PagerDuty (Prod pager)");
     expect(view.container.textContent).toContain("In sync (PD-7)");
     expect(view.container.textContent).toContain("Gave up: 503 from Opsgenie");
@@ -300,7 +389,7 @@ describe("page detail", () => {
       apis: [mockApi(OncallApi, { getPage: async () => down() })],
       overrides: [session],
     });
-    expect(await failed.findByText("Could not load the page.")).toBeTruthy();
+    expect(await failed.findByText("Could not load the on-call alert.")).toBeTruthy();
     cleanup();
     const missing = await renderPlugin({
       plugin: oncallPlugin,
@@ -310,11 +399,17 @@ describe("page detail", () => {
       apis: [mockApi(OncallApi, { getPage: async () => null })],
       overrides: [session],
     });
-    expect(await missing.findByText("Page not found")).toBeTruthy();
+    expect(await missing.findByText("On-call alert not found")).toBeTruthy();
   });
 });
 
-describe("Page on-call button", () => {
+describe("Alert the people on call", () => {
+  const step = (timeoutMinutes: number, name: string) => ({
+    position: 0,
+    timeoutMinutes,
+    callFlowId: null,
+    users: [{ userId: name, name }],
+  });
   const attached = {
     attached: true,
     source: null,
@@ -323,52 +418,76 @@ describe("Page on-call button", () => {
     at: new Date(),
     current: [],
     next: [],
-    escalation: [],
+    escalation: [step(5, "Ada Okafor"), step(10, "Bo")],
     repeatCount: 0,
     unknownReason: null,
   } satisfies OnCallResult;
-
-  it("is hidden for a caller who may not page", async () => {
-    const view = await renderPlugin({
-      ui: wrap(<PageOnCallButton systemId="s1" />),
-      as: viewer(),
-      apis: [
-        mockApi(OncallApi, { whoIsOnCallForSystem: async () => attached }),
-      ],
-    });
-    await settle();
-    expect(view.queryByRole("button", { name: /Page on-call/ })).toBeNull();
-  });
-
-  it("is enabled for a responder when on-call is attached", async () => {
-    const view = await renderPlugin({
-      ui: wrap(<PageOnCallButton systemId="s1" />),
-      as: responder(),
-      apis: [
-        mockApi(OncallApi, { whoIsOnCallForSystem: async () => attached }),
-      ],
-    });
-    await waitFor(() => {
-      const button = view.getByRole("button", { name: /Page on-call/ });
-      expect((button as HTMLButtonElement).disabled).toBe(false);
-    });
-  });
-
-  it("is left out when nobody is set up to be on call", async () => {
-    const view = await renderPlugin({
-      ui: wrap(<PageOnCallButton systemId="s1" />),
-      as: responder(),
+  const button = async ({
+    as = responder(),
+    result = {},
+    failing = false,
+  }: {
+    as?: ReturnType<typeof viewer>;
+    result?: Partial<OnCallResult>;
+    failing?: boolean;
+  }) =>
+    renderPlugin({
+      ui: wrap(<PageOnCallButton systemId="s1" systemName="checkout-api" />),
+      as,
       apis: [
         mockApi(OncallApi, {
-          whoIsOnCallForSystem: async () => ({
-            ...attached,
-            attached: false,
-            schedule: null,
-          }),
+          whoIsOnCallForSystem: async () =>
+            failing ? down() : { ...attached, ...result },
         }),
       ],
     });
+  const name = /Alert the people on call/;
+
+  it("is hidden for a caller who may not alert", async () => {
+    const view = await button({ as: viewer() });
     await settle();
-    expect(view.queryByRole("button", { name: /Page on-call/ })).toBeNull();
+    expect(view.queryByRole("button", { name })).toBeNull();
+  });
+
+  it("asks with the person, the system and who is next (BC-5)", async () => {
+    const view = await button({});
+    await waitFor(() =>
+      expect(
+        (view.getByRole("button", { name }) as HTMLButtonElement).disabled,
+      ).toBe(false),
+    );
+    fireEvent.click(view.getByRole("button", { name }));
+    const dialog = await view.findByRole("dialog");
+    expect(dialog.textContent).toContain("Alert Ada Okafor for checkout-api?");
+    expect(dialog.textContent).toContain(
+      "If nobody answers in 5 minutes, Bo is next.",
+    );
+    // Nothing is sent before the answer.
+    expect(view.calls.filter((c) => c.procedure === "pageSystem")).toEqual([]);
+  });
+
+  it("writes the reason under the button when it cannot be used", async () => {
+    const cases = [
+      { result: { escalation: [] }, text: "nobody is on call right now" },
+      {
+        result: { unknownReason: "GoAlert did not answer" },
+        text: "GoAlert did not answer",
+      },
+      { failing: true, text: "Could not load who is on call." },
+    ];
+    for (const { text, ...options } of cases) {
+      const view = await button(options);
+      await waitFor(() => expect(view.container.textContent).toContain(text));
+      expect(
+        (view.getByRole("button", { name }) as HTMLButtonElement).disabled,
+      ).toBe(true);
+      cleanup();
+    }
+  });
+
+  it("is left out when nobody is set up to be on call", async () => {
+    const view = await button({ result: { attached: false, schedule: null } });
+    await settle();
+    expect(view.queryByRole("button", { name })).toBeNull();
   });
 });

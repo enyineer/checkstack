@@ -100,7 +100,7 @@ Each domain maps its own vocabulary onto the model in its `*-common` package (a 
 | Package | Mapper | Notes |
 |---|---|---|
 | `healthcheck-common` | `healthStatusToKind({ status, paused? })` | `unhealthy` is `down`, `unknown` is `nodata`, a paused check is `paused`. |
-| `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` is `degraded`, `major_outage` is `down`. |
+| `status-page-common` | `publicStatusToKind({ status })` | `partial_outage` and `major_outage` are both `down`. A public page tells them apart with a sign and a word of their own (`PublicStatusGlyph`, `PUBLIC_STATUS_WORD` in the public kit). |
 | `incident-common` | `incidentSeverityToKind`, `incidentSeverityLabel` | A minor incident is neutral and labeled "Informational" (the stored value stays `minor`); lifecycle words (`INCIDENT_STATUS_LABELS`) are always neutral. |
 | `maintenance-common` | `maintenanceStatusToKind` | Only `in_progress` is `maintenance`. |
 | `slo-common` | `sloTierToKind({ tier, hasData? })` | Breaching is `down`, at risk and degraded are `degraded`. Only for the SLO's own pages; on its system, on Home and in a dashboard a missed SLO is `degraded`. |

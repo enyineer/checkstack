@@ -37,7 +37,7 @@ export interface MutePatternDialogProps {
 
 /**
  * Confirm a pattern mute with an optional reason and duration. Explains what
- * muting does (and does not do) so it is not confused with hiding.
+ * muting does (and does not do) so it is not confused with "Stop storing".
  */
 export function MutePatternDialog({
   pattern,
@@ -60,10 +60,10 @@ export function MutePatternDialog({
         <DialogHeader>
           <DialogTitle>Mute pattern</DialogTitle>
           <DialogDescription>
-            Lines matching this pattern are still stored, searchable and
-            counted, but stop counting toward the stream&apos;s error metrics,
-            error-rate health checks, anomaly detection and error-spike events.
-            Health checks that watch this exact pattern keep alerting.
+            Lines like this are still stored, but no longer count as errors: not
+            in the numbers of the stream, not in health checks on its errors and
+            not in alerts about more errors than usual. Health checks that watch
+            exactly this pattern keep alerting.
           </DialogDescription>
         </DialogHeader>
 

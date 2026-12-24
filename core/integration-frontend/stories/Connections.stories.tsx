@@ -55,7 +55,7 @@ export const Phone: Story = {
   args: Tested.args,
   decorators: [
     (Story) => (
-      <div className="w-[320px]">
+      <div className="w-full max-w-[320px]">
         <Story />
       </div>
     ),

@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
+import { adminPersona, renderPlugin } from "@checkstack/test-utils-frontend";
 import type {
   SpeechLibrary,
   SpeechLibraryEntryStatus,
@@ -103,25 +104,28 @@ const library = (
   recommendedVoiceId,
 });
 
-const view = (
+const view = async (
   entries: SpeechLibraryEntryStatus[],
   onInstall = mock(() => {}),
   recommended = "flite",
 ) => {
-  const utils = render(
+  const utils = await renderPlugin({
+    as: adminPersona(),
+    ui: (
     <SpeechRequirementStepView
       library={library(entries, recommended)}
       canManage
       busy={false}
       onInstall={onInstall}
-    />,
-  );
+    />
+    ),
+  });
   return { ...utils, onInstall };
 };
 
 describe("SpeechRequirementStepView", () => {
-  it("no engine: marks the step Required, recommends Kokoro with its RAM need, installs it with one click and links to the library", () => {
-    const { getByTestId, getByText, getByRole, onInstall } = view(
+  it("no engine: marks the step Required, recommends Kokoro with its RAM need, installs it with one click and links to the library", async () => {
+    const { getByTestId, getByText, getByRole, onInstall } = await view(
       [kokoro(), flite()],
       undefined,
       "kokoro",
@@ -137,9 +141,9 @@ describe("SpeechRequirementStepView", () => {
     expect(getByText(/about 1\.2 GB RAM/)).toBeTruthy();
     expect(
       getByRole("link", {
-        name: "Browse the full speech library",
+        name: "Voices",
       }).getAttribute("href"),
-    ).toBe("#speech");
+    ).toBe("/settings/voice/speech");
     fireEvent.click(getByRole("button", { name: /Install/ }));
     expect(onInstall).toHaveBeenCalledWith({
       entryId: "kokoro",
@@ -147,8 +151,8 @@ describe("SpeechRequirementStepView", () => {
     });
   });
 
-  it("an entry with a non-permissive library license asks for the acknowledgement before installing", () => {
-    const { getByRole, getByText, onInstall } = view([
+  it("an entry with a non-permissive library license asks for the acknowledgement before installing", async () => {
+    const { getByRole, getByText, onInstall } = await view([
       flite({}, [{ spdx: "LGPL-2.1-or-later", scope: "alsa-lib" }]),
     ]);
     fireEvent.click(getByRole("button", { name: /Install/ }));
@@ -156,8 +160,8 @@ describe("SpeechRequirementStepView", () => {
     expect(getByText("License notice text")).toBeTruthy();
   });
 
-  it("installing: shows the per-server progress and no install button", () => {
-    const { getByTestId, queryByRole, getByText } = view([
+  it("installing: shows the per-server progress and no install button", async () => {
+    const { getByTestId, queryByRole, getByText } = await view([
       flite({
         installed: true,
         configured: true,
@@ -171,8 +175,8 @@ describe("SpeechRequirementStepView", () => {
     expect(queryByRole("button", { name: /Install/ })).toBeNull();
   });
 
-  it("failed: shows the reason and offers a retry", () => {
-    const { getByTestId, getAllByText, getByRole, onInstall } = view([
+  it("failed: shows the reason and offers a retry", async () => {
+    const { getByTestId, getAllByText, getByRole, onInstall } = await view([
       flite({
         installed: true,
         configured: true,
@@ -190,8 +194,8 @@ describe("SpeechRequirementStepView", () => {
     });
   });
 
-  it("ready: shows Ready on the server and no install button", () => {
-    const { getByTestId, getAllByText, queryByRole, queryByText } = view([
+  it("ready: shows Ready on the server and no install button", async () => {
+    const { getByTestId, getAllByText, queryByRole, queryByText } = await view([
       flite({ installed: true, configured: true, pods: [pod()] }),
     ]);
     expect(getByTestId("install-voice-step").getAttribute("data-state")).toBe(
@@ -207,7 +211,7 @@ describe("SpeechRequirementStepView", () => {
 describe("activationBlockReason", () => {
   const readinessOf = (entries: SpeechLibraryEntryStatus[]) =>
     evaluateSpeechReadiness({ entries });
-  it("explains each blocked state and is silent when ready", () => {
+  it("explains each blocked state and is silent when ready", async () => {
     expect(activationBlockReason({ readiness: undefined })).toContain(
       "Checking",
     );

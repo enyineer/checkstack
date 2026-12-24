@@ -26,7 +26,7 @@ Storage is a **platform** plugin: feature plugins depend on `storage-backend-api
 | `small` | Kilobytes to a few megabytes: package archives, cached documents. | Postgres, local folder, S3 |
 | `large` | Tens of megabytes to gigabytes: speech models, engine binaries, offline bundles. | Local folder, S3 |
 
-Each class has **one active adapter** (stored in Postgres, shared by every instance). Small files default to the Postgres adapter so a fresh install works with no setup. Large files have **no default**: until an administrator chooses an adapter, a feature that needs large storage gets a clear state ("No large-file storage is configured") instead of a failure it cannot explain.
+Each class has **one active adapter** (stored in Postgres, shared by every instance). Small files default to the Postgres adapter so a fresh install works with no setup. Large files have **no default**: until an administrator chooses an adapter, a feature that needs large storage gets a clear state ("Large files have no place to go") instead of a failure it cannot explain.
 
 > [!IMPORTANT]
 > The Postgres adapter declares `sizeClasses: ["small"]` and a hard 25 MB cap per object. A `large` namespace can never resolve to it: the class selection reports it unusable and `put` refuses.
@@ -72,7 +72,7 @@ Store and read in the feature's own calls. Check first whether an administrator 
 async function saveModel({ storage, sha256, size, response }: SaveModelArgs) {
   const state = await storage.getNamespaceState({ namespace: "speech-models" });
   if (state.state === "unconfigured") {
-    return { ok: false, message: state.message }; // "No large-file storage is configured. ..."
+    return { ok: false, message: state.message }; // "Large files have no place to go. ..."
   }
   // Stream a download straight into storage: nothing is buffered whole.
   await storage.put({

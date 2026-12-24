@@ -64,8 +64,8 @@ export function authUpgradeNotices({
       kind: "changed",
       label: "Visitors who are not signed in see nothing by default",
       body:
-        "The upgrade removed the default permissions of guests. Published status pages, wall links and public dashboards keep working, but a public dashboard shows a guest only data guests may read. Decide what guests may see under Guest access.",
-      link: { label: "Guest access", href: section("guests") },
+        "Published status pages, wall links and public dashboards keep working, but a public dashboard shows visitors only what they may see. Choose what that is under Visitors.",
+      link: { label: "Visitors", href: section("guests") },
       applies: async () => {
         const [granted] = await db
           .select({ id: schema.roleCapability.capabilityId })

@@ -11,6 +11,7 @@ import type { GatedRead } from "@checkstack/frontend-api";
 import { Monitor, Plug } from "lucide-react";
 import type { AccountSession } from "@checkstack/auth-common";
 import {
+  describeScopes,
   describeSessionExpiry,
   groupAccountSessions,
   SESSION_PREVIEW_LIMIT,
@@ -59,13 +60,13 @@ const SessionRow: React.FC<{
             </span>
             {session.current && <Badge variant="secondary">This browser</Badge>}
             {session.offlineAccess && (
-              <Badge variant="outline">Offline access</Badge>
+              <Badge variant="outline">Stays connected</Badge>
             )}
           </div>
           <p className="text-xs text-muted-foreground">{details.join(" · ")}</p>
           {session.kind === "oauth-client" && session.scopes.length > 0 && (
             <p className="break-words text-xs text-muted-foreground">
-              Scopes: {session.scopes.join(", ")}
+              {describeScopes({ scopes: session.scopes })}
             </p>
           )}
         </div>
@@ -128,7 +129,7 @@ const SessionGroup: React.FC<{
 };
 
 /**
- * Browser sessions and connected OAuth / MCP apps of one account, each with a
+ * Browser sessions and connected apps of one account, each with a
  * button that ends it. Shared by the profile page and the admin user view.
  */
 export const SessionList: React.FC<SessionListProps> = ({
@@ -161,7 +162,7 @@ const SessionGroups: React.FC<
   Omit<SessionListProps, "read"> & { sessions: AccountSession[] }
 > = ({ sessions, onRevoke, revokingId, subject = "self" }) => {
   const { browser, oauthClients } = groupAccountSessions({ sessions });
-  const who = subject === "self" ? "You are" : "This user is";
+  const who = subject === "self" ? "You are" : "This person is";
   return (
     <div className="space-y-6">
       <SessionGroup

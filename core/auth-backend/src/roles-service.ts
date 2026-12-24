@@ -70,19 +70,12 @@ export function buildCapabilityCatalog({
 }: {
   registry: readonly CapabilityDefinition[];
 }): CapabilityCatalog {
-  const byPlugin = new Map<string, CapabilityDefinition[]>();
-  for (const capability of registry) {
-    const list = byPlugin.get(capability.pluginId) ?? [];
-    list.push(capability);
-    byPlugin.set(capability.pluginId, list);
-  }
-  const groups = [...byPlugin.entries()]
+  const byTitle = Map.groupBy(registry, (capability) => groupTitleOf({ capability }));
+  const groups = [...byTitle.entries()]
     .toSorted(([a], [b]) => a.localeCompare(b))
-    .map(([pluginId, capabilities]) => ({
-      pluginId,
-      title:
-        capabilities.find((capability) => capability.pluginTitle)?.pluginTitle ??
-        fallbackTitleOfPlugin({ pluginId }),
+    .map(([title, capabilities]) => ({
+      pluginId: capabilities[0]!.pluginId,
+      title,
       capabilities: capabilities.map((capability) => ({
         id: capability.id,
         key: capability.key,
@@ -220,7 +213,7 @@ export function mergeDraft({
 const READ_ONLY_ROLE_ISSUE: RoleDraftIssue = {
   code: "read-only-role",
   path: "roleId",
-  message: "Preset roles (Admin, Viewer, Responder, Editor) are built in and cannot be changed.",
+  message: "Built-in roles cannot be changed.",
   fix: "Create a custom role that starts from the preset (basePreset) and add or remove capabilities.",
 };
 
@@ -305,6 +298,34 @@ function titleList({
   return ids.map((id) => titles.get(id) ?? id).join(", ");
 }
 
+/** The heading a capability is listed under. */
+function groupTitleOf({ capability }: { capability: CapabilityDefinition }): string {
+  return (
+    capability.group ??
+    capability.pluginTitle ??
+    fallbackTitleOfPlugin({ pluginId: capability.pluginId })
+  );
+}
+
+/** The areas whose settings the given capabilities change; seeing them is not enough. */
+function changesSettingsOf({
+  ids,
+  registry,
+}: {
+  ids: readonly string[];
+  registry: readonly CapabilityDefinition[];
+}): string[] {
+  const wanted = new Set(ids);
+  const areas = registry
+    .filter(
+      (capability) =>
+        wanted.has(capability.id) &&
+        capability.rules.some((rule) => rule.level !== "read"),
+    )
+    .map((capability) => groupTitleOf({ capability }));
+  return [...new Set(areas)].toSorted((a, b) => a.localeCompare(b));
+}
+
 function plural({ count, word }: { count: number; word: string }): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
@@ -357,7 +378,7 @@ export async function previewRoleChange({
     return {
       valid: false,
       issues: [READ_ONLY_ROLE_ISSUE],
-      summary: `${record.name} is a built-in preset and cannot be changed.`,
+      summary: `${record.name} is a built-in role and cannot be changed.`,
       diff: empty,
       effectiveCapabilities: [],
       affected: { users: 0, applications: 0, guests: false },
@@ -386,29 +407,28 @@ export async function previewRoleChange({
     : { users: 0, applications: 0 };
 
   const warnings: string[] = [];
-  if (diff.adminLevelGained.length > 0) {
-    warnings.push(
-      `Grants admin-level capabilities (${titleList({ ids: diff.adminLevelGained, registry })}). Grant these deliberately.`,
-    );
+  const settingsAreas = changesSettingsOf({ ids: diff.adminLevelGained, registry });
+  if (settingsAreas.length > 0) {
+    warnings.push(`This role can change settings for everyone: ${settingsAreas.join(", ")}.`);
   }
   if (kind === "anonymous") {
     warnings.push(
-      "This is the guest role: every visitor who is not signed in is affected, and private systems stay hidden.",
+      "This changes what every visitor who is not signed in can see. Private systems stay hidden.",
     );
   }
 
   const name = input.name ?? record?.name ?? "the new role";
   const parts = [
     diff.gainedCapabilities.length > 0 &&
-      `gains ${plural({ count: diff.gainedCapabilities.length, word: "capability" })} (${titleList({ ids: diff.gainedCapabilities, registry })})`,
+      `gains ${plural({ count: diff.gainedCapabilities.length, word: "permission" })} (${titleList({ ids: diff.gainedCapabilities, registry })})`,
     diff.lostCapabilities.length > 0 &&
-      `loses ${plural({ count: diff.lostCapabilities.length, word: "capability" })} (${titleList({ ids: diff.lostCapabilities, registry })})`,
+      `loses ${plural({ count: diff.lostCapabilities.length, word: "permission" })} (${titleList({ ids: diff.lostCapabilities, registry })})`,
   ].filter(Boolean);
   const summary =
     `${record ? `Change "${name}"` : `Create "${name}"`}: ` +
-    (parts.length > 0 ? `${parts.join(", ")}.` : record ? "no change in access." : `holds ${plural({ count: after.effectiveCapabilityIds.length, word: "capability" })}.`) +
+    (parts.length > 0 ? `${parts.join(", ")}.` : record ? "nobody's access changes." : `holds ${plural({ count: after.effectiveCapabilityIds.length, word: "permission" })}.`) +
     (record
-      ? ` Affects ${plural({ count: affected.users, word: "user" })} and ${plural({ count: affected.applications, word: "application" })}${kind === "anonymous" ? " and every guest" : ""}.`
+      ? ` Affects ${plural({ count: affected.users, word: "user" })} and ${plural({ count: affected.applications, word: "application" })}${kind === "anonymous" ? " and every visitor who is not signed in" : ""}.`
       : "");
 
   return {

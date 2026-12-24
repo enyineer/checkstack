@@ -18,7 +18,7 @@ export const traceErrorSpikeEvidence = defineProblemEvidenceRenderer({
           label: "Minute",
           value: formatDateTime(new Date(evidence.minuteStart)),
         },
-        { label: "Error spans", value: evidence.errorSpanCount },
+        { label: "Failed steps", value: evidence.errorSpanCount },
         { label: "Spike bar", value: evidence.threshold },
         { label: "Usual per minute", value: evidence.trailingAvgPerMinute },
       ]}

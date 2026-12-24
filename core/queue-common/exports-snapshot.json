@@ -25,6 +25,7 @@
       "QueueLagThresholdsSchema": "const",
       "QueuePluginDto": "type",
       "QueuePluginDtoSchema": "const",
+      "QueueStatsDto": "type",
       "QueueStatsDtoSchema": "const",
       "StatsScopeSchema": "const",
       "TestQueueConnectionInputSchema": "const",

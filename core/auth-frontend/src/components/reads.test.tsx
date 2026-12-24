@@ -142,7 +142,7 @@ describe("Link requests tab", () => {
     });
     expect(await view.findByText("Could not load the link requests.")).toBeTruthy();
     expect(
-      await view.findByText("Could not load the identity audit log."),
+      await view.findByText("Could not load the account history."),
     ).toBeTruthy();
     expect(view.queryByText("No identity changes recorded yet.")).toBeNull();
     expect(view.queryByText(/No pending link requests/)).toBeNull();

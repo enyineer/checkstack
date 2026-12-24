@@ -43,7 +43,9 @@ describe("planTryIt", () => {
     const plan = planTryIt({ endpoint: write, availability: yes, inputText: '{"title":"x"}' });
     expect(plan.canSend).toBe(true);
     expect(plan.requiresConfirmation).toBe(true);
-    expect(plan.confirmation?.effect).toContain("Notifies subscribers.");
+    expect(plan.confirmation?.effect).not.toContain("incident.create");
+    // Rendered as Markdown, so the name of the call is inline code.
+    expect(plan.confirmation?.details).toBe("Calls `incident.create`. Notifies subscribers.");
     expect(plan.confirmation?.action).toBe("send");
     expect(plan.request?.init.body).toBe('{"title":"x"}');
   });

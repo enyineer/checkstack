@@ -5,9 +5,18 @@
  * served config schema and its declared editor parts.
  */
 
+import type { StatusPageBlock } from "@checkstack/status-page-common";
 import { applySchemaDefaults, isDeepEqual, type JsonSchema } from "@checkstack/ui";
 
 type JsonObject = Readonly<Record<string, unknown>>;
+
+/** A block's config as the object of its fields (a stored non-object is empty). */
+export function configOf(block: StatusPageBlock): Record<string, unknown> {
+  const config: unknown = block.config;
+  return typeof config === "object" && config !== null && !Array.isArray(config)
+    ? Object.fromEntries(Object.entries(config))
+    : {};
+}
 
 /** Block-level message key (not a config field): an unknown widget type. */
 export const BLOCK_ERROR_KEY = "";

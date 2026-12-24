@@ -151,6 +151,18 @@ export function effectivePublishedEnvironmentIds(
   return ids && ids.length > 0 ? ids : undefined;
 }
 
+/**
+ * Whether a page offers mail updates: switched on, and open to everyone. A page
+ * for signed-in people sends none (see `notifyForSystems`), so it must not
+ * collect addresses either.
+ */
+export function acceptsEmailSubscribers(page: {
+  emailSubscriptionsEnabled: boolean;
+  visibility: string;
+}): boolean {
+  return page.emailSubscriptionsEnabled && page.visibility === "public";
+}
+
 function rowToSummary(row: StatusPageRow): StatusPageSummary {
   return {
     id: row.id,
@@ -320,7 +332,7 @@ export class StatusPageService {
   private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
     if (await this.isSlugTaken({ slug, exceptId })) {
       throw new ORPCError("CONFLICT", {
-        message: `The slug "${slug}" is already in use.`,
+        message: `The address "${slug}" is already in use.`,
       });
     }
   }
@@ -1123,7 +1135,8 @@ export class StatusPageService {
     // from the SAME live scope source the fan-out uses (so the picker can never
     // offer a system the page does not surface). Only needed when the page
     // accepts subscriptions; skip the extra catalog reads otherwise.
-    const subscribableSystems = row.emailSubscriptionsEnabled
+    const emailSubscriptions = acceptsEmailSubscribers(row);
+    const subscribableSystems = emailSubscriptions
       ? await resolveSubscribableSystems({
           layout: row.publishedLayout,
           registry: this.deps.registry,
@@ -1138,7 +1151,8 @@ export class StatusPageService {
       title: row.title,
       theme: rowTheme(row),
       blocks,
-      // Worst-status-wins rollup over the blocks we just resolved. Derived from
+      // One rollup over the blocks we just resolved (partial while only some
+      // systems are down, else the worst). Derived from
       // their public DTOs only (no domain reach-in), so the banner reflects
       // exactly what the page already shows.
       overallStatus: deriveOverallStatus({ blocks }),
@@ -1146,7 +1160,8 @@ export class StatusPageService {
         widgetTypeId,
         packageName,
       })),
-      emailSubscriptionsEnabled: row.emailSubscriptionsEnabled,
+      emailSubscriptionsEnabled: emailSubscriptions,
+      emailConfirmationRequired: row.emailVerificationRequired,
       subscribableSystems,
       subscriptionCategories: this.pageSubscriptionCategories({
         layout: row.publishedLayout,

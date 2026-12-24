@@ -1,46 +1,37 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { useParams } from "react-router";
 import {
   EmptyState,
-  Input,
-  Button,
-  Checkbox,
-  FormError,
-  Label,
   Panel,
-  RadioGroup,
-  RadioGroupItem,
-  SectionCard,
   cn,
-  linkClass,
   formatRelativeTime,
   useDocumentStatusIcon,
+  useNow,
   usePerformance,
-  StatusGlyph,
-  statusKindStyles,
 } from "@checkstack/ui";
-import { FileQuestion, Inbox,} from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   StatusPageApi,
-  defaultSubscriptionCategories,
-  type SubscriptionCategoryDescriptor,
-  type SubscribableSystem,
-  type OverallStatusSummary,
-  type OverallStatus,
-  publicStatusToKind,
   hasBannerBlock,
+  publicStatusToKind,
   type BuildDetailHref,
+  type OverallStatus,
+  type OverallStatusSummary,
 } from "@checkstack/status-page-common";
+import { BlockRenderer, useStatusWidgetRenderers } from "../renderers";
+import { useRendererRemotesReady } from "../renderer-remotes-ready";
+import { useDocumentTitle } from "../public-kit/detail";
+import { PublicStatusGlyph, publicStatusStyle } from "../public-kit/public-status";
 import {
-  BlockRenderer,
-  useStatusWidgetRenderers,
-} from "../renderers";
-import { PublicLoading, PublicReadError } from "../public-kit/detail";
+  PublicMessage,
+  PublicShell,
+  PublicSkeleton,
+  PublicUnavailable,
+} from "../public-kit/PublicShell";
 import { usePublicMentions } from "../public-kit/use-public-mentions";
-import { brandColorStyle } from "../utils/brandColorStyle";
 import { buildInAppDetailHref } from "../public-kit/public-detail-href";
-import { useLoadRendererRemotes } from "../remote-renderers";
+import { MailLinkNotice, useMailLink } from "../components/public/MailLinkNotice";
+import { SubscribeSection } from "../components/public/SubscribeSection";
 
 /**
  * How often the public page re-fetches its published snapshot so the
@@ -60,281 +51,63 @@ function PublicStatusFavicon({ status }: { status: OverallStatus }) {
 }
 
 /**
- * The page-wide overall-status banner shown at the very top of the public page.
- * Reads the resolver-derived {@link OverallStatusSummary} (worst-status-wins
- * over the page's blocks) and renders it with the shared semantic status tokens,
- * so the summary always matches the widgets below it.
+ * The page-wide status at the very top. Reads the resolver-derived
+ * {@link OverallStatusSummary} (worst status wins over the page's blocks), so
+ * the summary always matches the blocks below it.
  */
-const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({
-  summary,
-}) => {
-  const kind = publicStatusToKind({ status: summary.status });
-  return (
-    <Panel
-      role="status"
-      padding="none"
-      className="mb-8 flex items-center gap-4 rounded-lg px-5 py-4 sm:px-6 sm:py-5"
+const OverallStatusBanner: React.FC<{ summary: OverallStatusSummary }> = ({ summary }) => (
+  <Panel
+    role="status"
+    padding="none"
+    className="mb-5 flex items-center gap-3 px-4 py-4 sm:gap-4 sm:px-6 sm:py-5"
+  >
+    <PublicStatusGlyph status={summary.status} size={16} />
+    <span
+      className={cn(
+        "min-w-0 text-xl font-semibold leading-tight sm:text-2xl",
+        publicStatusStyle({ status: summary.status }).text,
+      )}
     >
-      <StatusGlyph status={kind} size={16} />
-      <span
-        className={`min-w-0 text-xl font-semibold leading-tight sm:text-2xl ${statusKindStyles[kind].text}`}
-      >
-        {summary.label}
-      </span>
-    </Panel>
-  );
-};
+      {summary.label}
+    </span>
+  </Panel>
+);
 
-/**
- * How often the freshness line re-renders so its relative "x ago" wording stays
- * honest between snapshot refetches (the snapshot itself refreshes once a
- * minute). The text changes once a minute at most.
- */
+/** How often "x minutes ago" is written anew between two reads of the page. */
 const FRESHNESS_TICK_MS = 15_000;
 
 /**
- * The "Updated x ago" freshness line. Renders the snapshot's `generatedAt` as
- * RELATIVE time so a visitor reads "updated 5 minutes ago" rather than a static
- * absolute timestamp, and ticks periodically so the wording keeps drifting
- * forward. On each successful refetch (`dataUpdatedAt` changes) a brief pulse
- * on the refresh dot signals the data is live.
+ * How old the shown state is, in words that keep moving. The dot pulses once
+ * after every successful read of the page, and stays still on slow devices.
  */
 const FreshnessLine: React.FC<{
   generatedAt: string | Date;
   dataUpdatedAt: number;
 }> = ({ generatedAt, dataUpdatedAt }) => {
   const { isLowPower } = usePerformance();
-
-  // Re-render on a slow tick so the relative string stays current between
-  // refetches; the value itself derives from `generatedAt` each render.
-  const [, forceTick] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => forceTick((n) => n + 1), FRESHNESS_TICK_MS);
-    return () => clearInterval(id);
-  }, []);
-
+  const now = useNow({ intervalMs: FRESHNESS_TICK_MS });
   return (
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <span
-        // Keyed on the fetch timestamp so the pulse animation restarts on every
-        // successful refetch, giving a subtle "just refreshed" affordance.
-        // Static dot on low-power devices (no infinite ping).
-        key={dataUpdatedAt}
-        aria-hidden
-        className={cn(
-          "inline-block size-1.5 rounded-sm bg-muted-foreground",
-          !isLowPower && "animate-ping",
-        )}
-      />
-      <span>
-        Updated {formatRelativeTime(generatedAt, { style: "long" })} - auto-updates every minute
-      </span>
+    <p className="text-xs text-muted-foreground">
+      <span className="whitespace-nowrap">
+        <span
+          // A new key per read restarts the pulse.
+          key={dataUpdatedAt}
+          aria-hidden
+          className={cn(
+            "mr-1.5 inline-block size-1.5 rounded-sm bg-muted-foreground align-middle",
+            !isLowPower && "animate-ping [animation-iteration-count:1]",
+          )}
+        />
+        Updated {formatRelativeTime(generatedAt, { style: "long", now })}.
+      </span>{" "}
+      <span className="whitespace-nowrap">Refreshes every minute.</span>
     </p>
   );
 };
 
 /**
- * Anonymous email-subscription form + double-opt-in / unsubscribe handling. On
- * mount it acts on a `?verify=` / `?unsubscribe=` token in the REAL browser URL
- * (the public bundle's router is in-memory, so query state lives on
- * `location.search`). The subscribe call ALWAYS resolves ok server-side, so the
- * UI never reveals whether an address was already subscribed.
- */
-const SubscribeSection: React.FC<{
-  slug: string;
-  /** Systems this page surfaces, so a visitor can scope to a subset. */
-  systems: SubscribableSystem[];
-  /** The update categories the page's widgets feed (declared by their plugins). */
-  availableCategories: SubscriptionCategoryDescriptor[];
-}> = ({ slug, systems, availableCategories }) => {
-  const client = usePluginClient(StatusPageApi);
-  const [email, setEmail] = useState("");
-  const [notice, setNotice] = useState<string | null>(null);
-  // Which update kinds to receive. Defaults: incidents + maintenance on, health
-  // off - the same defaults the backend applies when none are sent.
-  const [categories, setCategories] = useState<string[]>(() =>
-    defaultSubscriptionCategories({ available: availableCategories }),
-  );
-  // "all" (every system the page shows) vs "selected" (a chosen subset).
-  const [systemsMode, setSystemsMode] = useState<"all" | "selected">("all");
-  const [selectedSystems, setSelectedSystems] = useState<string[]>([]);
-  const subscribeMutation = client.subscribeToStatusPage.useMutation();
-  const verifyMutation = client.verifyStatusPageSubscription.useMutation();
-  const unsubscribeMutation = client.unsubscribeFromStatusPage.useMutation();
-
-  // Act on a verify / unsubscribe token present in the page URL, once.
-  useEffect(() => {
-    const params = new URLSearchParams(globalThis.location?.search ?? "");
-    const verify = params.get("verify");
-    const unsubscribe = params.get("unsubscribe");
-    if (verify) {
-      void verifyMutation
-        .mutateAsync({ token: verify })
-        .then(() => setNotice("Your subscription is confirmed."))
-        .catch(() => setNotice("Your subscription is confirmed."));
-    } else if (unsubscribe) {
-      void unsubscribeMutation
-        .mutateAsync({ token: unsubscribe })
-        .then(() => setNotice("You have been unsubscribed."))
-        .catch(() => setNotice("You have been unsubscribed."));
-    }
-    // Run once on mount.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const toggleCategory = (category: string, on: boolean) => {
-    setCategories((prev) =>
-      on ? [...new Set([...prev, category])] : prev.filter((c) => c !== category),
-    );
-  };
-
-  const toggleSystem = (id: string, on: boolean) => {
-    setSelectedSystems((prev) =>
-      on ? [...new Set([...prev, id])] : prev.filter((s) => s !== id),
-    );
-  };
-
-  const noCategories = availableCategories.length > 0 && categories.length === 0;
-
-  const onSubscribe = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim()) return;
-    // At least one category is required: an empty set would be silently clamped
-    // to the defaults server-side, which would surprise a visitor who thinks
-    // they opted out. Guard here so intent and outcome always agree.
-    if (noCategories) return;
-    // Only send systemIds when the visitor chose a specific subset; the backend
-    // treats an omitted list (and any unknown ids) as "all systems".
-    const systemIds =
-      systemsMode === "selected" && selectedSystems.length > 0
-        ? selectedSystems
-        : undefined;
-    try {
-      await subscribeMutation.mutateAsync({
-        slug,
-        email: email.trim(),
-        categories,
-        ...(systemIds ? { systemIds } : {}),
-      });
-    } catch {
-      // Fall through to the same neutral confirmation (no enumeration).
-    }
-    setEmail("");
-    setNotice(
-      "Check your inbox for a confirmation link to finish subscribing.",
-    );
-  };
-
-  return (
-    <SectionCard
-      title="Subscribe to updates"
-      headingLevel={3}
-      className="mt-10"
-    >
-      <div className="p-5">
-      {notice ? (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <StatusGlyph status="up" size={16} />
-          {notice}
-        </p>
-      ) : (
-        <form onSubmit={onSubscribe} className="space-y-5">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              aria-label="Email address"
-            />
-            <Button
-              type="submit"
-              disabled={subscribeMutation.isPending || noCategories}
-              className="sm:shrink-0"
-            >
-              Subscribe
-            </Button>
-          </div>
-
-          {/* Which kinds of update to receive. */}
-          {availableCategories.length > 0 && (
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-xs font-medium text-muted-foreground">
-              Notify me about
-            </legend>
-            {availableCategories.map((descriptor) => {
-              const category = descriptor.id;
-              const id = `subscribe-category-${category}`;
-              return (
-                <div key={category} className="flex items-center gap-2">
-                  <Checkbox
-                    id={id}
-                    checked={categories.includes(category)}
-                    onCheckedChange={(on) => toggleCategory(category, on)}
-                  />
-                  <Label htmlFor={id} className="cursor-pointer font-normal">
-                    {descriptor.label}
-                  </Label>
-                </div>
-              );
-            })}
-            {noCategories && (
-              <FormError className="text-xs">
-                Select at least one kind of update.
-              </FormError>
-            )}
-          </fieldset>
-          )}
-
-          {/* Which systems to receive updates for (only when the page has any). */}
-          {systems.length > 0 && (
-            <fieldset className="space-y-2">
-              <legend className="mb-1 text-xs font-medium text-muted-foreground">
-                Systems
-              </legend>
-              <RadioGroup
-                ariaLabel="Systems to receive updates for"
-                value={systemsMode}
-                onValueChange={(next) => setSystemsMode(next === "selected" ? "selected" : "all")}
-              >
-                <RadioGroupItem value="all" label="All systems on this page" />
-                <RadioGroupItem value="selected" label="Only selected systems" />
-              </RadioGroup>
-              {systemsMode === "selected" && (
-                <div className="ml-6 mt-1 space-y-2 border-l border-border pl-4">
-                  {systems.map((system) => {
-                    const id = `subscribe-system-${system.id}`;
-                    return (
-                      <div key={system.id} className="flex items-center gap-2">
-                        <Checkbox
-                          id={id}
-                          checked={selectedSystems.includes(system.id)}
-                          onCheckedChange={(on) => toggleSystem(system.id, on)}
-                        />
-                        <Label
-                          htmlFor={id}
-                          className="cursor-pointer truncate font-normal"
-                        >
-                          {system.name}
-                        </Label>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </fieldset>
-          )}
-        </form>
-      )}
-      </div>
-    </SectionCard>
-  );
-};
-
-/**
  * The PUBLIC status page view. Renders ENTIRELY from the single
- * `getPublishedStatusPage` response — it makes no other data call, so it can
+ * `getPublishedStatusPage` response: it makes no other data call, so it can
  * only ever show what the publisher placed on the page. Takes `slug` as a prop
  * so it can be driven by the in-app standalone route (slug from the URL) OR by
  * the separate custom-domain public bundle (slug from `/api/config`).
@@ -346,7 +119,7 @@ export const PublicStatusPageView: React.FC<{
 }> = ({ slug, buildDetailHref }) => {
   const client = usePluginClient(StatusPageApi);
   const renderers = useStatusWidgetRenderers();
-  const loadRendererRemotes = useLoadRendererRemotes();
+  const mailLink = useMailLink();
   // Public: anonymous visitors hold the published-page rule by default, so the
   // gate admits them (an admin revoking it switches public pages off).
   const read = client.getPublishedStatusPage.useGatedQuery(
@@ -366,137 +139,85 @@ export const PublicStatusPageView: React.FC<{
     buildDetailHref: buildDetailHref ?? null,
   });
 
-  // Load any third-party renderer remotes this page needs. No-op in the admin
-  // app (renderers already present); the custom-domain bundle loads them, after
-  // which the renderer map updates reactively. Built-in widgets need nothing.
-  const remotes = data?.rendererRemotes;
-  useEffect(() => {
-    if (remotes && remotes.length > 0) loadRendererRemotes(remotes);
-  }, [remotes, loadRendererRemotes]);
+  const renderersReady = useRendererRemotesReady({
+    remotes: data?.rendererRemotes,
+    readAt: dataUpdatedAt,
+  });
+  useDocumentTitle({ title: data?.title });
 
-  // Reflect the page name in the browser tab (restored on unmount).
-  useEffect(() => {
-    if (!data?.title) return;
-    const previous = document.title;
-    document.title = data.title;
-    return () => {
-      document.title = previous;
-    };
-  }, [data?.title]);
+  const canSubscribe = data?.emailSubscriptionsEnabled ?? false;
+  const notice = mailLink && <MailLinkNotice read={mailLink} canSubscribe={canSubscribe} />;
 
   if (read.state === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <PublicLoading />
-      </div>
+      <PublicShell>
+        <PublicSkeleton kind="page" />
+      </PublicShell>
     );
   }
 
   // A page that could not be loaded is never "not found" (nor an all-clear).
   if (read.state === "error") {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-        <PublicReadError
-          error={read.error}
-          onRetry={() => void read.refetch()}
-        />
-      </div>
+      <PublicShell>
+        {notice}
+        <PublicUnavailable onRetry={() => void read.refetch()} />
+      </PublicShell>
     );
   }
 
   if (!data) {
     return (
-      <div className="flex min-h-dvh items-center justify-center bg-background px-4">
-        <EmptyState
-          icon={<FileQuestion className="h-12 w-12" />}
-          title="Status page not found"
-          description="This status page does not exist or is not published."
-        />
-      </div>
+      <PublicShell>
+        {notice}
+        <PublicMessage title="Status page not found">
+          This status page does not exist or is not published.
+        </PublicMessage>
+      </PublicShell>
     );
   }
 
-  // Per-page brand color = the page's link color (links, focus ring). It
-  // never repaints `--primary` (ink) or any status color.
-  const style: React.CSSProperties & Record<string, string> = brandColorStyle({
-    brandColorHsl: data.theme.brandColorHsl,
-  });
-
   return (
-    <div style={style} className="min-h-dvh bg-background text-foreground">
-      {/* Brand accent + a soft wash behind the header for depth. */}
-      <div className="relative">
-        <div className="relative mx-auto w-full max-w-3xl px-4 pb-16 pt-14 sm:px-6">
-          <header className="mb-10 flex flex-col items-center gap-4 text-center">
-            {data.theme.logoUrl && (
-              <img
-                src={data.theme.logoUrl}
-                alt=""
-                className="h-12 max-w-[200px] object-contain"
-              />
-            )}
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {data.title}
-            </h1>
-            <FreshnessLine
-              generatedAt={data.generatedAt}
-              dataUpdatedAt={dataUpdatedAt}
-            />
-          </header>
-
-          {!data.theme.logoUrl && (
-            <PublicStatusFavicon status={data.overallStatus.status} />
-          )}
-          {/* A banner widget is the page's overall verdict; never show a
-              second one above it. */}
+    <PublicShell
+      identity={{ title: data.title, theme: data.theme }}
+      meta={<FreshnessLine generatedAt={data.generatedAt} dataUpdatedAt={dataUpdatedAt} />}
+    >
+      {!data.theme.logoUrl && <PublicStatusFavicon status={data.overallStatus.status} />}
+      {notice}
+      {data.blocks.length === 0 ? (
+        // No blocks, no verdict: a page that watches nothing is not "operational".
+        <EmptyState title="Nothing here yet" description="This status page has no content yet." />
+      ) : (
+        <>
+          {/* A banner block is the page's overall verdict; never show a second
+              one above it. */}
           {!hasBannerBlock({ blocks: data.blocks }) && (
             <OverallStatusBanner summary={data.overallStatus} />
           )}
+          <div className="space-y-5">
+            {data.blocks.map((block) => (
+              <BlockRenderer
+                key={block.id}
+                block={block}
+                renderers={renderers}
+                renderersLoading={!renderersReady}
+                resolveMention={resolveMention}
+                buildDetailHref={buildDetailHref}
+              />
+            ))}
+          </div>
+        </>
+      )}
 
-          {data.blocks.length === 0 ? (
-            <EmptyState
-              icon={<Inbox className="h-12 w-12" />}
-              title="Nothing here yet"
-              description="This status page has no content yet."
-            />
-          ) : (
-            <div className="space-y-5">
-              {data.blocks.map((block) => (
-                <BlockRenderer
-                  key={block.id}
-                  block={block}
-                  renderers={renderers}
-                  resolveMention={resolveMention}
-                  buildDetailHref={buildDetailHref}
-                />
-              ))}
-            </div>
-          )}
-
-          {data.emailSubscriptionsEnabled && (
-            <SubscribeSection
-              slug={slug}
-              systems={data.subscribableSystems ?? []}
-              availableCategories={data.subscriptionCategories ?? []}
-            />
-          )}
-
-          <footer className="mt-16 flex flex-col items-center gap-1 border-t border-border pt-6 text-center text-xs text-muted-foreground">
-            <span>
-              Powered by{" "}
-              <a
-                href="https://checkstack.dev"
-                target="_blank"
-                rel="noopener noreferrer"
-                className={`font-medium ${linkClass}`}
-              >
-                Checkstack
-              </a>
-            </span>
-          </footer>
-        </div>
-      </div>
-    </div>
+      {canSubscribe && (
+        <SubscribeSection
+          slug={slug}
+          systems={data.subscribableSystems}
+          availableCategories={data.subscriptionCategories}
+          confirmationRequired={data.emailConfirmationRequired}
+        />
+      )}
+    </PublicShell>
   );
 };
 

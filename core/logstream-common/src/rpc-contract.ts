@@ -480,7 +480,7 @@ export const logstreamContract = {
       callAssistant: true,
       id: "logstream.countLogsAcrossStreams",
       description:
-        "Count the log lines received over a from/to window across several log streams in one call (the number on the Signals Logs tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many were error or fatal lines (problems) and the per-stream totals. Cheap: read it before searching raw lines with {{tool:logstream.searchLogsAcrossStreams}}.",
+        "Count the log lines received over a from/to window across several log streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many were error or fatal lines (problems) and the per-stream totals. Cheap: read it before searching raw lines with {{tool:logstream.searchLogsAcrossStreams}}.",
     },
     userType: "authenticated",
     access: [logstreamAccess.read],

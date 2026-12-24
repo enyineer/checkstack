@@ -5,7 +5,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  LoadingSpinner,
+  Spinner,
   QueryErrorState,
 } from "@checkstack/ui";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
@@ -42,8 +42,8 @@ export interface TeamDetailViewProps {
 /**
  * One team's page, led by what it owns: the systems it looks after with its
  * role on each (Viewer, Responder, Editor, Owner), then what it also covers
- * through them, then its members and managers, then direct grants on objects
- * that are not attached to a system, then what it may create.
+ * through them, then its members and managers, then the other things it can
+ * change, then what its members may create.
  */
 export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
   teamId,
@@ -129,9 +129,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
       </div>
 
       {team.state === "loading" ? (
-        <div className="flex justify-center py-8">
-          <LoadingSpinner />
-        </div>
+        <Spinner label="Loading the team..." />
       ) : isObjectMissing(team) ? (
         // The same words for a team that is gone and one the caller may not see.
         <p className="text-muted-foreground">
@@ -163,15 +161,15 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
           ) : systemType && grants.state === "ready" ? (
             <TeamSystemsSection
               teamId={teamId}
+              teamName={detail.name}
+              memberCount={detail.members.length}
               parentType={systemType}
               systems={systems}
               callerInTeam={callerInTeam}
             />
           ) : (
             (coverage.state === "loading" || grants.state === "loading") && (
-              <div className="flex justify-center py-4">
-                <LoadingSpinner />
-              </div>
+              <Spinner label="Loading the team's systems..." />
             )
           )}
 
@@ -185,6 +183,7 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
 
           <TeamMembersSection
             teamId={teamId}
+            teamName={detail.name}
             members={detail.members}
             managers={detail.managers}
             canManageThisTeam={canManageThisTeam}
@@ -199,16 +198,17 @@ export const TeamDetailView: React.FC<TeamDetailViewProps> = ({
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="h-4 w-4" aria-hidden />
-                Direct access and creation rights
+                Beyond its systems
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <p className="text-sm text-muted-foreground">
-                For objects that are not attached to a system, and for what
-                members may create. Most teams only need the systems above.
+                Most teams only need the systems above.
               </p>
               <TeamResourceGrantsEditor
                 teamId={teamId}
+                teamName={detail.name}
+                memberCount={detail.members.length}
                 canManage={canManageTeams}
                 excludeTypes={parentTypes}
               />

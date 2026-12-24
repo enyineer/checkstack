@@ -39,6 +39,7 @@ const PAGE = {
   theme: { mode: "auto" as const },
   blocks: [],
   overallStatus: { status: "operational" as const, label: "All systems operational" },
+  emailConfirmationRequired: true,
   emailSubscriptionsEnabled: false,
   subscribableSystems: [],
   subscriptionCategories: [],
@@ -97,7 +98,7 @@ describe("PublicEventDetailHost", () => {
     expect(await view.findByText("Not found")).toBeTruthy();
   });
 
-  it("is not-found, not an endless spinner, when the page cannot be read", async () => {
+  it("says that the page is not available, which is not 'not found', when it cannot be read", async () => {
     const view = await renderPlugin({
       ui: <PublicEventDetailHost {...CONTEXT} kind="deploy" />,
       as: anonymous(),
@@ -109,6 +110,8 @@ describe("PublicEventDetailHost", () => {
         }),
       ],
     });
-    expect(await view.findByText("Not found")).toBeTruthy();
+    expect(await view.findByText("This status page is not available right now.")).toBeTruthy();
+    expect(view.queryByText("Not found")).toBeNull();
+    expect(view.container.textContent).not.toContain("down");
   });
 });

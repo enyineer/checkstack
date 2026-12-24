@@ -93,12 +93,15 @@ export const CacheStatsScopeSchema = z.enum(["instance", "cluster"]);
  * Runtime stats DTO for the Infrastructure UI.
  *
  * Each numeric field is nullable to signal "backend can't report it cheaply".
- * `pluginId` is the active cache backend id at read time. `scope` lets the
+ * `pluginId` is the id of the active cache backend (`memory`, `redis`) at read
+ * time: a registry entry of `getPlugins`, not a plugin id. `scope` lets the
  * UI warn the operator when in-memory backends are running with horizontal
  * scaling.
  */
 export const CacheRuntimeStatsSchema = z.object({
-  pluginId: z.string(),
+  pluginId: z
+    .string()
+    .describe("The active cache backend: the `id` of an entry of cache.getPlugins."),
   keyCount: z.number().int().nonnegative().nullable(),
   sizeBytes: z.number().int().nonnegative().nullable(),
   hits: z.number().int().nonnegative().nullable(),

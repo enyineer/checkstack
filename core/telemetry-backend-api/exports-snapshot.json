@@ -35,6 +35,7 @@
       "createPushTokenLookup": "function",
       "createStreamBindAuthorizer": "function",
       "defineTelemetrySourceType": "function",
+      "rateAfterFlushSql": "function",
       "telemetryDeriveTapExtensionPoint": "const",
       "telemetryHooks": "const",
       "telemetryPushTokenVerifierRef": "const",

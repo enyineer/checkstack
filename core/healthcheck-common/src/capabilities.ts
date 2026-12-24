@@ -48,7 +48,7 @@ export const healthcheckCapabilities = defineCapabilities({
       scopedBy: { type: catalogResourceTypes.system, via: "systemIds" },
     },
     build: {
-      title: "Build health checks",
+      title: "Manage health checks",
       description:
         "Create, change and delete health checks, assign them to systems, test their scripts and read detailed run history.",
       level: "edit",

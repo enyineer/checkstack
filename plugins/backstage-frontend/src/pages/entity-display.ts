@@ -17,8 +17,7 @@ const ANNOTATION_LABELS: Record<string, string> = {
   "metadata.name": "Backstage user name",
 };
 
-/** A readable name for a Backstage user key, with the raw key in brackets. */
+/** The name of a Backstage user key ("LDAP distinguished name"); an unknown key is its own name. */
 export function directoryKeyLabel({ key }: { key: string }): string {
-  const label = ANNOTATION_LABELS[key];
-  return label ? `${label} (${key})` : key;
+  return ANNOTATION_LABELS[key] ?? key;
 }

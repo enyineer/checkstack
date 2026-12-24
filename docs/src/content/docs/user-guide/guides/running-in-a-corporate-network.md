@@ -116,7 +116,7 @@ sh fetch-checkstack-bundle.sh ./bundle
 The manifest is a JSON document (`format: checkstack-offline-bundle`, `version: 1`) listing `id`, `title`, `group`, `platform`, `owner`, `url`, `effectiveUrl`, `sha256`, `size`, `license` and `filename` per file.
 
 > [!NOTE]
-> The speech provider library downloads its engines and whisper models through this same network policy, also from the init-container prefetch command, and accepts uploaded files when no download is possible. See [Choose speech providers](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/).
+> The voices for calls are downloaded through this same network policy, also from the init-container prefetch command, and you can upload the files when no download is possible. See [Choose voices for voice calls](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/).
 
 ## Verifying with real downloads
 

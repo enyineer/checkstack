@@ -225,6 +225,7 @@
       "parseNativeBody": "function",
       "parseOtlpJson": "function",
       "parseSyslog5424": "function",
+      "patternTextOf": "function",
       "pivotBuckets": "function",
       "pluginMetadata": "const",
       "projectLogEventsForModel": "function",

@@ -14,4 +14,9 @@ Installing, upgrading and uninstalling a plugin says beforehand what changes, in
 - Problems are sentences. What the server reported is behind "Details".
 - The Plugins page shows the plugins you installed first and folds the built-in ones. Built-in plugins show the Checkstack release, installed ones the version of their server package, the same on the About page.
 
-BREAKING CHANGES: `groupPackagesByFeature` takes `titles` and `releaseVersion`, and a `PluginFeature` has `installedByYou` and an optional `version`. `pluginOriginLabel` is removed. `pluginmanager.list` also returns `releaseVersion`, and both previews return `titles` (display names by package name). `GET /api/about` returns `releaseVersion` and `plugins` (`title`, `version`, `installed`); `coreVersion` and package names are gone.
+BREAKING CHANGES:
+
+- `groupPackagesByFeature` takes `titles` and `releaseVersion`, and a `PluginFeature` has `installedByYou` and an optional `version`.
+- `pluginOriginLabel` is removed. Use `installedByYou`.
+- `pluginmanager.list` also returns `releaseVersion`, and both previews return `titles` (display names by package name).
+- `GET /api/about` returns `releaseVersion` and `plugins` (`title`, `version`, `installed`). `coreVersion` and package names are gone.

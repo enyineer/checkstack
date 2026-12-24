@@ -73,7 +73,40 @@ describe("planTeamSync (dry run)", () => {
       teams: [team(), team({ id: "t2", name: "Legacy", managedByBackstage: true, members: [] })],
       options: { createTeamPerGroup: true },
     });
-    expect(plan.orphanTeamIds).toEqual(["t2"]);
+    expect(plan.orphanTeams).toEqual([{ id: "t2", name: "Legacy" }]);
+    expect(plan.summary).toEndWith(", 1 team no longer in Backstage");
+  });
+
+  it("keeps the people of every group that shares one team", () => {
+    const plan = planTeamSync({
+      groups: [
+        group({ memberUserIds: ["u1", "u3"] }),
+        group({ groupRef: "group:default/search", teamName: "Search", memberUserIds: ["u2", "u3"] }),
+      ],
+      teams: [
+        team({
+          id: "t9",
+          name: "Everyone",
+          members: [
+            { userId: "u1", source: "backstage" },
+            { userId: "u2", source: "backstage" },
+            { userId: "gone", source: "backstage" },
+          ],
+        }),
+      ],
+      options: { createTeamPerGroup: false, fallbackTeamId: "t9" },
+    });
+    expect(plan.teams.map((entry) => entry.removeMembers)).toEqual([["gone"], []]);
+    expect(plan.teams.map((entry) => entry.addMembers)).toEqual([["u3"], []]);
+  });
+
+  it("creates no team when teams per group are off and there is no fallback", () => {
+    const plan = planTeamSync({
+      groups: [group()],
+      teams: [],
+      options: { createTeamPerGroup: false },
+    });
+    expect(plan.teams).toEqual([]);
   });
 
   it("names the existing team id on an update entry", () => {

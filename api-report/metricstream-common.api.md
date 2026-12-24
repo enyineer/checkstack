@@ -497,7 +497,7 @@ const MetricWindowResultSchema: z.ZodObject<{ lastValue: z.ZodNumber; avgValue: 
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=17354 sha1=bb99cccdf3c6]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=18281 sha1=21f41f8e3a9d]
 ```
 
 ### MetricstreamForwardBatch
@@ -802,7 +802,7 @@ const metricWindowRatioConfigShape: { denominatorMetricName: z.ZodOptional<z.Zod
 
 ### metricstreamAccess
 ```ts
-const metricstreamAccess: ResourceRules<{ readonly read: { readonly description: "Read metric streams, metrics, series, buckets and events"; }; readonly manage: { readonly description: "Manage metric streams, their system links and caps/retention settings"; }; }>
+const metricstreamAccess: ResourceRules<{ readonly read: { readonly description: "See metric streams with their metrics and events"; }; readonly manage: { readonly description: "Create, change and delete metric streams, with their linked systems and limits"; }; }>
 ```
 
 ### metricstreamAlertType
@@ -817,7 +817,7 @@ const metricstreamCapabilities: Record<"view" | "edit", CapabilityDefinition>
 
 ### metricstreamContract
 ```ts
-const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=17341 sha1=340a897d3299]
+const metricstreamContract: { createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softDatapointsPerMin ...[len=18268 sha1=053af89c9f83]
 ```
 
 ### metricstreamProblemCollapseKey
@@ -827,7 +827,7 @@ const metricstreamProblemCollapseKey: (entityIds_0: string, ...entityIds: string
 
 ### metricstreamResource
 ```ts
-const metricstreamResource: ResourceDefinition<{ readonly read: { readonly description: "Read metric streams, metrics, series, buckets and events"; }; readonly manage: { readonly description: "Manage metric streams, their system links and caps/retention settings"; }; }>
+const metricstreamResource: ResourceDefinition<{ readonly read: { readonly description: "See metric streams with their metrics and events"; }; readonly manage: { readonly description: "Create, change and delete metric streams, with their linked systems and limits"; }; }>
 ```
 
 ### metricstreamResourceTypes

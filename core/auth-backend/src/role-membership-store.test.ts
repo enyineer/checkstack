@@ -21,6 +21,9 @@ import * as schema from "./schema";
  */
 function createMockDb(): SafeDatabase<typeof schema> {
   const db: Record<string, unknown> = {
+    // The administrator check: a lock, then "does this user hold Admin?" (no).
+    execute: async () => [],
+    select: () => ({ from: () => ({ where: () => ({ limit: async () => [] }) }) }),
     insert: () => ({ values: async () => undefined }),
     delete: () => ({ where: async () => undefined }),
     update: () => ({ set: () => ({ where: async () => undefined }) }),

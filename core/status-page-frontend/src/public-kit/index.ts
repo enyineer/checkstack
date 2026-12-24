@@ -14,22 +14,40 @@ export {
   ActiveEventCard,
   PastHeader,
   PastRow,
+  EventHeading,
+  AffectedSystems,
 } from "./Section";
 export {
   UpdatesTimeline,
   type PublicUpdate,
   type StatusChangePresenter,
 } from "./UpdatesTimeline";
-export { formatAt, formatAtRange, shortDate } from "./format-at";
+export { formatAt, formatAtRange, shortDate, utcDay } from "./format-at";
 export {
   // Kept under its published name: other plugins' detail pages import `BackLink`.
   PublicBackLink as BackLink,
   DetailShell,
+  DetailHeading,
   Description,
   LoadingShell,
   ErrorShell,
   NotFoundShell,
   useDocumentTitle,
+  type DetailPageRef,
 } from "./detail";
+export {
+  PublicMessage,
+  PublicShell,
+  PublicSkeleton,
+  PublicUnavailable,
+  type PublicPageIdentity,
+  type PublicShellProps,
+} from "./PublicShell";
+export {
+  PUBLIC_STATUS_WORD,
+  PublicStatusGlyph,
+  PublicStatusPill,
+  publicStatusStyle,
+} from "./public-status";
 export { usePublicMentions } from "./use-public-mentions";
 export { buildInAppDetailHref } from "./public-detail-href";

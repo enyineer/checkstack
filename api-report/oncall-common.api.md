@@ -312,7 +312,7 @@ const OnCallUserSchema: z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: 
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=39478 sha1=6f25a3194670]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=40189 sha1=411f244a5835]
 ```
 
 ### OncallContract
@@ -625,6 +625,16 @@ type ScheduleDetail = z.infer<typeof ScheduleDetailSchema>;
 const ScheduleDetailSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updatedAt: z.ZodDate; layers: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; position: z.ZodNumber; name: z.ZodString; startDate: z.ZodString; handoffTime: z.ZodString; rotationLength: z.ZodNumber; rotationUnit: z.ZodEnum<{ hours: "hours"; days: "days"; weeks: "weeks"; }>; simultaneous: z.ZodBoolean; participants: z.ZodArray<z.ZodString>; restrictions: z.ZodArray<z.ZodObject<{ days: z.ZodArray<z.ZodNumber>; start: z.ZodString; end: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>>; overrides: z.ZodArray<z.ZodObject<{ id: z.ZodString; scheduleId: z.ZodString; userId: z.ZodString; start: z.ZodDate; end: z.ZodDate; createdAt: z.ZodDate; }, z.core.$strip>>; people: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
+### ScheduleOnCall
+```ts
+type ScheduleOnCall = z.infer<typeof ScheduleOnCallSchema>;
+```
+
+### ScheduleOnCallSchema
+```ts
+const ScheduleOnCallSchema: z.ZodObject<{ current: z.ZodArray<z.ZodObject<{ userId: z.ZodNullable<z.ZodString>; name: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; unknownReason: z.ZodNullable<z.ZodString>; }, z.core.$strip>
+```
+
 ### ScheduleOverride
 ```ts
 type ScheduleOverride = z.infer<typeof OverrideSchema>;
@@ -802,7 +812,7 @@ const oncallCapabilities: Record<"view" | "manage" | "respond", CapabilityDefini
 
 ### oncallContract
 ```ts
-const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=39465 sha1=d43c4d255664]
+const oncallContract: { listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodDate; updated ...[len=40176 sha1=0a46fd8cf1e2]
 ```
 
 ### oncallPagingSyncProcedures

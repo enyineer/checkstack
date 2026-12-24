@@ -324,7 +324,7 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
   await expect(
     page.getByRole("heading", { name: "New on-call schedule", level: 1 }),
   ).toBeVisible({ timeout: NAV });
-  await page.getByRole("radio", { name: "Mirror GoAlert" }).click();
+  await page.getByRole("radio", { name: "Read from GoAlert" }).click();
   await page.getByRole("combobox", { name: "GoAlert connection" }).click();
   await page.getByRole("option", { name: `GoAlert ${NS}` }).click();
   await page.getByRole("combobox", { name: "GoAlert schedule" }).click();
@@ -370,12 +370,12 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
         .first(),
     ).toBeVisible({ timeout: 10_000 });
   }).toPass({ timeout: 90_000, intervals: [2000] });
-  await expect(people.getByText("Not mapped: cannot be paged")).toBeVisible({
+  await expect(people.getByText("No Checkstack user: cannot be alerted")).toBeVisible({
     timeout: NAV,
   });
   await expect(
     page.getByText(
-      "1 of 2 people have no Checkstack user yet and cannot be paged.",
+      "1 of 2 people have no Checkstack user yet and cannot be alerted.",
     ),
   ).toBeVisible();
   await expect(
@@ -389,14 +389,14 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
     });
   }
 
-  // An admin maps Bob by hand.
+  // An admin chooses Bob's user by hand.
   await page
     .getByRole("combobox", {
-      name: new RegExp(`Map ${BOB.name} to a Checkstack user`),
+      name: new RegExp(`Checkstack user of ${BOB.name}`),
     })
     .click();
   await page.getByRole("option", { name: new RegExp(BOB.name) }).click();
-  await expect(page.getByText("(mapped by hand)")).toBeVisible({
+  await expect(page.getByText("(chosen by hand)")).toBeVisible({
     timeout: NAV,
   });
   await expect(
@@ -541,7 +541,7 @@ test("a mirrored schedule is switched to another connection and schedule through
   await page.getByRole("option", { name: `GoAlert B ${NS}` }).click();
   await expect(
     page.getByRole("combobox", { name: "GoAlert schedule" }),
-  ).toContainText("Pick a GoAlert schedule", { timeout: NAV });
+  ).toContainText("Choose a GoAlert schedule", { timeout: NAV });
   await page.getByRole("combobox", { name: "GoAlert schedule" }).click();
   await page.getByRole("option", { name: secondName }).click();
   await expect(

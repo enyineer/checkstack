@@ -15,4 +15,6 @@ A delivery channel says whether it works.
 - Adding a team channel asks for one thing at a time: no errors before you typed, one button for the code, and leaving asks only when something would be lost.
 - `ConnectionTestPanel`: `idleHint` takes JSX, and the button moves below the text on a phone. `EditorPage`: the next step of a wizard starts without errors.
 
-BREAKING CHANGES: each entry of `getDeliveryStrategies` has the new required fields `configured` and `delivery`.
+BREAKING CHANGES:
+
+- Each entry of `getDeliveryStrategies` has the new required fields `configured` and `delivery`. Add them where you build such entries yourself, for example in test data.

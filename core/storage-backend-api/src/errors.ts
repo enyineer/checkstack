@@ -61,8 +61,8 @@ export class StorageNotConfiguredError extends StorageError {
       code: "not-configured",
       message:
         sizeClass === "large"
-          ? "No large-file storage is configured. An administrator can set it up in Settings > Platform > Storage (S3-compatible storage or a local folder)."
-          : "No storage adapter is configured for small files. An administrator can set it up in Settings > Platform > Storage.",
+          ? "Large files have no place to go yet. An administrator can choose one in Settings > Platform > Storage: S3-compatible storage or a local folder."
+          : "Small files have no place to go yet. An administrator can choose one in Settings > Platform > Storage.",
     });
     this.name = "StorageNotConfiguredError";
     this.sizeClass = sizeClass;
@@ -106,7 +106,7 @@ export class StorageObjectTooLargeError extends StorageError {
   }) {
     super({
       code: "too-large",
-      message: `A ${size}-byte object exceeds the ${maxObjectBytes}-byte limit of the ${adapterName} adapter.`,
+      message: `The file is too large: it has ${size} bytes, and ${adapterName} stores at most ${maxObjectBytes} bytes per file.`,
     });
     this.name = "StorageObjectTooLargeError";
     this.maxObjectBytes = maxObjectBytes;
@@ -118,7 +118,7 @@ export class StorageUnknownNamespaceError extends StorageError {
   constructor({ namespace }: { namespace: string }) {
     super({
       code: "unknown-namespace",
-      message: `Storage namespace "${namespace}" is not registered.`,
+      message: `No installed feature stores files under "${namespace}".`,
     });
     this.name = "StorageUnknownNamespaceError";
   }
@@ -129,7 +129,7 @@ export class StorageAdapterUnavailableError extends StorageError {
   constructor({ adapterId, cause }: { adapterId: string; cause?: unknown }) {
     super({
       code: "adapter-unavailable",
-      message: `The storage adapter "${adapterId}" is not available (not installed or not configured).`,
+      message: `The storage "${adapterId}" is not available: it is not installed or not set up.`,
       cause,
     });
     this.name = "StorageAdapterUnavailableError";

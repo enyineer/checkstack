@@ -108,6 +108,7 @@ The extension point id is `oncall.scheduleProvider`.
 | `whoIsOnCallForSystem` | Current and next shifts, the escalation chain, and where the answer came from |
 | `whoIsOnCallForGroup`, `whoIsOnCallForGroups` | The same for a system group (the bulk form backs the groups table) |
 | `whoIsOnCallForTeam` | The same for a team |
+| `whoIsOnCallForSchedules` | Who is on call right now on up to 200 schedules, by schedule id. `unknownReason` is set when a provider could not answer: that is never "nobody" |
 | `listShifts` | Final shifts and, for a native schedule, each layer's shifts |
 | `myShifts` | The caller's own shifts |
 

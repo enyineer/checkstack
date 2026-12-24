@@ -61,7 +61,7 @@ export const scriptPackagesContract = {
       label: "Add package",
       effect: "mutate",
       description:
-        "Add an npm package at a pinned version to the script allowlist. It becomes available to scripts after {{tool:script-packages.installNow}} runs.",
+        "Allow an npm package in one exact version for scripts. It becomes available to scripts after {{tool:script-packages.installNow}} runs.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -79,7 +79,7 @@ export const scriptPackagesContract = {
       label: "Remove package",
       effect: "destructive",
       description:
-        "Remove a package from the script allowlist. Scripts that import it will fail. Find names with {{tool:script-packages.listPackages}}.",
+        "Remove a package from the allowed packages. Scripts that import it fail after the next installation. Find names with {{tool:script-packages.listPackages}}.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -90,10 +90,10 @@ export const scriptPackagesContract = {
 
   setPackageEnabled: proc({
     ai: {
-      label: "Set package enabled",
+      label: "Turn a package on or off",
       effect: "mutate",
       description:
-        "Enable or disable an allowlisted package without removing it. Find names with {{tool:script-packages.listPackages}}.",
+        "Turn an allowed package on or off without removing it. Find names with {{tool:script-packages.listPackages}}.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -119,7 +119,7 @@ export const scriptPackagesContract = {
       label: "Search packages",
       effect: "read",
       description:
-        "Search the configured npm registry for package names to add to the allowlist.",
+        "Search the configured npm registry for package names to allow.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -149,7 +149,7 @@ export const scriptPackagesContract = {
 
   getRegistryConfig: proc({
     ai: {
-      label: "Get registry config",
+      label: "Get npm registry",
       effect: "read",
       description:
         "Get the npm registry settings (URL, scoped registries, ignore-scripts). Reports only whether an auth token is set, never its value.",
@@ -160,7 +160,7 @@ export const scriptPackagesContract = {
 
   setRegistryConfig: proc({
     ai: {
-      label: "Set registry config",
+      label: "Change npm registry",
       effect: "mutate",
       description:
         "Change the npm registry URL, scoped registries, ignore-scripts toggle or auth token (write-only). Read {{tool:script-packages.getRegistryConfig}} first.",
@@ -182,7 +182,7 @@ export const scriptPackagesContract = {
       label: "Install now",
       effect: "mutate",
       description:
-        "Install the pinned allowlist now and publish the result to all hosts. Runs package resolution on the server.",
+        "Install the allowed packages now, on every server and satellite. Runs package resolution on the server.",
     },
     userType: "authenticated",
     access: [scriptPackagesAccess.manage],
@@ -196,7 +196,7 @@ export const scriptPackagesContract = {
 
   getSizeCapConfig: proc({
     ai: {
-      label: "Get size cap config",
+      label: "Get size limit",
       effect: "read",
       description:
         "Get the size limits applied to installed script packages.",
@@ -207,7 +207,7 @@ export const scriptPackagesContract = {
 
   setSizeCapConfig: proc({
     ai: {
-      label: "Set size cap config",
+      label: "Change size limit",
       effect: "mutate",
       description:
         "Change the size limits applied to installed script packages. Read {{tool:script-packages.getSizeCapConfig}} first.",
@@ -227,7 +227,7 @@ export const scriptPackagesContract = {
    */
   getAuditState: proc({
     ai: {
-      label: "Get audit state",
+      label: "Get security check",
       effect: "read",
       description:
         "Get the current vulnerability findings for installed script packages and the last audit summary.",
@@ -246,7 +246,7 @@ export const scriptPackagesContract = {
    */
   auditNow: proc({
     ai: {
-      label: "Audit now",
+      label: "Run security check",
       effect: "mutate",
       description:
         "Run a vulnerability audit of the installed packages now. Stores the findings and may notify admins about new or escalated advisories.",
@@ -259,7 +259,7 @@ export const scriptPackagesContract = {
 
   listSatelliteSyncState: proc({
     ai: {
-      label: "List satellite sync state",
+      label: "List packages on satellites",
       effect: "read",
       description:
         "List which package lockfile each satellite has synced and whether it is pending, syncing, ready or in error.",
@@ -316,7 +316,7 @@ export const scriptPackagesContract = {
    */
   getSandboxPolicy: proc({
     ai: {
-      label: "Get sandbox policy",
+      label: "Get script safety",
       effect: "read",
       description:
         "Get the global script sandbox policy (network egress, filesystem and privilege rules) that every script runner enforces.",
@@ -334,7 +334,7 @@ export const scriptPackagesContract = {
    */
   setSandboxPolicy: proc({
     ai: {
-      label: "Set sandbox policy",
+      label: "Change script safety",
       effect: "mutate",
       description:
         "Change the global script sandbox policy. A layer or field you leave out keeps its value; the policy in force is returned. Loosening it widens what scripts may do; read {{tool:script-packages.getSandboxPolicy}} first.",
@@ -349,7 +349,7 @@ export const scriptPackagesContract = {
 
   getInstallState: proc({
     ai: {
-      label: "Get install state",
+      label: "Get installed packages",
       effect: "read",
       description:
         "Get the installed script package inventory (names, versions and lockfile hash).",

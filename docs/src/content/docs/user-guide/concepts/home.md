@@ -75,7 +75,7 @@ The shortcuts do nothing while you type, while a dialog is open, or with Ctrl, C
 
 ## Platform problems
 
-Below **For you**, **Platform problems** lists up to five open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) that belong to no system, such as queue lag, a failing GitOps sync or a failing webhook endpoint, which the list cannot show. It never repeats a problem that is already listed and is hidden when there is nothing to list.
+Below **For you**, **Platform problems** lists up to five open, recovering or flapping [problems](/checkstack/user-guide/concepts/problems/) that belong to no system, such as too many waiting jobs, a failing GitOps sync or a failing webhook endpoint, which the list cannot show. It never repeats a problem that is already listed and is hidden when there is nothing to list.
 
 If you cannot see the list (a guest, or a team member whose team looks after no system), Home shows **Open problems**: the problems you can see, newest first. A guest also gets a card to sign in.
 

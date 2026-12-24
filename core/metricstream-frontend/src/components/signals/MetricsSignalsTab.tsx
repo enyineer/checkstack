@@ -240,7 +240,7 @@ export function MetricsSignalsTab({
   }
   if (names.state === "denied" || names.state === "idle") return null;
   if (names.state === "ready" && names.data.streams.length === 0) {
-    return <NoStreamsState kind="metric" />;
+    return <NoStreamsState signal="metrics" />;
   }
 
   return (
@@ -258,18 +258,12 @@ export function MetricsSignalsTab({
             </div>
           ) : groups.length === 0 ? (
             <p className="p-3 text-sm text-muted-foreground">
-              No metrics in scope.
+              No metrics match the filters.
             </p>
           ) : (
             <>
             <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">
-              {countLabel({ count: groups.length, singular: "metric" })},{" "}
-              {countLabel({
-                count: groups.reduce((sum, group) => sum + group.seriesCount, 0),
-                singular: "series",
-                plural: "series",
-              })}{" "}
-              (the number on the tab counts series)
+              {countLabel({ count: groups.length, singular: "metric" })}
             </p>
             <ul>
               {groups.map((group) => (

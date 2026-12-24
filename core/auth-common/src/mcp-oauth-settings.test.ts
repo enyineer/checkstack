@@ -42,17 +42,13 @@ describe("mcpOAuthSettingsSchema", () => {
     }
   });
 
-  it("serves the form hints: durations, labeled enum and sections", () => {
+  it("serves the form hints: durations and labeled enum, under the heading of its card", () => {
     expect(props.dcrRateLimitWindowSeconds["x-duration"]).toMatchObject({ storedAs: "s" });
     expect(Object.keys(props.writeTools["x-enum-labels"] as object)).toEqual([
       ...MCP_WRITE_TOOLS_POLICIES,
     ]);
     const root = toJsonSchema(mcpOAuthSettingsSchema) as { "x-sections"?: Array<{ id: string }> };
-    expect(root["x-sections"]?.map((section) => section.id)).toEqual([
-      "server",
-      "registration",
-      "tokens",
-    ]);
+    expect(root["x-sections"]).toBeUndefined();
   });
 
   it("rejects an unknown write-tools policy in the update procedure", () => {

@@ -7,7 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  FormError,
+  QueryErrorState,
   Spinner,
 } from "@checkstack/ui";
 import { useApi, usePluginClient } from "@checkstack/frontend-api";
@@ -37,7 +37,7 @@ export interface ExplainAccessLinkProps {
   principal?: ExplainPrincipal;
   /** Link text. Defaults to "Why can't I?". */
   children?: React.ReactNode;
-  /** Name of the capability or object, shown in the dialog title. */
+  /** Name of the permission or thing, shown in the dialog title. */
   subject?: string;
   className?: string;
 }
@@ -129,7 +129,12 @@ export const ExplainAccessDialog: React.FC<ExplainAccessDialogProps> = ({
           </DialogDescription>
         </DialogHeader>
         {query.state === "error" ? (
-          <FormError>Could not work this out: {query.error.message}</FormError>
+          <QueryErrorState
+            compact
+            error={query.error}
+            resource="the answer"
+            onRetry={() => void query.refetch()}
+          />
         ) : query.state === "denied" ? (
           <p className="text-sm text-muted-foreground">
             You cannot check this access.

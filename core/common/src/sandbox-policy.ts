@@ -32,15 +32,14 @@ import { withConfigMeta } from "./zod-config";
 
 /** What to do when a requested layer cannot be enforced on this host. */
 export const onUnavailableSchema = field.enum(["degrade", "fail"], {
-  label: "When a layer can't be enforced",
-  description:
-    "What happens when this server cannot enforce a protection: run with the protections it can enforce, or refuse to run the script.",
+  label: "If a protection is not available",
+  description: "Not every server can offer every protection below.",
   labels: {
     degrade: {
-      label: "Degrade",
-      description: "Run with the protections available and show the gap on each run.",
+      label: "Run the script anyway",
+      description: "The run says which protection was missing.",
     },
-    fail: { label: "Fail", description: "Refuse to run the script (the secure default)." },
+    fail: { label: "Do not run the script", description: "The safe choice." },
   },
 });
 
@@ -61,16 +60,15 @@ export const resourceLimitsSchema = z
           },
         }),
         {
-          label: "CPU time",
-          description: "The most processor time a script may use. This is separate from the time limit of the check.",
+          label: "Processor time",
+          description: "How long a script may keep the processor busy. Waiting does not count.",
         },
       )
       .optional(),
     memoryBytes: field
       .number({
         label: "Memory",
-        description:
-          "The most memory a script may use.",
+        description: "The most memory a script may use.",
         unit: "bytes",
         integer: true,
       })
@@ -78,7 +76,7 @@ export const resourceLimitsSchema = z
       .optional(),
     maxOpenFiles: field
       .number({
-        label: "Max open files",
+        label: "Open files",
         description: "The most files a script may have open at the same time.",
         unit: "files",
         integer: true,
@@ -88,9 +86,9 @@ export const resourceLimitsSchema = z
       .optional(),
     maxProcesses: field
       .number({
-        label: "Max processes",
-        description: "The most programs a script may start at the same time. Stops a runaway script from flooding the server.",
-        unit: "processes",
+        label: "Programs at the same time",
+        description: "Stops a script that starts itself again and again.",
+        unit: "programs",
         integer: true,
         max: 65_536,
       })
@@ -98,7 +96,7 @@ export const resourceLimitsSchema = z
       .optional(),
     maxOutputBytes: field
       .number({
-        label: "Max output",
+        label: "Printed text",
         description: "The most text a script may print. Longer output is cut off and marked as cut.",
         unit: "bytes",
         integer: true,
@@ -107,7 +105,7 @@ export const resourceLimitsSchema = z
       .optional(),
     maxFileSizeBytes: field
       .number({
-        label: "Max file size",
+        label: "Size of a file",
         description: "The largest single file a script may write. Stops a script from filling the disk.",
         unit: "bytes",
         integer: true,
@@ -123,28 +121,28 @@ export const filesystemPolicySchema = z
   .object({
     mode: field
       .enum(["off", "scratch-only", "scratch-plus-ro"], {
-        label: "Filesystem confinement",
-        description:
-          "Which files a script can see. Choose Off to let it see the whole server. " +
-          "Choose Scratch only to give it its own temporary folder and nothing else. " +
-          "Choose Scratch and read-only packages to also let it use the installed script packages.",
+        label: "Files a script can see",
+        description: "Basic system files are always visible, but a script cannot change them.",
         labels: {
-          off: { label: "Off", description: "The script sees the whole server." },
+          off: {
+            label: "All files on the server",
+            description: "Also the files of Checkstack itself.",
+          },
           "scratch-only": {
-            label: "Scratch only",
-            description: "The script sees only its own temporary folder and the basic system files.",
+            label: "Its own temporary folder",
+            description: "Installed packages cannot be imported.",
           },
           "scratch-plus-ro": {
-            label: "Scratch and read-only packages",
-            description: "The script also sees the installed packages, which it cannot change.",
+            label: "Its own temporary folder and the installed packages",
+            description: "The packages cannot be changed.",
           },
         },
       })
       .default("off"),
     scratchBytes: field
       .number({
-        label: "Scratch size",
-        description: "The size limit of a script's temporary folder. Leave empty for no limit.",
+        label: "Size of the temporary folder",
+        description: "Leave empty for no limit.",
         unit: "bytes",
         integer: true,
       })
@@ -159,13 +157,12 @@ export const networkPolicySchema = z
   .object({
     mode: field
       .enum(["unrestricted", "deny", "allowlist"], {
-        label: "Network egress",
-        description:
-          "Which network addresses scripts may reach: any address, none (only the server itself), or only the ones you list.",
+        label: "Network access",
+        description: "Which addresses scripts may reach.",
         labels: {
-          unrestricted: { label: "Unrestricted", description: "Scripts reach any destination." },
-          deny: { label: "Deny", description: "Scripts can only reach the server itself." },
-          allowlist: { label: "Allowlist", description: "Scripts can only reach the addresses you list." },
+          unrestricted: { label: "All addresses", description: "Your internal network too." },
+          deny: { label: "No addresses", description: "Only the server itself." },
+          allowlist: { label: "Only the addresses you list", description: "Everything else is blocked." },
         },
       })
       .default("unrestricted"),
@@ -175,7 +172,7 @@ export const networkPolicySchema = z
       .max(500)
       .default([])
       .describe(
-        "IP addresses or ranges scripts may reach when the mode is Allowlist.",
+        "IP addresses or ranges that scripts may reach when only listed addresses are allowed.",
       ),
     /**
      * Extra IPv4/IPv6 CIDRs that are always dropped when a network layer is
@@ -192,9 +189,9 @@ export const networkPolicySchema = z
       ),
     denyLinkLocalAndMetadata: field
       .boolean({
-        label: "Always block link-local and cloud metadata addresses",
+        label: "Always block the internal addresses of the cloud provider",
         description:
-          "Always block local network addresses and the addresses cloud providers use for instance metadata, even when scripts may reach any address.",
+          "A cloud provider hands out keys of the server at these addresses (link-local, such as 169.254.169.254). Keep this on.",
       })
       .default(true),
   })
@@ -206,14 +203,16 @@ export const privilegePolicySchema = z
   .object({
     mode: field
       .enum(["inherit", "drop-to-uid"], {
-        label: "Privilege",
-        description:
-          "Which user a script runs as. Choose Inherit to run it as the same user as Checkstack. Choose Drop to a low-privilege user to run it as a user with fewer rights.",
+        label: "Run as",
+        description: "Which user of the server a script runs as.",
         labels: {
-          inherit: { label: "Inherit", description: "Run as the same user as Checkstack." },
+          inherit: {
+            label: "The same user as Checkstack",
+            description: "The script can do what Checkstack can do.",
+          },
           "drop-to-uid": {
-            label: "Drop to a low-privilege user",
-            description: "Run as a dedicated user with fewer rights.",
+            label: "A user with fewer rights",
+            description: "The safe choice.",
           },
         },
       })
@@ -238,8 +237,9 @@ export const sandboxPolicySchema = z
      */
     enabled: field
       .boolean({
-        label: "Sandbox enabled",
-        description: "Turn off to run scripts unsandboxed (not recommended).",
+        label: "Protect the server from scripts",
+        description:
+          "When this is off, no rule below applies and every script can do what Checkstack can do on the server.",
       })
       .default(true),
     onUnavailable: onUnavailableSchema.default("degrade"),

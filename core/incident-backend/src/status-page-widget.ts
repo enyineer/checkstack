@@ -214,10 +214,12 @@ const incidents = defineWidgetType({
     const bound = await effectiveScope(c, ctx);
     if (bound.size === 0) return [];
     const names = await labelsFor(ctx, [...bound]);
-    return [...bound].map((id) => ({
-      id,
-      name: c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id) ?? id,
-    }));
+    // A system without a public name is left out: its id means nothing to a
+    // visitor and is internal.
+    return [...bound].flatMap((id) => {
+      const name = c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id);
+      return name === undefined ? [] : [{ id, name }];
+    });
   },
   async resolvePublic({ config: c, ctx }) {
     // FAIL CLOSED with NO read when nothing is bound: never fall back to "all
@@ -251,7 +253,7 @@ const incidents = defineWidgetType({
     // leaks an internal name inconsistently with the rest of the page.
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (id: string): string | undefined =>
-      bound.has(id) ? (c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id) ?? id) : undefined;
+      bound.has(id) ? (c.systemLabels[id] ?? ctx.publicSystemLabels?.[id] ?? names.get(id)) : undefined;
     const selected = [...active, ...past];
     // ONE bulk fetch of every selected incident's update timeline, instead of
     // an N+1 fan-out of `getIncident` per row. showUpdates=false still skips
@@ -308,7 +310,7 @@ const incidents = defineWidgetType({
     if (hidden.has(found.id)) return null;
     const names = await labelsFor(ctx, [...bound]);
     const labelOf = (sid: string): string | undefined =>
-      bound.has(sid) ? (c.systemLabels[sid] ?? ctx.publicSystemLabels?.[sid] ?? names.get(sid) ?? sid) : undefined;
+      bound.has(sid) ? (c.systemLabels[sid] ?? ctx.publicSystemLabels?.[sid] ?? names.get(sid)) : undefined;
     const bulk = await inc.getBulkIncidentUpdates({ incidentIds: [id] });
     const updates = latestUpdates(bulk.updates?.[id] ?? []);
     const resolved = found.status === "resolved";

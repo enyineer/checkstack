@@ -6,6 +6,7 @@ import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { CancelButton } from "../CancelButton";
 import { findFieldElement, focusField } from "../field-element";
+import { useAfterValidatorLoad } from "../DynamicForm/ajv-loader";
 import { DropdownMenuItem, MenuList } from "../Menu";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { IssueRevealContext } from "./issue-reveal";
@@ -474,19 +475,18 @@ export function useSaveShortcut({
   onSave: () => void;
   enabled?: boolean;
 }): void {
-  const saveRef = React.useRef(onSave);
-  saveRef.current = onSave;
+  const save = useAfterValidatorLoad(onSave);
   React.useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
       if (!isSaveShortcut(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      saveRef.current();
+      save();
     };
     globalThis.addEventListener("keydown", onKey, { capture: true });
     return () => globalThis.removeEventListener("keydown", onKey, { capture: true });
-  }, [enabled]);
+  }, [enabled, save]);
 }
 
 export interface EditorSaveBarProps {
@@ -577,11 +577,16 @@ export function EditorSaveBar({
   firstIssue.current = issues[0]?.anchor;
   const jump = React.useRef(onJump);
   jump.current = onJump;
-  const attempt = React.useCallback(() => {
+  const showProblems = () => {
     // A save that nothing blocks starts the next step of a wizard quietly.
     setAttempted(firstIssue.current !== undefined);
     if (firstIssue.current !== undefined) jump.current(firstIssue.current);
-  }, []);
+  };
+  const attempt = useAfterValidatorLoad(showProblems);
+  const save = useAfterValidatorLoad(() => {
+    onSave();
+    showProblems();
+  });
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isSaveShortcut(event)) attempt();
@@ -615,7 +620,7 @@ export function EditorSaveBar({
     <div
       ref={barRef}
       className={cn(
-        "sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
+        "@container sticky bottom-0 z-10 mt-6 rounded-t-lg border border-border bg-card px-4",
         // The bottom padding extends by the safe-area inset (0 on desktop) so
         // the actions clear the system gesture bar.
         compact
@@ -670,8 +675,14 @@ export function EditorSaveBar({
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`. */}
-        <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
+        {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`.
+            With a publish button there are up to four, so the BAR has to be wide. */}
+        <div
+          className={cn(
+            "min-w-0 basis-full text-sm",
+            publish ? "@[48rem]:flex-1 @[48rem]:basis-0" : "sm:flex-1 sm:basis-0",
+          )}
+        >
           {warning ? (
             <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>
               {warningAnchor ? (
@@ -730,10 +741,7 @@ export function EditorSaveBar({
           </Button>
         )}
         <Button
-          onClick={() => {
-            onSave();
-            attempt();
-          }}
+          onClick={save}
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

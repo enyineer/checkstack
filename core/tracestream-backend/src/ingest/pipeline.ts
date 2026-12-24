@@ -87,7 +87,6 @@ export interface IngestPipeline {
 
 /** Per-stream pod-local bookkeeping: activity debounce + per-kind event dedup. */
 interface StreamState {
-  lastFlushMs: number;
   lastActivityBroadcastMs: number;
   pendingSpansDelta: number;
   lastEventMs: Record<string, number>;
@@ -138,7 +137,6 @@ export function createIngestPipeline({
     let s = state.get(streamId);
     if (!s) {
       s = {
-        lastFlushMs: 0,
         lastActivityBroadcastMs: 0,
         pendingSpansDelta: 0,
         lastEventMs: {},
@@ -184,7 +182,7 @@ export function createIngestPipeline({
         streamId,
         at,
         type: "rate_limited",
-        title: `Ingest rate limit reached (${config.softRateLimitPerMinute}/min)`,
+        title: `Limit of ${config.softRateLimitPerMinute} steps per minute reached`,
         detail: { limitPerMinute: config.softRateLimitPerMinute, droppedSpans: limit.rejected },
       });
     }
@@ -196,7 +194,7 @@ export function createIngestPipeline({
         streamId,
         at,
         type: "span_bytes_exceeded",
-        title: `Span payloads dropped over ${config.maxSpanBytes} bytes`,
+        title: `Details of steps larger than ${config.maxSpanBytes} bytes were not stored`,
         detail: { maxSpanBytes: config.maxSpanBytes, droppedPayloads: payloadDropped },
       });
     }
@@ -223,11 +221,6 @@ export function createIngestPipeline({
     const flushAt = now();
     const s = stateFor(streamId);
     const config = streamConfigs.get(streamId) ?? DEFAULT_TRACE_STREAM_CONFIG;
-
-    const elapsedMs =
-      s.lastFlushMs > 0 ? Math.max(1, flushAt.getTime() - s.lastFlushMs) : flushIntervalMs;
-    s.lastFlushMs = flushAt.getTime();
-    const rateEstimate = Math.round((items.length / elapsedMs) * 60_000);
 
     // Cap per trace (root-priority) and build the insert rows ONCE, outside the
     // transaction; the aggregate fold happens inside, over only the spans the
@@ -291,7 +284,7 @@ export function createIngestPipeline({
         await ports.activity.touch({
           streamId,
           receivedAt: flushAt,
-          rateEstimate,
+          received: items.length,
           droppedSpans: spanCapDropped,
         });
       });
@@ -309,7 +302,7 @@ export function createIngestPipeline({
         logger.error(
           `tracestream: flush retry failed for ${streamId}, dropping ${countLabel({ count: items.length, singular: "span" })}: ${String(retryError)}`,
         );
-        await countDroppedBatch(streamId, flushAt, rateEstimate, items.length);
+        await countDroppedBatch(streamId, flushAt, items.length);
         return;
       }
     }
@@ -379,14 +372,13 @@ export function createIngestPipeline({
   async function countDroppedBatch(
     streamId: string,
     flushAt: Date,
-    rateEstimate: number,
     droppedSpans: number,
   ): Promise<void> {
     try {
       await storage.activity.touch({
         streamId,
         receivedAt: flushAt,
-        rateEstimate,
+        received: droppedSpans,
         droppedSpans,
       });
     } catch (error) {
@@ -416,7 +408,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "span_cap_exceeded",
-        title: `Span-per-trace cap reached (${config.maxSpansPerTrace})`,
+        title: `Limit of ${config.maxSpansPerTrace} steps per trace reached`,
         detail: { maxSpansPerTrace: config.maxSpansPerTrace, droppedSpans: spanCapDropped },
       });
     }
@@ -425,7 +417,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "service_cap_exceeded",
-        title: `Service cap reached (${config.serviceCap})`,
+        title: `Limit of ${config.serviceCap} services reached`,
         detail: { serviceCap: config.serviceCap, droppedServices },
       });
     }
@@ -434,7 +426,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "operation_cap_exceeded",
-        title: `Operation cap reached (${config.operationCapPerService}/service)`,
+        title: `Limit of ${config.operationCapPerService} operations per service reached`,
         detail: { operationCapPerService: config.operationCapPerService, droppedOperations },
       });
     }

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { LanguageTagSchema, SpeechLanguagesSchema } from "./speech-languages";
 
 /**
- * The speech provider library: every way calls can speak (text to speech) or
+ * The speech library: every way calls can speak (text to speech) or
  * listen (speech to text), with the facts an administrator needs to choose.
  * Pure data shared by the backend, the frontend and the license test.
  */
@@ -89,14 +89,17 @@ export const SpeechLibraryEntryMetaSchema = z.object({
   name: z.string().min(1).max(80),
   kind: z.enum(SPEECH_KINDS),
   setup: z.enum(SPEECH_SETUP_KINDS),
+  /** One or two sentences for a person who does not know the engine: no license names, no API paths. */
   summary: z.string().max(240),
+  /** What a caller hears (or how well answers are understood) in two or three words: "Natural voice". Shown first. */
+  quality: z.string().min(1).max(40).optional(),
   requirements: SpeechRequirementsSchema,
   /** Typical time to first audio / to a transcript, in words. */
   latency: z.string().max(120),
   /** What the entry speaks, as tags (see `SpeechLanguagesSchema`): the UI names and filters them. */
   languages: SpeechLanguagesSchema,
   cost: z.string().max(160),
-  /** What leaves the instance. */
+  /** Where texts and audio go. */
   privacy: z.string().max(240),
   pros: z.array(z.string().max(120)).max(5),
   cons: z.array(z.string().max(120)).max(5),
@@ -111,7 +114,7 @@ export const SpeechLibraryEntryMetaSchema = z.object({
    * that have one, the highest rank is the recommended voice.
    */
   recommendedRank: z.number().int().min(0).max(1000).optional(),
-  /** Usable only with this voice provider (provider-native speech). */
+  /** Usable only with this phone provider (provider-native speech). */
   onlyWithProvider: z.string().max(64).optional(),
 });
 export type SpeechLibraryEntryMeta = z.infer<

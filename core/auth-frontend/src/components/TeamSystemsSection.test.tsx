@@ -37,6 +37,8 @@ const renderSection = () =>
 <ConfirmProvider>
       <TeamSystemsSection
         teamId="t1"
+        teamName="Payments"
+        memberCount={5}
         parentType="catalog.system"
         systems={rows}
         callerInTeam={false}
@@ -53,7 +55,7 @@ describe("TeamSystemsSection: a grant on a deleted system", () => {
     renderSection();
     expectPresent(screen().getByText("Deleted system"));
     expectPresent(
-      screen().getByRole("button", { name: "Remove the grant on a deleted system" }),
+      screen().getByRole("button", { name: "Remove the deleted system from this team" }),
     );
   });
 
@@ -62,7 +64,7 @@ describe("TeamSystemsSection: a grant on a deleted system", () => {
     renderSection();
     expectPresent(screen().getByText("Deleted system"));
     expect(
-      screen().queryByRole("button", { name: "Remove the grant on a deleted system" }),
+      screen().queryByRole("button", { name: "Remove the deleted system from this team" }),
     ).toBeNull();
   });
 });

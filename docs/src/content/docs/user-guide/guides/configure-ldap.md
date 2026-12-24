@@ -26,7 +26,7 @@ For OpenLDAP, create an entry like `cn=checkstack,ou=services,dc=example,dc=com`
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`). Each sign-in method is a row with its status and how many users signed in with it. Click **Set up** on the **LDAP** row to open its setup page (`/settings/sign-in/strategy/ldap`).
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in methods** (`/settings/sign-in/strategies`). Each sign-in method is a row with its status and how many users signed in with it. Click **Set up** on the **LDAP** row to open its setup page (`/settings/sign-in/strategy/ldap`).
 
 The page runs top to bottom: **Before you start** (setup steps), the LDAP settings in sections, **Test**, and **Status**.
 
@@ -106,7 +106,7 @@ In the **Group Mapping** section:
 
 1. In the **Test** section, click **Run test**. Checkstack connects to the directory with the settings on the page, binds with the service account and runs the user search once. It reports how many entries matched (never their data). Nothing is saved by the test, and a bind password you left blank uses the stored one.
 2. In the **Status** section, switch on **Let people sign in with LDAP**.
-3. Click **Save**. You return to the list, where the LDAP row now reads **Enabled**.
+3. Click **Save changes**. You return to the list, where the LDAP row now reads **On**.
 4. Open a private browser window and visit your Checkstack instance.
 5. Sign in with an LDAP username and password.
 

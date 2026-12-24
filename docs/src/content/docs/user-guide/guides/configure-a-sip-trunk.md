@@ -3,7 +3,7 @@ title: "Configure a SIP trunk for voice calls"
 description: "Connect Checkstack to a SIP trunk or PBX so it can phone people directly, with NAT, port and keypad (DTMF) settings."
 ---
 
-The **SIP trunk (direct)** voice provider lets Checkstack place phone calls itself, over a SIP trunk or a PBX such as Asterisk, FreeSWITCH or a carrier. The callee hears the call flow's prompts and can press keys ("press 1 to acknowledge"). This page covers what to set up on the trunk side and what to enter in Checkstack.
+The **SIP trunk (direct)** phone provider lets Checkstack place phone calls itself, over a SIP trunk or a PBX such as Asterisk, FreeSWITCH or a carrier. The callee hears the call flow's prompts and can press keys ("press 1 to acknowledge"). This page covers what to set up on the trunk side and what to enter in Checkstack.
 
 ## Before you start
 

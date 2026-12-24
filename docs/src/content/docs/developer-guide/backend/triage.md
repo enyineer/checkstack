@@ -299,7 +299,7 @@ import { TriageGroupActionsSlot, type TriageGroupContext } from "@checkstack/tri
 import { Button } from "@checkstack/ui";
 
 const PageOnCall = ({ group }: TriageGroupContext) => (
-  <Button variant="secondary" size="sm">Page on-call for {group.systemName}</Button>
+  <Button variant="secondary" size="sm">Alert the people on call for {group.systemName}</Button>
 );
 
 createSlotExtension(TriageGroupActionsSlot, {

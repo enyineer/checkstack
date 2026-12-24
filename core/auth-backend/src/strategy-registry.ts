@@ -102,7 +102,7 @@ export function createAuthStrategyRegistry({
         // Every config field is described and bounded (no unbounded
         // string / number / array reaches an admin form or a stored config).
         enforceConfigBounds({
-          label: `auth strategy "${s.id}"`,
+          label: `sign-in method "${s.id}"`,
           schema: s.config.schema,
         });
         // `Versioned` asserts its own migration chain at construction, so a

@@ -7,13 +7,13 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardHeaderRow,
   CardTitle,
   useConfirm,
   DataTable,
   ActionIcon,
   type ListColumns,
   QueryErrorState,
+  usePageCreateAction,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -40,9 +40,8 @@ export interface RolesTabProps {
 
 /**
  * Settings > Teams and access > Roles. Three kinds of role are shown apart:
- * the built-in presets (read-only, duplicate to customize), custom roles (the
- * capability editor) and the Anonymous role, which is the guests' access and
- * has its own section.
+ * the built-in ones (duplicate one to change the copy), your own and what
+ * visitors who are not signed in can see, which has its own section.
  */
 export const RolesTab: React.FC<RolesTabProps> = ({
   roles,
@@ -71,7 +70,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     const confirmed = await confirm.confirmDelete({
       type: "role",
       name: roles.find((role) => role.id === id)?.name ?? "this role",
-      loses: "People who hold it lose the access it gives.",
+      loses: "People who have it lose the access it gives.",
     });
     if (confirmed) deleteRole.mutate({ id });
   };
@@ -95,11 +94,11 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     denied: string;
   }): string | undefined => {
     if (!allowed) return denied;
-    if (catalog === undefined) return "The capability catalog is still loading";
+    if (catalog === undefined) return "The list of permissions is still loading";
     return undefined;
   };
   const deleteBlocker = (role: RoleDto): string | undefined => {
-    if (!deleteRole.allowed) return "You are not allowed to delete roles";
+    if (!deleteRole.allowed) return "Your role does not let you delete roles";
     if (role.isSystem === true) return "Built-in roles cannot be deleted";
     if (userRoleIds.includes(role.id)) return "You cannot delete your own role";
     return undefined;
@@ -126,14 +125,14 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         width: "8rem",
         sortValue: (role) => role.basePreset,
         cell: (role) => (
-          <span className="capitalize">
-            {role.basePreset === "none" ? "None" : role.basePreset}
+          <span>
+            {roles.find((other) => other.id === role.basePreset)?.name ?? "From scratch"}
           </span>
         ),
       },
       {
         id: "capabilities",
-        header: "Capabilities",
+        header: "Permissions",
         priority: "high",
         card: true,
         width: "11rem",
@@ -144,7 +143,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             {role.capabilities.effective.length}
             {role.extraRules.length > 0 && (
               <span className="ml-1 text-xs text-muted-foreground">
-                + {plural({ count: role.extraRules.length, word: "extra rule" })}
+                + {plural({ count: role.extraRules.length, word: "detailed permission" })}
               </span>
             )}
           </span>
@@ -157,7 +156,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         to: editHref(role),
         disabledReason: writeBlocker({
           allowed: canUpdate.allowed,
-          denied: "You are not allowed to edit roles",
+          denied: "Your role does not let you change roles",
         }),
       },
       more: [
@@ -166,7 +165,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
           onClick: () => openDuplicate(role),
           disabledReason: writeBlocker({
             allowed: canCreate.allowed,
-            denied: "You are not allowed to create roles",
+            denied: "Your role does not let you create roles",
           }),
         },
         {
@@ -178,10 +177,19 @@ export const RolesTab: React.FC<RolesTabProps> = ({
     }),
   };
 
+  usePageCreateAction(
+    canReadRoles && canCreate.allowed && (
+      <Button disabled={catalog === undefined} onClick={openCreate}>
+        <Plus className="h-4 w-4" />
+        New role
+      </Button>
+    ),
+  );
+
   if (!canReadRoles) {
     return (
       <p className="text-muted-foreground">
-        You don't have access to view roles.
+        Your role does not let you see the roles.
       </p>
     );
   }
@@ -192,7 +200,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         <QueryErrorState
           error={catalogRead.error}
           onRetry={() => void catalogRead.refetch()}
-          resource="the capability catalog"
+          resource="the list of permissions"
         />
       )}
       <Card>
@@ -201,8 +209,8 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         </CardHeader>
         <CardContent>
           <p className="mb-4 text-sm text-muted-foreground">
-            Presets cannot be changed. Duplicate one as a custom role to adjust
-            it. New people get Viewer.
+            Built-in roles cannot be changed. Duplicate one to change the copy.
+            New people get Viewer.
           </p>
           <ul className="grid gap-3 sm:grid-cols-2">
             {presets.map((role) => (
@@ -241,7 +249,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                     onClick={() => openDuplicate(role)}
                   >
                     <ActionIcon kind="duplicate" className="mr-2 h-3.5 w-3.5" />
-                    Duplicate as custom
+                    Duplicate
                     <span className="sr-only"> {role.name}</span>
                   </Button>
                 </div>
@@ -253,19 +261,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
 
       <Card>
         <CardHeader>
-          <CardHeaderRow>
-            <CardTitle>Custom roles</CardTitle>
-            {canCreate.allowed && (
-              <Button
-                size="sm"
-                disabled={catalog === undefined}
-                onClick={openCreate}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                New role
-              </Button>
-            )}
-          </CardHeaderRow>
+          <CardTitle>Your own roles</CardTitle>
         </CardHeader>
         <CardContent>
           <DataTable
@@ -276,8 +272,8 @@ export const RolesTab: React.FC<RolesTabProps> = ({
             defaultSort={{ columnId: "role", direction: "asc" }}
             emptyState={
               <p className="text-muted-foreground">
-                No custom roles yet. Create one that starts from a preset, for
-                example an on-call responder.
+                No roles of your own yet. The built-in ones are enough for most
+                teams.
               </p>
             }
           />
@@ -287,20 +283,17 @@ export const RolesTab: React.FC<RolesTabProps> = ({
       {anonymous && (
         <Card>
           <CardHeader>
-            <CardTitle>Guests</CardTitle>
+            <CardTitle>Visitors who are not signed in</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="max-w-prose text-sm text-muted-foreground">
-                Guests are people who are not signed in. Right now they can use{" "}
-                <span className="font-medium text-foreground">
-                  {plural({
-                    count: anonymous.capabilities.effective.length,
-                    word: "capability",
-                    pluralWord: "capabilities",
-                  })}
-                </span>
-                . Choose what they see in Guest access.
+                {anonymous.capabilities.effective.length === 0
+                  ? "Right now they see nothing."
+                  : `Right now they have ${plural({
+                      count: anonymous.capabilities.effective.length,
+                      word: "permission",
+                    })}.`}
               </p>
               <Button asChild variant="secondary" size="sm">
                 <Link
@@ -308,7 +301,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
                     section: "guests",
                   })}
                 >
-                  Manage guest access
+                  Choose what they can see
                 </Link>
               </Button>
             </div>
@@ -333,5 +326,5 @@ function presetSummary({
       ? role.capabilities.effective.length
       : (catalog?.presets.find((preset) => preset.id === role.id)
           ?.capabilityIds.length ?? 0);
-  return plural({ count, word: "capability", pluralWord: "capabilities" });
+  return plural({ count, word: "permission" });
 }

@@ -263,7 +263,7 @@ describe.skipIf(!isIntegrationEnabled())(
         runner,
         streamId: "s7",
         receivedAt: now,
-        rateEstimate: 120,
+        received: 120,
         droppedSeries: 2,
         droppedDatapoints: 40,
       });
@@ -271,14 +271,14 @@ describe.skipIf(!isIntegrationEnabled())(
         runner,
         streamId: "s7",
         receivedAt: now,
-        rateEstimate: 130,
+        received: 130,
         droppedSeries: 3,
         droppedDatapoints: 10,
       });
       const activity = await readStreamActivity({ runner, streamId: "s7" });
       expect(activity?.droppedSeriesCount).toBe(5);
       expect(activity?.droppedDatapointsCount).toBe(50);
-      expect(activity?.approxDatapointsPerMinute).toBe(130);
+      expect(activity?.approxDatapointsPerMinute).toBe(250);
     });
 
     it("persists + reads series exemplars, windowed, deduped, capped newest-first", async () => {

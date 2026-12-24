@@ -311,7 +311,7 @@ describe("TelemetryPullScheduler run + forward", () => {
 
     const forA = statuses.filter((s) => s.instanceId === "a");
     expect(forA.at(-1)).toMatchObject({
-      lastError: "Error: boom 2",
+      lastError: "boom 2",
       consecutiveFailures: 2,
     });
     scheduler.stop();
@@ -336,7 +336,7 @@ describe("TelemetryPullScheduler run + forward", () => {
     expect(enqueued).toHaveLength(0);
     expect(statuses.at(-1)).toMatchObject({
       instanceId: "a",
-      lastError: "Error: secret unavailable: source not bound",
+      lastError: "secret unavailable: source not bound",
       consecutiveFailures: 1,
     });
     scheduler.stop();

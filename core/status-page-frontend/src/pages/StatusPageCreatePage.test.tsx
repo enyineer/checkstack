@@ -76,7 +76,7 @@ const typeTitle = async ({
   view: Awaited<ReturnType<typeof renderCreate>>;
   value: string;
 }) => {
-  await view.findByLabelText("Title");
+  await view.findByLabelText(/^Title/);
   const input = field(CREATE_FIELD_IDS.title);
   act(() => {
     input.focus();
@@ -105,7 +105,9 @@ describe("StatusPageCreatePage", () => {
     fireEvent.click(
       await view.findByRole("button", { name: /create status page/i }),
     );
-    expect(view.getAllByText("Enter a title").length).toBeGreaterThan(0);
+    // On the field itself, not only in the bar.
+    expect(view.getAllByText(/^Enter a title/).length).toBeGreaterThan(1);
+    expect(view.getAllByText(/^Enter an address/).length).toBeGreaterThan(1);
     expect(view.calls.some((call) => call.procedure === "createStatusPage")).toBe(
       false,
     );
@@ -126,12 +128,12 @@ describe("StatusPageCreatePage", () => {
   it("shows a server refusal without leaving the editor", async () => {
     const view = await renderCreate({
       createStatusPage: async () => {
-        throw new Error("Slug already in use");
+        throw new Error("Address already in use");
       },
     });
     await typeTitle({ view, value: "Acme Status" });
     fireEvent.click(view.getByRole("button", { name: /create status page/i }));
-    expect(await view.findByText(/Slug already in use/)).toBeTruthy();
+    expect(await view.findByText(/Address already in use/)).toBeTruthy();
     expect(view.getByText("New status page")).toBeTruthy();
   });
 });

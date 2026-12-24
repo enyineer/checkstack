@@ -14,7 +14,7 @@ export function deletionPolicyLabel({
   return policy === "auto" ? "Delete removed items" : "Keep removed items";
 }
 
-/** A sync status as a capitalized phrase, matching the summary tiles. */
+/** A sync status as a capitalized phrase, as the list names it. */
 export function provenanceStatusLabel({
   status,
 }: {
@@ -28,17 +28,17 @@ export function provenanceStatusLabel({
       return "Error";
     }
     case "orphaned": {
-      return "Orphaned";
+      return "No longer in Git";
     }
   }
 }
 
 /**
- * A kind name split into words: `HealthCheck` is "Health check". A kind that is
- * a single word stays as written ("System").
+ * A kind name in words: `Healthcheck` and `HealthCheck` are "Health check". A
+ * kind that is a single word stays as written ("System").
  */
 export function kindLabel({ kind }: { kind: string }): string {
-  const words = kind.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").split(" ");
+  const words = kind.replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/([a-z])check$/, "$1 check").split(" ");
   const [first = "", ...rest] = words;
   return [first, ...rest.map((word) => word.toLowerCase())].join(" ");
 }

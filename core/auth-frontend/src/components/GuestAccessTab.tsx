@@ -1,20 +1,17 @@
 import React, { useMemo, useState } from "react";
-import { Check, Eye, Globe } from "lucide-react";
+import { Check } from "lucide-react";
 import {
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  Button,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
   CopyableValue,
-  CancelButton,
-  SearchInput,
-  QueryErrorState,
+  FormRow,
+  OptionCard,
+  OptionCardGroup,
   Panel,
+  QueryErrorState,
+  SettingsSaveBar,
   Spinner,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi } from "@checkstack/frontend-api";
@@ -26,13 +23,14 @@ import { RoleChangeDiffDialog } from "./access/RoleChangeDiffDialog";
 import { useRoleReviewFlow } from "./access/useRoleReviewFlow";
 import {
   buildCapabilityMatrix,
-  setSectionSelection,
-  toggleCapability,
+  effectiveOf,
 } from "./access/capability-matrix.logic";
 import {
   buildGuestAreas,
-  guestPresetDraft,
-  matchGuestPreset,
+  guestAccessDirty,
+  guestChoiceOf,
+  guestDraft,
+  type GuestChoice,
 } from "./access/guest-access.logic";
 
 export interface GuestAccessTabProps {
@@ -42,11 +40,9 @@ export interface GuestAccessTabProps {
 }
 
 /**
- * Settings > Teams and access > Guest access: "What can people see without
- * signing in?". Guest presets are one-click goals; the matrix below them is
- * limited to guest-safe capabilities. Every change goes through the same diff
- * review as any role. Private systems stay hidden from guests whatever is
- * chosen here.
+ * Settings > Teams and access > Guest access: what visitors who are not signed
+ * in can see. One choice, one "Save changes", and the same review as any role
+ * before it is written. Private systems stay hidden whatever is chosen here.
  */
 export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
   roles,
@@ -62,50 +58,43 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
   const anonymous = roles.find((role) => role.kind === "anonymous");
   const flow = useRoleReviewFlow({ catalog });
 
-  const [customOpen, setCustomOpen] = useState(false);
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
-  const [search, setSearch] = useState("");
+  // `undefined` while nothing was changed: the page then shows what is stored.
+  const [edited, setEdited] = useState<{
+    choice: GuestChoice;
+    selected: ReadonlySet<string>;
+  }>();
 
-  const state = useMemo(
+  const stored = useMemo(
     () =>
-      catalog ? matchGuestPreset({ catalog, role: anonymous }) : undefined,
+      catalog
+        ? {
+            choice: guestChoiceOf({ catalog, role: anonymous }),
+            selected: new Set(anonymous?.capabilities.added) as ReadonlySet<string>,
+          }
+        : undefined,
     [catalog, anonymous],
   );
-  const areas = useMemo(
-    () =>
-      catalog && anonymous
-        ? buildGuestAreas({
-            catalog,
-            effectiveIds: anonymous.capabilities.effective,
-          })
-        : [],
-    [catalog, anonymous],
-  );
-  const initialEffective = useMemo(
-    () => new Set(anonymous?.capabilities.effective),
-    [anonymous],
-  );
+  const current = edited ?? stored;
 
   const sections = useMemo(
     () =>
-      catalog
+      catalog && current?.choice === "custom"
         ? buildCapabilityMatrix({
             catalog,
-            selected,
-            initialEffective,
+            selected: current.selected,
+            initialEffective: new Set(anonymous?.capabilities.effective),
             held: rulesLoading ? undefined : accessRules,
             guestOnly: true,
             readOnly: !canUpdate.allowed,
-            search,
           })
         : [],
-    [catalog, selected, initialEffective, rulesLoading, accessRules, canUpdate.allowed, search],
+    [catalog, current, anonymous, rulesLoading, accessRules, canUpdate.allowed],
   );
 
   if (!canReadRoles) {
     return (
       <p className="text-muted-foreground">
-        You don't have access to view guest access.
+        Your role does not let you see this.
       </p>
     );
   }
@@ -114,280 +103,146 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
       <QueryErrorState
         error={catalogRead.error}
         onRetry={() => void catalogRead.refetch()}
-        resource="guest access"
+        resource="what visitors can see"
       />
     );
   }
-  if (!catalog || !anonymous || !state) {
-    return <Spinner label="Loading guest access..." />;
+  if (!catalog || !anonymous || !current) {
+    return <Spinner label="Loading what visitors can see..." />;
   }
 
-  const apply = ({
-    presetId,
-  }: {
-    presetId: string | undefined;
-  }): void => {
-    const preset = catalog.guestPresets.find((p) => p.id === presetId);
+  const draft = guestDraft({ ...current, catalog, role: anonymous });
+  const areas = buildGuestAreas({
+    catalog,
+    effectiveIds: [...effectiveOf({ selected: draft.addedCapabilities, catalog })],
+  });
+  const save = () =>
     void flow.review({
       roleId: anonymous.id,
       name: anonymous.name,
       description: anonymous.description ?? undefined,
-      draft: guestPresetDraft({ preset, role: anonymous }),
-      title: preset
-        ? `Let guests see "${preset.title}"?`
-        : "Turn off guest access?",
-      confirmLabel: preset ? "Apply" : "Turn off",
+      draft,
+      title: "Change what visitors can see?",
+      onSaved: () => setEdited(undefined),
     });
-  };
-
-  const openCustom = () => {
-    setSelected(
-      new Set(anonymous.capabilities.added),
-    );
-    setCustomOpen(true);
-  };
-
-  const reviewCustom = () => {
-    void flow.review({
-      roleId: anonymous.id,
-      name: anonymous.name,
-      description: anonymous.description ?? undefined,
-      draft: {
-        basePreset: "none",
-        addedCapabilities: [...selected].toSorted(),
-        removedCapabilities: [],
-        extraRules: [...anonymous.extraRules],
-      },
-      title: "Change what guests can see?",
-      confirmLabel: "Apply",
-      onSaved: () => setCustomOpen(false),
-    });
-  };
-
-  const homeUrl =
-    globalThis.location === undefined
-      ? "/"
-      : `${globalThis.location.origin}/`;
-  const currentPresetId = state.kind === "preset" ? state.preset.id : undefined;
 
   return (
     <div className="flex flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>What can people see without signing in?</CardTitle>
+          <CardTitle>What visitors who are not signed in can see</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <p className="max-w-prose text-sm text-muted-foreground">
-            Guests are visitors who are not signed in. Pick a goal and the
-            matching capabilities are set for you. Private systems stay hidden
-            from guests whatever you choose. Published status pages and wall
-            screens shared by link only open for guests while their capability
-            is on: &ldquo;Published pages only&rdquo; and &ldquo;Status
-            overview&rdquo; include them, the other goals do not.
+            Choose what people see before they sign in. Private systems always
+            stay hidden.
           </p>
-
-          <ul className="grid gap-3 md:grid-cols-2">
-            <li>
-              <GuestChoiceCard
-                id="none"
-                title="No guest access"
-                description="Guests see nothing. Published status pages and wall screens shared by link stop opening for people who are not signed in."
-                current={state.kind === "none"}
-                disabled={!canUpdate.allowed || state.kind === "none"}
-                onApply={() => apply({ presetId: undefined })}
-              />
-            </li>
+          <OptionCardGroup
+            ariaLabel="What visitors can see"
+            columns={2}
+            value={current.choice}
+            onValueChange={(choice) =>
+              setEdited({
+                choice,
+                // Choosing by hand starts from what is chosen now.
+                selected:
+                  choice === "custom" && current.choice !== "custom"
+                    ? new Set(draft.addedCapabilities)
+                    : current.selected,
+              })
+            }
+          >
+            <OptionCard
+              value="none"
+              title="Nothing"
+              description="They only see the sign-in page. Links to published status pages and wall screens stop working for them."
+              descriptionAs="description"
+              disabled={!canUpdate.allowed}
+            />
             {catalog.guestPresets.map((preset) => (
-              <li key={preset.id}>
-                <GuestChoiceCard
-                  id={preset.id}
-                  title={preset.title}
-                  description={preset.description}
-                  current={currentPresetId === preset.id}
-                  disabled={
-                    !canUpdate.allowed || currentPresetId === preset.id
-                  }
-                  onApply={() => apply({ presetId: preset.id })}
-                />
-              </li>
-            ))}
-          </ul>
-
-          {state.kind === "custom" && (
-            <Alert tone="info">
-              <AlertContent>
-                <AlertDescription>
-                  Guests currently have a hand-picked set of capabilities that
-                  matches none of these goals. Applying a goal replaces it.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>What a guest sees today</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {areas.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Nothing. Guests who open Checkstack land on the sign-in page, and
-              published status pages and wall screens shared by link do not
-              open for them.
-            </p>
-          ) : (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {areas.map((area) => (
-                <Panel as="li" key={area.pluginId}>
-                  <p className="text-sm font-semibold text-foreground">
-                    {area.title}
-                  </p>
-                  <ul className="mt-1 flex flex-col gap-0.5">
-                    {area.capabilities.map((capability) => (
-                      <li
-                        key={capability.id}
-                        className="flex items-start gap-1.5 text-xs text-muted-foreground"
-                      >
-                        <Check
-                          className="mt-0.5 h-3 w-3 shrink-0"
-                          aria-hidden
-                        />
-                        <span>
-                          <span className="text-foreground">
-                            {capability.title}.
-                          </span>{" "}
-                          {capability.description}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </Panel>
-              ))}
-            </ul>
-          )}
-
-          <Alert tone="info">
-            <AlertIcon>
-              <Eye className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent>
-              <AlertDescription>
-                <span className="font-medium text-foreground">
-                  Preview as guest.
-                </span>{" "}
-                The list above is exactly what the guest role allows. To see
-                the real pages, open this address in a private window where you
-                are not signed in. Your own browser shows your signed-in view.
-              </AlertDescription>
-              <CopyableValue
-                value={homeUrl}
-                noun="Home page link"
-                className="mt-2"
-              />
-            </AlertContent>
-          </Alert>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Choose capabilities yourself</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          {customOpen ? (
-            <>
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <p className="max-w-prose text-xs text-muted-foreground">
-                  Only guest-safe capabilities are listed. Capabilities that
-                  show data to signed-in people only cannot be given to guests.
-                </p>
-                <SearchInput
-                  className="w-full sm:w-64"
-                  what="capabilities"
-                  value={search}
-                  onValueChange={setSearch}
-                />
-              </div>
-              <CapabilityMatrix
-                idPrefix="guest-cap"
-                sections={sections}
-                onToggle={({ row, on }) =>
-                  setSelected((s) => toggleCapability({ selected: s, row, on }))
-                }
-                onToggleSection={({ section, on }) =>
-                  setSelected((s) =>
-                    setSectionSelection({ selected: s, section, on }),
-                  )
-                }
-              />
-              <div className="flex justify-end gap-2">
-                <CancelButton onClick={() => setCustomOpen(false)} />
-                <Button
-                  type="button"
-                  onClick={reviewCustom}
-                  disabled={!canUpdate.allowed}
-                >
-                  Review changes
-                </Button>
-              </div>
-            </>
-          ) : (
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="max-w-prose text-sm text-muted-foreground">
-                None of the goals fits? Tick the guest-safe capabilities one by
-                one.
-              </p>
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
+              <OptionCard
+                key={preset.id}
+                value={preset.id}
+                title={preset.title}
+                description={preset.description}
+                descriptionAs="description"
                 disabled={!canUpdate.allowed}
-                onClick={openCustom}
-              >
-                <Globe className="mr-2 h-4 w-4" />
-                Choose capabilities
-              </Button>
-            </div>
+              />
+            ))}
+            <OptionCard
+              value="custom"
+              title="Choose yourself"
+              description="Tick each thing they can see."
+              descriptionAs="description"
+              disabled={!canUpdate.allowed}
+            />
+          </OptionCardGroup>
+          {current.choice === "custom" && (
+            <CapabilityMatrix
+              idPrefix="guest-cap"
+              sections={sections}
+              selected={current.selected}
+              onSelectedChange={(selected) => setEdited({ choice: "custom", selected })}
+            />
+          )}
+          {canUpdate.allowed && (
+            <SettingsSaveBar
+              dirty={guestAccessDirty({ draft, catalog, role: anonymous })}
+              pending={flow.saving}
+              onSave={save}
+              onDiscard={() => setEdited(undefined)}
+            />
           )}
         </CardContent>
       </Card>
+
+      {current.choice !== "custom" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>What this means</CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            {areas.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Visitors only see the sign-in page.
+              </p>
+            ) : (
+              <ul className="grid gap-3 sm:grid-cols-2">
+                {areas.map((area) => (
+                  <Panel as="li" key={area.title}>
+                    <p className="text-sm font-semibold text-foreground">
+                      {area.title}
+                    </p>
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {area.capabilities.map((capability) => (
+                        <li
+                          key={capability.id}
+                          className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                        >
+                          <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                          <span>{capability.title}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </Panel>
+                ))}
+              </ul>
+            )}
+            <FormRow
+              label="See it as a visitor"
+              group
+              hint="Open this address in a private window, where you are not signed in."
+            >
+              <CopyableValue
+                value={`${globalThis.location?.origin ?? ""}/`}
+                noun="home page address"
+              />
+            </FormRow>
+          </CardContent>
+        </Card>
+      )}
 
       <RoleChangeDiffDialog {...flow.dialogProps} />
     </div>
   );
 };
-
-const GuestChoiceCard: React.FC<{
-  id: string;
-  title: string;
-  description: string;
-  current: boolean;
-  disabled: boolean;
-  onApply: () => void;
-}> = ({ id, title, description, current, disabled, onApply }) => (
-  <div
-    className={`flex h-full flex-col gap-2 rounded-lg border bg-card p-[var(--d-pad)] ${
-      current ? "border-border-strong" : "border-border"
-    }`}
-  >
-    <div className="flex items-center gap-2">
-      <p className="text-sm font-semibold text-foreground">{title}</p>
-    </div>
-    <p className="text-xs text-muted-foreground">{description}</p>
-    <div className="mt-auto flex justify-end">
-      <Button
-        type="button"
-        size="sm"
-        variant={current ? "secondary" : "primary"}
-        disabled={disabled}
-        onClick={onApply}
-        aria-label={`${current ? "In use" : "Apply"}: ${title}`}
-        data-guest-preset={id}
-      >
-        {current ? "In use" : "Apply"}
-      </Button>
-    </div>
-  </div>
-);

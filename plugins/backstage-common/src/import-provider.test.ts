@@ -113,7 +113,14 @@ describe("buildBackstageSystemManifest", () => {
   });
 });
 
-describe("planBackstageImport (dry run)", () => {
+/** A system an earlier sync created, last applied with `content`. */
+const managed = ({ name, title, content }: { name: string; title?: string; content?: string }) => ({
+  name,
+  ...(title === undefined ? {} : { title }),
+  isUnchanged: (args: { content: string }) => args.content === content,
+});
+
+describe("planBackstageImport (preview)", () => {
   const namespaces = ["default"];
   const kinds = ["component"];
 
@@ -125,20 +132,26 @@ describe("planBackstageImport (dry run)", () => {
       ],
       namespaces,
       kinds,
-      managedEntityNames: [
-        foldBackstageEntityName({
-          sourceRef: catalogEntitySourceRef({
-            entity: entity({ metadata: { name: "payments-api", namespace: "default" } }),
+      managed: [
+        managed({
+          name: foldBackstageEntityName({
+            sourceRef: catalogEntitySourceRef({
+              entity: entity({ metadata: { name: "payments-api", namespace: "default" } }),
+            }),
           }),
         }),
-        "backstage-default-component-gone-000000",
+        managed({ name: "backstage-default-component-gone-000000", title: "Old checkout" }),
       ],
     });
     expect(plan.create.map((entry) => entry.entityRef)).toEqual(["component:default/search"]);
     expect(plan.update.map((entry) => entry.entityRef)).toEqual([
       "component:default/payments-api",
     ]);
-    expect(plan.orphan).toEqual(["backstage-default-component-gone-000000"]);
+    // A system that lost its entity is named, not only its key.
+    expect(plan.orphan).toEqual([
+      { systemName: "Old checkout", systemKey: "backstage-default-component-gone-000000" },
+    ]);
+    expect(plan.summary).toBe("1 new, 1 changed, 1 no longer in Backstage");
     expect(plan.create[0]?.summary).toContain("Create system");
     // The display name comes from the entity, the stable key stays the folded id.
     expect(plan.update[0]?.systemName).toBe("payments-api");
@@ -152,12 +165,29 @@ describe("planBackstageImport (dry run)", () => {
     expect(plan.update[0]?.summary).toContain("payments-api");
   });
 
+  it("counts what the last sync already applied instead of calling it changed", () => {
+    const current = entity({ metadata: { name: "payments-api", namespace: "default", annotations: { "checkstack.dev/import": "true" } } });
+    const plan = planBackstageImport({
+      entities: [current],
+      namespaces,
+      kinds,
+      managed: [
+        managed({
+          name: foldBackstageEntityName({ sourceRef: catalogEntitySourceRef({ entity: current }) }),
+          content: buildBackstageSystemManifest({ entity: current }),
+        }),
+      ],
+    });
+    expect(plan.update).toEqual([]);
+    expect(plan.unchangedCount).toBe(1);
+  });
+
   it("ignores an entity outside the allow-list", () => {
     const plan = planBackstageImport({
       entities: [entity({ kind: "API" })],
       namespaces,
       kinds,
-      managedEntityNames: [],
+      managed: [],
     });
     expect(plan.create).toEqual([]);
   });

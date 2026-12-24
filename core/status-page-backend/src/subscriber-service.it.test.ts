@@ -136,7 +136,7 @@ async function insertPage(
       opts.enabled ?? false,
       opts.quota ?? null,
       opts.verificationRequired ?? true,
-      opts.publishedLayout ? JSON.stringify(opts.publishedLayout) : null,
+      JSON.stringify(opts.publishedLayout ?? []),
     ],
   );
 }
@@ -302,14 +302,59 @@ describe.skipIf(!isIntegrationEnabled())(
 
     // ----- per-page hourly quota -----
 
-    it("enforces the page's CONFIGURED hourly quota (quota=2 drops the 3rd)", async () => {
+    it("enforces the page's CONFIGURED hourly quota (quota=2 refuses the 3rd)", async () => {
       await insertPage("p1", { enabled: true, quota: 2 });
-      for (const email of ["a@x.com", "b@x.com", "c@x.com"]) {
+      for (const email of ["a@x.com", "b@x.com"]) {
         expect(await service.subscribe({ slug: "slug-p1", email })).toEqual({
           ok: true,
         });
       }
+      // The answer is the same for a new address and a known one, so it never
+      // tells who is subscribed.
+      const refused = { ok: false, reason: "tryLater" } as const;
+      expect(await service.subscribe({ slug: "slug-p1", email: "c@x.com" })).toEqual(refused);
+      expect(await service.subscribe({ slug: "slug-p1", email: "a@x.com" })).toEqual(refused);
       expect(await subscriberCount("p1")).toBe(2);
+    });
+
+    it("takes no address for an unpublished page or one for signed-in people, and does not say so", async () => {
+      await insertPage("p1", { enabled: true });
+      await insertPage("p2", { enabled: true });
+      await pool.query(`UPDATE status_pages SET published_layout = NULL WHERE id = 'p1'`);
+      await pool.query(`UPDATE status_pages SET visibility = 'authenticated' WHERE id = 'p2'`);
+      for (const id of ["p1", "p2"]) {
+        expect(await service.subscribe({ slug: `slug-${id}`, email: "a@x.com" })).toEqual({
+          ok: true,
+        });
+        expect(await subscriberCount(id)).toBe(0);
+      }
+      expect(sentEmails).toHaveLength(0);
+    });
+
+    // ----- links from a mail -----
+
+    it("a confirmation link works again, a replaced or made-up one does not", async () => {
+      await insertPage("p1", { enabled: true });
+      await service.subscribe({ slug: "slug-p1", email: "a@x.com" });
+      const token = (await getSubscriber("p1", "a@x.com"))!.verificationToken!;
+      expect(await service.verify({ token })).toEqual({ ok: true });
+      // A second click (or a mail scanner that was first) is not an error.
+      expect(await service.verify({ token })).toEqual({ ok: true });
+      expect(await service.verify({ token: "made-up" })).toEqual({
+        ok: false,
+        reason: "unknown",
+      });
+      await pool.query(`DELETE FROM status_page_subscribers`);
+      expect(await service.verify({ token })).toEqual({ ok: false, reason: "unknown" });
+    });
+
+    it("a confirmation link of a page that no longer sends mails says so and confirms nothing", async () => {
+      await insertPage("p1", { enabled: true });
+      await service.subscribe({ slug: "slug-p1", email: "a@x.com" });
+      const token = (await getSubscriber("p1", "a@x.com"))!.verificationToken!;
+      await pool.query(`UPDATE status_pages SET email_subscriptions_enabled = false`);
+      expect(await service.verify({ token })).toEqual({ ok: false, reason: "closed" });
+      expect((await getSubscriber("p1", "a@x.com"))?.verified).toBe(false);
     });
 
     it("uses the platform default when the quota is unset (null)", async () => {
@@ -576,19 +621,19 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(await subscriberCount("pu")).toBe(0);
     });
 
-    it("unsubscribe is a no-op when the page has email subscriptions disabled (row survives, dormant)", async () => {
+    it("unsubscribe works although the page has turned mails off", async () => {
       await insertPage("pd", { enabled: false });
       await insertSubscriber({ id: "u2", pageId: "pd", email: "b@x.com" });
       const res = await service.unsubscribe({ token: "unsub-u2" });
       expect(res).toEqual({ ok: true });
-      expect(await subscriberCount("pd")).toBe(1);
+      expect(await subscriberCount("pd")).toBe(0);
     });
 
-    it("unsubscribe with an unknown token is a constant-time no-op", async () => {
+    it("unsubscribe with an unknown token removes nobody and says so", async () => {
       await insertPage("pu2", { enabled: true });
       await insertSubscriber({ id: "u3", pageId: "pu2", email: "c@x.com" });
       const res = await service.unsubscribe({ token: "does-not-exist" });
-      expect(res).toEqual({ ok: true });
+      expect(res).toEqual({ ok: false, reason: "unknown" });
       expect(await subscriberCount("pu2")).toBe(1);
     });
   },

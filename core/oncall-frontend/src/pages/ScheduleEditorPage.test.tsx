@@ -67,6 +67,11 @@ const api = ({ getFails = false }: { getFails?: boolean } = {}) =>
     },
     createSchedule: async () => ({ id: "sched-new" }),
     updateSchedule: async () => ({ id: "sched-1" }),
+    whoIsOnCallForSchedules: async () => ({
+      schedules: {
+        "sched-1": { current: [{ userId: "u1", name: "Alice" }], unknownReason: null },
+      },
+    }),
     listAttachmentsForSchedule: async () => [],
     listPolicies: async () => [],
   });
@@ -164,6 +169,10 @@ describe("schedule editor: edit", () => {
     expect(timeline.textContent).toContain("On call");
     // The rotation produces shifts for Alice and Bob in the next 14 days.
     expect(timeline.textContent).toMatch(/Alice|Bob/);
+    // Who is on call now stands under the title, before any scrolling (GH-64).
+    await waitFor(() =>
+      expect(view.container.textContent).toContain("On call now: Alice"),
+    );
     for (const section of ["Overrides", "Attached to"]) {
       expect(
         view.getByRole("heading", { name: section, level: 2 }),

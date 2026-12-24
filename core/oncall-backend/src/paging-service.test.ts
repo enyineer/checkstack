@@ -677,7 +677,7 @@ describe("external alert hand-off", () => {
       (e) => e.pageId === result.pageId && e.type === "sync_failed",
     );
     expect(failure?.detail).toBe(
-      "Raising the page in the external alert provider failed",
+      "Raising the alert in the other tool failed",
     );
     expect(failure?.detail).not.toContain("provider down");
   });

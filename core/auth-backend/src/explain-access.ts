@@ -116,7 +116,7 @@ function permissionName({
   return name ? `"${name}"` : "the required permission";
 }
 
-/** "Guest access does not include ..." / "Alice has no role that includes ...". */
+/** "... is not turned on for visitors" / "Alice has no role that includes ...". */
 function lacksText({
   principal,
   name,
@@ -126,7 +126,7 @@ function lacksText({
 }): string {
   switch (principal.type) {
     case "guest": {
-      return `Guest access does not include ${name}.`;
+      return `${name} is not turned on for visitors who are not signed in.`;
     }
     case "role": {
       return `${principal.label} does not include ${name}.`;
@@ -162,7 +162,7 @@ function describeGrantingRoles({
   return {
     label,
     detail: wildcard
-      ? `${label} grants every permission, so it includes ${name}.`
+      ? `${label} allows everything, so it includes ${name}.`
       : `${label} includes ${name}.`,
     advanced: wildcard
       ? `Granted by the wildcard rule * (covers ${ruleId}).`
@@ -194,19 +194,19 @@ function globalRuleOption({
   if (principal.type === "guest") {
     if (capability && !capability.publicSafe) {
       return {
-        label: "Not available to guests",
-        detail: `${name} is not guest-safe, so it cannot be given to guests. Give the person an account and a role that includes it.`,
+        label: "Not possible for visitors",
+        detail: `Only people who are signed in may have ${name}. Give the person an account and a role that includes it.`,
         advanced,
       };
     }
     const presets = ruleContext?.guestPresets ?? [];
     const via =
       presets.length > 0
-        ? ` The guest ${presets.length === 1 ? "goal" : "goals"} ${presets.map((p) => `"${p}"`).join(", ")} ${presets.length === 1 ? "includes" : "include"} it.`
+        ? ` The ${presets.length === 1 ? "choice" : "choices"} ${presets.map((p) => `"${p}"`).join(", ")} ${presets.length === 1 ? "includes" : "include"} it.`
         : "";
     return {
-      label: "Enable it for guests",
-      detail: `Turn on ${name} under Settings > Guest access${capability ? " (it is guest-safe)" : " (only guest-safe capabilities can be turned on)"}.${via}`,
+      label: "Turn it on for visitors",
+      detail: `Turn on ${name} under Settings > Visitors.${via}`,
       advanced,
     };
   }
@@ -220,7 +220,7 @@ function globalRuleOption({
   const preset = presetForCapabilityLevel({ level: capability?.level });
   return {
     label: "Give a role that includes it",
-    detail: `Give ${principal.label} a role that includes ${name}: add it to a custom role they hold${preset ? `, or assign the ${preset} preset, which includes it` : ""}.`,
+    detail: `Give ${principal.label} a role that includes ${name}: add it to a role of theirs${preset ? `, or give them the ${preset} role, which includes it` : ""}.`,
     advanced,
   };
 }
@@ -349,8 +349,8 @@ export function explainObjectAccess({
     if (principal.type === "guest") {
       sources.push({
         kind: "public",
-        label: "Guest access",
-        detail: `Guest access includes ${name} and ${object.label} is not private.`,
+        label: "Visitors who are not signed in",
+        detail: `${name} is turned on for visitors and ${object.label} is not private.`,
         advanced: `Rule ${ruleId}.`,
       });
     } else {
@@ -388,7 +388,7 @@ export function explainObjectAccess({
       blockers.push({
         kind: "no-role",
         label: "No team role",
-        detail: `${principal.label} has no role satisfying ${action} on ${object.label}${object.inherited ? " or on a system it is attached to" : ""}.`,
+        detail: `${principal.label} has no role that lets it ${action} ${object.label}${object.inherited ? " or on a system it is attached to" : ""}.`,
       });
     } else if (principal.teams.length === 0) {
       if (isPrivate || principal.type === "user" || principal.type === "application") {
@@ -405,7 +405,7 @@ export function explainObjectAccess({
       blockers.push({
         kind: "no-role",
         label: "No team role",
-        detail: `None of ${principal.label}'s teams (${principal.teams.map((t) => t.name).join(", ")}) has a role satisfying ${action} on ${object.label}${object.inherited ? " or on a system it is attached to" : ""}.`,
+        detail: `None of ${principal.label}'s teams (${principal.teams.map((t) => t.name).join(", ")}) has a role that lets it ${action} ${object.label}${object.inherited ? " or on a system it is attached to" : ""}.`,
       });
     }
   }
@@ -456,7 +456,7 @@ export function explainObjectAccess({
   if (options.length === 0 && principal.type === "guest") {
     options.push({
       label: "Make it not private",
-      detail: `Guests can never reach a private object. Remove its private setting so it is open to everyone who holds ${name}, or sign in with an account in a team that has a role on it.`,
+      detail: `Visitors can never reach something private. Turn off "Private" so everyone who has ${name} can open it, or sign in with an account in a team that has a role on it.`,
     });
   }
   if (options.length === 0) {
@@ -491,18 +491,18 @@ export function explainRuleHeld({
   if (principal.type === "team") {
     return {
       allowed: false,
-      summary: `${principal.label} cannot use ${name}: teams hold roles on resources, not permissions of their own.`,
+      summary: `${principal.label} cannot use ${name}: a team can only work on the things it was given, it has no permissions of its own.`,
       sources: [],
       blockers: [
         {
           kind: "other",
-          label: "Teams hold no global permissions",
-          detail: `A team's access is its role on resources (and what is attached to them); ${name} is a global permission granted through a role.`,
+          label: "Teams have no permissions of their own",
+          detail: `A team can work on the things it was given and on what belongs to them. ${name} comes from a person's role.`,
           advanced,
         },
       ],
       missing: {
-        cheapestFix: `Give the team's members a role that includes ${name}; a team role cannot grant it.`,
+        cheapestFix: `Give the team's members a role that includes ${name}; a team role cannot give it.`,
         options: [
           {
             label: "Give its members a role that includes it",
@@ -520,7 +520,7 @@ export function explainRuleHeld({
       allowed: true,
       summary:
         principal.type === "guest"
-          ? `Guests can use ${name}: ${granted.detail}`
+          ? `Visitors can use ${name}: ${granted.detail}`
           : `${principal.label} can use ${name}: ${granted.detail}`,
       sources: [
         {
@@ -565,14 +565,14 @@ export function explainCapability({
   if (principal.type === "team") {
     return {
       allowed: false,
-      summary: `${principal.label} cannot hold "${capability.title}": teams hold roles on resources, not capabilities.`,
+      summary: `${principal.label} cannot have "${capability.title}": a team can only work on the things it was given, it has no permissions of its own.`,
       sources: [],
       blockers: [
         {
           kind: "other",
-          label: "Teams hold no capabilities",
+          label: "Teams have no permissions of their own",
           detail:
-            "Capabilities are granted through roles. A team's access is its role on resources (and what is attached to them).",
+            "A team can work on the things it was given and on what belongs to them. This permission comes from a person's role.",
           advanced: ruleIdsAdvanced,
         },
       ],
@@ -595,8 +595,8 @@ export function explainCapability({
   if (principal.type === "guest" && !capability.publicSafe) {
     blockers.push({
       kind: "other",
-      label: "Not guest-safe",
-      detail: `"${capability.title}" is not guest-safe, so guests cannot be given it.`,
+      label: "Not possible for visitors",
+      detail: `Only people who are signed in may have "${capability.title}".`,
       advanced: ruleIdsAdvanced,
     });
   }
@@ -610,8 +610,8 @@ export function explainCapability({
       allowed: true,
       summary:
         principal.type === "guest"
-          ? `Guests hold "${capability.title}": guest access includes everything it needs.`
-          : `${principal.label} holds "${capability.title}": ${label} includes everything it needs.`,
+          ? `Visitors have "${capability.title}": everything it needs is turned on for them.`
+          : `${principal.label} has "${capability.title}": ${label} includes everything it needs.`,
       sources: [
         {
           kind: principal.type === "guest" ? "public" : "role",
@@ -648,7 +648,7 @@ export function explainCapability({
   const options = [{ ...option, advanced: ruleIdsAdvanced }];
   return {
     allowed: false,
-    summary: `${principal.label} cannot hold "${capability.title}": ${blockers[0]!.detail}`,
+    summary: `${principal.label} cannot have "${capability.title}": ${blockers[0]!.detail}`,
     sources: [],
     blockers,
     missing: { cheapestFix: options[0]!.detail, options },
@@ -798,21 +798,21 @@ export async function explainProcedure({
   if (principal.type === "guest" && procedure.userType !== "public") {
     return {
       allowed: false,
-      summary: `Guests cannot call ${procedure.name}: it needs a signed-in caller.`,
+      summary: `Visitors cannot call ${procedure.name}: it needs a signed-in caller.`,
       sources: [],
       blockers: [
         {
           kind: "other",
           label: "Sign-in required",
-          detail: `${procedure.name} is not a public procedure, so guests are rejected before any rule is checked.`,
+          detail: `${procedure.name} is not a public procedure, so only people who are signed in can call it.`,
         },
       ],
       missing: {
-        cheapestFix: "Sign in with an account that holds the access this needs.",
+        cheapestFix: "Sign in with an account that has the access this needs.",
         options: [
           {
             label: "Sign in",
-            detail: "Guests can only call public procedures; sign in with an account.",
+            detail: "Visitors can only call public procedures; sign in with an account.",
           },
         ],
       },
@@ -822,12 +822,12 @@ export async function explainProcedure({
   if (procedure.ruleIds.length === 0 || !gate) {
     return {
       allowed: true,
-      summary: `${principal.label} can ${subject}: it needs no access rule.`,
+      summary: `${principal.label} can ${subject}: it needs no permission.`,
       sources: [
         {
           kind: "role",
-          label: "No rule needed",
-          detail: `${procedure.name} declares no access rule; any caller it accepts may use it (it may still narrow results to what the caller can see).`,
+          label: "No permission needed",
+          detail: `${procedure.name} needs no permission. The answer may still be limited to what the caller can see.`,
         },
       ],
       blockers: [],
@@ -964,7 +964,7 @@ export async function explainProcedure({
               {
                 kind: "team",
                 label: "Team create grant",
-                detail: `A team of ${principal.label} holds the create capability for ${gate.objectType}.`,
+                detail: `A team of ${principal.label} may create ${gate.objectType}.`,
               },
             ],
             blockers: [],
@@ -993,12 +993,12 @@ export async function explainProcedure({
       main = grant
         ? {
             allowed: true,
-            summary: `${principal.label} can ${subject}: a team holds a role on ${gate.objectType}.`,
+            summary: `${principal.label} can ${subject}: a team of theirs has a role on ${gate.objectType}.`,
             sources: [
               {
                 kind: "team",
                 label: "Team role",
-                detail: `A team of ${principal.label} holds a role satisfying ${gate.action} on at least one ${gate.objectType} (or on a system it attaches to).`,
+                detail: `A team of ${principal.label} has a role that lets it ${gate.action} at least one ${gate.objectType} (or on a system it attaches to).`,
               },
             ],
             blockers: [],

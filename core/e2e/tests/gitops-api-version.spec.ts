@@ -17,7 +17,9 @@ const NAV_TIMEOUT = 15_000;
 const kindDetailTab = (page: Page, name: string) =>
   page.getByRole("radiogroup", { name: "Kind details" }).getByRole("radio", { name, exact: true });
 
-test.use({ viewport: { width: 1440, height: 900 } });
+// The light theme comes from the browser: the choice in Appearance is stored for
+// the admin all specs share, and would switch the theme under a parallel spec.
+test.use({ viewport: { width: 1440, height: 900 }, colorScheme: "light" });
 
 /** Where a screenshot goes when SHOTS_DIR is set (CI leaves it unset). */
 function shotPath(name: string): string | undefined {
@@ -28,15 +30,6 @@ test.describe("GitOps manifests advertise apiVersion v1", () => {
   test("kind page, examples and validate panel all write checkstack.io/v1", async ({
     page,
   }) => {
-    // Apply the light theme through the UI (the backend stores it per user).
-    await page.goto("/settings/appearance");
-    const theme = page.getByRole("radiogroup", { name: "Theme" });
-    await expect(theme).toBeVisible({ timeout: NAV_TIMEOUT });
-    await theme.getByRole("radio", { name: "Light" }).click();
-    await expect(page.locator("html")).toHaveClass(/(?:^|\s)light(?:\s|$)/, {
-      timeout: NAV_TIMEOUT,
-    });
-
     // The kind page shows the apiVersion badge as v1, never the alias.
     await page.goto("/settings/developer/kind-registry?kind=System");
     await expect(

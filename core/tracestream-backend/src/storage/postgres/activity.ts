@@ -1,5 +1,6 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import { eq, inArray, sql } from "drizzle-orm";
+import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import * as schema from "../../schema";
 import { traceStreamActivity } from "../../schema";
 import type { ActivityStore, TraceStreamActivity } from "../ports";
@@ -11,7 +12,7 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
     async touch({
       streamId,
       receivedAt,
-      rateEstimate,
+      received,
       droppedSpans = 0,
       droppedTraces = 0,
     }) {
@@ -20,7 +21,7 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
         .values({
           streamId,
           lastReceivedAt: receivedAt,
-          approxSpansPerMinute: Math.round(rateEstimate),
+          approxSpansPerMinute: received,
           droppedSpansCount: droppedSpans,
           droppedTracesCount: droppedTraces,
         })
@@ -28,7 +29,12 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
           target: [traceStreamActivity.streamId],
           set: {
             lastReceivedAt: sql`greatest(${traceStreamActivity.lastReceivedAt}, excluded.last_received_at)`,
-            approxSpansPerMinute: sql`excluded.approx_spans_per_minute`,
+            approxSpansPerMinute: rateAfterFlushSql({
+              rate: traceStreamActivity.approxSpansPerMinute,
+              lastFlushAt: traceStreamActivity.lastReceivedAt,
+              flushAt: sql`excluded.last_received_at`,
+              received: sql`excluded.approx_spans_per_minute`,
+            }),
             droppedSpansCount: sql`${traceStreamActivity.droppedSpansCount} + excluded.dropped_spans_count`,
             droppedTracesCount: sql`${traceStreamActivity.droppedTracesCount} + excluded.dropped_traces_count`,
           },
@@ -58,7 +64,7 @@ export function createActivityStore({ runner }: { runner: Runner }): ActivitySto
       return {
         streamId: row.streamId,
         lastReceivedAt: row.lastReceivedAt,
-        approxSpansPerMinute: Number(row.approxSpansPerMinute),
+        approxSpansPerMinute: Math.round(row.approxSpansPerMinute),
         droppedSpansCount: Number(row.droppedSpansCount),
         droppedTracesCount: Number(row.droppedTracesCount),
         droppedInTransitCount: Number(row.droppedInTransitCount),

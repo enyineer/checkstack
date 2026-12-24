@@ -103,7 +103,7 @@ describe("rule text", () => {
 
   it("states the system-level rule without em dashes", () => {
     const text = attachedThingsRuleText();
-    expect(text).toContain("follows the teams listed here");
+    expect(text).toContain("The same teams and roles count for everything attached");
     expect(text).toContain("every one");
     expect(text).not.toContain("—");
   });

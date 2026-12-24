@@ -4,5 +4,6 @@ export * from "./derive-tap";
 export * from "./hooks";
 export * from "./services";
 export * from "./sink-guards";
+export * from "./current-rate";
 export * from "./environment-validation";
 export * from "./push-token-lookup";

@@ -1,119 +1,178 @@
-import React from "react";
-import { AlertTriangle, Lock } from "lucide-react";
+import React, { useState } from "react";
+import { Lock } from "lucide-react";
 import {
   Badge,
   Button,
   Checkbox,
+  Disclosure,
+  FactList,
   Label,
-  Subheading,
+  SearchInput,
 } from "@checkstack/ui";
 import type { CapabilityLevel } from "@checkstack/common";
 import {
+  CAPABILITY_LEVELS,
+  capabilityLevelLabel,
   describeLock,
+  matrixTotals,
   sectionToggleState,
+  setSectionSelection,
+  toggleCapability,
+  visibleSections,
   type MatrixRow,
   type MatrixSection,
 } from "./capability-matrix.logic";
 
-const LEVEL_LABEL: Record<CapabilityLevel, string> = {
-  view: "View",
-  operate: "Operate",
-  edit: "Edit",
-  admin: "Admin",
-};
-
 export interface CapabilityMatrixProps {
+  /** Every section with every row; the matrix does the searching itself. */
   sections: readonly MatrixSection[];
-  onToggle: (params: { row: MatrixRow; on: boolean }) => void;
-  onToggleSection: (params: { section: MatrixSection; on: boolean }) => void;
+  /** The permissions ticked directly. */
+  selected: ReadonlySet<string>;
+  onSelectedChange: (selected: ReadonlySet<string>) => void;
   /** Prefix for element ids, unique per matrix on a page. */
   idPrefix?: string;
-  emptyText?: string;
 }
 
 /**
- * The capability matrix: one card per feature, one row per capability with its
- * title, a one-line description, a level badge and a checkbox. A locked row
- * says why (needed by another capability, or not yours to hand out); an
- * admin-level row carries a warning. Pure rendering: `buildCapabilityMatrix`
- * decides every state.
+ * What a role allows: one closed line per feature with how much of it is
+ * ticked, open where there is a choice already. The levels are explained once,
+ * at the top. A row that cannot be changed says why. `buildCapabilityMatrix`
+ * decides every state; nothing is stored until the page's own Save.
  */
 export const CapabilityMatrix: React.FC<CapabilityMatrixProps> = ({
   sections,
-  onToggle,
-  onToggleSection,
+  selected,
+  onSelectedChange,
   idPrefix = "cap",
-  emptyText = "No capabilities match.",
 }) => {
-  if (sections.length === 0) {
-    return <p className="text-sm text-muted-foreground">{emptyText}</p>;
-  }
+  const [search, setSearch] = useState("");
+  const [selectedOnly, setSelectedOnly] = useState(false);
+  // What the reader opened or closed themselves; the rest follows the choice.
+  const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
+  const filtering = search.trim() !== "" || selectedOnly;
+  const shown = visibleSections({ sections, search, selectedOnly });
+  const totals = matrixTotals({ sections });
+  const usedLevels = CAPABILITY_LEVELS.filter(({ level }) =>
+    sections.some((section) =>
+      section.rows.some((row) => row.capability.level === level),
+    ),
+  );
+
   return (
     <div className="flex flex-col gap-3">
-      {sections.map((section) => {
-        const state = sectionToggleState({ section });
-        const hasFree = section.rows.some((row) => !row.lock);
-        return (
-          <section
-            key={section.pluginId}
-            aria-label={section.title}
-            className="rounded-lg border border-border bg-card"
-          >
-            <header className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
-              <div className="flex items-baseline gap-2">
-                <Subheading headingLevel={4}>{section.title}</Subheading>
-                <span className="text-xs tabular-nums text-muted-foreground">
-                  {section.checkedCount} of {section.rows.length}
-                </span>
-              </div>
-              {hasFree && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() =>
-                    onToggleSection({ section, on: state !== "all" })
+      <FactList
+        size="sm"
+        labelWidth="5rem"
+        facts={usedLevels.map(({ label, meaning }) => ({ label, value: meaning }))}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <SearchInput
+          className="w-full sm:w-72"
+          what="permissions"
+          value={search}
+          onValueChange={setSearch}
+        />
+        <Label className="flex items-center gap-2 text-sm" htmlFor={`${idPrefix}-selected-only`}>
+          <Checkbox
+            id={`${idPrefix}-selected-only`}
+            checked={selectedOnly}
+            onCheckedChange={setSelectedOnly}
+          />
+          Selected only
+        </Label>
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {search.trim() === "" ? "Nothing is selected yet." : "No permission matches your search."}
+        </p>
+      ) : (
+        <div className="divide-y divide-border rounded-lg border border-border bg-card">
+          {shown.map((section) => {
+            const state = sectionToggleState({ section });
+            const open = filtering || (toggled[section.title] ?? section.checkedCount > 0);
+            const setOpen = (next: boolean) =>
+              setToggled((current) => ({ ...current, [section.title]: next }));
+            return (
+              <section key={section.title} aria-label={section.title}>
+                <Disclosure
+                  variant="row"
+                  label={section.title}
+                  summary={`${section.checkedCount} of ${section.total}`}
+                  open={open}
+                  onOpenChange={setOpen}
+                  trailing={
+                    open && !filtering && section.rows.some((row) => !row.lock) ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setOpen(true);
+                          onSelectedChange(
+                            setSectionSelection({ selected, section, on: state !== "all" }),
+                          );
+                        }}
+                      >
+                        {state === "all" ? "Clear all" : "Select all"}
+                        <span className="sr-only"> in {section.title}</span>
+                      </Button>
+                    ) : undefined
                   }
                 >
-                  {state === "all" ? "Clear all" : "Select all"}
-                  <span className="sr-only"> in {section.title}</span>
-                </Button>
-              )}
-            </header>
-            <ul className="divide-y divide-border">
-              {section.rows.map((row) => (
-                <CapabilityRow
-                  key={row.capability.id}
-                  row={row}
-                  idPrefix={idPrefix}
-                  onToggle={onToggle}
-                />
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+                  <ul className="divide-y divide-border border-t border-border">
+                    {section.rows.map((row) => (
+                      <CapabilityRow
+                        key={row.capability.id}
+                        row={row}
+                        idPrefix={idPrefix}
+                        onToggle={(on) => {
+                          setOpen(true);
+                          onSelectedChange(toggleCapability({ selected, row, on }));
+                        }}
+                      />
+                    ))}
+                  </ul>
+                </Disclosure>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <p className="text-sm text-muted-foreground" aria-live="polite">
+        {totals}
+      </p>
     </div>
   );
 };
 
+/** The level of a permission; administrator rights stand out in amber. */
+export const CapabilityLevelBadge: React.FC<{ level: CapabilityLevel }> = ({ level }) => (
+  <Badge
+    variant="outline"
+    size="sm"
+    className={level === "admin" ? "text-status-degraded-text" : undefined}
+  >
+    {capabilityLevelLabel({ level })}
+  </Badge>
+);
+
 const CapabilityRow: React.FC<{
   row: MatrixRow;
   idPrefix: string;
-  onToggle: CapabilityMatrixProps["onToggle"];
+  onToggle: (on: boolean) => void;
 }> = ({ row, idPrefix, onToggle }) => {
   const inputId = `${idPrefix}-${row.capability.id}`;
   const locked = row.lock !== undefined;
   const reasonId = `${inputId}-reason`;
   return (
-    <li className="flex items-start gap-3 px-4 py-3">
+    <li className="flex items-start gap-3 px-4 py-2.5">
       <div className="pt-0.5">
         <Checkbox
           id={inputId}
           checked={row.checked}
           disabled={locked}
           aria-describedby={row.lock ? reasonId : undefined}
-          onCheckedChange={(on) => onToggle({ row, on })}
+          onCheckedChange={onToggle}
         />
       </div>
       <div className="min-w-0 flex-1">
@@ -124,13 +183,7 @@ const CapabilityRow: React.FC<{
           >
             {row.capability.title}
           </Label>
-          <Badge variant="outline">{LEVEL_LABEL[row.capability.level]}</Badge>
-          {row.adminLevel && (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-status-degraded-text">
-              <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
-              Admin-level: grant deliberately
-            </span>
-          )}
+          <CapabilityLevelBadge level={row.capability.level} />
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
           {row.capability.description}

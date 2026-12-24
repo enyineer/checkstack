@@ -60,7 +60,7 @@ describe("Queue lag problem", () => {
     expect(sim.problems()[0]!.state).toBe("open");
     expect(sent).toHaveLength(1);
     expect(sent[0]!.alertTypeId).toBe(queueLagAlertType.id);
-    expect(sent[0]!.title).toBe("Queue lag: 150 jobs waiting");
+    expect(sent[0]!.title).toBe("Too many waiting jobs: 150");
     expect(sent[0]!.importance).toBe("warning");
     expect(sent[0]!.defaultFollowerUserIds).toEqual(["admin-1"]);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
@@ -74,8 +74,8 @@ describe("Queue lag problem", () => {
     await checkAt(600);
     await checkAt(700);
     expect(sent.map((s) => s.title)).toEqual([
-      "Queue lag: 150 jobs waiting",
-      "Queue lag critical: 600 jobs waiting",
+      "Too many waiting jobs: 150",
+      "Critical number of waiting jobs: 600",
     ]);
     expect(sent[1]!.importance).toBe("critical");
     expect(broadcasts.map((b) => b.severity)).toEqual(["warning", "critical"]);
@@ -90,7 +90,7 @@ describe("Queue lag problem", () => {
     expect(broadcasts.at(-1)).toEqual({ pending: 10, severity: "none" });
     await sim.advance(5 * MIN);
     expect(sim.problems()[0]!.state).toBe("closed");
-    expect(sent.map((s) => s.title)).toEqual(["Queue lag: 150 jobs waiting", "Queue caught up"]);
+    expect(sent.map((s) => s.title)).toEqual(["Too many waiting jobs: 150", "Queue caught up"]);
   });
 
   it("is readable only with the global queue read rule", () => {

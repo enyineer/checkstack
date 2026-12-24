@@ -2,15 +2,15 @@ import { testPluginMetadata } from "@checkstack/common";
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import {
+  adminPersona,
   cleanup,
   renderPlugin,
+  TestGlobalScope,
   userPersona,
 } from "@checkstack/test-utils-frontend";
 import {
   createFrontendPlugin,
   createSlotExtension,
-  GlobalScopeContext,
-  type GlobalScopeController,
 } from "@checkstack/frontend-api";
 import { hostPluginRegistry } from "@checkstack/frontend-api/host";
 import {
@@ -33,28 +33,8 @@ afterEach(() => {
   localStorage.removeItem(REDUCE_MOTION_STORAGE_KEY);
 });
 
-const noop = () => {};
-const at = new Date("2026-12-16T12:00:00Z");
-const scopeController: GlobalScopeController = {
-  scope: {
-    environmentId: undefined,
-    defaultEnvironmentId: undefined,
-    timeRange: { from: "now-24h", to: "now" },
-    resolved: { start: new Date(at.getTime() - 86_400_000), end: at },
-    refreshSeconds: 0,
-    now: at,
-    paused: undefined,
-    explicit: { environment: false, timeRange: false, refresh: false },
-    setEnvironment: noop,
-    setTimeRange: noop,
-    setRefresh: noop,
-    pause: noop,
-    resume: noop,
-    refresh: noop,
-  },
-  setPageDefaults: noop,
-  reportDefaultEnvironment: noop,
-};
+/** The count the test tabs report as problems. */
+const PROBLEMS = 1523;
 
 function registerTabs({
   counted,
@@ -64,9 +44,11 @@ function registerTabs({
   const called = new Set<string>();
   const tabs = Object.entries(counted).map(([kind, total], index) => {
     const useTabCount = (args: SignalsTabCountArgs): SignalsTabCount => {
-      expect(args.from).toBe(scopeController.scope.resolved.start.toISOString());
+      expect(args.from).toBe("2026-12-15T12:00:00.000Z");
       called.add(kind);
-      return { total };
+      return total === PROBLEMS
+        ? { count: total, label: "errors", problem: true }
+        : { count: total, label: "metrics" };
     };
     return createSlotExtension(SignalsExplorerTabSlot, {
       id: `signals-count-test.${kind}`,
@@ -93,26 +75,46 @@ function registerTabs({
 async function expectEveryTabCounted({ lowPower }: { lowPower: boolean }) {
   if (lowPower) localStorage.setItem(REDUCE_MOTION_STORAGE_KEY, "true");
   const called = registerTabs({
-    counted: { logs: 1523, metrics: 1363, traces: 2552 },
+    counted: { logs: PROBLEMS, metrics: 1363, traces: 2552 },
   });
   const view = await renderPlugin({
     ui: (
       <PerformanceProvider>
-        <GlobalScopeContext.Provider value={scopeController}>
+        <TestGlobalScope>
           <SignalsPage />
-        </GlobalScopeContext.Provider>
+        </TestGlobalScope>
       </PerformanceProvider>
     ),
     as: userPersona({ rules: [] }),
   });
   expect(await view.findByText("logs tab body")).toBeTruthy();
-  for (const total of ["1523", "1363", "2552"]) {
+  for (const total of ["1,523 errors", "1,363", "2,552"]) {
     expect(await view.findByText(total)).toBeTruthy();
   }
+  // The number says what it counts (DEF-17).
+  expect(view.getByLabelText("1,363 metrics")).toBeTruthy();
   expect([...called].toSorted()).toEqual(["logs", "metrics", "traces"]);
 }
 
-describe("Signals tab counts", () => {
+describe("the page", () => {
+  it("links to the settings from the empty page, and never shows a dead button", async () => {
+    const view = await renderPlugin({
+      ui: (
+        <TestGlobalScope>
+          <SignalsPage />
+        </TestGlobalScope>
+      ),
+      as: adminPersona(),
+    });
+    expect(await view.findByText("No logs, metrics or traces you can see")).toBeTruthy();
+    expect(view.getByRole("link", { name: "Telemetry" }).getAttribute("href")).toBe(
+      "/settings/telemetry",
+    );
+    expect(view.queryByRole("button", { name: "Open as query" })).toBeNull();
+  });
+});
+
+describe("Tab counts", () => {
   it("counts every tab on first load, not only the open one", async () => {
     await expectEveryTabCounted({ lowPower: false });
   });

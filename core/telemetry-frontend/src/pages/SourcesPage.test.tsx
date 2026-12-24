@@ -174,4 +174,55 @@ describe("Settings > Telemetry sources: the editor is a page", () => {
       expect(view.getByTestId("location").textContent).toBe("/settings/telemetry/source/src-1"),
     );
   });
+
+  const LONG = `connect ECONNREFUSED ${"10.0.0.1 ".repeat(40)}end of the error`;
+
+  it("says Not working and shows the whole error on click (DEF-67)", async () => {
+    const view = await renderPlugin({
+      ui: page,
+      apis: [
+        mockApi(TelemetryApi, {
+          listSources: async () => ({
+            sources: [{ ...source, consecutiveFailures: 3, lastError: LONG }],
+          }),
+          listSourceTypes: async () => ({ sourceTypes: [descriptor] }),
+        }),
+      ],
+    });
+    const badge = await view.findByRole("button", {
+      name: "Not working: show the error of Prod poller",
+    });
+    expect(view.queryByText(LONG)).toBeNull();
+    fireEvent.click(badge);
+    expect(await view.findByText(LONG)).toBeTruthy();
+    expect(view.getByText("3 tries failed in a row")).toBeTruthy();
+  });
+
+  it("replaces a token from the menu: asks first, then shows it once", async () => {
+    const push = {
+      ...descriptor,
+      modes: ["push" as const],
+      pull: undefined,
+      push: { endpoints: [{ kind: "native" as const, path: "/api/x", label: "JSON" }] },
+    };
+    const view = await renderPlugin({
+      ui: page,
+      apis: [
+        mockApi(TelemetryApi, {
+          listSources: async () => ({ sources: [source] }),
+          listSourceTypes: async () => ({ sourceTypes: [push] }),
+          rotatePushToken: async () => ({ token: "tok_new", endpoints: push.push.endpoints }),
+        }),
+      ],
+    });
+    fireEvent.click(await view.findByRole("button", { name: /More actions/ }));
+    fireEvent.click(await view.findByRole("menuitem", { name: "Replace token" }));
+    expect(await view.findByText("Replace the token of Prod poller?")).toBeTruthy();
+    expect(view.calls.some((call) => call.procedure === "rotatePushToken")).toBe(false);
+    fireEvent.click(view.getByRole("button", { name: "Replace token" }));
+    expect(await view.findByText("Copy your source token now")).toBeTruthy();
+    expect(view.getByText("tok_new")).toBeTruthy();
+    fireEvent.click(view.getByRole("button", { name: "I have saved it" }));
+    await waitFor(() => expect(view.queryByText("tok_new")).toBeNull());
+  });
 });

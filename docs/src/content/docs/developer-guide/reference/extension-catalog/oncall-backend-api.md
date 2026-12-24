@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/oncall-backend-api`. This page 
 
 ### `oncall.pagingSyncProvider`
 
-Contribute a provider that mirrors on-call pages to an external incident system.
+Contribute a provider that sends on-call alerts to an external incident system.
 
 - Export: `pagingSyncProviderExtensionPoint` from `@checkstack/oncall-backend-api`
 - Defined in: `core/oncall-backend-api/src/index.ts`

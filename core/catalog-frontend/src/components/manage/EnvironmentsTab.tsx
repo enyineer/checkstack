@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
+import { RowActionSlotCell } from "./rowActionSlots";
 import { manageRowActions } from "./manage-row-actions";
 import {
   Button,
@@ -13,6 +13,7 @@ import {
   teamColumn,
 } from "@checkstack/ui";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -276,6 +277,7 @@ export function EnvironmentsTab(
             }}
           />
           <BulkScopeToTeamAction
+            noun="environment"
             resourceType={catalogResourceTypes.environment}
             resources={selectedVisible.map((id) => ({
               id,
@@ -402,11 +404,12 @@ function environmentActions({
   });
   // A GitOps-managed environment is edited/deleted through its source repo; the
   // backend rejects both here, so disable them rather than 409 on click.
-  const lockReason = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
+  const lockReason = isLocked ? GIT_MANAGED_REASON : undefined;
   return manageRowActions({
     controls: (
       <RowActionSlotCell widthClass="min-w-[3.75rem]">
         <ScopeToTeamAction
+          noun="environment"
           resourceType={catalogResourceTypes.environment}
           resourceId={environment.id}
           resourceName={environment.name}

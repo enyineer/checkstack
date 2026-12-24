@@ -4,9 +4,8 @@ import {
   type ListColumns,
   timeColumn,
   Button,
-  Checkbox,
   Input,
-  LoadingSpinner,
+  Spinner,
   Alert,
   AlertDescription,
   useConfirm,
@@ -19,17 +18,18 @@ import {
   FormError,
   FormRow,
   QueryErrorState,
-  Label,
   EmptyState,
   DialogCancel,
-  CopyableValue,
+  ShownOnceDialog,
+  usePageCreateAction,
+  useToast,
 } from "@checkstack/ui";
-import { extractErrorMessage, doneText, requiredMessage } from "@checkstack/common";
+import { CHANGES_SAVED, userFacingErrorText, doneText, requiredMessage } from "@checkstack/common";
 import { Plus, RotateCcw } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import type { Role } from "../api";
-import { sortRolesForAssignment } from "./access/role-order.logic";
+import { RolesCell } from "./RolesCell";
 
 export interface Application {
   id: string;
@@ -53,6 +53,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const authClient = usePluginClient(AuthApi);
 
   const confirm = useConfirm();
+  const toast = useToast();
   const [newSecretDialog, setNewSecretDialog] = useState<{
     open: boolean;
     secret: string;
@@ -87,7 +88,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   });
 
   const updateApplicationMutation = authClient.updateApplication.useMutation({
-    toast: { fail: "Could not update the application" },
+    // A failure shows in the dialog that is still open.
   });
 
   const deleteApplicationMutation = authClient.deleteApplication.useMutation({
@@ -102,10 +103,7 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   const appNameError =
     createAttempted && !newAppName.trim() ? requiredMessage({ field: "name" }) : undefined;
   const createError = createApplicationMutation.error
-    ? extractErrorMessage(
-        createApplicationMutation.error,
-        "Could not create the application.",
-      )
+    ? userFacingErrorText({ error: createApplicationMutation.error, fallback: "Could not create the application." })
     : undefined;
 
   const closeCreateDialog = () => {
@@ -124,21 +122,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
     createApplicationMutation.mutate({
       name: newAppName.trim(),
       description: newAppDescription.trim() || undefined,
-    });
-  };
-
-  const handleToggleApplicationRole = (
-    appId: string,
-    roleId: string,
-    currentRoles: string[],
-  ) => {
-    const newRoles = currentRoles.includes(roleId)
-      ? currentRoles.filter((r) => r !== roleId)
-      : [...currentRoles, roleId];
-
-    updateApplicationMutation.mutate({
-      id: appId,
-      roles: newRoles,
     });
   };
 
@@ -177,6 +160,15 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
   const appList = applications as Application[];
 
+  usePageCreateAction(
+    canManageApplications && (
+      <Button onClick={() => setCreateAppDialogOpen(true)}>
+        <Plus className="h-4 w-4" />
+        New application
+      </Button>
+    ),
+  );
+
   const columns: ListColumns<Application> = {
     name: {
       id: "application",
@@ -192,11 +184,16 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
         card: true,
         width: "14rem",
         cell: (app) => (
-          <ApplicationRoles
-            app={app}
-            roles={roles}
-            canManageApplications={canManageApplications}
-            onToggleRole={handleToggleApplicationRole}
+          <RolesCell
+            name={app.name}
+            roleIds={app.roles}
+            roles={roles.filter((role) => role.isAssignable !== false)}
+            emptyText="No roles. It cannot do anything."
+            editable={canManageApplications}
+            onSave={async (roleIds) => {
+              await updateApplicationMutation.mutateAsync({ id: app.id, roles: roleIds });
+              toast.success(CHANGES_SAVED);
+            }}
           />
         ),
       },
@@ -220,15 +217,12 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   return (
     <>
       <p className="mb-3 text-sm text-muted-foreground">
-        External applications use API keys to authenticate with the Checkstack
-        API. The secret is shown only once, when you create it. Store it
-        securely.
+        Applications let scripts and other tools use the Checkstack API with a
+        secret of their own.
       </p>
 
       {applicationsRead.state === "loading" ? (
-        <div className="flex justify-center py-4">
-          <LoadingSpinner />
-        </div>
+        <Spinner label="Loading applications..." />
       ) : applicationsRead.state === "error" ? (
         <QueryErrorState
           error={applicationsRead.error}
@@ -242,14 +236,6 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           columns={columns}
           getRowId={(app) => app.id}
           defaultSort={{ columnId: "application", direction: "asc" }}
-          toolbar={
-            canManageApplications ? (
-              <Button onClick={() => setCreateAppDialogOpen(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                New application
-              </Button>
-            ) : undefined
-          }
           emptyState={
             <EmptyState
               title="No applications yet"
@@ -261,53 +247,21 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
 
       {!canManageApplications && (
         <p className="text-xs text-muted-foreground mt-4">
-          You don't have access to manage applications.
+          Your role does not let you see the applications.
         </p>
       )}
 
-      {/* New Secret Display Dialog */}
-      <Dialog
+      <ShownOnceDialog
         open={newSecretDialog.open}
         onOpenChange={(open) => {
           if (!open) {
-            setNewSecretDialog({
-              open: false,
-              secret: "",
-              applicationName: "",
-            });
+            setNewSecretDialog({ open: false, secret: "", applicationName: "" });
           }
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Application secret: {newSecretDialog.applicationName}
-            </DialogTitle>
-            <DialogDescription className="sr-only">
-              Copy your application secret - it will only be shown once.
-            </DialogDescription>
-          </DialogHeader>
-          <CopyableValue
-            shownOnce
-            value={newSecretDialog.secret}
-            noun="Application secret"
-            warningMessage="Copy this secret now. It will never be shown again."
-          />
-          <DialogFooter>
-            <Button
-              onClick={() =>
-                setNewSecretDialog({
-                  open: false,
-                  secret: "",
-                  applicationName: "",
-                })
-              }
-            >
-              Done
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+        noun="secret"
+        value={newSecretDialog.secret}
+        hint={`${newSecretDialog.applicationName} sends it with every request to the Checkstack API.`}
+      />
 
       {/* Create application dialog */}
       <Dialog
@@ -321,8 +275,8 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
           <DialogHeader>
             <DialogTitle>New application</DialogTitle>
             <DialogDescription>
-              An application calls the API with its own key instead of a
-              person&apos;s session. Its secret is shown once, after creating.
+              It uses the Checkstack API with a secret of its own, which you see
+              once after creating it.
             </DialogDescription>
           </DialogHeader>
           <form noValidate onSubmit={handleCreateApplication}>
@@ -386,30 +340,3 @@ export const ApplicationsTab: React.FC<ApplicationsTabProps> = ({
   );
 };
 
-const ApplicationRoles: React.FC<{
-  app: Application;
-  roles: Role[];
-  canManageApplications: boolean;
-  onToggleRole: (appId: string, roleId: string, currentRoles: string[]) => void;
-}> = ({ app, roles, canManageApplications, onToggleRole }) => (
-  <div className="flex flex-wrap flex-col gap-2">
-    {sortRolesForAssignment({
-      roles: roles.filter((role) => role.isAssignable !== false),
-    }).map((role) => (
-        <div key={role.id} className="flex items-center space-x-2">
-          <Checkbox
-            id={`app-role-${app.id}-${role.id}`}
-            checked={app.roles.includes(role.id)}
-            disabled={!canManageApplications}
-            onCheckedChange={() => onToggleRole(app.id, role.id, app.roles)}
-          />
-          <Label
-            htmlFor={`app-role-${app.id}-${role.id}`}
-            className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-          >
-            {role.name}
-          </Label>
-        </div>
-      ))}
-  </div>
-);

@@ -58,12 +58,32 @@ export function matchGuestPreset({
   return { kind: "custom" };
 }
 
-/** The draft that makes the Anonymous role hold exactly a guest preset (plus its kept raw rules). */
-export function guestPresetDraft({
-  preset,
+/** What is picked on the page: nothing, a guest preset by id, or `custom`. */
+export type GuestChoice = string;
+
+/** The choice that describes what is stored. */
+export function guestChoiceOf({
+  catalog,
   role,
 }: {
-  preset: GuestPreset | undefined;
+  catalog: CapabilityCatalog;
+  role: Pick<RoleDto, "capabilities"> | undefined;
+}): GuestChoice {
+  const state = matchGuestPreset({ catalog, role });
+  return state.kind === "preset" ? state.preset.id : state.kind;
+}
+
+/** The draft that makes the Anonymous role hold exactly the choice (plus its kept raw rules). */
+export function guestDraft({
+  choice,
+  selected,
+  catalog,
+  role,
+}: {
+  choice: GuestChoice;
+  /** The permissions ticked by hand; only used for `custom`. */
+  selected: ReadonlySet<string>;
+  catalog: CapabilityCatalog;
   role: Pick<RoleDto, "extraRules"> | undefined;
 }): {
   basePreset: "none";
@@ -71,17 +91,34 @@ export function guestPresetDraft({
   removedCapabilities: string[];
   extraRules: string[];
 } {
+  const preset = catalog.guestPresets.find((candidate) => candidate.id === choice);
+  const added = choice === "custom" ? [...selected] : [...(preset?.capabilityIds ?? [])];
   return {
     basePreset: "none",
-    addedCapabilities: [...(preset?.capabilityIds ?? [])].toSorted(),
+    addedCapabilities: added.toSorted(),
     removedCapabilities: [],
     extraRules: [...(role?.extraRules ?? [])],
   };
 }
 
+/** Whether saving the draft would change what visitors can see. */
+export function guestAccessDirty({
+  draft,
+  catalog,
+  role,
+}: {
+  draft: { addedCapabilities: readonly string[] };
+  catalog: CapabilityCatalog;
+  role: Pick<RoleDto, "capabilities">;
+}): boolean {
+  return !sameSet({
+    a: effectiveOf({ selected: draft.addedCapabilities, catalog }),
+    b: new Set(role.capabilities.effective),
+  });
+}
+
 /** One feature a guest can use, with what exactly. */
 export interface GuestArea {
-  pluginId: string;
   title: string;
   capabilities: { id: string; title: string; description: string }[];
 }
@@ -110,7 +147,7 @@ export function buildGuestAreas({
         description: index.get(capability.id)?.description ?? "",
       }));
     if (capabilities.length > 0) {
-      areas.push({ pluginId: group.pluginId, title: group.title, capabilities });
+      areas.push({ title: group.title, capabilities });
     }
   }
   return areas.toSorted((a, b) => a.title.localeCompare(b.title));

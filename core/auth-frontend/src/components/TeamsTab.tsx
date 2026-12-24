@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigationType, useSearchParams } from "react-router";
 import {
   DataTable,
   type ListColumns,
@@ -14,18 +14,18 @@ import {
   DialogTitle,
   DialogFooter,
   Input,
-  Label,
+  FormRow,
   Textarea,
-  LoadingSpinner,
+  Spinner,
   QueryErrorState,
   DialogCancel,
-  CreateActionOwnerContext,
-  useCreateActionScope,
+  scrollShellTo,
+  usePageCreateAction,
 } from "@checkstack/ui";
 import { Plus, Crown } from "lucide-react";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
-import { extractErrorMessage, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
+import { countLabel, userFacingErrorText, doneText, CHANGES_SAVED, requiredMessage } from "@checkstack/common";
 import { TeamDetailView } from "./TeamDetailView";
 
 interface Team {
@@ -50,8 +50,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   onDataChange,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  // The header "New team" yields to the empty state's own while no team exists.
-  const createScope = useCreateActionScope();
   // Inline errors of the team dialog (never toast-only).
   const [saveAttempted, setSaveAttempted] = useState(false);
 
@@ -60,8 +58,17 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   const [editingTeam, setEditingTeam] = useState<Team | undefined>();
   const [searchParams, setSearchParams] = useSearchParams();
   // The open team lives in the URL (`?team=<id>`), so a team page can be linked
-  // to (the "Who can change this" editor does) and the back button works.
+  // to (the "Who can manage this" editor does) and the back button works.
   const selectedTeamId = searchParams.get("team") ?? undefined;
+
+  // The list and the team share one address, so the shell keeps the scroll of
+  // the list. A team opened from far down starts at its top; "back" is left
+  // to the shell, which restores the place in the list.
+  const navigationType = useNavigationType();
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (selectedTeamId && navigationType === "PUSH" && hash === "") scrollShellTo({ top: 0 });
+  }, [selectedTeamId, navigationType, hash]);
 
   // Team form state
   const [formName, setFormName] = useState("");
@@ -112,10 +119,10 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
   }, [editDialogOpen]);
 
   const nameError =
-    saveAttempted && !formName.trim() ? requiredMessage({ field: "team name" }) : undefined;
+    saveAttempted && !formName.trim() ? requiredMessage({ field: "name" }) : undefined;
   const failedSave = createTeamMutation.error ?? updateTeamMutation.error;
   const saveError = failedSave
-    ? extractErrorMessage(failedSave, "Could not save the team.")
+    ? userFacingErrorText({ error: failedSave, fallback: "Could not save the team." })
     : undefined;
 
   const handleCreateTeam = () => {
@@ -150,13 +157,13 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
     }
   };
 
-  const handleDeleteTeam = async (id: string) => {
+  const handleDeleteTeam = async (team: Team) => {
     const confirmed = await confirm.confirmDelete({
       type: "team",
-      name: teams.find((team) => team.id === id)?.name ?? "this team",
-      loses: "Its members lose the access it gives them.",
+      name: team.name,
+      loses: `Its ${countLabel({ count: team.memberCount, singular: "member" })} lose the access this team gives them.`,
     });
-    if (confirmed) deleteTeamMutation.mutate({ id });
+    if (confirmed) deleteTeamMutation.mutate({ id: team.id });
   };
 
   const closeTeam = () => {
@@ -224,22 +231,24 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
       more: [
         {
           kind: "delete",
-          onClick: () => void handleDeleteTeam(team.id),
+          onClick: () => void handleDeleteTeam(team),
           disabledReason: canManageTeams
             ? undefined
-            : "Only a platform admin can delete teams",
+            : "Only an administrator can delete teams",
         },
       ],
     }),
   };
 
   // Creating a team does not wait for the list.
-  const newTeam = canManageTeams ? (
-    <Button onClick={handleCreateTeam}>
-      <Plus className="h-4 w-4 mr-2" />
-      New team
-    </Button>
-  ) : undefined;
+  usePageCreateAction(
+    canManageTeams && !selectedTeamId && (
+      <Button onClick={handleCreateTeam}>
+        <Plus className="h-4 w-4" />
+        New team
+      </Button>
+    ),
+  );
 
   return (
     <>
@@ -252,8 +261,7 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
           onBack={closeTeam}
         />
       ) : (
-      <CreateActionOwnerContext.Provider value={createScope.value}>
-        {canReadTeams && teamsRead.state !== "denied" ? (
+        canReadTeams && teamsRead.state !== "denied" ? (
           teamsRead.state === "error" ? (
             <QueryErrorState
               error={teamsRead.error}
@@ -267,7 +275,6 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               columns={columns}
               getRowId={(team) => team.id}
               defaultSort={{ columnId: "team", direction: "asc" }}
-              toolbar={createScope.visible ? newTeam : undefined}
               emptyState={
                 <EmptyState
                   title="No teams yet"
@@ -285,19 +292,13 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               }
             />
           ) : (
-            <>
-              <div className="flex justify-end">{newTeam}</div>
-              <div className="flex justify-center py-8">
-                <LoadingSpinner />
-              </div>
-            </>
+            <Spinner label="Loading teams..." />
           )
         ) : (
           <p className="text-muted-foreground">
-            You don't have access to view teams.
+            Your role does not let you see the teams.
           </p>
-        )}
-      </CreateActionOwnerContext.Provider>
+        )
       )}
 
       {/* Create/Edit team dialog */}
@@ -309,36 +310,28 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
             </DialogTitle>
             <DialogDescription>
               {editingTeam
-                ? "Update the team details below."
-                : "Create a new team to organize resource access."}
+                ? "Its members and systems stay as they are."
+                : "A team looks after systems together. Add its members afterwards."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            <div>
-              <Label htmlFor="name" required>
-                Name
-              </Label>
+            <FormRow label="Name" htmlFor="name" required error={nameError}>
               <Input
                 id="name"
                 value={formName}
                 onChange={(e) => setFormName(e.target.value)}
-                placeholder="Team name"
+                placeholder="Payments"
                 aria-invalid={nameError ? true : undefined}
-                aria-describedby={nameError ? "team-name-error" : undefined}
               />
-              <FormError id="team-name-error">{nameError}</FormError>
-            </div>
-            <div>
-              <Label htmlFor="description" optional>
-                Description
-              </Label>
+            </FormRow>
+            <FormRow label="Description" htmlFor="description" optional>
               <Textarea
                 id="description"
                 value={formDescription}
                 onChange={(e) => setFormDescription(e.target.value)}
                 rows={3}
               />
-            </div>
+            </FormRow>
             <FormError>{saveError}</FormError>
           </div>
           <DialogFooter>

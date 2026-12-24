@@ -20,15 +20,15 @@ export const voiceCallFlowResource = defineResource({
   });
 
 /**
- * Voice providers and the platform voice settings (which provider places
+ * Phone providers and the platform voice settings (which provider places
  * calls, its credentials). Global-only: provider credentials are an
  * instance-wide decision, not a team's.
  */
 export const voiceProviderManageRule = defineAccessRule({
   plugin: pluginMetadata,
-  resource: "provider", label: "Voice provider", labelPlural: "Voice providers",
+  resource: "provider", label: "Phone provider", labelPlural: "Phone providers",
   level: "manage",
-  description: "Choose the voice provider and manage its credentials",
+  description: "Choose the phone provider and manage its credentials",
 });
 
 /** Rules by name, for `proc({ access: [...] })`. */

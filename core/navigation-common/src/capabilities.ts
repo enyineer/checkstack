@@ -16,6 +16,7 @@ export const navigationCapabilities = defineCapabilities({
       description:
         "Turn the statistics on or off, read them and delete them.",
       level: "admin",
+      group: "Platform",
       rules: [navigationAccess.findability],
     },
   },

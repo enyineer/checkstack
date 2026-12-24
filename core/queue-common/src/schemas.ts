@@ -134,6 +134,8 @@ export const QueueStatsDtoSchema = z.object({
     ),
 });
 
+export type QueueStatsDto = z.infer<typeof QueueStatsDtoSchema>;
+
 export const JobStateSchema = z.enum([
   "scheduled",
   "pending",
@@ -203,9 +205,9 @@ export type LagSeverity = z.infer<typeof LagSeveritySchema>;
 export const QueueLagThresholdsSchema = z.object({
   warningThreshold: field
     .number({
-      label: "Warning at",
-      description: "Pending jobs at which queue lag becomes a warning and opens a Queue lag problem.",
-      unit: "pending jobs",
+      label: "Warn at",
+      description: "Opens a problem when this many jobs wait.",
+      unit: "waiting jobs",
       integer: true,
       min: 1,
       max: 10_000_000,
@@ -214,8 +216,8 @@ export const QueueLagThresholdsSchema = z.object({
   criticalThreshold: field
     .number({
       label: "Critical at",
-      description: "Pending jobs at which queue lag becomes critical.",
-      unit: "pending jobs",
+      description: "Makes that problem critical when this many jobs wait.",
+      unit: "waiting jobs",
       integer: true,
       min: 1,
       max: 10_000_000,

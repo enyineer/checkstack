@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+
+import { ORPCError } from "@orpc/server";
 import {
   buildTeamGroups,
   normalizeMemberRef,
@@ -6,8 +9,9 @@ import {
   groupMemberRefs,
   type CheckstackTeam,
   type TeamSyncOptions,
+  type TeamSyncApplyResult,
   type TeamSyncPlan,
-  type UnresolvedTeamMember,
+  type TeamSyncPreview,
 } from "@checkstack/backstage-common";
 
 import type { BackstageTeamSyncStore, ManagedTeam } from "./team-sync-store";
@@ -42,16 +46,6 @@ export interface TeamSyncCatalogPort {
   resolveUserIds(userRefs: readonly string[]): Promise<Map<string, string>>;
 }
 
-/** What an applied sync did. */
-export interface TeamSyncApplyResult {
-  created: number;
-  updated: number;
-  added: number;
-  removed: number;
-  orphanTeamIds: string[];
-  unresolvedMembers: UnresolvedTeamMember[];
-}
-
 /**
  * The details of one `team-sync-applied` identity-audit entry, written when an
  * admin applies the plan. A catalog sync never applies it.
@@ -69,7 +63,7 @@ export function teamSyncAuditDetails({
     updated: result.updated,
     added: result.added,
     removed: result.removed,
-    orphanTeamIds: result.orphanTeamIds,
+    orphanTeamIds: result.orphanTeams.map((team) => team.id),
     unresolvedMembers: result.unresolvedMembers,
     detail: `Applied the Backstage team sync for provider ${providerId}: ${result.created} created, ${result.updated} updated, +${result.added}/-${result.removed} members.`,
   };
@@ -77,8 +71,9 @@ export function teamSyncAuditDetails({
 
 /**
  * The Checkstack teams the plan reads: every team the import manages (bound to
- * its group ref) plus any other team whose name a group would claim, so an
- * existing hand-made "Payments" is ADOPTED instead of duplicated. Members are
+ * its group ref), any other team whose name a group would claim, so an existing
+ * hand-made "Payments" is ADOPTED instead of duplicated, and the teams an admin
+ * picked in the provider's settings, whatever their name. Members are
  * loaded only for those candidates, not for every team of the instance.
  */
 export async function loadCheckstackTeams({
@@ -86,17 +81,23 @@ export async function loadCheckstackTeams({
   auth,
   managed,
   wantedTeamNames,
+  chosenTeamIds,
 }: {
   store: BackstageTeamSyncStore;
   auth: TeamSyncAuthPort;
   managed: readonly ManagedTeam[];
   wantedTeamNames: readonly string[];
+  /** The fallback team and the teams of the group-to-team list. */
+  chosenTeamIds: ReadonlySet<string>;
 }): Promise<CheckstackTeam[]> {
   const all = await auth.listTeams();
   const managedById = new Map(managed.map((team) => [team.teamId, team]));
   const wanted = new Set(wantedTeamNames.map((name) => normalizeTeamName(name)));
   const candidates = all.filter(
-    (team) => managedById.has(team.id) || wanted.has(normalizeTeamName(team.name)),
+    (team) =>
+      managedById.has(team.id) ||
+      chosenTeamIds.has(team.id) ||
+      wanted.has(normalizeTeamName(team.name)),
   );
   const added = await store.listAddedMembers(
     candidates.filter((team) => managedById.has(team.id)).map((team) => team.id),
@@ -135,6 +136,30 @@ function memberRefsOf(groups: readonly BackstageGroupEntity[]): string[] {
 }
 
 /**
+ * The id of a plan: the same provider and the same changes give the same id on
+ * every pod, so no preview has to be kept anywhere.
+ */
+export function teamSyncPreviewId({
+  providerId,
+  plan,
+}: {
+  providerId: string;
+  plan: TeamSyncPlan;
+}): string {
+  const changes = plan.teams.map((entry) => [
+    entry.groupRef,
+    entry.action,
+    entry.teamId ?? null,
+    entry.teamName,
+    entry.addMembers,
+    entry.removeMembers,
+  ]);
+  return createHash("sha256")
+    .update(JSON.stringify([providerId, changes, plan.orphanTeams.map((team) => team.id)]))
+    .digest("hex");
+}
+
+/**
  * Plan a team sync without writing anything: read the catalog groups and the
  * managed teams, resolve the group members to Checkstack users and produce the
  * create/update/add/remove plan (see `planTeamSync`).
@@ -151,7 +176,7 @@ export async function previewTeamSync({
   catalog: TeamSyncCatalogPort;
   providerId: string;
   options: TeamSyncOptions;
-}): Promise<TeamSyncPlan> {
+}): Promise<TeamSyncPreview> {
   const managed = await store.listManaged(providerId);
   const entities = await catalog.listGroups(providerId);
   const resolved = await catalog.resolveUserIds(memberRefsOf(entities));
@@ -164,8 +189,13 @@ export async function previewTeamSync({
     auth,
     managed,
     wantedTeamNames: groups.map((group) => group.teamName),
+    chosenTeamIds: new Set([
+      ...Object.values(options.groupTeamMap ?? {}),
+      ...(options.fallbackTeamId === undefined ? [] : [options.fallbackTeamId]),
+    ]),
   });
-  return planTeamSync({ groups, teams, options });
+  const plan = planTeamSync({ groups, teams, options });
+  return { ...plan, previewId: teamSyncPreviewId({ providerId, plan }) };
 }
 
 /**
@@ -183,31 +213,52 @@ export function teamSyncLockKey({ providerId }: { providerId: string }): string 
 }
 
 /**
- * Apply a confirmed plan, ONLY ever called from an explicit admin action (never
- * from a catalog sync). Idempotent: under the provider's lock each entry is
- * re-resolved against the CURRENT state (the team already bound to the group,
- * then an existing team of that name) and a team is created only when neither
- * exists, so repeated or concurrent applies never duplicate a team. Adds the
- * planned members and removes the ones the import itself added (recorded in the
- * store); a manually added member is never removed. Orphan teams are reported,
- * never deleted, so an admin decides.
+ * Apply the plan a person confirmed, ONLY ever called from an explicit admin
+ * action (never from a catalog sync). Under the provider's lock it plans again
+ * and compares: when the plan is not the previewed one (another provider was
+ * previewed, the catalog or a team changed, another apply was faster), nothing
+ * is written and the caller previews again. So what happens is always what was
+ * on screen, and concurrent applies never duplicate a team.
+ *
+ * Adds the planned members and removes the ones the import itself added
+ * (recorded in the store); a manually added member is never removed. Teams that
+ * lost their group are reported, never deleted, so an admin decides.
  */
 export async function applyTeamSync({
-  plan,
+  previewId,
   store,
   auth,
+  catalog,
   lock,
   providerId,
+  loadOptions,
 }: {
-  plan: TeamSyncPlan;
+  previewId: string;
   store: BackstageTeamSyncStore;
   auth: TeamSyncAuthPort;
+  catalog: TeamSyncCatalogPort;
   lock: TeamSyncLockPort;
   providerId: string;
+  loadOptions: () => Promise<TeamSyncOptions>;
 }): Promise<TeamSyncApplyResult> {
   return lock.withLock({
     key: teamSyncLockKey({ providerId }),
-    fn: () => applyUnderLock({ plan, store, auth, providerId }),
+    fn: async () => {
+      const plan = await previewTeamSync({
+        store,
+        auth,
+        catalog,
+        providerId,
+        options: await loadOptions(),
+      });
+      if (plan.previewId !== previewId) {
+        throw new ORPCError("CONFLICT", {
+          message:
+            "The teams have changed since this preview, so nothing was applied. Preview the team sync again.",
+        });
+      }
+      return applyUnderLock({ plan, store, auth, providerId });
+    },
   });
 }
 
@@ -227,32 +278,23 @@ async function applyUnderLock({
     updated: 0,
     added: 0,
     removed: 0,
-    orphanTeamIds: plan.orphanTeamIds,
+    orphanTeams: plan.orphanTeams,
     unresolvedMembers: plan.teams.flatMap((entry) =>
       entry.unresolvedMembers.map((userRef) => ({ teamName: entry.teamName, userRef })),
     ),
   };
-  const managedRows = await store.listManaged(providerId);
-  const managedByRef = new Map(managedRows.map((team) => [team.groupRef, team.teamId]));
-  const current = await auth.listTeams();
+  // Two groups with one name share the team the first of them creates.
+  const createdByName = new Map<string, string>();
   for (const entry of plan.teams) {
-    let teamId = entry.teamId;
-    if (teamId === undefined) {
-      // The plan said "create": re-check, another apply may have won the race.
-      teamId =
-        managedByRef.get(entry.groupRef) ??
-        current.find(
-          (team) => normalizeTeamName(team.name) === normalizeTeamName(entry.teamName),
-        )?.id;
-    }
+    const nameKey = normalizeTeamName(entry.teamName);
+    let teamId = entry.teamId ?? createdByName.get(nameKey);
     if (teamId === undefined) {
       teamId = await auth.createTeam({ name: entry.teamName });
-      current.push({ id: teamId, name: entry.teamName });
+      createdByName.set(nameKey, teamId);
       result.created += 1;
     } else {
       result.updated += 1;
     }
-    managedByRef.set(entry.groupRef, teamId);
     await store.markManaged({
       teamId,
       providerId,

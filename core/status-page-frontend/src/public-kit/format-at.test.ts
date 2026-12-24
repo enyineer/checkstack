@@ -14,7 +14,8 @@ describe("formatAtRange", () => {
       to: "2026-12-21T18:37:00Z",
     });
     expect(text.match(/2026/g)?.length).toBe(1);
-    expect(text).toContain(" - ");
+    expect(text).toContain(" to ");
+    expect(text).not.toContain(" - ");
   });
 
   test("keeps both dates when the window spans days", () => {
@@ -23,5 +24,7 @@ describe("formatAtRange", () => {
       to: "2026-12-23T10:00:00Z",
     });
     expect(text.match(/2026/g)?.length).toBe(2);
+    // The time zone is the same for both ends, so it is written once.
+    expect(text.match(/UTC|GMT|[A-Z]{3,4}$/g)?.length).toBe(1);
   });
 });

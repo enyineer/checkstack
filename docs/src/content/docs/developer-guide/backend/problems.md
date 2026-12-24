@@ -376,7 +376,7 @@ The kinds the platform ships write their stories the same way. Use them as examp
 
 | Kind | Headline | Finding item | Link namespace |
 | --- | --- | --- | --- |
-| Queue lag | "{n} jobs are waiting in the job queue, so background work runs late" | The job queue, with jobs waiting against the warning level | `queue` (queue settings) |
+| Too many waiting jobs | "{n} jobs are waiting in the job queue, so background work runs late" | The job queue, with jobs waiting against the warning level | `queue` (queue settings) |
 | Satellite offline | "Satellite 'office-berlin' has not reported for 9 minutes" | The satellite, with last heartbeat and region | `satellite` |
 | Script package vulnerability | "Script package 'axios' has a critical security advisory: ..." | The advisory (its id is the item id), with severity and affected versions | `script-packages` |
 | GitOps sync failing | "GitOps sync from 'acme/infra' on GitHub failed" | The repository, with the error and the sync interval | `gitops` |

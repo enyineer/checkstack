@@ -22,7 +22,7 @@ const NO_TEAM_LABEL = "No owning team";
  * whose role grants the type's read / manage rule (no team grant applies).
  */
 const NO_TEAM_ACCESS =
-  "Anyone whose role allows it can view and change it.";
+  "Anyone whose role allows it can see and change it.";
 
 /** Sentinel select value for "no owning team" (access by role only). */
 const GLOBAL_VALUE = "__global__";
@@ -35,7 +35,7 @@ export interface TeamOwnershipPickerProps {
   /**
    * Whether the caller may create a GLOBAL (un-owned) resource — i.e. they hold
    * the resource's global `manage` rule. When true the picker offers a
-   * "No team (global)" option and selection is optional; when false the caller
+   * "No owning team" option and selection is optional; when false the caller
    * must pick one of their teams (the server enforces this too).
    */
   allowGlobal: boolean;
@@ -59,7 +59,7 @@ export interface TeamOwnershipPickerProps {
  * owning team gets the Owner role (change it and share it with other teams); the
  * resource stays globally readable. Lists the caller's own teams (via `auth.getMyTeams`), optionally
  * restricted to those that manage the selected parent(s), plus a
- * "No team (global)" option when the caller may create globally.
+ * "No owning team" option when the caller may create globally.
  */
 /** The procedures {@link TeamOwnershipPicker} reads, for a slot filler's `reads` / `optionalReads`. */
 export const teamOwnershipPickerReads = [
@@ -158,8 +158,8 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       <FormError className="flex items-center gap-1.5">
         <AlertCircle className="h-3.5 w-3.5" />
         {restrictedEmpty
-          ? "None of your teams manage the selected system(s)."
-          : "You are not a member of any team allowed to create this resource. Ask an admin to add you to one."}
+          ? "None of your teams manages the systems you chose."
+          : "You are not in a team that may create this. Ask an administrator to add you to one."}
       </FormError>
     );
   }
@@ -176,8 +176,8 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
         </Label>
         <p className="text-sm text-muted-foreground">
           {restrictedEmpty
-            ? `None of your teams manage the selected system(s), so it will not belong to a team. ${NO_TEAM_ACCESS}`
-            : `You are not a member of any team, so it will not belong to a team. ${NO_TEAM_ACCESS}`}
+            ? `None of your teams manages the systems you chose, so it will not belong to a team. ${NO_TEAM_ACCESS}`
+            : `You are not in a team, so it will not belong to a team. ${NO_TEAM_ACCESS}`}
         </p>
       </div>
     );
@@ -203,7 +203,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       >
         <SelectTrigger aria-label={label}>
           <SelectValue
-            placeholder={allowGlobal ? NO_TEAM_LABEL : "Select a team"}
+            placeholder={allowGlobal ? NO_TEAM_LABEL : "Choose a team"}
           />
         </SelectTrigger>
         <SelectContent>
@@ -220,7 +220,7 @@ export const TeamOwnershipPicker: React.FC<TeamOwnershipPickerProps> = ({
       <p className="text-xs text-muted-foreground">
         {selectValue === GLOBAL_VALUE
           ? NO_TEAM_ACCESS
-          : "The owning team becomes its Owner: it can change it and share it with other teams. Everyone who can read it still can."}
+          : "This team can change it and share it with other teams. Everyone who can see it still can."}
       </p>
       {error && (
         <FormError className="flex items-center gap-1.5 text-xs">

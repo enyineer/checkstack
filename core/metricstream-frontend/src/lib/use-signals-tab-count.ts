@@ -10,7 +10,7 @@ import { toMetricStreamScope } from "./signals-tab.logic";
 
 /**
  * Count for the Signals tab: what the tab shows in the selected time range,
- * from ONE set-based `countSeriesAcrossStreams` read over the readable streams in scope
+ * from ONE set-based `countMetricsAcrossStreams` read over the readable streams in scope
  * (the stream and system chips and the top-bar environment). The shell
  * counts every readable tab on load, so this read runs up front.
  */
@@ -30,8 +30,11 @@ export function useMetricsTabCount({
     [filters, environmentId, from, to],
   );
   // A tab-badge count: an unavailable count shows no badge (never a zero).
-  const read = client.countSeriesAcrossStreams.useGatedQuery(input, {
+  const read = client.countMetricsAcrossStreams.useGatedQuery(input, {
     keepPrevious: true,
   });
-  return toSignalsTabCount({ result: readyData(read) });
+  return toSignalsTabCount({
+    result: readyData(read),
+    total: { singular: "metric" },
+  });
 }

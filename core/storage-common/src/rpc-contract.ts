@@ -29,7 +29,7 @@ export const storageContract = {
       label: "Get storage overview",
       effect: "read",
       description:
-        "Get where files are stored: the adapter of each size class, every available adapter with its requirements, usage per feature, running moves and whether every instance sees a shared folder.",
+        "Get where files are stored: the storage option (adapter) for small and for large files, every available option with what it needs, how much each feature stores, running moves and whether every server sees a shared folder.",
     },
   }).output(StorageOverviewSchema),
 
@@ -39,7 +39,7 @@ export const storageContract = {
     operationType: "mutation",
     docs: {
       summary:
-        "Save an adapter's settings. A blank secret keeps the stored one. Does not change which adapter stores new files.",
+        "Save the settings of a storage option. A blank secret keeps the stored one. Does not change where new files go.",
     },
     ai: {
       exclude:
@@ -60,7 +60,7 @@ export const storageContract = {
     operationType: "mutation",
     docs: {
       summary:
-        "Test an adapter: write, read back, verify and delete a probe object. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are.",
+        "Test a storage option: write, read back, compare and delete a small file. With a config in the body the unsaved settings are tested (a blank secret uses the stored one); without it the saved settings are.",
     },
     ai: {
       exclude:
@@ -79,12 +79,12 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      label: "Select storage adapter",
+      label: "Choose where new files go",
       effect: "mutate",
       description:
-        "Choose the adapter that stores NEW files of a size class (small or large). Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. A large class can be left without an adapter by passing null once no file that a feature still uses is stored in it (files nothing references are cleaned up first). The adapter must be saved and tested first in Settings > Platform > Storage.",
+        "Choose the storage option (adapterId) for NEW small or large files. Existing files stay readable where they are; use {{tool:storage.startMove}} to move them. Pass null for large files to turn them off: files nobody uses anymore are deleted first, and it is refused while a feature still uses one. The option must be set up and tested first in Settings > Platform > Storage.",
       preview: {
-        summary: "Store new files of one size class on {input.adapterId}.",
+        summary: "Store new files ({input.sizeClass}) on {input.adapterId}.",
       },
     },
   })
@@ -100,12 +100,12 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      label: "Start storage move",
+      label: "Move stored files",
       effect: "mutate",
       description:
-        "Move every file of a size class that is not on its chosen adapter onto it, verifying each by SHA-256 before the old copy is removed. Runs in the background; read progress with {{tool:storage.getOverview}}.",
+        "Move every small or every large file to the storage option chosen for it. Each file is compared by SHA-256 before the old copy is deleted. Runs in the background; read progress with {{tool:storage.getOverview}}.",
       preview: {
-        summary: "Move every file of one size class onto its chosen adapter.",
+        summary: "Move every {input.sizeClass} file to the storage chosen for it.",
       },
     },
   })
@@ -122,11 +122,11 @@ export const storageContract = {
     userType: "user",
     access: [storageAccess.manage],
     ai: {
-      label: "Run storage garbage collection",
+      label: "Clean up unused files",
       effect: "destructive",
       description:
-        "Delete stored files that no feature references anymore and that are older than the grace period. Without a namespace every namespace is cleaned. Find namespaces with {{tool:storage.getOverview}}.",
-      preview: { summary: "Delete unreferenced stored files." },
+        "Delete stored files that no feature uses anymore and that are older than 24 hours. Pass a namespace (an id from {{tool:storage.getOverview}}) to clean up one feature; without it all are cleaned up.",
+      preview: { summary: "Delete stored files that nothing uses anymore." },
     },
   })
     .input(z.object({ namespace: StorageNamespaceIdSchema.optional() }))

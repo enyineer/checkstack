@@ -1,5 +1,5 @@
 import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
-import { useMemo, useReducer, useState } from "react";
+import { useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
   isObjectMissing,
@@ -11,13 +11,6 @@ import {
 } from "@checkstack/frontend-api";
 import {
   NotFound,
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   DurationInput,
   DynamicIcon,
   EditorBody,
@@ -65,12 +58,9 @@ import {
   initialBindingSelection,
 } from "../lib/binding-editor.logic";
 import {
-  initialSecretRevealState,
-  secretRevealReducer,
-} from "../lib/secret-reveal.logic";
-import {
   ingestModeText,
   parseSourceEditorPrefill,
+  ingestModeLabels,
   scheduleSummary,
   SOURCE_EDITOR_PREFIX,
   SOURCE_FIELD_IDS,
@@ -78,15 +68,14 @@ import {
   sourceEditorIssues,
   sourceEditorSections,
   sourceSaveSummary,
-  streamsSummary,
   type SourceEditorPrefill,
   type SourceEditorSectionId,
 } from "../lib/source-editor.logic";
 import { BindingEditor } from "../components/BindingEditor";
 import { SourceConnectionFields } from "../components/SourceConnectionFields";
 import { SourceTypeCatalog } from "../components/SourceTypeCatalog";
-import { WebhookSecretPanel } from "../components/WebhookSecretPanel";
-import { PushSecretPanel } from "../components/PushSecretPanel";
+import { SourceSecretDialog, type SourceSecret } from "../components/SourceSecretDialog";
+import { StreamsSummary } from "../components/StreamsSummary";
 
 /** Every section starts expanded, including those a type pick adds later. */
 const ALL_SECTIONS: SourceEditorSectionId[] = [
@@ -128,7 +117,7 @@ function valuesFromSource({
   };
 }
 
-/** Quick picks of a poll interval that respect the type's minimum. */
+/** Quick picks of an interval that respect the type's minimum. */
 function intervalPresets(minSeconds: number): string[] {
   const candidates: Array<[number, string]> = [
     [30, "30s"],
@@ -140,7 +129,7 @@ function intervalPresets(minSeconds: number): string[] {
   return candidates.filter(([seconds]) => seconds >= minSeconds).map(([, literal]) => literal);
 }
 
-/** Single-signal type preset to the embedding stream: routing needs no input. */
+/** Single-signal type preset to the embedding stream: the stream needs no input. */
 function isPresetFastPath({
   descriptor,
   values,
@@ -192,7 +181,7 @@ export function SourceCreatePage() {
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
           title="No source types installed"
-          description="Install a plugin that contributes a telemetry source type, then come back to create a source."
+          description="Install a plugin that brings a type of source, then come back."
         />
       </PageLayout>
     );
@@ -252,8 +241,8 @@ export function SourceEditPage() {
       <PageLayout title={source.name}>
         <EmptyState
           icon={<Cable className="h-8 w-8" />}
-          title="This source's type is not installed"
-          description={`The plugin that provides this source type is not installed, so this source cannot be edited. Reinstall it, or delete the source from the Sources list.`}
+          title="The plugin of this source is not installed"
+          description="You cannot edit this source without it. Install the plugin again, or delete the source."
         />
       </PageLayout>
     );
@@ -282,7 +271,7 @@ interface SourceEditorProps {
 /**
  * The one-page source editor: type, name, connection, streams, schedule and
  * ownership as sections, one Save in the sticky bar. Webhook and push sources
- * reveal their secret once, in place, right after they are created.
+ * show their secret in a dialog right after they are created.
  */
 function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }: SourceEditorProps) {
   const client = usePluginClient(TelemetryApi);
@@ -314,7 +303,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   const [showErrors, setShowErrors] = useState(false);
   const [ownerTeamId, setOwnerTeamId] = useState<string | null>(null);
   const [ownerTeamError, setOwnerTeamError] = useState<string | null>(null);
-  const [reveal, dispatchReveal] = useReducer(secretRevealReducer, initialSecretRevealState);
+  const [secret, setSecret] = useState<SourceSecret>();
 
   // A caller who holds the global manage rule may create an un-owned source;
   // otherwise the picker requires one of their teams.
@@ -338,7 +327,8 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
   const editor = useEditorSections<SourceEditorSectionId>({
     prefix: SOURCE_EDITOR_PREFIX,
     sections,
-    issues,
+    // A new form has nothing wrong yet: marks show after the first try to save.
+    issues: showErrors ? issues : [],
     initialExpanded:
       preselected && mode === "create"
         ? ALL_SECTIONS.filter(
@@ -352,7 +342,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     showErrors && descriptor ? validateSourceEditor({ descriptor, values, configValid }) : {};
 
   const dirty = mode === "create" ? descriptor !== null || values.name.trim() !== "" : !isDeepEqual(values, seed);
-  const guard = useUnsavedChangesGuard({ dirty: dirty && reveal.reveal === null });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && secret === undefined });
 
   const leave = () => {
     guard.markSaved();
@@ -369,11 +359,11 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     onSuccess: (created) => {
       guard.markSaved();
       if (created.webhook) {
-        dispatchReveal({ type: "reveal", reveal: { kind: "webhook", info: created.webhook } });
+        setSecret({ kind: "webhook", info: created.webhook });
         return;
       }
       if (created.push) {
-        dispatchReveal({ type: "reveal", reveal: { kind: "push", info: created.push } });
+        setSecret({ kind: "push", info: created.push });
         return;
       }
       void navigate(exitPath);
@@ -443,7 +433,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
       });
     }
   };
-  useSaveShortcut({ onSave: save, enabled: reveal.reveal === null });
+  useSaveShortcut({ onSave: save, enabled: secret === undefined });
 
   const cancel = async () => {
     if (await guard.confirmDiscard()) leave();
@@ -454,41 +444,12 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
     label: mode === "edit" ? source?.name : undefined,
   });
 
-  if (reveal.reveal) {
-    return (
-      <PageLayout title="Source created" subtitle={values.name.trim()}>
-        <Card className="max-w-3xl">
-          <CardHeader>
-            <CardTitle>
-              {reveal.reveal.kind === "push" ? "Copy the source token" : "Copy the webhook secret"}
-            </CardTitle>
-            <CardDescription>
-              {reveal.reveal.kind === "push"
-                ? "Use this token in your tool to send data to the addresses below. It is shown once: Checkstack keeps only a scrambled copy, so copy it now."
-                : "Point your webhook at this endpoint and sign with this secret. It is shown once."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {reveal.reveal.kind === "webhook" ? (
-              <WebhookSecretPanel info={reveal.reveal.info} />
-            ) : (
-              <PushSecretPanel info={reveal.reveal.info} signals={descriptor?.signals ?? []} />
-            )}
-            <div className="flex justify-end">
-              <Button onClick={() => void navigate(exitPath)}>Done</Button>
-            </div>
-          </CardContent>
-        </Card>
-      </PageLayout>
-    );
-  }
-
   const title =
-    editorTitle({ kind: mode === "create" && descriptor ? `${descriptor.displayName} source` : "source", mode, name: source?.name });
+    editorTitle({ kind: "source", mode, name: source?.name });
   const subtitle =
     mode === "edit" && descriptor
-      ? `${descriptor.displayName} source. ${ingestModeText(descriptor)}.`
-      : "Bring logs, metrics or traces from an external system into your streams.";
+      ? `${descriptor.displayName}. ${ingestModeText(descriptor)}`
+      : "A source brings logs, metrics or traces from another tool into your streams.";
   const pull = descriptor ? isPullType(descriptor) : false;
 
   return (
@@ -504,8 +465,8 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
         {mode === "create" && (
           <EditorSection
             {...editor.sectionProps("type")}
-            description="How telemetry reaches Checkstack. A source keeps its type; to change it later, create a new source."
-            summary={descriptor ? `${descriptor.displayName}: ${ingestModeText(descriptor)}` : "Not chosen"}
+            description="Where the data comes from. You cannot change this later."
+            summary={descriptor ? descriptor.displayName : "Not chosen"}
           >
             <SourceTypeCatalog
               sourceTypes={sourceTypes}
@@ -518,7 +479,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
 
         <EditorSection
           {...editor.sectionProps("basics")}
-          description="How the source shows up in lists, alerts and the Signals explorer."
+          description="The name shows in lists and alerts."
           summary={values.name.trim() || "Unnamed"}
         >
           <div className="space-y-4">
@@ -538,7 +499,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
                 id="source-description"
                 value={values.description}
                 onChange={(event) => patchValues({ description: event.target.value })}
-                placeholder="What this source ingests and where it comes from"
+                placeholder="What it brings and where it comes from"
                 rows={2}
                 maxLength={MAX_SOURCE_DESCRIPTION_CHARS}
                 disabled={saving}
@@ -555,11 +516,8 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
               <span className="inline-flex items-center gap-2">
                 <DynamicIcon name={(descriptor.icon as LucideIconName | undefined) ?? undefined} className="size-4" />
                 {descriptor.displayName}
-                {descriptor.modes.map((ingest) => (
-                  <Badge key={ingest} variant="outline" className="capitalize">
-                    {ingest}
-                  </Badge>
-                ))}
+                {": "}
+                {ingestModeLabels(descriptor).join(", ")}
               </span>
             }
           >
@@ -580,12 +538,14 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
         {descriptor && (
           <EditorSection
             {...editor.sectionProps("streams")}
-            description="Route each signal this source emits into a stream you manage. Leave a signal unrouted to drop it; at least one must be routed."
-            summary={streamsSummary({
-              descriptor,
-              selection: values.bindings,
-              streamNames: source?.bindingStreamNames,
-            })}
+            description="A stream keeps the data of this source. Pick one for each kind of data you want to keep."
+            summary={
+              <StreamsSummary
+                descriptor={descriptor}
+                selection={values.bindings}
+                streamNames={source?.bindingStreamNames}
+              />
+            }
           >
             <div className="space-y-1.5">
               <BindingEditor
@@ -605,13 +565,13 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
         {descriptor && pull && descriptor.pull && (
           <EditorSection
             {...editor.sectionProps("schedule")}
-            description={`How often Checkstack polls this source. At least every ${descriptor.pull.minIntervalSeconds} seconds apart.`}
+            description={"How often Checkstack fetches new data."}
             summary={scheduleSummary({ descriptor, intervalSeconds: values.intervalSeconds })}
           >
             <FormRow
-              label="Poll interval"
+              label="Fetch every"
               htmlFor={SOURCE_FIELD_IDS.interval}
-              hint={`Leave empty to use the type default of ${descriptor.pull.defaultIntervalSeconds} seconds.`}
+              hint={`${descriptor.pull.minIntervalSeconds} seconds or more. Leave empty for ${descriptor.pull.defaultIntervalSeconds} seconds.`}
               error={fieldErrors.intervalSeconds}
             >
               <DurationInput
@@ -632,7 +592,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           <EditorSection
             {...editor.sectionProps("ownership")}
             description="The owning team can edit, share and delete this source."
-            summary={ownerTeamId ? "Owned by a team" : allowGlobal ? "No team (access by role)" : "Not chosen"}
+            summary={ownerTeamId ? "A team owns it" : allowGlobal ? "No team owns it" : "Not chosen"}
           >
             <TeamOwnershipPicker
               value={ownerTeamId}
@@ -653,7 +613,7 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           {...(mode === "create" && !descriptor ? { readOnlyReason: "Choose a source type first." } : {})}
           createLabel="Create source"
           summary={sourceSaveSummary({ mode, descriptor, values })}
-          issues={showErrors ? issues : []}
+          issues={issues}
           dirty={dirty}
           pending={saving}
           onSave={save}
@@ -662,6 +622,13 @@ function SourceEditor({ mode, sourceTypes, source, initialDescriptor, prefill }:
           onJump={editor.jumpTo}
         />
       </EditorBody>
+      {secret && (
+        <SourceSecretDialog
+          secret={secret}
+          signals={descriptor?.signals ?? []}
+          onClose={() => void navigate(exitPath)}
+        />
+      )}
     </PageLayout>
   );
 }
@@ -676,12 +643,11 @@ function connectionDescription({
 }): string {
   const keep = mode === "edit" ? " Leave a secret blank to keep its stored value." : "";
   if (isPushType(descriptor)) {
-    // A push source has no secret field here: its token is shown or replaced
-    // from the Sources list, so no "leave blank" hint.
-    return "Where your tools send data. Show or replace the token with the Token button on the Sources list.";
+    // Its token is replaced from the list of sources, so no "leave blank" hint.
+    return "Where your tools send data.";
   }
   if (isPullType(descriptor)) {
-    return `Where Checkstack polls and the credentials it uses. Secrets are stored encrypted.${keep}`;
+    return `Where Checkstack fetches the data and how it signs in. Secrets are stored encrypted.${keep}`;
   }
-  return `Settings of the incoming connection. Secrets are stored encrypted.${keep}`;
+  return `How the data arrives. Secrets are stored encrypted.${keep}`;
 }

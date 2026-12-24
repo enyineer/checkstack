@@ -22,11 +22,11 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import { GitOpsApi, gitopsRoutes } from "@checkstack/gitops-common";
-import { resolveRoute } from "@checkstack/common";
-import { extractErrorMessage } from "@checkstack/common";
+import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import { useState } from "react";
 import { KindDetail } from "../components/KindDetail";
 import { KindOverview } from "../components/KindOverview";
+import { kindLabel } from "../components/gitopsDisplay.logic";
 import { ValidateYamlPanel } from "../components/ValidateYamlPanel";
 import {
   groupKinds,
@@ -56,7 +56,7 @@ function navLinkClass({ active }: { active: boolean }): string {
   );
 }
 
-/** Settings > Developer tools > Kind registry: how to write GitOps files. */
+/** Settings > Developer tools > GitOps file reference: how to write the files. */
 export function KindRegistryPage() {
   const client = usePluginClient(GitOpsApi);
   const [search, setSearch] = useSearchParams();
@@ -97,15 +97,15 @@ export function KindRegistryPage() {
       {kindsRead.state === "error" && (
         <QueryErrorState
           error={kindsRead.error}
-          resource="the kind registry"
+          resource="the GitOps file reference"
           onRetry={() => void kindsRead.refetch()}
         />
       )}
 
       {kindsRead.state === "ready" && kinds.length === 0 && (
         <EmptyState
-          title="No kinds are registered"
-          description="Plugins register their kinds during startup."
+          title="Nothing to show yet"
+          description="No plugin on this server can be set up from files in Git."
         />
       )}
 
@@ -128,7 +128,7 @@ export function KindRegistryPage() {
                     <SelectLabel>{group.title}</SelectLabel>
                     {group.kinds.map((kind) => (
                       <SelectItem key={kind.kind} value={`kind:${kind.kind}`}>
-                        {kind.kind}
+                        {kindLabel({ kind: kind.kind })}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -178,7 +178,7 @@ export function KindRegistryPage() {
                           className={navLinkClass({ active })}
                           aria-current={active ? "page" : undefined}
                         >
-                          {kind.kind}
+                          {kindLabel({ kind: kind.kind })}
                         </Link>
                       </li>
                     );
@@ -195,7 +195,7 @@ export function KindRegistryPage() {
                 pending={validate.isPending}
                 result={validate.data}
                 errorMessage={
-                  validate.error ? extractErrorMessage(validate.error, "Unknown error") : undefined
+                  validate.error ? userFacingErrorText({ error: validate.error }) : undefined
                 }
                 onValidate={({ content }) => validate.mutate({ content })}
               />

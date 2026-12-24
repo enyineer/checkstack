@@ -449,7 +449,8 @@ export interface ActivityStore {
   touch(args: {
     streamId: string;
     receivedAt: Date;
-    rateEstimate: number;
+    /** How many spans this flush received. They count into the per-minute rate. */
+    received: number;
     droppedSpans?: number;
     droppedTraces?: number;
   }): Promise<void>;

@@ -1067,7 +1067,7 @@ export class RelationTupleStore {
 
   // ---- reads for the admin UI --------------------------------------------
 
-  /** Team relations + public flag on an object (powers "Who can change this"). */
+  /** Team relations + public flag on an object (powers "Who can manage this"). */
   async listObjectRelations({
     objectType,
     objectId,

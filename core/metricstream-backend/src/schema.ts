@@ -190,9 +190,8 @@ export const metricHourlyBuckets = pgTable(
 export const metricStreamActivity = pgTable("metric_stream_activity", {
   streamId: text("stream_id").primaryKey(),
   lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
-  approxDatapointsPerMinute: bigint("approx_datapoints_per_minute", {
-    mode: "number",
-  })
+  /** Fractions matter: see `rateAfterFlushSql`. */
+  approxDatapointsPerMinute: doublePrecision("approx_datapoints_per_minute")
     .notNull()
     .default(0),
   droppedSeriesCount: bigint("dropped_series_count", { mode: "number" })

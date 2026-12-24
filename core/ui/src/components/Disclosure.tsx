@@ -96,6 +96,11 @@ export interface DisclosureProps extends Omit<
    * time). It sits OUTSIDE the toggle button, so it may hold its own controls.
    */
   trailing?: React.ReactNode;
+  /**
+   * `row` only: on a phone, `trailing` goes on a line of its own below the
+   * label. For rows whose badges would leave the label no room.
+   */
+  stackTrailing?: boolean;
 }
 
 /**
@@ -113,6 +118,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   keepMounted = false,
   variant = "inline",
   trailing,
+  stackTrailing = false,
   className,
   children,
   ...rest
@@ -145,12 +151,18 @@ export const Disclosure: React.FC<DisclosureProps> = ({
   if (variant === "row") {
     return (
       <div className={className} {...rest}>
-        <div className="flex items-center gap-2 hover:bg-hover">
+        <div
+          className={cn(
+            "flex items-center gap-2 hover:bg-hover",
+            stackTrailing && "flex-wrap gap-y-0 sm:flex-nowrap",
+          )}
+        >
           <button
             {...triggerProps}
             disabled={disabled}
             className={cn(
               "disabled:cursor-not-allowed disabled:opacity-50 flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2 text-left text-sm font-medium text-foreground focus-visible:ring-inset",
+              stackTrailing && "basis-full sm:basis-0",
               focusRing,
               touchTargetHeight,
             )}
@@ -158,7 +170,12 @@ export const Disclosure: React.FC<DisclosureProps> = ({
             {labelContent}
           </button>
           {trailing !== undefined && trailing !== null && (
-            <div className="flex shrink-0 items-center gap-2 pr-3 text-xs text-muted-foreground">
+            <div
+              className={cn(
+                "flex shrink-0 items-center gap-2 pr-3 text-xs text-muted-foreground",
+                stackTrailing && "w-full flex-wrap pb-2 pl-8 sm:w-auto sm:pb-0 sm:pl-0",
+              )}
+            >
               {trailing}
             </div>
           )}

@@ -262,7 +262,7 @@ export function variantOf({
   );
 }
 
-/** A short human name for a node: its variant ("Acknowledge"), else its type ("Ask for a key"). */
+/** A short human name for a node: its variant ("Acknowledge"), else its type ("Ask for a key"). Never the type id. */
 export function nodeTitle({
   node,
   catalog,
@@ -271,11 +271,11 @@ export function nodeTitle({
   catalog: FlowNodeCatalog;
 }): string {
   const info = catalog.get({ type: node.type });
-  if (!info) return node.type;
+  if (!info) return "Unknown step";
   return variantOf({ info, node })?.label ?? info.label;
 }
 
-/** What the palette (and a "New node..." choice) can add. */
+/** What the palette (and a "New step" choice) can add. */
 export interface PaletteItem {
   /** Stable key: the type id, or `typeId#variantKey`. */
   key: string;

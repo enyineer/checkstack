@@ -1,9 +1,7 @@
 import { editorSectionAnchor, type EditorIssue } from "@checkstack/ui";
 import { resolveRoute, countLabel, requiredMessage } from "@checkstack/common";
-import {
-  StatusPageSlugSchema,
-  statusPublicRoutes,
-} from "@checkstack/status-page-common";
+import { statusPublicRoutes } from "@checkstack/status-page-common";
+import { slugProblem } from "./status-page-address.logic";
 
 /**
  * Pure rules of the "New status page" editor (`StatusPageCreatePage`): the
@@ -64,18 +62,9 @@ export function createIssues({
       message: requiredMessage({ field: "title" }),
     });
   }
-  if (draft.slug.trim() === "") {
-    issues.push({
-      section: "basics",
-      anchor: CREATE_FIELD_IDS.slug,
-      message: requiredMessage({ field: "address" }),
-    });
-  } else if (!StatusPageSlugSchema.safeParse(draft.slug).success) {
-    issues.push({
-      section: "basics",
-      anchor: CREATE_FIELD_IDS.slug,
-      message: "Use lowercase letters, numbers and dashes in the address.",
-    });
+  const address = slugProblem({ slug: draft.slug });
+  if (address !== undefined) {
+    issues.push({ section: "basics", anchor: CREATE_FIELD_IDS.slug, message: address });
   }
   if (requireTeam && !draft.teamId) {
     issues.push({

@@ -50,6 +50,16 @@ const GITOPS_SCHEMA_INDEX_PATH: "/api/gitops/v1/schemas/index.json"
 const GITOPS_SYNC_DEFAULT_RECOVERY_MS: number
 ```
 
+### GIT_MANAGED_LABEL
+```ts
+const GIT_MANAGED_LABEL: "Managed in Git"
+```
+
+### GIT_MANAGED_REASON
+```ts
+const GIT_MANAGED_REASON: "Managed in Git. Change it in the repository."
+```
+
 ### GitOpsApi
 ```ts
 const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ kind: z.ZodString; entityName: z.ZodOptional<z.ZodString>; entityId: z.ZodOptional<z.ZodString>; }, z.core.$strip>, z.ZodNullable<z.ZodObject<{ id: z.ZodString; apiVersion: z.ZodString; kind: z.ZodString; entityName: z.ZodString; entityTitle: z.ZodOptional<z.ZodNullable<z.ZodString>>; entityId: ...[len=16957 sha1=03dcd8966403]
@@ -247,7 +257,7 @@ const gitopsContract: { getProvenance: ContractProcedureBuilderWithInputOutput<z
 
 ### gitopsKindRegistrySection
 ```ts
-const gitopsKindRegistrySection: { readonly pageId: "developer"; readonly pluginId: string; readonly section: { readonly id: "kind-registry"; readonly label: "Kind registry"; readonly description: "Every kind GitOps understands: what it is, a full example, every field, and a validator for your YAML."; readonly keywords: readonly ["kinds", "schema", "yaml", "apiVersion"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly route: { readonly key: "kinds"; readonly legacy: readonly ["/gitops/kinds", "/settings/kind-registry"]; }; readonly aiTools: readonly ["gitops.listKinds", "gitops.getKind", "gitops.getKindVariant", "gitops.validateManifest"]; readonly order: 1; }; }
+const gitopsKindRegistrySection: { readonly pageId: "developer"; readonly pluginId: string; readonly section: { readonly id: "kind-registry"; readonly label: "GitOps file reference"; readonly description: "How to write files for GitOps: every kind with an example and all its fields, and a check for your YAML."; readonly keywords: readonly ["kinds", "kind registry", "schema", "yaml", "apiVersion", "manifest"]; readonly gate: { readonly anyRule: readonly [AccessRule]; }; readonly route: { readonly key: "kinds"; readonly legacy: readonly ["/gitops/kinds", "/settings/kind-registry"]; }; readonly aiTools: readonly ["gitops.listKinds", "gitops.getKind", "gitops.getKindVariant", "gitops.validateManifest"]; readonly order: 1; }; }
 ```
 
 ### gitopsKindSchemaPath
@@ -292,7 +302,7 @@ function gitopsSchemaModeline({ origin, kind, }: { origin: string; kind: string 
 
 ### gitopsSettingsPage
 ```ts
-const gitopsSettingsPage: { readonly pluginId: string; readonly id: "gitops"; readonly group: "organization"; readonly label: "GitOps"; readonly description: "Keep systems, health checks and more in Git and sync them into Checkstack."; readonly icon: "GitBranch"; readonly routes: { readonly page: "home"; readonly section: "section"; readonly legacy: readonly ["/gitops"]; }; readonly keywords: read ...[len=2869 sha1=fc0c1bccacdc]
+const gitopsSettingsPage: { readonly pluginId: string; readonly id: "gitops"; readonly group: "organization"; readonly label: "GitOps"; readonly description: "Keep systems, health checks and more in Git and sync them into Checkstack."; readonly icon: "GitBranch"; readonly routes: { readonly page: "home"; readonly section: "section"; readonly legacy: readonly ["/gitops"]; }; readonly keywords: read ...[len=2907 sha1=cd8360376f34]
 ```
 
 ### gitopsSyncFailingProblem

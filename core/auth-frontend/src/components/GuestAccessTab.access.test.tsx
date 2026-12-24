@@ -76,41 +76,30 @@ function renderTab({ rules, effective }: { rules: string[]; effective: string[] 
 describe("GuestAccessTab", () => {
   beforeEach(() => harness.reset());
 
-  it("offers every guest preset plus 'no guest access' and marks the current one", () => {
+  it("offers nothing, every preset and a choice of your own, with the stored one picked", () => {
     renderTab({
       rules: [MANAGE_ROLES],
       effective: ["catalog.viewSystems", "healthcheck.viewStatus"],
     });
-    expectPresent(screen().getByText("What can people see without signing in?"));
-    expectPresent(screen().getByText("No guest access"));
-    expectPresent(screen().getByText("Published pages only"));
-    expectPresent(screen().getByText("Degraded systems"));
-    expectPresent(screen().getByText("Status overview"));
-    expectDisabled(screen().getByRole("button", { name: "In use: Degraded systems" }));
+    const names = screen().getAllByRole("radio").map((radio) => radio.textContent ?? "");
+    for (const title of ["Nothing", "Published pages only", "Systems and their health", "Status overview", "Choose yourself"]) {
+      expect(names.some((name) => name.startsWith(title))).toBe(true);
+    }
+    expect(screen().getByRole("radio", { name: /^Systems and their health/ }).getAttribute("aria-checked")).toBe("true");
+    expectDisabled(screen().getByRole("button", { name: "No changes" }));
   });
 
-  it("summarizes what guests see today and how to preview it", () => {
-    renderTab({ rules: [MANAGE_ROLES], effective: ["incident.view", "catalog.viewSystems"] });
-    expectPresent(screen().getByText("What a guest sees today"));
-    // The area list names the capability once ("View incidents." plus its description).
-    expect(screen().getAllByText("View incidents.").length).toBeGreaterThan(0);
-    expectPresent(screen().getByText(/Preview as guest/));
-  });
-
-  it("says so when guests see nothing", () => {
+  it("changes nothing before Save changes and the review", async () => {
     renderTab({ rules: [MANAGE_ROLES], effective: [] });
-    expectPresent(screen().getByText(/Guests who open Checkstack land on the sign-in page/));
-    expectDisabled(screen().getByRole("button", { name: "In use: No guest access" }));
-  });
-
-  it("applies a preset only after the diff review", async () => {
-    renderTab({ rules: [MANAGE_ROLES], effective: [] });
-    fireEvent.click(screen().getByRole("button", { name: "Apply: Status overview" }));
+    fireEvent.click(screen().getByRole("radio", { name: /^Status overview/ }));
+    expect(harness.calls).toHaveLength(0);
+    fireEvent.click(screen().getByRole("button", { name: "Save changes" }));
     expectPresent(
       await screen().findByText(/every visitor who is not signed in is affected/),
     );
     expect(harness.calls).toHaveLength(0);
-    fireEvent.click(screen().getByRole("button", { name: "Apply" }));
+    const dialog = within(screen().getByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(harness.calls).toHaveLength(1));
     expect(harness.calls[0]).toMatchObject({
       procedure: "updateCustomRole",
@@ -124,15 +113,12 @@ describe("GuestAccessTab", () => {
 
   it("is read-only without the roles.manage capability", () => {
     renderTab({ rules: [READ_ROLES], effective: [] });
-    for (const button of screen().getAllByRole("button", { name: /^Apply: / })) {
-      expectDisabled(button);
-    }
-    expectDisabled(screen().getByRole("button", { name: /Choose capabilities/ }));
+    for (const radio of screen().getAllByRole("radio")) expectDisabled(radio);
+    expect(screen().queryByRole("button", { name: /changes/ })).toBeNull();
   });
 
-  it("lists only guest-safe capabilities when choosing yourself", () => {
-    renderTab({ rules: [MANAGE_ROLES], effective: [] });
-    fireEvent.click(screen().getByRole("button", { name: /Choose capabilities/ }));
+  it("offers only what visitors may have when choosing yourself", () => {
+    renderTab({ rules: [MANAGE_ROLES], effective: ["catalog.viewSystems", "incident.view"] });
     expectPresent(screen().getByLabelText("View incidents"));
     // Respond and manage are not guest-safe: not offered at all.
     expect(screen().queryByLabelText("Respond to incidents")).toBeNull();
