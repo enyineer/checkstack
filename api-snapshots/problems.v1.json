@@ -703,8 +703,98 @@
                                   ],
                                   "type": "object"
                                 },
+                                "measured": {
+                                  "oneOf": [
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "at": {
+                                          "format": "date-time",
+                                          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "const": "time",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "at"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "signed": {
+                                          "type": "boolean"
+                                        },
+                                        "type": {
+                                          "const": "number",
+                                          "type": "string"
+                                        },
+                                        "unit": {
+                                          "maxLength": 40,
+                                          "type": "string"
+                                        },
+                                        "value": {
+                                          "type": "number"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "value"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "ms": {
+                                          "minimum": 0,
+                                          "type": "number"
+                                        },
+                                        "type": {
+                                          "const": "duration",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "ms"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "text": {
+                                          "maxLength": 200,
+                                          "type": "string"
+                                        },
+                                        "type": {
+                                          "const": "text",
+                                          "type": "string"
+                                        }
+                                      },
+                                      "required": [
+                                        "type",
+                                        "text"
+                                      ],
+                                      "type": "object"
+                                    }
+                                  ]
+                                },
                                 "value": {
                                   "maxLength": 200,
+                                  "type": "string"
+                                },
+                                "worseWhen": {
+                                  "enum": [
+                                    "higher",
+                                    "lower"
+                                  ],
                                   "type": "string"
                                 }
                               },
@@ -1062,8 +1152,98 @@
                                       ],
                                       "type": "object"
                                     },
+                                    "measured": {
+                                      "oneOf": [
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "at": {
+                                              "format": "date-time",
+                                              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+                                              "type": "string"
+                                            },
+                                            "type": {
+                                              "const": "time",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "at"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "signed": {
+                                              "type": "boolean"
+                                            },
+                                            "type": {
+                                              "const": "number",
+                                              "type": "string"
+                                            },
+                                            "unit": {
+                                              "maxLength": 40,
+                                              "type": "string"
+                                            },
+                                            "value": {
+                                              "type": "number"
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "value"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "ms": {
+                                              "minimum": 0,
+                                              "type": "number"
+                                            },
+                                            "type": {
+                                              "const": "duration",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "ms"
+                                          ],
+                                          "type": "object"
+                                        },
+                                        {
+                                          "additionalProperties": false,
+                                          "properties": {
+                                            "text": {
+                                              "maxLength": 200,
+                                              "type": "string"
+                                            },
+                                            "type": {
+                                              "const": "text",
+                                              "type": "string"
+                                            }
+                                          },
+                                          "required": [
+                                            "type",
+                                            "text"
+                                          ],
+                                          "type": "object"
+                                        }
+                                      ]
+                                    },
                                     "value": {
                                       "maxLength": 200,
+                                      "type": "string"
+                                    },
+                                    "worseWhen": {
+                                      "enum": [
+                                        "higher",
+                                        "lower"
+                                      ],
                                       "type": "string"
                                     }
                                   },
@@ -1862,6 +2042,10 @@
             "maximum": 100000,
             "minimum": 0,
             "type": "integer"
+          },
+          "search": {
+            "maxLength": 200,
+            "type": "string"
           },
           "since": {},
           "states": {

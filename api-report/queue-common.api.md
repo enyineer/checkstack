@@ -202,7 +202,7 @@ const queueLegacyRedirects: readonly { from: string; to: (context: { search: URL
 
 ### queueProblemMessages
 ```ts
-const queueProblemMessages: { readonly lagHeadline: MessageRef; readonly lagHeadlineCritical: MessageRef; readonly lagHeadlineCaughtUp: MessageRef; readonly lagSymptom: MessageRef; readonly lagItemQueue: MessageRef; readonly lagContext: MessageRef; readonly factJobsWaiting: MessageRef; readonly factWarning: MessageRef; readonly factCritical: MessageRef; readonly linkSettings: MessageRef; readonly linkOpenSettings: MessageRef; }
+const queueProblemMessages: { readonly lagHeadline: MessageRef; readonly lagHeadlineCritical: MessageRef; readonly lagHeadlineCaughtUp: MessageRef; readonly lagSymptom: MessageRef; readonly lagSymptomCaughtUp: MessageRef; readonly lagItemQueue: MessageRef; readonly lagContext: MessageRef; readonly factJobsWaiting: MessageRef; readonly factWarning: MessageRef; readonly factCritical: MessageRef; readonly linkSettings: MessageRef; readonly linkOpenSettings: MessageRef; }
 ```
 
 ### queueRoutes

@@ -450,6 +450,11 @@ const pluginMetadata: { pluginId: string; title: string; }
 function resolveEffectiveConfig(path: string, templateConfig?: AnomalySettings, assignmentConfig?: Partial<AnomalySettings>, schemaDefaults?: SchemaDefaults): EffectiveConfig
 ```
 
+### roundAnomalyValue
+```ts
+function roundAnomalyValue({ value }: { value: number; }): number
+```
+
 ### sensitivityFromMultiplier
 ```ts
 function sensitivityFromMultiplier(multiplier: number): AnomalySensitivity

@@ -17,14 +17,14 @@ Each incident has:
 - An optional **health override** that forces the affected systems' health status while the incident is active, covered below.
 - A timeline of **status updates** posted as the response progresses.
 - Optional **links** (Jira ticket, runbook, chat thread, ...).
-- A **suppress notifications** toggle, covered below.
+- A **Hold back alerts** switch, covered below.
 
 Incidents live under **Incidents** in the sidebar (`/incidents`), with a list view, a page per incident (`/incidents/<id>`), and an editor.
 
-## Incidents are manual
+## Where incidents come from
 
 > [!IMPORTANT]
-> Checkstack does not auto-open incidents from failing health checks. Incidents only exist because someone (or some external system) reported one.
+> Checkstack does not auto-open incidents from failing health checks. An incident exists because someone created it by hand, or because an automation you built created it.
 >
 > A failing health check changes a system's state, fires notifications, and shows up in the dependency map. It does not create or update incidents. The decision "is this important enough to track as an incident?" stays with operators.
 
@@ -134,7 +134,7 @@ An automation can link problems too: give the **Create incident** (`incident.cre
 
 ## Send no notifications
 
-Active incidents carry a **suppress notifications** toggle. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":
+Active incidents carry a **Hold back alerts** switch. When enabled, [problems](/checkstack/user-guide/concepts/problems/) on the incident's systems that START while the incident is active are silent for their whole life. The rule is "you hear the end of what you heard the start of":
 
 - A problem that starts and ends during the incident sends nothing.
 - A problem that starts during the incident and is still going when you resolve it (or switch suppression off, or remove its system) sends one "still open" message.
@@ -149,7 +149,7 @@ What suppression does *not* cover:
 Every problem the incident silences is linked to it and listed under **Linked problems** on the incident page.
 
 > [!TIP]
-> The typical pattern: open the incident, attach affected systems, enable Suppress notifications. The team is now reading the incident timeline for updates instead of getting paged on every flap. When the fix is deployed and you transition to `monitoring`, leave suppression on until you mark `resolved`.
+> The typical pattern: open the incident, attach affected systems, turn on **Hold back alerts**. The team is now reading the incident timeline for updates instead of getting paged on every flap. When the fix is deployed and you transition to `monitoring`, leave suppression on until you mark `resolved`.
 
 For the full read-side contract see the developer-facing [Alert silencing](/checkstack/developer-guide/architecture/alert-silencing/) doc. The operator how-to is [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
@@ -214,6 +214,6 @@ The **Incidents** entry in the sidebar shows how many incidents are open.
 ## Where to go next
 
 - **Hands-on.** Walk through [Open and resolve your first incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
-- **Silencing.** Read [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the suppress-notifications walkthrough.
+- **Silencing.** Read [Silence alerts](/checkstack/user-guide/guides/silence-alerts/) for the walkthrough.
 - **Planned downtime.** [Maintenances](/checkstack/user-guide/concepts/maintenances/) are the scheduled counterpart to incidents.
 - **Forwarding outside.** [Integrations](/checkstack/user-guide/concepts/integrations/) can ship incident events to Slack, Jira, and other tools.

@@ -77,7 +77,8 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [incident](/checkstack/developer-guide/reference/extension-catalog/incident/)
 
-- `incident.details` (`@checkstack/incident-common`): Slot for extending incident detail views.
+- `incident.actions` (`@checkstack/incident-common`): Buttons in the header of the incident page: something to do about this incident right now ("Page on-call").
+- `incident.details` (`@checkstack/incident-common`): The end of the incident page, under the affected systems: who can manage the incident and other facts about it.
 
 ### [logstream](/checkstack/developer-guide/reference/extension-catalog/logstream/)
 
@@ -85,7 +86,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [maintenance](/checkstack/developer-guide/reference/extension-catalog/maintenance/)
 
-- `maintenance.details` (`@checkstack/maintenance-common`): Slot for extending maintenance detail views.
+- `maintenance.details` (`@checkstack/maintenance-common`): The end of the maintenance page, under the affected systems: who can manage the maintenance and other facts about it.
 
 ### [notification](/checkstack/developer-guide/reference/extension-catalog/notification/)
 

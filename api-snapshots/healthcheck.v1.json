@@ -5549,6 +5549,29 @@
                           "key": {
                             "type": "string"
                           },
+                          "measured": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "unit": {
+                                "type": "string"
+                              },
+                              "value": {
+                                "type": "number"
+                              },
+                              "worseWhen": {
+                                "enum": [
+                                  "higher",
+                                  "lower"
+                                ],
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "worseWhen"
+                            ],
+                            "type": "object"
+                          },
                           "rule": {
                             "type": "string"
                           },
@@ -6028,6 +6051,29 @@
                         },
                         "key": {
                           "type": "string"
+                        },
+                        "measured": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "unit": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number"
+                            },
+                            "worseWhen": {
+                              "enum": [
+                                "higher",
+                                "lower"
+                              ],
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "worseWhen"
+                          ],
+                          "type": "object"
                         },
                         "rule": {
                           "type": "string"

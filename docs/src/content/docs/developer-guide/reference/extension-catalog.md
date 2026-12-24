@@ -9,7 +9,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 
 ## Listings
 
-- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 72 definitions, one line each.
+- [Frontend slots](/checkstack/developer-guide/reference/extension-catalog/all-slots/): 73 definitions, one line each.
 - [Backend extension points](/checkstack/developer-guide/reference/extension-catalog/all-extension-points/): 68 definitions, one line each.
 
 ## Plugins
@@ -31,7 +31,7 @@ See [Frontend plugins](/checkstack/developer-guide/frontend/plugins/) and [Backe
 - [gitops-backend-api](/checkstack/developer-guide/reference/extension-catalog/gitops-backend-api/): 0 slots, 2 extension points
 - [healthcheck](/checkstack/developer-guide/reference/extension-catalog/healthcheck/): 6 slots, 0 extension points
 - [healthcheck-backend-api](/checkstack/developer-guide/reference/extension-catalog/healthcheck-backend-api/): 0 slots, 3 extension points
-- [incident](/checkstack/developer-guide/reference/extension-catalog/incident/): 1 slot, 0 extension points
+- [incident](/checkstack/developer-guide/reference/extension-catalog/incident/): 2 slots, 0 extension points
 - [integration-backend-api](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/): 0 slots, 1 extension point
 - [logstream](/checkstack/developer-guide/reference/extension-catalog/logstream/): 1 slot, 0 extension points
 - [maintenance](/checkstack/developer-guide/reference/extension-catalog/maintenance/): 1 slot, 0 extension points

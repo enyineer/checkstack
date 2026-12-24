@@ -131,7 +131,7 @@ From here you can:
 - Add more check items to the same check to assert response body content, certificate expiry, or custom headers.
 - Add more checks to the system - for example a Postgres connectivity check from the same plugin family.
 - Run the check from a remote location by attaching a satellite. See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
-- Suppress notifications for known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
+- Hold back alerts during known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 > [!IMPORTANT]
 > Failing health checks do NOT auto-open incidents. They flip the system status, burn SLO error budget, and notify the system's followers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).

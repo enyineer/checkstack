@@ -54,20 +54,20 @@ Two distinct mechanisms can silence a notification *deliberately*:
 
 ### Active maintenance window
 
-A maintenance window with **Suppress notifications** switched on silences problems that start on the systems it covers while it is in progress, for their whole life (with one "still open" message if they outlast the window).
+A maintenance window with **Hold back alerts** switched on silences problems that start on the systems it covers while it is in progress, for their whole life (with one "still open" message if they outlast the window).
 
 1. Open **Incidents > Maintenance** (`/maintenance`) and look for a window that overlaps the dispatch time *and* covers the affected system.
 2. The window must be in progress. Windows that are scheduled, completed or canceled do not silence.
 
-If you find an unexpectedly active window, you can switch off its **Suppress notifications** toggle to allow alerts again without changing the window dates.
+If you find an unexpectedly active window, you can switch off its **Hold back alerts** toggle to allow alerts again without changing the window dates.
 
 ### Active incident
 
-An incident with **Suppress notifications** switched on silences problems that start on its affected systems while it is open. They are listed under **Linked problems** on the incident page, which is the quickest way to confirm an alert was silenced.
+An incident with **Hold back alerts** switched on silences problems that start on its affected systems while it is open. They are listed under **Linked problems** on the incident page, which is the quickest way to confirm an alert was silenced.
 
 1. Open **Incidents** (`/incidents`); the list shows unresolved incidents by default.
 2. Look for an incident whose affected systems include the one you expected an alert about.
-3. If the incident exists and is silencing, either resolve it or switch off **Suppress notifications** on the incident (`/incidents/<id>`).
+3. If the incident exists and is silencing, either resolve it or switch off **Hold back alerts** on the incident (`/incidents/<id>`).
 
 For the full silencing contract (which read sites honor it and which don't) see [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 

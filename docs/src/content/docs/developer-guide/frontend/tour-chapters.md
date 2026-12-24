@@ -65,7 +65,7 @@ export const incidentTourContribution = defineTourContribution({
             {
               id: "declare",
               title: "Declare an incident",
-              text: "Incidents are opened by people, not automatically.",
+              text: "Incidents tell people about an outage.",
               anchor: navAnchor(IaNodes.incidents),
               route: incidentRoutes.routes.overview,
               action: {
