@@ -4,14 +4,13 @@ import { connectionDeleteFacts } from "./connectionUsage.logic";
 const use = (name: string) => ({ kindLabel: "Automation", name });
 
 describe("the question before a connection is deleted", () => {
-  it("says that nothing uses it only when that is known", () => {
+  it("says nothing about users only when it is known that there are none", () => {
     expect(
       connectionDeleteFacts({ usage: { uses: [], hiddenCount: 0, complete: true } }).loses,
-    ).toContain("Nothing uses it.");
+    ).toBe("Its address and credentials are deleted.");
     for (const usage of [undefined, { uses: [], hiddenCount: 0, complete: false }]) {
       const { loses } = connectionDeleteFacts({ usage });
       expect(loses).toContain("could not find out");
-      expect(loses).not.toContain("Nothing uses it");
     }
   });
 
@@ -20,8 +19,14 @@ describe("the question before a connection is deleted", () => {
       usage: { uses: [use("Escalate")], hiddenCount: 2, complete: true },
     });
     expect(facts.shown.map((entry) => entry.name)).toEqual(["Escalate"]);
-    expect(facts.loses).toContain("3 things use it and stop working.");
+    expect(facts.loses).toContain("1 automation and 2 more things use it and stop working.");
     expect(facts.more).toBe("And 2 more that you do not have access to.");
+  });
+
+  it("counts what uses it by kind", () => {
+    const uses = [use("A"), use("B"), use("C"), { kindLabel: "On-call schedule", name: "Primary" }];
+    const { loses } = connectionDeleteFacts({ usage: { uses, hiddenCount: 0, complete: true } });
+    expect(loses).toContain("3 automations and 1 on-call schedule use it and stop working.");
   });
 
   it("says that something uses it when the reader may see none of it", () => {

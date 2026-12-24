@@ -11,7 +11,7 @@ export function createVoiceConnectionUsage({
 }): ConnectionUsageContributor {
   return {
     id: pluginMetadata.pluginId,
-    label: "Voice calls",
+    label: "Voice call setup",
     // One setting for the whole platform: only the global rule opens it.
     access: { pluginMetadata, rule: voiceAccess.provider },
     async listUses({ connectionId }) {

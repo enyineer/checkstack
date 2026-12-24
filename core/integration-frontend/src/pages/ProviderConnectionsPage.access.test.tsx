@@ -261,6 +261,7 @@ describe("ProviderConnectionsPage: deleting says what uses it (late/4)", () => {
       hiddenCount: 2,
       complete: true,
     }));
+    expect(dialog.textContent).toContain("1 automation and 2 more things use it and stop working.");
     expect(dialog.textContent).toContain("Open a ticket (Automation)");
     expect(dialog.textContent).toContain("And 2 more that you do not have access to.");
     expect(view.calls.some((call) => call.procedure === "deleteConnection")).toBe(false);
@@ -270,10 +271,15 @@ describe("ProviderConnectionsPage: deleting says what uses it (late/4)", () => {
     );
   });
 
-  it("never says that nothing uses it when that could not be read", async () => {
+  it("does not speak of users when there are none", async () => {
+    const { dialog } = await openDelete(async () => ({ uses: [], hiddenCount: 0, complete: true }));
+    expect(dialog.textContent).toContain("credentials are deleted");
+    expect(dialog.textContent).not.toMatch(/uses? it/);
+  });
+
+  it("says so when it could not be read what uses it", async () => {
     const { dialog } = await openDelete(backendDown);
     expect(dialog.textContent).toContain("could not find out what uses it");
-    expect(dialog.textContent).not.toContain("Nothing uses it");
   });
 });
 

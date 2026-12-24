@@ -197,7 +197,7 @@ test.describe("integrations & connections", () => {
     await expect(used).toBeHidden();
 
     const unused = await askToDelete(`Unused ${NS}`);
-    await expect(unused).toContainText("Nothing uses it.");
+    await expect(unused).not.toContainText("stop");
     await unused.getByRole("button", { name: "Delete connection" }).click();
     await expect(page.getByText(`Unused ${NS}`)).toHaveCount(0);
     await expect(page.getByText(`In use ${NS}`).first()).toBeVisible();

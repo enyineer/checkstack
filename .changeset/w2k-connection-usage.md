@@ -12,7 +12,7 @@
 
 Deleting a connection says what uses it.
 
-- The question lists the automations, on-call schedules, synced tools and voice calls that use the connection, by name. It names only what you may see and counts the rest. When that cannot be read, it says so instead of "Nothing uses it".
+- The question lists the automations, on-call schedules, synced tools and voice calls that use the connection, by name: "3 automations and 1 on-call schedule use it and stop working." It names only what you may see and counts the rest. When that cannot be read, it says so.
 - New read `integration.getConnectionUsage`, also for the assistant and other AI tools.
 - New extension point `integration.connectionUsage` (`connectionUsageExtensionPoint`): a plugin that stores connection ids reports its uses.
 - A provider can say what uses its connections with `usedBy` (default "Automations"). GoAlert says "On-call schedules" instead of promising automations.

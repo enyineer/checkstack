@@ -34,7 +34,7 @@ export function createOncallConnectionUsages({
     },
     {
       id: `${pluginMetadata.pluginId}.paging-sync`,
-      label: "Sync of on-call alerts",
+      label: "On-call alert sync",
       // The rule that lists the sync targets.
       access: { pluginMetadata, rule: oncallAccess.policy.manage },
       async listUses({ connectionId }) {
