@@ -14,11 +14,11 @@ import type { ProblemStoryInput } from "@checkstack/problems-common";
 const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    spikeAbove: "{metric} on {system} is above normal ({observed}, usually {baseline})",
-    spikeBelow: "{metric} on {system} is below normal ({observed}, usually {baseline})",
+    spikeAbove: "{metric} on {system} is above normal ({observed}, usually {usual})",
+    spikeBelow: "{metric} on {system} is below normal ({observed}, usually {usual})",
     spikeUnusual: "{metric} on {system} is unusual (now {observed})",
-    driftUp: "{metric} on {system} is drifting up (now {observed}, usually {baseline})",
-    driftDown: "{metric} on {system} is drifting down (now {observed}, usually {baseline})",
+    driftUp: "{metric} on {system} is drifting up (now {observed}, usually {usual})",
+    driftDown: "{metric} on {system} is drifting down (now {observed}, usually {usual})",
     driftUnusual: "{metric} on {system} is drifting away from normal (now {observed})",
     recovered: "{metric} on {system} is back to normal",
     accepted: "The new level of {metric} on {system} was accepted as normal",
@@ -62,7 +62,7 @@ export function anomalyProblemStory({
   const baseline = formatAnomalyValue({ fieldPath, value: baselineMean });
   const direction = anomalyDirectionWord({ observed: observedValue, baseline: baselineMean });
   const drift = anomalyKind === "drift";
-  const params = { metric, system: systemName, observed, baseline };
+  const params = { metric, system: systemName, observed, usual: baseline };
   const headlineRef =
     outcome === "recovered"
       ? messages.recovered

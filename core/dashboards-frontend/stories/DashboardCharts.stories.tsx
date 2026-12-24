@@ -13,6 +13,8 @@ import { BarGaugeViz } from "../src/visualizations/BarGaugeViz";
 import { GaugeViz } from "../src/visualizations/GaugeViz";
 import { LogsViz } from "../src/visualizations/LogsViz";
 import { StatViz } from "../src/visualizations/StatViz";
+import { StatusViz } from "../src/visualizations/StatusViz";
+import { TableViz } from "../src/visualizations/TableViz";
 import { TimeSeriesViz } from "../src/visualizations/TimeSeriesViz";
 
 /**
@@ -555,4 +557,35 @@ export const LogsCutAtTheLimit: Story = {
       )}
     </Panel>
   ),
+};
+
+/** A state with a word of its own (`labelKey`): the sign and color stay those of the status. */
+export const StatusWithItsOwnWord: Story = {
+  render: () => {
+    const frames: DataFrame[] = [
+      {
+        kind: "table",
+        columns: [
+          { key: "slo", label: "SLO", type: "string" },
+          { key: "status", label: "Status", type: "status", labelKey: "statusText" },
+          { key: "left", label: "Downtime left", type: "number", unit: "percent" },
+        ],
+        rows: [
+          { slo: "99.9% over 30 days", status: "degraded", statusText: "SLO missed", left: 0 },
+          { slo: "95% over 30 days", status: "healthy", statusText: "On target", left: 95 },
+          { slo: "99% over 7 days", status: "nodata", statusText: "No data", left: null },
+        ],
+      },
+    ];
+    return (
+      <div className="flex flex-wrap gap-4">
+        <Panel width={480} height={200}>
+          {(size) => <TableViz frames={frames} options={{}} {...size} />}
+        </Panel>
+        <Panel width={320} height={200}>
+          {(size) => <StatusViz frames={frames} options={{}} {...size} />}
+        </Panel>
+      </div>
+    );
+  },
 };

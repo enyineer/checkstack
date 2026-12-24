@@ -94,7 +94,7 @@ export function anomalyProblemReport({
   const projection =
     projectedChange === undefined || projectedChange === null
       ? ""
-      : ` Projected change over the baseline window: ${projectedChange >= 0 ? "+" : ""}${projectedChange.toFixed(2)}.`;
+      : ` Expected change if it goes on like this: ${projectedChange >= 0 ? "+" : ""}${projectedChange.toFixed(2)}.`;
   return {
     key: { systemId, environmentId, configurationId, fieldPath, anomalyKind },
     condition: bad ? "bad" : "clear",
@@ -175,7 +175,7 @@ export function buildAnomalyProblemDispatch({
   const { label } = parseFieldPath(fieldPath);
   const { systemName } = problem.evidenceLatest;
   const drift = problem.key.anomalyKind === "drift";
-  const noun = drift ? "Trend drift" : "Anomaly";
+  const noun = drift ? "Slow change" : "Anomaly";
   const recovered = message === "recovered";
   const title =
     message === "recovered"
@@ -188,8 +188,8 @@ export function buildAnomalyProblemDispatch({
   const body = recovered
     ? `**${label}** is back to normal.` + (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
-      ? `**${label}** became anomalous again shortly after recovering. You will hear once it stayed normal.`
-      : (problem.summary ?? `**${label}** is anomalous.`);
+      ? `**${label}** became unusual again shortly after it was back to normal. You get a message once it stays normal.`
+      : (problem.summary ?? `**${label}** is unusual.`);
   const systemUrl = resolveRoute(catalogRoutes.routes.systemDetail, { systemId });
   return {
     alertTypeId: anomalyAlertType.id,

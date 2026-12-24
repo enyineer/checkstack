@@ -10,6 +10,7 @@ import {
   anomalyRoutes,
   pluginMetadata,
 } from "@checkstack/anomaly-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { anomaliesIndexGate } from "./gates";
 
 const ext = extensionScope({ plugin: pluginMetadata });
@@ -41,10 +42,11 @@ export const anomalySystemHubExtensions = [
       }),
     },
     // The body's own reads beyond the source: the caller's mutes (signed-in
-    // only) and the system's environment names (labels); both degrade.
+    // only) and the names of its environments and checks (labels); all degrade.
     optionalReads: [
       AnomalyApi.contract.listAnomalyNotificationMutes,
       CatalogApi.contract.listSystemEnvironments,
+      HealthCheckApi.contract.getSystemAssociations,
     ],
     load: () =>
       import("./components/SystemAnomalyWidget").then((m) => ({

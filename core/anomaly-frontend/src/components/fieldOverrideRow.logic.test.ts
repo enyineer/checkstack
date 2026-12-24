@@ -108,13 +108,13 @@ describe("field override rows", () => {
 
   it("summarizes the effective settings in plain language", () => {
     expect(fieldSummary({ meta: latency, value: fieldDefaults(latency) })).toBe(
-      "Alerts when the value rises above the recent baseline (lower is better) for 3 consecutive checks and the change is at least 50 ms. Sensitivity: low.",
+      "Alerts when the value rises above what is usual (lower is better), for 3 runs in a row and the change is at least 50 ms. Sensitivity: low.",
     );
     expect(fieldSummary({ meta: status, value: { ...fieldDefaults(status), confirmationWindow: 1 } })).toBe(
-      "Alerts when the value flips from its dominant state for 1 consecutive check.",
+      "Alerts when the value is not the one it nearly always is, for 1 run.",
     );
     expect(fieldSummary({ meta: status, value: { enabled: false } })).toBe(
-      "Anomaly detection is off for this field.",
+      "Anomaly detection is off for this value.",
     );
   });
 });

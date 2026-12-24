@@ -18,24 +18,31 @@ describe("sloBreachProblemStory", () => {
   it("names the system, the goal and the measured availability", () => {
     const story = sloBreachProblemStory(input);
     expect(resolveStoredText(story.headline)).toBe(
-      "Checkout fell below its 99.9% availability goal (99.82% over 30 days)",
+      "SLO missed on Checkout: up 99.82% of the last 30 days, target 99.9%",
     );
     const group = story.findings[0]!;
-    expect(resolveStoredText(group.symptom)).toBe("Error budget used up");
+    expect(resolveStoredText(group.symptom)).toBe("Allowed downtime used up");
     const item = group.items[0]!;
     expect(item.state).toBe("failing");
-    expect(resolveStoredText(item.label)).toBe("99.9% availability over 30 days");
+    expect(resolveStoredText(item.label)).toBe("99.9% over 30 days");
     expect(resolveStoredText(item.context!)).toBe("on Checkout");
     expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
-      ["Availability", "99.82%", "at least 99.9%"],
-      ["Error budget left", "-12.346%", "above 0%"],
+      ["Up", "99.82%", "at least 99.9%"],
+      ["Downtime left", "0%", "more than 0%"],
     ]);
+  });
+
+  it("names the check when the SLO measures only one", () => {
+    const story = sloBreachProblemStory({ ...input, checkName: "Checkout API health" });
+    expect(resolveStoredText(story.findings[0]!.items[0]!.context!)).toBe(
+      "on Checkout, measured by Checkout API health",
+    );
   });
 
   it("drops the availability fact and sentence when the window is empty", () => {
     const story = sloBreachProblemStory({ ...input, availability: null });
     expect(resolveStoredText(story.headline)).toBe(
-      "Checkout used up the error budget of its 99.9% availability goal over 30 days",
+      "SLO missed on Checkout: up less than 99.9% of the last 30 days",
     );
     expect(story.findings[0]!.items[0]!.facts).toHaveLength(1);
   });
@@ -43,7 +50,7 @@ describe("sloBreachProblemStory", () => {
   it("a budget with something left is the recovered, ok story", () => {
     const story = sloBreachProblemStory({ ...input, budgetRemainingPercent: 12 });
     expect(resolveStoredText(story.headline)).toBe(
-      "Checkout is back within its 99.9% availability goal over 30 days",
+      "Checkout is on target again: up 99.9% over 30 days",
     );
     expect(story.findings[0]!.items[0]!.state).toBe("ok");
   });

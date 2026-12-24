@@ -4,7 +4,9 @@ import type { ProblemStoryInput } from "@checkstack/problems-common";
 import {
   SLO_STORY_NAMESPACE,
   SLO_STORY_OBJECTIVE_KIND,
+  formatAvailability,
   pluginMetadata,
+  sloDowntimeLeftPercent,
   sloResourceTypes,
 } from "@checkstack/slo-common";
 
@@ -12,21 +14,22 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     breached:
-      "{system} fell below its {target} availability goal ({availability} over {days} days)",
+      "SLO missed on {system}: up {availability} of the last {days} days, target {target}",
     breachedNoAvailability:
-      "{system} used up the error budget of its {target} availability goal over {days} days",
-    recovered: "{system} is back within its {target} availability goal over {days} days",
-    symptom: "Error budget used up",
-    objective: "{target} availability over {days} days",
+      "SLO missed on {system}: up less than {target} of the last {days} days",
+    recovered: "{system} is on target again: up {target} over {days} days",
+    symptom: "Allowed downtime used up",
+    objective: "{target} over {days} days",
     onSystem: "on {system}",
-    factAvailability: "Availability",
-    factBudget: "Error budget left",
-    openObjective: "Open objective",
+    onCheck: "on {system}, measured by {check}",
+    factAvailability: "Up",
+    factBudget: "Downtime left",
+    openObjective: "Open SLO",
   },
 });
 
 /** A percentage with at most 3 decimals ("99.823%"). */
-export function formatPercent(value: number): string {
+function formatPercent(value: number): string {
   return `${Number(value.toFixed(3))}%`;
 }
 
@@ -34,11 +37,14 @@ export function formatPercent(value: number): string {
 export function sloBreachProblemStory({
   objective,
   systemName,
+  checkName = null,
   budgetRemainingPercent,
   availability,
 }: {
   objective: { id: string; systemId: string; target: number; windowDays: number };
   systemName: string;
+  /** What names the one check the SLO measures; null = the whole system. */
+  checkName?: string | null;
   budgetRemainingPercent: number;
   availability: number | null;
 }): ProblemStoryInput {
@@ -48,7 +54,9 @@ export function sloBreachProblemStory({
     system: systemName,
     target,
     days: objective.windowDays,
-    availability: availability === null ? "" : formatPercent(availability),
+    availability: availability === null
+        ? ""
+        : `${formatAvailability({ value: availability, target: objective.target })}%`,
   };
   const headlineRef = exhausted
     ? availability === null
@@ -59,14 +67,14 @@ export function sloBreachProblemStory({
   if (availability !== null) {
     facts.push({
       field: toStoredText({ ref: messages.factAvailability }),
-      value: formatPercent(availability),
+      value: params.availability,
       expected: `at least ${target}`,
     });
   }
   facts.push({
     field: toStoredText({ ref: messages.factBudget }),
-    value: formatPercent(budgetRemainingPercent),
-    expected: "above 0%",
+    value: `${sloDowntimeLeftPercent({ remainingPercent: budgetRemainingPercent })}%`,
+    expected: "more than 0%",
   });
   return {
     headline: toStoredText({ ref: headlineRef, params }),
@@ -78,7 +86,12 @@ export function sloBreachProblemStory({
           {
             id: objective.id,
             label: toStoredText({ ref: messages.objective, params: { target, days: objective.windowDays } }),
-            context: toStoredText({ ref: messages.onSystem, params: { system: systemName } }),
+            context: checkName
+              ? toStoredText({
+                  ref: messages.onCheck,
+                  params: { system: systemName, check: checkName },
+                })
+              : toStoredText({ ref: messages.onSystem, params: { system: systemName } }),
             state: exhausted ? "failing" : "ok",
             facts,
           },

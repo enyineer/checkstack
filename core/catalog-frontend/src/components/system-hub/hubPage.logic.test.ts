@@ -29,15 +29,15 @@ function situation(overrides: Partial<SystemSituation> = {}): SystemSituation {
   };
 }
 
-const slo = (name: string, status: "down" | "degraded") => ({
+const slo = (name: string, lastResult: string | null = null) => ({
   sourceId: "slo",
   kind: "slo" as const,
   id: name,
   name,
-  status,
+  status: "degraded" as const,
   since: null,
   locations: null,
-  lastResult: null,
+  lastResult,
   lastResultAt: null,
   href: null,
 });
@@ -108,7 +108,7 @@ describe("buildSituationSummary", () => {
     ).toBeUndefined();
   });
 
-  it("says status and since, the open incident and the breaching SLOs", () => {
+  it("says status and since, the open incident and what is wrong with the SLOs", () => {
     const summary = buildSituationSummary({
       status: "down",
       situation: situation({
@@ -127,12 +127,12 @@ describe("buildSituationSummary", () => {
           ],
           maintenances: [],
         },
-        failing: [slo("Availability", "down"), slo("Latency", "degraded")],
+        failing: [slo("99.9% over 30 days", "SLO missed: up 99.5% of the last 30 days, target 99.9%")],
       }),
       formatTime,
     });
     expect(summary).toBe(
-      "down since 13:48 · INC-208 investigating · 1 SLO missed: Availability",
+      "down since 13:48 · INC-208 investigating · SLO missed: up 99.5% of the last 30 days, target 99.9%",
     );
   });
 
@@ -146,16 +146,16 @@ describe("buildSituationSummary", () => {
     ).toBe("up");
   });
 
-  it("caps the SLO names", () => {
+  it("caps the SLOs", () => {
     const summary = buildSituationSummary({
       status: "down",
       situation: situation({
         since: null,
-        failing: ["a", "b", "c", "d", "e"].map((n) => slo(n, "down")),
+        failing: ["a", "b", "c", "d"].map((n) => slo(n)),
       }),
       formatTime,
     });
-    expect(summary).toBe("down · 5 SLOs missed: a, b, c and 2 more");
+    expect(summary).toBe("down · a · b · c · 1 more SLO");
   });
 
   it("reads no data in words", () => {

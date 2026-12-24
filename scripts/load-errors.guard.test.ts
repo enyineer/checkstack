@@ -38,9 +38,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/maintenance-frontend/src/components/MaintenanceUpdateForm.tsx",
     "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx",
   ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloEditorPage.tsx",
-  ],
   "W2-E": [
     "core/healthcheck-frontend/src/components/RunDetailPanel.tsx",
     "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx",
@@ -129,9 +126,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/incident-frontend/src/pages/IncidentsPage.tsx",
     "core/maintenance-frontend/src/pages/MaintenanceDetailPage.tsx",
     "core/maintenance-frontend/src/pages/MaintenancesPage.tsx",
-  ],
-  "W2-D": [
-    "core/slo-frontend/src/pages/SloDetailPage.tsx",
   ],
   "W2-H": [
     "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",

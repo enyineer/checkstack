@@ -791,26 +791,18 @@ const AutomationEditContent: React.FC = () => {
         <div className="flex items-center gap-2">
           {!isNew && automationId && (
             <>
-              <Link
-                to={resolveRoute(automationRoutes.routes.runs, {
-                  automationId,
-                })}
-              >
-                <Button variant="secondary" size="sm">
+              <Button variant="secondary" size="sm" asChild>
+                <Link to={resolveRoute(automationRoutes.routes.runs, { automationId })}>
                   <HistoryIcon className="mr-1 h-4 w-4" />
                   Runs
-                </Button>
-              </Link>
-              <Link
-                to={resolveRoute(automationRoutes.routes.artifacts, {
-                  automationId,
-                })}
-              >
-                <Button variant="secondary" size="sm">
+                </Link>
+              </Button>
+              <Button variant="secondary" size="sm" asChild>
+                <Link to={resolveRoute(automationRoutes.routes.artifacts, { automationId })}>
                   <Package className="mr-1 h-4 w-4" />
                   Artifacts
-                </Button>
-              </Link>
+                </Link>
+              </Button>
               <Button
                 variant="secondary"
                 size="sm"

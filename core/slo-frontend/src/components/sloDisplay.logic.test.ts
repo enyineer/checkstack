@@ -1,130 +1,40 @@
 import { describe, expect, test } from "bun:test";
 import {
-  describeBudgetBalance,
-  describeBudgetRemaining,
-  describeMeasures,
-  describeObjective,
-  sloIdentity,
-  upstreamSystemLabel,
-  classifyBudgetConsumption,
-  classifyBurnRate,
-  classifySloStatus,
   classifyStreak,
-  consumedBarWidthPercent,
+  dependencyLabel,
+  describeMeasures,
+  downtimeLeftStatus,
   formatDowntimeDuration,
-  remainingBudgetPercent,
+  formatDowntimeMinutes,
+  paceTone,
+  sloIdentity,
 } from "./sloDisplay.logic";
 
-describe("classifyBurnRate", () => {
-  test("null/undefined is unknown", () => {
-    expect(classifyBurnRate({ burnRate: null })).toBe("unknown");
-    expect(classifyBurnRate({ burnRate: undefined })).toBe("unknown");
-  });
-
-  test("below 1 is good", () => {
-    expect(classifyBurnRate({ burnRate: 0 })).toBe("good");
-    expect(classifyBurnRate({ burnRate: 0.99 })).toBe("good");
-  });
-
-  test("exactly 1 is on-pace (warn), not good", () => {
-    expect(classifyBurnRate({ burnRate: 1 })).toBe("warn");
-  });
-
-  test("boundary 1.5 stays warn; just above is bad", () => {
-    expect(classifyBurnRate({ burnRate: 1.5 })).toBe("warn");
-    expect(classifyBurnRate({ burnRate: 1.51 })).toBe("bad");
+describe("paceTone", () => {
+  test("fine up to the allowed pace, critical from the SLO's own setting", () => {
+    const tone = (burnRate: number | null) => paceTone({ burnRate, fastBurnMultiplier: 5 });
+    expect(tone(null)).toBe("neutral");
+    expect(tone(0)).toBe("success");
+    expect(tone(1)).toBe("success");
+    // The words say "Within pace" here, so the color must agree.
+    expect(tone(1.04)).toBe("success");
+    expect(tone(1.1)).toBe("warning");
+    expect(tone(5)).toBe("danger");
   });
 });
 
-describe("classifyBudgetConsumption", () => {
-  const thresholds = { warningThreshold: 50, criticalThreshold: 80 };
-
-  test("below warning is ok", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 49.9, ...thresholds }),
-    ).toBe("ok");
+describe("downtimeLeftStatus", () => {
+  const status = (kind: "up" | "degraded" | "down" | "nodata", remainingPercent: number | null) =>
+    downtimeLeftStatus({ kind, remainingPercent, warningPercent: 50, criticalPercent: 80 });
+  test("follows the SLO's own thresholds", () => {
+    expect(status("up", 51)).toBe("up");
+    expect(status("up", 50)).toBe("degraded");
+    expect(status("degraded", 20)).toBe("down");
   });
-
-  test("at the warning threshold flips to warning", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 50, ...thresholds }),
-    ).toBe("warning");
-  });
-
-  test("at the critical threshold flips to critical", () => {
-    expect(
-      classifyBudgetConsumption({ consumedPercent: 80, ...thresholds }),
-    ).toBe("critical");
-  });
-
-  test("critical wins when thresholds overlap", () => {
-    expect(
-      classifyBudgetConsumption({
-        consumedPercent: 60,
-        warningThreshold: 60,
-        criticalThreshold: 60,
-      }),
-    ).toBe("critical");
-  });
-});
-
-describe("classifySloStatus", () => {
-  const healthy = {
-    isBreaching: false,
-    hasOpenDowntime: false,
-    errorBudgetRemainingPercent: 100,
-  };
-
-  test("breaching wins over every other signal", () => {
-    expect(
-      classifySloStatus({
-        isBreaching: true,
-        hasOpenDowntime: true,
-        errorBudgetRemainingPercent: 0,
-      }),
-    ).toBe("breaching");
-  });
-
-  test("open downtime is degraded when not breaching", () => {
-    expect(
-      classifySloStatus({ ...healthy, hasOpenDowntime: true }),
-    ).toBe("degraded");
-  });
-
-  test("budget at/under 20% remaining is at-risk", () => {
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 20 }),
-    ).toBe("at-risk");
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 19.9 }),
-    ).toBe("at-risk");
-  });
-
-  test("budget above 20% remaining is healthy", () => {
-    expect(
-      classifySloStatus({ ...healthy, errorBudgetRemainingPercent: 20.1 }),
-    ).toBe("healthy");
-    expect(classifySloStatus(healthy)).toBe("healthy");
-  });
-});
-
-describe("remainingBudgetPercent", () => {
-  test("complement of consumed", () => {
-    expect(remainingBudgetPercent({ consumedPercent: 30 })).toBe(70);
-  });
-
-  test("clamps over-consumption to zero", () => {
-    expect(remainingBudgetPercent({ consumedPercent: 130 })).toBe(0);
-  });
-});
-
-describe("consumedBarWidthPercent", () => {
-  test("passes through in-range values", () => {
-    expect(consumedBarWidthPercent({ consumedPercent: 42 })).toBe(42);
-  });
-
-  test("caps the width at 100", () => {
-    expect(consumedBarWidthPercent({ consumedPercent: 250 })).toBe(100);
+  test("is never better than the SLO itself", () => {
+    expect(status("down", 90)).toBe("down");
+    expect(status("degraded", 90)).toBe("degraded");
+    expect(status("nodata", null)).toBe("nodata");
   });
 });
 
@@ -166,10 +76,6 @@ describe("formatDowntimeDuration", () => {
 });
 
 describe("SLO identity", () => {
-  test("describes the objective in words", () => {
-    expect(describeObjective({ target: 99.9, windowDays: 30 })).toBe("99.9% over 30 days");
-    expect(describeObjective({ target: 99, windowDays: 1 })).toBe("99% over 1 day");
-  });
   test("names the measured check or the overall availability", () => {
     expect(describeMeasures({ healthCheckConfigurationId: null, checkName: undefined })).toBe("Overall availability");
     expect(describeMeasures({ healthCheckConfigurationId: "x", checkName: "Orders MySQL" })).toBe("Orders MySQL");
@@ -185,17 +91,18 @@ describe("SLO identity", () => {
   });
 });
 
-describe("error budget wording", () => {
-  test("remaining budget is never negative", () => {
-    expect(describeBudgetRemaining({ remainingMinutes: -71.8 })).toEqual({ value: "0", note: "Budget used up" });
-    expect(describeBudgetRemaining({ remainingMinutes: 12 })).toEqual({ value: "12.0" });
+describe("downtime wording", () => {
+  test("minutes are never negative", () => {
+    expect(formatDowntimeMinutes({ minutes: -71.8 })).toBe("0 min");
+    expect(formatDowntimeMinutes({ minutes: 43.2 })).toBe("43 min");
   });
-  test("the balance says over budget instead of a negative number", () => {
-    expect(describeBudgetBalance({ remainingMinutes: -71.84 })).toBe("Over budget by 71.8 min");
-    expect(describeBudgetBalance({ remainingMinutes: 12 })).toBe("12.0 min left");
-  });
-  test("an unknown upstream system is a plain phrase", () => {
-    expect(upstreamSystemLabel({ name: null })).not.toMatch(/unknown/i);
-    expect(upstreamSystemLabel({ name: "db" })).toBe("db");
+  test("a dependency has its name, and without one a plain phrase instead of its id", () => {
+    const systemNames = new Map([["db", "Orders DB"]]);
+    expect(dependencyLabel({ systemId: "db", systemNames })).toBe("Orders DB");
+    for (const systemId of ["7e1c0c2a", null]) {
+      expect(dependencyLabel({ systemId, systemNames })).toBe(
+        "A dependency that was deleted or that you cannot see",
+      );
+    }
   });
 });

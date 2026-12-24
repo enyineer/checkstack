@@ -121,7 +121,7 @@ export function useSloObjectivesData({
         mode: seriesMode,
         objectives: items.map((item, i) => ({
           objectiveId: item.objective.id,
-          name: objectiveLabel(item.objective),
+          name: objectiveLabel(item),
           snapshots: results[i]?.snapshots ?? [],
         })),
       }),

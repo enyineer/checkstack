@@ -10,83 +10,111 @@ import {
   sloBreachAlertType,
   sloBreachCollapseKey,
   SLO_TIER_LABEL,
+  describeSloResult,
+  describeSloTarget,
+  sloCheckLabel,
+  sloDowntimeLeftPercent,
   type sloBreachProblem,
 } from "@checkstack/slo-common";
-import { formatPercent, sloBreachProblemStory } from "./problem-story";
+import { sloBreachProblemStory } from "./problem-story";
 
 type Key = ProblemKeyOf<typeof sloBreachProblem>;
 type Evidence = ProblemEvidenceOf<typeof sloBreachProblem>;
 
 
 /**
- * "<system> used up the error budget ...". Plain for the problem's summary
- * (shown as text on the problem page, Home and the AI tools); the
- * notification body bolds the system name.
+ * "Checkout was up 99.82% of the last 30 days, target 99.9%." Plain for
+ * the problem's summary (shown as text on the problem page, Home and the AI
+ * tools); the notification body bolds the system name.
  */
-function breachSentence({
+function missedSentence({
   systemName,
-  slo,
-  budgetRemainingPercent,
+  checkName,
+  target,
+  windowDays,
   availability,
   boldName,
 }: {
   systemName: string;
-  slo: string;
-  budgetRemainingPercent: number;
+  checkName: string | null;
+  target: number;
+  windowDays: number;
   availability: number | null;
   boldName: boolean;
 }): string {
+  const result = describeSloResult({
+    target,
+    windowDays,
+    currentAvailability: availability,
+    healthCheckConfigurationName: checkName,
+    errorBudgetRemainingPercent: 0,
+    tier: "breaching",
+  });
   const name = boldName ? `**${systemName}**` : systemName;
   return (
-    `${name} used up the error budget of its ${slo} objective ` +
-    `(${formatPercent(budgetRemainingPercent)} left). Availability is ` +
-    (availability === null
-      ? "below the target."
-      : `${formatPercent(availability)}, below the target.`)
+    `${name} was ${result.charAt(0).toLowerCase()}${result.slice(1)}. ` +
+    "The allowed downtime is used up."
   );
 }
 
 /**
  * The report for one published budget evaluation: `bad` (critical) when the
- * error budget is used up (at or below 0 %), `clear` otherwise. Pure.
+ * allowed downtime is used up (nothing left), `clear` otherwise. Pure.
  */
 export function sloBreachProblemReport({
   objective,
   systemName,
+  checkName = null,
   budgetRemainingPercent,
   availability,
   evaluatedAt,
 }: {
-  objective: { id: string; systemId: string; target: number; windowDays: number };
+  objective: {
+    id: string;
+    systemId: string;
+    target: number;
+    windowDays: number;
+    healthCheckConfigurationId?: string | null;
+  };
   systemName: string;
+  /** The name of the check the SLO measures; null when it measures the system. */
+  checkName?: string | null;
   budgetRemainingPercent: number;
   /** Availability over the window, in percent (null for an empty window). */
   availability: number | null;
   evaluatedAt: Date;
 }): ProblemReportInput<Key, Evidence> {
   const exhausted = budgetRemainingPercent <= 0;
-  const slo = `${formatPercent(objective.target)} over ${objective.windowDays} days`;
+  // An SLO of one check whose name is unknown says "one check", never nothing.
+  const check =
+    sloCheckLabel({
+      healthCheckConfigurationId: objective.healthCheckConfigurationId,
+      healthCheckConfigurationName: checkName,
+    }) ?? null;
+  const slo = describeSloTarget({ ...objective, healthCheckConfigurationName: check });
   return {
     key: { objectiveId: objective.id, systemId: objective.systemId },
     condition: exhausted ? "bad" : "clear",
     severity: "critical",
-    title: `${SLO_TIER_LABEL.breaching}: ${systemName} (${slo})`,
-    summary: breachSentence({
+    title: `${SLO_TIER_LABEL.breaching}: ${systemName}, ${slo}`,
+    summary: missedSentence({
       systemName,
-      slo,
-      budgetRemainingPercent,
+      checkName: check,
+      target: objective.target,
+      windowDays: objective.windowDays,
       availability,
       boldName: false,
     }),
     evidence: {
       systemName,
+      ...(check ? { checkName: check } : {}),
       target: objective.target,
       windowDays: objective.windowDays,
       budgetRemainingPercent,
       ...(availability === null ? {} : { availability }),
       evaluatedAt: evaluatedAt.toISOString(),
     },
-    story: sloBreachProblemStory({ objective, systemName, budgetRemainingPercent, availability }),
+    story: sloBreachProblemStory({ objective, systemName, checkName: check, budgetRemainingPercent, availability }),
     observedAt: evaluatedAt,
   };
 }
@@ -101,25 +129,30 @@ export function buildSloBreachProblemDispatch({
   context: ProblemNotifyContext<Key, Evidence>;
 }) {
   const { message, problem, idempotencyKey, flapSummary } = context;
-  const { systemName, target, windowDays, budgetRemainingPercent, availability } =
+  const { systemName, checkName, target, windowDays, budgetRemainingPercent, availability } =
     problem.evidenceLatest;
-  const slo = `${formatPercent(target)} over ${windowDays} days`;
+  const slo = describeSloTarget({
+    target,
+    windowDays,
+    healthCheckConfigurationName: checkName,
+  });
   const recovered = message === "recovered";
   const title =
     message === "recovered"
-      ? `SLO on target again: ${systemName} (${slo})`
+      ? `SLO on target again: ${systemName}, ${slo}`
       : message === "flapping"
-        ? `SLO missed again: ${systemName} (${slo})`
+        ? `SLO missed again: ${systemName}, ${slo}`
         : message === "still-open"
-          ? `SLO still missed: ${systemName} (${slo})`
+          ? `SLO still missed: ${systemName}, ${slo}`
           : problem.title;
   const body = recovered
-    ? `**${systemName}** has error budget left again (${formatPercent(budgetRemainingPercent)}).` +
+    ? `**${systemName}** has ${sloDowntimeLeftPercent({ remainingPercent: budgetRemainingPercent })}% of its allowed downtime left again.` +
       (flapSummary ? ` It ${flapSummary}.` : "")
-    : breachSentence({
+    : missedSentence({
         systemName,
-        slo,
-        budgetRemainingPercent,
+        checkName: checkName ?? null,
+        target,
+        windowDays,
         availability: availability ?? null,
         boldName: true,
       });

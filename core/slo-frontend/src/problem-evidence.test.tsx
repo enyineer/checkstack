@@ -13,8 +13,8 @@ describe("sloBreachEvidence", () => {
     });
     expect(empty).toBe(false);
     expect(text).toContain("Payments API");
-    expect(text).toContain("Availability");
-    expect(text).toContain("99.823%");
+    expect(text).toContain("Up99.82%");
+    expect(text).toContain("Downtime left0%");
     expect(text).toContain("99.9%");
     expect(text).toContain("30");
   });
@@ -26,7 +26,7 @@ describe("sloBreachEvidence", () => {
     });
     expect(empty).toBe(false);
     expect(text).toContain("Payments API");
-    expect(text).not.toContain("Availability");
+    expect(text).not.toContain("Up");
   });
 
   it("renders nothing for evidence that no longer matches the kind", () => {

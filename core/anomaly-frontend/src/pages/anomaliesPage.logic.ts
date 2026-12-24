@@ -1,5 +1,3 @@
-import { formatDuration } from "@checkstack/common";
-import { fieldUnitOf } from "@checkstack/anomaly-common";
 import type {
   AnomalyCounts,
   AnomalyDto,
@@ -18,24 +16,51 @@ export function anomaliesTabFromSearch({
   return search.get("tab") === "rules" ? "rules" : "detected";
 }
 
-/**
- * Views of the Detected tab:
- *  - `open`: suspicious and confirmed anomalies that are not suppressed;
- *  - `early`: suspicious (not yet confirmed) readings only, the early signals
- *    Home counts; silent until they persist and become an anomaly;
- *  - `suppressed`: rows someone suppressed (until the metric changes);
- *  - `history`: every row, recovered ones included, that STARTED in the top
- *    bar's time range.
- */
 export type DetectedView = "open" | "early" | "suppressed" | "history";
 
-export const DETECTED_VIEWS: ReadonlyArray<{ id: DetectedView; label: string }> =
-  [
-    { id: "open", label: "Open" },
-    { id: "early", label: "Early signals" },
-    { id: "suppressed", label: "Suppressed" },
-    { id: "history", label: "History" },
-  ];
+/**
+ * The views of the Detected tab. Name, sentence and empty state stand together,
+ * so a view cannot be described as something it does not list. The ids are in
+ * links and bookmarks (`?view=early`) and stay as they are.
+ */
+export const DETECTED_VIEWS: ReadonlyArray<{
+  id: DetectedView;
+  label: string;
+  /** What the view lists. History adds its dates. */
+  description: string;
+  emptyTitle: string;
+}> = [
+  {
+    id: "open",
+    label: "Open",
+    description: "Confirmed anomalies that are still going on.",
+    emptyTitle: "No open anomalies",
+  },
+  {
+    id: "early",
+    label: "Possible",
+    description:
+      "Unusual values that are not confirmed yet. Nobody is notified until they stay unusual.",
+    emptyTitle: "No possible anomalies",
+  },
+  {
+    id: "suppressed",
+    label: "Ignored",
+    description: "Anomalies someone chose to ignore. They come back when the value changes again.",
+    emptyTitle: "No ignored anomalies",
+  },
+  {
+    id: "history",
+    label: "History",
+    description: "Every anomaly that started in the chosen period, also those that are over.",
+    emptyTitle: "No anomalies in this period",
+  },
+];
+
+/** The table row of a view. */
+export function detectedView({ view }: { view: DetectedView }): (typeof DETECTED_VIEWS)[number] {
+  return DETECTED_VIEWS.find(({ id }) => id === view) ?? DETECTED_VIEWS[0];
+}
 
 /** Read the Detected view from `?view=` (default `open`). */
 export function detectedViewFromSearch({
@@ -80,7 +105,7 @@ export function anomalyPageInput({
     case "open": {
       return {
         ...base,
-        states: ["anomaly", "suspicious"],
+        states: ["anomaly"],
         suppression: "active",
       };
     }
@@ -105,101 +130,43 @@ export function detectedViewCount({
   counts: AnomalyCounts | undefined;
 }): number | undefined {
   if (!counts) return undefined;
-  if (view === "open") return counts.active + counts.suspicious;
+  if (view === "open") return counts.active;
   if (view === "early") return counts.suspicious;
   if (view === "suppressed") return counts.suppressed;
   return undefined;
 }
 
-/** A value as an operator reads it: durations as "5.8 s", other units appended. */
-function formatDeviationValue({
-  fieldPath,
-  value,
-}: {
-  fieldPath: string;
-  value: string | number;
-}): string {
-  const numeric = typeof value === "number" ? value : Number(value);
-  if (value === "" || !Number.isFinite(numeric)) return String(value);
-  const unit = fieldUnitOf({ fieldPath });
-  if (unit === "ms") return formatDuration({ ms: numeric, fractional: true });
-  if (unit === "s") {
-    return formatDuration({ ms: numeric * 1000, fractional: true });
-  }
-  const text = formatNumber({ raw: String(numeric) });
-  return unit ? `${text} ${unit}` : text;
-}
-
-/** "5.8 s, usually 2.4 s (2.4x higher)" style text for one anomaly. */
-export function describeDeviation({
-  anomaly,
-  fieldPath,
-}: {
-  anomaly: Pick<
-    AnomalyDto,
-    "observedValue" | "baselineValue" | "deviation" | "kind" | "direction"
-  >;
-  fieldPath: string;
-}): string {
-  const observed = formatDeviationValue({
-    fieldPath,
-    value: anomaly.observedValue,
-  });
-  if (anomaly.baselineValue === null) return observed;
-  const baseline = formatDeviationValue({
-    fieldPath,
-    value: anomaly.baselineValue,
-  });
-  const observedNumber = Number(anomaly.observedValue);
-  const factor =
-    anomaly.kind === "spike" &&
-    anomaly.baselineValue > 0 &&
-    Number.isFinite(observedNumber) &&
-    observedNumber > 0
-      ? anomaly.direction === "below"
-        ? `${(anomaly.baselineValue / observedNumber).toFixed(1)}x lower`
-        : `${(observedNumber / anomaly.baselineValue).toFixed(1)}x higher`
-      : "";
-  return `${observed}, usually ${baseline}${factor ? ` (${factor})` : ""}`;
-}
-
-/** Tooltip text for the sigma value ("3.1 standard deviations above normal"). */
-export function describeDeviationDetail({
+/** "2.4 times higher than usual", or `undefined` where a ratio says nothing. */
+export function describeFactor({
   anomaly,
 }: {
-  anomaly: Pick<AnomalyDto, "deviation" | "kind" | "direction">;
+  anomaly: Pick<AnomalyDto, "observedValue" | "baselineValue" | "kind">;
 }): string | undefined {
-  if (anomaly.kind !== "spike" || !Number.isFinite(anomaly.deviation)) {
-    return undefined;
-  }
-  const amount = Math.abs(anomaly.deviation).toFixed(1);
-  const side = anomaly.direction === "below" ? "below" : "above";
-  return `${amount} standard deviations ${side} normal`;
+  const observed = Number(anomaly.observedValue);
+  const usual = anomaly.baselineValue;
+  if (anomaly.kind !== "spike" || usual === null || usual <= 0) return undefined;
+  if (anomaly.observedValue === "" || !Number.isFinite(observed) || observed <= 0) return undefined;
+  const factor = observed > usual ? observed / usual : usual / observed;
+  const rounded = Number(factor.toFixed(1));
+  if (rounded <= 1) return undefined;
+  return `${rounded} times ${observed > usual ? "higher" : "lower"} than usual`;
 }
 
-function formatNumber({ raw }: { raw: string }): string {
-  const value = Number(raw);
-  if (!Number.isFinite(value)) return raw;
-  return Math.abs(value) >= 100
-    ? String(Math.round(value))
-    : String(Number(value.toFixed(2)));
-}
-
-/** The word shown for an anomaly's state (suppression wins). */
+/** The word shown for an anomaly's state (ignored wins). */
 export function anomalyStateWord({
   anomaly,
 }: {
   anomaly: Pick<AnomalyDto, "state" | "suppressedAt">;
 }): string {
   if (anomaly.suppressedAt !== null && anomaly.state !== "recovered") {
-    return "Suppressed";
+    return "Ignored";
   }
   switch (anomaly.state) {
     case "anomaly": {
       return "Confirmed";
     }
     case "suspicious": {
-      return "Suspicious";
+      return "Possible";
     }
     case "recovered": {
       return "Recovered";
@@ -222,7 +189,7 @@ export function emptyDescription({
   hasChecks: boolean;
 }): string {
   if (view === "suppressed") {
-    return "Suppress an anomaly from the Open list to hide it here.";
+    return "Choose Ignore on an open anomaly and it moves here.";
   }
   if (view === "history") {
     return "Nothing started in this time range. Pick a longer period in the top bar to look further back.";
@@ -231,9 +198,9 @@ export function emptyDescription({
     return "Anomaly detection learns from health check results. Create a health check and anomalies show here once it has history.";
   }
   if (view === "early") {
-    return "Unusual readings show here until they are confirmed or go back to normal.";
+    return "Unusual values show here until they are confirmed or back to normal.";
   }
-  return "Nothing is out of the ordinary right now. Anomaly detection compares each health check result with its learned baseline.";
+  return "Every result is within its usual range. Checkstack learns what is usual from past health check results.";
 }
 
 /**

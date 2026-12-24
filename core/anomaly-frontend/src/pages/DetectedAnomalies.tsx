@@ -3,82 +3,27 @@ import { Link } from "react-router";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
   AnomalyApi,
-  anomalyStateToKind,
-  parseFieldPath,
   type AnomalyCounts,
-  type AnomalyDto,
 } from "@checkstack/anomaly-common";
-import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { resolveRoute } from "@checkstack/common";
 import {
   Button,
-  DataTable,
   SegmentedControl,
   formatDateTime,
   EmptyState,
   Skeleton,
   QueryBoundary,
-  type ListColumns,
-  timeColumn,
 } from "@checkstack/ui";
+import { AnomalyTable } from "../components/AnomalyTable";
 import {
   DETECTED_VIEWS,
   anomalyPageInput,
-  anomalyStateWord,
-  describeDeviation,
-  describeDeviationDetail,
+  detectedView,
   emptyDescription,
   detectedViewCount,
   type DetectedView,
 } from "./anomaliesPage.logic";
-
-/** Suppress / unsuppress control for one row, gated on the contract. */
-const SuppressAction: React.FC<{ anomaly: AnomalyDto }> = ({ anomaly }) => {
-  const client = usePluginClient(AnomalyApi);
-  const gateInput = { systemId: anomaly.systemId };
-  const suppress = client.suppressAnomaly.useGatedMutation({
-    toast: { fail: "Could not suppress the anomaly" },
-    gateInput,
-  });
-  const unsuppress = client.unsuppressAnomaly.useGatedMutation({
-    toast: { fail: "Could not unsuppress the anomaly" },
-    gateInput,
-  });
-
-  if (anomaly.suppressedAt !== null && anomaly.state !== "recovered") {
-    if (!unsuppress.allowed) return <></>;
-    return (
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={unsuppress.isPending}
-        onClick={() =>
-          unsuppress.mutate({
-            systemId: anomaly.systemId,
-            anomalyId: anomaly.id,
-          })
-        }
-      >
-        Unsuppress
-      </Button>
-    );
-  }
-  // Only confirmed rows can be suppressed (the backend refuses the rest).
-  if (anomaly.state !== "anomaly" || !suppress.allowed) return <></>;
-  return (
-    <Button
-      variant="ghost"
-      size="sm"
-      disabled={suppress.isPending}
-      onClick={() =>
-        suppress.mutate({ systemId: anomaly.systemId, anomalyId: anomaly.id })
-      }
-    >
-      Suppress
-    </Button>
-  );
-};
 
 interface DetectedAnomaliesProps {
   view: DetectedView;
@@ -94,7 +39,7 @@ interface DetectedAnomaliesProps {
 
 /**
  * The Detected tab: one keyset-paged table of anomalies with an Open /
- * Suppressed / History switch. History follows the top bar's time range.
+ * Possible / Ignored / History switch. History follows the top bar's time range.
  */
 export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
   view,
@@ -128,87 +73,6 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
   // Paging controls only: the table body reads the page through QueryBoundary.
   const nextCursor = readyData(pageQuery)?.nextCursor ?? null;
 
-  /** Everything a row shows, resolved once so table and card agree. */
-  const rowView = (anomaly: AnomalyDto) => {
-    const field = parseFieldPath(anomaly.fieldPath);
-    const environmentName = anomaly.environmentId
-      ? environmentNames.get(anomaly.environmentId)
-      : undefined;
-    return {
-      kind: anomalyStateToKind({ state: anomaly.state }),
-      systemName: systemNames.get(anomaly.systemId) ?? "Unknown system",
-      environmentName,
-      checkName: checkNames.get(anomaly.configurationId) ?? "Health check",
-      measurement: `${field.label}${field.source ? ` · ${field.source}` : ""}${
-        anomaly.kind === "drift" ? " · changed" : ""
-      }`,
-      deviation: describeDeviation({ anomaly, fieldPath: anomaly.fieldPath }),
-      deviationDetail: describeDeviationDetail({ anomaly }),
-    };
-  };
-
-  const columns: ListColumns<AnomalyDto> = {
-    status: {
-      id: "state",
-      value: (anomaly) => ({
-        status: rowView(anomaly).kind,
-        word: anomalyStateWord({ anomaly }),
-      }),
-    },
-    name: {
-      id: "system",
-      nameOf: "System",
-      text: (anomaly) => rowView(anomaly).systemName,
-      to: (anomaly) =>
-        resolveRoute(catalogRoutes.routes.systemDetail, {
-          systemId: anomaly.systemId,
-        }),
-      description: (anomaly) => rowView(anomaly).environmentName,
-    },
-    facts: [
-      {
-        id: "measurement",
-        header: "Health check",
-        priority: "high",
-        card: true,
-        width: "16rem",
-        cell: (anomaly) => {
-          const row = rowView(anomaly);
-          return (
-            <>
-              <div className="text-foreground">{row.checkName}</div>
-              <div className="text-xs text-muted-foreground">
-                {row.measurement}
-              </div>
-            </>
-          );
-        },
-      },
-      {
-        id: "deviation",
-        header: "Deviation",
-        priority: "high",
-        card: true,
-        width: "12rem",
-        cell: (anomaly) => {
-          const row = rowView(anomaly);
-          return (
-            <span className="numeric text-sm" title={row.deviationDetail}>
-              {row.deviation}
-            </span>
-          );
-        },
-      },
-      timeColumn({
-        id: "started",
-        header: "Started",
-        value: (anomaly) => anomaly.startedAt,
-        priority: "low",
-      }),
-    ],
-    actions: (anomaly) => ({ controls: <SuppressAction anomaly={anomaly} /> }),
-  };
-
   return (
     <div className="space-y-4">
       <SegmentedControl
@@ -221,30 +85,11 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
           count: detectedViewCount({ view: option.id, counts }),
         }))}
       />
-      {view === "open" && (
-        <p className="text-sm text-muted-foreground">
-          Confirmed anomalies and unusual readings that are being watched.
-        </p>
-      )}
-      {view === "suppressed" && (
-        <p className="text-sm text-muted-foreground">
-          Anomalies someone hid from the Open list. They come back if the
-          reading changes.
-        </p>
-      )}
-      {view === "early" && (
-        <p className="text-sm text-muted-foreground">
-          Unusual readings that have not been confirmed yet. They don&apos;t
-          notify anyone and become an anomaly if they persist.
-        </p>
-      )}
-      {view === "history" && (
-        <p className="text-sm text-muted-foreground">
-          Anomalies that started between {formatDateTime(range.start)} and{" "}
-          {formatDateTime(range.end)}, recovered ones included. Change the
-          period with the time range in the top bar.
-        </p>
-      )}
+      <p className="text-sm text-muted-foreground">
+        {detectedView({ view }).description}
+        {view === "history" &&
+          ` It is ${formatDateTime(range.start)} to ${formatDateTime(range.end)}; change it with the time range at the top.`}
+      </p>
 
       <QueryBoundary
         query={pageQuery}
@@ -257,15 +102,9 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
         empty={({ scope }) => (
           <EmptyState
             title={
-              view === "early"
-                ? "No early signals"
-                : view === "suppressed"
-                  ? "No suppressed anomalies"
-                  : view === "history"
-                    ? "No anomalies in this period"
-                    : scope === "visible"
-                      ? "No open anomalies you can see"
-                      : "No open anomalies"
+              view === "open" && scope === "visible"
+                ? "No open anomalies you can see"
+                : detectedView({ view }).emptyTitle
             }
             description={emptyDescription({
               view,
@@ -286,15 +125,12 @@ export const DetectedAnomalies: React.FC<DetectedAnomaliesProps> = ({
         isEmpty={(page) => page.items.length === 0}
       >
         {({ items }) => (
-          <DataTable
-            noun={{ singular: "anomaly", plural: "anomalies" }}
-            data={items}
-            columns={columns}
-            getRowId={(anomaly) => anomaly.id}
-            // One page of a longer list: sorting and searching would only
-            // reorder and filter that page.
-            sortable={false}
-            searchable={false}
+          <AnomalyTable
+            anomalies={items}
+            nameBy="system"
+            systemNames={systemNames}
+            checkNames={checkNames}
+            environmentNames={environmentNames}
           />
         )}
       </QueryBoundary>

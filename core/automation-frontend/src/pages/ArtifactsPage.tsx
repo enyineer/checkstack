@@ -167,12 +167,12 @@ const ArtifactsPageContent: React.FC = () => {
       allowed={access.allowed}
       actions={
         automationId && (
-          <Link to={resolveRoute(automationRoutes.routes.edit, { automationId })}>
-            <Button variant="secondary" size="sm">
+          <Button variant="secondary" size="sm" asChild>
+            <Link to={resolveRoute(automationRoutes.routes.edit, { automationId })}>
               <ChevronLeft className="mr-1 h-4 w-4" />
               Back to automation
-            </Button>
-          </Link>
+            </Link>
+          </Button>
         )
       }
     >

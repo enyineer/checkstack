@@ -176,8 +176,8 @@ const DrawerBody: React.FC<{ system: System }> = ({ system }) => {
       )}
 
       {failing.length > 0 && (
-        <section className="space-y-1.5" aria-label="Failing">
-          <Subheading headingLevel={3}>Failing</Subheading>
+        <section className="space-y-1.5" aria-label="What is wrong">
+          <Subheading headingLevel={3}>What is wrong</Subheading>
           <ul className="space-y-1">
             {failing.map((item) => (
               <li

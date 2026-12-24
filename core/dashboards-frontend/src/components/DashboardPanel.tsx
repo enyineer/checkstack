@@ -79,7 +79,7 @@ export const PanelMenu: React.FC<PanelActions> = ({
           size="sm"
           label="Panel menu"
           icon={<MoreVertical />}
-          className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover/panel:opacity-100 data-[state=open]:opacity-100"
+          className="opacity-0 transition-opacity focus-visible:opacity-100 group-hover/panel:opacity-100 [@media(hover:none)]:opacity-100 data-[state=open]:opacity-100"
         />
       </PopoverTrigger>
       <PopoverContent className="w-44 p-1">

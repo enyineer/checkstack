@@ -21,7 +21,16 @@ export {
 } from "./engine/self-resolution";
 export * from "./access";
 export * from "./capabilities";
-export * from "./field-path";
+export {
+  parseFieldPath,
+  type AnomalyDirectionWord,
+  formatAnomalyValue,
+  anomalyDirectionWord,
+  describeAnomalyReading,
+  describeAnomalyObservation,
+  anomalyFieldPhrase,
+  anomalyHeadline,
+} from "./field-path";
 export * from "./rpc-contract";
 export * from "./plugin-metadata";
 export * from "./notifications";

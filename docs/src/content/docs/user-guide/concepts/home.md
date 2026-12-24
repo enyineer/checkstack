@@ -3,7 +3,7 @@ title: Home
 description: Home opens with a verdict (Down, Degraded, Watch, Up), lists what needs attention in one table with keyboard shortcuts, and folds everything else below it.
 ---
 
-Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first.
+Home (`/`) answers one question: what needs attention right now? It collects every current problem you can see - failing health checks, missed SLOs, anomalies, open incidents, maintenances, dependency problems, log, metric and trace spikes and failed automation runs - and lists them in one table, a row per system, worst first.
 
 Home has two bands. The **top band** is always there: the verdict, any active incident, **Needs attention**, **For you** and **Platform problems**. The **lower band** below it (Get started, Changed, Reliability, Coverage gaps, Announcements, the welcome tour and your dashboards) folds to its header line while anything is Down or Degraded, so a bad day shows the problem and nothing else. Click a section's title (the chevron beside it) to open it, and again to fold it. Your choice sticks for the rest of your visit, even when the data refreshes.
 
@@ -149,7 +149,7 @@ Home updates by itself when a problem starts, ends, or is acknowledged, and re-c
 
 **Get started** is a short checklist from the tour's First steps chapter, limited to what you can do, with progress such as 2/5 and a link per step. It shows during the first week of your account and while a step you can finish is still open. If you are in no team and cannot add systems, it tells you to ask your admin to add you to a team. Choose **Not now** to dismiss it for good.
 
-**Reliability** lists the SLOs of the systems you see on Home by remaining error budget (at most five, with a bar and an arrow for how fast the budget burns), the problems that opened three or more times in the last 7 days, and the next two maintenance windows. If you have no SLOs and may create one, it offers **Create SLO**. A part you may not read is left out, and a part that fails to load says so with a Retry link.
+**Reliability** lists the SLOs of the systems you see on Home by the downtime they have left (at most five, with a bar and an arrow for how fast the budget burns), the problems that opened three or more times in the last 7 days, and the next two maintenance windows. If you have no SLOs and may create one, it offers **Create SLO**. A part you may not read is left out, and a part that fails to load says so with a Retry link.
 
 **Changed** lists the problems that opened, recovered or got worse since your previous visit to Home, never looking back further than 24 hours, grouped as New, Recovered and Escalated with at most five items each. The header says the window, for example "since your last visit 3h ago" or "in the last 24h". It shows nothing when nothing changed.
 

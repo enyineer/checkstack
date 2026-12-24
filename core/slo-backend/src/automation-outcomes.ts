@@ -1,6 +1,6 @@
 /**
- * Automation outcome over the `slo` entity: "Error budget drops below X%"
- * with its condition "Error budget is below X%".
+ * Automation outcome over the `slo` entity: "SLO has less than X% downtime left"
+ * with its condition "SLO has less than X% downtime left".
  *
  * An objective is anchored to its system. The `slo` entity is mutated
  * wherever the budget is recalculated (downtime opened / closed / split, the
@@ -81,11 +81,11 @@ export function createErrorBudgetBelowOutcome(
     shape: "state",
     domain: "slo",
     targetDimensions: SLO_TARGET_DIMENSIONS,
-    label: "Error budget drops below X%",
-    conditionLabel: "Error budget is below X%",
+    label: "SLO has less than X% downtime left",
+    conditionLabel: "SLO has less than X% downtime left",
     description:
-      "Fires when a service level objective's (SLO) remaining error budget drops below a percentage. Evaluated on every downtime change and at least every 5 minutes while downtime is ongoing.",
-    keywords: ["budget burn", "reliability target at risk", "SLO breach"],
+      "Fires when less than a share of the downtime an SLO allows is left. Checked on every outage and at least every 5 minutes while one is going on.",
+    keywords: ["error budget", "budget burn", "reliability target at risk", "SLO breach"],
     icon: "Gauge",
     params: new Versioned({ version: 1, schema: errorBudgetBelowParamsSchema }),
     anchor: ({ state }) => anchorSloObjective({ state }),

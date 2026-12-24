@@ -14,7 +14,7 @@ export const sloRoutes = createRoutes({
       ia: {
         parent: IaNodes.monitors,
         label: "SLOs",
-        description: "Reliability targets and how much error budget is left.",
+        description: "Reliability targets and how much downtime each still allows.",
         icon: "Target",
         order: 1,
         keywords: ["objectives", "error budget", "uptime"],

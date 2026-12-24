@@ -366,7 +366,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   }
   // Delete lives in the row's "More actions" menu, not on a button of its own.
   add({ area: A.checks, name: "dialog-health-check-delete-dialog", route: "/health-checks", state: "Delete confirmation opened from the first row's More actions menu", pre: async (p) => { await p.locator("main").getByRole("button", { name: "More actions" }).first().click({ timeout: 8000 }); await p.waitForTimeout(400); await p.getByText("Delete", { exact: true }).first().click({ timeout: 8000 }); await p.waitForTimeout(900); }, variants: ["desktop", "phone"] });
-  for (const f of ["Open", "Early signals", "Suppressed", "History"]) {
+  for (const f of ["Open", "Possible", "Ignored", "History"]) {
     add({ area: A.signals, name: `anomalies-filter-${f.toLowerCase().replaceAll(' ', "-")}`, route: "/anomalies", state: `Anomalies filter: ${f}`, pre: clickText(new RegExp(`^${f}`)), variants: ["desktop"] });
   }
   add({ area: A.home, name: "overlay-sidebar-collapsed", route: "/", state: "Sidebar collapsed", pre: async (p) => { await p.getByRole("button", { name: /collapse/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(600); }, variants: ["desktop"] });

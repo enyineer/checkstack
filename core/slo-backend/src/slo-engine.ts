@@ -21,6 +21,11 @@ export type SloBudgetWriter = (args: {
   write: () => Promise<void>;
 }) => Promise<void>;
 
+/** The names of the health checks assigned to a system, by check id. */
+export type SloCheckNames = (args: {
+  systemId: string;
+}) => Promise<Record<string, string>>;
+
 /**
  * Core SLO computation engine.
  *
@@ -53,6 +58,7 @@ export class SloEngine {
   private _isIncidentOverrideActive:
     | ((args: { systemId: string }) => Promise<{ active: boolean }>)
     | undefined;
+  private _getCheckNames: SloCheckNames | undefined;
   private _budgetWriter: SloBudgetWriter | undefined;
 
   constructor({ service, signalService, logger, advisoryLock }: {
@@ -100,6 +106,28 @@ export class SloEngine {
     resolver: (args: { systemId: string; since: Date }) => Promise<Date | null>,
   ) {
     this._getRecoveryTimeAfter = resolver;
+  }
+
+  /**
+   * Set the resolver for the names of a system's health checks, so an SLO that
+   * measures one check says which. Wired in afterPluginsReady. Without it, or
+   * for a check that is gone, the name stays null and every surface says "one
+   * check" (`sloCheckLabel`), never the whole system.
+   */
+  setCheckNamesResolver(resolver: SloCheckNames) {
+    this._getCheckNames = resolver;
+  }
+
+  /** The name of the check an SLO measures; null when it measures the system. */
+  async getCheckName({
+    objective,
+  }: {
+    objective: Pick<SloObjective, "systemId" | "healthCheckConfigurationId">;
+  }): Promise<string | null> {
+    const checkId = objective.healthCheckConfigurationId;
+    if (!checkId || !this._getCheckNames) return null;
+    const names = await this._getCheckNames({ systemId: objective.systemId });
+    return names[checkId] ?? null;
   }
 
   /**
@@ -864,8 +892,7 @@ export class SloEngine {
       target: objective.target,
       windowDays: objective.windowDays,
       healthCheckConfigurationId: objective.healthCheckConfigurationId,
-       
-      healthCheckConfigurationName: null,
+      healthCheckConfigurationName: await this.getCheckName({ objective }),
       currentAvailability: effectiveAvailability,
       strictAvailability,
       errorBudgetTotalMinutes: allowedDowntimeMinutes,

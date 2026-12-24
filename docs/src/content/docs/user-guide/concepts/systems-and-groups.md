@@ -32,7 +32,7 @@ Below the header, **tabs** split the system's data. Each tab shows a count, with
 |-----|---------------|
 | **Overview** | Summary cards: the checks (worst first), the SLOs and the open incidents. |
 | **Checks** | Every health check assigned to the system, with its history. |
-| **SLOs** | The system's service-level objectives and their error budgets. |
+| **SLOs** | The system's service-level objectives and the downtime they have left. |
 | **Incidents** | Every incident reported against the system, plus its maintenance windows. |
 | **Anomalies** | Active spikes and drift on the system's metrics. |
 | **Logs and metrics** | The log, metric and trace streams linked to the system. |
