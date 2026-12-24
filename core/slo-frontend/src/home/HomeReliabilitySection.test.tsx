@@ -171,6 +171,21 @@ describe("Home reliability section", () => {
     expect(view.getByText("checkout").closest("a")?.getAttribute("href")).toBe("/slos/o1");
   });
 
+  it("gives the name its own line on a phone, and the figures fixed columns below it (AI-16)", async () => {
+    const view = await renderPlugin({
+      ui: mount(),
+      as: reader(),
+      apis: apis({ objectives: [objective({ id: "o1", systemId: "s1", remaining: 80 })] }),
+    });
+    const name = await view.findByTitle("checkout");
+    const line = name.parentElement;
+    expect(line?.className).toContain("grid-cols-1");
+    expect(line?.className).toContain("sm:grid-cols-[minmax(0,1fr)_auto]");
+    expect(name.className).toContain("truncate");
+    expect(name.contains(view.getByText("80%"))).toBe(false);
+    expect(view.getByRole("img", { name: "80% of the allowed downtime left" })).toBeTruthy();
+  });
+
   it("collapses to 'Reliability: 1 SLO at risk · 1 recurring'", async () => {
     const view = await renderPlugin({
       ui: mount({ collapsed: true }),
@@ -184,11 +199,11 @@ describe("Home reliability section", () => {
     expect(view.getByText("Reliability")).toBeTruthy();
   });
 
-  it("offers Create SLO to someone who may create one when there are none, and nothing otherwise", async () => {
+  it("offers New SLO to someone who may create one when there are none, and nothing otherwise", async () => {
     // The default persona is an admin: it may create SLOs.
     const admin = await renderPlugin({ ui: mount(), apis: apis({ objectives: [] }) });
     await admin.findByText("No SLOs on your systems yet");
-    expect(admin.getByText("Create SLO").closest("a")?.getAttribute("href")).toBe("/slos/new");
+    expect(admin.getByText("New SLO").closest("a")?.getAttribute("href")).toBe("/slos/new");
     cleanup();
     // A reader without the create rule has nothing to act on: no section.
     const plain = await renderPlugin({ ui: mount(), as: reader(), apis: apis({ objectives: [] }) });
@@ -206,7 +221,7 @@ describe("Home reliability section", () => {
       }),
     });
     await view.findByText("Could not load the SLOs.");
-    expect(view.getByText("Retry")).toBeTruthy();
+    expect(view.getByText("Try again")).toBeTruthy();
     expect(view.getByText("Opened 4x · checkout-db latency")).toBeTruthy();
   });
 

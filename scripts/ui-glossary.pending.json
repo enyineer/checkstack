@@ -4,38 +4,6 @@
       "capability": 1
     }
   },
-  "W2-A": {
-    "core/anomaly-backend/src/triage-source.ts": {
-      "signal": 1,
-      "early signal": 1
-    },
-    "core/slo-common/src/tour.ts": {
-      "error budget": 1
-    },
-    "core/slo-frontend/src/home/HomeReliabilitySection.tsx": {
-      "error budget": 2
-    },
-    "core/triage-common/src/capabilities.ts": {
-      "snooze": 1
-    },
-    "core/triage-common/src/rpc-contract.ts": {
-      "unacknowledge": 1,
-      "snooze": 1
-    },
-    "core/triage-frontend/src/components/GroupActions.tsx": {
-      "unacknowledge": 1,
-      "snooze": 3
-    },
-    "core/triage-frontend/src/logic/keyboard.logic.ts": {
-      "snooze": 1
-    },
-    "core/triage-frontend/src/logic/wallLinks.logic.ts": {
-      "green for On": 1
-    },
-    "core/triage-frontend/src/pages/HomeTriagePage.tsx": {
-      "snoozed": 5
-    }
-  },
   "W2-B": {
     "core/incident-backend/src/embed-widget.ts": {
       "entity": 1

@@ -361,7 +361,7 @@ describe("TriageQueue", () => {
       scopeInfo: { id: "catalog.teams", label: "My teams", summary: "Showing your teams" },
     });
     const view = await renderQueue({ data, onShowAll: () => (shown += 1) });
-    expect(view.getByText(/3 systems have early signals/)).toBeTruthy();
+    expect(view.getByText(/3 systems have possible anomalies/)).toBeTruthy();
     expect(view.getByRole("link", { name: "Review" }).getAttribute("href")).toBe("/anomalies");
     expect(view.getByText("2 more outside My teams")).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Show 2 more outside My teams" }));

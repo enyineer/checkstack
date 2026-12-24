@@ -6,16 +6,16 @@ import { pluginMetadata } from "./plugin-metadata";
 /**
  * Triage capabilities. Triage is a platform plugin and cannot require domain
  * capabilities: which systems a problem list shows is decided per source and per
- * system at read time, so an admin grants "View problems" together with the
+ * system at read time, so an admin grants "View what needs attention" together with the
  * domain view capabilities (the Viewer preset does).
  */
 export const triageCapabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
     viewIssues: {
-      title: "View problems",
+      title: "View what needs attention",
       description:
-        "See the current problems across systems on Home and in system pages, and your own tasks and snoozes.",
+        "See what is wrong right now on Home and on system pages, see your own tasks, and hide a system for a while.",
       level: "view",
       rules: [triageAccess.issues],
       publicSafe: true,
@@ -23,7 +23,7 @@ export const triageCapabilities = defineCapabilities({
     acknowledgeIssues: {
       title: "Acknowledge problems",
       description:
-        "Acknowledge a system's current problems so others see someone is on it.",
+        "Say that you are handling a system, so others see that somebody is on it.",
       level: "operate",
       rules: [triageAccess.acknowledge],
       requires: ["viewIssues"],

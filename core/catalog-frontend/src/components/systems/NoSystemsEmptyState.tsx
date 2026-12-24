@@ -24,10 +24,10 @@ export function NoSystemsEmptyState({
     <EmptyState
       icon={<Layers className="size-10" />}
       title={emptyStateTitle({ resource: "systems", scope })}
-      description="Systems are the things Checkstack keeps an eye on, such as services, hosts, jobs and databases. Health checks, SLOs and incidents all hang off a system."
+      description="Systems are the things Checkstack keeps an eye on, such as services, hosts, jobs and databases. Health checks, SLOs and incidents belong to a system."
       steps={[
-        "Create your first system.",
-        "Attach a health check so its status reflects reality.",
+        "Add your first system.",
+        "Add a health check, so you see whether it works.",
         "Group related systems by team, product area or environment.",
       ]}
       ownsCreateAction

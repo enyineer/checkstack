@@ -6,7 +6,6 @@ import {
   validateWallLinkDraft,
   visibleWallLinkErrors,
   wallLinkScopeSummary,
-  wallLinkStatusDisplay,
   wallLinkUrl,
 } from "./wallLinks.logic";
 import { wallTokenFromHash } from "./wall.logic";
@@ -38,12 +37,6 @@ describe("wallLinks.logic", () => {
   it("labels expiry choices", () => {
     expect(expiryChoiceLabel(0)).toBe("Never (until revoked)");
     expect(expiryChoiceLabel(30)).toBe("30 days");
-  });
-
-  it("maps status to a chip", () => {
-    expect(wallLinkStatusDisplay({ link: { status: "active" } }).label).toBe("Active");
-    expect(wallLinkStatusDisplay({ link: { status: "expired" } }).status).toBe("down");
-    expect(wallLinkStatusDisplay({ link: { status: "revoked" } }).status).toBe("neutral");
   });
 
   it("sorts active first, then newest", () => {

@@ -6,7 +6,7 @@ import {
   usePluginClient,
   useSlotExtensions,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, resolveText, doneText } from "@checkstack/common";
+import { userFacingErrorText, resolveRoute, resolveText, doneText } from "@checkstack/common";
 import { AuthApi } from "@checkstack/auth-common";
 import {
   TriageApi,
@@ -41,6 +41,7 @@ import {
   SelectValue,
   SettingsPageLayout,
   SettingsSection,
+  OnOffBadge,
   StatusBadge,
   ResourcePicker,
   Table,
@@ -64,7 +65,7 @@ import {
   validateWallLinkDraft,
   visibleWallLinkErrors,
   wallLinkScopeSummary,
-  wallLinkStatusDisplay,
+  WALL_LINK_ENDED_WORD,
   wallLinkUrl,
 } from "../logic/wallLinks.logic";
 
@@ -189,7 +190,10 @@ function CreateWallLinkDialog({
     onOpenChange(next);
   };
   const createError = createMutation.error
-    ? extractErrorMessage(createMutation.error, "Could not create the wall link.")
+    ? userFacingErrorText({
+        error: createMutation.error,
+        fallback: "The wall link was not created. Try again.",
+      })
     : undefined;
 
   if (open && createdUrl) {
@@ -414,6 +418,14 @@ function WallLinkShows({
   );
 }
 
+/** Whether a link still opens its wall: "On", or the word for how it ended. */
+const WallLinkStatus: React.FC<{ status: WallLink["status"] }> = ({ status }) =>
+  status === "active" ? (
+    <OnOffBadge on size="sm" />
+  ) : (
+    <StatusBadge status="neutral" size="sm" label={WALL_LINK_ENDED_WORD[status]} />
+  );
+
 function WallLinkTable({
   links,
   names,
@@ -429,9 +441,7 @@ function WallLinkTable({
     // on screen instead of behind a sideways scroll.
     return (
       <ul className="space-y-3" aria-label="Wall links">
-        {links.map((link) => {
-          const status = wallLinkStatusDisplay({ link });
-          return (
+        {links.map((link) => (
             <Panel as="li" key={link.id} className="space-y-2">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -440,7 +450,7 @@ function WallLinkTable({
                     Created by {link.createdByName} on {formatDate(link.createdAt)}
                   </p>
                 </div>
-                <StatusBadge status={status.status} size="sm" label={status.label} />
+                <WallLinkStatus status={link.status} />
               </div>
               <p className="text-sm text-muted-foreground">
                 <WallLinkShows link={link} names={names} />
@@ -461,8 +471,7 @@ function WallLinkTable({
                 </Button>
               )}
             </Panel>
-          );
-        })}
+        ))}
       </ul>
     );
   }
@@ -481,9 +490,7 @@ function WallLinkTable({
         </TableRow>
       </TableHeader>
       <TableBody>
-        {links.map((link) => {
-          const status = wallLinkStatusDisplay({ link });
-          return (
+        {links.map((link) => (
             <TableRow key={link.id}>
               <TableCell>
                 <div className="font-bold">{link.name}</div>
@@ -495,7 +502,7 @@ function WallLinkTable({
                 <WallLinkShows link={link} names={names} />
               </TableCell>
               <TableCell>
-                <StatusBadge status={status.status} size="sm" label={status.label} />
+                <WallLinkStatus status={link.status} />
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : <NoValue word="Never" />}
@@ -511,8 +518,7 @@ function WallLinkTable({
                 )}
               </TableCell>
             </TableRow>
-          );
-        })}
+        ))}
       </TableBody>
     </Table>
   );

@@ -1,5 +1,4 @@
 import { requiredMessage } from "@checkstack/common";
-import type { StatusOrNeutral } from "@checkstack/common";
 import type { HomeWallLinkScope, WallLink } from "@checkstack/triage-common";
 
 /** Expiry choices offered when creating a link (days); `0` = never. */
@@ -10,16 +9,11 @@ export function expiryChoiceLabel(days: number): string {
   return days === 0 ? "Never (until revoked)" : `${days} days`;
 }
 
-/** PURE: the status chip of a link. */
-export function wallLinkStatusDisplay({
-  link,
-}: {
-  link: Pick<WallLink, "status">;
-}): { status: StatusOrNeutral; label: string } {
-  if (link.status === "revoked") return { status: "neutral", label: "Revoked" };
-  if (link.status === "expired") return { status: "down", label: "Expired" };
-  return { status: "up", label: "Active" };
-}
+/** The word for a link that no longer opens its wall. */
+export const WALL_LINK_ENDED_WORD: Record<Exclude<WallLink["status"], "active">, string> = {
+  revoked: "Revoked",
+  expired: "Expired",
+};
 
 /** PURE: active links first, then newest first. */
 export function sortWallLinks(links: readonly WallLink[]): WallLink[] {

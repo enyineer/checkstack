@@ -263,9 +263,9 @@ export function outsideScopeText({
   return `${subject} outside ${scopeLabel}`;
 }
 
-/** "3 systems have early signals" / "1 system has an early signal". */
+/** "3 systems have possible anomalies" / "1 system has a possible anomaly". */
 export function earlySignalsText({ systemCount }: { systemCount: number }): string {
   return systemCount === 1
-    ? "1 system has an early signal"
-    : `${countLabel({ count: systemCount, singular: "system" })} have early signals`;
+    ? "1 system has a possible anomaly"
+    : `${countLabel({ count: systemCount, singular: "system" })} have possible anomalies`;
 }

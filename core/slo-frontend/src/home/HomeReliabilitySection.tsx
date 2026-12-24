@@ -51,16 +51,64 @@ const BAR_CLASS: Record<HomeSloRow["kind"], string> = {
 };
 
 const BURN: Record<BurnDirection, { Icon: typeof ArrowUp; label: string; className: string }> = {
-  faster: { Icon: ArrowUp, label: "Burning budget faster than allowed", className: "text-status-down-text" },
-  slower: { Icon: ArrowDown, label: "Burning budget slower than allowed", className: "text-status-up-text" },
-  steady: { Icon: ArrowRight, label: "Burning budget at the allowed pace", className: "text-muted-foreground" },
+  faster: { Icon: ArrowUp, label: "Uses its allowed downtime too fast", className: "text-status-down-text" },
+  slower: { Icon: ArrowDown, label: "Uses its allowed downtime slowly enough", className: "text-status-up-text" },
+  steady: { Icon: ArrowRight, label: "Uses its allowed downtime just in time", className: "text-muted-foreground" },
 };
 
-/** "Could not load X. Retry" on one line. */
+/**
+ * One SLO: which system and target, how much downtime is left and how fast it
+ * is used. One line from `sm`; on a phone the name keeps the first line for
+ * itself and the figures stand below it, so neither pushes the other apart.
+ */
+const SloLine: React.FC<{ row: HomeSloRow }> = ({ row }) => {
+  const burn = row.direction ? BURN[row.direction] : undefined;
+  const left =
+    row.remainingPercent === null ? undefined : `${Math.round(row.remainingPercent)}%`;
+  return (
+    <span className="grid min-w-0 grid-cols-1 items-center gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <span className="min-w-0 truncate" title={row.systemName}>
+        {row.systemName}
+        <span className="ml-2 font-normal text-muted-foreground">{row.targetText}</span>
+      </span>
+      <span className="grid grid-cols-[minmax(0,1fr)_2.5rem_7rem] items-center gap-2 text-sm font-normal tabular-nums text-muted-foreground sm:grid-cols-[6rem_2.5rem_7rem] sm:gap-3">
+        <span
+          role="img"
+          aria-label={left === undefined ? "No data yet" : `${left} of the allowed downtime left`}
+          className={cn(
+            "h-1.5 overflow-hidden rounded-sm bg-inset",
+            // Used-up downtime must not read as a pale "fine" track.
+            row.remainingPercent !== null &&
+              row.remainingPercent <= 0 &&
+              "bg-transparent ring-1 ring-status-down",
+          )}
+        >
+          <span
+            className={cn("block h-full rounded-sm", BAR_CLASS[row.kind])}
+            style={{ width: `${row.remainingPercent ?? 0}%` }}
+          />
+        </span>
+        <span className="text-right">{left ?? <NoValue />}</span>
+        <span
+          className={cn(
+            "flex items-center justify-end gap-1 whitespace-nowrap",
+            burn?.className,
+          )}
+          title={burn?.label}
+        >
+          {burn && <burn.Icon aria-hidden className="size-3.5 shrink-0" />}
+          {burnWords({ direction: row.direction, burnRateText: row.burnRateText })}
+        </span>
+      </span>
+    </span>
+  );
+};
+
+/** "Could not load X. Try again" on one line. */
 const LoadError: React.FC<{ what: string; onRetry: () => void }> = ({ what, onRetry }) => (
   <SectionCardMessage
     kind="error"
-    action={<SectionCardAction onClick={onRetry}>Retry</SectionCardAction>}
+    action={<SectionCardAction onClick={onRetry}>Try again</SectionCardAction>}
   >
     {loadErrorText({ thing: what })}
   </SectionCardMessage>
@@ -72,11 +120,11 @@ const speaks = (read: GatedRead<unknown>): boolean =>
 
 /**
  * Home's "Reliability" section (lower band): SLOs of the systems in view by
- * remaining error budget, problems that keep coming back, and the next
+ * downtime left, problems that keep coming back, and the next
  * maintenance windows. Four reads, one per part, all keyed on the shared
  * scope read: the scope's system ids, SLOs, recurring problems and
  * maintenance windows (plus the system names). A part the caller may not read
- * is left out; a failed part says "Couldn't load" with a Retry; nothing is
+ * is left out; a failed part says "Couldn't load" with "Try again"; nothing is
  * rendered while loading or when no part has anything to say.
  */
 export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
@@ -185,56 +233,15 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         <LoadError what="the SLOs" onRetry={() => void slos.refetch()} />
       )}
       {sloView && sloView.total > 0 && (
-        <SectionCardBlock heading="SLOs by error budget left">
+        <SectionCardBlock heading="SLOs by downtime left">
           <SectionCardList>
-            {sloView.rows.map((row) => {
-              const burn = row.direction ? BURN[row.direction] : undefined;
-              return (
-                <SectionCardRow
-                  key={row.objectiveId}
-                  to={resolveRoute(sloRoutes.routes.detail, { sloId: row.objectiveId })}
-                  title={row.systemName}
-                  secondary={row.targetText}
-                  trailing={
-                    <span className="flex items-center gap-2 sm:gap-3">
-                      <span
-                        role="img"
-                        aria-label={
-                          row.remainingPercent === null
-                            ? "No data yet"
-                            : `${Math.round(row.remainingPercent)}% of the error budget left`
-                        }
-                        className={cn(
-                          "h-1.5 w-14 shrink-0 overflow-hidden rounded-sm bg-inset sm:w-24",
-                          // An used-up budget must not read as a pale "fine" track.
-                          row.remainingPercent !== null &&
-                            row.remainingPercent <= 0 &&
-                            "bg-transparent ring-1 ring-status-down",
-                        )}
-                      >
-                        <span
-                          className={cn("block h-full rounded-sm", BAR_CLASS[row.kind])}
-                          style={{ width: `${row.remainingPercent ?? 0}%` }}
-                        />
-                      </span>
-                      <span className="w-9 text-right">
-                        {row.remainingPercent === null ? <NoValue /> : `${Math.round(row.remainingPercent)}%`}
-                      </span>
-                      <span
-                        className={cn(
-                          "flex w-24 items-center justify-end gap-1 whitespace-nowrap text-xs sm:w-28",
-                          burn?.className ?? "text-muted-foreground",
-                        )}
-                        title={burn?.label}
-                      >
-                        {burn && <burn.Icon aria-hidden className="size-3.5 shrink-0" />}
-                        {burnWords({ direction: row.direction, burnRateText: row.burnRateText })}
-                      </span>
-                    </span>
-                  }
-                />
-              );
-            })}
+            {sloView.rows.map((row) => (
+              <SectionCardRow
+                key={row.objectiveId}
+                to={resolveRoute(sloRoutes.routes.detail, { sloId: row.objectiveId })}
+                title={<SloLine row={row} />}
+              />
+            ))}
           </SectionCardList>
           {sloView.more > 0 && (
             <SectionCardMessage
@@ -253,7 +260,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         <SectionCardMessage
           action={
             <SectionCardAction to={resolveRoute(sloRoutes.routes.create)}>
-              Create SLO
+              New SLO
             </SectionCardAction>
           }
         >
@@ -264,7 +271,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
         <LoadError what="the recurring problems" onRetry={() => void recurring.refetch()} />
       )}
       {recurringItems.length > 0 && (
-        <SectionCardBlock heading="Recurring">
+        <SectionCardBlock heading="Keeps coming back">
           <SectionCardList>
             {recurringItems.map((item) => (
               <SectionCardRow

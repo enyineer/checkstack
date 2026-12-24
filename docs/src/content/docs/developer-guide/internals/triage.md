@@ -63,7 +63,7 @@ const out = await triageClient.getIssues({});
 
 ## Guests
 
-`getIssues` and `getIssueCount` are `public` procedures. An anonymous visitor passes when the Anonymous role holds `triage.issues.read` (capability "View problems", public-safe), and is served the guest view: the handler builds a guest principal from the Anonymous role's rules (`createGuestPrincipal`), so the normal gate applies with no team grants. Concretely:
+`getIssues` and `getIssueCount` are `public` procedures. An anonymous visitor passes when the Anonymous role holds `triage.issues.read` (capability "View what needs attention", public-safe), and is served the guest view: the handler builds a guest principal from the Anonymous role's rules (`createGuestPrincipal`), so the normal gate applies with no team grants. Concretely:
 
 - A source is read only when the Anonymous role holds that source's own rule (healthcheck status, incident read, and so on); a source it lacks is listed in `inaccessibleSources`.
 - Systems are narrowed to the ones the Anonymous role may read that are not team-private (the directory's `listReadableSystemIds` answers it for a guest; without a directory a guest sees nothing).

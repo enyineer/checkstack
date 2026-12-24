@@ -177,7 +177,7 @@ describe("outsideScopeText and earlySignalsText", () => {
   });
 
   it("words early signals", () => {
-    expect(earlySignalsText({ systemCount: 1 })).toBe("1 system has an early signal");
-    expect(earlySignalsText({ systemCount: 3 })).toBe("3 systems have early signals");
+    expect(earlySignalsText({ systemCount: 1 })).toBe("1 system has a possible anomaly");
+    expect(earlySignalsText({ systemCount: 3 })).toBe("3 systems have possible anomalies");
   });
 });

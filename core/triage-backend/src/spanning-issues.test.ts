@@ -69,7 +69,7 @@ function setup({
   };
   const service = createTriageService({
     registry,
-    cache: { read: ({ load }) => load(), invalidate: async () => {} },
+    cache: { read: ({ load }) => load(), evict: async () => {} },
     store,
     resolver: { accessibleSystemIds: async () => [] },
     emitChanged: () => {},

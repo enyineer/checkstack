@@ -203,6 +203,14 @@ export function DataTable<TData, TView extends string = string>({
     columns: allColumns,
     nameWidth: nameColumn ? columnWidthPx(nameColumn) : 0,
     rows,
+    rowSet: React.useMemo(
+      () =>
+        rows
+          .map((row) => row.id)
+          .toSorted()
+          .join("\n"),
+      [rows],
+    ),
   });
   const visibleColumns = allColumns.filter((col) => !layout.hidden.includes(col.id));
 
