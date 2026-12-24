@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import ts from "typescript";
 import { forbiddenWordsIn } from "../core/common/src/glossary";
 import { PLUGIN_FAMILIES } from "../core/scripts/src/scaffold/families";
 import { scaffoldFamily } from "../core/scripts/src/scaffold/scaffold-family";
@@ -151,6 +152,26 @@ const errorText = ({ file, source: raw }: { file: string; source: string }): str
   ];
 };
 
+/** A field for an address shows an example of one (what `check-type-words.test.ts` reads from our own plugins). */
+const addressFields = ({ file, source }: { file: string; source: string }): string[] => {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+  const hits: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isPropertyAssignment(node) &&
+      /(url|host|hostname|domain|endpoint|namespace)$/i.test(node.name.getText()) &&
+      node.initializer.getText().includes("configString(") &&
+      !/\bplaceholder:/.test(node.initializer.getText())
+    ) {
+      const { line } = tree.getLineAndCharacterOfPosition(node.getStart());
+      hits.push(`:${line + 1} ${node.name.getText()} shows no example -> field.ui(..., { placeholder })`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(tree);
+  return hits;
+};
+
 /** Exported values of a contract package nothing else of the plugin uses. */
 const unusedExports = ({ contract, others }: { contract: string; others: string }): string[] =>
   [...contract.matchAll(/^export const (\w+)/gm)]
@@ -184,6 +205,10 @@ describe("what the scaffolder writes", () => {
     expect(hitsOf({ screens: true, find: errorText })).toEqual([]);
   });
 
+  it("shows an example in every field for an address", () => {
+    expect(hitsOf({ find: addressFields })).toEqual([]);
+  });
+
   it("uses everything its own contract package exports", () => {
     expect(withContract.map(({ name }) => name)).toEqual(["monorepo packages", "standalone packages"]);
     expect(
@@ -203,6 +228,7 @@ describe("the rules, on what the templates used to say", () => {
     expect(sentences({ file, source: `m({ toast: { ok: "Item created" } })` })).not.toEqual([]);
     expect(uiKit({ file, source: `import { Trash2 } from "lucide-react";\nconst a = { icon: Trash2 };` })).not.toEqual([]);
     expect(errorText({ file, source: `setError(extractErrorMessage(error, "x"));` })).not.toEqual([]);
+    expect(addressFields({ file, source: `const c = { url: configString({}).url().describe("e.g. x") };` })).not.toEqual([]);
     expect(
       unusedExports({ contract: "export const hooks = {};", others: "import { point } from 'x';" }),
     ).toEqual(["hooks"]);
