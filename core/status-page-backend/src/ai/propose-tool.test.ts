@@ -159,7 +159,7 @@ describe("statuspage.propose dry run: a valid draft", () => {
       slug: "acme-3",
       draftLayout: [{ id: "health", type: "statuspage.systemHealth", config: {} }],
     });
-    expect(result.summary).toContain("Warnings: draftLayout.0.config: The System health block binds no resources yet");
+    expect(result.summary).toContain("Warnings: draftLayout.0.config: The System health block has no systems or groups yet");
   });
 });
 

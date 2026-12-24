@@ -181,7 +181,7 @@ const smtpLayoutConfigSchemaV1 = defineForm(
       configString({}).max(1000).default("This is an automated notification."),
       {
         label: "Footer text",
-        description: "Footer text",
+        description: "The last line of every email.",
         section: "branding",
       },
     ),
@@ -407,13 +407,14 @@ function createSmtpStrategy({
       describe: ({ address }) => address.email,
       toRecipient: ({ address }) => ({ contact: address.email, userConfig: undefined }),
       instructions:
-        "Enter the team's shared mailbox or mailing list address. The verification code is emailed there.",
+        "Enter the address of the team's shared mailbox or mailing list.",
     },
 
-  adminInstructions: `
-## SMTP Configuration
+  // Both are optional fields so that a half-filled form can be saved.
+  isConfigured: ({ config }) => Boolean(config.host && config.fromAddress),
 
-Configure your SMTP server to enable email notifications:
+  adminInstructions: `
+Checkstack sends email through your own mail server:
 
 1. Enter your mail server's **address** and **port** (587 for most servers, 465 if it is secure from the first byte)
 2. If authentication is required, provide **username** and **password**

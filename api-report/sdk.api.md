@@ -37,7 +37,7 @@ const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedu
 
 ### BackstageApi
 ```ts
-const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9187 sha1=816040cf117f]
+const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9796 sha1=26f9695c097c]
 ```
 
 ### CacheApi
@@ -92,7 +92,7 @@ const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithI
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105852 sha1=f827b6cb9541]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=107032 sha1=e15fbe418207]
 ```
 
 ### HealthCheckScriptContext
@@ -117,7 +117,7 @@ type InferClient<T extends ClientDefinition> = T extends ClientDefinition<infer 
 
 ### IntegrationApi
 ```ts
-const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=6908 sha1=8688b8b5385b]
+const IntegrationApi: ClientDefinition<{ listProviders: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodArray<z.ZodObject<{ qualifiedId: z.ZodString; displayName: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; ownerPluginId: z.ZodString; connectionSchema: z.ZodOptional<z.Zod ...[len=7433 sha1=2d80d1142290]
 ```
 
 ### IntegrationScriptContext
@@ -142,7 +142,7 @@ const MaintenanceApi: ClientDefinition<{ listMaintenances: ContractProcedureBuil
 
 ### MetricstreamApi
 ```ts
-const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=17354 sha1=bb99cccdf3c6]
+const MetricstreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ name: z.ZodString; description: z.ZodOptional<z.ZodString>; environmentId: z.ZodOptional<z.ZodString>; config: z.ZodOptional<PartialUpdateSchema<{ seriesCap: z.ZodDefault<z.ZodNumber>; minuteRetentionHours: z.ZodDefault<z.ZodNumber>; hourlyRetentionDays: z.ZodDefault<z.ZodNumber>; softData ...[len=18281 sha1=21f41f8e3a9d]
 ```
 
 ### NavigationApi
@@ -152,12 +152,12 @@ const NavigationApi: ClientDefinition<{ getFindabilityReport: ContractProcedureB
 
 ### NotificationApi
 ```ts
-const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=47840 sha1=67495710b707]
+const NotificationApi: ClientDefinition<{ getTeamChannelAccess: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ teamId: z.ZodString; }, z.core.$strip>, z.ZodObject<{ canManage: z.ZodBoolean; canView: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ ai: { label: string; effect: "read"; description: string; }; userType: "user"; access: never[]; accessNote: { summary: string;  ...[len=49219 sha1=8618bd18e45b]
 ```
 
 ### OncallApi
 ```ts
-const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=39478 sha1=6f25a3194670]
+const OncallApi: ClientDefinition<{ listSchedules: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; description: z.ZodNullable<z.ZodString>; timeZone: z.ZodString; providerId: z.ZodString; providerConfigRef: z.ZodNullable<z.ZodString>; externalScheduleId: z.ZodNullable<z.ZodString>; createdAt: z.ZodD ...[len=40189 sha1=411f244a5835]
 ```
 
 ### OutboundProxyApi
@@ -207,7 +207,7 @@ const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInp
 
 ### StatusPageApi
 ```ts
-const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=23885 sha1=30b169bb95a1]
+const StatusPageApi: ClientDefinition<{ readonly listStatusPages: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ pages: z.ZodArray<z.ZodObject<{ id: z.ZodString; slug: z.ZodString; title: z.ZodString; visibility: z.ZodEnum<{ public: "public"; authenticated: "authenticated"; }>; published: z.ZodBoolean; publishedAt: z.ZodNullable<z.ZodString>; c ...[len=24401 sha1=712f26282647]
 ```
 
 ### StorageApi
@@ -237,7 +237,7 @@ const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderW
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=18069 sha1=d143a63fc25f]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19082 sha1=13df82b04a0b]
 ```
 
 ### UpdatesApi
@@ -252,7 +252,7 @@ const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderW
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29767 sha1=c667a6b482a4]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29804 sha1=2293d32d560f]
 ```
 
 ### createCheckstackClient

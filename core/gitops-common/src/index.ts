@@ -68,4 +68,5 @@ export {
   storedProviderConfigSchema,
 } from "./provider-types";
 export { providerDisplayName } from "./provider-name";
+export { GIT_MANAGED_LABEL, GIT_MANAGED_REASON } from "./managed-text";
 export * from "./problem-messages";

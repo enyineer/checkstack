@@ -3,7 +3,7 @@ title: The system.issues tool
 description: How the system.issues AI tool is served by triage.getIssues, what it returns, and how a plugin contributes the issues it reports.
 ---
 
-`system.issues` is the single "what is wrong right now" read tool. In ONE call it returns every current problem across all systems - failing health checks (one issue per failing check and environment), breaching or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first. The model is told to reach for it FIRST whenever asked whether there are issues, what is down, or for an overall health overview, before any per-domain tool.
+`system.issues` is the single "what is wrong right now" read tool. In ONE call it returns every current problem across all systems - failing health checks (one issue per failing check and environment), missed or at-risk SLOs, active anomalies, open incidents, active maintenances, dependency problems, log/metric/trace spikes and failed automation runs - grouped by system, worst first. The model is told to reach for it FIRST whenever asked whether there are issues, what is down, or for an overall health overview, before any per-domain tool.
 
 ## Where it comes from
 

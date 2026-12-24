@@ -355,7 +355,7 @@ export const gitopsContract = {
   /** Confirm deletion of an orphaned entity. */
   confirmOrphanDeletion: proc({
     ai: {
-      label: "Confirm GitOps orphan deletion",
+      label: "Delete an item no longer in Git",
       effect: "destructive",
       description:
         "Confirm deletion of an entity whose source file disappeared from the repository; the entity itself is deleted. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",
@@ -369,7 +369,7 @@ export const gitopsContract = {
   /** Dismiss orphan status (keep entity, remove provenance tracking). */
   dismissOrphan: proc({
     ai: {
-      label: "Dismiss GitOps orphan",
+      label: "Keep an item no longer in Git",
       effect: "mutate",
       description:
         "Dismiss an orphaned entity: keep the entity and stop tracking its provenance. Find provenance ids with {{tool:gitops.listProvenance}} (status orphaned).",

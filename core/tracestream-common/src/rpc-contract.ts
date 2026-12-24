@@ -381,7 +381,7 @@ export const tracestreamContract = {
       callAssistant: true,
       id: "tracestream.countTracesAcrossStreams",
       description:
-        "Count the traces that started over a from/to window across several trace streams in one call (the number on the Signals Traces tab): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many contain an error (problems) and the per-stream totals. Cheap: read it before searching with {{tool:tracestream.searchTracesAcrossStreams}}.",
+        "Count the traces that started over a from/to window across several trace streams in one call: the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total, how many contain an error (problems) and the per-stream totals. Cheap: read it before searching with {{tool:tracestream.searchTracesAcrossStreams}}.",
     },
     userType: "authenticated",
     access: [tracestreamAccess.read],

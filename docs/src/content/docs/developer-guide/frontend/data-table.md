@@ -266,6 +266,16 @@ Do NOT pre-filter `data` yourself and hand the table the survivors: an empty `da
 
 Reserve `status` for a dimension that genuinely IS a status. On a health surface green and red are the product's vocabulary, and a selected "Failing" that looks identical to a selected "Up" throws that away. Leave it unset for everything else - a neutral selected state is right for "enabled/disabled", and coloring those dilutes the tones that mean something. Tone is presentation only; it never affects matching.
 
+### Searchable filters
+
+`kind: "search"` renders the dropdown with a search field on top. Use it when a reader would have to scroll the options: every check type, every system. The state and the URL parameter are the same as for a select.
+
+```ts
+{ id: "system", label: "System", kind: "search", options: systemOptions }
+```
+
+Two options must never read alike: a reader cannot choose between them. Add what tells them apart to the label, or merge them into one option.
+
 ### Disabling a facet
 
 A dimension whose data source is not installed yet keeps its control, disabled, with a reason:

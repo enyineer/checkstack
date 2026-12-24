@@ -9,42 +9,38 @@ interface ColorPickerProps {
   className?: string;
 }
 
-// eslint-disable-next-line checkstack/porcelain-visual-rules -- user-chosen color DATA (the native color input requires a #rrggbb value), not styling
-const DEFAULT_COLOR = "#000000";
+// eslint-disable-next-line checkstack/porcelain-visual-rules -- where the native color input starts (it requires a #rrggbb value), not styling
+const PICKER_START = "#000000";
 
+/** `#RRGGBB` for a full or short hex text with or without "#"; nothing for anything else. */
+function fullHex(value: string): string | undefined {
+  const hex = value.startsWith("#") ? value : `#${value}`;
+  if (/^#[0-9A-Fa-f]{6}$/.test(hex)) return hex;
+  if (!/^#[0-9A-Fa-f]{3}$/.test(hex)) return undefined;
+  return `#${hex.slice(1).replaceAll(/./g, "$&$&")}`;
+}
+
+/**
+ * A color as a swatch that opens the system's picker, and as hex text. Without a
+ * color the swatch is empty: black would be a color somebody chose.
+ */
 export const ColorPicker: React.FC<ColorPickerProps> = ({
   id,
   value,
   onValueChange,
-  placeholder = DEFAULT_COLOR,
+  placeholder = "Default",
   className,
 }) => {
   const colorInputRef = React.useRef<HTMLInputElement>(null);
 
-  // Normalize hex color (add # if missing, ensure valid format for color input)
-  const normalizedValue = React.useMemo(() => {
-    if (!value) return DEFAULT_COLOR;
-    const hex = value.startsWith("#") ? value : `#${value}`;
-    // Validate hex format for the color input (must be #RRGGBB)
-    if (/^#[0-9A-Fa-f]{6}$/.test(hex)) {
-      return hex;
-    }
-    // Handle 3-character hex
-    if (/^#[0-9A-Fa-f]{3}$/.test(hex)) {
-      const r = hex[1];
-      const g = hex[2];
-      const b = hex[3];
-      return `#${r}${r}${g}${g}${b}${b}`;
-    }
-    return DEFAULT_COLOR;
-  }, [value]);
+  const color = fullHex(value);
 
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <button
         type="button"
-        className={cn(focusRing, controlHeight, touchTarget, "w-8 shrink-0 rounded border border-input overflow-hidden transition-shadow")}
-        style={{ backgroundColor: normalizedValue }}
+        className={cn(focusRing, controlHeight, touchTarget, "w-8 shrink-0 overflow-hidden rounded border border-input transition-shadow", color === undefined && "border-dashed bg-card")}
+        style={{ backgroundColor: color }}
         onClick={() => colorInputRef.current?.click()}
         aria-label="Pick color"
       />
@@ -53,7 +49,7 @@ export const ColorPicker: React.FC<ColorPickerProps> = ({
       <input
         ref={colorInputRef}
         type="color"
-        value={normalizedValue}
+        value={color ?? PICKER_START}
         onChange={(e) => onValueChange(e.target.value)}
         className="sr-only"
         tabIndex={-1}

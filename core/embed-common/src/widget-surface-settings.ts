@@ -43,12 +43,12 @@ export type EmbedSurfaceToggle = z.infer<typeof embedSurfaceToggleSchema>;
 export const embedWidgetSurfaceSettingsSchema = z.object({
   entitySection: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
-    .meta({ title: "Backstage entity tab" })
-    .describe("Widgets on the tab of a Backstage entity page."),
+    .meta({ title: "Backstage component tab" })
+    .describe("Widgets on the Checkstack tab of a Backstage component."),
   entityCard: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
-    .meta({ title: "Backstage entity card" })
-    .describe("Widgets on the status card of a Backstage entity overview."),
+    .meta({ title: "Backstage component card" })
+    .describe("Widgets on the status card in the overview of a Backstage component."),
   home: embedSurfaceToggleSchema
     .default({ enabled: true, disabledWidgetIds: [] })
     .meta({ title: "Backstage home page" })

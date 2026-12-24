@@ -13,7 +13,7 @@ export const scriptPackagesSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Script packages",
   description:
-    "npm packages your scripts can import, and the sandbox scripts run in.",
+    "Which npm packages scripts may import, and what scripts may do on the server.",
   icon: "Package",
   routes: {
     page: "settings",
@@ -26,8 +26,8 @@ export const scriptPackagesSettingsPage = defineSettingsPage({
     {
       id: "packages",
       label: "Packages",
-      description: "Allowed packages, registry, size limits and install state.",
-      keywords: ["install", "registry", "audit", "size cap"],
+      description: "Allowed packages, what is installed, the npm registry and the size limit.",
+      keywords: ["install", "registry", "audit", "vulnerabilities", "allowlist", "size cap"],
       gate: { anyRule: [scriptPackagesAccess.manage] },
       aiTools: [
         "script-packages.listPackages",
@@ -41,9 +41,9 @@ export const scriptPackagesSettingsPage = defineSettingsPage({
     },
     {
       id: "sandbox",
-      label: "Sandbox",
-      description: "Network and isolation policy for user scripts.",
-      keywords: ["sandbox policy", "network", "isolation"],
+      label: "Script safety",
+      description: "What scripts may reach, see and use on the server.",
+      keywords: ["sandbox", "policy", "network", "egress", "isolation", "memory", "cpu"],
       gate: { anyRule: [scriptSandboxAccess.manage] },
       route: { key: "sandbox", legacy: ["/script-packages/sandbox"] },
       aiTools: [

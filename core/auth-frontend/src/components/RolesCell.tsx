@@ -137,7 +137,7 @@ const EditRolesDialog: React.FC<{
             Roles add up: each one allows a little more.
           </DialogDescription>
         </DialogHeader>
-        <ul className="-m-1 flex max-h-[50vh] flex-col gap-3 overflow-y-auto p-1">
+        <ul className="-m-1 flex max-h-[50dvh] flex-col gap-3 overflow-y-auto p-1">
           {offered.map((role) => (
             <li key={role.id} className="flex items-start gap-2.5">
               <Checkbox

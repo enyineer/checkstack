@@ -1,12 +1,12 @@
 import { extensionScope } from "@checkstack/frontend-api";
-import { parseFieldPath, pluginMetadata } from "@checkstack/anomaly-common";
+import { formatAnomalyValue, parseFieldPath, pluginMetadata } from "@checkstack/anomaly-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { metricAnomalyProblem } from "@checkstack/anomaly-common";
 import { FactList, formatDateTime } from "@checkstack/ui";
 
 const scope = extensionScope({ plugin: pluginMetadata });
 
-/** "Metric anomaly" evidence: the field, what was seen against its baseline, since when. */
+/** "Metric anomaly" evidence: the field, what was seen against what is usual, since when. */
 export const metricAnomalyEvidence = defineProblemEvidenceRenderer({
   scope,
   kind: metricAnomalyProblem,
@@ -18,13 +18,22 @@ export const metricAnomalyEvidence = defineProblemEvidenceRenderer({
         { label: "Metric", value: parseFieldPath(evidence.fieldPath).label },
         {
           label: "Type",
-          value: evidence.anomalyKind === "drift" ? "Trend drift" : "Spike",
+          value: evidence.anomalyKind === "drift" ? "Slow change" : "Sudden change",
         },
         {
-          label: evidence.anomalyKind === "drift" ? "Current mean" : "Observed",
-          value: evidence.observedValue,
+          label: evidence.anomalyKind === "drift" ? "Now, on average" : "Value",
+          value: formatAnomalyValue({
+            fieldPath: evidence.fieldPath,
+            value: evidence.observedValue,
+          }),
         },
-        { label: "Baseline", value: evidence.baselineMean.toFixed(2) },
+        {
+          label: "Usually",
+          value: formatAnomalyValue({
+            fieldPath: evidence.fieldPath,
+            value: evidence.baselineMean,
+          }),
+        },
         evidence.projectedChange !== null && {
           label: "Projected change",
           value: `${evidence.projectedChange >= 0 ? "+" : ""}${evidence.projectedChange.toFixed(2)}`,

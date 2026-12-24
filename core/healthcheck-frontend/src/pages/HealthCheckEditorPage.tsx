@@ -1665,7 +1665,7 @@ const HealthCheckEditorPageContent = () => {
                 {...(verdictLine ? { detail: verdictLine } : {})}
                 {...(barWarning ? { warning: barWarning.message, warningAnchor: barWarning.anchor } : {})}
                 createLabel="Create health check"
-                issues={showAllIssues ? displayIssues : []}
+                issues={displayIssues}
                 dirty={dirty}
                 pending={saving}
                 results={results}

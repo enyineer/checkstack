@@ -46,6 +46,7 @@ function creatorReader({
           {
             systemId: "s1",
             status: issueStatus,
+            downstream: [],
             issues: [
               {
                 kind: "incident",

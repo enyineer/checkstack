@@ -13,7 +13,7 @@ export const queueAndCacheSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Queue and cache",
   description:
-    "Background job queue and shared cache: live state, provider and tuning.",
+    "Where background jobs wait and where Checkstack keeps short-lived copies of data.",
   icon: "Server",
   routes: { page: "settings", section: "settingsSection" },
   keywords: ["infrastructure", "redis", "bullmq", "workers"],
@@ -23,12 +23,12 @@ export const queueAndCacheSettingsPage = defineSettingsPage({
       id: "queue",
       label: "Queue",
       description:
-        "Live job counts and lag, the queue provider and its concurrency.",
-      keywords: ["jobs", "pending", "failed", "lag", "concurrency"],
+        "How many jobs wait, where they wait and when to warn.",
+      keywords: ["jobs", "pending", "failed", "lag", "backlog", "waiting jobs", "concurrency", "provider", "backend"],
       gate: { anyRule: [queueAccess.settings.manage] },
       fields: [
-        { id: "queue-provider", label: "Queue provider" },
-        { id: "lag-thresholds", label: "Lag thresholds" },
+        { id: "queue-provider", label: "Queue type" },
+        { id: "lag-thresholds", label: "Waiting jobs" },
       ],
       aiTools: [
         "queue.getStats",

@@ -1,8 +1,10 @@
 import { StreamImportantEventsTimeline } from "@checkstack/telemetry-frontend";
 import {
   logEventToKind,
+  patternTextOf,
   type ImportantEvent,
 } from "@checkstack/logstream-common";
+import { PatternTemplate } from "./PatternTemplate";
 import { importantEventVisual } from "../lib/severity-tone";
 
 export interface ImportantEventsTimelineProps {
@@ -25,7 +27,12 @@ export function ImportantEventsTimeline({
       events={events}
       getVisual={(event) => importantEventVisual(event.type)}
       getKind={(event) => logEventToKind({ type: event.type })}
-      emptyDescription="New patterns, error spikes and silence periods will appear here."
+      // "New error pattern" alone does not say which one.
+      getDetail={(event) => {
+        const text = patternTextOf({ event });
+        return text === undefined ? undefined : <PatternTemplate template={text} />;
+      }}
+      emptyDescription="You see here when a new error appears, when errors jump, and when no logs arrive."
       onEventClick={onEventClick}
     />
   );

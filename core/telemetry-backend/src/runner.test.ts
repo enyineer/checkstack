@@ -224,7 +224,7 @@ describe("createPullRunner", () => {
     expect(hookCalls.failure).toEqual([
       {
         consecutiveFailures: 1,
-        error: "Error: connection refused",
+        error: "connection refused",
         sourceName: "Prod poller",
       },
     ]);

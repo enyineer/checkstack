@@ -34,8 +34,9 @@ export interface SpeechReadiness {
   message: string;
 }
 
+/** No path: the screens that show it link to the Voices section themselves. */
 export const INSTALL_VOICE_MESSAGE =
-  "Install a text-to-speech engine in Settings > Voice calls > Speech providers first, or connect a speech server or cloud provider there.";
+  "Calls have no voice yet. Install one first, or connect a speech server or a cloud service.";
 
 const speaks = (entry: SpeechLibraryEntryStatus): boolean =>
   entry.meta.kind === "tts" || entry.meta.kind === "both";
@@ -95,7 +96,7 @@ export function evaluateSpeechReadiness({
       name: entry.meta.name,
       reason:
         entry.pods.find((pod) => pod.state === "failed")?.reason ??
-        "The install failed on every server.",
+        "The installation failed on every server.",
     }));
   const readyEntryIds = [...local, ...remote].map((entry) => entry.meta.id);
   const installingEntryIds = pending.map((entry) => entry.meta.id);
@@ -137,7 +138,7 @@ export function evaluateSpeechReadiness({
       readyEntryIds,
       installingEntryIds,
       failed,
-      message: `${failed[0]?.name ?? "The voice"} could not be installed: ${failed[0]?.reason ?? "unknown error"} Retry the install or choose another engine. ${INSTALL_VOICE_MESSAGE}`,
+      message: `${failed[0]?.name ?? "The voice"} could not be installed: ${failed[0]?.reason ?? "unknown error"} Try the install again, or choose another voice.`,
     };
   }
   return {
@@ -180,6 +181,6 @@ export function evaluateSpeechUninstall({
   if (others.canActivate) return { allowed: true };
   return {
     allowed: false,
-    message: `${target.meta.name} is the last working text-to-speech engine and voice calls are active. Install or connect another engine first, or choose a different voice provider.`,
+    message: `${target.meta.name} is the only working voice, and calls speak with it. Install or connect another voice first, or choose a different phone provider.`,
   };
 }

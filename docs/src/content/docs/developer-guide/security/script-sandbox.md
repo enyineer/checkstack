@@ -38,11 +38,17 @@ value. There is exactly one writer and one provider.
 
 ### Admin settings UI
 
-An administrator edits the global policy at **Settings > Platform > Script packages > Sandbox**
-(`/settings/script-packages/sandbox`). The page exposes every layer: `enabled`,
-`onUnavailable` (degrade / fail), network mode (deny / allowlist / unrestricted)
-with the allow list and the link-local/metadata block, filesystem mode,
-privilege mode, and the resource caps.
+An administrator edits the global policy at **Settings > Platform > Script packages > Script safety**
+(`/settings/script-packages/sandbox`). The page exposes every layer, in plain words:
+
+| Field on the page | Policy key | Choices |
+| --- | --- | --- |
+| Protect the server from scripts | `enabled` | On, Off |
+| If a protection is not available | `onUnavailable` | Do not run the script (`fail`), Run the script anyway (`degrade`) |
+| Network access | `network.mode` | Only the addresses you list (`allowlist`), No addresses (`deny`), All addresses (`unrestricted`) |
+| Files a script can see | `filesystem.mode` | Its own temporary folder and the installed packages (`scratch-plus-ro`), Its own temporary folder (`scratch-only`), All files on the server (`off`) |
+| Run as | `privilege.mode` | A user with fewer rights (`drop-to-uid`), The same user as Checkstack (`inherit`) |
+| Limits | `resources` | Empty means no limit |
 
 Both the read and the write are gated by a DEDICATED admin permission,
 `script-packages.script-sandbox.manage` (a distinct `script-sandbox` resource, registered with
@@ -448,7 +454,7 @@ example in [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/ch
 ### Option 2: Native dev with the degrade policy (fast iteration)
 
 For a fast native `bun dev` loop on macOS / Windows, set the global Script
-Sandbox policy to `degrade` in **Settings > Platform > Script packages > Sandbox** (or via
+Sandbox policy to `degrade` in **Settings > Platform > Script packages > Script safety** (or via
 the `setSandboxPolicy` RPC). Scripts then run with the portable subset
 (wall-clock timeout + output truncation, NO OS isolation). This is fine for your
 own development scripts but is NOT a security boundary, so leave the production

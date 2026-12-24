@@ -5,6 +5,8 @@
  * the catalog. See `run-subjects.logic.test.ts`.
  */
 
+import { RESULT_VERDICT_WORD, type ResultVerdict } from "@checkstack/common";
+
 /** Shown for a system the catalog does not return (deleted, or not readable). */
 export const UNKNOWN_SYSTEM_LABEL = "Unknown system";
 /** Shown for a run whose check was deleted. */
@@ -42,4 +44,21 @@ export function runHistoryHeading({
     title: checkName ? `Runs of ${checkName}` : "Health check runs",
     subtitle: systemName ? `Every run of this health check on ${systemName}` : "Every run of this health check on one system",
   };
+}
+
+/**
+ * One run by name: "Checkout API health, failed 14:05". `at` is its time in the
+ * reader's format.
+ */
+export function runTitle({
+  checkName,
+  verdict,
+  at,
+}: {
+  checkName: string | undefined;
+  verdict: ResultVerdict;
+  at: string;
+}): string {
+  const word = RESULT_VERDICT_WORD[verdict];
+  return `${checkName ?? "Health check run"}, ${word.charAt(0).toLowerCase()}${word.slice(1)} ${at}`;
 }

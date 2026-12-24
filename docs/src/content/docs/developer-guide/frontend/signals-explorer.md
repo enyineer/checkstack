@@ -1,9 +1,9 @@
 ---
-title: Signals explorer tabs
-description: How the Explore > Signals page is built and how a stream plugin contributes a tab through SignalsExplorerTabSlot and the multi-stream reads.
+title: Logs and metrics tabs
+description: How the Explore > Logs and metrics page is built and how a stream plugin contributes a tab through SignalsExplorerTabSlot and the multi-stream reads.
 ---
 
-The Signals explorer (`/signals/:kind`) is a platform page owned by `@checkstack/telemetry-frontend`. It renders the tab bar, the filter chips, the URL state and the **Open as query** button, and nothing else: every tab is a filler of `SignalsExplorerTabSlot` contributed by a stream plugin. The telemetry platform never imports a stream plugin, so the dependency direction stays from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)). A new kind of signal is a new filler, not a change to the page.
+The page **Explore > Logs and metrics** (`/signals/:kind`), called the signals explorer in code, is a platform page owned by `@checkstack/telemetry-frontend`. It renders the tab bar, the filter chips, the URL state and the **Open as query** button, and nothing else: every tab is a filler of `SignalsExplorerTabSlot` contributed by a stream plugin. The telemetry platform never imports a stream plugin, so the dependency direction stays from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)). A new kind of signal is a new filler, not a change to the page.
 
 ## Routes
 
@@ -11,7 +11,7 @@ The Signals explorer (`/signals/:kind`) is a platform page owned by `@checkstack
 
 | Route id | Path | IA placement |
 | --- | --- | --- |
-| `telemetry.signals` | `/signals` | `Explore > Signals` (listed, order 10) |
+| `telemetry.signals` | `/signals` | `Explore > Logs and metrics` (listed, order 10) |
 | `telemetry.signalsKind` | `/signals/:kind` | child of `telemetry.signals` |
 
 `/signals` opens the first tab by `order`; an unknown `:kind` falls back the same way (`resolveSignalsTab`). The routes have no route-level access rule. Each tab declares its own read gate and the page hides tabs the caller cannot read; with no readable tab it shows an empty state. The routes declare `scope: { environment: true, time: true }`, so the top bar carries the time range.
@@ -61,7 +61,7 @@ export const SignalsExplorerTabSlot = createSlot<
 - **`reportFilterOptions`** gives the page the choices and labels for your keys (stream names, system names, services). Pass a memoized object; the page uses it for chip labels and the **Add filter** lists.
 - **`setOpenAsQuery`** enables **Open as query**. Build the href with `buildExploreQueryHref` from `@checkstack/dashboards-common`, or pass `undefined` when the view cannot be one dashboard query.
 - **`buildHref`** links to another explorer view while keeping the current time range and environment.
-- **`useTabCount`** is optional. It receives `{ filters, from, to, environmentId }` and returns what the tab shows in the selected range: `total` plus an optional `problems` (the red "1/4" look). The page calls the hook for every readable tab as soon as it loads, not only for the open tab, so every tab shows its number up front. That is why it must be ONE cheap set-based COUNT, the plugin's `count*AcrossStreams`, never a row read. Build the scope with `buildSignalsStreamScope({ filters, environmentId })` and map the result with `toSignalsTabCount`.
+- **`useTabCount`** is optional. It receives `{ filters, from, to, environmentId }` and returns what the tab found in the selected range: `count`, the `label` that is read out, and `problem: true` when the count is one of problems (the red "54 errors" look). The page calls the hook for every readable tab as soon as it loads, not only for the open tab, so every tab shows its number up front. That is why it must be ONE cheap set-based COUNT, the plugin's `count*AcrossStreams`, never a row read. Build the scope with `buildSignalsStreamScope({ filters, environmentId })` and map the result with `toSignalsTabCount`, which counts the problems when there are any and the total otherwise.
 - **`pickerKey`** is the filter key the user is choosing a value for in **Add filter**. Load option lists lazily with `needsFilterOptions({ filters, pickerKey, filterKey })`: it is true only while that key is being picked, or when the URL already holds a value of that key (the chip needs its label). The default view loads neither the stream list nor the catalog system list. Stream names for chips and table cells come free from the `streams` of the reads you already made (`mergeStreamOptions({ listed, covered })`).
 
 Every context value is referentially stable while it does not change, so you can depend on it in effects.
@@ -237,14 +237,37 @@ Each stream plugin has one count procedure that backs its tab count. Like the ot
 | Plugin | Procedure | AI tool | `total` | `problems` | Query |
 | --- | --- | --- | --- | --- | --- |
 | logstream | `countLogsAcrossStreams` | `logstream.countLogsAcrossStreams` | Log lines | Error and fatal lines | Sums `log_severity_buckets` (minute tier, `[from, to)`) and `log_severity_hourly` (from the hour of `from`) grouped by stream; the rollup deletes minute rows it rolls up, so a line is in one tier |
-| metricstream | `countSeriesAcrossStreams` | `metricstream.countSeriesAcrossStreams` | Series seen in the range | none | One `count(*)` over `metric_series` with `last_seen_at >= from` and `first_seen_at < to`, on `metric_series_stream_last_seen_idx` |
+| metricstream | `countMetricsAcrossStreams` | `metricstream.countMetricsAcrossStreams` | Metric names per stream seen in the range | none | One `count(distinct name)` over `metric_series` with `last_seen_at >= from` and `first_seen_at < to`, on `metric_series_stream_last_seen_idx` |
 | tracestream | `countTracesAcrossStreams` | `tracestream.countTracesAcrossStreams` | Traces that started in the range | Traces with an error | One grouped count over `trace_summaries`, on `trace_summaries_stream_start_idx` |
 
-Metrics count series, not samples: a sample count would be a `sum(count)` over every series' minute buckets, a far larger scan that says little about what the tab lists (the tab lists names and charts per series). A series counts as seen when its first-seen time is before `to` and its last-seen time is at or after `from`; a series with a gap inside the range still counts.
+The tab counts metric names, because names are what it lists. `countSeriesAcrossStreams` answers the same question for series (one name with one set of labels). Neither counts samples: that would be a `sum(count)` over every series' minute buckets, a far larger scan. A series counts as seen when its first-seen time is before `to` and its last-seen time is at or after `from`; a series with a gap inside the range still counts.
+
+## Create a stream from another page
+
+A page that needs a stream but does not own one, such as the source editor, opens the owning plugin's dialog through `CreateStreamSlot` (`@checkstack/telemetry-common`). Each stream plugin contributes one filler, named by the kind of data it stores and gated by its own create procedure:
+
+```ts
+ext.slot(CreateStreamSlot, {
+  id: "create-stream",
+  metadata: { signal: "logs", gate: { procedure: logstreamContract.createStream } },
+  load: () =>
+    import("./components/CreateStreamDialog").then((m) => ({ default: m.CreateStreamDialog })),
+});
+```
+
+The context is `{ open, onOpenChange, onCreated }`. The dialog calls `onCreated({ id, name })`, closes, and stays on the page.
+
+## One page frame for every kind of stream
+
+`@checkstack/telemetry-frontend` owns what the three kinds of stream share, so they look and work the same:
+
+- `StreamListPage` is the list under **Settings > Organization > Telemetry**: search, filters, status, columns and row actions. A plugin passes its rows and its own facts.
+- `CreateStreamDialog` holds the name, environment and team fields and leaves nothing behind when it is closed.
+- `StreamSettingsPage` puts one save bar under all sections of the Settings tab. A section reports its changes with `useStreamSettingsPart({ id, dirty, canSave, save, reset })`.
 
 ## Landing counts
 
-The **Signals** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`, narrowed to the global environment with `filterStreamsByEnvironment`.
+The **Logs and metrics** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`, narrowed to the global environment with `filterStreamsByEnvironment`.
 
 ## Linked to the selected pattern
 

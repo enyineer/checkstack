@@ -15,22 +15,22 @@ export const scriptPackagesCapabilities = defineCapabilities({
     view: {
       title: "View script packages",
       description:
-        "See which npm packages scripts may import, what is installed and the registry and storage settings (never a registry token).",
+        "See which npm packages scripts may import, what is installed and which npm registry is used. The access token is never shown.",
       level: "view",
       rules: [scriptPackagesAccess.read],
     },
     manage: {
       title: "Manage script packages",
       description:
-        "Add and remove allowed npm packages, install them, and change the registry, storage and size limits.",
+        "Choose the allowed npm packages, install them, and change the npm registry and the size limit.",
       level: "admin",
       rules: [scriptPackagesAccess.manage],
       requires: ["view"],
     },
     manageSandbox: {
-      title: "Manage the script sandbox",
+      title: "Manage script safety",
       description:
-        "See and change the cluster-wide limits, filesystem and network rules every script runs under.",
+        "See and change what every script may do on the servers: network, files, rights and limits.",
       level: "admin",
       rules: [scriptSandboxAccess.manage],
     },

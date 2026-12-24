@@ -142,7 +142,8 @@ describe("SourceEditorPage: create", () => {
         }),
       ],
     });
-    expect(await view.findByText("New Poller source")).toBeTruthy();
+    expect(await view.findByRole("heading", { name: "New source" })).toBeTruthy();
+    expect(view.container.textContent).not.toContain("Poller source");
     // The stream preset narrows the catalog to the stream's signal.
     expect(
       view.calls.find((call) => call.procedure === "listSourceTypes")?.input,
@@ -173,9 +174,25 @@ describe("SourceEditorPage: create", () => {
     });
     typeInto(await findNameInput(view), "vendor");
     fireEvent.click(view.getByRole("button", { name: /Create source/ }));
-    expect(await view.findByText("Copy the webhook secret")).toBeTruthy();
-    fireEvent.click(view.getByRole("button", { name: "Done" }));
+    expect(await view.findByText("Copy your webhook secret now")).toBeTruthy();
+    expect(view.getByText("whsec_123")).toBeTruthy();
+    expect(view.queryByTestId("location")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "I have saved it" }));
     await waitFor(() => expect(view.getByTestId("location").textContent).toBe("/settings/telemetry"));
+  });
+
+  it("marks nothing as wrong before the first try to save (DEF-18)", async () => {
+    const view = await renderPlugin({
+      ui: at("/settings/telemetry/source/new?type=demo.poller"),
+      apis: [telemetry()],
+    });
+    await findNameInput(view);
+    expect(view.container.textContent).not.toMatch(/to fix/i);
+    expect(view.queryByText("Choose at least one stream.")).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: /Create source/ }));
+    expect((await view.findAllByText(/to fix/i)).length).toBeGreaterThan(0);
+    expect(view.getAllByText("Choose at least one stream.").length).toBeGreaterThan(0);
+    expect(view.calls.some((call) => call.procedure === "createSource")).toBe(false);
   });
 
   it("is denied to a caller who cannot create sources", async () => {

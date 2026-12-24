@@ -1,5 +1,7 @@
+import { countLabel } from "@checkstack/common";
 import { z } from "zod";
 
+import { normalizeGroupRef } from "./team-fields";
 import { backstageEntityRefSchema, formatBackstageEntityRef, parseBackstageEntityRef } from "./entity-ref";
 
 /**
@@ -72,20 +74,41 @@ export const teamSyncPlanEntrySchema = z.object({
   removeMembers: z.array(z.string().min(1).max(128)),
   /** Backstage members that resolved to no Checkstack user (never added). */
   unresolvedMembers: z.array(backstageEntityRefSchema),
-  /** A line people read, e.g. "Update team Payments: +2 / -1". */
+  /** A line people read, e.g. "Update team Payments: 2 members to add, 1 to remove". */
   summary: z.string().min(1).max(500),
 });
 export type TeamSyncPlanEntry = z.infer<typeof teamSyncPlanEntrySchema>;
 
-/** The team sync's dry run. */
+/** A team the import manages that no current group belongs to. */
+export const orphanTeamSchema = z.object({
+  id: z.string().min(1).max(128),
+  name: z.string().min(1).max(200),
+});
+export type OrphanTeam = z.infer<typeof orphanTeamSchema>;
+
+/** What a team sync would do. */
 export const teamSyncPlanSchema = z.object({
   teams: z.array(teamSyncPlanEntrySchema),
   /** Teams the import manages that no current group maps to. */
-  orphanTeamIds: z.array(z.string().min(1).max(128)),
+  orphanTeams: z.array(orphanTeamSchema),
   /** A line people read, e.g. "2 teams, 3 members to add, 1 to remove". */
   summary: z.string().min(1).max(500),
 });
 export type TeamSyncPlan = z.infer<typeof teamSyncPlanSchema>;
+
+/**
+ * Names one previewed plan of one provider. It is a fingerprint of the
+ * provider and of everything the plan would do, so every pod computes the same
+ * one and nothing has to be stored: applying needs the id of the preview the
+ * person saw, and is refused when the plan is another one by now.
+ */
+export const teamSyncPreviewIdSchema = z.string().min(1).max(128);
+
+/** The answer of `previewTeamSync`: the plan and the id to apply it with. */
+export const teamSyncPreviewSchema = teamSyncPlanSchema.extend({
+  previewId: teamSyncPreviewIdSchema,
+});
+export type TeamSyncPreview = z.infer<typeof teamSyncPreviewSchema>;
 
 /** One Backstage member a sync could not resolve to a Checkstack account. */
 export const unresolvedTeamMemberSchema = z.object({
@@ -100,7 +123,7 @@ export const teamSyncApplyResultSchema = z.object({
   updated: z.number().int(),
   added: z.number().int(),
   removed: z.number().int(),
-  orphanTeamIds: z.array(z.string().min(1).max(128)),
+  orphanTeams: z.array(orphanTeamSchema),
   /** Backstage members that resolved to no Checkstack account (never added). */
   unresolvedMembers: z.array(unresolvedTeamMemberSchema),
 });
@@ -108,7 +131,7 @@ export type TeamSyncApplyResult = z.infer<typeof teamSyncApplyResultSchema>;
 
 /** Options the import config carries into the sync. */
 export interface TeamSyncOptions {
-  /** Create one team per group (default on); off means everyone goes to the fallback. */
+  /** Create one team per group (default on); off means everyone goes to the fallback, if there is one. */
   createTeamPerGroup: boolean;
   /** Team imported systems go to when per-group teams are off. */
   fallbackTeamId?: string;
@@ -119,6 +142,11 @@ export interface TeamSyncOptions {
 /** Team names compare trimmed and case-insensitively: "Platform" and "platform " are one team. */
 function nameKey(name: string): string {
   return name.trim().toLowerCase();
+}
+
+/** "2 members to add, 1 to remove". */
+function membersText({ add, remove }: { add: number; remove: number }): string {
+  return `${countLabel({ count: add, singular: "member" })} to add, ${remove} to remove`;
 }
 
 /**
@@ -153,10 +181,18 @@ export function planTeamSync({
       teamsByGroupRef.set(team.groupRef, team);
     }
   }
-  const mapping = options.groupTeamMap ?? {};
-  const targetedTeamIds = new Set<string>();
+  const mapping = Object.fromEntries(
+    Object.entries(options.groupTeamMap ?? {}).map(([ref, teamId]) => [
+      normalizeGroupRef({ ref }),
+      teamId,
+    ]),
+  );
 
-  const entries: TeamSyncPlanEntry[] = [];
+  const targets: Array<{
+    group: BackstageTeamGroup;
+    existing: CheckstackTeam | undefined;
+    mappingSource: TeamSyncPlanEntry["mappingSource"];
+  }> = [];
   for (const group of groups) {
     const mappedId = mapping[group.groupRef];
     let existing = mappedId === undefined ? undefined : teamsById.get(mappedId);
@@ -164,65 +200,85 @@ export function planTeamSync({
       existing === undefined ? "new" : "map";
     if (existing === undefined && options.createTeamPerGroup) {
       // The stable key first: the team this exact group already created.
-      existing = teamsByGroupRef.get(group.groupRef);
+      existing =
+        teamsByGroupRef.get(group.groupRef) ?? teamsByName.get(nameKey(group.teamName));
       if (existing !== undefined) mappingSource = "name";
     }
-    if (existing === undefined && options.createTeamPerGroup) {
-      existing = teamsByName.get(nameKey(group.teamName));
-      if (existing !== undefined) mappingSource = "name";
+    if (existing === undefined && !options.createTeamPerGroup) {
+      existing =
+        options.fallbackTeamId === undefined ? undefined : teamsById.get(options.fallbackTeamId);
+      // No team per group and no fallback: nothing is created for this group.
+      if (existing === undefined) continue;
+      mappingSource = "fallback";
     }
-    if (existing === undefined && !options.createTeamPerGroup && options.fallbackTeamId !== undefined) {
-      existing = teamsById.get(options.fallbackTeamId);
-      if (existing !== undefined) mappingSource = "fallback";
-    }
+    targets.push({ group, existing, mappingSource });
+  }
 
-    const teamId = existing?.id;
-    if (teamId !== undefined) targetedTeamIds.add(teamId);
+  // Several groups may share one team (the fallback, or one mapped team): its
+  // members are the members of ALL of them, or each group would remove the
+  // people of the others.
+  const desiredByTeam = new Map<string, Set<string>>();
+  for (const { group, existing } of targets) {
+    if (existing === undefined) continue;
+    const desired = desiredByTeam.get(existing.id) ?? new Set<string>();
+    for (const userId of group.memberUserIds) desired.add(userId);
+    desiredByTeam.set(existing.id, desired);
+  }
 
-    const desired = new Set(group.memberUserIds);
-    const existingMembers = existing?.members ?? [];
-    const present = new Set(existingMembers.map((member) => member.userId));
-    const backstageMembers = new Set(
-      existingMembers
-        .filter((member) => member.source === "backstage")
-        .map((member) => member.userId),
-    );
-
-    const addMembers = [...desired].filter((userId) => !present.has(userId)).toSorted();
-    // Only a member the import added is removed; a manual member stays even if
-    // the group no longer lists them.
-    const removeMembers = [...backstageMembers]
-      .filter((userId) => !desired.has(userId))
+  const targetedTeamIds = new Set<string>();
+  const planned = new Set<string>();
+  const entries: TeamSyncPlanEntry[] = targets.map(({ group, existing, mappingSource }) => {
+    const present = new Set(existing?.members.map((member) => member.userId));
+    const addMembers = [...new Set(group.memberUserIds)]
+      .filter((userId) => !present.has(userId))
+      .filter((userId) => existing === undefined || !planned.has(`${existing.id} ${userId}`))
       .toSorted();
-
-    entries.push({
+    let removeMembers: string[] = [];
+    if (existing !== undefined) {
+      for (const userId of addMembers) planned.add(`${existing.id} ${userId}`);
+      // Only a member the import added is removed; a manual member stays even if
+      // no group lists them any more. The first group of a team removes them.
+      if (!targetedTeamIds.has(existing.id)) {
+        const desired = desiredByTeam.get(existing.id);
+        removeMembers = existing.members
+          .filter((member) => member.source === "backstage" && !desired?.has(member.userId))
+          .map((member) => member.userId)
+          .toSorted();
+      }
+      targetedTeamIds.add(existing.id);
+    }
+    const teamName = existing?.name ?? group.teamName;
+    return {
       groupRef: group.groupRef,
-      teamName: existing?.name ?? group.teamName,
+      teamName,
       ...(existing === undefined ? {} : { teamId: existing.id }),
       action: existing === undefined ? "create" : "update",
       mappingSource,
-      ...(mappingSource === "map" && mappedId !== undefined ? { mappedTeamId: mappedId } : {}),
+      ...(mappingSource === "map" && existing !== undefined ? { mappedTeamId: existing.id } : {}),
       addMembers,
       removeMembers,
       unresolvedMembers: group.unresolvedMembers,
-      summary: `${existing === undefined ? "Create" : "Update"} team ${existing?.name ?? group.teamName}: +${addMembers.length} / -${removeMembers.length}`,
-    });
-  }
+      summary: `${existing === undefined ? "Create" : "Update"} team ${teamName}: ${membersText({ add: addMembers.length, remove: removeMembers.length })}`,
+    };
+  });
 
-  const orphanTeamIds = teams
+  const orphanTeams = teams
     .filter((team) => team.managedByBackstage && !targetedTeamIds.has(team.id))
-    .map((team) => team.id)
-    .toSorted();
+    .map((team) => ({ id: team.id, name: team.name }))
+    .toSorted((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
 
-  const addTotal = entries.reduce((sum, entry) => sum + entry.addMembers.length, 0);
-  const removeTotal = entries.reduce((sum, entry) => sum + entry.removeMembers.length, 0);
-  const summary =
-    `${entries.length} team${entries.length === 1 ? "" : "s"}, ` +
-    `${addTotal} member${addTotal === 1 ? "" : "s"} to add, ` +
-    `${removeTotal} to remove` +
-    (orphanTeamIds.length > 0 ? `, ${orphanTeamIds.length} orphan` : "");
+  const summary = [
+    countLabel({ count: entries.length, singular: "team" }),
+    membersText({
+      add: entries.reduce((sum, entry) => sum + entry.addMembers.length, 0),
+      remove: entries.reduce((sum, entry) => sum + entry.removeMembers.length, 0),
+    }),
+    ...(orphanTeams.length > 0
+      ? [`${countLabel({ count: orphanTeams.length, singular: "team" })} no longer in Backstage`]
+      : []),
+  ].join(", ");
 
-  return { teams: entries, orphanTeamIds, summary };
+  return { teams: entries, orphanTeams, summary };
 }
 
 /**

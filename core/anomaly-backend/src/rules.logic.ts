@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type {
   AnomalyCounts,
   AnomalyRule,
@@ -20,14 +21,20 @@ export function summarizeAnomalySettings({
   if (!settings.enabled) return "Disabled";
   const parts = [
     "Enabled",
-    `${settings.baselineWindow} baseline`,
+    `learns from ${describeLearningPeriod(settings.baselineWindow)}`,
     settings.notify ? "notifications on" : "notifications off",
   ];
   const fieldCount = Object.keys(settings.fieldOverrides ?? {}).length;
   if (fieldCount > 0) {
-    parts.push(`${fieldCount} field ${fieldCount === 1 ? "rule" : "rules"}`);
+    parts.push(countLabel({ count: fieldCount, singular: "own value setting" }));
   }
   return parts.join(", ");
+}
+
+/** "7d" as people say it: "7 days". A form other than days stays as it is. */
+function describeLearningPeriod(period: string): string {
+  const days = /^(\d+)d$/.exec(period)?.[1];
+  return days ? countLabel({ count: Number(days), singular: "day" }) : period;
 }
 
 /**

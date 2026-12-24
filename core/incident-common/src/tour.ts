@@ -41,15 +41,15 @@ export const incidentTourContribution = defineTourContribution({
     {
       level: "operate",
       gate: incidentContract.createIncident,
-      promise: "Follow what is broken, and declare incidents and keep people informed.",
+      promise: "Follow what is broken, report incidents and keep people informed.",
       steps: [
       {
         id: "declare",
-        title: "Declare an incident",
-        text: "Open one yourself, or let an automation do it. Give it a title, a severity and the systems it affects.",
+        title: "Report an incident",
+        text: "Give it a title, say how bad it is and which systems it affects. Everybody who follows them is told.",
         anchor: navAnchor(IaNodes.incidents),
         route: incidentRoutes.routes.overview,
-        action: { label: "Open incidents", gate: incidentContract.createIncident, href: resolveRoute(incidentRoutes.routes.overview) },
+        action: { label: "Report an incident", gate: incidentContract.createIncident, href: resolveRoute(incidentRoutes.routes.create) },
       },
       {
         id: "update",

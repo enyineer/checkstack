@@ -1,4 +1,4 @@
-import { resolveRoute } from "@checkstack/common";
+import { resolveRoute, resolveText } from "@checkstack/common";
 import {
   TOUR_CHAPTER_PARAM,
   TOUR_PANEL_ID,
@@ -25,14 +25,18 @@ export function withTourPanel({
 }
 
 /**
- * Whether "Open it" adds anything: it does not when the step's action goes to
- * the very page the step's route points at (two buttons, one destination).
+ * The one page a step opens: its action when the person may do it, else its
+ * page. One step has one button that leads somewhere, never two to choose from.
  */
-export function hasDistinctOpenTarget({
+export function stepTarget({
   step,
+  actionAllowed,
 }: {
   step: Pick<TourStepDef, "route" | "action">;
-}): boolean {
-  if (!step.route) return false;
-  return !(step.action && step.action.href === resolveRoute(step.route));
+  actionAllowed: boolean;
+}): { label: string; href: string } | undefined {
+  if (step.action && actionAllowed) {
+    return { label: resolveText(step.action.label), href: step.action.href };
+  }
+  return step.route ? { label: "Open it", href: resolveRoute(step.route) } : undefined;
 }

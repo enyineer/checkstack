@@ -46,7 +46,7 @@ Status transitions are automated. A background job evaluates every minute and fl
 
 ## Who is notified
 
-People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
+People hear about a maintenance window when they follow it, one of its affected systems, a group those systems belong to, or every maintenance (the **Follow maintenance windows** button in the **Maintenance** list header), and have not muted it. Use the **Follow** button on a row of the list or in the maintenance page header to follow one maintenance window on its own. See [Notifications](/checkstack/user-guide/concepts/notifications/#who-gets-what-following).
 
 ## Send no notifications
 

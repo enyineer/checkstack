@@ -264,7 +264,7 @@ export function wholeSynthesizer({
 }
 
 // ---------------------------------------------------------------------------
-// Voice providers
+// Phone providers
 // ---------------------------------------------------------------------------
 
 /**
@@ -340,14 +340,14 @@ export interface VoiceProviderExtensionPoint {
   register<TConfig>(provider: VoiceProvider<TConfig>): void;
 }
 
-/** Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them. */
+/** Contribute a phone provider (SIP, Twilio, ...) that places phone calls and reports what happens on them. */
 export const voiceProviderExtensionPoint =
   createExtensionPoint<VoiceProviderExtensionPoint>({
     plugin: pluginMetadata,
     id: "provider",
     contributions: { register: { ids: "local" } },
     description:
-      "Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
+      "Contribute a phone provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.",
     since: "1.0.0",
   });
 

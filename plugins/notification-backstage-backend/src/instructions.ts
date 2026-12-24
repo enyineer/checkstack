@@ -3,8 +3,6 @@
  * needs; the smoke test against Backstage 1.57 confirmed every step.
  */
 export const adminInstructions = `
-## Backstage
-
 Sends Checkstack alerts to people's Backstage notification inbox. If Backstage's email module is set up, Backstage also emails them, so you don't need SMTP in Checkstack.
 
 | You want | Backstage version |
@@ -31,7 +29,7 @@ backend:
           - plugin: catalog
 \`\`\`
 
-Paste the same token below and enter the Backstage **backend** URL. Then use **Sync now** below to check the catalog, and **Send test notification** to check the inbox.
+Paste the same token into **Access token** and enter the Backstage **backend** URL. Then use **Sync now** to check the catalog, and **Send test notification** to check the inbox.
 
 ### 2. Keep updates out of email (optional, recommended)
 
@@ -50,7 +48,7 @@ notifications:
 
 Checkstack offers the first that works and shows which:
 
-- **Sign in with Backstage** (1.57+ with the New Frontend System and \`@backstage/plugin-auth\`): add Checkstack as a static client and enter its id (and secret, if any) below. Never name the client \`backstage\`: Backstage uses that name as the audience of its own tokens.
+- **Sign in with Backstage** (1.57+ with the New Frontend System and \`@backstage/plugin-auth\`): add Checkstack as a static client and enter its id in **Client ID** (and its secret, if any). Never name the client \`backstage\`: Backstage uses that name as the audience of its own tokens.
 
   \`\`\`yaml
   auth:
@@ -62,7 +60,7 @@ Checkstack offers the first that works and shows which:
           - <the redirect URI shown under Identity>
   \`\`\`
 
-  Instead of a static client you can turn on the Client ID Metadata Document option below (Backstage 1.48+, experimental). Checkstack then serves its own client metadata at \`<Checkstack URL>/api/notification/identity/client-metadata/<channel id>\` and uses that URL as the client id, so Backstage only needs the allow-lists. Backstage fetches such documents only over https from a public host, so Checkstack must be on a public https URL:
+  Instead of a static client you can turn on **Use a client ID metadata document** (Backstage 1.48+, experimental). Checkstack then serves its own client metadata at \`<Checkstack URL>/api/notification/identity/client-metadata/<channel id>\` and uses that URL as the client id, so Backstage only needs the allow-lists. Backstage fetches such documents only over https from a public host, so Checkstack must be on a public https URL:
 
   \`\`\`yaml
   auth:
@@ -82,8 +80,6 @@ Nothing is sent to anyone's Backstage inbox until they connected. Use **Invite p
 `.trim();
 
 export const userInstructions = `
-## Get your alerts in Backstage
-
 Connect your Backstage user once. Depending on your Backstage, you can:
 
 - **Sign in with Backstage**, or
@@ -94,5 +90,5 @@ Your Backstage user is shown on your Backstage profile page.
 `.trim();
 
 export const teamInstructions = `
-Pick the team's Backstage group (for example \`group:default/payments\`), or type its entity ref. Backstage delivers each alert to the inbox of every member of the group, and the verification code arrives there too: any member can read it back. The picker searches the catalog with the token from the channel setup.
+Pick the team's Backstage group (for example \`group:default/payments\`), or type its entity ref. Backstage delivers each alert to the inbox of every member of the group, and the 6-digit code arrives there too: any member can read it. The picker searches the catalog with the token from the channel setup.
 `.trim();

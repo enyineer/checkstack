@@ -152,7 +152,7 @@ const nameInput = (view: { container: HTMLElement }) =>
   view.container.querySelector("#ep-name") as HTMLInputElement | null;
 
 describe("policy editor: create", () => {
-  it("renders the sections with one empty level", async () => {
+  it("renders the sections with one empty step", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyCreate,
@@ -164,17 +164,17 @@ describe("policy editor: create", () => {
         level: 1,
       }),
     ).toBeTruthy();
-    for (const section of ["Basics", "Levels"]) {
+    for (const section of ["Basics", "Steps"]) {
       expect(
         view.getByRole("heading", { name: section, level: 2 }),
       ).toBeTruthy();
     }
     expect(
-      view.getByRole("heading", { name: "Level 1", level: 3 }),
+      view.getByRole("heading", { name: "Step 1", level: 3 }),
     ).toBeTruthy();
   });
 
-  it("blocks saving until the policy has a name and every level has a target", async () => {
+  it("blocks saving until the policy has a name and every step has a target", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyCreate,
@@ -184,13 +184,13 @@ describe("policy editor: create", () => {
       name: "New escalation policy",
       level: 1,
     });
-    const buttons = view.getAllByRole("button", { name: "Create policy" });
+    const buttons = view.getAllByRole("button", { name: "Create escalation policy" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
       (await view.findAllByText("Enter a name.")).length,
     ).toBeGreaterThan(0);
     expect(view.container.textContent).toContain(
-      "Level 1 needs someone to reach",
+      "Step 1 needs somebody to alert",
     );
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(callsTo(view.calls, "createPolicy")).toEqual([]);
@@ -208,7 +208,7 @@ describe("policy editor: create", () => {
 });
 
 describe("policy editor: edit", () => {
-  it("loads the levels in order with the names of their targets", async () => {
+  it("loads the steps in order with the names of their targets", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyEdit,
@@ -222,7 +222,7 @@ describe("policy editor: edit", () => {
       expect(view.container.textContent).toContain("SRE");
     });
     expect(
-      view.getByRole("heading", { name: "Level 2", level: 3 }),
+      view.getByRole("heading", { name: "Step 2", level: 3 }),
     ).toBeTruthy();
     expect(view.getByRole("button", { name: "No changes" })).toBeTruthy();
   });
@@ -243,7 +243,7 @@ describe("policy editor: edit", () => {
     expect(view.container.textContent).not.toContain("user-gone");
   });
 
-  it("saves a change and keeps the call flow reference of a level", async () => {
+  it("saves a change and keeps the call flow reference of a step", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyEdit,
@@ -279,13 +279,13 @@ describe("policy editor: edit", () => {
       routeParams: { policyId: "pol-1" },
       apis: api({ getFails: true }),
     });
-    expect(await view.findByText("Could not load the policy.")).toBeTruthy();
+    expect(await view.findByText("Could not load the escalation policy.")).toBeTruthy();
     expect(nameInput(view)).toBeNull();
   });
 });
 
 describe("policy editor: call flow picker and acknowledge warnings", () => {
-  it("shows the call flow a level uses, read through the voice contract", async () => {
+  it("shows the call flow a step uses, read through the voice contract", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyEdit,
@@ -295,11 +295,11 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await waitFor(() => {
       const trigger = view.getByRole("combobox", {
-        name: "Call flow for level 1",
+        name: "Call flow for step 1",
       });
       expect(trigger.textContent).toContain("Urgent");
       const second = view.getByRole("combobox", {
-        name: "Call flow for level 2",
+        name: "Call flow for step 2",
       });
       expect(second.textContent).toContain("Use the default call flow");
     });
@@ -320,7 +320,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     );
   });
 
-  it("warns, before saving, about a person who cannot acknowledge beyond their own pages", async () => {
+  it("warns, before saving, about a person who cannot acknowledge alerts that were sent to others", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
       route: oncallRoutes.routes.policyEdit,
@@ -331,7 +331,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await waitFor(
       () => {
         expect(view.container.textContent).toContain(
-          "One person cannot acknowledge beyond their own pages",
+          "1 person can only acknowledge alerts sent to them",
         );
         expect(view.container.textContent).toContain("Dana Doe");
       },
@@ -349,7 +349,7 @@ describe("policy editor: call flow picker and acknowledge warnings", () => {
     await view.findByRole("heading", { name: "Escalation policy", level: 1 });
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(view.container.textContent).not.toContain(
-      "cannot acknowledge beyond",
+      "can only acknowledge",
     );
   });
 });

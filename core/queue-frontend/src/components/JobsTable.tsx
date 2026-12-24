@@ -85,7 +85,7 @@ export const JobsTableBody = ({
                 className="mt-0.5 size-3.5 shrink-0"
                 aria-hidden
               />
-              <span className="line-clamp-2 break-words">
+              <span className="line-clamp-3 whitespace-normal [overflow-wrap:anywhere]">
                 {job.failedReason ?? <NoValue word="Unknown" />}
               </span>
             </span>
@@ -97,7 +97,7 @@ export const JobsTableBody = ({
       ? {
           id: "state",
           sortValue: (job) => job.state,
-          cell: (job) => <JobStatePill label={job.state} />,
+          cell: (job) => <JobStatePill state={job.state} />,
         }
       : undefined,
     facts: [
@@ -106,7 +106,7 @@ export const JobsTableBody = ({
         : [
             {
               id: "attempts",
-              header: "Attempts",
+              header: "Tries",
               priority: "high",
               card: true,
               width: "6rem",
@@ -192,7 +192,7 @@ export const JobsTableBody = ({
 
   return (
     <div className="space-y-3">
-      {/* No own surface: the enclosing QueueRuntimePanel Card provides it. */}
+      {/* No own surface: the enclosing QueueStatusCard provides it. */}
       <DataTable
         noun={{ singular: "job", plural: "jobs" }}
         data={data.items}
@@ -202,6 +202,7 @@ export const JobsTableBody = ({
         sortable={false}
       />
       <Pagination
+        noun={{ singular: "job", plural: "jobs" }}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}

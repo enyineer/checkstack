@@ -15,7 +15,7 @@ export const triageCapabilities = defineCapabilities({
     viewIssues: {
       title: "View what needs attention",
       description:
-        "See the current problems across systems on Home and in system pages, and your own tasks and snoozes.",
+        "See the current problems on Home and on system pages, see your own tasks, and hide a system for a while.",
       level: "view",
       group: "Problems",
       rules: [triageAccess.issues],
@@ -24,7 +24,7 @@ export const triageCapabilities = defineCapabilities({
     acknowledgeIssues: {
       title: "Acknowledge problems",
       description:
-        "Acknowledge a system's current problems so others see someone is on it.",
+        "Say that you are handling a system, so others see that somebody is on it.",
       level: "operate",
       group: "Problems",
       rules: [triageAccess.acknowledge],

@@ -148,8 +148,8 @@ describe("call builder page", () => {
       (await view.findAllByText(/enter the English text/i)).length,
     ).toBeGreaterThan(0);
     // The new node is also unreachable and has unconnected outputs; the list says so.
-    expect(view.getAllByText(/can never be reached/).length).toBeGreaterThan(0);
-    expect(view.getAllByText(/is not connected/).length).toBeGreaterThan(0);
+    expect(view.getAllByText(/The call never gets to/).length).toBeGreaterThan(0);
+    expect(view.getAllByText(/has no next step/).length).toBeGreaterThan(0);
     fireEvent.click(view.getByRole("button", { name: /create call flow/i }));
     expect(view.calls.some((call) => call.procedure === "createCallFlow")).toBe(
       false,
@@ -234,6 +234,17 @@ describe("voice settings page", () => {
     expect(view.getAllByText("New call flow").length).toBeGreaterThan(0);
   });
 
+  it("a manager opens a flow by its name and cannot delete the default one", async () => {
+    const view = await renderHome({ rules: [MANAGE, READ] });
+    const name = await view.findByRole("link", {
+      name: "Platform alert call",
+    });
+    expect(name.getAttribute("href")).toBe("/settings/voice/builder/f1");
+    fireEvent.click(view.getByRole("button", { name: /More actions/ }));
+    const item = await view.findByRole("menuitem", { name: /Delete/ });
+    expect(item.textContent).toContain("Make another flow the default first.");
+  });
+
   it("offers 'leave empty to keep' only for a secret that is actually stored", async () => {
     const fresh = await renderHome({ rules: [MANAGE, READ, OPERATE, PROVIDER] });
     await fresh.findByText("Platform alert call");
@@ -253,8 +264,10 @@ describe("voice settings page", () => {
     const view = await renderHome({ rules: [READ] });
     expect(await view.findByText("Platform alert call")).toBeTruthy();
     expect(view.queryByText("New call flow")).toBeNull();
-    expect(view.getByRole("link", { name: "View" })).toBeTruthy();
-    expect(view.queryByRole("link", { name: "Edit" })).toBeNull();
+    // The builder is an editor only, so there is nothing for a reader to open.
+    expect(view.queryByRole("link", { name: /Platform alert call/ })).toBeNull();
+    expect(view.queryByRole("link", { name: /Edit/ })).toBeNull();
+    expect(view.queryByRole("button", { name: /Delete/ })).toBeNull();
   });
 });
 

@@ -42,7 +42,7 @@ A page has ONE overall rule, `rollupOverallStatus` from `@checkstack/status-page
 - When some, but not all, known statuses are `major_outage`, the result is `partial_outage`; when all of them are, `major_outage`.
 - Otherwise the worst status wins: `partial_outage` > `degraded` > `maintenance` > `operational`. `maintenance` ranks below any degradation or outage (an active outage during a maintenance window is still an outage to a visitor).
 
-When the page has a banner widget, the banner is the page's overall verdict (its author chose which systems it covers): `overallStatus` takes the banner's status and the public header shows no second banner. Otherwise the rule runs over every status a block contributes (each `systemHealth` / `groupStatus` item, the most recent `uptime` bar, and the `impact` of each OPEN incident in an `incidents` block). `unknown` is the result only when no widget contributed any status at all - an empty page, or a page of purely content widgets. Because it is pure, the rule is unit-tested directly (`overall-status.test.ts`).
+When the page has a banner widget, the banner is the page's overall verdict (its author chose which systems it covers): `overallStatus` takes the banner's status and the public header shows no second banner. Otherwise the rule runs over every status a block contributes (each `systemHealth` / `groupStatus` item, the `currentStatus` of an `uptime` block (never its bars, which are history), and the `impact` of each OPEN incident in an `incidents` block). `unknown` is the result only when no widget contributed any status at all - an empty page, or a page of purely content widgets. Because it is pure, the rule is unit-tested directly (`overall-status.test.ts`).
 
 A widget type contributes to the rollup automatically if its DTO carries the public `status` enum in one of the shapes above; content-only widgets (text, heading, links, image, divider) are ignored.
 
@@ -66,7 +66,7 @@ A published page can be served on its own host - `status.acme.com` - so visitors
 
 ### Setting one up
 
-In the builder, open the **Custom domain** panel, enter the host, and Save. Checkstack issues a one-time DNS TXT verification token; add it as a TXT record, then click **Verify**:
+In the builder, open the **Custom domain** section, enter the host, and click **Set domain**. Checkstack issues a one-time DNS TXT verification token; add it as a TXT record, then click **Verify**:
 
 ```env
 # DNS record proving ownership (exact values are shown in the builder)
@@ -285,7 +285,7 @@ ext.slot(PublicEventDetailSlot, {
 
 The component receives `{ slug, id, backHref, buildDetailHref }`. It must call only the public status read, like a renderer. An unknown kind shows a neutral "not found" page. The custom-domain bundle names no kind: it renders one generic `/:kind/:id` route, and the detail host loads the renderer remotes of the page's `rendererRemotes` before it looks for a filler (it shows a spinner until they have loaded, never a premature "not found").
 
-Build the page from the public kit (`@checkstack/status-page-frontend/public-kit`): `DetailShell`, `BackLink`, `Description`, the loading, error and not-found shells, `UpdatesTimeline`, `usePublicMentions` and `useDocumentTitle`. The kit is a separate entry from the plugin's own `index.tsx` on purpose, so your lean remote never pulls in the status-page admin routes.
+Build the page from the public kit (`@checkstack/status-page-frontend/public-kit`): `DetailShell`, `DetailHeading`, `Description`, `LoadingShell`, `ErrorShell`, `NotFoundShell`, `UpdatesTimeline`, `usePublicMentions` and `useDocumentTitle`. The shells take the `slug` of the status page and its address (`backHref`), and draw the owner's logo, name and color around your page in every state. The kit is a separate entry from the plugin's own `index.tsx` on purpose, so your lean remote never pulls in the status-page admin routes.
 
 ### Environment scoping
 
@@ -468,7 +468,19 @@ argument, because a caller holding a single update cannot derive it:
 
 ## Anonymous email subscriptions
 
-A page can opt in to anonymous EMAIL subscriptions (off by default). A visitor enters an address on the public page; the flow is double opt-in (a verification link), rate-limited per page, and every email carries a one-click unsubscribe token. `subscribeToStatusPage` ALWAYS resolves to a uniform `{ ok: true }` regardless of whether the page or address exists, so it can never enumerate pages or subscribers.
+A page can opt in to anonymous EMAIL subscriptions (off by default). A visitor enters an address on the public page; the flow is double opt-in (a verification link), rate-limited per page, and every email carries a one-click unsubscribe token. `subscribeToStatusPage` resolves to the same `{ ok: true }` whether or not the page or the address exists, so it can never enumerate pages or subscribers. Its only other answer, `{ ok: false, reason: "tryLater" }`, means the page reached its hourly limit, and it is given before the address is looked up.
+
+The links in the mails open the status page with `?verify=<token>` or `?unsubscribe=<token>`. The page sends the token once, says at its top what came of it, and takes the token out of the address. Both procedures answer:
+
+```ts
+type SubscriptionLinkResult =
+  | { ok: true }
+  | { ok: false; reason: "unknown" } // a used, replaced or wrong link
+  | { ok: false; reason: "closed" }; // the page no longer takes subscribers
+```
+
+> [!IMPORTANT]
+> Only `{ ok: true }` is a success. A request that fails, or a link the server does not know, must never be answered with a thank-you: the visitor would wait for mails that do not come.
 
 ### Send-time scoping is the privacy boundary
 

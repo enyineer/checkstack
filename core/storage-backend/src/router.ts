@@ -51,7 +51,7 @@ export function createStorageRouter(deps: StorageRouterDeps) {
     const adapter = registry.get(adapterId);
     if (!adapter) {
       throw new ORPCError("NOT_FOUND", {
-        message: `Storage adapter "${adapterId}" is not installed.`,
+        message: `The storage "${adapterId}" is not installed.`,
       });
     }
     return adapter;
@@ -105,14 +105,14 @@ export function createStorageRouter(deps: StorageRouterDeps) {
       if (running.status === "running") {
         throw new ORPCError("CONFLICT", {
           message:
-            "A move of this size class is running; wait until it finishes.",
+            "These files are being moved right now. Try again when the move has finished.",
         });
       }
       if (adapterId === null) {
         if (sizeClass === "small") {
           throw badRequest({
             message:
-              "Small files always need an adapter; choose another one instead.",
+              "Small files always need a place to go. Choose another one instead.",
           });
         }
         const stored = await storedAfterCleanup({
@@ -124,14 +124,14 @@ export function createStorageRouter(deps: StorageRouterDeps) {
         if (stored > 0) {
           throw badRequest({
             message:
-              "Large files are stored. Move them to another adapter before turning large-file storage off.",
+              "Large files are still in use. Remove them where they are used, then turn large files off.",
           });
         }
       } else {
         const adapter = requireAdapter({ adapterId });
         if (!adapter.sizeClasses.includes(sizeClass)) {
           throw badRequest({
-            message: `${resolveText(adapter.label)} cannot hold ${sizeClass} files.`,
+            message: `${resolveText(adapter.label)} cannot store ${sizeClass} files.`,
           });
         }
         if (!(await configs.isConfigured({ adapterId }))) {
@@ -151,7 +151,7 @@ export function createStorageRouter(deps: StorageRouterDeps) {
     runGc: os.runGc.handler(async ({ input }) => {
       if (input.namespace && !namespaces.get(input.namespace)) {
         throw new ORPCError("NOT_FOUND", {
-          message: `Namespace "${input.namespace}" is not registered.`,
+          message: `No installed feature stores files under "${input.namespace}".`,
         });
       }
       try {
@@ -163,7 +163,7 @@ export function createStorageRouter(deps: StorageRouterDeps) {
         };
       } catch (error) {
         throw new ORPCError("INTERNAL_SERVER_ERROR", {
-          message: `Clean-up failed: ${extractErrorMessage(error)}`,
+          message: `The clean-up failed: ${extractErrorMessage(error)}`,
         });
       }
     }),

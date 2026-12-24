@@ -600,7 +600,7 @@ const HEALTH_STATE_DESCRIPTIONS: Record<string, string> = {
   last_run_at: "ISO timestamp of the newest run.",
   in_maintenance: "Whether the system is in an active maintenance window.",
   transitions_in_window:
-    "Status changes in the trailing window (generalized flapping count).",
+    "Status changes in the trailing window.",
   transition_window_minutes:
     "The window (minutes) transitions_in_window was counted over.",
   evaluated_at: "ISO timestamp this snapshot was computed.",

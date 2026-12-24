@@ -4,6 +4,7 @@ import {
   indexSnapshots,
   parseDashboardWallPayload,
   substituteVisualization,
+  wallHasFailures,
   wallTileContent,
   wallTilePlacement,
 } from "./wall-view";
@@ -17,6 +18,18 @@ function snapshot(
 ): WallPanelSnapshot {
   return { panelId: "p", queries, ...(widget ? { widget } : {}) };
 }
+
+describe("wallHasFailures", () => {
+  it("is about reads that failed, not about what was cut to fit", () => {
+    const cut = snapshot([{ refId: "A", state: { ...ok, truncated: true } }]);
+    const failed = snapshot([
+      { refId: "A", state: ok },
+      { refId: "B", state: { status: "error", message: "down" } },
+    ]);
+    expect(wallHasFailures({ snapshots: [cut] })).toBe(false);
+    expect(wallHasFailures({ snapshots: [cut, failed] })).toBe(true);
+  });
+});
 
 describe("wallTileContent", () => {
   it("shows a widget panel as not available on wall screens", () => {
@@ -79,7 +92,7 @@ describe("wallTileContent", () => {
       ["unsupported", "Not available on wall screens"],
       ["restricted", "No longer available to this link"],
       ["error", "Could not load this panel."],
-      ["omitted", "Left out to keep the wall light"],
+      ["omitted", "Too much data for this screen"],
     ] as const;
     for (const [status, title] of reasons) {
       const content = wallTileContent({
@@ -101,7 +114,7 @@ describe("wallTileContent", () => {
     expect(content.kind).toBe("frames");
     if (content.kind === "frames") {
       expect(content.frames).toHaveLength(1);
-      expect(content.notice).toBe("1 of 2 queries not available on wall screens");
+      expect(content.notice).toBe("Shows 1 of 2 queries.");
     }
   });
 

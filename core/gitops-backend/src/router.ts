@@ -25,6 +25,7 @@ import {
 } from "./provider-config";
 import { triggerSyncForProvider, scheduleSyncForProvider, cancelSyncForProvider } from "./sync/sync-worker";
 import * as schema from "./schema";
+import { managedEntityOf } from "./sync/managed-entity";
 import { recordDeletion } from "./sync/reconciler";
 import { listProvenanceEvents } from "./sync/provenance-events";
 import { validateManifest } from "./manifest/validate-manifest";
@@ -682,7 +683,12 @@ export const createGitOpsRouter = ({
       }),
     });
     const managed = await db
-      .select({ entityName: schema.provenance.entityName })
+      .select({
+        entityName: schema.provenance.entityName,
+        entityTitle: schema.provenance.entityTitle,
+        lastSyncHash: schema.provenance.lastSyncHash,
+        status: schema.provenance.status,
+      })
       .from(schema.provenance)
       .where(eq(schema.provenance.providerId, provider.id));
 
@@ -693,7 +699,7 @@ export const createGitOpsRouter = ({
         ...(authToken === undefined ? {} : { authToken }),
         ...(provider.baseUrl === null ? {} : { baseUrl: provider.baseUrl }),
         config,
-        managedEntityNames: managed.map((row) => row.entityName),
+        managedEntities: managed.map((row) => managedEntityOf(row)),
         logger,
       });
       const planObject = z.record(z.string(), z.unknown()).parse(structuredClone(plan));

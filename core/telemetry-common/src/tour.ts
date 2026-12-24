@@ -25,20 +25,20 @@ export const telemetryTourContribution = defineTourContribution({
       {
         id: "sources",
         title: "Open telemetry",
-        text: "Settings, Telemetry lists the sources feeding your log, metric and trace streams. It appears for people who can change telemetry sources.",
+        text: "Settings, Telemetry lists the places your logs, metrics and traces come from.",
         anchor: navAnchor(IaNodes.settings),
         route: telemetryRoutes.routes.sources,
       },
       {
         id: "streams",
         title: "Find the streams",
-        text: "The same page has a section per signal type with the streams each source writes to.",
+        text: "The same page lists your streams for logs, metrics and traces, and which source fills each one.",
         anchor: navAnchor(IaNodes.settings),
       },
       {
         id: "create",
         title: "Create a source",
-        text: "Choose a source type, fill in its connection and test it before you save. Derived sources can turn logs into metrics or traces.",
+        text: "Choose where the data comes from, fill in the connection and test it before you save.",
         anchor: navAnchor(IaNodes.settings),
         action: { label: "Open telemetry settings", gate: telemetryContract.createSource, href: resolveRoute(telemetryRoutes.routes.sources) },
       },

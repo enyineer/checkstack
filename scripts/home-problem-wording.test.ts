@@ -15,11 +15,9 @@ import {
   ALL_UP,
   fleetHealthCaption,
 } from "../core/dashboard-frontend/src/logic/fleetHealth.logic";
-import {
-  healthyText,
-  summaryText,
-} from "../core/triage-frontend/src/logic/group.logic";
-import { makeGroup } from "../core/triage-frontend/src/testing/fixtures";
+import { buildAttentionRows } from "../core/triage-frontend/src/logic/attention-rows.logic";
+import { verdictHeadline } from "../core/triage-frontend/src/logic/verdict.logic";
+import { makeGroup, makeIssuesOutput } from "../core/triage-frontend/src/testing/fixtures";
 import { triageTourContribution } from "../core/triage-common/src/tour";
 import {
   triageAccess,
@@ -54,6 +52,12 @@ function metaText(
 }
 
 
+/** The sentence above Home's list, for an answer with these groups. */
+function verdictText({ groups }: { groups: ReturnType<typeof makeGroup>[] }): string {
+  const data = makeIssuesOutput({ groups });
+  return verdictHeadline({ rows: buildAttentionRows({ data }), data }).text ?? "";
+}
+
 /** Every user-facing line of the triage tour (titles, promises, steps). */
 function tourLines(): string[] {
   const lines: string[] = [];
@@ -70,11 +74,10 @@ function tourLines(): string[] {
 }
 
 describe("Home words the things it counts as 'problems', never 'issues'", () => {
-  it("never says 'issues' in the summary line, the up count or the health captions", () => {
+  it("never says 'issues' in the sentence above the list or the health captions", () => {
     const lines = [
-      summaryText({ groups: [makeGroup()] }),
-      summaryText({ groups: [] }),
-      healthyText({ count: 3, scope: { id: "all", label: "All" } }) ?? "",
+      verdictText({ groups: [makeGroup()] }),
+      verdictText({ groups: [] }),
       ALL_UP,
       fleetHealthCaption({
         problemsCount: 2,
@@ -89,6 +92,7 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
         counts: { error: 0, warn: 0, info: 1 },
       }).caption,
     ];
+    expect(lines).not.toContain("");
     expect(lines.filter((line) => ISSUE_WORD.test(line))).toEqual([]);
   });
 

@@ -1,6 +1,8 @@
 import type { StatusOrNeutral } from "@checkstack/common";
+import { minutesText } from "./onCallView.logic";
 import {
   ESCALATION_REASON_REQUESTED,
+  type EscalationPolicy,
   type Page,
   type PageAckVia,
   type PageStatus,
@@ -8,16 +10,13 @@ import {
   type PageTimelineEvent,
 } from "@checkstack/oncall-common";
 
-export type PageTone = "attention" | "ok" | "neutral" | "bad";
-
 export interface StatusPresentation {
   label: string;
   /** The platform status glyph kind to draw it with. */
   glyph: StatusOrNeutral;
-  tone: PageTone;
 }
 
-/** What a page status is called and how loudly it is shown. */
+/** What the status of an on-call alert is called and how loudly it is shown. */
 export function statusPresentation({
   status,
 }: {
@@ -25,22 +24,26 @@ export function statusPresentation({
 }): StatusPresentation {
   switch (status) {
     case "open": {
-      return {
-        label: "Not acknowledged yet",
-        glyph: "down",
-        tone: "attention",
-      };
+      return { label: "Open", glyph: "down" };
     }
     case "acknowledged": {
-      return { label: "Acknowledged", glyph: "up", tone: "ok" };
+      // Somebody works on it. It is not over, so it is not green.
+      return { label: "Being handled", glyph: "degraded" };
     }
     case "resolved": {
-      return { label: "Resolved", glyph: "neutral", tone: "neutral" };
+      return { label: "Resolved", glyph: "neutral" };
     }
     case "expired": {
-      return { label: "Expired, nobody answered", glyph: "down", tone: "bad" };
+      return { label: "Nobody answered", glyph: "down" };
     }
   }
+}
+
+/** Open alerts first (they wait for somebody), then as they came: newest first. */
+export function openFirst({ pages }: { pages: readonly Page[] }): Page[] {
+  return pages.toSorted(
+    (a, b) => Number(b.status === "open") - Number(a.status === "open"),
+  );
 }
 
 const VIA_LABELS: Record<PageAckVia, string> = {
@@ -49,7 +52,7 @@ const VIA_LABELS: Record<PageAckVia, string> = {
   voice: "on a phone call",
   triage: "from Home",
   automation: "by an automation",
-  external: "from the external incident tool",
+  external: "in the other tool",
 };
 
 export function viaLabel({ via }: { via: string | null }): string | null {
@@ -68,40 +71,96 @@ const nameOf = ({
   user: { userId: string | null; name: string | null } | null;
 }): string | null => user?.name ?? user?.userId ?? null;
 
-/** "Acknowledged by Alice in Checkstack", or null when nobody did. */
-export function acknowledgementLine({ page }: { page: Page }): string | null {
+/** "Alice, on a phone call": who took the alert and how, or null when nobody did. */
+export function handledBy({ page }: { page: Page }): string | null {
   if (!page.acknowledgedBy && !page.acknowledgedAt) return null;
-  const who = nameOf({ user: page.acknowledgedBy }) ?? "someone";
+  const who = nameOf({ user: page.acknowledgedBy }) ?? "Somebody";
   const via = viaLabel({ via: page.acknowledgedVia });
-  return `Acknowledged by ${who}${via ? ` ${via}` : ""}`;
+  return `${who}${via ? `, ${via}` : ""}`;
 }
 
-/** "Level 2" / "Level 1, repeat 2": where the escalation is. Levels are shown one based. */
+/** What the escalation policy of an alert says about its length. */
+export type StepPlan = { steps: number; repeatCount: number };
+
+/** The step plan of every policy the caller may read, by policy id. */
+export function stepPlans({
+  policies,
+}: {
+  policies: readonly Pick<EscalationPolicy, "id" | "levels" | "repeatCount">[];
+}): Map<string, StepPlan> {
+  return new Map(
+    policies.map((policy) => [
+      policy.id,
+      { steps: policy.levels.length, repeatCount: policy.repeatCount },
+    ]),
+  );
+}
+
+/**
+ * The step plan of an alert: its policy's, one step for a schedule without a
+ * policy, unknown when the policy cannot be read. A policy that lost steps
+ * since the alert opened answers unknown too: never "Step 3 of 2".
+ */
+export function stepPlanOf({
+  page,
+  plans,
+}: {
+  page: Pick<Page, "policyId" | "currentLevel">;
+  plans: ReadonlyMap<string, StepPlan>;
+}): StepPlan | undefined {
+  const plan = page.policyId
+    ? plans.get(page.policyId)
+    : { steps: 1, repeatCount: 0 };
+  return plan && page.currentLevel < plan.steps ? plan : undefined;
+}
+
+/** "Step 2 of 3" / "Step 1 of 3, repeat 2": where the escalation is. Steps count from one. */
 export function positionLabel({
   page,
+  plan,
 }: {
   page: Pick<Page, "currentLevel" | "cycle">;
+  plan?: StepPlan;
 }): string {
-  const level = `Level ${page.currentLevel + 1}`;
-  return page.cycle > 0 ? `${level}, repeat ${page.cycle}` : level;
+  const step = `Step ${page.currentLevel + 1}${plan ? ` of ${plan.steps}` : ""}`;
+  return page.cycle > 0 ? `${step}, repeat ${page.cycle}` : step;
 }
 
-/** "Escalates in 4 min" for an open page; null otherwise. */
+/** "Next step in 4 min" for an open alert; null otherwise. */
 export function escalationCountdown({
   page,
   now,
+  plan,
 }: {
-  page: Pick<Page, "status" | "nextEscalationAt">;
+  page: Pick<
+    Page,
+    "status" | "nextEscalationAt" | "currentLevel" | "cycle"
+  >;
   now: Date;
+  plan?: StepPlan;
 }): string | null {
   if (page.status !== "open" || !page.nextEscalationAt) return null;
+  const isLast =
+    plan !== undefined &&
+    page.currentLevel === plan.steps - 1 &&
+    page.cycle >= plan.repeatCount;
+  const what = isLast ? "Last step, ends" : "Next step";
   const ms = page.nextEscalationAt.getTime() - now.getTime();
-  if (ms <= 0) return "Escalating now";
-  const minutes = Math.ceil(ms / 60_000);
-  if (minutes < 60) return `Escalates in ${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return `Escalates in ${hours} h${rest > 0 ? ` ${rest} min` : ""}`;
+  if (ms <= 0) return `${what} now`;
+  return `${what} in ${minutesText({ minutes: Math.ceil(ms / 60_000) })}`;
+}
+
+/** Where an alert stands, in one line: "Step 2 of 3. Next step in 4 min". */
+export function escalationLine(args: {
+  page: Pick<
+    Page,
+    "status" | "nextEscalationAt" | "currentLevel" | "cycle"
+  >;
+  now: Date;
+  plan?: StepPlan;
+}): string {
+  const countdown = escalationCountdown(args);
+  return `${positionLabel(args)}${countdown ? `. ${countdown}` : ""}`;
 }
 
 export type PagesView = "active" | "history";
@@ -110,7 +169,7 @@ export const PAGES_VIEW_OPTIONS: ReadonlyArray<{
   value: PagesView;
   label: string;
 }> = [
-  { value: "active", label: "Active" },
+  { value: "active", label: "Open" },
   { value: "history", label: "History" },
 ];
 
@@ -138,16 +197,28 @@ export type TimelineEntry =
       }>;
     };
 
+/** Details the server stores as a fixed text, in the words of the page. */
+const STORED_DETAILS: Record<string, string> = {
+  "Paged manually": "Somebody alerted the people on call",
+  "Paged by an automation": "An automation alerted the people on call",
+};
+
 /** One line of plain words for an event that stands on its own. */
 export function describeEvent({ event }: { event: PageTimelineEvent }): string {
   const who = nameOf({ user: event.user });
   switch (event.type) {
     case "opened": {
-      return event.detail ?? "Page opened";
+      if (event.detail === null) return "On-call alert opened";
+      if (event.detail === "Paged manually" && who) {
+        return `${who} alerted the people on call`;
+      }
+      return Object.hasOwn(STORED_DETAILS, event.detail)
+        ? STORED_DETAILS[event.detail]!
+        : event.detail;
     }
     case "escalated": {
       if (event.level === null) return "Escalated";
-      const where = `Escalated to level ${event.level + 1}${event.cycle ? `, repeat ${event.cycle}` : ""}`;
+      const where = `Escalated to step ${event.level + 1}${event.cycle ? `, repeat ${event.cycle}` : ""}`;
       // The backend marks an escalation somebody asked for in a phone call; the timer's wording is not shown.
       return event.detail === ESCALATION_REASON_REQUESTED
         ? `${where}: ${who ?? "Someone"} asked on a phone call`
@@ -157,24 +228,24 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
       return `${who ?? "Someone"} declined on a phone call`;
     }
     case "escalate_requested": {
-      return `${who ?? "Someone"} asked to escalate on a phone call`;
+      return `${who ?? "Someone"} asked for the next step on a phone call`;
     }
     case "skipped_level": {
-      return `Level ${(event.level ?? 0) + 1} skipped: nobody is on call there`;
+      return `Step ${(event.level ?? 0) + 1} skipped: nobody is on call there`;
     }
     case "acknowledged": {
       // The backend stores the raw `via` as the event detail; word it exactly
-      // like the pages list and drop anything we do not recognize.
+      // like the list of on-call alerts and drop anything we do not recognize.
       const via = event.detail ? knownViaLabel({ via: event.detail }) : null;
       return `${who ?? "Someone"} acknowledged${via ? ` ${via}` : ""}`;
     }
     case "resolved": {
-      return event.detail ?? "Page resolved";
+      return event.detail ?? "Resolved";
     }
     case "expired": {
       return event.detail === ESCALATION_REASON_REQUESTED
-        ? `${who ?? "Someone"} asked to escalate at the last level: the page expired`
-        : "Nobody answered after the last level: the page expired";
+        ? `${who ?? "Someone"} asked for the next step at the last one: the alert ended`
+        : "Nobody answered after the last step: the alert ended";
     }
     case "responder_assigned": {
       return `${who ?? "Someone"} became the responder`;
@@ -192,12 +263,12 @@ export function describeEvent({ event }: { event: PageTimelineEvent }): string {
       return event.detail ?? "Note";
     }
     case "sync_failed": {
-      return event.detail ?? "Mirroring the page to an external system failed";
+      return event.detail ?? "Could not send the alert to the other tool";
     }
   }
 }
 
-/** How a page's delivery to one external incident system is going, in words. */
+/** How sending an on-call alert to another tool is going, in words. */
 export function describeSyncLink({ link }: { link: PageSyncLink }): string {
   switch (link.state) {
     case "synced": {
@@ -220,7 +291,7 @@ const LEVEL_EVENTS = new Set(["notified", "delivered", "delivery_failed"]);
 
 /**
  * Group the timeline for display: oldest first, with every notified / delivered
- * / failed event of one level and pass folded under one "Notified level N"
+ * / failed event of one step and pass folded under one "Alerted step N"
  * entry (people, each with their channel results). Other events stand alone.
  */
 export function groupTimeline({
@@ -246,7 +317,7 @@ export function groupTimeline({
           key,
           level: event.level,
           cycle,
-          title: `Notified level ${event.level + 1}${cycle > 0 ? `, repeat ${cycle}` : ""}`,
+          title: `Alerted step ${event.level + 1}${cycle > 0 ? `, repeat ${cycle}` : ""}`,
           at: event.at,
           people: [],
         };

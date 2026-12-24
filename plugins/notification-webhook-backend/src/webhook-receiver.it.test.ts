@@ -171,7 +171,7 @@ describeItInProcess("notification-webhook: real HTTP receiver", () => {
         logger,
       });
       expect(result.ok).toBe(false);
-      expect(result.error).toContain("private/internal/reserved");
+      expect(result.error).toContain("blocked for safety");
     }
     expect(receiver.requests).toHaveLength(0);
   });

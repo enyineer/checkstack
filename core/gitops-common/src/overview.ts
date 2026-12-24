@@ -1,5 +1,5 @@
 /**
- * The cross-kind rules of GitOps, written once. The Kind registry overview,
+ * The cross-kind rules of GitOps, written once. The GitOps file reference,
  * the docs and the AI guidance all read this, so the three never drift.
  */
 
@@ -77,7 +77,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "identity",
     title: "Names and identity",
     body: [
-      "`metadata.name` is the identity of an object: lowercase letters, digits and hyphens, at most 63 characters. Together with `kind` it must be unique across **all** providers. `metadata.title` is the display name (it defaults to the name). Renaming `metadata.name` creates a new object and orphans the old one.",
+      "`metadata.name` is the identity of an object: lowercase letters, digits and hyphens, at most 63 characters. Together with `kind` it must be unique across **all** providers. `metadata.title` is the display name (it defaults to the name). Renaming `metadata.name` creates a new object; the old one is then no longer in Git.",
       "`metadata.labels`, `metadata.annotations` and `metadata.tags` are free-form. A few kinds give specific labels a meaning (for example `Satellite` tags and the `Automation` run-as label); each kind page says which.",
     ].join("\n\n"),
   },
@@ -109,10 +109,10 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
   },
   {
     id: "drift-orphans",
-    title: "Sync, drift and orphans",
+    title: "Sync, and what happens when a file is gone",
     body: [
       "A sync compares each document's text with what it applied last time. An unchanged document is skipped; a changed one is applied again. Git is the source of truth: the UI locks managed objects, so there is no manual drift to fix.",
-      "When a document disappears from the repository its object becomes an **orphan**. With deletion policy `orphan` (the default) the object stays until an operator confirms the deletion or dismisses the orphan (the object then becomes a regular, UI-managed one). With `auto` the object is deleted on the next sync.",
+      "When a document disappears from the repository, its object is listed as **no longer in Git** on *Sync status*. With deletion policy `orphan` (the default) it stays there until someone deletes it or keeps it in Checkstack (you can then edit it in the app again). With `auto` it is deleted on the next sync.",
     ].join("\n\n"),
   },
   {
@@ -126,7 +126,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     id: "access",
     title: "Required access",
     body: [
-      "Reading the Kind registry needs `gitops.kinds.read` (granted to everyone by default). Validating a manifest against the live registry needs the same default rule: it is an authoring aid for everyone who writes manifests, including team-scoped managers, and it only reads what `gitops.provenance.read` (also default) already shows plus whether a secret name exists, never a value. Whether a sync may then create or change an object follows that object's own access: global rules or team grants (a team grant, a creator grant, or a system the team owns). Creating providers and deciding on orphans needs `gitops.provider.manage`. Syncs themselves run as the platform and need no user.",
+      "Reading the GitOps file reference needs `gitops.kinds.read` (granted to everyone by default). Validating a manifest against the live registry needs the same default rule: it is an authoring aid for everyone who writes manifests, including team-scoped managers, and it only reads what `gitops.provenance.read` (also default) already shows plus whether a secret name exists, never a value. Whether a sync may then create or change an object follows that object's own access: global rules or team grants (a team grant, a creator grant, or a system the team owns). Creating providers and deciding what happens to items whose file is gone needs `gitops.provider.manage`. Syncs themselves run as the platform and need no user.",
     ].join("\n\n"),
   },
   {

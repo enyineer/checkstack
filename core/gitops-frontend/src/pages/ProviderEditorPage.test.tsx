@@ -78,10 +78,19 @@ const field = (view: Awaited<ReturnType<typeof renderEditor>>, key: string) => {
 };
 
 describe("ProviderEditorPage: create", () => {
-  it("renders the type cards and one section per form section, with GitHub preselected", async () => {
+  it("renders the type cards and one section per form section, and chooses no type", async () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
     expect(await view.findByRole("radio", { name: /GitHub/ })).toBeTruthy();
-    expect(view.getByRole("radio", { name: /GitHub/ }).getAttribute("aria-checked")).toBe("true");
+    for (const type of view.getAllByRole("radio")) {
+      expect(type.getAttribute("aria-checked")).toBe("false");
+    }
+    expect(view.queryByText("Repository")).toBeNull();
+    // Save asks for the choice instead of doing nothing.
+    fireEvent.click(view.getByRole("button", { name: "Create provider" }));
+    expect(await view.findByRole("button", { name: "Choose a provider type" })).toBeTruthy();
+    expect(mutationCalls(view, "createProvider")).toHaveLength(0);
+
+    fireEvent.click(view.getByRole("radio", { name: /GitHub/ }));
     for (const title of ["Provider type", "Repository", "Access", "Sync"]) {
       expect(view.getAllByText(title).length).toBeGreaterThan(0);
     }
@@ -89,7 +98,7 @@ describe("ProviderEditorPage: create", () => {
 
   it("lists a missing target as a blocker and Save jumps instead of saving", async () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
-    await view.findByRole("radio", { name: /GitHub/ });
+    fireEvent.click(await view.findByRole("radio", { name: /GitHub/ }));
     // Untouched: no blocker yet. Save lists it and creates nothing.
     expect(view.queryAllByText("Enter a target.")).toHaveLength(0);
     fireEvent.click(view.getByRole("button", { name: "Create provider" }));
@@ -100,7 +109,7 @@ describe("ProviderEditorPage: create", () => {
 
   it("creates the provider with the picked type and returns to the providers list", async () => {
     const view = await renderEditor({ start: "/settings/gitops/provider/new" });
-    await view.findByRole("radio", { name: /GitHub/ });
+    fireEvent.click(await view.findByRole("radio", { name: /GitHub/ }));
     typeInto(field(view, "target"), "acme/infra");
     await waitFor(() => expect(view.queryByText("Enter a target.")).toBeNull());
     fireEvent.click(view.getByRole("button", { name: "Create provider" }));
@@ -110,6 +119,21 @@ describe("ProviderEditorPage: create", () => {
       type: "github",
       config: { target: "acme/infra", pathPattern: ".checkstack/**/*.yaml", syncInterval: 300, deletionPolicy: "orphan" },
     });
+  });
+});
+
+describe("ProviderEditorPage: a link that names the type", () => {
+  it("chooses that type", async () => {
+    const view = await renderEditor({ start: "/settings/gitops/provider/new?type=gitlab" });
+    const gitlab = await view.findByRole("radio", { name: /GitLab/ });
+    expect(gitlab.getAttribute("aria-checked")).toBe("true");
+    expect(field(view, "target")).toBeTruthy();
+  });
+
+  it("ignores a type that is not installed", async () => {
+    const view = await renderEditor({ start: "/settings/gitops/provider/new?type=nope" });
+    const gitlab = await view.findByRole("radio", { name: /GitLab/ });
+    expect(gitlab.getAttribute("aria-checked")).toBe("false");
   });
 });
 

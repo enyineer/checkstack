@@ -313,8 +313,8 @@ export interface SignalsExplorerTabMetadata extends SlotOrdering {
    */
   gate: Gate;
   /**
-   * Optional hook returning the count shown on the tab: what the tab shows in
-   * the selected time range (`total`, plus `problems` for the red "1/4" look).
+   * Optional hook returning the number shown on the tab: the problems in the
+   * selected time range ("54 errors"), or how much there is without any.
    * It must be ONE cheap, set-based read over the covered streams (a plugin's
    * `count*AcrossStreams`). The shell calls it for EVERY readable tab on page
    * load, not only the open one, so each tab shows its number up front: keep
@@ -335,10 +335,23 @@ export interface SignalsTabCountArgs {
   environmentId: string | undefined;
 }
 
-/** The count a tab shows after its label. */
+/**
+ * The one number a tab shows after its label. A problem reads "54 errors" in
+ * red; without problems the tab shows how much there is, and `label` explains
+ * the number to the pointer and to screen readers.
+ */
 export interface SignalsTabCount {
-  total: number;
-  problems?: number;
+  count: number;
+  /** What the number counts, for this number: "errors", "metrics". */
+  label: Text;
+  /** The number counts problems. */
+  problem?: boolean;
+}
+
+/** A word that is counted, with its plural when it is not `singular` + "s". */
+export interface SignalsTabNoun {
+  singular: string;
+  plural?: string;
 }
 
 /**
@@ -361,18 +374,28 @@ export function buildSignalsStreamScope({
 }
 
 /**
- * The tab count a count read reports: the total, the red part when the kind
- * has one, and `undefined` while the read is loading.
+ * The number a tab shows for a count read: the problems when there are any,
+ * else the total, and `undefined` while the read is loading.
  */
 export function toSignalsTabCount({
   result,
+  total,
+  problems,
 }: {
   result: { total: number; problems?: number | undefined } | undefined;
+  /** What the total counts ("line"). */
+  total: SignalsTabNoun;
+  /** What a problem is called ("error"). Leave it out for a kind without problems. */
+  problems?: SignalsTabNoun;
 }): SignalsTabCount | undefined {
   if (!result) return undefined;
-  return result.problems === undefined
-    ? { total: result.total }
-    : { total: result.total, problems: result.problems };
+  const word = ({ count, noun }: { count: number; noun: SignalsTabNoun }) =>
+    count === 1 ? noun.singular : (noun.plural ?? `${noun.singular}s`);
+  if (problems && (result.problems ?? 0) > 0) {
+    const count = result.problems ?? 0;
+    return { count, label: word({ count, noun: problems }), problem: true };
+  }
+  return { count: result.total, label: word({ count: result.total, noun: total }) };
 }
 
 

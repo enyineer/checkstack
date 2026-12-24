@@ -6,11 +6,11 @@ import {
   embedWidgetSurfaceSettings,
 } from "@checkstack/embed-common";
 import {
-  LoadingSpinner,
   QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
+  Skeleton,
 } from "@checkstack/ui";
 
 /**
@@ -39,7 +39,7 @@ export function EmbedsSettingsPage(): React.ReactElement {
         <QueryBoundary
           query={settings}
           resource="the surface settings"
-          loading={<LoadingSpinner />}
+          loading={<Skeleton variant="card" />}
         >
           {(current) => (
             <SettingsForm

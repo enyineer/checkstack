@@ -17,7 +17,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
-| **Explore** | Dashboards, Signals | `/dashboards`, `/signals` |
+| **Explore** | Dashboards, Logs and metrics | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
@@ -37,7 +37,7 @@ Each feature has a single entry and a single page. **Systems**, **Incidents**, *
 
 ### Triage
 
-The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, breaching SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - in one table, a row per system, worst first, and folds every healthy system into one line. Click a count above the table to filter it, and a row to expand its issues and actions. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
+The default landing page once you are signed in (`/`). It lists only the systems that need attention right now - failing checks, missed SLOs, anomalies, open incidents, maintenances, dependency problems, signal spikes and failed automation runs - in one table, a row per system, worst first, and folds every healthy system into one line. Click a count above the table to filter it, and a row to expand its issues and actions. Switch the scope between **Starred**, **My teams** and **All**, **Acknowledge** a system so others know someone is on it, or **Snooze** it for yourself. **Your tasks** lists maintenances starting soon, stale incidents and failed automation runs. See [Home](/checkstack/user-guide/concepts/home/).
 
 ### Pinned dashboards
 
@@ -55,7 +55,7 @@ Opens when you click any system (`/systems/<id>`). A status banner at the top sa
 
 - **Overview** - summary cards for checks, SLOs and open incidents.
 - **Checks** - the health checks assigned to this system, with their latest results and history.
-- **SLOs** - the system's objectives and error budgets.
+- **SLOs** - the system's SLOs and the downtime they have left.
 - **Incidents** - incidents and maintenance windows touching the system.
 - **Anomalies** - active spikes and drift on the system's metrics.
 - **Logs and metrics** - the log, metric and trace streams linked to the system.
@@ -89,11 +89,11 @@ Open a check from a system's **Checks** tab for its history on that system (`/he
 
 ### SLOs
 
-One table of every objective, worst first (`/slos`), and a page per objective (`/slos/<id>`) with its trend, downtime timeline, attribution and streaks. See [SLOs](/checkstack/user-guide/concepts/slo/).
+One table of every objective, worst first (`/slos`), and a page per objective (`/slos/<id>`) with its trend, its downtime and the causes, and the days on target. See [SLOs](/checkstack/user-guide/concepts/slo/).
 
 ### Anomalies
 
-Every detected anomaly (`/anomalies`), with **Open**, **Suppressed** and **History** views, and the detection **Rules** per health check. See [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
+Every detected anomaly (`/anomalies`), with **Open**, **Possible**, **Ignored** and **History** views, and the detection **Settings** per health check. See [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/).
 
 ## Incidents
 
@@ -121,7 +121,7 @@ Every dashboard you can view, grouped by system with global dashboards first (`/
 
 ### Logs and metrics
 
-Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/).
+Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/).
 
 ## Automations
 
@@ -144,9 +144,9 @@ The bell in the top bar opens your notifications; the full inbox is at `/notific
 
 **Settings > Personal > Notification settings** (`/settings/notifications`): your delivery channels (email, Slack, Teams, ...) and the **Following** section, which lists everything you follow or muted. You follow things with the **Follow** button on their pages. Each available channel type comes from an installed `notification-*` plugin.
 
-### Delivery attempts
+### Deliveries
 
-**Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`): the audit log of every notification dispatch, with the target, the strategy, the status, and any retries. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
+**Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`): the audit log of every notification dispatch, with the person, the notification, the channel and the status. Reach for this when "I didn't get a notification" - it tells you whether the platform tried, succeeded, or skipped.
 
 ## Settings
 
@@ -174,7 +174,7 @@ Settings collects everything you configure rather than operate, in three groups 
 
 ### GitOps
 
-**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **Kind registry** (`/settings/developer/kind-registry`, under **Developer tools**) lists every YAML kind a plugin has registered. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
+**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **GitOps file reference** (`/settings/developer/kind-registry`, under **Developer tools**) shows how to write each kind of file. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
 
 ### Queue and cache
 

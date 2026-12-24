@@ -37,7 +37,7 @@ export const gitopsPlugin = createFrontendPlugin({
     ],
     sections: [
       {
-        // Settings > Developer tools > Kind registry (a section of the api-docs
+        // Settings > Developer tools > GitOps file reference (a section of the api-docs
         // plugin's page that owns its own route).
         contribution: gitopsKindRegistrySection,
         load: () =>
@@ -55,6 +55,7 @@ export const gitopsPlugin = createFrontendPlugin({
 });
 
 // Public API for other frontend plugins
+export { GIT_MANAGED_LABEL, GIT_MANAGED_REASON } from "@checkstack/gitops-common";
 export { useProvenanceLock } from "./hooks/useProvenanceLock";
 export { useProvenanceLocks } from "./hooks/useProvenanceLocks";
 export type { ProvenanceLock } from "./hooks/useProvenanceLocks";

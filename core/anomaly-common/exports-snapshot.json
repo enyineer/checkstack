@@ -79,7 +79,7 @@
       "computeMean": "function",
       "computeStdDev": "function",
       "computeThresholds": "function",
-      "describeAnomalyObservation": "function",
+      "describeAnomalyReading": "function",
       "detectDrift": "function",
       "fieldUnitOf": "function",
       "formatAnomalyValue": "function",

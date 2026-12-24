@@ -21,6 +21,5 @@ export {
   type ResultDiff,
   type ValueChange,
   type HeaderChange,
-  type TimingChange,
   type RuleFlip,
 } from "./diff.logic";

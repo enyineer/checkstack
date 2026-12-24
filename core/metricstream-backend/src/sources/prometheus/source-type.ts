@@ -29,6 +29,7 @@ import {
   type Logger,
   secret,
   Versioned,
+  extractErrorMessage,
 } from "@checkstack/common";
 import { z } from "zod";
 import type { SecretResolverService } from "@checkstack/secrets-backend";
@@ -220,7 +221,7 @@ export async function executePrometheusPull({
     if (controller.signal.aborted) {
       throw new Error(`scrape timed out after ${config.timeoutMs}ms`);
     }
-    throw new Error(`scrape request failed: ${String(error)}`);
+    throw new Error(`scrape request failed: ${extractErrorMessage(error)}`);
   } finally {
     clearTimeout(timer);
     abortSignal.removeEventListener("abort", onParentAbort);

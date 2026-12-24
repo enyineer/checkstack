@@ -6,6 +6,7 @@ import {
 import { extractErrorMessage } from "@checkstack/common";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import { inArray } from "drizzle-orm";
 import * as schema from "./schema";
 import { planRetry } from "./delivery-retry";
 
@@ -50,6 +51,67 @@ export function summarizeAttemptCounts({
     }
   }
   return counts;
+}
+
+/** Who a delivery was for and what it said. */
+export interface AttemptSubject {
+  recipientName: string | null;
+  notificationTitle: string;
+}
+
+/**
+ * The person and the notification behind each attempt of one page: one query
+ * for the notifications and one name lookup per different person. A name that
+ * cannot be read leaves the row without it, never the page without rows.
+ */
+export async function describeAttempts({
+  database,
+  logger,
+  notificationIds,
+  getUser,
+}: {
+  database: SafeDatabase<typeof schema>;
+  logger: Logger;
+  notificationIds: readonly string[];
+  getUser: (args: {
+    userId: string;
+  }) => Promise<{ name: string | null; email: string } | undefined>;
+}): Promise<Map<string, AttemptSubject>> {
+  if (notificationIds.length === 0) return new Map();
+  const rows = await database
+    .select({
+      id: schema.notifications.id,
+      title: schema.notifications.title,
+      userId: schema.notifications.userId,
+    })
+    .from(schema.notifications)
+    .where(inArray(schema.notifications.id, [...new Set(notificationIds)]));
+  const names = new Map(
+    await Promise.all(
+      [...new Set(rows.map((row) => row.userId))].map(
+        async (userId): Promise<[string, string | null]> => {
+          try {
+            const user = await getUser({ userId });
+            return [userId, user ? (user.name?.trim() || user.email) : null];
+          } catch (error) {
+            logger.warn(
+              `[delivery-attempts] Could not read the name of user ${userId}: ${extractErrorMessage(error)}`,
+            );
+            return [userId, null];
+          }
+        },
+      ),
+    ),
+  );
+  return new Map(
+    rows.map((row) => [
+      row.id,
+      {
+        recipientName: names.get(row.userId) ?? null,
+        notificationTitle: row.title,
+      },
+    ]),
+  );
 }
 
 /** A failure always carries a readable reason, even if a strategy sent "". */

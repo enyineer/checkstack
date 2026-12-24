@@ -63,7 +63,7 @@ describe("checkStatusSummary", () => {
 
   it("covers passing, partial, paused and unassigned", () => {
     const blog = checkStatusRows({ configurationId: "c1", systems: [systems[1]!], matrix, environmentNames, paused: false });
-    expect(checkStatusSummary({ rows: blog, paused: false })).toBe("Passing on its system.");
+    expect(checkStatusSummary({ rows: blog, paused: false })).toBe("Passing on Blog.");
     const partial = checkStatusRows({ configurationId: "c1", systems: [systems[1]!, systems[2]!], matrix, environmentNames, paused: false });
     expect(checkStatusSummary({ rows: partial, paused: false })).toBe(
       "Passing on 1 of 2 systems; the others have not run yet.",

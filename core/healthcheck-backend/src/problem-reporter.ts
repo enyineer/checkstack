@@ -18,7 +18,7 @@ import {
 import * as schema from "./schema";
 import { healthCheckConfigurations, systemHealthChecks } from "./schema";
 import { summarizeRunFailure } from "./run-failure-summary";
-import { envelopeCollectorsFor } from "./run-explanation";
+import { checkTarget, envelopeCollectorsFor } from "./run-explanation";
 import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
 
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -317,6 +317,14 @@ export async function reportHealthCheckProblem({
           }
         : {}),
     } as const;
+    const target =
+      plan === "bad" && assignment
+        ? await checkTarget({
+            strategyId: assignment.strategyId,
+            config: assignment.strategyConfig,
+            strategyRegistry,
+          })
+        : undefined;
     // A clear keeps the story of the last bad report; the platform freezes it at close.
     await handle.report(
       plan === "bad"
@@ -329,6 +337,7 @@ export async function reportHealthCheckProblem({
               systemId: key.systemId,
               ...(runId ? { runId } : {}),
               run: result,
+              ...(target ? { target } : {}),
               collectors: collectorRegistry
                 ? await envelopeCollectorsFor({
                     entries: assignment?.collectors ?? [],

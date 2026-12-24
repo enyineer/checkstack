@@ -10,6 +10,7 @@ import {
 } from "@checkstack/ui";
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
+import { useBannerShown } from "../hooks/shownBanners";
 import { useTipState } from "../hooks/useTipState";
 import { TipGateResolver, type TipGate } from "./TipGateResolver";
 
@@ -107,6 +108,7 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
   triggerClassName,
 }) => {
   const { isDismissed, isLoading, dismiss } = useTipState({ plugin, id });
+  const bannerShown = useBannerShown();
   const [open, setOpen] = useState(false);
 
   const handleDismiss = () => {
@@ -115,8 +117,9 @@ const TipBody: React.FC<Omit<TipProps, "gate" | "readOnly">> = ({
   };
 
   // While we don't yet know whether the tip has been dismissed, render
-  // only the underlying element to avoid a visible lightbulb flicker.
-  if (isLoading || isDismissed) {
+  // only the underlying element to avoid a visible lightbulb flicker. A page
+  // shows one tip at a time: the bulb waits until its banner is dismissed.
+  if (isLoading || isDismissed || bannerShown) {
     return <>{children}</>;
   }
 

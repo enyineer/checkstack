@@ -109,7 +109,10 @@ import { evaluateAchievements } from "./achievement-evaluator";
 import { entityKindExtensionPoint } from "@checkstack/gitops-backend-api";
 import { registerSloGitOpsKinds } from "./slo-gitops-kinds";
 import { createSloObjectiveWrites, deleteObjectivesOfSystem } from "./objective-writes";
-import { assignedChecksFromHealthCheckApi } from "./check-assignment";
+import {
+  assignedChecksFromHealthCheckApi,
+  checkNamesFromHealthCheckApi,
+} from "./check-assignment";
 import { createSloTriageSource } from "./triage-source";
 import { tourChapterExtensionPoint } from "@checkstack/tips-backend-api";
 import { sloTourContribution } from "@checkstack/slo-common";
@@ -351,12 +354,12 @@ export default createBackendPlugin({
         entityPoint.declareNonReactiveState({
           table: "slo_downtime_events",
           reason: "bookkeeping",
-          note: "Append-only downtime history. The live budget/streak is the `slo` entity.",
+          note: "Append-only downtime history. The live values are computed from it.",
         });
         entityPoint.declareNonReactiveState({
           table: "slo_daily_snapshots",
           reason: "bookkeeping",
-          note: "Append-only daily trend snapshots. The live budget/streak is the `slo` entity.",
+          note: "Append-only daily values for the trend chart. The live values are computed on read.",
         });
         // ─── GitOps Entity Kind Registration ─────────────────────────────
         const kindRegistry = env.getExtensionPoint(entityKindExtensionPoint);
@@ -481,7 +484,7 @@ export default createBackendPlugin({
         });
 
         logger.debug("✅ SLO Backend initialized.");
-        return { sloEntity, sharedEngine: engine, breachProblems };
+        return { sloEntity, sharedEngine: engine, breachProblems, cache };
       },
 
       afterPluginsReady: async ({ clients: { dependency: dependencyClient, healthCheck: healthCheckClient, maintenance: maintenanceClient, incident: incidentClient, notification: notificationClient, catalog: catalogClient },
@@ -493,7 +496,7 @@ export default createBackendPlugin({
         advisoryLock,
         initResult,
       }) => {
-        const { sloEntity, sharedEngine, breachProblems } = initResult;
+        const { sloEntity, sharedEngine, breachProblems, cache } = initResult;
         problemNotifications = notificationClient;
         const { onEntityChanged } = env.getExtensionPoint(entityExtensionPoint);
         const typedDb = database as SafeDatabase<typeof schema>;
@@ -551,6 +554,11 @@ export default createBackendPlugin({
         };
         sharedEngine.setMaintenanceWindowsResolver(maintenanceWindowsResolver);
         engine.setMaintenanceWindowsResolver(maintenanceWindowsResolver);
+
+        // Which check an SLO measures, by name, on every surface that shows it.
+        const checkNames = checkNamesFromHealthCheckApi({ healthCheckClient, cache, logger });
+        sharedEngine.setCheckNamesResolver(checkNames);
+        engine.setCheckNamesResolver(checkNames);
 
         /**
          * EFFECTIVE system health: the healthcheck `getSystemHealthStatus` RPC
@@ -686,6 +694,7 @@ export default createBackendPlugin({
               sloBreachProblemReport({
                 objective,
                 systemName: system?.name ?? "Unknown system",
+                checkName: await sharedEngine.getCheckName({ objective }),
                 budgetRemainingPercent,
                 availability,
                 evaluatedAt,

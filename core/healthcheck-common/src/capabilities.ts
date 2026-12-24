@@ -50,7 +50,7 @@ export const healthcheckCapabilities = defineCapabilities({
     build: {
       title: "Manage health checks",
       description:
-        "Create, change and delete health checks, assign them to systems, test collector scripts and read detailed run history.",
+        "Create, change and delete health checks, assign them to systems, test their scripts and read detailed run history.",
       level: "edit",
       rules: [healthCheckAccess.configuration.manage],
       requires: ["operateChecks"],

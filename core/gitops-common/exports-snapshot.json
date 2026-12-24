@@ -12,6 +12,8 @@
       "GITOPS_SCHEMA_BASE_PATH": "const",
       "GITOPS_SCHEMA_INDEX_PATH": "const",
       "GITOPS_SYNC_DEFAULT_RECOVERY_MS": "const",
+      "GIT_MANAGED_LABEL": "const",
+      "GIT_MANAGED_REASON": "const",
       "GitOpsApi": "const",
       "GitOpsFormValue": "type",
       "GitOpsOverviewSection": "interface",

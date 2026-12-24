@@ -425,43 +425,17 @@ function verdictFrame(page: Page): Locator {
   return page.getByRole("region", { name: "Health", exact: true }).first();
 }
 
-async function verdictTop(page: Page): Promise<number> {
-  return verdictFrame(page).evaluate((el) => el.getBoundingClientRect().top);
-}
-
 test.describe("tablet home screenshots (820x1180)", () => {
   test.use({ viewport: { width: 820, height: 1180 } });
 
-  test("the Home verdict bar stays pinned below the top bar while the document scrolls", async ({
-    page,
-  }) => {
+  test("the Home verdict scrolls with the page and never covers the list", async ({ page }) => {
     await page.goto("/", { timeout: NAV_TIMEOUT });
     await expect(page.locator("main#main-content")).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(verdictFrame(page)).toBeVisible({ timeout: NAV_TIMEOUT });
-    const bar = await topBarRect(page);
-    // A sticky element pins only within its parent: grow the PARENT of the
-    // frame (what a long Home does), not the page after it. Home re-renders
-    // (and can swap its skeleton for the real frame) as its data arrives, so
-    // the padding is (re)applied and the whole check retried until it holds.
+    // Pinned, it covered a fifth of a phone.
     await expect(async () => {
-      await verdictFrame(page).evaluate((el) => {
-        // min-height, not padding: a sticky box pins within its parent's
-        // CONTENT box, which padding does not extend.
-        const parent = el.parentElement!;
-        if (!parent.dataset.e2eGrown) {
-          parent.style.minHeight = `${parent.getBoundingClientRect().height + 1500}px`;
-          parent.dataset.e2eGrown = "1";
-        }
-      });
-      expect(await scrollDocumentBy({ page, by: 600 })).toBeGreaterThan(300);
       const position = await verdictFrame(page).evaluate((el) => getComputedStyle(el).position);
-      expect(position).toBe("sticky");
-      // Pinned exactly under the (pinned) top bar, not scrolled away and not behind it.
-      const top = await verdictTop(page);
-      expect(top).toBeGreaterThanOrEqual(bar.bottom - 1);
-      expect(top).toBeLessThanOrEqual(bar.bottom + 1);
-    }).toPass({ timeout: 20_000 });
-    await shot({ page, name: "820x1180-home-verdict-pinned-light" });
+      expect(["static", "relative"]).toContain(position);
+    }).toPass({ timeout: NAV_TIMEOUT });
   });
 
   test("home scrolled, light then dark", async ({ page }) => {

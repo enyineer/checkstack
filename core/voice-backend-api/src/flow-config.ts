@@ -37,7 +37,7 @@ export async function parseNodeConfig({
       problems: [
         {
           path: [],
-          message: `This node was saved with a newer version (${version}) of its type than the installed one (${definition.config.version})`,
+          message: "This step was saved with a newer version of its plugin than the installed one. Update the plugin",
         },
       ],
     };

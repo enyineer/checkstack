@@ -27,6 +27,8 @@ export {
   backstageCatalogEntitySchema,
   backstageCatalogUrlFromRef,
   backstageEntityCatalogUrl,
+  BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID,
+  BACKSTAGE_IMPORT_PROVIDER_TYPE_ID,
   backstageImportExtrasSchema,
   backstageImportPlanEntrySchema,
   backstageImportPlanSchema,
@@ -40,7 +42,13 @@ export {
   type BackstageImportExtras,
   type BackstageImportPlan,
   type BackstageImportPlanEntry,
+  type ManagedBackstageSystem,
 } from "./import-provider";
+export {
+  backstageGroupTeamsKind,
+  backstageTeamKind,
+  normalizeGroupRef,
+} from "./team-fields";
 export {
   describeLinkSource,
   isAllowedLinkSourceUrl,
@@ -64,6 +72,7 @@ export {
   teamSyncApplyResultSchema,
   teamSyncPlanEntrySchema,
   teamSyncPlanSchema,
+  teamSyncPreviewSchema,
   unresolvedTeamMemberSchema,
   type BackstageGroupEntity,
   type BackstageTeamGroup,
@@ -73,6 +82,7 @@ export {
   type TeamSyncOptions,
   type TeamSyncPlan,
   type TeamSyncPlanEntry,
+  type TeamSyncPreview,
   type UnresolvedTeamMember,
 } from "./team-sync";
 export {
@@ -95,6 +105,7 @@ export {
   type AmbiguousDirectoryKey,
   type BackstageIdentityMatchMethod,
   type BackstageUserEntity,
+  type CheckstackAccount,
   type DirectoryMatch,
   type DirectoryMatchPlan,
   type IdentityMappingConfirmResult,

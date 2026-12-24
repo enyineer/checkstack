@@ -42,6 +42,31 @@ describe("explainFilter", () => {
     expect(result.clauses[1]?.passed).toBe(true);
   });
 
+  it("names the system and the environment instead of showing their ids", () => {
+    const id = "2eec25b9-b3cb-48bb-bf0d-60a38217fa3c";
+    const names = ({ kind, id: asked }: { kind: string; id: string }) =>
+      asked === id ? "Checkout API" : `${kind} ?`;
+    const { clauses } = explainFilter({
+      filter: `trigger.payload.systemIds[0] == "${id}" && trigger.payload.environmentId != "env-1"`,
+      scope: scopeOf({ systemIds: [id], environmentId: "env-2" }),
+      filters,
+      names,
+    });
+    expect(clauses.map(({ expression, actual }) => ({ expression, actual }))).toEqual([
+      { expression: "system is Checkout API", actual: "Checkout API" },
+      { expression: "environment is not environment ?", actual: "environment ?" },
+    ]);
+    // What the author wrote stays available as the code.
+    expect(clauses[0]?.code).toContain(id);
+
+    const unnamed = explainFilter({
+      filter: `trigger.payload.systemId == "${id}"`,
+      scope: scopeOf({ systemId: id }),
+      filters,
+    }).clauses[0];
+    expect(`${unnamed?.expression} ${unnamed?.actual}`).not.toContain(id);
+  });
+
   it("reports an unset field and an unparseable filter", () => {
     const missing = explainFilter({
       filter: 'trigger.payload.nope == "x"',

@@ -46,7 +46,7 @@ describe("withoutCoverageFilter", () => {
 
 describe("coverageGapCopy", () => {
   it("words the three platform gaps with a chip and a fix", () => {
-    expect(coverageGapCopy({ gapId: "catalog.no-owner" }).chip).toBe("Without owner");
+    expect(coverageGapCopy({ gapId: "catalog.no-owner" }).chip).toBe("Without owning team");
     expect(coverageGapCopy({ gapId: "catalog.no-owner" }).explanation).toContain("Access tab");
     expect(coverageGapCopy({ gapId: "healthcheck.no-checks" }).chip).toBe("Without checks");
     expect(coverageGapCopy({ gapId: "healthcheck.no-checks" }).explanation).toContain("Checks tab");

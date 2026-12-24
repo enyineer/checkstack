@@ -76,7 +76,7 @@ export const SourceBindingsSchema = z
   .refine(
     (bindings) =>
       new Set(bindings.map((b) => b.signal)).size === bindings.length,
-    { message: "At most one binding per signal" },
+    { message: "Choose at most one stream for each of logs, metrics and traces" },
   );
 
 // =============================================================================

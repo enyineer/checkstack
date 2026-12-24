@@ -3,7 +3,7 @@ title: "Open and resolve an incident"
 description: "Manually open an incident, attach affected systems, post status updates, transition through the lifecycle states, and resolve it."
 ---
 
-Incidents tell people about an outage. Create one by hand, or let an automation create it, and post updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, burn SLO error budget, and notify followers, but the incident timeline is yours to author.
+Incidents tell people about an outage. Create one by hand, or let an automation create it, and post updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, use up the downtime an SLO allows, and notify followers, but the incident timeline is yours to author.
 
 This walkthrough takes you through one full incident: open it, attach systems, suppress notification noise from the affected systems, transition through investigating, identified, fixing, monitoring, and finally resolved.
 

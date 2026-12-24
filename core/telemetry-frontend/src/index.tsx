@@ -134,10 +134,18 @@ export type { CreateStreamDialogProps, CreateStreamInput } from "./components/Cr
 // Sample rate input (fraction stored, percent shown) for bespoke stream editors.
 export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";
-// Shared scope line of the Signals explorer tabs (stream plugins render it).
+// Shared scope line of the "Logs and metrics" tabs (stream plugins render it).
 export { SignalsScopeNotice } from "./components/SignalsScopeNotice";
-// The single empty state of a Signals tab that covers no stream at all.
+// The single empty state of a "Logs and metrics" tab without any stream.
 export { NoStreamsState } from "./components/NoStreamsState";
+// The Settings tab of a stream: many sections, one save bar.
+export {
+  StreamSettingsPage,
+  useStreamSettingsPart,
+  type StreamSettingsPart,
+} from "./components/StreamSettingsPage";
+// "New source", on the page of a stream that has none.
+export { AddSourceHint, type AddSourceHintProps } from "./components/AddSourceHint";
 
 // Presentational card listing a system's linked streams for one signal, used by
 // each stream plugin's Signals-tab section on the system hub so the
@@ -148,10 +156,15 @@ export {
   type LinkedStreamItem,
 } from "./components/LinkedStreamsCard";
 
-// Shared Environment column (+ filter, default all) of the three stream
-// management lists. The stream plugin supplies the environments (from the
-// catalog), so telemetry stays free of the catalog.
-export { useStreamEnvironmentColumn } from "./components/useStreamEnvironmentColumn";
+// The list page of the log, metric and trace streams. The plugin supplies the
+// reads and its numbers.
+export { StreamListPage } from "./pages/StreamListPage";
+export type {
+  ListedStream,
+  ListedStreamSummary,
+  StreamListFact,
+  StreamListPageProps,
+} from "./pages/StreamListPage";
 
 // Shared pieces of the log, metric and trace stream settings/overview tabs.
 export { StreamDangerZone } from "./components/StreamDangerZone";

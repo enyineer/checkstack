@@ -22,7 +22,7 @@ const ANOMALY_SENSITIVITY_MULTIPLIERS: readonly [0.5, 0.7, 1, 1.5, 2, 2.5, 3]
 
 ### APP_DOC_SLUGS
 ```ts
-const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1478 sha1=d16239be2d57]
 ```
 
 ### AUTOMATION_SECRET_MARKER_PREFIX
@@ -2103,7 +2103,7 @@ function createClientDefinition<TContract extends AnyContractRouter>({ plugin, c
 
 ### createRoutes
 ```ts
-function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>({ plugin: { pluginId }, routes, mount: declaredMount, }: { plugin: { readonly pluginId: P; }; routes: T; mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
+function createRoutes<const P extends string, const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>>; }>({ plugin, routes, mount: declaredMount, }: { plugin: { readonly pluginId: P; }; routes: T; mount?: MountOf<NoInfer<P>>; }): PluginRoutes<{ [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>; }>
 ```
 
 ### decideProcedureAccess
@@ -2114,6 +2114,11 @@ function decideProcedureAccess({ plan, facts, }: { plan: ProcedureAccessPlan; fa
 ### declaredId
 ```ts
 function declaredId({ plugin, id, what, }: { plugin: DeclaringPlugin; id: string; what: string; }): QualifiedId
+```
+
+### declaringPluginId
+```ts
+function declaringPluginId({ plugin, what, argument, args, }: { plugin: Pick<PluginMetadata, "pluginId"> | undefined; what: string; argument?: "plugin" | "pluginMetadata"; args?: Record<string, unknown>; }): string
 ```
 
 ### defineAccessRule
@@ -2716,6 +2721,11 @@ function readSystemFilterName({ searchParams, systemId, }: { searchParams: URLSe
 function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
 ```
 
+### registryEntryName
+```ts
+function registryEntryName({ id, entries, missing, }: { id: string; entries: ReadonlyArray<Pick<RegistryMetaDto, "id" | "label">>; missing: string; }): string
+```
+
 ### registryMetaDtoSchema
 ```ts
 const registryMetaDtoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; docsUrl: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; order: z.ZodOptional<z.ZodNumber>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; since: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; capabilities: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodBoolean, z.ZodNumber, z.ZodString]>>>; }, z.core.$strip>
@@ -2744,11 +2754,6 @@ function requiredMessage({ field, verb, }: { field: string; verb?: "enter" | "ch
 ### resolveAiToolPlaceholders
 ```ts
 function resolveAiToolPlaceholders({ text, resolve, }: { text: string; resolve: (name: string) => string | undefined; }): { text: string; unresolved: string[]; }
-```
-
-### resolveApiVersion
-```ts
-function resolveApiVersion({ metadata, }: { metadata: Pick<PluginMetadata, "apiVersion">; }): number
 ```
 
 ### resolveCapabilityClosure
@@ -3096,7 +3101,7 @@ function zoomOutTimeRange({ range, }: { range: ResolvedTimeRange; }): TimeRange
 
 ### APP_DOC_SLUGS
 ```ts
-const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1478 sha1=d16239be2d57]
 ```
 
 ### AppDocSlug

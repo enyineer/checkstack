@@ -41,7 +41,7 @@ const ACHIEVEMENT_DEFINITIONS: Array<{
   },
   {
     type: "budget_miser",
-    description: "Used less than 10% of error budget over a full window",
+    description: "Used less than 10% of the allowed downtime over a full window",
     evaluate: ({ budgetRemainingPercent }) =>
       budgetRemainingPercent !== undefined && budgetRemainingPercent >= 90,
   },

@@ -99,7 +99,7 @@ describe("storage service", () => {
     });
     expect(state.state).toBe("unconfigured");
     if (state.state === "unconfigured") {
-      expect(state.message).toContain("No large-file storage is configured");
+      expect(state.message).toContain("Large files have no place to go");
     }
     await expect(
       service.put({

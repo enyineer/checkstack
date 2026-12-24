@@ -1,3 +1,5 @@
+import { countLabel } from "@checkstack/common";
+
 import type { IdentityAuditAction } from "@checkstack/auth-common";
 import type { ConfirmActionOptions } from "@checkstack/ui";
 
@@ -19,7 +21,7 @@ export function linkAccountsQuestion({ count }: { count: number }): ConfirmActio
   return {
     action: "link",
     type: "accounts",
-    name: count === 1 ? "these accounts" : `the accounts of ${count} requests`,
+    name: count === 1 ? "these accounts" : `the accounts of ${countLabel({ count, singular: "request" })}`,
     effect:
       count === 1
         ? "Whoever owns the outside account can then sign in as this person. Only do this when you know it is theirs: a matching email is not proof."

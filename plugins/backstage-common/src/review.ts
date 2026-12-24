@@ -30,6 +30,8 @@ export const entityLinkClaimSchema = z.object({
     .optional(),
   ignored: z.boolean(),
   ignoredBy: z.string().min(1).max(256).optional(),
+  /** The name of the person behind `ignoredBy`, when the account still exists. */
+  ignoredByName: z.string().max(256).optional(),
   ignoredAt: z.iso.datetime().optional(),
 });
 export type EntityLinkClaim = z.infer<typeof entityLinkClaimSchema>;
@@ -57,5 +59,5 @@ export function suggestionReasonLabel({
 }: {
   reason: SuggestedEntityLink["reason"];
 }): string {
-  return reason === "same-repo-url" ? "same repository URL" : "similar name";
+  return reason === "same-repo-url" ? "Same repository" : "Similar name";
 }

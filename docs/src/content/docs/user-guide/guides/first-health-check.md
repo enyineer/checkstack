@@ -134,7 +134,7 @@ From here you can:
 - Hold back alerts during known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 > [!IMPORTANT]
-> Failing health checks do NOT auto-open incidents. They flip the system status, burn SLO error budget, and notify the system's followers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
+> Failing health checks do NOT auto-open incidents. They flip the system status, use up the downtime an SLO allows, and notify the system's followers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).
 
 ## See also
 

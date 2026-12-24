@@ -118,7 +118,7 @@ describe("applyDemotions (rule 4)", () => {
       status: "maintenance",
       expectedDuringMaintenance: true,
     });
-    expect(out.find((i) => i.source === "slo")?.severity).toBe("error");
+    expect(out.find((i) => i.source === "slo")?.severity).toBe("warn");
     expect(out).toHaveLength(3);
   });
 
@@ -303,7 +303,7 @@ describe("foldDownstream (rule 3)", () => {
     expect(out.map((s) => s.systemId)).toEqual(["api"]);
     // Folded, but never without a status: other lists show it on its own row.
     expect(out[0].downstream).toEqual([
-      { systemId: "web", status: out[0].issues[0].status, since: out[0].issues[0].since },
+      { systemId: "web", status: "degraded", since: out[0].issues[0].since },
     ]);
   });
 

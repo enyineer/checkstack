@@ -9,6 +9,7 @@ import {
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
+  ShowMoreRow,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { dedupePlatformProblems } from "../logic/attention-rows.logic";
@@ -47,7 +48,7 @@ export const PlatformProblems: React.FC<{
           kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
-              Retry
+              Try again
             </SectionCardAction>
           }
         >
@@ -70,13 +71,6 @@ export const PlatformProblems: React.FC<{
       title="Platform problems"
       badge={<Badge variant="secondary">{read.data.total}</Badge>}
       meta="Not tied to a system"
-      action={
-        more > 0 && (
-          <SectionCardAction to={resolveRoute(problemsRoutes.routes.list)}>
-            +{more} more
-          </SectionCardAction>
-        )
-      }
     >
       <SectionCardList>
         {shown.map((problem) => (
@@ -88,6 +82,7 @@ export const PlatformProblems: React.FC<{
           />
         ))}
       </SectionCardList>
+      <ShowMoreRow hidden={more} to={resolveRoute(problemsRoutes.routes.list)} />
     </SectionCard>
   );
 };

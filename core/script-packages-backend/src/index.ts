@@ -428,7 +428,7 @@ export default createBackendPlugin({
         }
         );
 
-        // Register the "Script packages" and "Script sandbox" navigation
+        // Register the "Script packages" and "Script safety" navigation
         // commands in the command palette so both sidebar destinations are
         // reachable from Cmd+K.
         env.getExtensionPoint(searchProviderExtensionPoint).register({
@@ -437,15 +437,15 @@ export default createBackendPlugin({
             {
               id: "settings",
               label: "Script packages",
-              subtitle: "Manage the package allowlist, registry and size limits",
+              subtitle: "Choose the npm packages scripts may import and install them",
               icon: "Package",
               route: resolveRoute(scriptPackagesRoutes.routes.settings),
               gate: { anyRule: [scriptPackagesAccess.manage] },
             },
             {
               id: "sandbox",
-              label: "Script sandbox",
-              subtitle: "Edit the global script-sandbox policy",
+              label: "Script safety",
+              subtitle: "What scripts may reach, see and use on the server",
               icon: "ShieldCheck",
               route: resolveRoute(scriptPackagesRoutes.routes.sandbox),
               gate: { anyRule: [scriptSandboxAccess.manage] },

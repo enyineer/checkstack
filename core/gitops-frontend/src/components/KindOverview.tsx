@@ -34,7 +34,7 @@ export function KindOverview() {
               >
                 GitOps providers
               </Link>{" "}
-              page, then watch objects and orphans on{" "}
+              page, then follow what comes from Git, and what is no longer in it, on{" "}
               <Link
                 to={resolveRoute(gitopsRoutes.routes.section, { section: "status" })}
                 className={linkClass}

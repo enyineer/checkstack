@@ -19,6 +19,7 @@ export {
 } from "./kind-docs-input";
 export {
   gitopsProviderTypeExtensionPoint,
+  type GitOpsManagedEntity,
   type GitOpsProviderPreviewArgs,
   type GitOpsProviderPreviewPlan,
   type GitOpsProviderType,

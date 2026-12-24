@@ -34,7 +34,8 @@ import {
   parseOptions,
 } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
-import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
+import { PanelNote } from "../components/PanelNote";
+import { PANEL_NOTE_PX } from "../lib/content-height";
 
 /**
  * Multi-series time series on the shared chart kit: lines, areas or bars
@@ -166,7 +167,7 @@ export const TimeSeriesViz: React.FC<VisualizationProps> = ({
       <PanelMessage
         icon={<LineChartIcon className="h-6 w-6" />}
         title="No data"
-        description="No points in the selected time range."
+        description="Nothing was recorded in this time range."
       />
     );
   }

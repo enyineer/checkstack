@@ -13,7 +13,7 @@ const providers = [{ id: "oncall-pagerduty.pagerduty", label: "PagerDuty" }];
 describe("paging-sync target draft", () => {
   test("asks for the provider, then the connection, then a name", () => {
     expect(targetDraftIssues({ draft: emptyTargetDraft() })).toEqual([
-      "Choose the incident tool to mirror pages to.",
+      "Choose the tool to send on-call alerts to.",
       "Enter a name.",
     ]);
     const withProvider = changeDraftProvider({
@@ -71,12 +71,10 @@ describe("paging-sync target draft", () => {
         target: {
           name: "Prod pager",
           providerId: "oncall-pagerduty.pagerduty",
-          externalServiceId: "P123",
-          enabled: false,
         },
         providers,
       }),
-    ).toBe("Prod pager: PagerDuty, service P123, paused");
+    ).toBe("Prod pager (PagerDuty)");
     expect(syncProviderLabel({ providerId: "x.unknown", providers })).toBe(
       "Unknown",
     );

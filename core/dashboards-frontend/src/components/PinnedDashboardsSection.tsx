@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, PinOff } from "lucide-react";
 import {
   accessApiRef,
   useApi,
@@ -85,7 +85,7 @@ const PinnedDashboard: React.FC<{
       </SectionCardSubheading>
       <SectionCardAction
         to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
-        icon={<ExternalLink aria-hidden />}
+        icon={<ChevronRight aria-hidden />}
         aria-label={`Open ${dashboard.title}`}
       >
         Open
@@ -136,7 +136,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
   const kiosk = useKioskMode();
   const toast = useToast();
   // Whether any dashboard exists to pin: with none, "Pin for everyone" and
-  // "Add dashboard" lead nowhere (UX critic M2). Same query as the Explore
+  // "Add a dashboard" lead nowhere (UX critic M2). Same query as the Explore
   // landing stat, so it is shared from the cache.
   const dashboardsClient = usePluginClient(DashboardsApi);
   const available = dashboardsClient.listDashboards.useGatedQuery();
@@ -160,7 +160,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
         <SectionCardMessage
           kind="error"
           action={
-            <SectionCardAction onClick={() => void home.refetch()}>Retry</SectionCardAction>
+            <SectionCardAction onClick={() => void home.refetch()}>Try again</SectionCardAction>
           }
         >
           {loadErrorText({ thing: "your dashboards" })}
@@ -246,7 +246,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
             kind="error"
             action={
               <SectionCardAction onClick={() => void available.refetch()}>
-                Retry
+                Try again
               </SectionCardAction>
             }
           >
@@ -269,7 +269,7 @@ export const PinnedDashboardsSection: React.FC<HomeSectionContext> = ({
             action={
               canBrowse ? (
                 <SectionCardAction onClick={() => setPickerOpen(true)}>
-                  Add dashboard
+                  Add a dashboard
                 </SectionCardAction>
               ) : undefined
             }

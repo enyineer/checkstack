@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { Plug } from "lucide-react";
 import {
-  extractErrorMessage,
+  userFacingErrorText,
   resolveRoute,
   simpleTestEnvelope,
   type ConnectionTestResult,
@@ -38,7 +38,7 @@ import {
   FormError,
   Input,
   Label,
-  LoadingSpinner,
+  LoadingSkeleton,
   PageLayout,
   QueryErrorState,
   ResultVerdictLine,
@@ -128,7 +128,7 @@ export const ConnectionEditorPage: React.FC = () => {
   ) {
     return (
       <PageLayout title={title} loading allowed={gate.allowed}>
-        <LoadingSpinner />
+        <LoadingSkeleton kind="form" />
       </PageLayout>
     );
   }
@@ -256,7 +256,7 @@ const ConnectionEditorForm: React.FC<{
   const testPlan = connectionTestPlan({ mode, value: config, keepExistingSecretFields, configDirty });
   const onTested = (result: ConnectionTestResult) => setTestResult(result);
   const onTestFailed = (error: unknown) =>
-    setTestResult({ ok: false, message: extractErrorMessage(error, "Test failed") });
+    setTestResult({ ok: false, message: userFacingErrorText({ error }) });
   const testDraft = client.testProviderConnection.useGatedMutation({ onSuccess: onTested, onError: onTestFailed });
   const testSaved = client.testConnection.useGatedMutation({
     ...(connection ? { gateInput: { id: connection.id } } : {}),
@@ -317,7 +317,7 @@ const ConnectionEditorForm: React.FC<{
       subtitle={
         mode === "create"
           ? `Credentials and base settings Checkstack uses to talk to ${providerName}.`
-          : `Change how Checkstack talks to ${providerName}. Automations that use this connection pick up the change.`
+          : `Change how Checkstack talks to ${providerName}. What uses this connection picks up the change.`
       }
       maxWidth="full"
       allowed={allowed}
@@ -326,19 +326,19 @@ const ConnectionEditorForm: React.FC<{
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("connection")}
-          description="Automations and subscriptions pick a connection by this name."
+          description={`${provider.usedBy} show the connection by this name.`}
           summary={name.trim() || "No name yet"}
         >
           <div className="max-w-md space-y-2">
             <Label htmlFor={CONNECTION_NAME_ANCHOR}>Name</Label>
             <Input
               id={CONNECTION_NAME_ANCHOR}
-              placeholder={`e.g. Prod ${providerName}`}
+              placeholder={`Production ${providerName}`}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Say where it points, so two connections are easy to tell apart (for example Prod and Sandbox).
+              Say where it points, so two connections are easy to tell apart (for example Production and Sandbox).
             </p>
           </div>
         </EditorSection>
@@ -408,7 +408,7 @@ const ConnectionEditorForm: React.FC<{
         <EditorSaveBar
           mode={mode}
           createLabel="Create connection"
-          summary={[connectionSaveSummary({ mode, providerName, name })]}
+          summary={[connectionSaveSummary({ mode, providerName, usedBy: provider.usedBy, name })]}
           issues={issues}
           dirty={dirty}
           pending={saving}

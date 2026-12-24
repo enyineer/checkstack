@@ -131,7 +131,6 @@ describe("prepareFlush", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
 
     expect(plan.worstBand).toBe("error");
@@ -162,7 +161,6 @@ describe("prepareFlush", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     // 5 distinct info templates -> each first-seen kept (<=3 rule per pattern),
     // plus the error line always kept.
@@ -185,7 +183,6 @@ describe("prepareFlush", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(observedMs + 5_000),
-      flushIntervalMs: 500,
     });
     // receivedAt tracks the server observation time, NOT the future client ts,
     // so a future-dated line can never pin lastReceivedAt forward.
@@ -212,7 +209,6 @@ describe("prepareFlush - severityRules.patternOverrides", () => {
         severityRules: { patternOverrides: [{ patternId, band: "warn" }] },
       },
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
 
     // worstBand (the fast-path hook value) reflects the override, not `info`.
@@ -242,7 +238,6 @@ describe("prepareFlush - severityRules.patternOverrides", () => {
         },
       },
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.worstBand).toBe("info");
     expect(plan.severityDeltas.find((d) => d.band === "info")?.count).toBe(2);
@@ -274,7 +269,6 @@ describe("prepareFlush - traceExtraction", () => {
         },
       },
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
 
     expect(plan.eventRows).toHaveLength(1);
@@ -306,7 +300,6 @@ describe("prepareFlush - traceExtraction", () => {
         },
       },
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.eventRows[0]!.traceId).toBe("4bf92b32");
   });
@@ -332,7 +325,6 @@ describe("prepareFlush - traceExtraction", () => {
         traceExtraction: { traceId: { attributePaths: ["ctx.trace_id"] } },
       },
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.eventRows[0]!.traceId).toBe("filledfromattr");
   });
@@ -358,7 +350,6 @@ describe("prepareFlush - variable folding", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
 
     // Only varIndex 0 folds; varIndex 1 ("users") is non-numeric and skipped.
@@ -389,7 +380,6 @@ describe("prepareFlush - variable folding", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     // Each distinct body is its own pattern; only "3.5" and "-2" fold.
     const folded = plan.variableDeltas
@@ -408,7 +398,6 @@ describe("prepareFlush - variable folding", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.variableDeltas).toHaveLength(0);
   });
@@ -431,7 +420,6 @@ describe("writeFlush", () => {
     newPatternEvents: [],
     affectedErrorMinutes: [],
     receivedAt: now,
-    rateEstimate: 0,
   };
 
   it("writes patterns, buckets, events and activity in one pass (no spike reads)", async () => {
@@ -464,7 +452,6 @@ describe("detectSpike (post-commit read)", () => {
     newPatternEvents: [],
     affectedErrorMinutes: [],
     receivedAt: now,
-    rateEstimate: 0,
   };
 
   it("emits a spike when a minute exceeds the absolute floor with no recent spike", async () => {
@@ -567,7 +554,6 @@ describe("prepareFlush - hidden patterns", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
 
     // Raw store: only the visible pattern's line survives.
@@ -606,7 +592,6 @@ describe("prepareFlush - hidden patterns", () => {
       sampler,
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.eventRows).toHaveLength(1);
   });
@@ -628,7 +613,6 @@ describe("prepareFlush - muted patterns", () => {
       sampler: new RawSampler(() => 1),
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
   }
 
@@ -667,7 +651,6 @@ describe("prepareFlush - muted patterns", () => {
       sampler: new RawSampler(() => 1),
       config: DEFAULT_LOG_STREAM_CONFIG,
       now: new Date(100 * 60_000),
-      flushIntervalMs: 500,
     });
     expect(plan.errorDelta).toBe(0);
     expect(plan.affectedErrorMinutes).toEqual([]);

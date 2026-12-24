@@ -1,6 +1,6 @@
 import type { SystemHealthStatus } from "@checkstack/healthcheck-common";
 import { healthStatusToKind } from "@checkstack/healthcheck-common";
-import { STATUS_RANK, type StatusKind } from "@checkstack/common";
+import { countLabel, STATUS_RANK, type StatusKind } from "@checkstack/common";
 
 /**
  * Pure helpers for the Health checks index (Monitors > Health checks): the
@@ -56,8 +56,8 @@ export type HealthMatrix = Record<
 export interface CheckRollup {
   /** Worst status over every system the check runs on. */
   kind: StatusKind;
-  /** How many systems report this check. */
-  systemCount: number;
+  /** The systems that report this check, the worst one first. */
+  systemIds: string[];
   /** Most recent run across those systems. */
   lastRunAt?: Date;
 }
@@ -75,7 +75,7 @@ export function rollupByCheck({
   environmentId: string | undefined;
 }): Map<string, CheckRollup> {
   const byCheck = new Map<string, CheckRollup>();
-  for (const system of Object.values(matrix)) {
+  for (const [systemId, system] of Object.entries(matrix)) {
     const entries = environmentId
       ? (system.environments[environmentId]?.checkStatuses ?? [])
       : system.checkStatuses;
@@ -85,14 +85,15 @@ export function rollupByCheck({
       if (!previous) {
         byCheck.set(entry.configurationId, {
           kind,
-          systemCount: 1,
+          systemIds: [systemId],
           lastRunAt: entry.lastRunAt,
         });
         continue;
       }
+      const worse = STATUS_RANK[kind] > STATUS_RANK[previous.kind];
       byCheck.set(entry.configurationId, {
-        kind: STATUS_RANK[kind] > STATUS_RANK[previous.kind] ? kind : previous.kind,
-        systemCount: previous.systemCount + 1,
+        kind: worse ? kind : previous.kind,
+        systemIds: worse ? [systemId, ...previous.systemIds] : [...previous.systemIds, systemId],
         lastRunAt: latest({ a: previous.lastRunAt, b: entry.lastRunAt }),
       });
     }
@@ -104,6 +105,42 @@ function latest({ a, b }: { a?: Date; b?: Date }): Date | undefined {
   if (!a) return b;
   if (!b) return a;
   return a.getTime() >= b.getTime() ? a : b;
+}
+
+/** One read asks for this many checks at most (`latestFailureOf`). */
+const MAX_FAILURES = 100;
+
+/** The failing checks whose reason the list shows, each on its worst system; paused ones left out. */
+export function failuresToExplain({
+  rollups,
+  pausedIds,
+}: {
+  rollups: ReadonlyMap<string, CheckRollup>;
+  pausedIds: ReadonlySet<string>;
+}): Array<{ configurationId: string; systemId: string }> {
+  return [...rollups]
+    .filter(([id, { kind }]) => (kind === "down" || kind === "degraded") && !pausedIds.has(id))
+    .toSorted(([, a], [, b]) => STATUS_RANK[b.kind] - STATUS_RANK[a.kind])
+    .slice(0, MAX_FAILURES)
+    .flatMap(([configurationId, { systemIds }]) =>
+      systemIds[0] ? [{ configurationId, systemId: systemIds[0] }] : [],
+    );
+}
+
+/** The Systems cell: the name of the only system, else how many. */
+export function systemsCell({
+  systemIds,
+  systemNames,
+}: {
+  systemIds: readonly string[];
+  systemNames: ReadonlyMap<string, string>;
+}): { text: string; systemId?: string } {
+  const [only] = systemIds;
+  if (only === undefined) return { text: "None" };
+  const name = systemIds.length === 1 ? systemNames.get(only) : undefined;
+  return name
+    ? { text: name, systemId: only }
+    : { text: countLabel({ count: systemIds.length, singular: "system" }) };
 }
 
 /**

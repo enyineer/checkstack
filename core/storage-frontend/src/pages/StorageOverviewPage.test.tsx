@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "bun:test";
 import {
   act,
   cleanup,
+  fireEvent,
   mockApi,
   renderPlugin,
   userPersona,
@@ -23,7 +24,7 @@ const adapter = (
   overrides: Partial<AdapterInfo> & { id: string },
 ): AdapterInfo => ({
   displayName: overrides.id,
-  description: "An adapter",
+  description: "Keeps files",
   sizeClasses: ["small", "large"],
   capabilities: {
     maxObjectBytes: null,
@@ -42,7 +43,7 @@ const adapter = (
 
 const postgres = adapter({
   id: "postgres",
-  displayName: "Postgres",
+  displayName: "PostgreSQL",
   sizeClasses: ["small"],
   capabilities: {
     maxObjectBytes: 25 * 1024 * 1024,
@@ -136,14 +137,18 @@ const render = (data: StorageOverview) =>
   });
 
 describe("Settings > Storage", () => {
-  it("says large-file storage is not configured and never offers Postgres for it", async () => {
+  it("says that large files have no place to go, once, and never offers PostgreSQL for them", async () => {
     const view = await render(overview());
     expect(
-      await view.findByText("No large-file storage is configured"),
+      await view.findByText("Large files have no place to go"),
     ).toBeTruthy();
+    expect(view.getByText("Choose Local folder below.")).toBeTruthy();
     expect(
-      view.getByText("Postgres holds small files only (25 MB per file)."),
+      view.getByText("PostgreSQL stores small files only (up to 25 MB each)."),
     ).toBeTruthy();
+    expect(view.getByLabelText("Where new small files go")).toBeTruthy();
+    expect(view.getByText("Can store large files")).toBeTruthy();
+    expect(view.container.textContent).not.toMatch(/adapter|size class|multipart|instance/i);
     expect(view.getByText("Large files")).toBeTruthy();
   });
 
@@ -216,13 +221,12 @@ describe("Settings > Storage", () => {
       }),
     );
     expect(await view.findByText(/Move 3 files to Local folder/)).toBeTruthy();
-    const cleanUp = view.getByRole("button", {
-      name: /Clean up unused files/,
-    }) as HTMLButtonElement;
-    expect(cleanUp.disabled).toBe(true);
+    // This feature does not say what it still uses, so there is nothing to press.
+    expect(view.queryByRole("button", { name: "Clean up unused files" })).toBeNull();
+    expect(view.getByText(/its files are never cleaned up/)).toBeTruthy();
   });
 
-  it("warns, naming who cannot see whom, when instances do not share the folder", async () => {
+  it("warns, naming who cannot see whom, when servers do not share the folder", async () => {
     const pod = (podId: string, missing: string[]) => ({
       podId,
       thisPod: podId === "pod-a",
@@ -237,7 +241,7 @@ describe("Settings > Storage", () => {
             adapterId: "local",
             sizeClasses: ["large"],
             allVisible: false,
-            warning: "Mount the same shared volume on every instance.",
+            warning: "Mount the same shared folder on every server.",
             pods: [pod("pod-a", ["pod-b"]), pod("pod-b", ["pod-a"])],
           },
         ],
@@ -245,14 +249,14 @@ describe("Settings > Storage", () => {
     );
     expect(
       await view.findByText(
-        "2 of 2 instances cannot see the files of the others.",
+        "2 of 2 servers cannot see the files of the others.",
       ),
     ).toBeTruthy();
     expect(view.container.textContent).toMatch(/This server cannot see pod-b/);
     expect(view.container.textContent).toMatch(/pod-b cannot see pod-a/);
   });
 
-  it("shows success when every instance sees the folder", async () => {
+  it("shows success when every server sees the folder", async () => {
     const pod = (podId: string) => ({
       podId,
       thisPod: false,
@@ -273,7 +277,7 @@ describe("Settings > Storage", () => {
       }),
     );
     expect(
-      await view.findByText("All 2 instances see the same folder."),
+      await view.findByText("All 2 servers see the same folder."),
     ).toBeTruthy();
   });
 
@@ -306,7 +310,132 @@ describe("Settings > Storage", () => {
   });
 });
 
-describe("Settings > Storage > adapter setup", () => {
+describe("Settings > Storage: clean-up", () => {
+  const cleanUpButton = "Clean up unused files";
+
+  it("is a plain button that asks first", async () => {
+    const view = await render(overview());
+    const button = await view.findByRole("button", { name: cleanUpButton });
+    // Plain look: red is for what always takes something away.
+    expect(button.className).not.toMatch(/destructive|status-down|danger/);
+    await act(async () => button.click());
+    expect(await view.findByText(/no longer uses are deleted/)).toBeTruthy();
+    expect(view.calls.some((call) => call.procedure === "runGc")).toBe(false);
+  });
+
+  it("is not there when nothing is stored", async () => {
+    const empty = overview();
+    empty.namespaces = empty.namespaces.map((namespace) => ({
+      ...namespace,
+      objects: 0,
+      bytes: 0,
+      byAdapter: [],
+    }));
+    const view = await render(empty);
+    expect(await view.findByText("Script packages")).toBeTruthy();
+    expect(view.queryByRole("button", { name: cleanUpButton })).toBeNull();
+  });
+});
+
+describe("Settings > Storage: one server", () => {
+  it("says nothing about a shared folder", async () => {
+    const view = await render(
+      overview({
+        visibility: [
+          {
+            adapterId: "local",
+            sizeClasses: ["large"],
+            allVisible: true,
+            pods: [
+              {
+                podId: "a",
+                thisPod: true,
+                lastSeenAt: new Date(),
+                seesPodIds: ["a"],
+                missingPodIds: [],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    expect(await view.findByText("Storage options")).toBeTruthy();
+    expect(view.queryByText("Shared folder")).toBeNull();
+  });
+});
+
+describe("Settings > Storage > one option", () => {
+  it("says that an unknown address does not exist and leads back", async () => {
+    const view = await renderPlugin({
+      ui: <AdapterSetup adapterId="nope" />,
+      as: admin,
+      apis: [mockApi(StorageApi, { getOverview: async () => overview() })],
+    });
+    expect(await view.findByText(/storage option/i)).toBeTruthy();
+    expect(view.getByRole("link", { name: /storage/i })).toBeTruthy();
+    expect(view.queryByRole("button", { name: /Save/ })).toBeNull();
+  });
+
+  it("asks before the folder changes while files are stored in it", async () => {
+    const stored = overview();
+    stored.adapters = [
+      postgres,
+      {
+        ...local,
+        configured: true,
+        config: { directory: "/data/a" },
+        configSchema: {
+          type: "object",
+          properties: { directory: { type: "string", title: "Folder" } },
+        },
+      },
+    ];
+    stored.namespaces = stored.namespaces.map((namespace) => ({
+      ...namespace,
+      byAdapter: [{ adapterId: "local", objects: 2, bytes: 2048 }],
+    }));
+    const view = await renderPlugin({
+      ui: <AdapterSetup adapterId="local" />,
+      as: admin,
+      apis: [mockApi(StorageApi, { getOverview: async () => stored })],
+    });
+    const folder = (await view.findByLabelText(/Folder/)) as HTMLInputElement;
+    act(() => {
+      folder.focus();
+      fireEvent.focusIn(folder);
+    });
+    fireEvent.change(folder, { target: { value: "/data/b" } });
+    fireEvent.keyUp(folder);
+    const save = await view.findByRole("button", { name: /^Save/ });
+    await act(async () => save.click());
+    expect(await view.findByText("Update Local folder?")).toBeTruthy();
+    expect(view.getByText(/2 files are stored with the current settings/)).toBeTruthy();
+    expect(view.calls.some((call) => call.procedure === "saveAdapterConfig")).toBe(false);
+  });
+
+  it("tests an option before new files go there, and changes nothing when it fails", async () => {
+    const view = await renderPlugin({
+      ui: <AdapterSetup adapterId="local" />,
+      as: admin,
+      apis: [
+        mockApi(StorageApi, {
+          getOverview: async () => overview(),
+          testAdapter: async () => ({
+            ok: false,
+            message: "Could not write a file: AccessDenied",
+            steps: [],
+          }),
+        }),
+      ],
+    });
+    const use = await view.findByRole("button", { name: "Use for large files" });
+    await act(async () => use.click());
+    expect(
+      await view.findByText("Local folder did not pass its test, so nothing was changed"),
+    ).toBeTruthy();
+    expect(view.calls.some((call) => call.procedure === "selectAdapter")).toBe(false);
+  });
+
   it("names the failing step of a connection test and the message it gave", async () => {
     const view = await renderPlugin({
       ui: <AdapterSetup adapterId="local" />,
@@ -316,7 +445,7 @@ describe("Settings > Storage > adapter setup", () => {
           getOverview: async () => overview(),
           testAdapter: async () => ({
             ok: false,
-            message: "The write step failed: AccessDenied",
+            message: "Could not write a file: AccessDenied",
             steps: [
               { name: "connect", ok: true, durationMs: 1 },
               {
@@ -332,12 +461,12 @@ describe("Settings > Storage > adapter setup", () => {
     });
     const run = await view.findByRole("button", { name: "Run test" });
     await act(async () => run.click());
-    expect(await view.findByText("Write a probe file")).toBeTruthy();
+    expect(await view.findByText("Write a test file")).toBeTruthy();
     expect(view.getByText("AccessDenied")).toBeTruthy();
     expect(view.getByText("Connect")).toBeTruthy();
   });
 
-  it("shows an info panel instead of a form for the Postgres adapter, and only offers small files", async () => {
+  it("shows an info panel instead of a form for PostgreSQL, and only offers small files", async () => {
     const view = await renderPlugin({
       ui: <AdapterSetup adapterId="postgres" />,
       as: admin,

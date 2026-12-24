@@ -6,6 +6,7 @@ import {
   AccordionItem,
   AccordionTrigger,
   Badge,
+  Button,
   DynamicForm,
   cn,
   usePerformance,
@@ -43,7 +44,7 @@ interface AnomalyFieldOverridesEditorProps {
  * (`anomalyFieldConfigForm` in anomaly-common, the same schema the API, the
  * AI tools and GitOps validate with) rendered by the shared field system,
  * showing the field's effective values; changing a value writes an override,
- * Reset drops it.
+ * "Use the default settings" drops it.
  */
 export function AnomalyFieldOverridesEditor({
   title,
@@ -128,68 +129,42 @@ function FieldOverrideRow({
         overridden ? "border-primary/40" : "border-border/60",
       )}
     >
-      <AccordionTrigger className="px-5 py-4 hover:no-underline">
-        <div className="mr-4 flex flex-1 items-center justify-between gap-4">
-          <div className="min-w-0 space-y-0.5 text-left">
-            {/* Label first (what a person calls the field), its check item
-                and the stored result path secondary. */}
-            <div
-              className={cn(
-                "text-sm font-semibold tracking-tight",
-                overridden && "text-primary",
-              )}
-            >
-              {meta.label}
-              {meta.source && (
-                <span className="ml-1.5 font-normal text-muted-foreground">
-                  ({meta.source})
-                </span>
-              )}
-            </div>
-            <div className="truncate font-mono text-xs text-muted-foreground" title={meta.path}>
-              {meta.path}
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            {overridden && canReset && (
-              <span
-                role="button"
-                tabIndex={0}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onChange();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.preventDefault();
-                  event.stopPropagation();
-                  onChange();
-                }}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
-                title="Reset this field to its defaults"
-              >
-                <RotateCcw className="h-3 w-3" />
-                Reset
-              </span>
+      <AccordionTrigger className="gap-3 px-3 py-4 hover:no-underline sm:px-5">
+        <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <span
+            className={cn(
+              "min-w-0 break-words text-left text-sm font-semibold tracking-tight",
+              overridden && "text-primary",
             )}
-            {overridden ? (
-              <Badge variant={value.enabled === false ? "secondary" : "default"} className="text-xs font-semibold">
-                {value.enabled === false ? "Ignored" : "Custom"}
-              </Badge>
-            ) : (
-              <Badge variant="outline" className="text-xs font-semibold">
-                Default
-              </Badge>
+          >
+            {meta.label}
+            {meta.source && (
+              <span className="ml-1.5 font-normal text-muted-foreground">({meta.source})</span>
             )}
-          </div>
-        </div>
+          </span>
+          {overridden ? (
+            <Badge variant={value.enabled === false ? "secondary" : "default"} className="text-xs font-semibold">
+              {value.enabled === false ? "Ignored" : "Custom"}
+            </Badge>
+          ) : (
+            <Badge variant="outline" className="text-xs font-semibold">
+              Default
+            </Badge>
+          )}
+        </span>
       </AccordionTrigger>
 
-      <AccordionContent className="border-t border-border/40 px-5 pb-5 pt-2">
+      <AccordionContent className="border-t border-border/40 px-3 pb-5 pt-2 sm:px-5">
         <div className="mt-4 space-y-5">
           <p className="rounded-md border border-border/40 bg-surface-inset px-3 py-2 text-xs leading-relaxed text-muted-foreground">
             {fieldSummary({ meta, value })}
           </p>
+          {overridden && canReset && (
+            <Button type="button" variant="secondary" size="sm" onClick={() => onChange()}>
+              <RotateCcw className="h-3.5 w-3.5" />
+              Use the default settings
+            </Button>
+          )}
           <fieldset disabled={disabled} className="min-w-0 disabled:opacity-60">
             <DynamicForm
               schema={schema}

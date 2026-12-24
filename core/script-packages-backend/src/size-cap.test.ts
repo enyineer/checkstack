@@ -13,7 +13,7 @@ describe("evaluateSizeCap", () => {
   test("warns between warn and block", () => {
     const v = evaluateSizeCap({ totalSizeBytes: 200 * 1024 * 1024, cap });
     expect(v.level).toBe("warn");
-    if (v.level !== "ok") expect(v.message).toContain("200.0MB");
+    if (v.level !== "ok") expect(v.message).toContain("200 MB");
   });
 
   test("blocks above the block threshold", () => {

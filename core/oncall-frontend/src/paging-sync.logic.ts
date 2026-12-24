@@ -4,12 +4,12 @@ import type {
   PagingSyncTarget,
 } from "@checkstack/oncall-common";
 
-/** What the person fills in to point pages at an external incident system. */
+/** What the person fills in to send on-call alerts to another tool. */
 export interface TargetDraft {
   name: string;
   providerId: string;
   connectionId: string;
-  /** The service in the external system; empty = the provider's default. */
+  /** The service in the other tool; empty = the provider's default. */
   externalServiceId: string;
 }
 
@@ -24,7 +24,7 @@ export const emptyTargetDraft = (): TargetDraft => ({
 export function targetDraftIssues({ draft }: { draft: TargetDraft }): string[] {
   const issues: string[] = [];
   if (!draft.providerId)
-    issues.push("Choose the incident tool to mirror pages to.");
+    issues.push("Choose the tool to send on-call alerts to.");
   else if (!draft.connectionId)
     issues.push("Choose the connection to sign in with.");
   if (draft.name.trim().length === 0) issues.push(requiredMessage({ field: "name" }));
@@ -72,22 +72,13 @@ export function syncProviderLabel({
   return local.charAt(0).toUpperCase() + local.slice(1);
 }
 
-/** "Prod pager: PagerDuty, service P123, paused" in one line for confirmations. */
+/** "Prod pager (PagerDuty)": a synced tool in a question. */
 export function describeTarget({
   target,
   providers,
 }: {
-  target: Pick<
-    PagingSyncTarget,
-    "name" | "providerId" | "externalServiceId" | "enabled"
-  >;
+  target: Pick<PagingSyncTarget, "name" | "providerId">;
   providers: ReadonlyArray<Pick<PagingSyncProviderInfo, "id" | "label">>;
 }): string {
-  const parts = [
-    syncProviderLabel({ providerId: target.providerId, providers }),
-  ];
-  if (target.externalServiceId)
-    parts.push(`service ${target.externalServiceId}`);
-  if (!target.enabled) parts.push("paused");
-  return `${target.name}: ${parts.join(", ")}`;
+  return `${target.name} (${syncProviderLabel({ providerId: target.providerId, providers })})`;
 }

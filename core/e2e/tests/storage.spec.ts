@@ -9,9 +9,9 @@ import { ADMIN_STORAGE_STATE } from "./support/auth";
  * Authenticated E2E for Settings > Platform > Storage (run as admin).
  *
  * Covers the whole admin flow on the real backend and database: the page shows
- * the default state (small files in Postgres, no large-file storage), an
+ * the default state (small files in PostgreSQL, no large-file storage), an
  * administrator sets up a local folder, runs the connection test, uses it for
- * large files, and the Script packages page reports where its archives live.
+ * large files, and the Script packages page reports where packages live.
  * The S3 setup page is covered with an unreachable endpoint, so the failing
  * step is named instead of a vague error.
  *
@@ -60,7 +60,7 @@ test.afterAll(async ({ browser, baseURL }) => {
 });
 
 test.describe("Storage settings", () => {
-  test("shows small files in Postgres and no large-file storage by default", async ({
+  test("shows small files in PostgreSQL and no large-file storage by default", async ({
     page,
   }) => {
     await page.goto("/settings/storage", { timeout: NAV_TIMEOUT });
@@ -75,42 +75,42 @@ test.describe("Storage settings", () => {
       small.getByRole("heading", { name: "Small files" }),
     ).toBeVisible();
     await expect(small.getByText("Ready")).toBeVisible();
-    await expect(small.getByLabel("Adapter for the small class")).toContainText(
-      "Postgres",
+    await expect(small.getByLabel("Where new small files go")).toContainText(
+      "PostgreSQL",
     );
 
     const large = page.getByTestId("class-large");
     await expect(
-      large.getByText("No large-file storage is configured").first(),
+      large.getByText("Large files have no place to go").first(),
     ).toBeVisible();
-    await expect(large.getByText("Not configured")).toBeVisible();
+    await expect(large.getByText("Not set up")).toBeVisible();
 
-    // The library lists every installed adapter, each with what it needs.
-    for (const name of ["Postgres", "Local folder", "S3-compatible storage"]) {
+    // The library lists every installed storage option, each with what it needs.
+    for (const name of ["PostgreSQL", "Local folder", "S3-compatible storage"]) {
       await expect(
         page.getByRole("heading", { name, exact: true }).first(),
       ).toBeVisible();
     }
   });
 
-  test("does not offer Postgres for large files and explains why", async ({
+  test("does not offer PostgreSQL for large files and explains why", async ({
     page,
   }) => {
     await page.goto("/settings/storage", { timeout: NAV_TIMEOUT });
     const large = page.getByTestId("class-large");
-    await large.getByLabel("Adapter for the large class").click();
+    await large.getByLabel("Where new large files go").click();
     await expect(
       page.getByRole("option", { name: /Local folder/ }),
     ).toBeVisible();
     await expect(
       page.getByRole("option", { name: /S3-compatible/ }),
     ).toBeVisible();
-    await expect(page.getByRole("option", { name: /^Postgres/ })).toHaveCount(
+    await expect(page.getByRole("option", { name: /^PostgreSQL/ })).toHaveCount(
       0,
     );
     await page.keyboard.press("Escape");
     await expect(
-      large.getByText("Postgres holds small files only"),
+      large.getByText("PostgreSQL stores small files only"),
     ).toBeVisible();
   });
 
@@ -134,17 +134,17 @@ test.describe("Storage settings", () => {
     await expect(steps).toBeVisible({ timeout: NAV_TIMEOUT });
     for (const step of [
       "Connect",
-      "Write a probe file",
+      "Write a test file",
       "Read it back",
-      "Compare the bytes",
-      "Delete the probe file",
-      "Instance marker",
+      "Compare the content",
+      "Delete the test file",
+      "Leave a mark for the other servers",
     ]) {
       await expect(steps.getByText(step, { exact: true })).toBeVisible();
     }
     await expect(
       page
-        .getByText(/Wrote, read back, verified and deleted a probe object/)
+        .getByText(/Wrote, read back, compared and deleted a test file/)
         .first(),
     ).toBeVisible();
 
@@ -163,7 +163,7 @@ test.describe("Storage settings", () => {
     await expect(large.getByText("Ready")).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
-    await expect(large.getByLabel("Adapter for the large class")).toContainText(
+    await expect(large.getByLabel("Where new large files go")).toContainText(
       "Local folder",
     );
   });
@@ -181,12 +181,12 @@ test.describe("Storage settings", () => {
     await page.getByLabel(/^Access key id/).fill("e2e-access-key");
     await page.getByLabel(/^Secret access key/).fill("e2e-secret-key");
     await page.getByRole("button", { name: "Run test" }).click();
-    await expect(page.getByText(/The write step failed/).first()).toBeVisible({
+    await expect(page.getByText(/Could not write a file/).first()).toBeVisible({
       timeout: NAV_TIMEOUT,
     });
   });
 
-  test("the Postgres adapter needs no settings", async ({ page }) => {
+  test("PostgreSQL needs no settings", async ({ page }) => {
     await page.goto("/settings/storage/adapter/storage-postgres.postgres", {
       timeout: NAV_TIMEOUT,
     });
@@ -209,16 +209,21 @@ test.describe("Storage settings", () => {
     expect(overflow).toBeLessThanOrEqual(1);
   });
 
-  test("Script packages says where its archives are stored", async ({
+  test("Script packages says where they are stored", async ({
     page,
   }) => {
+    // Without an allowed package the page shows its first step only.
+    const added = await page.request.post("/api/script-packages/addPackage", {
+      data: { json: { name: "e2e-storage-probe", version: "1.0.0" } },
+    });
+    expect(added.ok(), await added.text()).toBeTruthy();
     await page.goto("/settings/script-packages", { timeout: NAV_TIMEOUT });
     await page
-      .getByRole("button", { name: "Where archives are stored" })
+      .getByRole("button", { name: "Where packages are stored" })
       .click();
     const summary = page.getByTestId("package-storage-summary");
     await expect(summary).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(summary).toContainText("Postgres");
+    await expect(summary).toContainText("PostgreSQL");
     await expect(
       page.getByRole("link", { name: "Open storage settings" }),
     ).toBeVisible();

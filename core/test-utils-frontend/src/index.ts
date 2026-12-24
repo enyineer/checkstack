@@ -50,6 +50,9 @@ export {
   type RecordedCall,
 } from "./gate-harness";
 
+// The top bar's environment and time range, for pages that read them.
+export { TestGlobalScope } from "./test-global-scope";
+
 // Mount a plugin's page or extension as a persona, over the real query layer.
 export {
   provideApi,

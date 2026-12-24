@@ -8,8 +8,8 @@ export const {{localNameCamel}}ConfigForm = defineForm(
   z.object({
     maxObjectMegabytes: field
       .number({
-        label: "Largest object",
-        description: "The largest single object this adapter accepts, in megabytes",
+        label: "Largest file",
+        description: "The largest single file this adapter accepts, in megabytes",
         section: "limits",
       })
       .int()
@@ -55,7 +55,7 @@ export const {{localNameCamel}}Adapter = defineStorageAdapter({
   },
   requirements: ["Nothing: it only needs memory"],
   pros: ["No extra service to run"],
-  cons: ["Files are lost when the process restarts and are not shared between instances"],
+  cons: ["Files are lost when the process restarts and are not shared between servers"],
   config: new Versioned({ version: 1, schema: {{localNameCamel}}ConfigSchema }),
   connect: ({ config }) =>
     createMemoryBackend({ maxObjectBytes: config.maxObjectMegabytes * 1024 * 1024 }),

@@ -5,6 +5,7 @@ import {
 } from "@checkstack/dashboards-common";
 import { useSlotExtensions } from "@checkstack/frontend-api";
 import { useMemo } from "react";
+import { LayoutDashboard, SquareDashed, type LucideIcon } from "lucide-react";
 
 /**
  * Starter layouts offered when creating a dashboard. The dashboards plugin owns
@@ -16,6 +17,7 @@ export interface DashboardTemplate {
   id: string;
   label: Text;
   description: Text;
+  icon: LucideIcon;
   panels: Panel[];
 }
 
@@ -25,12 +27,14 @@ export const DASHBOARD_TEMPLATE_SHELLS: readonly Omit<DashboardTemplate, "panels
     id: "blank",
     label: "Blank",
     description: "Start with an empty canvas and add panels yourself.",
+    icon: SquareDashed,
   },
   {
     id: "overview",
     label: "Service overview",
     description:
       "Starter panels: health status, success rate, failures, SLOs and latency.",
+    icon: LayoutDashboard,
   },
 ];
 

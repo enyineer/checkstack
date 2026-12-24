@@ -147,7 +147,7 @@ function RunHistory({ systemId, configurationId, runs }: {
         <Sheet open={!!runId} onOpenChange={(open) => !open && clearSelection()}>
           <SheetContent size="xl">
             <SheetHeader>
-              <SheetTitle>Run detail</SheetTitle>
+              <SheetTitle>{selectedTitle}</SheetTitle>
             </SheetHeader>
             <SheetBody>
               {runId && <MyDetailPanel runId={runId} />}

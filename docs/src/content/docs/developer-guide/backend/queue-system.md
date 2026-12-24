@@ -367,7 +367,7 @@ Each call of `createPod` is one process of a cluster: return a new plugin object
 
 | Field | Meaning |
 | --- | --- |
-| `pending` | Could run now but has not started. This is the queue lag the platform alerts on. |
+| `pending` | Could run now but has not started. These are the waiting jobs the platform alerts on. |
 | `delayed` | Not due yet: a start delay, the wait before a retry, the next run of a schedule. |
 | `processing` | Running. |
 | `completed`, `failed` | Finished ones the backend still remembers. |

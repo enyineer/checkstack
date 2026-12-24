@@ -21,7 +21,9 @@ Data sources return one of three kinds of data, and each visualization prefers a
 
 The **Text** visualization needs no query and renders markdown, which is handy for runbook links and section headers. A panel with an empty title drops its header row.
 
-**Widgets** are the ready-made sections of the start page (welcome, system health, announcements, upcoming maintenance, recent activity, and any a plugin adds). In edit mode, click **Add widget** to place one on any dashboard. A widget loads its own data and grows or shrinks with its content.
+**Ready-made panels** need no query: welcome, system health, announcements, upcoming maintenance, recent activity, and any a plugin adds. In edit mode, open **Add** and pick **Ready-made panel** to place one on any dashboard. It grows or shrinks with its content.
+
+A panel says when it cannot show everything. **No data** means that nothing was recorded in the time range, **No access** means that you may not read the data, and a failed panel offers **Try again**. When only one of several queries fails, the panel draws the others and names the missing query in a line below.
 
 ## Built-in data sources
 
@@ -29,7 +31,7 @@ The **Text** visualization needs no query and renders markdown, which is handy f
 |-------------|-----------------|
 | Health check metrics | Latency (avg, p95, min, max), success rate, run count or failures per check over time. |
 | Health check status | One row per check with its current status, last run and failing slices. |
-| SLOs | Objective status, availability over time, or remaining error budget. |
+| SLOs | Status of each SLO, availability over time, or downtime left. |
 | Metric streams | A metric series with label filters, an aggregation (avg, sum, min, max, last, count, rate) and an optional group-by label. |
 | Log streams | Recent log events, log volume by severity, or pattern counts. |
 | Trace streams | Throughput, errors, error rate, latency (avg, p95, max) or recent traces. |
@@ -47,15 +49,18 @@ Each dashboard stores a default time range and refresh interval in its settings,
 ## Building a dashboard
 
 1. Click **New dashboard**, choose the system and a title, and start from **Blank**, the **Service overview** template, or **Import JSON**.
-2. The dashboard opens in edit mode. Open **Add** and pick **Panel** (a chart, stat, table or logs), **Widget** (a ready-made section such as System health), **Section header** or **Divider**. To change an existing panel, choose **Edit** in its menu.
+2. The dashboard opens in edit mode. Open **Add** and pick **Panel** (a chart, stat, table or logs), **Ready-made panel** (such as System health), **Section header** or **Divider**. To change an existing panel, choose **Edit** in its menu.
 3. In the panel editor, add queries, pick a visualization on the right and tune its options: unit, decimals, thresholds, legend, stacking and more. The preview updates live.
-4. Click **Apply**, drag panels by their header and resize them from the corner, then **Save**.
+4. Click **Apply**, drag panels by their header and resize them from the corner, then **Save changes** in the bar at the bottom. Checkstack asks before you leave the page with unsaved changes.
+
+> [!NOTE]
+> On a phone, panels stand below each other. You can add, edit and remove them there, but moving and resizing needs a wider screen. Charts keep their height, every other panel is as tall as its content.
 
 ### Layout and sizing
 
-The grid has 24 columns, so a panel can span the full width, half (12), a third (8), a quarter (6) or a sixth (4), or anything in between. Widgets adapt their content to the width you give them.
+The grid has 24 columns, so a panel can span the full width, half (12), a third (8), a quarter (6) or a sixth (4), or anything in between. Ready-made panels adapt their content to the width you give them.
 
-- **Widget height**: by default a widget grows and shrinks with its content (**Fit**), and widgets side by side share one row height. Drag a widget's bottom edge to give it a fixed height instead; it then scrolls inside. Click **Fixed** in its edit header to go back to **Fit**.
+- **Height of ready-made panels**: by default they grow and shrink with their content (**Fit**), and panels side by side share one row height. Drag the bottom edge to set a fixed height instead; the panel then scrolls inside. Click **Fixed** in its edit header to go back to **Fit**.
 - **Section headers** label the row below them with the panel title and an optional subtitle. Pick small, medium or large text, left or centered, with or without a line.
 - **Dividers** draw a solid, dashed or dotted line between groups. Give one a title to show a label in the middle.
 
@@ -66,7 +71,7 @@ Thresholds color values by status (**Up**, **Degraded**, **Down**, or a neutral 
 
 ## Ad-hoc queries
 
-**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **New dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. The [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
+**Explore > Dashboards > Query** (`/dashboards/explore`) runs one data-source query without a dashboard: pick the data source, the system and the query, choose how to show it, and watch the preview. **New dashboard** opens the new-dashboard dialog with that panel as the dashboard's content. [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) opens this page pre-filled through **Open as query**, and the link carries the query, so you can share it:
 
 ```text
 /dashboards/explore?ds=logstream.logs&q=<encoded query>&system=<system id>
@@ -93,21 +98,21 @@ Choose **No system (global dashboard)** when you create a dashboard to build one
 To pin a dashboard:
 
 - On Home, click **Add dashboard** (or **Add another dashboard**) and pick one or more dashboards you can view.
-- On a dashboard's page, open **Pin** and choose **Pin to home**.
+- On a dashboard's page, open **Pin to home** and choose who sees it: **Only for me** or **For everyone** (with the permission below).
 - In **Explore > Dashboards**, click the pin on a dashboard's tile.
 
 Each pinned dashboard shows its title, **Open** (its own page), arrows to move it up or down, and **Unpin**. A pinned dashboard on Home is read only and shows the time range saved with it; open it to edit it or change the range. You can pin up to 20 dashboards.
 
 ### Pins for everyone
 
-Admins with the **Pin dashboards for everyone** permission (`dashboards.home.manage`) set the default pins: what users who have not pinned their own dashboards see. Use **Pin for everyone...** on Home to add, order and remove them, or **Pin for everyone** in a dashboard's **Pin** menu.
+Admins with the **Pin dashboards for everyone** permission (`dashboards.home.manage`) set the default pins: what users who have not pinned their own dashboards see. Use **Pin for everyone...** on Home to add, order and remove them, or **For everyone** in a dashboard's **Pin to home** menu.
 
 When your Home shows these default pins, it says "Pinned for everyone by your admins". As soon as you add, move or unpin one, Home saves the result as your own list, and later changes to the default pins no longer apply to you. Click **Reset to the default** to drop your own list and follow the default pins again. Unpinning everything keeps an empty list of your own, so Home then shows no dashboard.
 
 If you lose access to a pinned dashboard, Home leaves it out. Deleting a dashboard removes it from every Home.
 
 > [!NOTE]
-> Before 1.0, Home had a **Dashboard** view with one home dashboard. On upgrade, your own home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first pin for everyone. The built-in default layout is gone; its widgets (Welcome, System health, Recent activity, ...) stay available for any dashboard.
+> Before 1.0, Home had a **Dashboard** view with one home dashboard. On upgrade, your own home dashboard becomes your first pin, and the organization-wide home dashboard becomes the first pin for everyone. The built-in default layout is gone; its panels (Welcome, System health, Recent activity, ...) stay available for any dashboard.
 
 ## Who can view a dashboard
 

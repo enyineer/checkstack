@@ -1,10 +1,7 @@
 import React from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import type { PageTimelineEvent } from "@checkstack/oncall-common";
-import {
-  DateTimeText,
-  EmptyHint,
-} from "@checkstack/ui";
+import { DateTimeText, EmptyHint } from "@checkstack/ui";
 import { groupTimeline } from "../pages.logic";
 
 const When: React.FC<{ at: Date }> = ({ at }) => (
@@ -16,15 +13,13 @@ const When: React.FC<{ at: Date }> = ({ at }) => (
   />
 );
 
-/** The page timeline, oldest first, deliveries grouped under the level they belong to. */
+/** The timeline of an on-call alert, oldest first, deliveries grouped under the step they belong to. */
 export const PageTimeline: React.FC<{
   events: readonly PageTimelineEvent[];
 }> = ({ events }) => {
   const entries = groupTimeline({ events });
   if (entries.length === 0) {
-    return (
-      <EmptyHint>Nothing has happened yet.</EmptyHint>
-    );
+    return <EmptyHint>Nothing has happened yet.</EmptyHint>;
   }
   return (
     <ol className="space-y-3" data-testid="page-timeline">

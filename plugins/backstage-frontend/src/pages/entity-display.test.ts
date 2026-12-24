@@ -13,9 +13,9 @@ describe("entityDisplayName", () => {
 });
 
 describe("directoryKeyLabel", () => {
-  test("names known keys and keeps the key", () => {
+  test("names known keys without the raw key", () => {
     expect(directoryKeyLabel({ key: "backstage.io/ldap-dn" })).toBe(
-      "LDAP distinguished name (backstage.io/ldap-dn)",
+      "LDAP distinguished name",
     );
   });
   test("passes unknown keys through", () => {

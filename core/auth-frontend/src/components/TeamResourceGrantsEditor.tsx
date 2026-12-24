@@ -173,7 +173,7 @@ export const TeamResourceGrantsEditor: React.FC<
 > = ({ teamId, teamName, memberCount, canManage, excludeTypes = [] }) => {
   const authClient = usePluginClient(AuthApi);
   const [addType, setAddType] = useState<string>("");
-  const [picked, setPicked] = useState<PickedResource>();
+  const [picked, setPicked] = useState<PickedResource | null>(null);
   const [addRole, setAddRole] = useState<TeamRole>("editor");
 
   const grantsRead = authClient.listSubjectRelations.useGatedQuery({ teamId });
@@ -190,7 +190,7 @@ export const TeamResourceGrantsEditor: React.FC<
 
   const addGrant = authClient.writeRelation.useMutation({
     toast: { ok: "Added to the team." },
-    onSuccess: () => setPicked(undefined),
+    onSuccess: () => setPicked(null),
   });
   const addError = addGrant.error
     ? userFacingErrorText({ error: addGrant.error, fallback: "Could not add it to the team." })
@@ -286,7 +286,7 @@ export const TeamResourceGrantsEditor: React.FC<
               value={addType}
               onValueChange={(next) => {
                 setAddType(next);
-                setPicked(undefined);
+                setPicked(null);
               }}
             >
               <SelectTrigger className="sm:w-44" aria-label="What kind of thing">

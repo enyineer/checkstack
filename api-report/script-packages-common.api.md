@@ -392,12 +392,12 @@ const scriptPackagesContract: { listPackages: ContractProcedureBuilderWithOutput
 
 ### scriptPackagesRoutes
 ```ts
-const scriptPackagesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "script-packages"; readonly group: "platform"; readonly label: "Script packages"; readonly description: "npm packages your scripts can import, and the sandbox scripts run in."; readonly icon: "Package"; readonly routes: { readonly page: "settings"; readonly section: "section"; readonly legacy: reado ...[len=1582 sha1=8bed4b601721]
+const scriptPackagesRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "script-packages"; readonly group: "platform"; readonly label: "Script packages"; readonly description: "Which npm packages scripts may import, and what scripts may do on the server."; readonly icon: "Package"; readonly routes: { readonly page: "settings"; readonly section: "section"; readonly legac ...[len=1677 sha1=bf8a013e449c]
 ```
 
 ### scriptPackagesSettingsPage
 ```ts
-const scriptPackagesSettingsPage: { readonly pluginId: string; readonly id: "script-packages"; readonly group: "platform"; readonly label: "Script packages"; readonly description: "npm packages your scripts can import, and the sandbox scripts run in."; readonly icon: "Package"; readonly routes: { readonly page: "settings"; readonly section: "section"; readonly legacy: readonly ["/script-packages"] ...[len=1556 sha1=946cd593e0f8]
+const scriptPackagesSettingsPage: { readonly pluginId: string; readonly id: "script-packages"; readonly group: "platform"; readonly label: "Script packages"; readonly description: "Which npm packages scripts may import, and what scripts may do on the server."; readonly icon: "Package"; readonly routes: { readonly page: "settings"; readonly section: "section"; readonly legacy: readonly ["/script-pa ...[len=1651 sha1=580ec2dec24e]
 ```
 
 ### scriptPackagesTarget

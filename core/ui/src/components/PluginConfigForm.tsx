@@ -72,10 +72,9 @@ export const PluginConfigForm: React.FC<PluginConfigFormProps> = ({
       {selectedPlugin && Object.keys(selectedPlugin.configSchema.properties ?? {}).length > 0 && (
         <div className="space-y-4">
           <div className="pt-4 border-t border-border">
-            <h3 className="text-lg font-semibold">Configuration</h3>
-            <p className="text-sm text-muted-foreground">
-              Configure the settings for {selectedPlugin.label}
-            </p>
+            <h3 className="text-base font-semibold">
+              Settings for {selectedPlugin.label}
+            </h3>
           </div>
 
           <DynamicForm

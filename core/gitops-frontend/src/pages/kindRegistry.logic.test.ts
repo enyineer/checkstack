@@ -40,6 +40,10 @@ describe("groupKinds", () => {
     expect(groups[1]?.kinds.map((k) => k.kind)).toEqual(["Group", "System"]);
   });
 
+  it("finds a kind by the name on the screen", () => {
+    expect(kindMatches({ kind: make({ kind: "HealthCheck" }), query: "health check" })).toBe(true);
+  });
+
   it("searches name, summary, plugin and extension namespace", () => {
     expect(groupKinds({ kinds, query: "reliability" })[0]?.kinds[0]?.kind).toBe("SLO");
     expect(kindMatches({ kind: kinds[1]!, query: "healthchecks" })).toBe(true);

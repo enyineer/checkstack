@@ -28,7 +28,7 @@ import {
   Shield,
   Lock,
   GitBranch,
-  ExternalLink,
+  ChevronRight,
 } from "lucide-react";
 import { Link } from "react-router";
 import {
@@ -556,7 +556,7 @@ export const TeamAccessEditor: React.FC<TeamAccessEditorProps> = ({
           title={`Open ${access.teamName} to manage its members`}
         >
           <span className="truncate">{access.teamName}</span>
-          <ExternalLink className="h-3 w-3 shrink-0 text-muted-foreground" />
+          <ChevronRight className="h-3 w-3 shrink-0 text-muted-foreground" />
         </Link>
       </div>
       <div className="flex items-center gap-2 shrink-0">

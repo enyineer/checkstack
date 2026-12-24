@@ -442,7 +442,7 @@ function ConnectionTestPanel({ onTest, disabled, disabledReason, idleHint, reset
 
 ### ConnectionTestPanelProps
 ```ts
-interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: string; resetKey?: string | number; className?: string; }
+interface ConnectionTestPanelProps { onTest: () => Promise<ConnectionTestResult>; disabled?: boolean; disabledReason?: string; idleHint?: React.ReactNode; resetKey?: string | number; className?: string; }
 ```
 
 ### ConnectionTestResult
@@ -522,12 +522,7 @@ const CountPill: React.FC<CountPillProps>
 
 ### CountPillProps
 ```ts
-interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
-```
-
-### CreateActionOwnerContext
-```ts
-const CreateActionOwnerContext: React.Context<{ claim: () => () => void; } | undefined>
+interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; problemWord?: string; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
 ```
 
 ### CreateCompletionProviderArgs
@@ -562,7 +557,7 @@ function DataTable<TData, TView extends string = string>({ data, columns, noun, 
 
 ### DataTableColumnFilter
 ```ts
-interface DataTableColumnFilter<TData> { filterValue?: (row: TData) => string; filterOptions?: readonly DataTableFacetOption[]; filterKind?: "select" | "pills"; filterLabel?: string; }
+interface DataTableColumnFilter<TData> { filterValue?: (row: TData) => string; filterOptions?: readonly DataTableFacetOption[]; filterKind?: "select" | "pills" | "search"; filterLabel?: string; }
 ```
 
 ### DataTableFacet
@@ -572,7 +567,7 @@ interface DataTableFacet<TData> extends DataTableFacetControl { value: (row: TDa
 
 ### DataTableFacetControl
 ```ts
-interface DataTableFacetControl { id: string; label: string; options: readonly DataTableFacetOption[]; disabled?: boolean; disabledReason?: string; kind?: "select" | "pills"; triggerClassName?: string; }
+interface DataTableFacetControl { id: string; label: string; options: readonly DataTableFacetOption[]; disabled?: boolean; disabledReason?: string; kind?: "select" | "pills" | "search"; triggerClassName?: string; }
 ```
 
 ### DataTableFacetOption
@@ -1295,16 +1290,6 @@ const Input: React.ForwardRefExoticComponent<InputProps & React.RefAttributes<HT
 interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> { invalid?: boolean; appearance?: "field" | "bare"; controlSize?: ControlSize; leadingIcon?: React.ReactNode; }
 ```
 
-### InstanceScopeBanner
-```ts
-const InstanceScopeBanner: ({ scope, subject, }: InstanceScopeBannerProps) => JSX.Element | null
-```
-
-### InstanceScopeBannerProps
-```ts
-interface InstanceScopeBannerProps { scope: "instance" | "cluster" | undefined; subject: string; }
-```
-
 ### JsonSchema
 ```ts
 type JsonSchema = JsonSchemaBase<JsonSchemaProperty> & { "x-sections"?: FormSection[]; };
@@ -1672,7 +1657,7 @@ type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
 
 ### PRESETS
 ```ts
-const PRESETS: { id: DateRangePreset; label: string; shortLabel: string; }[]
+const PRESETS: readonly { id: string; label: string; shortLabel: string; }[]
 ```
 
 ### Page
@@ -1732,7 +1717,7 @@ function Pagination({ page, totalPages, onPageChange, total, limit, pageSizes, o
 
 ### PaginationProps
 ```ts
-interface PaginationProps { page: number; totalPages: number; onPageChange: (page: number) => void; total?: number; limit?: number; pageSizes?: number[]; onPageSizeChange?: (limit: number) => void; showPageSize?: boolean; showTotal?: boolean; noun?: ListNoun; className?: string; }
+interface PaginationProps { page: number; totalPages: number; onPageChange: (page: number) => void; total?: number; limit?: number; pageSizes?: number[]; onPageSizeChange?: (limit: number) => void; showPageSize?: boolean; showTotal?: boolean; noun: ListNoun; className?: string; }
 ```
 
 ### PaginationState
@@ -1987,7 +1972,7 @@ interface ResultCustomViewProps { mode: ResultViewerMode; onPick?: (pick: Result
 
 ### ResultDiff
 ```ts
-interface ResultDiff { verdict?: { before: ResultEnvelope["verdict"]; after: ResultEnvelope["verdict"]; }; durationDeltaMs?: number; timings: TimingChange[]; headers: HeaderChange[]; values: ValueChange[]; rules: RuleFlip[]; sections: Array<{ id: string; label: string; change: "added" | "removed"; }>; truncated: boolean; }
+interface ResultDiff { verdict?: { before: ResultEnvelope["verdict"]; after: ResultEnvelope["verdict"]; }; durationDeltaMs?: number; headers: HeaderChange[]; values: ValueChange[]; rules: RuleFlip[]; sections: Array<{ id: string; label: string; change: "added" | "removed"; }>; truncated: boolean; }
 ```
 
 ### ResultHighlight
@@ -2113,11 +2098,6 @@ interface RuleFlip { ruleId: string; label: string; before: string; after: strin
 ### SEARCH_TRIGGER_LABEL
 ```ts
 const SEARCH_TRIGGER_LABEL: "Search..."
-```
-
-### SHELL_STICKY_TOP_CLASS
-```ts
-const SHELL_STICKY_TOP_CLASS: "top-[var(--shell-top-offset,0px)]"
 ```
 
 ### STEP_SELECTED_CLASS
@@ -2535,6 +2515,11 @@ interface ShellScrollDocument { querySelector: (selector: string) => Element | n
 interface ShellScrollMetrics { scrollTop: number; scrollHeight: number; clientHeight: number; viewportTop: number; }
 ```
 
+### ShowMoreRow
+```ts
+const ShowMoreRow: React.FC<{ hidden: number; } & ({ to: string; expanded?: undefined; onToggle?: undefined; } | { to?: undefined; expanded: boolean; onToggle: () => void; })>
+```
+
 ### ShownOnceDialog
 ```ts
 function ShownOnceDialog({ open, onOpenChange, noun, value, hint, details, command, children, }: ShownOnceDialogProps): React.ReactElement
@@ -2887,7 +2872,7 @@ const TABLE_QUERY_PARAM: "q"
 
 ### TabItem
 ```ts
-interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
+interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; problemWord?: string; totalNoun?: string; }; align?: "end"; href?: string; }
 ```
 
 ### TabPanel
@@ -3115,11 +3100,6 @@ interface TimelineItem { id: string; date: Date | string; }
 interface TimelineProps<T extends TimelineItem> { items: T[]; renderItem: (item: T, index: number) => React.ReactNode; renderDot?: (item: T, index: number) => React.ReactNode; sortOrder?: "asc" | "desc"; emptyTitle?: string; emptyDescription?: string; maxHeight?: string; showTimeline?: boolean; className?: string; }
 ```
 
-### TimingChange
-```ts
-interface TimingChange { id: string; label: string; before?: number; after?: number; deltaMs?: number; }
-```
-
 ### Toast
 ```ts
 const Toast: React.FC<ToastProps>
@@ -3235,16 +3215,6 @@ interface UseStepperResult { activeStep: number; isFirst: boolean; isLast: boole
 interface UseUnsavedChangesGuardOptions { dirty: boolean; unfinished?: Pick<ConfirmActionOptions, "name" | "effect">; }
 ```
 
-### UseUnsavedChangesOptions
-```ts
-interface UseUnsavedChangesOptions { isDirty: boolean; blockNavigation?: boolean; }
-```
-
-### UseUnsavedChangesResult
-```ts
-interface UseUnsavedChangesResult { isBlocked: boolean; confirmDiscard: () => void; cancelDiscard: () => void; markSaved: () => void; }
-```
-
 ### UserMenu
 ```ts
 const UserMenu: React.FC<UserMenuProps>
@@ -3252,12 +3222,12 @@ const UserMenu: React.FC<UserMenuProps>
 
 ### ValueChange
 ```ts
-interface ValueChange { sectionId: string; sectionLabel: string; path: string; change: ChangeKind; before?: unknown; after?: unknown; }
+interface ValueChange { sectionId: string; sectionLabel: string; path: string; label?: string; change: ChangeKind; before?: unknown; after?: unknown; }
 ```
 
 ### VariableChip
 ```ts
-interface VariableChip { name: string; description?: string; }
+interface VariableChip { name: string; label?: string; description?: string; }
 ```
 
 ### VariableChips
@@ -3375,6 +3345,11 @@ function configSaveErrors({ schema, error, fallback, }: { schema: JsonSchema; er
 const connectionTestResultSchema: z.ZodObject<{ ok: z.ZodBoolean; message: z.ZodString; details: z.ZodOptional<z.ZodString>; durationMs: z.ZodOptional<z.ZodNumber>; }, z.core.$strip>
 ```
 
+### contrastRatio
+```ts
+function contrastRatio({ fg, bg }: { fg: string; bg: string; }): number
+```
+
 ### controlHeight
 ```ts
 const controlHeight: "h-8 [@media(pointer:coarse)]:min-h-11"
@@ -3427,7 +3402,7 @@ function describeFormPart({ schema, values, part, keepExistingSecretFields, }: {
 
 ### detectPreset
 ```ts
-function detectPreset(range: DateRange): DateRangePreset
+function detectPreset(range: DateRange): string
 ```
 
 ### diffResultEnvelopes
@@ -3557,7 +3532,7 @@ function getDisplayIntlZone(): string | undefined
 
 ### getPresetRange
 ```ts
-function getPresetRange(preset: DateRangePreset): DateRange
+function getPresetRange(preset: string): DateRange
 ```
 
 ### getShellScrollElement
@@ -3965,11 +3940,6 @@ function useConnectorSetup({ prefix, mode, schema, value, stored, keptSecrets, i
 function useCopyToClipboard({ noun, resetMs, }?: UseCopyToClipboardOptions): UseCopyToClipboardResult
 ```
 
-### useCreateActionScope
-```ts
-function useCreateActionScope(): { visible: boolean; value: { claim: () => () => void; }; }
-```
-
 ### useDataTableFilters
 ```ts
 function useDataTableFilters({ facetIds, paramPrefix, debounceMs, }: { facetIds: readonly string[]; paramPrefix?: string; debounceMs?: number; }): DataTableFiltersApi
@@ -4155,11 +4125,6 @@ function useTimeZonePreference(): TimeZonePreference
 const useToast: () => ToastContextValue
 ```
 
-### useUnsavedChanges
-```ts
-function useUnsavedChanges({ isDirty, blockNavigation, }: UseUnsavedChangesOptions): UseUnsavedChangesResult
-```
-
 ### useUnsavedChangesGuard
 ```ts
 function useUnsavedChangesGuard({ dirty, unfinished, }: UseUnsavedChangesGuardOptions): UnsavedChangesGuard
@@ -4183,6 +4148,11 @@ function validateWithZod({ schema, jsonSchema, value, keepExistingSecretFields, 
 ### visibilityLabel
 ```ts
 function visibilityLabel({ visibility }: { visibility: string; }): string
+```
+
+### withFacetValue
+```ts
+function withFacetValue(state: DataTableFilterState, facetId: string, value: string): DataTableFilterState
 ```
 
 ### withToast

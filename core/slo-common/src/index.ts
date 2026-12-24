@@ -86,6 +86,7 @@ export {
   snapshotRangeStart,
 } from "./slo-objectives-frame";
 export * from "./status-kind";
+export * from "./describe";
 export * from "./tour";
 export {
   SLO_DIGEST_RESOURCE,

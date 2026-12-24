@@ -2,7 +2,11 @@ import React, { useState } from "react";
 import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
-import { settingsValueToStreamUpdate } from "@checkstack/telemetry-common";
+import {
+  settingsValueToStreamUpdate,
+  STREAM_KIND_WORDS,
+  type TelemetrySignal,
+} from "@checkstack/telemetry-common";
 import {
   Button,
   Dialog,
@@ -27,10 +31,8 @@ export interface CreateStreamInput {
 export interface CreateStreamDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The signal kind, lower case ("log", "metric", "trace"): names the dialog. */
-  kind: string;
-  /** One line on what the stream is for and how data reaches it. */
-  description: string;
+  /** What the stream keeps: names the dialog and says what comes next. */
+  signal: TelemetrySignal;
   /** The stream kind's create form (name, description, environment). */
   form: FormDefinition<z.ZodObject>;
   /** DOM id prefix, unique per stream kind. */
@@ -58,8 +60,7 @@ export interface CreateStreamDialogProps {
 export function CreateStreamDialog({
   open,
   onOpenChange,
-  kind,
-  description,
+  signal,
   form,
   idPrefix,
   allowGlobal,
@@ -69,14 +70,18 @@ export function CreateStreamDialog({
   onTeamChange,
   onCreate,
 }: CreateStreamDialogProps): React.ReactElement {
+  const words = STREAM_KIND_WORDS[signal];
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       {/* Top-anchored: inline errors and the environment picker change the
           height while the dialog is open. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>New {kind} stream</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
+          <DialogTitle>New {words.singular}</DialogTitle>
+          <DialogDescription>
+            A stream keeps the {words.data} of one or more systems. After you
+            create it, create a source that sends {words.data} to it.
+          </DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every open starts empty. */}
         {open && (
@@ -107,7 +112,7 @@ function CreateStreamFields({
   onTeamChange,
   onCreate,
   onCancel,
-}: Omit<CreateStreamDialogProps, "open" | "onOpenChange" | "kind" | "description"> & {
+}: Omit<CreateStreamDialogProps, "open" | "onOpenChange" | "signal"> & {
   onCancel: () => void;
 }): React.ReactElement {
   const [value, setValue] = useState<Record<string, unknown>>({});

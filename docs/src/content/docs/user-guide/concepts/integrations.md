@@ -24,7 +24,7 @@ A team would typically run both: each on-call gets personal notifications, and a
 The integration system has two building blocks, and the actual "do something" step lives in an automation:
 
 - **Providers.** Plugins that define a connection to an external system. A provider declares a connection schema, an optional test-connection endpoint, and optional dynamic option resolvers that feed the automation editor's config dropdowns. Bundled providers include Jira, Microsoft Teams, and Webex.
-- **Connections.** Admin-created, credentialed instances of a provider, stored centrally and encrypted at rest. A connection is selectable in an automation action's config form.
+- **Connections.** Admin-created, credentialed instances of a provider, stored centrally and encrypted at rest. A connection is selectable in an automation action's config form. On-call schedules (GoAlert) and the assistant (AI connections) use connections too. Before you delete one, the question lists what uses it by name, and counts what you do not have access to.
 
 The work itself is an **automation action** (for example `integration-jira.create_issue`) that references a connection through its provider id. When the action runs, it resolves that connection's credentials and calls the external system.
 
@@ -67,7 +67,7 @@ There is no dedicated Slack integration provider. For Slack, either use the gene
 | Where to go | What you do there |
 |-------------|-------------------|
 | **Settings > Organization > Integrations** (`/settings/integrations`) | Land on the provider list. Every registered integration provider appears here. |
-| **Settings > Organization > Integrations**, then a provider (`/settings/integrations/provider/<providerId>`) | Manage that provider's connections (create, edit, test, delete). Providers without a connection schema show no connections to manage. |
+| **Settings > Organization > Integrations**, then a provider (`/settings/integrations/provider/<providerId>`) | Manage that provider's connections (create, edit, test, delete). Each one says **Not tested yet**, **Working** or **Not working** with the reason. Providers without a connection schema show no connections to manage. |
 | **New connection**, or **Edit** on a connection (`/settings/integrations/provider/<providerId>/new`, `/settings/integrations/provider/<providerId>/<connectionId>`) | Create or change one connection on its own page: its name, the provider's settings and a **Test connection** check. A new connection is tested as drafted, without saving it. While you keep a stored secret, the test uses the saved connection, because stored secrets never reach the browser. Save returns you to the provider's connection list. |
 | **Automations editor** | Add an integration action to an automation and pick the connection it uses. This is where delivery is actually wired up. |
 | **Settings > Platform > Plugins** (`/settings/plugins`) | Install or remove integration provider plugins. |

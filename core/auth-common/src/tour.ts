@@ -45,7 +45,7 @@ export const authTourContribution = defineTourContribution({
       {
         id: "teams",
         title: "Create a team",
-        text: "A team owns systems. People on it get a role there, such as Viewer, Responder or Editor, and the things attached to a system follow its team.",
+        text: "A team owns systems. People on it get a role there, such as Viewer, Responder or Editor, and everything that belongs to a system follows its team.",
         anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.settings,
         action: { label: "Open Teams and access", gate: authContract.createTeam, href: resolveRoute(authRoutes.routes.settings) },
@@ -66,7 +66,7 @@ export const authTourContribution = defineTourContribution({
       {
         id: "roles",
         title: "Define roles",
-        text: "Roles hold capabilities such as view, operate, edit and admin per feature. Start from a preset and adjust.",
+        text: "A role says how much somebody may do in each area, from only looking to changing everything. Start from a ready-made role and adjust it.",
         anchor: navAnchor(IaNodes.settings),
         route: authRoutes.routes.settings,
         action: { label: "Open Teams and access", gate: authContract.createCustomRole, href: resolveRoute(authRoutes.routes.settings) },

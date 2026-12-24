@@ -1,5 +1,6 @@
 import type { ScopedQueryRunner } from "@checkstack/backend-api";
 import { eq, sql } from "drizzle-orm";
+import { rateAfterFlushSql } from "@checkstack/telemetry-backend-api";
 import type { StreamActivity } from "@checkstack/logstream-common";
 import * as schema from "../schema";
 import { logStreamActivity } from "../schema";
@@ -8,7 +9,7 @@ type Runner = ScopedQueryRunner<typeof schema>;
 
 /**
  * Update a stream's single activity row once per flush (NEVER per line):
- * advances `lastReceivedAt`/`lastFlushAt` and stores the latest rate estimate.
+ * advances `lastReceivedAt`/`lastFlushAt` and counts the received items into the per-minute rate.
  * `silenceEventAt` is owned by the silence-detection job ({@link setSilenceMarker}).
  */
 export async function touchStreamActivity({
@@ -16,13 +17,13 @@ export async function touchStreamActivity({
   streamId,
   receivedAt,
   flushAt,
-  rateEstimate,
+  received,
 }: {
   runner: Runner;
   streamId: string;
   receivedAt: Date;
   flushAt: Date;
-  rateEstimate: number;
+  received: number;
 }): Promise<void> {
   await runner
     .insert(logStreamActivity)
@@ -30,14 +31,19 @@ export async function touchStreamActivity({
       streamId,
       lastReceivedAt: receivedAt,
       lastFlushAt: flushAt,
-      approxRatePerMinute: Math.round(rateEstimate),
+      approxRatePerMinute: received,
     })
     .onConflictDoUpdate({
       target: [logStreamActivity.streamId],
       set: {
         lastReceivedAt: sql`greatest(${logStreamActivity.lastReceivedAt}, excluded.last_received_at)`,
         lastFlushAt: sql`excluded.last_flush_at`,
-        approxRatePerMinute: sql`excluded.approx_rate_per_minute`,
+        approxRatePerMinute: rateAfterFlushSql({
+          rate: logStreamActivity.approxRatePerMinute,
+          lastFlushAt: logStreamActivity.lastFlushAt,
+          flushAt: sql`excluded.last_flush_at`,
+          received: sql`excluded.approx_rate_per_minute`,
+        }),
       },
     });
 }
@@ -112,7 +118,7 @@ export async function readStreamActivity({
     streamId: row.streamId,
     lastReceivedAt: row.lastReceivedAt,
     lastFlushAt: row.lastFlushAt,
-    approxRatePerMinute: Number(row.approxRatePerMinute),
+    approxRatePerMinute: Math.round(row.approxRatePerMinute),
     silenceEventAt: row.silenceEventAt,
     droppedInTransitCount: Number(row.droppedInTransitCount),
   };

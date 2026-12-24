@@ -11,7 +11,7 @@ export default createBackendPlugin({
         logger: coreServices.logger,
       },
       init: async ({ logger }) => {
-        logger.debug("📞 Registering the SIP voice provider...");
+        logger.debug("📞 Registering the SIP phone provider...");
         env.getExtensionPoint(voiceProviderExtensionPoint).register(
           createSipVoiceProvider({
             logger: {

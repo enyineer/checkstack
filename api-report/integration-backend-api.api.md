@@ -20,6 +20,21 @@ interface ConnectionOption { value: string; label: string; description?: string;
 interface ConnectionStore { listConnections(providerId: string): Promise<ProviderConnectionRedacted[]>; getConnection(connectionId: string): Promise<ProviderConnectionRedacted | undefined>; getConnectionWithCredentials(connectionId: string): Promise<ProviderConnection | undefined>; getConnectionForProvider<TConnection>(params: { provider: IntegrationProvider<TConnection>; connectionId: string; }): Promise<TypedProviderConnection<TConnection> | undefined>; createConnection(params: { providerId: string; name: string; config: Record<string, unknown>; }): Promise<ProviderConnection>; updateConnection(params: { connectionId: string; updates: { name?: string; config?: Record<string, unknown>; }; }): Promise<ProviderConnection>; deleteConnection(connectionId: string): Promise<boolean>; findConnectionProvider(connectionId: string): Promise<string | undefined>; }
 ```
 
+### ConnectionUsageContributor
+```ts
+interface ConnectionUsageContributor { id: string; label: Text; access: { pluginMetadata: Pick<PluginMetadata, "pluginId">; rule: Pick<AccessRule, "qualifiedId" | "resource" | "level">; }; listUses(input: { connectionId: string; }): Promise<ConnectionUse[]>; }
+```
+
+### ConnectionUsageExtensionPoint
+```ts
+interface ConnectionUsageExtensionPoint { register(contributor: ConnectionUsageContributor): void; }
+```
+
+### ConnectionUse
+```ts
+interface ConnectionUse { objectId: string; objectName: string; href?: string; }
+```
+
 ### GetConnectionOptionsParams
 ```ts
 interface GetConnectionOptionsParams<TConnection = unknown> { connectionId: string; resolverName: string; context: Record<string, unknown>; logger: Logger; getConnectionWithCredentials: (connectionId: string) => Promise<{ config: TConnection; } | undefined>; }
@@ -27,7 +42,7 @@ interface GetConnectionOptionsParams<TConnection = unknown> { connectionId: stri
 
 ### IntegrationProvider
 ```ts
-interface IntegrationProvider<TConnection = unknown> extends RegistryDefinition<TConnection> { documentation?: ProviderDocumentation; testConnection?(params: { config: TConnection; }): Promise<ConnectionTestOutcome>; getConnectionOptions?(params: GetConnectionOptionsParams<TConnection>): Promise<ConnectionOption[]>; }
+interface IntegrationProvider<TConnection = unknown> extends RegistryDefinition<TConnection> { documentation?: ProviderDocumentation; usedBy?: Text; testConnection?(params: { config: TConnection; }): Promise<ConnectionTestOutcome>; getConnectionOptions?(params: GetConnectionOptionsParams<TConnection>): Promise<ConnectionOption[]>; }
 ```
 
 ### IntegrationProviderExtensionPoint
@@ -48,6 +63,11 @@ type TypedProviderConnection<TConnection> = Omit<ProviderConnection, "config"> &
 ### connectionStoreRef
 ```ts
 const connectionStoreRef: ServiceRef<ConnectionStore>
+```
+
+### connectionUsageExtensionPoint
+```ts
+const connectionUsageExtensionPoint: ExtensionPoint<ConnectionUsageExtensionPoint>
 ```
 
 ### integrationProviderExtensionPoint

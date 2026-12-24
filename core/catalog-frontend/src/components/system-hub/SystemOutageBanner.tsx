@@ -5,7 +5,7 @@ import type { StatusKind } from "@checkstack/common";
 import type { TriageAcknowledgement } from "@checkstack/triage-common";
 import {
   AcknowledgeButton,
-  acknowledgementText,
+  handlingText,
 } from "@checkstack/triage-frontend";
 import { Button, cn, FactList, Panel, TightText, linkClass } from "@checkstack/ui";
 import {
@@ -131,7 +131,7 @@ export const SystemOutageBanner: React.FC<{
         )}
         {acknowledgement && (
           <p className="text-sm text-muted-foreground">
-            {acknowledgementText({ acknowledgement, now })}
+            {handlingText({ acknowledgement, now })}
           </p>
         )}
       </div>

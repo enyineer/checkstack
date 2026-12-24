@@ -20,6 +20,8 @@ export interface PushSnippetsPanelProps {
    * snippets carry a visible placeholder instead.
    */
   token?: string;
+  /** Runs when a snippet was copied. With `token` that copies the token as well. */
+  onCopied?: () => void;
 }
 
 /**
@@ -35,6 +37,7 @@ export function PushSnippetsPanel({
   endpoints,
   signals,
   token,
+  onCopied,
 }: PushSnippetsPanelProps) {
   const origin =
     globalThis.window === undefined
@@ -81,10 +84,12 @@ export function PushSnippetsPanel({
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted-foreground">
-          Authenticate with the source token. Use the Token button on the
-          Sources list to show or replace it.
-        </p>
+        {token === undefined && (
+          <p className="text-xs text-muted-foreground">
+            Your tool needs the token of this source. If you lost it, replace it
+            from the &quot;...&quot; menu of the source in the list.
+          </p>
+        )}
       </div>
 
       {snippets.length > 1 && (
@@ -102,6 +107,7 @@ export function PushSnippetsPanel({
         ariaLabel={`${active.label} snippet`}
         maxHeight="lg"
         copyNoun={`${active.label} snippet`}
+        onCopied={onCopied}
       />
     </Panel>
   );

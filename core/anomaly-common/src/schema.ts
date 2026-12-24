@@ -66,7 +66,7 @@ export const anomalyRelativeChangeKind = defineFieldKind({
   fallback: "json",
 });
 
-/** Labels of each detection direction (the "Behavior" of a field). */
+/** Labels of each detection direction (the "What is bad" of a field). */
 export const ANOMALY_DIRECTION_LABELS: Readonly<
   Record<AnomalyDirection, { label: string; description: string }>
 > = {
@@ -83,7 +83,7 @@ export const ANOMALY_DIRECTION_LABELS: Readonly<
     description: "Alert on any unusual move (traffic, player count).",
   },
   dominance: {
-    label: "Categorical flip",
+    label: "One steady value",
     description: "Alert when a stable value (a status) changes.",
   },
 };
@@ -93,8 +93,8 @@ export const ANOMALY_FIELD_SECTIONS = {
   detection: { id: "detection", title: "Detection" },
   drift: {
     id: "drift",
-    title: "Trend drift",
-    description: "Catches gradual degradation that never triggers a single spike.",
+    title: "Slow changes",
+    description: "Catches a value that gets worse little by little, without one sudden jump.",
   },
 } as const;
 
@@ -107,26 +107,26 @@ export const ANOMALY_FIELD_SECTIONS = {
 export const AnomalyFieldConfigSchema = z.object({
   enabled: field
     .boolean({
-      label: "Monitor this field",
-      description: "Turn off to ignore anomalies for this metric.",
+      label: "Watch this value",
+      description: "Turn off to get no anomalies for it.",
       section: ANOMALY_FIELD_SECTIONS.detection.id,
     })
     .optional(),
   sensitivity: anomalySensitivityField().optional(),
   direction: field
     .enum(ANOMALY_DIRECTIONS, {
-      label: "Behavior",
+      label: "What is bad",
       description:
-        "Which direction of change is bad. Leave unset to use the collector's recommendation.",
+        "Which direction of change is bad. Leave it unset to use what the check item recommends.",
       labels: ANOMALY_DIRECTION_LABELS,
       section: ANOMALY_FIELD_SECTIONS.detection.id,
     })
     .optional(),
   confirmationWindow: field
     .number({
-      label: "Confirmation window",
+      label: "Confirm after",
       description:
-        "Consecutive unusual runs before an anomaly is raised. Higher means fewer alerts from one-off blips.",
+        "Unusual runs in a row before an anomaly is raised. More runs mean fewer alerts from single outliers.",
       unit: "runs",
       integer: true,
       section: ANOMALY_FIELD_SECTIONS.detection.id,
@@ -134,9 +134,9 @@ export const AnomalyFieldConfigSchema = z.object({
     .optional(),
   minAbsoluteDelta: field
     .number({
-      label: "Minimum absolute change",
+      label: "Smallest change",
       description:
-        "Only alert when the value differs from the baseline by at least this much, in the field's unit. 0 turns the floor off.",
+        "Only alert when the value differs from the usual one by at least this much, in the unit of the field. 0 turns this off.",
       min: 0,
       section: ANOMALY_FIELD_SECTIONS.detection.id,
       advanced: true,
@@ -144,25 +144,25 @@ export const AnomalyFieldConfigSchema = z.object({
     .optional(),
   minRelativeDelta: field
     .custom(anomalyRelativeChangeKind, {
-      label: "Minimum relative change",
+      label: "Smallest change in percent",
       description:
-        "Only alert when the change is at least this share of the baseline. Stored as a fraction (0.1 is 10%); 0 turns the floor off.",
+        "Only alert when the change is at least this share of the usual value. 0 turns this off.",
       section: ANOMALY_FIELD_SECTIONS.detection.id,
       advanced: true,
     })
     .optional(),
   driftEnabled: field
     .boolean({
-      label: "Detect trend drift",
-      description: "Raise an anomaly when the value trends away from its baseline over time.",
+      label: "Watch for slow changes",
+      description: "Raise an anomaly when the value slowly moves away from what is usual.",
       section: ANOMALY_FIELD_SECTIONS.drift.id,
     })
     .optional(),
   driftThreshold: field
     .number({
-      label: "Drift threshold",
+      label: "Slow change limit",
       description:
-        "Drift fires when the trend over the window exceeds this many standard deviations times the sensitivity. Higher means only sharper trends count.",
+        "How far the value must move over the learned period, in standard deviations (σ), times the sensitivity. Higher means only larger changes count.",
       unit: "σ",
       section: ANOMALY_FIELD_SECTIONS.drift.id,
       advanced: true,

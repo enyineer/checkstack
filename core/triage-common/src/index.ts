@@ -92,7 +92,6 @@ export {
   type TriageToneBucket,
   type TriageToneCounts,
   countGroups,
-  countGroupsByTone,
   countTones,
   groupTone,
 } from "./health-buckets";

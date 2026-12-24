@@ -12,6 +12,7 @@ export const dependencyAlertType = defineAlertType({
   id: "impact",
   about: [catalogSystemTarget],
   label: "Dependency impact",
+  things: "dependencies",
   description: "A system that another one depends on fails or recovers.",
   icon: "Network",
   replacesSpecLocalIds: ["system", "group"],

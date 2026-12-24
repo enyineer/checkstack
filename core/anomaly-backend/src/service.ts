@@ -83,6 +83,13 @@ export interface ActiveTriageAnomalyRow {
   startedAt: string;
 }
 
+/**
+ * What "open" counts: confirmed and not ignored. The count links to the Open
+ * view of the Anomalies page, so it has to count what that view lists.
+ */
+export const isOpenAnomaly = () =>
+  and(eq(schema.anomalies.state, "anomaly"), isNull(schema.anomalies.suppressedAt));
+
 export class AnomalyService {
   constructor(
     private readonly db: SafeDatabase<typeof schema>,
@@ -360,10 +367,7 @@ export class AnomalyService {
         })
         .from(schema.anomalies)
         .where(
-          and(
-            inArray(schema.anomalies.state, ["anomaly", "suspicious"]),
-            isNull(schema.anomalies.suppressedAt),
-          ),
+          isOpenAnomaly(),
         )
         .groupBy(schema.anomalies.configurationId, schema.anomalies.systemId),
     ]);

@@ -43,7 +43,7 @@ const target: PagingSyncTarget = {
   updatedAt: new Date(0),
 };
 
-describe("paging sync page", () => {
+describe("sync with other tools", () => {
   it("lists the targets with their provider and service", async () => {
     const view = await renderPlugin({
       plugin: oncallPlugin,
@@ -60,7 +60,7 @@ describe("paging sync page", () => {
     expect((await view.findAllByText("Prod pager")).length).toBeGreaterThan(0);
     expect(view.container.textContent).toContain("PagerDuty, service P123");
     expect(
-      view.getAllByRole("checkbox", { name: "Mirror pages to Prod pager" }),
+      view.getAllByRole("checkbox", { name: "Send on-call alerts to Prod pager" }),
     ).toHaveLength(1);
   });
 
@@ -77,7 +77,7 @@ describe("paging sync page", () => {
       ],
       overrides: [session],
     });
-    expect(await empty.findByText("Nothing is mirrored yet")).toBeTruthy();
+    expect(await empty.findByText("No synced tools yet")).toBeTruthy();
     cleanup();
 
     const failed = await renderPlugin({
@@ -95,6 +95,6 @@ describe("paging sync page", () => {
       overrides: [session],
     });
     await failed.findByRole("alert");
-    expect(failed.queryByText("Nothing is mirrored yet")).toBeNull();
+    expect(failed.queryByText("No synced tools yet")).toBeNull();
   });
 });

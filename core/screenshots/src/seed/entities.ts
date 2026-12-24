@@ -1,5 +1,6 @@
 import type { CheckstackClient } from "@checkstack/sdk";
 import {
+  demoLatencyLimitMs,
   DEPENDENCIES,
   ENVIRONMENTS,
   GROUPS,
@@ -7,6 +8,7 @@ import {
   SYSTEMS,
   type HealthProfile,
 } from "../scenario.ts";
+import type { RunShape } from "./run-result.ts";
 import type { SatelliteCredentials, SeedRefs } from "./types.ts";
 import { seedNotificationChannels } from "./notification-channels.ts";
 import { seedStatusPage } from "./status-page.ts";
@@ -23,8 +25,8 @@ export interface RunnableCheck {
   healthProfile: HealthProfile;
   baseLatencyMs: number;
   intervalSeconds: number;
-  /** Namespaced strategy id, so history can shape a strategy-appropriate run result. */
-  strategyId: string;
+  /** What the runs of this check look like (see `run-result.ts`). */
+  shape: RunShape;
 }
 
 /** SLO objectives created, for history synthesis (downtime events/snapshots). */
@@ -122,14 +124,16 @@ export async function seedEntities({
 
     let firstConfigId: string | undefined;
     for (const check of spec.checks) {
+      const [request] = check.collectors ?? [];
+      const requestId = crypto.randomUUID();
       const cfg = await client.healthcheck.createAndAssign({
         configuration: {
           name: check.name,
           strategyId: check.strategyId,
           config: check.config,
           intervalSeconds: check.intervalSeconds,
-          collectors: check.collectors?.map((collector) => ({
-            id: crypto.randomUUID(),
+          collectors: check.collectors?.map((collector, index) => ({
+            id: index === 0 ? requestId : crypto.randomUUID(),
             collectorId: collector.collectorId,
             config: collector.config,
             assertions: collector.assertions,
@@ -151,7 +155,19 @@ export async function seedEntities({
         healthProfile: check.healthProfile,
         baseLatencyMs: check.baseLatencyMs,
         intervalSeconds: check.intervalSeconds,
-        strategyId: check.strategyId,
+        shape: {
+          strategyId: check.strategyId,
+          config: check.config,
+          ...(request
+            ? {
+                request: {
+                  entryId: requestId,
+                  collectorId: request.collectorId,
+                  latencyLimitMs: demoLatencyLimitMs(check.baseLatencyMs),
+                },
+              }
+            : {}),
+        },
       });
     }
 

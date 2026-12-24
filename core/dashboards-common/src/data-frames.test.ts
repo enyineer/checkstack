@@ -3,6 +3,7 @@ import {
   applyLegend,
   collectSeries,
   framesToTable,
+  mergePoints,
   reduceSeries,
   toDashboardStatus,
   type DataFrame,
@@ -17,19 +18,52 @@ const points = [
 
 describe("reduceSeries", () => {
   it("ignores nulls", () => {
-    expect(reduceSeries({ points, reducer: "last" })).toBe(6);
-    expect(reduceSeries({ points, reducer: "first" })).toBe(4);
-    expect(reduceSeries({ points, reducer: "min" })).toBe(2);
-    expect(reduceSeries({ points, reducer: "max" })).toBe(6);
-    expect(reduceSeries({ points, reducer: "sum" })).toBe(12);
-    expect(reduceSeries({ points, reducer: "mean" })).toBe(4);
-    expect(reduceSeries({ points, reducer: "count" })).toBe(3);
+    expect(reduceSeries({ series: { points }, reducer: "last" })).toBe(6);
+    expect(reduceSeries({ series: { points }, reducer: "first" })).toBe(4);
+    expect(reduceSeries({ series: { points }, reducer: "min" })).toBe(2);
+    expect(reduceSeries({ series: { points }, reducer: "max" })).toBe(6);
+    expect(reduceSeries({ series: { points }, reducer: "sum" })).toBe(12);
+    expect(reduceSeries({ series: { points }, reducer: "mean" })).toBe(4);
+    expect(reduceSeries({ series: { points }, reducer: "count" })).toBe(3);
   });
 
   it("returns null for empty series (count is 0)", () => {
-    expect(reduceSeries({ points: [], reducer: "mean" })).toBeNull();
-    expect(reduceSeries({ points: [{ t: 1, v: null }], reducer: "last" })).toBeNull();
-    expect(reduceSeries({ points: [], reducer: "count" })).toBe(0);
+    expect(reduceSeries({ series: { points: [] }, reducer: "mean" })).toBeNull();
+    expect(reduceSeries({ series: { points: [{ t: 1, v: null }] }, reducer: "last" })).toBeNull();
+    expect(reduceSeries({ series: { points: [] }, reducer: "count" })).toBe(0);
+  });
+});
+
+describe("mergePoints", () => {
+  const series = (values: Array<number | null>) => ({
+    id: "s",
+    name: "s",
+    points: values.map((v, t) => ({ t, v })),
+  });
+
+  it("leaves a short series alone", () => {
+    const short = series([1, 2, 3]);
+    expect(mergePoints({ series: short, max: 3 })).toBe(short);
+  });
+
+  it("keeps the total of counts, also around gaps", () => {
+    const long = series([5, null, 7, 1, null, null, 40, 2, 3, 1]);
+    const merged = mergePoints({ series: long, max: 4 });
+    expect(merged.points.length).toBeLessThanOrEqual(4);
+    const size = merged.merged?.size ?? 1;
+    const drawn = merged.points.reduce((sum, p) => sum + (p.v ?? 0) * size, 0);
+    expect(drawn).toBeCloseTo(59, 6);
+    // The one spike is flattened in the drawing, never in the figures.
+    expect(reduceSeries({ series: merged, reducer: "max" })).toBe(40);
+    expect(reduceSeries({ series: merged, reducer: "sum" })).toBe(59);
+    expect(reduceSeries({ series: merged, reducer: "last" })).toBe(1);
+    expect(reduceSeries({ series: merged, reducer: "count" })).toBe(7);
+  });
+
+  it("averages measurements over the values there are", () => {
+    const merged = mergePoints({ series: series([1.5, null, 2.5, 3.5]), max: 2 });
+    expect(merged.points.map((p) => p.v)).toEqual([1.5, 3]);
+    expect(merged.merged?.counts).toBe(false);
   });
 });
 

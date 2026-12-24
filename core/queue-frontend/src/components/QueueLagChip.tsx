@@ -1,12 +1,12 @@
 import React from "react";
 import { AlertCircle, AlertTriangle } from "lucide-react";
 import { cn, statusKindStyles } from "@checkstack/ui";
-import { queueLagChipText } from "./queue-lag.logic";
+import { waitingJobsChipText } from "./queueWording.logic";
 import { useQueueLag } from "./useQueueLag";
 
 /**
  * Home's warning chip in the verdict bar (fills `HomeVerdictWarningSlot`):
- * "Queue lag · 1,204 pending". Shown only to a caller who may read the queue
+ * "1,204 jobs waiting". Shown only to a caller who may read the queue
  * lag and only while the queue lags; critical lag reads as Down, warning as
  * Degraded. Never a green or empty chip: no lag, no chip.
  */
@@ -20,8 +20,8 @@ export const QueueLagChip: React.FC = () => {
       role="status"
       title={
         critical
-          ? "Queue backlog critical. Consider scaling or reducing load."
-          : "Queue building up. Some jobs may be delayed."
+          ? "Far too many jobs wait, so checks and alerts run late."
+          : "Many jobs wait, so checks and alerts can run late."
       }
       className={cn(
         "inline-flex shrink-0 items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-sm",
@@ -29,7 +29,7 @@ export const QueueLagChip: React.FC = () => {
       )}
     >
       <Icon aria-hidden className="size-3.5" />
-      {queueLagChipText({ pending, severity })}
+      {waitingJobsChipText({ pending })}
     </span>
   );
 };

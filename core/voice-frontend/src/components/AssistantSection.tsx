@@ -1,6 +1,7 @@
 import { CHANGES_SAVED } from "@checkstack/common";
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
+import { integrationSettingsPage } from "@checkstack/integration-common";
 import { VoiceApi, type AssistantSettings } from "@checkstack/voice-common";
 import {
   Alert,
@@ -13,6 +14,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingsLink,
   StatusGlyph,
 } from "@checkstack/ui";
 
@@ -83,6 +85,13 @@ export function AssistantView({
                   <span className="ml-2 text-muted-foreground">
                     {settings.reason}
                   </span>
+                )}
+                {settings.connections.length === 0 && (
+                  <p className="mt-1 text-muted-foreground">
+                    Add an OpenAI-compatible connection under{" "}
+                    <SettingsLink page={integrationSettingsPage} />, then choose
+                    it here.
+                  </p>
                 )}
               </>
             )}

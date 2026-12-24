@@ -511,7 +511,7 @@ actions:
   - id: open_incident
     action: incident.create
     config:
-      title: "{{ trigger.payload.systemName }} is flapping"
+      title: "{{ trigger.payload.systemName }} keeps failing"
       severity: minor
       systemIds: ["{{ trigger.payload.systemId }}"]
 ```

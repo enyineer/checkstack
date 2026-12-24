@@ -135,7 +135,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
     ),
   );
 
-  const [picked, setPicked] = useState<PickedResource>();
+  const [picked, setPicked] = useState<PickedResource | null>(null);
   const request = buildExplainInput({ form });
   const [submitted, setSubmitted] = useState<
     Extract<ReturnType<typeof buildExplainInput>, { ok: true }>["input"] | undefined
@@ -262,7 +262,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                     label: k.label,
                   }))}
                   onChange={(objectType) => {
-                    setPicked(undefined);
+                    setPicked(null);
                     set({ objectType, objectId: "" });
                   }}
                 />
@@ -293,7 +293,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                       value={
                         picked ??
                         (form.objectId === ""
-                          ? undefined
+                          ? null
                           : { id: form.objectId, name: form.objectId })
                       }
                       onValueChange={(next) => {

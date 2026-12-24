@@ -31,15 +31,23 @@ import {
   type DataTableFilterState,
   type RowActionSet,
   Card,
+  cn,
+  linkClass,
+  timeColumn,
+  withFacetValue,
 } from "@checkstack/ui";
 import { Pause, Play } from "lucide-react";
-import { useProvenanceLocks } from "@checkstack/gitops-frontend";
+import { Link } from "react-router";
+import { catalogRoutes } from "@checkstack/catalog-common";
+import { GIT_MANAGED_LABEL, GIT_MANAGED_REASON, useProvenanceLocks } from "@checkstack/gitops-frontend";
 import {
   HEALTHCHECK_STATUS_OPTIONS,
-  strategyFilterOptions,
+  HEALTHCHECK_FACET_ID,
+  strategyFilter,
 } from "./healthCheckFacets";
 import {
   checkRowKind,
+  systemsCell,
   type CheckRollup,
 } from "../pages/healthChecksIndex.logic";
 
@@ -65,6 +73,10 @@ interface HealthCheckListProps {
    * selected environment). Missing entries render as No data.
    */
   rollups?: ReadonlyMap<string, CheckRollup>;
+  /** Why each failing check fails, by check id; a check without one shows its status alone. */
+  reasons?: ReadonlyMap<string, string>;
+  /** id -> name, for a check that runs on one system. */
+  systemNames: ReadonlyMap<string, string>;
 }
 
 export const HealthCheckList: React.FC<HealthCheckListProps> = ({
@@ -79,6 +91,8 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
   onClearFilters,
   facets,
   rollups,
+  reasons,
+  systemNames,
 }) => {
   const accessApi = useApi(accessApiRef);
   // Per-resource action gate: ORs the global manage rule with a team grant on
@@ -115,6 +129,16 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       collectorIds: (config.collectors ?? []).map((entry) => entry.collectorId),
     }) ?? "Unknown check type";
 
+  // A link may name any of the types an option stands for, or a whole strategy.
+  const selectedType = filters.facets[HEALTHCHECK_FACET_ID.strategy];
+  const types = React.useMemo(
+    () => strategyFilter({ strategies, configurations, selected: selectedType }),
+    [strategies, configurations, selectedType],
+  );
+  const shownFilters = types.selectedOption
+    ? withFacetValue(filters, HEALTHCHECK_FACET_ID.strategy, types.selectedOption)
+    : filters;
+
   const rowKind = (config: HealthCheckConfiguration) =>
     checkRowKind({ paused: config.paused, rollup: rollups?.get(config.id) });
 
@@ -129,6 +153,16 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
     },
     name: {
       text: (config) => config.name,
+      // Together the columns fit a 1280 px screen, so the type stays visible there.
+      width: "13rem",
+      description: (config) => {
+        const reason = config.paused ? undefined : reasons?.get(config.id);
+        return reason ? (
+          <span className="line-clamp-4 whitespace-normal text-foreground [overflow-wrap:anywhere]" title={reason}>
+            {reason}
+          </span>
+        ) : undefined;
+      },
       // Only someone who may open the editor gets the link.
       to: (config) =>
         canAccess(config.id)
@@ -136,7 +170,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
           : undefined,
       badge: (config) =>
         getLock({ kind: "Healthcheck", entityId: config.id }).isLocked ? (
-          <Badge variant="outline">Managed in Git</Badge>
+          <Badge variant="outline">{GIT_MANAGED_LABEL}</Badge>
         ) : undefined,
     },
     facts: [
@@ -145,30 +179,32 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         header: "Systems",
         priority: "medium",
         card: true,
-        numeric: true,
-        width: "6rem",
-        sortValue: (config) => rollups?.get(config.id)?.systemCount ?? 0,
-        cell: (config) => (
-          <span className="text-muted-foreground">
-            {rollups?.get(config.id)?.systemCount ?? 0}
-          </span>
-        ),
+        width: "8rem",
+        sortValue: (config) => rollups?.get(config.id)?.systemIds.length ?? 0,
+        cell: (config) => {
+          const { text, systemId } = systemsCell({
+            systemIds: rollups?.get(config.id)?.systemIds ?? [],
+            systemNames,
+          });
+          return systemId ? (
+            <Link
+              to={resolveRoute(catalogRoutes.routes.systemDetail, { systemId })}
+              className={cn(linkClass, "line-clamp-2")}
+              title={text}
+            >
+              {text}
+            </Link>
+          ) : (
+            <span className="text-muted-foreground">{text}</span>
+          );
+        },
       },
-      {
-        id: "strategy",
-        header: "Type",
-        priority: "medium",
-        card: true,
-        width: "10rem",
-        sortValue: (config) => getStrategyName(config),
-        // Options come from the strategy registry, so a newly installed
-        // strategy appears without a second list to maintain.
-        filterValue: (config) => config.strategyId,
-        filterOptions: strategyFilterOptions({ strategies }),
-        cell: (config) => (
-          <span className="text-muted-foreground">{getStrategyName(config)}</span>
-        ),
-      },
+      timeColumn<HealthCheckConfiguration>({
+        id: "lastRun",
+        header: "Last run",
+        width: "7rem",
+        value: (config) => rollups?.get(config.id)?.lastRunAt,
+      }),
       {
         // Keeps the `status` facet id (URL `?status=active|paused`): the
         // schedule column is where running vs paused is stated.
@@ -176,7 +212,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
         header: "Schedule",
         priority: "high",
         card: true,
-        width: "9rem",
+        width: "8rem",
         sortValue: (config) => (config.paused ? -1 : config.intervalSeconds),
         filterValue: (config) => (config.paused ? "paused" : "active"),
         filterOptions: HEALTHCHECK_STATUS_OPTIONS,
@@ -187,6 +223,22 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
               paused: config.paused,
             })}
           </span>
+        ),
+      },
+      {
+        id: "strategy",
+        header: "Type",
+        priority: "low",
+        card: true,
+        width: "9rem",
+        sortValue: (config) => getStrategyName(config),
+        // Options come from the strategy registry, so a newly installed
+        // strategy appears without a second list to maintain.
+        filterValue: (config) => types.optionOf(config),
+        filterOptions: types.options,
+        filterKind: "search",
+        cell: (config) => (
+          <span className="text-muted-foreground">{getStrategyName(config)}</span>
         ),
       },
     ],
@@ -224,7 +276,7 @@ export const HealthCheckList: React.FC<HealthCheckListProps> = ({
       // assigned-system control comes in via `facets` because it has no row
       // to read (it is applied server-side).
       facets={facets}
-      filters={filters}
+      filters={shownFilters}
       onFiltersChange={onFiltersChange}
       onClearFilters={onClearFilters}
       // Alphabetical by name: the list used to be sorted before it reached the
@@ -330,7 +382,7 @@ interface HealthCheckActionsInput {
 }
 
 /** What the caller may do with one check; each action on its own gate. */
-const healthCheckActions = ({
+export const healthCheckActions = ({
   config,
   isLocked,
   onEdit,
@@ -340,7 +392,7 @@ const healthCheckActions = ({
   canManage,
   canOperate,
 }: HealthCheckActionsInput): RowActionSet => {
-  const lockedReason = isLocked ? "Managed in Git" : undefined;
+  const lockedReason = isLocked ? GIT_MANAGED_REASON : undefined;
   const edit = canManage
     ? ({ kind: "edit", onClick: () => onEdit(config) } as const)
     : undefined;

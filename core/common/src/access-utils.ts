@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 import { resolveText, type Text } from "./text";
@@ -370,15 +371,20 @@ export function defineAccessRule(
     labelPlural: Text;
   },
 ): AccessRule {
+  const pluginId = declaringPluginId({
+    plugin,
+    what: "defineAccessRule",
+    args: { resource, level, label, labelPlural, description },
+  });
   return {
     id: `${resource}.${level}`,
-    qualifiedId: `${plugin.pluginId}.${resource}.${level}`,
+    qualifiedId: `${pluginId}.${resource}.${level}`,
     resource,
     resourceLabel: resolveText(label),
     resourceLabelPlural: resolveText(labelPlural),
     level,
     description: resolveText(description),
-    pluginId: plugin.pluginId,
+    pluginId,
     isPublic,
   };
 }
@@ -485,7 +491,11 @@ export function defineResource<const Levels extends ResourceLevels>(
     levels: Levels;
   },
 ): ResourceDefinition<Levels> {
-  const { pluginId } = plugin;
+  const pluginId = declaringPluginId({
+    plugin,
+    what: "defineResource",
+    args: { id: noun, label, labelPlural, levels },
+  });
   assertNoun({ pluginId, noun, what: "resource noun" });
   const plural = resolveText(labelPlural);
   const make = (

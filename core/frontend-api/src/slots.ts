@@ -269,10 +269,7 @@ export const HomeSectionSlot = createSlot<
   HomeSectionMetadata
 >({ plugin: corePlugin, id: "home.section" });
 
-/** One compact line (or nothing) between the verdict and "Needs attention". */
-export const HomeAttentionInsertSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.attention-insert" });
-
-/** Warning chips in the verdict bar (queue lag). */
+/** Warning chips in the verdict bar (such as "1,204 jobs waiting"). */
 export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.verdict-warning" });
 
 /**
@@ -426,6 +423,12 @@ export function resolveMobilePresentation({
 }): ShellPanelMobilePresentation {
   return metadata?.mobilePresentation ?? DEFAULT_PANEL_MOBILE_PRESENTATION;
 }
+
+/**
+ * On the element that scrolls a right-hand panel's content, so a panel can
+ * start a new view at its top: `root.closest(`[${PANEL_SCROLL_ATTRIBUTE}]`)`.
+ */
+export const PANEL_SCROLL_ATTRIBUTE = "data-panel-scroll";
 
 /** Context of a {@link ShellRightPanelSlot} extension. */
 export interface ShellRightPanelContext {

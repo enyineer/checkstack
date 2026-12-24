@@ -1,13 +1,15 @@
 import { z } from "zod";
-import { formatDuration, resolveRoute, requiredMessage } from "@checkstack/common";
+import { countLabel, formatDuration, resolveRoute, requiredMessage } from "@checkstack/common";
 import { editorSectionAnchor, type EditorIssue } from "@checkstack/ui";
 import {
   TelemetrySignalSchema,
   telemetryRoutes,
+  type SourceMode,
   type SourceTypeDescriptor,
   type TelemetrySignal,
 } from "@checkstack/telemetry-common";
 import {
+  CHOOSE_STREAM_MESSAGE,
   isPullType,
   isPushType,
   isWebhookType,
@@ -17,7 +19,6 @@ import {
 import {
   bindingsToArray,
   signalLabel,
-  type BindingSelection,
 } from "./binding-editor.logic";
 
 /**
@@ -57,7 +58,7 @@ export function sourceSectionAnchor(section: SourceEditorSectionId): string {
 /**
  * The editor's sections, in the order a user decides them: what kind of
  * source (create only; a source's type is fixed), what to call it, how to
- * reach it, where its signals go, how often it polls (pull types only), and
+ * reach it, where its data goes, how often Checkstack fetches it (pull types only), and
  * who owns it (create only). Until a type is picked only the type and the
  * name show: every other section depends on the type.
  */
@@ -130,14 +131,14 @@ export function sourceEditorIssues({
     issues.push({
       section: "streams",
       anchor: first ? bindingFieldId(first) : sourceSectionAnchor("streams"),
-      message: "Route at least one signal to a stream.",
+      message: CHOOSE_STREAM_MESSAGE,
     });
   }
   if (errors.intervalSeconds) {
     issues.push({
       section: "schedule",
       anchor: SOURCE_FIELD_IDS.interval,
-      message: `Poll every ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or less often.`,
+      message: `Choose ${descriptor.pull?.minIntervalSeconds ?? 1} seconds or more.`,
     });
   }
   if (ownerRequired && !ownerTeamId) {
@@ -150,38 +151,51 @@ export function sourceEditorIssues({
   return issues;
 }
 
-/** How the source gets its data, in a few words (the type section's summary). */
+/**
+ * Who does the work, as the short label on a source type and in lists. Several
+ * modes can share one label: the reader only needs to know which side to set up.
+ */
+const INGEST_LABELS: Record<SourceMode, string> = {
+  pull: "Checkstack fetches it",
+  webhook: "You send it",
+  listener: "You send it",
+  push: "You send it",
+  derive: "Made from data you have",
+};
+
+/** The labels of a source type, each once. */
+export function ingestModeLabels(descriptor: SourceTypeDescriptor): string[] {
+  return [...new Set(descriptor.modes.map((mode) => INGEST_LABELS[mode]))];
+}
+
+/** How the source gets its data, as a sentence (the page's subtitle). */
 export function ingestModeText(descriptor: SourceTypeDescriptor): string {
-  if (isPushType(descriptor)) return "Your tools send data to Checkstack";
-  if (isWebhookType(descriptor)) return "A service calls a Checkstack webhook";
-  if (isPullType(descriptor)) return "Checkstack polls it on a schedule";
-  return "Checkstack listens for it";
+  if (isPushType(descriptor)) return "Your tools send data to Checkstack.";
+  if (isWebhookType(descriptor)) return "A service sends data to an address of Checkstack.";
+  if (isPullType(descriptor)) return "Checkstack fetches the data on a schedule.";
+  if (descriptor.modes.includes("derive")) return "Checkstack makes this data from data it already has.";
+  return "Your systems send data to Checkstack.";
 }
 
-/** "Metrics to Prod metrics, logs not routed" (the streams section's summary). */
-export function streamsSummary({
-  descriptor,
-  selection,
-  streamNames = {},
+/** Shown while a source sends to no stream at all. */
+export const NO_STREAM_TEXT = "This source is not sent to any stream yet. Pick one below.";
+
+/** Where one kind of data goes: "Metrics go to Prod metrics." */
+export function streamSentence({
+  signal,
+  streamId,
+  streamName,
 }: {
-  descriptor: SourceTypeDescriptor;
-  selection: BindingSelection;
-  streamNames?: Partial<Record<TelemetrySignal, string | null>>;
+  signal: TelemetrySignal;
+  streamId: string | null | undefined;
+  streamName?: string | null;
 }): string {
-  const bound = bindingsToArray({ descriptor, selection });
-  if (bound.length === 0) return "No signal routed yet";
-  return descriptor.signals
-    .map((signal) => {
-      const streamId = selection[signal];
-      const label = signalLabel(signal);
-      if (!streamId) return `${label} not routed`;
-      const name = streamNames[signal];
-      return name ? `${label} to ${name}` : `${label} routed`;
-    })
-    .join(", ");
+  const label = signalLabel(signal);
+  if (!streamId) return `${label} are not kept.`;
+  return `${label} go to ${streamName ?? "a stream"}.`;
 }
 
-/** "Every 1 minute" / "Every 1 minute (type default)" (the schedule summary). */
+/** "Every 1 minute" / "Every 1 minute (default)" (the schedule summary). */
 export function scheduleSummary({
   descriptor,
   intervalSeconds,
@@ -194,7 +208,7 @@ export function scheduleSummary({
   if (seconds === undefined) return "No schedule";
   const every = `Every ${formatDuration({ ms: seconds * 1000 })}`;
   return intervalSeconds === null || intervalSeconds === fallback
-    ? `${every} (type default)`
+    ? `${every} (default)`
     : every;
 }
 
@@ -208,17 +222,17 @@ export function sourceSaveSummary({
   descriptor: SourceTypeDescriptor | null;
   values: SourceEditorValues;
 }): string[] {
-  const name = values.name.trim() || "this source";
-  if (!descriptor) return ["Choose a source type to start."];
+  if (!descriptor) return []; // The save bar already says "Choose a source type first."
+  const name = values.name.trim();
   const routed = bindingsToArray({ descriptor, selection: values.bindings }).length;
-  const streams = `${routed} ${routed === 1 ? "stream" : "streams"}`;
-  if (mode === "edit") return [`Saves ${name} and routes it into ${streams}.`];
-  const lines = [`Creates ${descriptor.displayName} source ${name}, routed into ${streams}.`];
-  if (isPushType(descriptor)) {
-    lines.push("Its push token is shown once, right after you create it.");
-  } else if (isWebhookType(descriptor)) {
-    lines.push("Its webhook secret is shown once, right after you create it.");
-  }
+  const target =
+    routed === 0
+      ? "Pick a stream for its data first."
+      : `Its data goes to ${countLabel({ count: routed, singular: "stream" })}.`;
+  if (mode === "edit") return [`Saves ${name || "this source"}. ${target}`];
+  const lines = [`Creates ${name || "the source"}. ${target}`];
+  if (isPushType(descriptor)) lines.push("You then copy its token into your tool.");
+  else if (isWebhookType(descriptor)) lines.push("You then copy its secret into the service.");
   return lines;
 }
 
@@ -234,7 +248,7 @@ const PREFILL_KEYS = {
 
 /** What the create link can preset. */
 export interface SourceEditorPrefill {
-  /** With `streamId`: route this signal into that stream. */
+  /** With `streamId`: send this kind of data to that stream. */
   signal?: TelemetrySignal;
   streamId?: string;
   /** Preselect this source type (qualified id). */

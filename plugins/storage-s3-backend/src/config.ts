@@ -13,7 +13,7 @@ export const s3ConfigForm = defineForm(
       .text({
         label: "Endpoint",
         description:
-          "Address of the S3 API. Leave empty for AWS S3. Set it for MinIO, Cloudflare R2 or Google Cloud Storage (interoperability keys).",
+          "Address of the S3 API. Leave empty for AWS S3. Set it for MinIO, Cloudflare R2 or Google Cloud Storage.",
         placeholder: "https://minio.example.com:9000",
         format: "url",
         section: "connection",
@@ -107,7 +107,7 @@ export const s3ConfigForm = defineForm(
       .textarea({
         label: "Certificate authority",
         description:
-          "PEM certificate of the authority that signed the endpoint's certificate, for a private or TLS-intercepting network. Leave empty to use the system trust store.",
+          "PEM certificate of the authority that signed the endpoint's certificate, for a private or TLS-intercepting network. Leave empty to trust what the server trusts.",
         section: "network",
         advanced: true,
         maxLength: 20_000,

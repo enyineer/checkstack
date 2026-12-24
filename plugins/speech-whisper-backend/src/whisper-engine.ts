@@ -31,7 +31,7 @@ export const WHISPER_MISSING_REASON =
   "whisper-cli (whisper.cpp) was not found. The Checkstack image includes it; elsewhere build whisper.cpp and set WHISPER_CLI_PATH to the whisper-cli binary.";
 
 export const WHISPER_MODEL_MISSING_REASON =
-  "The speech recognition model is not installed on this server. An administrator can enable speech recognition in the voice call settings.";
+  "The speech recognition model is not installed on this server. An administrator can install it under Voices in the voice call settings.";
 
 export const bunWhisperRuntime: WhisperRuntime = {
   locate: () =>

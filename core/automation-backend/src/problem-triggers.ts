@@ -49,16 +49,16 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   recovered: {
     label: "Problem recovered",
     description:
-      "Fires when a problem passes again and starts its recovery time. It may still fail again before it closes; use Problem resolved for \"it is over\". Passes while the problem is flapping do not fire it.",
+      "Fires when a problem passes again and starts its recovery time. It may still fail again before it closes; use Problem resolved for \"it is over\". It does not fire for each pass of a problem that goes on and off.",
   },
   flapping: {
-    label: "Problem flapping",
-    description: "Fires when a problem comes back soon after it closed and is now flapping.",
+    label: "Problem keeps coming back",
+    description: "Fires when a problem comes back soon after it closed.",
   },
   resolved: {
     label: "Problem resolved",
     description:
-      "Fires when a problem stayed healthy for its recovery time (or, after flapping, its stable time) and is over.",
+      "Fires when a problem stayed healthy for its recovery time (a longer one when it kept coming back) and is over.",
   },
   escalated: {
     label: "Problem escalated",

@@ -33,6 +33,18 @@ function Demo() {
 
 export const InsertsIntoText: Story = { render: () => <Demo /> };
 
+/** Values the platform declares have a name people read: the token is only inserted. */
+export const WithLabels: Story = {
+  args: {
+    variables: [
+      { name: "system.name", label: "system name" },
+      { name: "problem.title", label: "problem title" },
+      { name: "since", label: "time since the start" },
+    ],
+    onInsert: () => {},
+  },
+};
+
 export const Disabled: Story = {
   args: { variables, onInsert: () => {}, disabled: true },
 };

@@ -233,7 +233,24 @@ export const metricstreamContract = {
       callAssistant: true,
       id: "metricstream.countSeriesAcrossStreams",
       description:
-        "Count the metric series that reported over a from/to window across several metric streams in one call (the number on the Signals Metrics tab; a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
+        "Count the metric series that reported over a from/to window across several metric streams in one call (a series is one metric name with one label set): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
+    },
+    userType: "authenticated",
+    access: [metricstreamAccess.read],
+    instanceAccess: { by: "listFilter" },
+    accessNote: MULTI_STREAM_COUNT_ACCESS_NOTE,
+  })
+    .input(CountAcrossStreamsSchema)
+    .output(CountAcrossStreamsResultSchema),
+
+  countMetricsAcrossStreams: proc({
+    ai: {
+      label: "Count metrics across metric streams",
+      effect: "read",
+      callAssistant: true,
+      id: "metricstream.countMetricsAcrossStreams",
+      description:
+        "Count the metrics that reported over a from/to window across several metric streams in one call (a metric is one name in one stream, however many label sets it has): the streams linked to systemIds, explicit streamIds, or every stream you can read, optionally only those of one environmentId (streams without an environment always count). Returns the total and the per-stream totals. Cheap: read it before listing names with {{tool:metricstream.listMetricNamesAcrossStreams}}.",
     },
     userType: "authenticated",
     access: [metricstreamAccess.read],

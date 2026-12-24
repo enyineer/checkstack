@@ -21,7 +21,7 @@ const kindDetailTab = (page: Page, name: string) =>
 
 test.describe.configure({ mode: "serial" });
 
-test.describe("GitOps & kind registry", () => {
+test.describe("GitOps & file reference", () => {
   test("providers page renders with the empty 'no providers' state", async ({
     page,
   }) => {
@@ -72,9 +72,9 @@ test.describe("GitOps & kind registry", () => {
     await expect(
       page.getByRole("heading", { name: "New provider" }),
     ).toBeVisible();
-    // Pick GitHub explicitly: the first installed type (e.g. Backstage) is
-    // preselected, so the default depends on which plugins are loaded.
+    // Nothing is chosen for the person.
     const github = page.getByRole("radio", { name: /GitHub/ });
+    await expect(github).toHaveAttribute("aria-checked", "false");
     await github.click();
     await expect(github).toHaveAttribute("aria-checked", "true");
     // The type's form sections each get a card.
@@ -125,7 +125,7 @@ test.describe("GitOps & kind registry", () => {
       page.getByRole("heading", { name: "Developer tools", level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
     await expect(
-      page.getByRole("tab", { name: "Kind registry" }),
+      page.getByRole("tab", { name: "GitOps file reference" }),
     ).toHaveAttribute("aria-selected", "true");
 
     // Plugins register kinds during startup, so the registry must NOT show the

@@ -11,12 +11,12 @@ Sign in as a user who can manage log streams (the `logstream.stream.manage` acce
 
 ## 2. Add a push source
 
-Open the stream, go to its **Sources** tab, click **New source**, and pick **Send logs (OpenTelemetry or JSON)** in the source editor. Give the source a name and click **Create source**. The token is then shown **once** and starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
+Open the stream, go to its **Sources** tab, click **New source**, and pick **Send logs (OpenTelemetry or JSON)** in the source editor. Give the source a name and click **Create source**. A dialog then shows the token **once**; it starts with `ckls_`. Copy it now and store it wherever your shipper reads secrets; Checkstack keeps only a hash and cannot show it again. The same panel shows ready-to-paste shipper snippets with the token already filled in.
 
-If you lose the token, rotate it from the source's **rotate** action (the key icon on the source row) and update your shipper with the new value. To revoke access entirely, disable or delete the source.
+If you lose the token, choose **Replace token** in the source's "..." menu and update your shipper with the new value. The old token stops working at once. To stop the source entirely, turn it off or delete it.
 
 > [!CAUTION]
-> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and rotate it if it leaks. Rotation and revocation take effect within about a minute.
+> A source token grants ingest access to this one stream. Treat it like a password: never commit it, and replace it if it leaks. A replaced token stops working within about a minute.
 
 The endpoints and headers below use `ckls_...` as a placeholder. Substitute your real token.
 
@@ -149,7 +149,7 @@ firewall hole to Checkstack.
 
 The satellite is a relay, not a new trust boundary: it forwards the same `ckls_`
 source token your shipper would otherwise send to the core, and the core verifies
-it identically (rotation included). Add the push source exactly as in step 2 above.
+it identically (a replaced token included). Add the push source exactly as in step 2 above.
 
 ### 1. Enable the receiver on the satellite
 

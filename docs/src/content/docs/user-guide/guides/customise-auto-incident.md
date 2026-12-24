@@ -21,7 +21,7 @@ Combine an outcome trigger with `for:` (it must hold for a while) or `window:` (
 > To keep one open incident per system, set `dedupe_open_for_system: true` on the `incident.create` action. When on, `incident.create` reuses an existing open incident on the system instead of opening a duplicate, so several failing checks fold into a single incident.
 
 > [!TIP]
-> Both recipes below ship as templates. Open **Automations**, then the **Templates** tab, and pick **Open an incident when a system stays down** or **Open an incident when a system flaps** to start from a working automation instead of a blank editor. Pick the systems to watch before you save.
+> Both recipes below ship as templates. Open **Automations**, then the **Templates** tab, and pick **Open an incident when a system stays down** or **Open an incident when a system keeps failing** to start from a working automation instead of a blank editor. Pick the systems to watch before you save.
 
 ## Recipes
 
@@ -63,7 +63,7 @@ The trigger's `for:` dwell re-confirms the system is still down after the durati
 > [!NOTE]
 > The maintenance check is `!health.system.in_maintenance`, which reads the system the run is about. An outcome condition such as "System is in maintenance" reads a fixed target instead: over the whole group it would also skip an outage on a system whose neighbor is in maintenance.
 
-### Flapping
+### A system that keeps failing
 
 React to flapping: open an incident when a system stops being healthy too often. Flapping is the trigger `window:` rate gate over the "System becomes unhealthy" outcome - no dedicated flapping event.
 
@@ -83,7 +83,7 @@ actions:
   - id: open_incident
     action: incident.create
     config:
-      title: "{{ trigger.payload.systemName }} is flapping"
+      title: "{{ trigger.payload.systemName }} keeps failing"
       severity: critical
       systemIds: ["{{ trigger.payload.systemId }}"]
       dedupe_open_for_system: true      # reuse the system's open incident

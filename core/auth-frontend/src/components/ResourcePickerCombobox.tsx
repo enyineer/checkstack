@@ -13,8 +13,8 @@ export interface ResourcePickerComboboxProps {
   /** Qualified resource type to search within (e.g. "catalog.system"). */
   resourceType: string;
   /** What is picked; nothing happens to it before the caller's own button. */
-  value: PickedResource | undefined;
-  onValueChange: (value: PickedResource | undefined) => void;
+  value: PickedResource | null;
+  onValueChange: (value: PickedResource | null) => void;
   /** Ids already granted - filtered out of results. */
   excludeIds: string[];
   disabled?: boolean;
@@ -85,7 +85,7 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
           onValueChange(
             typeof next === "string"
               ? { id: next, name: names.current.get(next) ?? next }
-              : undefined,
+              : null,
           );
         }}
         search={search}

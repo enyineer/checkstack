@@ -44,8 +44,8 @@ describe("sloObjectiveForm", () => {
     expect(property("burnRateThresholds")["x-advanced"]).toBe(true);
     expect(json["x-sections"]).toEqual([
       { id: "scope", title: "What to measure" },
-      { id: "objective", title: "Objective" },
-      { id: "budget", title: "Error budget" },
+      { id: "objective", title: "Target" },
+      { id: "budget", title: "Allowed downtime" },
     ]);
   });
 

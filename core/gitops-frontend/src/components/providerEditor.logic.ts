@@ -1,9 +1,11 @@
 import { formatDuration, requiredMessage } from "@checkstack/common";
+import { providerDisplayName } from "@checkstack/gitops-common";
 import {
   configSaveErrors,
   schemaSectionIssues,
   type EditorIssue,
   type FieldErrorMap,
+  type FieldProblem,
   type JsonSchema,
   type SchemaFormSection,
 } from "@checkstack/ui";
@@ -107,6 +109,31 @@ export function providerEditorIssues({
   });
 }
 
+/**
+ * The issues of the schema plus what a field's own editor reports (an
+ * unfinished line of the team list), which no schema can see.
+ */
+export function withReportedProblems({
+  issues,
+  sections,
+  reported,
+}: {
+  issues: readonly EditorIssue[];
+  sections: readonly SchemaFormSection[];
+  /** Per section id, what its form reported last. */
+  reported: Readonly<Record<string, readonly FieldProblem[]>>;
+}): EditorIssue[] {
+  const known = new Set(issues.map(({ anchor }) => anchor));
+  const extra = sections.flatMap((section) =>
+    (reported[section.id] ?? []).flatMap(({ fieldId, message }) =>
+      fieldId === undefined || known.has(fieldId)
+        ? []
+        : [{ section: section.id, anchor: fieldId, message }],
+    ),
+  );
+  return [...issues, ...extra];
+}
+
 /** The save bar's line: what saving does. */
 export function providerSaveSummary({
   mode,
@@ -117,7 +144,10 @@ export function providerSaveSummary({
   typeLabel: string | undefined;
   value: Record<string, unknown>;
 }): string {
-  const target = typeof value.target === "string" && value.target.trim() !== "" ? value.target.trim() : undefined;
+  const target =
+    typeof value.target === "string" && value.target.trim() !== ""
+      ? providerDisplayName({ config: value, target: value.target.trim() }).name
+      : undefined;
   const interval = typeof value.syncInterval === "number" ? ` every ${formatDuration({ ms: value.syncInterval * 1000 })}` : "";
   const what = typeLabel ? `${typeLabel} provider` : "provider";
   if (mode === "edit") return `Saves the ${what}${target ? ` for ${target}` : ""}. The next sync uses the new settings.`;

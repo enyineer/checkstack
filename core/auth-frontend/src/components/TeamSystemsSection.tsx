@@ -59,7 +59,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
   const { allowed: isAdmin } = accessApi.useAccess(authAccess.teams.manage);
-  const [picked, setPicked] = useState<PickedResource>();
+  const [picked, setPicked] = useState<PickedResource | null>(null);
   const [addRole, setAddRole] = useState<TeamRole>("editor");
   const confirm = useConfirm();
 
@@ -86,7 +86,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   });
   const addSystem = authClient.writeRelation.useMutation({
     toast: { ok: "System added to the team.", fail: "Could not add the system" },
-    onSuccess: () => setPicked(undefined),
+    onSuccess: () => setPicked(null),
   });
 
   const changeRole = async ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {

@@ -44,6 +44,7 @@ export const APP_DOC_SLUGS = {
   usageReporting: "user-guide/reference/usage-reporting",
   authenticationStrategies: "user-guide/reference/authentication-strategies",
   bootRules: "developer-guide/reference/boot-rules",
+  extensionCatalog: "developer-guide/reference/extension-catalog",
   dependencyDirection: "developer-guide/architecture/dependency-direction",
   teamsDeveloperGuide: "developer-guide/backend/teams",
 } as const;

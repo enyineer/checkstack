@@ -85,7 +85,6 @@ describe("the name of the object is in the breadcrumb (GH-59)", () => {
   /** Detail routes whose object has no name of its own. */
   const NO_NAME: Readonly<Record<string, string>> = {
     "automation.runDetail": "A run has no name; the crumb above it names the automation.",
-    "healthcheck.historyRun": "A run has no name; the crumbs above it name the check.",
   };
   /** The parameter is a section, a tab or a kind of the same page, not an object. */
   const SAME_PAGE = new Set([":section", ":tab", ":kind"]);
@@ -146,11 +145,6 @@ describe("two pages never share a name (DEF-77)", () => {
 describe("where to go is a link, not a text (GH-31)", () => {
   /** Files that still write the way as text, with the batch that changes them. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/notification-frontend/src/components/deliveryChannels.logic.ts": "W2-K",
-    "core/telemetry-frontend/src/pages/signals/SignalsPage.tsx": "W2-G",
-    "core/voice-frontend/src/builder.logic.ts": "W2-N",
-    "core/voice-frontend/src/components/SpeechLibrarySection.tsx": "W2-N",
-    "core/voice-frontend/src/components/TestCallPanel.tsx": "W2-N",
   };
   const ALLOWED: Readonly<Record<string, string>> = {
     "core/triage-frontend/src/pages/PublicWallPage.tsx":
@@ -186,9 +180,6 @@ describe("where to go is a link, not a text (GH-31)", () => {
 describe("the create button has one place (X-3)", () => {
   /** Files with a create button elsewhere, with the batch that moves it. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/gitops-frontend/src/components/ProviderList.tsx": "W2-L",
-    "core/oncall-frontend/src/pages/PoliciesPage.tsx": "W2-M",
-    "core/oncall-frontend/src/pages/SchedulesPage.tsx": "W2-M",
   };
   /** Buttons that create a part of what is on the screen, not the page's object. */
   const ALLOWED: Readonly<Record<string, string>> = {
@@ -198,6 +189,8 @@ describe("the create button has one place (X-3)", () => {
       "One card of the system page; the page's own action is the system's.",
     "core/notification-frontend/src/components/team/TeamChannelsSection.tsx":
       "One card of a team's page, beside its members and grants.",
+    "core/telemetry-frontend/src/components/CreateStreamButton.tsx":
+      "Creates the missing stream from an empty state or the stream picker of a source.",
     "core/telemetry-frontend/src/components/StreamSourcesSection.tsx":
       "One card of a stream's page; the stream is the page's object.",
     "core/secrets-frontend/src/components/SecretCreate.tsx":

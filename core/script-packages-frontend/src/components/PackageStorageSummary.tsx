@@ -1,7 +1,7 @@
 import React from "react";
 import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute } from "@checkstack/common";
 import { StorageApi, storageRoutes } from "@checkstack/storage-common";
 import { Badge, QueryBoundary, formatBytes, linkClass } from "@checkstack/ui";
 
@@ -9,7 +9,7 @@ import { Badge, QueryBoundary, formatBytes, linkClass } from "@checkstack/ui";
 const SCRIPT_PACKAGES_NAMESPACE = "script-packages";
 
 /**
- * Read-only summary of where package archives are kept. The adapters, their
+ * Read-only summary of where packages are kept. The storage options, their
  * settings, moves and clean-up are managed in Settings > Storage (admins);
  * this card only answers "where are my packages stored and how big is it".
  * The read is gated by the storage read rule: a viewer without it sees the
@@ -31,26 +31,25 @@ export const PackageStorageSummary: React.FC = () => {
           );
           return (
             <div
-              className="flex flex-wrap items-center gap-2"
+              className="flex flex-wrap items-center gap-2 text-sm"
               data-testid="package-storage-summary"
             >
-              <span>Package archives are stored on</span>
+              <span>Packages are stored in</span>
               <Badge variant="outline">
                 {adapter?.displayName ??
-                  (namespace?.activeAdapterId ? "an unknown adapter" : "no adapter")}
+                  (namespace?.activeAdapterId ? "a storage option that is not installed" : "no place yet")}
               </Badge>
               {namespace && (
                 <span className="text-muted-foreground">
-                  {namespace.objects} archive(s), {formatBytes(namespace.bytes)}
+                  {countLabel({ count: namespace.objects, singular: "file" })}, {formatBytes(namespace.bytes)}
                 </span>
               )}
             </div>
           );
         }}
       </QueryBoundary>
-      <p className="text-muted-foreground">
-        Where archives live, moving them to another adapter and cleaning up
-        unused ones are managed with the other platform storage.{" "}
+      <p className="text-sm text-muted-foreground">
+        You choose the place for all files of Checkstack together.{" "}
         <Link
           className={linkClass}
           to={resolveRoute(storageRoutes.routes.home)}

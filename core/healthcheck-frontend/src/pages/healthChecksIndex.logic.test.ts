@@ -3,6 +3,9 @@ import {
   landingStatLine,
   checkRowKind,
   countFailingChecks,
+  failuresToExplain,
+  systemsCell,
+  type CheckRollup,
   failingSummaryText,
   summarizeFailing,
   healthCheckTabFromSearch,
@@ -86,11 +89,11 @@ const matrix: HealthMatrix = {
 };
 
 describe("rollupByCheck", () => {
-  it("takes the worst status across systems and counts them", () => {
+  it("takes the worst status across systems and names them, the worst first", () => {
     const rollups = rollupByCheck({ matrix, environmentId: undefined });
     expect(rollups.get("c1")).toEqual({
       kind: "down",
-      systemCount: 2,
+      systemIds: ["s2", "s1"],
       lastRunAt: newer,
     });
     expect(rollups.get("c2")?.kind).toBe("down");
@@ -100,7 +103,7 @@ describe("rollupByCheck", () => {
     const rollups = rollupByCheck({ matrix, environmentId: "prod" });
     expect(rollups.get("c1")).toEqual({
       kind: "degraded",
-      systemCount: 1,
+      systemIds: ["s1"],
       lastRunAt: older,
     });
     expect(rollups.has("c2")).toBe(false);
@@ -112,7 +115,7 @@ describe("checkRowKind", () => {
     expect(
       checkRowKind({
         paused: true,
-        rollup: { kind: "down", systemCount: 1 },
+        rollup: { kind: "down", systemIds: ["s1"] },
       }),
     ).toBe("paused");
   });
@@ -121,7 +124,7 @@ describe("checkRowKind", () => {
   });
   it("shows the rollup otherwise", () => {
     expect(
-      checkRowKind({ paused: false, rollup: { kind: "up", systemCount: 1 } }),
+      checkRowKind({ paused: false, rollup: { kind: "up", systemIds: ["s1"] } }),
     ).toBe("up");
   });
 });
@@ -205,5 +208,35 @@ describe("landingStatLine degraded", () => {
     expect(
       landingStatLine({ failingText: "1 check failing", degradedCount: 2, checkCount: 3, scopeOfRead: "all" }).text,
     ).toBe("1 check failing, 2 degraded");
+  });
+});
+
+describe("systemsCell", () => {
+  const systemNames = new Map([["s1", "Shop"], ["s2", "Blog"]]);
+
+  // BC-69: "1" named nothing.
+  it("names the only system and links to it", () => {
+    expect(systemsCell({ systemIds: ["s1"], systemNames })).toEqual({ text: "Shop", systemId: "s1" });
+  });
+
+  it("counts several, and never shows an id for one it cannot name", () => {
+    expect(systemsCell({ systemIds: ["s1", "s2"], systemNames })).toEqual({ text: "2 systems" });
+    expect(systemsCell({ systemIds: ["gone"], systemNames })).toEqual({ text: "1 system" });
+    expect(systemsCell({ systemIds: [], systemNames })).toEqual({ text: "None" });
+  });
+});
+
+describe("failuresToExplain", () => {
+  it("asks for each failing check on its worst system, the worst first, paused ones left out", () => {
+    const rollups = new Map<string, CheckRollup>([
+      ["slow", { kind: "degraded", systemIds: ["s1"] }],
+      ["down", { kind: "down", systemIds: ["s2", "s1"] }],
+      ["fine", { kind: "up", systemIds: ["s1"] }],
+      ["paused", { kind: "down", systemIds: ["s1"] }],
+    ]);
+    expect(failuresToExplain({ rollups, pausedIds: new Set(["paused"]) })).toEqual([
+      { configurationId: "down", systemId: "s2" },
+      { configurationId: "slow", systemId: "s1" },
+    ]);
   });
 });

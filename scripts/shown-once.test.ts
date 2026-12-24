@@ -21,11 +21,6 @@ const REMAINING = [
   // W2-Q: secrets and satellites
   "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
   "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
-  // W2-G: logs, metrics and traces
-  "core/telemetry-frontend/src/components/PushSecretPanel.tsx",
-  "core/telemetry-frontend/src/components/WebhookSecretPanel.tsx",
-  // W2-A: home, tour, wall
-  "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",
 ];
 
 /** "never shown again" under an input (it is stored, not revealed) is fine. */

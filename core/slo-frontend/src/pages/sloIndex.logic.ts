@@ -2,6 +2,8 @@ import { NO_VALUE } from "@checkstack/ui";
 import {
   SLO_TIER_WORD,
   classifySloStatus,
+  sloDowntimeLeftPercent,
+  sloTooFastText,
   sloTierToKind,
   type SloStatus,
 } from "@checkstack/slo-common";
@@ -17,12 +19,16 @@ export type SloRowStatus = Pick<
   | "burnRate"
 >;
 
-/** What one SLO row shows: glyph, word, ruler value and burn rate text. */
+/** What one SLO row shows: glyph, word, ruler value and pace. */
 export interface SloRowView {
   kind: StatusKind;
   word: string;
-  /** Error budget remaining for the ruler, clamped to 0..100; null = no data. */
+  /** Downtime left for the ruler, clamped to 0..100; null = no data. */
   remainingPercent: number | null;
+  /** The same as the ruler, in words: "12% left"; null = no data. */
+  leftText: string | null;
+  /** "2.7 times too fast" or "Within pace"; null = no data. */
+  paceText: string | null;
   /** "2.4x" or "-" when there is no burn rate yet. */
   burnRateText: string;
 }
@@ -37,6 +43,13 @@ export function sloRowView({ status }: { status: SloRowStatus }): SloRowView {
     remainingPercent: hasData
       ? Math.min(100, Math.max(0, status.errorBudgetRemainingPercent))
       : null,
+    leftText: hasData
+      ? `${sloDowntimeLeftPercent({ remainingPercent: status.errorBudgetRemainingPercent })}% left`
+      : null,
+    paceText:
+      hasData && status.burnRate !== null
+        ? (sloTooFastText({ burnRate: status.burnRate }) ?? "Within pace")
+        : null,
     burnRateText:
       status.burnRate === null ? NO_VALUE : `${status.burnRate.toFixed(1)}x`,
   };
@@ -44,7 +57,7 @@ export function sloRowView({ status }: { status: SloRowStatus }): SloRowView {
 
 /**
  * Worst first (breaching, degraded/at risk, no data, healthy), then by the
- * least error budget left, then by system name.
+ * least downtime left, then by system name.
  */
 export function compareSloRows({
   a,

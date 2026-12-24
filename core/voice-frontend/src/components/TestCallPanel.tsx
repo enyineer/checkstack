@@ -1,12 +1,19 @@
 import React from "react";
 import { PhoneCall } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { VoiceApi, type FlowGraph } from "@checkstack/voice-common";
-import { callStatusLabel, callTimelineLabel } from "../call-status.logic";
+import type { SettingsPageDescriptor } from "@checkstack/common";
+import { notificationsSettingsPage } from "@checkstack/notification-common";
+import {
+  VoiceApi,
+  voiceSettingsPage,
+  type FlowGraph,
+} from "@checkstack/voice-common";
+import { callOutcomeText, callStatusLabel, callTimelineText } from "../call-status.logic";
 import {
   Alert,
   AlertDescription,
   Button,
+  SettingsLink,
   StatusBadge,
   formatDate,
   Panel,
@@ -57,20 +64,29 @@ export function TestCallPanel({
   }
 
   const info = status.state === "ready" ? status.data : undefined;
-  const problems: string[] = [];
-  if (blocked) problems.push(blocked);
+  // `link`: the settings that solve it, named after the text.
+  const problems: {
+    text: string;
+    link?: { page: SettingsPageDescriptor; section?: string };
+  }[] = [];
+  if (blocked) problems.push({ text: blocked });
   if (info && !info.tts.available) {
-    problems.push(info.tts.reason ?? "No text-to-speech engine is available.");
+    problems.push({
+      text: `${info.tts.reason ?? "No voice is ready."} Go to`,
+      link: { page: voiceSettingsPage, section: "speech" },
+    });
   }
   if (info && info.activeProviderId === null) {
-    problems.push(
-      "No voice provider is active. An administrator chooses one under Voice provider.",
-    );
+    problems.push({
+      text: "No phone provider is active. An administrator chooses one under",
+      link: { page: voiceSettingsPage, section: "provider" },
+    });
   }
   if (info && !info.hasPhoneNumber) {
-    problems.push(
-      "Save your phone number first: Settings > Personal > Notification settings.",
-    );
+    problems.push({
+      text: "Save your phone number first, under",
+      link: { page: notificationsSettingsPage },
+    });
   }
 
   return (
@@ -100,8 +116,16 @@ export function TestCallPanel({
               The test call is not ready
             </p>
             <ul className="list-disc pl-5">
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
+              {problems.map(({ text, link }) => (
+                <li key={text}>
+                  {text}
+                  {link && (
+                    <>
+                      {" "}
+                      <SettingsLink {...link} />.
+                    </>
+                  )}
+                </li>
               ))}
             </ul>
           </AlertDescription>
@@ -124,7 +148,7 @@ export function TestCallPanel({
             />
             {record.outcome && (
               <span className="text-muted-foreground">
-                Outcome: {record.outcome}
+                {callOutcomeText({ outcome: record.outcome })}
               </span>
             )}
           </div>
@@ -132,8 +156,7 @@ export function TestCallPanel({
             {record.timeline.map((entry, index) => (
               <li key={index}>
                 {formatDate(new Date(entry.at))}{" "}
-                {callTimelineLabel({ status: entry.status })}
-                {entry.detail ? ` (${entry.detail})` : ""}
+                {callTimelineText({ entry })}
               </li>
             ))}
           </ol>

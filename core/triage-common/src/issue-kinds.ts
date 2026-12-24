@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import type { DeclaringPlugin, StatusKind, Text } from "@checkstack/common";
@@ -53,6 +54,20 @@ export interface TriageIssueKindDefinition {
    * kind (`foldedCount` adds up, unit "alerts"), unless they are worse than it.
    */
   absorbs?: readonly TriageIssueKind[];
+  /**
+   * Issues of this kind may say that a system is DOWN: only a kind that knows
+   * whether the system answers (a health check) or that a person declared it
+   * (an incident) sets this. Without it triage reads the issue as Degraded at
+   * worst, whatever its severity: a missed SLO or a failing metric scrape is
+   * not an outage.
+   */
+  canReportDown?: boolean;
+  /**
+   * One underlying object (same `dedupeKey`) can be on several systems (an
+   * incident). Home then lists it ONCE, as its own row, instead of repeating it
+   * on every system.
+   */
+  spansSystems?: boolean;
 }
 
 /** Check a kind definition at declaration time (id format, no self reference). */
@@ -66,9 +81,10 @@ export function defineTriageIssueKind({
   /** Id within the plugin; the kind id is `<pluginId>.<id>`. */
   id: string;
 }): TriageIssueKindDefinition {
+  const pluginId = declaringPluginId({ plugin, what: "defineTriageIssueKind", args: { id } });
   const definition: TriageIssueKindDefinition = {
     ...rest,
-    id: `${plugin.pluginId}.${id}`,
+    id: `${pluginId}.${id}`,
   };
   if (!TRIAGE_ISSUE_KIND_ID.test(definition.id)) {
     throw new Error(

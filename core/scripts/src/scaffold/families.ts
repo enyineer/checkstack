@@ -249,7 +249,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     example: "A backend that keeps entries in a Map with a per-entry TTL.",
     seeIt: {
       path: "/settings/queue-and-cache/cache",
-      where: "open the Cache plugin list",
+      where: "open the Cache type list",
     },
     dependencies: {
       backend: { host: ["@checkstack/cache-api"] },
@@ -316,7 +316,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
       "A text-to-speech engine that returns a tone per word and a speech-to-text engine that reports itself unavailable until you wire your recognizer in.",
     seeIt: {
       path: "/settings/voice/speech",
-      where: "it is in the speech library",
+      where: "it is under Voices",
     },
     dependencies: {
       backend: { host: ["@checkstack/voice-backend-api"] },

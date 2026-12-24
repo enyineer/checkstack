@@ -22,6 +22,11 @@ function entry(
     status: {
       objectiveId: id,
       systemId: "sys-1",
+      target: 99.9,
+      windowDays: 30,
+      currentAvailability: 99.95,
+      hasOpenDowntime: false,
+      healthCheckConfigurationId: null,
       healthCheckConfigurationName: null,
       isBreaching: false,
       errorBudgetRemainingPercent: 80,
@@ -31,29 +36,34 @@ function entry(
 }
 
 describe("buildSloFailing", () => {
-  it("lists breaching as down and at-risk as degraded, skipping healthy", () => {
+  it("lists every SLO with a problem as Degraded, never Down, the missed one first", () => {
     const items = buildSloFailing({
       objectives: [
         entry("ok", {}),
-        entry("breach", { isBreaching: true, errorBudgetRemainingPercent: -5 }),
         entry("risk", {
           errorBudgetRemainingPercent: 12.4,
+          healthCheckConfigurationId: "c1",
           healthCheckConfigurationName: "API",
+        }),
+        entry("breach", {
+          isBreaching: true,
+          currentAvailability: 99.5,
+          errorBudgetRemainingPercent: -5,
         }),
       ],
     });
     expect(items.map((item) => [item.id, item.status])).toEqual([
-      ["breach", "down"],
+      ["breach", "degraded"],
       ["risk", "degraded"],
     ]);
     expect(items[0]).toMatchObject({
       kind: "slo",
       sourceId: "slo",
-      name: "99.9% over 30 days (all checks)",
-      lastResult: "Missed: 0% of the error budget left",
+      name: "99.9% over 30 days",
+      lastResult: "SLO missed: up 99.5% of the last 30 days, target 99.9%",
       href: "/slos/breach",
     });
     expect(items[1]?.name).toBe("99.9% over 30 days (API)");
-    expect(items[1]?.lastResult).toBe("At risk: 12% of the error budget left");
+    expect(items[1]?.lastResult).toBe("SLO at risk: 12% of the allowed downtime left, target 99.9% over 30 days, measured by API");
   });
 });

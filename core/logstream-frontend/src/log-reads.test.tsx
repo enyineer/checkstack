@@ -67,8 +67,8 @@ describe("Log streams list page", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
-    expect(view.queryByText(/Turn your logs into health/)).toBeNull();
+    expect(await view.findByText("Could not load the log streams.")).toBeTruthy();
+    expect(view.queryByText("No log streams yet")).toBeNull();
   });
 
   it("shows the empty state for a ready empty list", async () => {
@@ -77,7 +77,7 @@ describe("Log streams list page", () => {
       as: reader(),
       apis: [empty()],
     });
-    expect(await view.findByText(/Turn your logs into health/)).toBeTruthy();
+    expect(await view.findByText("No log streams yet")).toBeTruthy();
   });
 
   it("never calls the list or shows the empty state for a caller who may not read", async () => {
@@ -87,7 +87,7 @@ describe("Log streams list page", () => {
       apis: [empty()],
     });
     await settle();
-    expect(view.queryByText(/Turn your logs into health/)).toBeNull();
+    expect(view.queryByText("No log streams yet")).toBeNull();
     expect(logCalls(view.calls)).toBe(0);
   });
 });

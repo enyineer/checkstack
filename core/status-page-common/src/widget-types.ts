@@ -295,6 +295,8 @@ export const BannerDtoSchema = z.object({
 
 export const SystemHealthDtoSchema = z.object({
   systems: z.array(StatusItemDtoSchema),
+  /** How many days each `uptimePct` covers, so the page can say so. */
+  uptimeDays: z.number().int().positive().optional(),
 });
 
 export const GroupStatusDtoSchema = z.object({
@@ -314,6 +316,11 @@ export const UptimeDtoSchema = z.object({
   label: z.string(),
   uptimePct: z.number(),
   bars: z.array(UptimeBarSchema),
+  /**
+   * The system's status right now. The bars are history: the latest one stays
+   * red for the whole day after a short outage, so it says nothing about now.
+   */
+  currentStatus: PublicStatusSchema.optional(),
 });
 
 /** A public-safe timeline update: NO `createdBy` (that is an internal leak). */

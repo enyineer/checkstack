@@ -21,7 +21,10 @@ import { emitAttachmentsChanged, emitUserRemoved } from "./lifecycle";
 import { type EmitHookFn } from "@checkstack/backend-api";
 import { CatalogApi, catalogResourceTypes } from "@checkstack/catalog-common";
 import { createCachedScope } from "@checkstack/cache-utils";
-import { connectionStoreRef } from "@checkstack/integration-backend-api";
+import {
+  connectionStoreRef,
+  connectionUsageExtensionPoint,
+} from "@checkstack/integration-backend-api";
 import { searchProviderExtensionPoint } from "@checkstack/command-backend-api";
 import { resolveRoute } from "@checkstack/common";
 import {
@@ -96,6 +99,7 @@ import { ACCESS_CHECK_BATCH, chunked } from "./policy-warnings";
 import * as schema from "./schema";
 import { SecretsApi } from "@checkstack/secrets-common";
 import { OncallService } from "./service";
+import { createOncallConnectionUsages } from "./connection-usage";
 import { createOnCallTaskSource } from "./triage-source";
 
 export default createBackendPlugin({
@@ -174,6 +178,9 @@ export default createBackendPlugin({
 
         const db = database as SafeDatabase<typeof schema>;
         const service = new OncallService(db);
+        for (const usage of createOncallConnectionUsages({ db })) {
+          env.getExtensionPoint(connectionUsageExtensionPoint).register(usage);
+        }
         const triageAcknowledge = env.getExtensionPoint(
           triageAcknowledgeExtensionPoint,
         );

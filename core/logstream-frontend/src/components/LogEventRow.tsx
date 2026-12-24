@@ -29,8 +29,23 @@ export interface LogEventRowProps {
 }
 
 /**
+ * How high a row is before it was measured. On a phone the message has its own
+ * line under the level and the time, and up to two lines of text.
+ */
+export function estimateLogRowHeight({
+  expanded,
+  isMobile,
+}: {
+  expanded: boolean;
+  isMobile: boolean;
+}): number {
+  if (expanded) return 240;
+  return isMobile ? 64 : 34;
+}
+
+/**
  * One monospace log line in the explorer. Collapsed: severity, timestamp and a
- * one-line truncated body. Expanded: full body, attributes JSON, trace/span ids
+ * one-line truncated body (up to two full-width lines on a phone). Expanded: full body, attributes JSON, trace/span ids
  * and a pattern chip that filters the explorer. Rows are dynamically measured
  * by the surrounding `VirtualList`, so expansion re-flows cleanly.
  */
@@ -49,7 +64,7 @@ export function LogEventRow({
       <RowButton
         onClick={onToggle}
         aria-expanded={expanded}
-        className="items-start gap-2 px-2 py-1.5"
+        className="flex-wrap items-start gap-2 px-2 py-1.5 sm:flex-nowrap"
       >
         <ChevronRight
           className={cn(
@@ -70,14 +85,15 @@ export function LogEventRow({
           dateTime={new Date(event.ts).toISOString()}
           className="mt-0.5 shrink-0 font-mono text-xs tabular-nums text-muted-foreground"
         >
-          {/* The date is left out on a phone: the message needs the room. */}
-          <span className="hidden sm:inline">{time.date}, </span>
-          {time.time}
+          {time.date}, {time.time}
         </time>
         <span
           className={cn(
-            "min-w-0 flex-1 font-mono text-xs text-foreground",
-            expanded ? "whitespace-pre-wrap break-words" : "truncate",
+            // A full-width line of its own on a phone (DEF-15).
+            "w-full min-w-0 font-mono text-xs text-foreground sm:w-auto sm:flex-1",
+            expanded
+              ? "whitespace-pre-wrap break-words"
+              : "max-sm:line-clamp-2 max-sm:break-words sm:truncate",
           )}
         >
           {event.body}
@@ -88,9 +104,9 @@ export function LogEventRow({
         <div className="space-y-3 border-t border-border/40 px-3 py-3 pl-8">
           <div className="space-y-1">
             <span className="text-xs font-medium text-muted-foreground">
-              Body
+              Message
             </span>
-            <CodeBlock code={event.body} ariaLabel="Log body" wrap />
+            <CodeBlock code={event.body} ariaLabel="Message" wrap />
           </div>
 
           {canCreatePattern && onCreatePattern && (
@@ -135,17 +151,17 @@ export function LogEventRow({
               {event.traceId && (
                 <div className="space-y-1">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Trace id
+                    Trace ID
                   </span>
-                  <CopyableValue value={event.traceId} noun="Trace id" />
+                  <CopyableValue value={event.traceId} noun="Trace ID" />
                 </div>
               )}
               {event.spanId && (
                 <div className="space-y-1">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Span id
+                    Step ID
                   </span>
-                  <CopyableValue value={event.spanId} noun="Span id" />
+                  <CopyableValue value={event.spanId} noun="Step ID" />
                 </div>
               )}
             </div>

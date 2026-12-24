@@ -12,12 +12,11 @@ import {
 import { YamlBlock } from "../src/components/YamlBlock";
 
 /**
- * The Kind registry building blocks (Settings > Developer tools > Kind
- * registry). They render from plain data, so each can be checked here without
+ * The parts of the GitOps file reference (Settings > Developer tools). They render from plain data, so each can be checked here without
  * a backend.
  */
 const meta: Meta = {
-  title: "GitOps/Kind registry",
+  title: "GitOps/File reference",
   parameters: { layout: "padded" },
 };
 export default meta;

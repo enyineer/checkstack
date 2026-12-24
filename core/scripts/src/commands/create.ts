@@ -21,6 +21,7 @@ import {
   scaffoldPluginSet,
   scaffoldSinglePackage,
   refreshMonorepoReferences,
+  writeContributeRow,
   writeMonorepoChangeset,
   type PackageType,
   type ScaffoldMode,
@@ -341,6 +342,9 @@ function printNextSteps({
     console.log(
       `      They depend on @checkstack/${baseName}-backend-api, never on ${baseName}-backend.`,
     );
+    console.log(
+      "      Say what they contribute in its row of docs/.../reference/how-to-contribute.md.",
+    );
   }
   if (kind === "full" || kind === "backend") {
     console.log(
@@ -431,6 +435,11 @@ export async function createCommand({ argv }: { argv: string[] }) {
       packageNames,
     });
     console.log(`  created ${path.relative(rootDir, changeset)}`);
+
+    if (types.includes("backend-api") && !single) {
+      const page = writeContributeRow({ rootDir, baseName });
+      if (page) console.log(`  updated ${path.relative(rootDir, page)}`);
+    }
 
     // Wire the new packages into the typecheck graph (tsconfig references).
     console.log("\nRefreshing TypeScript project references...");

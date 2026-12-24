@@ -5,6 +5,7 @@ import {
   WALL_MAX_SERIES_PER_FRAME,
   WALL_MAX_TABLE_ROWS,
   WALL_MAX_TEXT_CHARS,
+  reduceSeries,
   type DataFrame,
   type Panel,
   type WallPanelSnapshot,
@@ -17,23 +18,12 @@ import {
   quantizeNow,
   snapshotCacheKey,
   stripPanelQueries,
-  thinPoints,
   withTimeout,
 } from "./snapshot.logic";
 
 function points(count: number) {
   return Array.from({ length: count }, (_, t) => ({ t, v: t }));
 }
-
-describe("thinPoints", () => {
-  it("keeps short lists and the first and last point of long ones", () => {
-    expect(thinPoints({ points: [1, 2, 3], max: 5 })).toEqual([1, 2, 3]);
-    const thinned = thinPoints({ points: points(1000), max: 10 });
-    expect(thinned).toHaveLength(10);
-    expect(thinned[0]?.t).toBe(0);
-    expect(thinned.at(-1)?.t).toBe(999);
-  });
-});
 
 describe("boundFrames", () => {
   it("caps series, points, rows and log entries and says so", () => {
@@ -69,9 +59,65 @@ describe("boundFrames", () => {
     );
     expect(
       series?.kind === "timeseries" && series.series[0]?.points,
-    ).toHaveLength(WALL_MAX_POINTS_PER_SERIES);
+    ).toHaveLength((WALL_MAX_POINTS_PER_SERIES + 50) / 2);
+    expect(bounded.frames.map((frame) => frame.notice)).toEqual([
+      "This screen shows 20 of 25 series.",
+      "This screen shows 50 of 55 rows.",
+      "This screen shows 50 of 55 lines.",
+    ]);
     expect(table?.kind === "table" && table.rows).toHaveLength(WALL_MAX_TABLE_ROWS);
     expect(logs?.kind === "logs" && logs.entries).toHaveLength(WALL_MAX_LOG_ENTRIES);
+  });
+
+  // LATE-6: a day of a metric split by region has 1440 points per region.
+  it("keeps the totals, the Other series and the source's own notice", () => {
+    const minutes = Array.from({ length: 1440 }, (_, t) => ({
+      t: t * 60_000,
+      v: t === 700 ? 900 : t % 3,
+    }));
+    const total = minutes.reduce((sum, p) => sum + p.v, 0);
+    const { frames, truncated } = boundFrames({
+      frames: [
+        {
+          kind: "timeseries",
+          notice: "Some series are missing.",
+          series: [
+            ...Array.from({ length: WALL_MAX_SERIES_PER_FRAME + 2 }, (_, i) => ({
+              id: String(i),
+              name: `region=${i}`,
+              points: minutes,
+            })),
+            { id: "other", name: "Other (7)", points: minutes, otherCount: 7 },
+          ],
+        },
+      ],
+    });
+    expect(truncated).toBe(true);
+    const [frame] = frames;
+    if (frame?.kind !== "timeseries") throw new Error("expected a time series");
+    expect(frame.series).toHaveLength(WALL_MAX_SERIES_PER_FRAME);
+    expect(frame.series.at(-1)?.otherCount).toBe(7);
+    expect(frame.notice).toBe(
+      "Some series are missing. This screen shows 20 of 23 series.",
+    );
+    for (const series of frame.series) {
+      expect(series.points.length).toBeLessThanOrEqual(WALL_MAX_POINTS_PER_SERIES);
+      expect(reduceSeries({ series, reducer: "sum" })).toBe(total);
+      expect(reduceSeries({ series, reducer: "max" })).toBe(900);
+      const drawn = series.points.reduce(
+        (sum, p) => sum + (p.v ?? 0) * (series.merged?.size ?? 1),
+        0,
+      );
+      expect(Math.round(drawn)).toBe(total);
+    }
+  });
+
+  it("does not call merged points a cut", () => {
+    const bounded = boundFrames({
+      frames: [{ kind: "timeseries", series: [{ id: "a", name: "a", points: points(1440) }] }],
+    });
+    expect(bounded.truncated).toBe(false);
+    expect(bounded.frames[0]?.notice).toBeUndefined();
   });
 
   it("is not truncated when everything fits", () => {

@@ -34,11 +34,12 @@ export const WHISPER_MODEL_ARTIFACTS: SpeechArtifact[] = SPEECH_MODELS.map(
 export const whisperEntry: SpeechLibraryEntry = {
   meta: {
     id: WHISPER_ENTRY_ID,
-    label: "whisper.cpp",
+    label: "Whisper",
     kind: "stt",
     setup: "install",
+    quality: "Good for short answers",
     summary:
-      "OpenAI Whisper models run on your own CPU. Calls understand spoken answers.",
+      "Lets calls understand spoken answers. Runs on your own servers.",
     requirements: {
       cpuCores: 2,
       ramMb: 1024,
@@ -47,18 +48,18 @@ export const whisperEntry: SpeechLibraryEntry = {
       arches: ["x64", "arm64"],
     },
     latency:
-      "1-2 s per answer with base.en on 2 cores, 3 s with small.en on 4 cores",
+      "1 to 2 s per answer with the base model on 2 cores, 3 s with the small model on 4 cores",
     languages: { kind: "tags", tags: ["en"] },
     cost: "Free",
-    privacy: "Audio never leaves your instance.",
+    privacy: "Audio stays on your servers.",
     pros: [
-      "Runs offline",
+      "Works without internet access",
       "No account or key",
-      "Good accuracy for short answers",
+      "Understands short answers well",
     ],
     cons: [
-      "Needs CPU cores during calls",
-      "English only: calls are English only for now, so only English models are offered",
+      "Uses CPU cores during calls",
+      "English only",
     ],
     licenses: [
       {

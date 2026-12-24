@@ -10,7 +10,7 @@ import {
 import type { TriageOwnerAssignContext } from "@checkstack/triage-common";
 
 /**
- * "Assign" next to "No owner" in Home's table (fills triage's
+ * "Assign" next to "No owning team" in Home's table (fills triage's
  * `TriageOwnerAssignSlot`; triage cannot import the catalog). A link to the
  * system's Settings tab, where ownership is set, shown ONLY to a caller who
  * may manage THAT system. The verdict is resolved once over every listed
@@ -30,7 +30,7 @@ export const OwnerAssignLink: React.FC<TriageOwnerAssignContext> = ({
   return (
     <Link
       to={catalogEditSystemHref({ systemId })}
-      aria-label={`Assign an owner to ${systemName}`}
+      aria-label={`Assign an owning team to ${systemName}`}
       className={cn(linkClass, "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
     >
       Assign

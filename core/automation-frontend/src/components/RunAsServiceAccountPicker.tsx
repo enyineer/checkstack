@@ -140,11 +140,9 @@ export const RunAsServiceAccountPicker: React.FC<
           }
           actions={
             <>
-              <Link to={APPLICATIONS_ADMIN_ROUTE}>
-                <Button size="sm" variant="secondary">
-                  Open Applications
-                </Button>
-              </Link>
+              <Button size="sm" variant="secondary" asChild>
+                <Link to={APPLICATIONS_ADMIN_ROUTE}>Open Applications</Link>
+              </Button>
               <a
                 href={DOCS_SERVICE_ACCOUNTS}
                 target="_blank"

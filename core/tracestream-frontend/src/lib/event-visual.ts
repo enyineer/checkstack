@@ -34,19 +34,19 @@ export function importantEventVisual(
       return { icon: Volume2, status: "up", label: "Stream recovered" };
     }
     case "rate_limited": {
-      return { icon: Gauge, status: "degraded", label: "Rate limited" };
+      return { icon: Gauge, status: "degraded", label: "Too many steps at once" };
     }
     case "span_cap_exceeded": {
-      return { icon: Layers, status: "degraded", label: "Span cap exceeded" };
+      return { icon: Layers, status: "degraded", label: "Too many steps in a trace" };
     }
     case "span_bytes_exceeded": {
-      return { icon: Layers, status: "degraded", label: "Span payload too large" };
+      return { icon: Layers, status: "degraded", label: "Step too large" };
     }
     case "service_cap_exceeded": {
-      return { icon: Network, status: "degraded", label: "Service cap exceeded" };
+      return { icon: Network, status: "degraded", label: "Too many services" };
     }
     case "operation_cap_exceeded": {
-      return { icon: Route, status: "degraded", label: "Operation cap exceeded" };
+      return { icon: Route, status: "degraded", label: "Too many operations" };
     }
     case "error_spike": {
       return { icon: TrendingUp, status: "down", label: "Error spike" };

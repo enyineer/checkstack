@@ -135,7 +135,7 @@ The rules panel shows each outcome with `outcomeSentence` (the same sentence) an
 
 ## Compare two runs
 
-Pass `compareTo` to show what changed: verdict, per-phase timing deltas, header changes, added / removed / changed body and value paths (arrays compare by index), and rule outcome flips. The diff is the pure, exported `diffResultEnvelopes({ before, after })`, so you can also use it outside the viewer.
+Pass `compareTo` to show what changed: one sentence that compares the verdicts and total times ("This run failed; the last healthy run passed and was 324 ms faster."), header changes, added / removed / changed body and value paths (arrays compare by index), and rule outcome flips. The diff is the pure, exported `diffResultEnvelopes({ before, after })`, so you can also use it outside the viewer.
 
 ```tsx
 <ResultViewer result={selectedRun} compareTo={lastHealthyRun} compareLabel="the last healthy run" />

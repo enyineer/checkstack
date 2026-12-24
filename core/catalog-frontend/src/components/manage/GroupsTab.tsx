@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
+import { RowActionSlotCell } from "./rowActionSlots";
 import { manageRowActions } from "./manage-row-actions";
 import {
   Button,
@@ -12,6 +12,7 @@ import {
   teamColumn,
 } from "@checkstack/ui";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -480,7 +481,7 @@ function GroupMembers({
       canAdd
       canRemove={(item) => canRemoveSystem(item.id)}
       isLocked={isLocked}
-      lockReason={MANAGED_IN_GIT_TITLE}
+      lockReason={GIT_MANAGED_REASON}
       onAdd={(systemId) => onAddToGroup(systemId, group.id)}
       onRemove={(systemId) => onRemoveFromGroup(group.id, systemId)}
       removeLabel={(item) => `Remove ${item.label} from ${group.name}`}
@@ -504,7 +505,7 @@ function groupActions({
   onEdit: (group: Group) => void;
   onDelete: (id: string) => void;
 }): RowActionSet {
-  const lockReason = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
+  const lockReason = isLocked ? GIT_MANAGED_REASON : undefined;
   return manageRowActions({
     controls: (
       <RowActionSlotCell widthClass="min-w-[4rem]">

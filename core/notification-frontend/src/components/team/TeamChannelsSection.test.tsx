@@ -58,12 +58,26 @@ describe("TeamChannelsSection", () => {
       apis: [api({ canManage: true })],
     });
     expect(await view.findByText("#payments-alerts")).toBeTruthy();
-    expect(view.getByText("Verified")).toBeTruthy();
+    expect(view.getByText("Working")).toBeTruthy();
     expect(view.getByText("Waiting for code")).toBeTruthy();
-    expect(view.getByText("Error")).toBeTruthy();
+    expect(view.getByText("Not working")).toBeTruthy();
     expect(view.getByText(/Last delivery .* ago/)).toBeTruthy();
     expect(view.queryByRole("combobox", { name: "Channel type" })).toBeNull();
     expect(view.queryByRole("textbox", { name: "Search destinations" })).toBeNull();
+  });
+
+  it("gives the name its own line on a phone, above the state and the buttons", async () => {
+    const view = await renderPlugin({
+      ui: <TeamChannelsSection teamId={TEAM} teamName="QA" canManageThisTeam />,
+      apis: [api({ canManage: true })],
+    });
+    const name = await view.findByText("#ops");
+    expect(name.className).not.toContain("truncate");
+    const row = name.closest("li")?.firstElementChild;
+    expect(row?.className).toContain("flex-col");
+    expect(row?.className).toContain("sm:flex-row");
+    // The state shares no line with the name.
+    expect(row?.firstElementChild?.contains(view.getByText("Waiting for code"))).toBe(false);
   });
 
   it("opens the add and edit pages from the list", async () => {

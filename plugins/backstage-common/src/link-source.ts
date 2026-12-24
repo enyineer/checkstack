@@ -33,7 +33,8 @@ const REPO_PATH_HOSTS = new Set([
 
 /** Known pseudo-locations that are not a file, mapped to words people read. */
 const PSEUDO_LOCATIONS: Record<string, string> = {
-  "review:accepted": "accepted in the review",
+  "review:accepted": "Accepted suggestion",
+  "import:backstage": "Backstage import",
 };
 
 /** The last non-empty path segment of a URL path or a file path. */

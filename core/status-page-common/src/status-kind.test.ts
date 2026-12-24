@@ -15,7 +15,7 @@ describe("publicStatusToKind", () => {
     }
   });
 
-  const expected = {"operational": "up", "degraded": "degraded", "partial_outage": "degraded", "major_outage": "down", "maintenance": "maintenance", "unknown": "nodata"} as const;
+  const expected = {"operational": "up", "degraded": "degraded", "partial_outage": "down", "major_outage": "down", "maintenance": "maintenance", "unknown": "nodata"} as const;
   for (const [value, kind] of Object.entries(expected)) {
     it(`${value} -> ${kind}`, () => {
       expect(publicStatusToKind({ status: value as keyof typeof expected })).toBe(kind);

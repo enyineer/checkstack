@@ -79,9 +79,9 @@ describe("countOutsideScope", () => {
     expect(
       countOutsideScope({
         groups: [
-          { status: "down", downstream: [{ systemId: "s3", status: "down", since: null }] },
-          { status: "degraded", downstream: [] },
-          { status: "maintenance", downstream: [] },
+          { systemId: "s", status: "down", downstream: [{ systemId: "s3", status: "down", since: null }] },
+          { systemId: "s", status: "degraded", downstream: [] },
+          { systemId: "s", status: "maintenance", downstream: [] },
         ],
       }),
     ).toEqual({ down: 2, degraded: 1 });

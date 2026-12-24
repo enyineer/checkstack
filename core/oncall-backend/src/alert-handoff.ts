@@ -81,7 +81,7 @@ export function createAlertHandoff({
         severity: page.severity,
         priority: target.priority,
         escalationTarget: target.escalationTarget,
-        links: url ? [{ label: "Open the page in Checkstack", url }] : [],
+        links: url ? [{ label: "Open the on-call alert in Checkstack", url }] : [],
       });
       return {
         externalAlertId,

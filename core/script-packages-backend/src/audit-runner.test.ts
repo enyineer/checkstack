@@ -224,7 +224,7 @@ describe("createAuditRunner", () => {
     await h.deps.installerLock.tryInstallerLock();
     const summary = await h.run();
     expect(summary.ran).toBe(false);
-    expect(summary.reason).toContain("installer lock");
+    expect(summary.reason).toContain("right now");
     expect(h.sim.problems()).toHaveLength(0);
   });
 

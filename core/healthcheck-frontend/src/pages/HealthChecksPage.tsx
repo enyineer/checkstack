@@ -31,6 +31,7 @@ import {
   selectedSystemId,
 } from "../components/healthCheckFacets";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
+import { runReason } from "../components/run-viewer.logic";
 import {
   Button,
   linkClass,
@@ -55,6 +56,7 @@ import {
 } from "@checkstack/common";
 import {
   countFailingChecks,
+  failuresToExplain,
   healthCheckTabFromSearch,
   rollupByCheck,
   type HealthCheckTab,
@@ -357,7 +359,7 @@ const HealthChecksPageContent = ({
 
   const handleDelete = async (id: string) => {
     const target = configurations.find((c) => c.id === id);
-    const systemCount = rollups?.get(id)?.systemCount;
+    const systemCount = rollups?.get(id)?.systemIds.length;
     const stopsOn =
       systemCount === undefined
         ? "every system it runs on"
@@ -377,6 +379,35 @@ const HealthChecksPageContent = ({
     [configurations],
   );
   const failing = countFailingChecks({ rollups, pausedIds });
+  // Why each failing check fails, in one read. Gated like the run history it
+  // comes from; without it (or while it loads) the rows show the status alone.
+  const explained = useMemo(() => failuresToExplain({ rollups, pausedIds }), [rollups, pausedIds]);
+  const failures = readyData(
+    healthCheckClient.getDetailedHistory.useGatedQuery(
+      {
+        latestFailureOf: explained,
+        ...(scope.environmentId ? { environmentId: scope.environmentId } : {}),
+        limit: 100,
+        offset: 0,
+        sortOrder: "desc",
+      },
+      { enabled: canManageSurface && explained.length > 0 },
+    ),
+  );
+  const reasons = useMemo(
+    () =>
+      new Map(
+        (failures?.runs ?? []).flatMap((run) => {
+          const reason = runReason(run);
+          return reason ? [[run.configurationId, reason] as const] : [];
+        }),
+      ),
+    [failures],
+  );
+  const systemNames = useMemo(
+    () => new Map(systems.map((system) => [system.id, system.name])),
+    [systems],
+  );
   // While the list is empty its empty state carries the ONE "New health
   // check" button (as on every other list): no second one in the header.
   return (
@@ -499,6 +530,8 @@ const HealthChecksPageContent = ({
             // data source (it is authorized by system READ).
             configurations={listedConfigurations}
             rollups={rollups}
+            reasons={reasons}
+            systemNames={systemNames}
             strategies={strategies}
             filters={filters.state}
             onFiltersChange={filters.setState}

@@ -315,7 +315,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     await storage.activity.touch({
       streamId: stream.id,
       receivedAt: hoursAgo(1),
-      rateEstimate: 42,
+      received: 42,
       droppedSpans: 9,
       droppedTraces: 4,
     });
@@ -396,7 +396,7 @@ describe.skipIf(!isIntegrationEnabled())("tracestream service (integration)", ()
     await storage.activity.touch({
       streamId: b.id,
       receivedAt: hoursAgo(1),
-      rateEstimate: 10,
+      received: 10,
     });
 
     const { summaries } = await service.listStreamSummaries();

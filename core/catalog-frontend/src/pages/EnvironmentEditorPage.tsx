@@ -31,7 +31,7 @@ import {
   TeamAccessEditor,
   TeamOwnershipPicker,
 } from "@checkstack/auth-frontend";
-import { GitOpsLockBanner, useProvenanceLock } from "@checkstack/gitops-frontend";
+import { GIT_MANAGED_REASON, GitOpsLockBanner, useProvenanceLock } from "@checkstack/gitops-frontend";
 import {
   CATALOG_CLONE_FROM_PARAM,
   CatalogApi,
@@ -41,7 +41,6 @@ import {
   type Environment,
 } from "@checkstack/catalog-common";
 import { CatalogBasicsFields } from "../components/CatalogBasicsFields";
-import { MANAGED_IN_GIT_TITLE } from "../components/manage/rowActionSlots";
 import { CustomFieldsEditor } from "../components/CustomFieldsEditor";
 import { CLONE_SCOPE_NOTE } from "../components/catalog-clone.logic";
 import { catalogSaveError } from "../components/catalog-editor.logic";
@@ -311,7 +310,7 @@ const EnvironmentForm: React.FC<{
         >
           {locked ? (
             <p className="text-sm text-muted-foreground">
-              Managed by GitOps: change the fields in the source repository.
+              {GIT_MANAGED_REASON}
             </p>
           ) : (
             <CustomFieldsEditor
@@ -367,7 +366,7 @@ const EnvironmentForm: React.FC<{
           dirty={dirty}
           pending={saving}
           results={results}
-          readOnlyReason={locked ? MANAGED_IN_GIT_TITLE : undefined}
+          readOnlyReason={locked ? GIT_MANAGED_REASON : undefined}
           onSave={() => void save()}
           onDiscard={editing ? () => setDraft(savedBaseline) : undefined}
           onCancel={() => void cancel()}

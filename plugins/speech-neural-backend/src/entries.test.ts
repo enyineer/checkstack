@@ -68,7 +68,7 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
       expect(meta.requirements.recommendedCpuCores).toBe(4);
       expect(meta.requirements.ramMb).toBeGreaterThanOrEqual(1000);
     }
-    expect(kokoroEntry.meta.cons.join(" ")).toMatch(/1\.2 GB RAM/);
+    expect(kokoroEntry.meta.cons.join(" ")).toMatch(/1\.2 GB of memory/);
   });
 
   it("Kokoro declares itself the recommended voice, above Kitten", () => {
@@ -155,7 +155,7 @@ describe("the natural voices (Kokoro, Kitten TTS)", () => {
     expect(multilingual!.label).toBe("Multilingual");
     expect(multilingual!.requiresEntries).toEqual(["espeak-ng"]);
     expect(multilingual!.notice).toBe(
-      "Uses eSpeak NG (GPL-3.0), downloaded from Alpine on install and run as a separate program.",
+      "eSpeak NG has its own license (GPL-3.0). You read and accept it before the installation.",
     );
     // The multilingual set contains every English voice and the other languages.
     const set = (variant: typeof english) =>

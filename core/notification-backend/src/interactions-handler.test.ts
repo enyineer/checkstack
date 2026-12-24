@@ -473,10 +473,10 @@ describe("outcomeFromError", () => {
 describe("buildLinkUrl", () => {
   it("is absolute with a base URL and relative without", () => {
     expect(buildLinkUrl({ baseUrl: "https://a.b/", challengeId: "r1" })).toBe(
-      "https://a.b/settings/notifications?linkChannel=r1",
+      "https://a.b/settings/notifications/chat-accounts?linkChannel=r1",
     );
     expect(buildLinkUrl({ baseUrl: undefined, challengeId: "r1" })).toBe(
-      "/settings/notifications?linkChannel=r1",
+      "/settings/notifications/chat-accounts?linkChannel=r1",
     );
   });
 });

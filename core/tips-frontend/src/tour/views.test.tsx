@@ -10,7 +10,7 @@ import { TourWelcomeCardView } from "./TourWelcomeCardView";
 import type { ChapterCardData } from "./view-types";
 
 const chapters: ChapterCardData[] = [
-  { id: "incident.respond", title: "Incidents", promise: "Declare incidents.", level: "operate", state: "new" },
+  { id: "incident.respond", title: "Incidents", promise: "Report incidents.", level: "operate", state: "new" },
   { id: "slo.objectives", title: "SLOs", promise: "See targets.", level: "view", state: "done" },
 ];
 
@@ -55,7 +55,7 @@ describe("TourWelcomeCardView", () => {
     );
     fireEvent.click(getByLabelText("Show me: Incidents"));
     expect(onShow).toHaveBeenCalledWith({ chapterId: "incident.respond" });
-    fireEvent.click(getByText("Take the full tour"));
+    fireEvent.click(getByText("Take the tour"));
     expect(onFullTour).toHaveBeenCalled();
     fireEvent.click(getByText("Not now"));
     expect(onNotNow).toHaveBeenCalled();
@@ -72,7 +72,7 @@ describe("TourWelcomeCardView", () => {
 
 describe("TourPromptView", () => {
   const items = [
-    { chapterId: "incident.respond", title: "Incidents", promise: "Declare incidents.", reason: "gained-access" as const },
+    { chapterId: "incident.respond", title: "Incidents", promise: "Report incidents.", reason: "gained-access" as const },
     { chapterId: "slo.objectives", title: "SLOs", promise: "See targets.", reason: "new-chapter" as const },
   ];
 
@@ -113,9 +113,17 @@ describe("TourChapterListView and the help menu section", () => {
     expect(onOpen).toHaveBeenCalledWith({ chapterId: "incident.respond" });
   });
 
+  it("starts with the suggested chapters and folds the rest under All chapters (AI-18)", () => {
+    const { getByRole, queryByText } = render(
+      <TourChapterListView chapters={[chapters[0]]} more={[chapters[1]]} onOpen={() => {}} />,
+    );
+    expect(queryByText("SLOs")).toBeNull();
+    expect(getByRole("button", { name: "All chapters (2)" }).getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("explains an empty list instead of showing nothing", () => {
     const { getByText } = render(<TourChapterListView chapters={[]} onOpen={() => {}} />);
-    expect(getByText(/nothing to tour with your current access/i)).not.toBeNull();
+    expect(getByText(/nothing here you can open yet/i)).not.toBeNull();
   });
 
   it("offers one tour entry in the account menu with the new chapters counted", () => {
@@ -126,7 +134,7 @@ describe("TourChapterListView and the help menu section", () => {
     expect(getByText("1 new for you")).not.toBeNull();
     // The chapters are listed in the tour panel, not in the menu.
     expect(queryByText("Incidents (new)")).toBeNull();
-    fireEvent.click(getByText("Open the tour"));
+    fireEvent.click(getByText("Take the tour"));
     expect(onOpenAll).toHaveBeenCalled();
   });
 });
@@ -139,40 +147,40 @@ describe("tour entry for a brand-new user (UX re-check N7)", () => {
       <TourHelpMenuSectionView newCount={0} onOpenAll={() => {}} />,
     );
     expect(queryByText(/new for you/)).toBeNull();
-    expect(queryByText("Open the tour")).not.toBeNull();
+    expect(queryByText("Take the tour")).not.toBeNull();
   });
 });
 
 describe("TourStepView", () => {
-  const step = { id: "a", title: "Declare one", text: "Open an incident.", canOpen: true, hasAnchor: true };
+  const step = { id: "a", title: "Report one", text: "Open an incident.", open: { label: "Open it" }, hasAnchor: true };
 
-  it("offers Show me where and Open it, and the action only when allowed", () => {
+  it("offers Show me where and one button that leads there", () => {
     const onOpen = mock();
-    const onAction = mock();
-    const { queryByText, rerender, getByText } = render(
+    const { getByText, getAllByRole } = render(
       <ol>
-        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={onOpen} onAction={onAction} />
+        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={onOpen} />
       </ol>,
     );
-    expect(queryByText("Show me where")).not.toBeNull();
-    expect(queryByText("Report incident")).toBeNull();
+    expect(getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Report one",
+      "Show me where",
+      "Open it",
+    ]);
     fireEvent.click(getByText("Open it"));
     expect(onOpen).toHaveBeenCalled();
-    rerender(
+  });
+
+  it("fills the button of the current step only; a finished step has a check mark (J-54)", () => {
+    const { getAllByRole, getByText } = render(
       <ol>
-        <TourStepView
-          step={{ ...step, action: { label: "Report incident" } }}
-          index={0}
-          active
-          onSelect={() => {}}
-          onShow={() => {}}
-          onOpen={onOpen}
-          onAction={onAction}
-        />
+        <TourStepView step={{ ...step, done: true }} index={0} active={false} onSelect={() => {}} onShow={() => {}} onOpen={() => {}} />
+        <TourStepView step={{ ...step, title: "Next" }} index={1} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} />
       </ol>,
     );
-    fireEvent.click(getByText("Report incident"));
-    expect(onAction).toHaveBeenCalled();
+    const [finished, current] = getAllByRole("button", { name: "Open it" });
+    expect(finished.className).not.toContain("bg-primary");
+    expect(current.className).toContain("bg-primary");
+    expect(getByText("(done)")).toBeTruthy();
   });
 
   it("Show me where is its own action, not a plain selection", () => {
@@ -180,7 +188,7 @@ describe("TourStepView", () => {
     const onShow = mock();
     const { getByText } = render(
       <ol>
-        <TourStepView step={step} index={0} active onSelect={onSelect} onShow={onShow} onOpen={() => {}} onAction={() => {}} />
+        <TourStepView step={step} index={0} active onSelect={onSelect} onShow={onShow} onOpen={() => {}} />
       </ol>,
     );
     fireEvent.click(getByText("Show me where"));
@@ -191,15 +199,23 @@ describe("TourStepView", () => {
   it("says so when the element is nowhere, and still offers Open it", () => {
     const { getByTestId, getByText, queryByTestId } = render(
       <ol>
-        <TourStepView step={{ ...step, anchorMissing: true }} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} onAction={() => {}} />
+        <TourStepView step={{ ...step, anchorMissing: "page" }} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} />
       </ol>,
     );
     expect(getByTestId("tour-anchor-missing").textContent).toContain("This is on another page.");
     expect(getByText("Open it")).not.toBeNull();
     cleanup();
+    // LATE-2: an entry the menu does not have is not "on another page".
+    const menu = render(
+      <ol>
+        <TourStepView step={{ ...step, anchorMissing: "menu" }} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} />
+      </ol>,
+    );
+    expect(menu.getByTestId("tour-anchor-missing").textContent).toContain("Your menu does not have this entry.");
+    cleanup();
     render(
       <ol>
-        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} onAction={() => {}} />
+        <TourStepView step={step} index={0} active onSelect={() => {}} onShow={() => {}} onOpen={() => {}} />
       </ol>,
     );
     expect(queryByTestId("tour-anchor-missing")).toBeNull();

@@ -42,6 +42,7 @@ import { CreateSatelliteDialog } from "../components/CreateSatelliteDialog";
 import { EditSatelliteDialog } from "../components/EditSatelliteDialog";
 import { RotateSatelliteTokenDialog } from "../components/RotateSatelliteTokenDialog";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -191,12 +192,12 @@ const SatelliteListPageContent: React.FC = () => {
       );
       if (!canManage) return { controls: follow };
       const locked = getLock({ kind: "Satellite", entityId: sat.id }).isLocked;
-      const managedByGitOps = locked ? "Managed by GitOps" : undefined;
+      const lockReason = locked ? GIT_MANAGED_REASON : undefined;
       return {
         controls: follow,
         primary: {
           kind: "edit",
-          disabledReason: managedByGitOps,
+          disabledReason: lockReason,
           onClick: () => setEditTarget(sat),
         },
         more: [
@@ -207,7 +208,7 @@ const SatelliteListPageContent: React.FC = () => {
           },
           {
             kind: "delete",
-            disabledReason: managedByGitOps,
+            disabledReason: lockReason,
             onClick: () => void handleDelete(sat),
           },
         ],

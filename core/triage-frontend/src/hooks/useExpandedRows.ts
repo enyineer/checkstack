@@ -3,18 +3,18 @@ import { freezeRowDefault, isRowExpanded } from "../logic/home-table.logic";
 
 /** The expanded-row controller of Home's table (see {@link useExpandedRows}). */
 export interface ExpandedRows {
-  isExpanded: (systemId: string) => boolean;
+  isExpanded: (rowId: string) => boolean;
   /** Flip a row: what the chevron and a click on the row do. */
-  toggle: (systemId: string) => void;
+  toggle: (rowId: string) => void;
   /** Open a row (the `a` / `s` shortcuts need its details mounted). */
-  expand: (systemId: string) => void;
+  expand: (rowId: string) => void;
 }
 
 /**
- * Expanded rows of Home's table, keyed by system id: the user's own toggles
+ * Expanded rows of Home's table, keyed by row id: the user's own toggles
  * over the default rule (`isRowExpanded`: a user toggle ALWAYS beats the
  * auto-expand of a short list, and a row's default is FROZEN the first time
- * it is seen, so a refetch that changes the group count never flips a row
+ * it is seen, so a refetch that changes the row count never flips a row
  * nobody touched).
  *
  * The caller must own this state ABOVE every view that can replace the table:
@@ -26,51 +26,51 @@ export interface ExpandedRows {
  * down; `TriageQueue` requires it as a prop.
  */
 export function useExpandedRows({
-  groupCount,
+  rowCount,
 }: {
-  groupCount: number;
+  rowCount: number;
 }): ExpandedRows {
   const [toggled, setToggled] = useState<Record<string, boolean>>({});
   // Idempotent first-sight memo (same input, same answer on every render): the
-  // default of a row at the group count when it first appeared.
+  // default of a row at the row count when it first appeared.
   const defaults = useRef<Readonly<Record<string, boolean>>>({});
   const defaultOf = useCallback(
-    (systemId: string) => {
+    (rowId: string) => {
       defaults.current = freezeRowDefault({
         defaults: defaults.current,
-        systemId,
-        groupCount,
+        rowId,
+        rowCount,
       });
       return defaults.current;
     },
-    [groupCount],
+    [rowCount],
   );
   const isExpanded = useCallback(
-    (systemId: string) =>
+    (rowId: string) =>
       isRowExpanded({
-        systemId,
+        rowId,
         toggled,
-        defaults: defaultOf(systemId),
-        groupCount,
+        defaults: defaultOf(rowId),
+        rowCount,
       }),
-    [toggled, defaultOf, groupCount],
+    [toggled, defaultOf, rowCount],
   );
   const toggle = useCallback(
-    (systemId: string) =>
+    (rowId: string) =>
       setToggled((previous) => ({
         ...previous,
-        [systemId]: !isRowExpanded({
-          systemId,
+        [rowId]: !isRowExpanded({
+          rowId,
           toggled: previous,
-          defaults: defaultOf(systemId),
-          groupCount,
+          defaults: defaultOf(rowId),
+          rowCount,
         }),
       })),
-    [defaultOf, groupCount],
+    [defaultOf, rowCount],
   );
   const expand = useCallback(
-    (systemId: string) =>
-      setToggled((previous) => ({ ...previous, [systemId]: true })),
+    (rowId: string) =>
+      setToggled((previous) => ({ ...previous, [rowId]: true })),
     [],
   );
   return { isExpanded, toggle, expand };

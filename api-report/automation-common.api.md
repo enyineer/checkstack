@@ -22,7 +22,7 @@ const AUTOMATION_DURATION_FIELDS: { readonly dwell: { readonly storedAs: "object
 
 ### AUTOMATION_FIELD_HELP
 ```ts
-const AUTOMATION_FIELD_HELP: { readonly "automation.name": { readonly summary: "A short name that says what the automation does."; readonly details: "Shown in the list, in run history and in notifications. Describe the outcome, not the mechanism."; readonly example: "Open a Jira issue when a critical incident starts"; }; readonly "automation.runAs": { readonly summary: "The service account whose p ...[len=13302 sha1=5b037357882d]
+const AUTOMATION_FIELD_HELP: { readonly "automation.name": { readonly summary: "A short name that says what the automation does."; readonly details: "Shown in the list, in run history and in notifications. Describe the outcome, not the mechanism."; readonly example: "Open a Jira issue when a critical incident starts"; }; readonly "automation.runAs": { readonly summary: "The service account whose p ...[len=13322 sha1=6ff692c881a7]
 ```
 
 ### AUTOMATION_PROBLEM_KEY_MAX

@@ -20,7 +20,7 @@ export const embedCapabilities = defineCapabilities({
     manage: {
       title: "Manage embeds",
       description:
-        "Choose which widgets each host surface shows (entity sections, entity cards, the home page).",
+        "Choose which widgets each host surface shows (the tab and the status card of a Backstage component, the home page).",
       level: "admin",
       rules: [embedAccess.manage],
       requires: ["view"],

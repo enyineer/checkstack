@@ -117,7 +117,7 @@ type GetIssuesOutput = z.infer<typeof GetIssuesOutputSchema>;
 
 ### GetIssuesOutputSchema
 ```ts
-const GetIssuesOutputSchema: z.ZodObject<{ groups: z.ZodArray<z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; systemHref: z.ZodNullable<z.ZodString>; ownerTeam: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; ownerSource: z.ZodNullable<z.ZodEnum<{ editor: "editor"; owner: "owner"; }>>; responder: z.ZodOptional<z.ZodNullable<z.ZodObject<{ userId: z. ...[len=3510 sha1=400f66ecc2d5]
+const GetIssuesOutputSchema: z.ZodObject<{ groups: z.ZodArray<z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; systemHref: z.ZodNullable<z.ZodString>; ownerTeam: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; ownerSource: z.ZodNullable<z.ZodEnum<{ editor: "editor"; owner: "owner"; }>>; responder: z.ZodOptional<z.ZodNullable<z.ZodObject<{ userId: z. ...[len=4523 sha1=1d6d53e80f38]
 ```
 
 ### GetMyTasksInputSchema
@@ -270,6 +270,11 @@ const RevokeWallLinkOutputSchema: z.ZodObject<{ revoked: z.ZodBoolean; }, z.core
 const SEVERITY_RANK: Readonly<Record<"error" | "info" | "critical" | "warn", number>>
 ```
 
+### SPANNING_SYSTEMS_SHOWN
+```ts
+const SPANNING_SYSTEMS_SHOWN: 3
+```
+
 ### SYSTEM_ISSUES_TOOL_NAME
 ```ts
 const SYSTEM_ISSUES_TOOL_NAME: "system.issues"
@@ -407,7 +412,7 @@ const TriageAcknowledgementSchema: z.ZodObject<{ byUserId: z.ZodString; byName: 
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=18069 sha1=d143a63fc25f]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19082 sha1=13df82b04a0b]
 ```
 
 ### TriageCreatorIssueReader
@@ -447,7 +452,7 @@ const TriageGroupDetailSlot: SlotDefinition<TriageGroupContext, SlotOrdering>
 
 ### TriageGroupSchema
 ```ts
-const TriageGroupSchema: z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; systemHref: z.ZodNullable<z.ZodString>; ownerTeam: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; ownerSource: z.ZodNullable<z.ZodEnum<{ editor: "editor"; owner: "owner"; }>>; responder: z.ZodOptional<z.ZodNullable<z.ZodObject<{ userId: z.ZodString; name: z.ZodString; others: ...[len=2317 sha1=ad3af19b6516]
+const TriageGroupSchema: z.ZodObject<{ systemId: z.ZodString; systemName: z.ZodString; systemHref: z.ZodNullable<z.ZodString>; ownerTeam: z.ZodNullable<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; ownerSource: z.ZodNullable<z.ZodEnum<{ editor: "editor"; owner: "owner"; }>>; responder: z.ZodOptional<z.ZodNullable<z.ZodObject<{ userId: z.ZodString; name: z.ZodString; others: ...[len=2357 sha1=d4466bb0caa3]
 ```
 
 ### TriageIssue
@@ -462,7 +467,7 @@ type TriageIssueDraft = z.infer<typeof TriageIssueDraftSchema>;
 
 ### TriageIssueDraftSchema
 ```ts
-const TriageIssueDraftSchema: z.ZodObject<{ systemId: z.ZodString; dedupeKey: z.ZodString; kind: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>; status: z.ZodOptional<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; title: z.ZodString; detail: z.ZodOptional<z.ZodString>; since: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; foldedCount: z.ZodOptional<z.ZodNumber>; foldedUnit: z.ZodOptional<z.ZodString>; href: z.ZodOptional<z.ZodString>; reference: z.ZodOptional<z.ZodString>; problemHref: z.ZodOptional<z.ZodNullable<z.ZodString>>; accessRule: z.ZodOptional<z.ZodString>; relatedIncidentId: z.ZodOptional<z.ZodString>; causedBySystemId: z.ZodOptional<z.ZodString>; gateResourceId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
+const TriageIssueDraftSchema: z.ZodObject<{ systemId: z.ZodString; dedupeKey: z.ZodString; kind: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>; status: z.ZodOptional<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; title: z.ZodString; detail: z.ZodOptional<z.ZodString>; since: z.ZodOptional<z.ZodNullable<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; foldedCount: z.ZodOptional<z.ZodNumber>; foldedUnit: z.ZodOptional<z.ZodString>; href: z.ZodOptional<z.ZodString>; reference: z.ZodOptional<z.ZodString>; severityLabel: z.ZodOptional<z.ZodString>; updatedAt: z.ZodOptional<z.ZodString>; problemHref: z.ZodOptional<z.ZodNullable<z.ZodString>>; accessRule: z.ZodOptional<z.ZodString>; relatedIncidentId: z.ZodOptional<z.ZodString>; causedBySystemId: z.ZodOptional<z.ZodString>; gateResourceId: z.ZodOptional<z.ZodString>; }, z.core.$strip>
 ```
 
 ### TriageIssueKind
@@ -472,7 +477,7 @@ type TriageIssueKind = z.infer<typeof TriageIssueKindSchema>;
 
 ### TriageIssueKindDefinition
 ```ts
-interface TriageIssueKindDefinition { id: TriageIssueKind; label: Text; reason: Text; primaryActionLabel?: Text; demotes?: readonly TriageIssueKind[]; demotedStatus?: StatusKind; absorbs?: readonly TriageIssueKind[]; }
+interface TriageIssueKindDefinition { id: TriageIssueKind; label: Text; reason: Text; primaryActionLabel?: Text; demotes?: readonly TriageIssueKind[]; demotedStatus?: StatusKind; absorbs?: readonly TriageIssueKind[]; canReportDown?: boolean; spansSystems?: boolean; }
 ```
 
 ### TriageIssueKindSchema
@@ -482,7 +487,12 @@ const TriageIssueKindSchema: z.ZodString
 
 ### TriageIssueSchema
 ```ts
-const TriageIssueSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; source: z.ZodString; kind: z.ZodString; kindLabel: z.ZodString; kindReason: z.ZodString; primaryActionLabel: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>; tone: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; }>; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; title: z.ZodString; detail: z.ZodOptional<z.ZodString>; since: z.ZodNullable<z.ZodString>; foldedCount: z.ZodNumber; foldedUnit: z.ZodString; href: z.ZodOptional<z.ZodString>; problemHref: z.ZodNullable<z.ZodString>; reference: z.ZodOptional<z.ZodString>; accessRule: z.ZodOptional<z.ZodString>; relatedIncidentId: z.ZodOptional<z.ZodString>; causedBySystemId: z.ZodOptional<z.ZodString>; foldedIssueIds: z.ZodArray<z.ZodString>; expectedDuringMaintenance: z.ZodBoolean; }, z.core.$strip>
+const TriageIssueSchema: z.ZodObject<{ id: z.ZodString; systemId: z.ZodString; environmentId: z.ZodNullable<z.ZodString>; source: z.ZodString; kind: z.ZodString; kindLabel: z.ZodString; kindReason: z.ZodString; primaryActionLabel: z.ZodOptional<z.ZodString>; severity: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>; tone: z.ZodEnum<{ error: "error"; info: "info"; warn: "warn"; }>; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; title: z.ZodString; detail: z.ZodOptional<z.ZodString>; since: z.ZodNullable<z.ZodString>; foldedCount: z.ZodNumber; foldedUnit: z.ZodString; href: z.ZodOptional<z.ZodString>; problemHref: z.ZodNullable<z.ZodString>; reference: z.ZodOptional<z.ZodString>; accessRule: z.ZodOptional<z.ZodString>; relatedIncidentId: z.ZodOptional<z.ZodString>; causedBySystemId: z.ZodOptional<z.ZodString>; spanningId: z.ZodOptional<z.ZodString>; foldedIssueIds: z.ZodArray<z.ZodString>; expectedDuringMaintenance: z.ZodBoolean; }, z.core.$strip>
+```
+
+### TriageNoSystemsSlot
+```ts
+const TriageNoSystemsSlot: SlotDefinition<undefined, SlotOrdering>
 ```
 
 ### TriageOwnerAssignContext
@@ -548,6 +558,21 @@ type TriageSeverity = z.infer<typeof TriageSeveritySchema>;
 ### TriageSeveritySchema
 ```ts
 const TriageSeveritySchema: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>
+```
+
+### TriageSpanningIssue
+```ts
+type TriageSpanningIssue = z.infer<typeof TriageSpanningIssueSchema>;
+```
+
+### TriageSpanningIssueSchema
+```ts
+const TriageSpanningIssueSchema: z.ZodObject<{ id: z.ZodString; source: z.ZodString; kind: z.ZodString; kindLabel: z.ZodString; severity: z.ZodEnum<{ error: "error"; info: "info"; critical: "critical"; warn: "warn"; }>; severityLabel: z.ZodOptional<z.ZodString>; status: z.ZodNullable<z.ZodEnum<{ maintenance: "maintenance"; up: "up"; degraded: "degraded"; down: "down"; nodata: "nodata"; paused: "paused"; }>>; title: z.ZodString; reference: z.ZodOptional<z.ZodString>; since: z.ZodNullable<z.ZodString>; updatedAt: z.ZodNullable<z.ZodString>; href: z.ZodOptional<z.ZodString>; accessRule: z.ZodOptional<z.ZodString>; actionLabel: z.ZodOptional<z.ZodString>; systems: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; systemCount: z.ZodNumber; inScope: z.ZodBoolean; acknowledgement: z.ZodNullable<z.ZodObject<{ byUserId: z.ZodString; byName: z.ZodString; at: z.ZodString; note: z.ZodNullable<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### TriageSpanningSystemSchema
+```ts
+const TriageSpanningSystemSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>
 ```
 
 ### TriageSummaryContext
@@ -682,7 +707,7 @@ const WallLinkSystemOptionSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodStri
 
 ### WallLinkTargetPickerProps
 ```ts
-interface WallLinkTargetPickerProps { value: string | null; onChange: (args: { id: string | null; name?: string; }) => void; labelledBy?: string; onAvailabilityChange?: (available: boolean) => void; }
+interface WallLinkTargetPickerProps { value: string | null; onChange: (args: { id: string | null; }) => void; labelledBy?: string; onAvailabilityChange?: (available: boolean) => void; }
 ```
 
 ### WallLinkView
@@ -692,7 +717,7 @@ type WallLinkView = z.infer<typeof WallLinkViewSchema>;
 
 ### WallLinkViewMetadata
 ```ts
-interface WallLinkViewMetadata extends SlotOrdering { viewId: WallLinkView; label: Text; scopeOf: (args: { targetId: string; }) => WallLinkScope; targetIdOf: (args: { scope: WallLinkScope; }) => string | undefined; TargetPicker: React.ComponentType<WallLinkTargetPickerProps>; }
+interface WallLinkViewMetadata extends SlotOrdering { viewId: WallLinkView; label: Text; scopeOf: (args: { targetId: string; }) => WallLinkScope; targetIdOf: (args: { scope: WallLinkScope; }) => string | undefined; TargetName: React.ComponentType<{ targetId: string; }>; TargetPicker: React.ComponentType<WallLinkTargetPickerProps>; }
 ```
 
 ### WallLinkViewProps
@@ -748,11 +773,6 @@ function buildCoverageGapHref({ path, gapId, scope, environmentId, }: { path: st
 ### countGroups
 ```ts
 function countGroups({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "acknowledgement" | "status">>; }): { unacknowledged: number; total: number; worstStatus: StatusKind | null; }
-```
-
-### countGroupsByTone
-```ts
-function countGroupsByTone({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "status" | "worstSeverity">>; }): TriageToneCounts
 ```
 
 ### countTones
@@ -867,7 +887,7 @@ const triageCapabilities: Record<"viewIssues" | "acknowledgeIssues" | "viewWalls
 
 ### triageContract
 ```ts
-const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=18056 sha1=a93a94874a7c]
+const triageContract: { getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.ZodObject<{ g ...[len=19069 sha1=aceb7ae6f741]
 ```
 
 ### triageHooks

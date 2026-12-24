@@ -60,8 +60,8 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
       <EmptyState
         title={
           scope === "visible"
-            ? "No anomaly rules you can see"
-            : "No anomaly rules yet"
+            ? "No custom anomaly settings you can see"
+            : "No custom anomaly settings yet"
         }
         description={
           scope === "visible"
@@ -130,7 +130,7 @@ export const AnomalyRulesTable: React.FC<AnomalyRulesTableProps> = ({
   };
   return (
     <DataTable
-      noun={{ singular: "rule", plural: "rules" }}
+      noun={{ singular: "health check", plural: "health checks" }}
       data={rules}
       columns={columns}
       getRowId={(rule) => rule.configurationId}

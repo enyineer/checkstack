@@ -9,7 +9,7 @@ import { PUBLIC_GATE } from "@checkstack/common";
 import { WallLinkViewSlot } from "@checkstack/triage-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { CatalogApi } from "@checkstack/catalog-common";
-import { WallDashboardPicker } from "./components/WallDashboardPicker";
+import { WallDashboardName, WallDashboardPicker } from "./components/WallDashboardPicker";
 import { dashboardsSystemHubExtensions } from "./system-hub";
 import { dashboardsIndexGate } from "./gates";
 import {
@@ -113,6 +113,8 @@ export default createFrontendPlugin({
         AuthApi.contract.getMyTeams,
         AuthApi.contract.getTeams,
         AuthApi.contract.listObjectRelations,
+        AuthApi.contract.listObjectRelationsBulk,
+        AuthApi.contract.resolveResourceNames,
       ],
       load: () =>
         import("./components/PinnedDashboardsSection").then((m) => ({
@@ -134,6 +136,7 @@ export default createFrontendPlugin({
         targetIdOf: ({ scope }) =>
           DashboardWallScopeSchema.safeParse(scope).data?.dashboardId,
         TargetPicker: WallDashboardPicker,
+        TargetName: WallDashboardName,
       },
       load: () =>
         import("./components/DashboardWallView").then((m) => ({

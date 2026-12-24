@@ -11,14 +11,14 @@ export const queueCapabilities = defineCapabilities({
   capabilities: {
     view: {
       title: "View queue status",
-      description: "See queue backlog, lag, statistics and recent jobs.",
+      description: "See how many jobs wait, and the recent jobs.",
       level: "admin",
       group: "Platform",
       rules: [queueAccess.settings.read],
     },
     manage: {
       title: "Manage queue settings",
-      description: "Choose the queue backend and change its configuration and lag thresholds.",
+      description: "Choose where jobs wait, change its settings and when to warn.",
       level: "admin",
       group: "Platform",
       rules: [queueAccess.settings.manage],

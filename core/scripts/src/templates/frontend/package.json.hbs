@@ -33,7 +33,6 @@
     "@checkstack/frontend-api": "workspace:*",
     "@checkstack/common": "workspace:*",
     "{{scoped pluginBaseName}}-common": "workspace:*",
-    "@checkstack/ui": "workspace:*",
 {{#unless monorepo}}
     "@tanstack/react-query": "{{{range "@tanstack/react-query"}}}",
 {{/unless}}
@@ -46,7 +45,7 @@
 {{#unless monorepo}}
     "react-router": "{{{range "react-router"}}}",
 {{/unless}}
-    "lucide-react": "{{{range "lucide-react"}}}"
+    "@checkstack/ui": "workspace:*"
   },
 {{#if monorepo}}
   "peerDependencies": {

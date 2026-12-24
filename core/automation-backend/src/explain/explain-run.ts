@@ -176,6 +176,7 @@ export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
       filter: trigger.filter,
       scope: health === undefined ? scope : { ...scope, health },
       filters,
+      names,
     });
     if (result.passed === false) {
       items.push({

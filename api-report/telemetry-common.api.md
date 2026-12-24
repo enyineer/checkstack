@@ -30,6 +30,21 @@ const CountAcrossStreamsResultSchema: z.ZodObject<{ streams: z.ZodArray<z.ZodObj
 const CountAcrossStreamsSchema: z.ZodObject<{ streamIds: z.ZodOptional<z.ZodArray<z.ZodString>>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodString>; from: z.ZodCoercedDate<unknown>; to: z.ZodCoercedDate<unknown>; }, z.core.$strip>
 ```
 
+### CreateStreamSlot
+```ts
+const CreateStreamSlot: SlotDefinition<CreateStreamSlotContext, CreateStreamSlotMetadata>
+```
+
+### CreateStreamSlotContext
+```ts
+interface CreateStreamSlotContext { open: boolean; onOpenChange: (open: boolean) => void; onCreated: (stream: { id: string; name: string; }) => void; }
+```
+
+### CreateStreamSlotMetadata
+```ts
+interface CreateStreamSlotMetadata { signal: TelemetrySignal; gate: Gate; }
+```
+
 ### CreateTelemetrySource
 ```ts
 type CreateTelemetrySource = z.infer<typeof CreateTelemetrySourceSchema>;
@@ -302,7 +317,17 @@ const STREAM_DETAILS_SECTION: FormSection
 
 ### STREAM_ENVIRONMENT_FIELD_UI
 ```ts
-const STREAM_ENVIRONMENT_FIELD_UI: { readonly label: "Environment"; readonly description: "Signals shows the stream under this environment. Leave empty to show it under every environment."; readonly section: string; }
+const STREAM_ENVIRONMENT_FIELD_UI: { readonly label: "Environment"; readonly description: "The stream shows up when this environment is chosen. Leave empty to show it in every environment."; readonly section: string; }
+```
+
+### STREAM_FACT_LABELS
+```ts
+const STREAM_FACT_LABELS: { readonly lastReceived: "Last received"; readonly notReceived: "Not received"; readonly valuesPerMinute: "Values per minute"; readonly linesPerMinute: "Lines per minute"; }
+```
+
+### STREAM_KIND_WORDS
+```ts
+const STREAM_KIND_WORDS: Record<"logs" | "metrics" | "traces", StreamKindWords>
 ```
 
 ### ScopeCandidateStream
@@ -382,12 +407,17 @@ interface SignalsOpenAsQuery { href: string; }
 
 ### SignalsTabCount
 ```ts
-interface SignalsTabCount { total: number; problems?: number; }
+interface SignalsTabCount { count: number; label: Text; problem?: boolean; }
 ```
 
 ### SignalsTabCountArgs
 ```ts
 interface SignalsTabCountArgs { filters: SignalsFilters; from: string; to: string; environmentId: string | undefined; }
+```
+
+### SignalsTabNoun
+```ts
+interface SignalsTabNoun { singular: string; plural?: string; }
 ```
 
 ### SourceBinding
@@ -477,7 +507,7 @@ const StreamSystemLinksSlot: SlotDefinition<StreamSystemLinksSlotContext, SlotOr
 
 ### StreamSystemLinksSlotContext
 ```ts
-interface StreamSystemLinksSlotContext { streamKey: string; savedSystemIds: string[] | undefined; onSave: (systemIds: string[]) => void; saving: boolean; canManage: boolean; suggestions?: StreamSystemLinksSuggestions; allowAnyReadable?: boolean; accessResourceType?: string; title?: Text; description: Text; }
+interface StreamSystemLinksSlotContext { streamId: string; savedSystemIds: string[] | undefined; systemIds: string[]; onSystemIdsChange: (systemIds: string[]) => void; disabled: boolean; canManage: boolean; suggestions?: StreamSystemLinksSuggestions; allowAnyReadable?: boolean; accessResourceType?: string; title?: Text; description: Text; }
 ```
 
 ### StreamSystemLinksSuggestions
@@ -835,6 +865,11 @@ function currentRatePerMinute({ rate, lastReceivedAt, now, }: { rate: number | n
 function emptySignalsFilters(): SignalsFilters
 ```
 
+### emptyStreamsText
+```ts
+function emptyStreamsText({ signal }: { signal: TelemetrySignal; }): EmptyStreamsText
+```
+
 ### filterStreamsByEnvironment
 ```ts
 function filterStreamsByEnvironment<T extends { environmentId?: string | null | undefined; }>({ streams, environmentId, }: { streams: readonly T[]; environmentId: string | undefined; }): T[]
@@ -937,7 +972,7 @@ const telemetrySampleRateKind: FieldKind<number>
 
 ### telemetrySettingsPage
 ```ts
-const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=7783 sha1=eb0133b227ac]
+const telemetrySettingsPage: { readonly pluginId: string; readonly id: "telemetry"; readonly group: "organization"; readonly label: "Telemetry"; readonly description: "Where logs, metrics and traces come in (sources) and the streams they land in."; readonly icon: "Cable"; readonly routes: { readonly page: "sources"; readonly section: "section"; readonly legacy: readonly ["/telemetry/sources", "/se ...[len=7769 sha1=0fd6e3830d60]
 ```
 
 ### telemetrySourceCollapseKey
@@ -957,7 +992,7 @@ const telemetrySourceHealthAlertType: AlertType<NotificationTarget<TelemetrySour
 
 ### telemetrySourceResource
 ```ts
-const telemetrySourceResource: ResourceDefinition<{ readonly read: { readonly description: "Read telemetry source instances and the source-type catalog"; }; readonly operate: { readonly description: "Test a telemetry source's connection without saving anything"; }; readonly manage: { readonly description: "Manage telemetry source instances, including their stream bindings (binding a stream also requires manage on that stream)"; }; }>
+const telemetrySourceResource: ResourceDefinition<{ readonly read: { readonly description: "See telemetry sources and the kinds of sources you can add"; }; readonly operate: { readonly description: "Test a telemetry source's connection without saving anything"; }; readonly manage: { readonly description: "Create, change and delete telemetry sources and choose the streams they send to (this also needs manage access to the stream)"; }; }>
 ```
 
 ### telemetrySourceTarget
@@ -977,7 +1012,7 @@ const telemetryTourContribution: TourContribution
 
 ### toSignalsTabCount
 ```ts
-function toSignalsTabCount({ result, }: { result: { total: number; problems?: number | undefined; } | undefined; }): SignalsTabCount | undefined
+function toSignalsTabCount({ result, total, problems, }: { result: { total: number; problems?: number | undefined; } | undefined; total: SignalsTabNoun; problems?: SignalsTabNoun; }): SignalsTabCount | undefined
 ```
 
 ### wirePullRecordsToNormalized
