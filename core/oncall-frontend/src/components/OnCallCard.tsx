@@ -26,11 +26,6 @@ import { chunkContaining, summarizeOnCall } from "../onCallView.logic";
 
 type Gated = QueryBoundaryProps<OnCallResult>["query"];
 
-const timeFormat = (zone?: string) => ({
-  format: (value: Date) =>
-    formatWeekdayDateTime({ value, ...(zone ? { timeZone: zone } : {}) }),
-});
-
 /** The body of an on-call card: who now, who next, where it comes from. */
 const OnCallBody: React.FC<{
   result: OnCallResult;
@@ -73,12 +68,14 @@ const OnCallBody: React.FC<{
       {summary.next && (
         <p className="text-muted-foreground">
           Next: {summary.next.names} from{" "}
-          {timeFormat().format(summary.next.start)}
+          {formatWeekdayDateTime({ value: summary.next.start })}
         </p>
       )}
       {summary.followUps.length > 0 && (
         <div className="space-y-0.5 pt-1" data-testid="oncall-escalation">
-          <p className="font-medium">If nobody answers</p>
+          <p className="font-medium">
+            {summary.namesFirstStep ? "Who is alerted" : "If nobody answers"}
+          </p>
           {summary.followUps.map((line) => (
             <p key={line} className="text-muted-foreground">
               {line}

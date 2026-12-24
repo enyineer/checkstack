@@ -141,6 +141,8 @@ export interface OnCallSummary {
    * somebody else than the people on call.
    */
   followUps: string[];
+  /** `followUps` starts with the first step: "If nobody answers" would be wrong above it. */
+  namesFirstStep: boolean;
 }
 
 const KIND_WORD = { system: "system", group: "group", team: "team" } as const;
@@ -164,6 +166,7 @@ export function summarizeOnCall({
       next: null,
       inheritedFrom: null,
       followUps: [],
+      namesFirstStep: false,
     };
   }
   const current = joinNames({ shifts: result.current });
@@ -202,6 +205,7 @@ export function summarizeOnCall({
         : null,
     inheritedFrom: inherited,
     followUps,
+    namesFirstStep: first !== undefined && !firstIsOnCall,
   };
 }
 

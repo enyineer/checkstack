@@ -164,6 +164,7 @@ describe("summarizeOnCall", () => {
       targetKind: "system",
     });
     expect(summary.followUps).toEqual(["At once: Ada", "5 min later: Bo"]);
+    expect(summary.namesFirstStep).toBe(true);
   });
 
   test("a step that alerts nobody is skipped without waiting, like the escalation does", () => {
