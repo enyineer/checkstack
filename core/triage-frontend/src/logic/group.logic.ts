@@ -1,23 +1,11 @@
 import { formatNumber, formatRelativeTime } from "@checkstack/ui";
 import { formatDuration, STATUS_WORD } from "@checkstack/common";
 import type {
-  GetIssuesOutput,
-  TriageAcknowledgement,
   TriageGroup,
   TriageIssue,
-  TriageScopeInfo,
-  TriageSeverity,
   TriageTask,
 } from "@checkstack/triage-common";
-import { countGroups } from "@checkstack/triage-common";
-import { scopeSuffix } from "./scope.logic";
-
-const SEVERITY_WORD: Readonly<Record<TriageSeverity, string>> = {
-  critical: "Down",
-  error: "Down",
-  warn: "Degraded",
-  info: "Watch",
-};
+import { TRIAGE_TONE_BUCKETS } from "@checkstack/triage-common";
 
 const MINUTE_MS = 60_000;
 
@@ -42,11 +30,16 @@ export function ageText({
   return formatDuration({ ms, style: "compact", smallest: "min", maxParts: 1 });
 }
 
-/** The state word of a group: the status word, or the severity when neutral. */
-export function groupStateWord({ group }: { group: TriageGroup }): string {
-  return group.status
-    ? STATUS_WORD[group.status]
-    : SEVERITY_WORD[group.worstSeverity];
+/**
+ * The state word of a group: its status word, else "Watch". The urgency alone
+ * never says "Down": only a status does.
+ */
+export function groupStateWord({
+  group,
+}: {
+  group: Pick<TriageGroup, "status">;
+}): string {
+  return group.status ? STATUS_WORD[group.status] : TRIAGE_TONE_BUCKETS.info.label;
 }
 
 /** `1 alert` / `18 alerts`; strips a plural "s" for one. */
@@ -97,54 +90,6 @@ export function downstreamText({ group }: { group: TriageGroup }): string {
   const count = group.downstreamSystemIds.length;
   if (count === 0) return "";
   return `Also affects ${countWithUnit({ count, unit: "downstream systems" })}`;
-}
-
-/** "Acknowledged by Nico · 12 min ago". */
-export function acknowledgementText({
-  acknowledgement,
-  now,
-}: {
-  acknowledgement: TriageAcknowledgement;
-  now: Date;
-}): string {
-  const when = formatRelativeTime(acknowledgement.at, { now });
-  return `Acknowledged by ${acknowledgement.byName}${when === "" ? "" : ` · ${when}`}`;
-}
-
-/**
- * "3 systems need attention · 1 acknowledged · worst first". Counted with
- * {@link countGroups} over the SAME groups the tone legend counts, so the
- * line, the legend's sum and the sidebar badge (the unacknowledged ones)
- * always agree. It counts systems, not issues: "7 open problems" next to a
- * list of 4 problems read as a contradiction (UX re-check M11).
- */
-export function summaryText({
-  groups,
-}: {
-  groups: GetIssuesOutput["groups"];
-}): string {
-  const { total, unacknowledged } = countGroups({ groups });
-  if (total === 0) return "Nothing needs attention";
-  const parts = [
-    `${countWithUnit({ count: total, unit: "systems" })} ${total === 1 ? "needs" : "need"} attention`,
-  ];
-  const acknowledged = total - unacknowledged;
-  if (acknowledged > 0) parts.push(`${acknowledged} acknowledged`);
-  parts.push("worst first");
-  return parts.join(" · ");
-}
-
-/** "38 systems in My teams are up"; null when the count is unknown or zero. */
-export function healthyText({
-  count,
-  scope,
-}: {
-  count: number | null;
-  scope: Pick<TriageScopeInfo, "id" | "label">;
-}): string | null {
-  if (count === null || count === 0) return null;
-  const subject = countWithUnit({ count, unit: "systems" });
-  return `${subject}${scopeSuffix({ scope })} ${count === 1 ? "is" : "are"} up`;
 }
 
 /** System id -> name over the groups (for "downstream of X"). */
@@ -211,6 +156,29 @@ export function taskKindText({
     }
   }
   return task.kindLabel;
+}
+
+const words = (text: string): string[] =>
+  text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * The muted note at the end of a task row: when it is due, or what kind of task
+ * it is. Null when the title already says it ("Your on-call" next to "You are on
+ * call for X"), so a row never repeats itself.
+ */
+export function taskNoteText({
+  task,
+  now,
+}: {
+  task: Pick<TriageTask, "title" | "kindLabel" | "dueAt" | "dueNoun">;
+  now: Date;
+}): string | null {
+  const note = taskKindText({ task, now });
+  if (note !== task.kindLabel) return note;
+  // "Your on-call" / "Your follow-up": who it is for is the card's title.
+  const said = new Set(words(task.title));
+  const news = words(note).filter((word) => word !== "your" && !said.has(word));
+  return news.length === 0 ? null : note;
 }
 
 /** Moved to `@checkstack/triage-common` so other surfaces share it. */

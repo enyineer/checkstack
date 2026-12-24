@@ -7,7 +7,6 @@ import { defineTourChapters } from "@checkstack/tips-common";
 import {
   createFrontendPlugin,
   extensionScope,
-  HomeAttentionInsertSlot,
   IaBadgeSlot,
 } from "@checkstack/frontend-api";
 import { IaNodes } from "@checkstack/common";
@@ -32,7 +31,6 @@ import { IncidentAccessMeta } from "./components/IncidentAccessMeta";
 import { IncidentsNavBadge } from "./components/IncidentsNavBadge";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { incidentTourContribution } from "@checkstack/incident-common";
-import { HomeActiveIncidentsLine } from "./home/HomeActiveIncidentsLine";
 
 import { incidentStatusPageExtensions } from "./status-page/extensions";
 
@@ -98,16 +96,6 @@ export default createFrontendPlugin({
     // The status-page widget and public detail page incident owns. The public
     // page loads the same list from the lean public remote.
     ...incidentStatusPageExtensions,
-    // Home: one compact line per active incident, between the verdict and
-    // "Needs attention". Also reports Home as red while an incident is active.
-    ext.slot(HomeAttentionInsertSlot, {
-      id: "home-active-incidents",
-      reads: [incidentContract.listIncidents],
-      // The last-update time of each line; without it a line measures from
-      // the incident's creation.
-      optionalReads: [incidentContract.getBulkIncidentUpdates],
-      component: HomeActiveIncidentsLine,
-    }),
     // Open-incident count on the Incidents sidebar entry.
     ext.slot(IaBadgeSlot, {
       id: "nav-badge.open",

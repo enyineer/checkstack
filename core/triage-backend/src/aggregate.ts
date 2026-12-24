@@ -76,6 +76,38 @@ function earliest(a: string | null, b: string | null): string | null {
   return a <= b ? a : b;
 }
 
+/**
+ * What a kind may claim about a system. Only a kind with `canReportDown` can
+ * say Down; every other kind reads as Degraded at worst, in status and in
+ * severity, so a missed SLO never looks like an outage. Pure.
+ */
+export function capForKind({
+  kind,
+  severity,
+  status,
+}: {
+  kind: Pick<TriageIssueKindDefinition, "canReportDown">;
+  severity: TriageSeverity;
+  status: StatusKind | null;
+}): { severity: TriageSeverity; status: StatusKind | null } {
+  if (kind.canReportDown) return { severity, status };
+  return {
+    severity: severity === "critical" || severity === "error" ? "warn" : severity,
+    status: status === "down" ? "degraded" : status,
+  };
+}
+
+/** `${source}:${dedupeKey}`: the same underlying object on every system. */
+export function spanningIdOf({
+  sourceId,
+  dedupeKey,
+}: {
+  sourceId: string;
+  dedupeKey: string;
+}): string {
+  return `${sourceId}:${dedupeKey}`;
+}
+
 function toIssue({
   sourceId,
   defaultKind: sourceKind,
@@ -92,6 +124,11 @@ function toIssue({
     draft.kind === undefined
       ? sourceKind
       : (kinds.get(draft.kind) ?? { ...OTHER_TRIAGE_ISSUE_KIND, id: draft.kind });
+  const { severity, status } = capForKind({
+    kind,
+    severity: draft.severity,
+    status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
+  });
   const issue: TriageIssue = {
     id: issueIdOf({ sourceId, systemId: draft.systemId, dedupeKey: draft.dedupeKey }),
     systemId: draft.systemId,
@@ -101,9 +138,9 @@ function toIssue({
     kind: kind.id,
     kindLabel: resolveText(kind.label),
     kindReason: resolveText(kind.reason),
-    severity: draft.severity,
-    tone: severityToTone({ severity: draft.severity }),
-    status: draft.status ?? defaultStatusFor({ severity: draft.severity }),
+    severity,
+    tone: severityToTone({ severity }),
+    status,
     title: draft.title,
     since: draft.since ?? null,
     foldedCount: draft.foldedCount ?? 1,
@@ -123,6 +160,9 @@ function toIssue({
   }
   if (draft.causedBySystemId !== undefined) {
     issue.causedBySystemId = draft.causedBySystemId;
+  }
+  if (kind.spansSystems) {
+    issue.spanningId = spanningIdOf({ sourceId, dedupeKey: draft.dedupeKey });
   }
   return issue;
 }
@@ -496,6 +536,36 @@ export function compareGroups(a: TriageGroup, b: TriageGroup): number {
   );
 }
 
+/** The acknowledgement that still applies: none once the system got worse. */
+export function activeAcknowledgement({
+  ack,
+  descriptor,
+}: {
+  ack: StoredAck | undefined;
+  descriptor: string;
+}): TriageAcknowledgement | null {
+  if (!ack || isEscalation({ previous: ack.fingerprint, current: descriptor })) {
+    return null;
+  }
+  return { byUserId: ack.byUserId, byName: ack.byName, at: ack.at, note: ack.note };
+}
+
+/** The end of the caller's snooze that still applies, else `null`. */
+export function activeSnooze({
+  snooze,
+  descriptor,
+  now,
+}: {
+  snooze: StoredSnooze | undefined;
+  descriptor: string;
+  now: Date;
+}): string | null {
+  if (!snooze || new Date(snooze.until).getTime() <= now.getTime()) return null;
+  return isEscalation({ previous: snooze.fingerprint, current: descriptor })
+    ? null
+    : snooze.until;
+}
+
 export interface BuildGroupsResult {
   /** Visible groups, sorted. */
   groups: TriageGroup[];
@@ -550,30 +620,14 @@ export function buildGroups({
     const summary = summarize({ issues });
     const description = describe.get(set.systemId);
 
-    let acknowledgement: TriageAcknowledgement | null = null;
     const ack = acks.get(set.systemId);
-    if (ack) {
-      if (isEscalation({ previous: ack.fingerprint, current: descriptor })) {
-        escalatedAckSystemIds.push(set.systemId);
-      } else {
-        acknowledgement = {
-          byUserId: ack.byUserId,
-          byName: ack.byName,
-          at: ack.at,
-          note: ack.note,
-        };
-      }
-    }
-
-    let snoozedUntil: string | null = null;
-    const snooze = snoozes.get(set.systemId);
-    if (
-      snooze &&
-      new Date(snooze.until).getTime() > now.getTime() &&
-      !isEscalation({ previous: snooze.fingerprint, current: descriptor })
-    ) {
-      snoozedUntil = snooze.until;
-    }
+    const acknowledgement = activeAcknowledgement({ ack, descriptor });
+    if (ack && !acknowledgement) escalatedAckSystemIds.push(set.systemId);
+    const snoozedUntil = activeSnooze({
+      snooze: snoozes.get(set.systemId),
+      descriptor,
+      now,
+    });
 
     const group: TriageGroup = {
       systemId: set.systemId,

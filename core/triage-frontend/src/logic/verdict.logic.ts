@@ -1,61 +1,68 @@
 import { formatNumber } from "@checkstack/ui";
 import { STATUS_WORD, countLabel } from "@checkstack/common";
 import {
-  TRIAGE_TONE_BUCKETS,
-  countGroupsByTone,
+  countTones,
   type GetIssuesOutput,
 } from "@checkstack/triage-common";
+import type { AttentionRow, AttentionRows } from "./attention-rows.logic";
 import { sourceTitles } from "./source-labels.logic";
 
 /**
- * Pure model of Home's verdict bar (A): the counts, the plain-language
- * coverage notes, the headline and the "Updated Ns ago" text. The words are
- * exactly Down / Degraded / Watch / Up (the Porcelain vocabulary) everywhere.
+ * Pure model of Home's verdict bar (A): the headline, what lies outside the
+ * scope and the plain-language coverage notes.
  */
 
-/** The four verdict words, from the one glossary. */
+/** The verdict words, from the one glossary. */
 export const VERDICT_WORDS = {
-  down: TRIAGE_TONE_BUCKETS.error.label,
-  degraded: TRIAGE_TONE_BUCKETS.warn.label,
-  watch: TRIAGE_TONE_BUCKETS.info.label,
   up: STATUS_WORD.up,
+  noData: STATUS_WORD.nodata,
 } as const;
 
-export interface VerdictCounts {
-  down: number;
-  degraded: number;
-  watch: number;
-  /** Systems with no problem; null when the size of the scope is unknown. */
-  up: number | null;
-  /**
-   * Systems with no problem whose status nothing measures (no health check):
-   * "No data", never counted in `up`. Null when unknown.
-   */
-  noData: number | null;
-  /** Listed systems somebody acknowledged. */
-  acknowledged: number;
-}
-
-/** The counts of one `getIssues` answer; each system counted once, by its worst state. */
-export function verdictCounts({
-  data,
+/** Is Home "red": anything listed is Down or Degraded. */
+export function isRed({
+  rows,
 }: {
-  data: Pick<GetIssuesOutput, "groups" | "healthy">;
-}): VerdictCounts {
-  const tones = countGroupsByTone({ groups: data.groups });
-  return {
-    down: tones.error,
-    degraded: tones.warn,
-    watch: tones.info,
-    up: data.healthy.count,
-    noData: data.healthy.noData,
-    acknowledged: data.groups.filter((group) => group.acknowledgement).length,
-  };
+  rows: Pick<AttentionRows, "open" | "handled">;
+}): boolean {
+  return [...rows.open, ...rows.handled].some((row) => row.tone !== "info");
 }
 
-/** Is Home "red": any Down or Degraded group is listed. */
-export function isRed({ counts }: { counts: VerdictCounts }): boolean {
-  return counts.down > 0 || counts.degraded > 0;
+/**
+ * What needs attention in one sentence, worst first: "1 critical incident,
+ * 2 systems down, 1 degraded". Null when nothing does; a zero is never said.
+ */
+export function attentionText({
+  rows,
+}: {
+  rows: readonly AttentionRow[];
+}): string | null {
+  const parts: string[] = [];
+  const incidents = new Map<string, number>();
+  for (const row of rows) {
+    if (row.kind !== "issue") continue;
+    const kind = row.issue.kindLabel.toLowerCase();
+    const label = row.issue.severityLabel
+      ? `${row.issue.severityLabel.toLowerCase()} ${kind}`
+      : kind;
+    incidents.set(label, (incidents.get(label) ?? 0) + 1);
+  }
+  for (const [singular, count] of incidents) parts.push(countLabel({ count, singular }));
+  const systems = countTones({
+    tones: rows.filter((row) => row.kind === "system").map((row) => row.tone),
+  });
+  const words: [number, string][] = [
+    [systems.error, "down"],
+    [systems.warn, "degraded"],
+    [systems.info, "to watch"],
+  ];
+  let named = false;
+  for (const [count, word] of words) {
+    if (count === 0) continue;
+    // "2 systems down, 1 degraded": the noun is said once.
+    parts.push(`${named ? formatNumber(count) : countLabel({ count, singular: "system" })} ${word}`);
+    named = true;
+  }
+  return parts.length === 0 ? null : parts.join(", ");
 }
 
 /** One thing Home could not check, said in plain language. */
@@ -125,15 +132,16 @@ export type VerdictTone = "red" | "amber" | "green" | "neutral";
 
 export interface VerdictHeadline {
   tone: VerdictTone;
-  /** A sentence that stands for the counts, or null when the counts speak. */
+  /** The verdict in words, or null when there is nothing to say yet. */
   text: string | null;
 }
 
 /**
  * The verdict's tone and headline.
  *
- * - Down or Degraded systems: red, the counts speak.
- * - Only Watch: amber.
+ * - Something needs attention: the sentence of {@link attentionText}, red when
+ *   any of it is Down or Degraded, else amber.
+ * - Everything listed is being handled: amber, and it says so.
  * - Nothing listed and every source answered: green "All 12 systems you can
  *   see are up" (neutral "No problems found" when the scope size is unknown,
  *   and NO headline at all when nothing is watched yet: never an all-clear).
@@ -141,16 +149,31 @@ export interface VerdictHeadline {
  *   headline says only what could be checked.
  */
 export function verdictHeadline({
+  rows,
   data,
 }: {
+  rows: AttentionRows;
   data: Pick<
     GetIssuesOutput,
-    "groups" | "healthy" | "inaccessibleSources" | "failedSources"
+    "healthy" | "inaccessibleSources" | "failedSources"
   >;
 }): VerdictHeadline {
-  const counts = verdictCounts({ data });
-  if (isRed({ counts })) return { tone: "red", text: null };
-  if (data.groups.length > 0) return { tone: "amber", text: null };
+  const inScope = rows.open.filter(
+    (row) => row.kind === "system" || row.issue.inScope,
+  );
+  const attention = attentionText({ rows: inScope });
+  if (attention !== null) {
+    return {
+      tone: inScope.some((row) => row.tone !== "info") ? "red" : "amber",
+      text: attention,
+    };
+  }
+  const handledInScope = rows.handled.some(
+    (row) => row.kind === "system" || row.issue.inScope,
+  );
+  if (handledInScope) {
+    return { tone: "amber", text: "Everything here is already being handled" };
+  }
   if (!isCoverageComplete({ data })) {
     return {
       tone: "amber",
@@ -212,30 +235,32 @@ export function scopeSentence({
 }
 
 
-/** "2 more Down systems outside My teams": the hint under the table, or null. */
-export function outsideScopeHint({
+/**
+ * "1 more outside My teams": incidents and systems with a problem that the
+ * chosen scope leaves out, or null when there are none.
+ */
+export function outsideScopeText({
+  rows,
   outsideScope,
   scopeLabel,
+  hasInScope,
 }: {
-  outsideScope: { down: number; degraded: number } | null | undefined;
+  rows: AttentionRows;
+  outsideScope: GetIssuesOutput["outsideScope"];
   scopeLabel: string;
+  /** The headline already names problems in scope: then these are "more". */
+  hasInScope: boolean;
 }): string | null {
-  if (!outsideScope) return null;
-  const parts: string[] = [];
-  const { down, degraded } = outsideScope;
-  if (down > 0) {
-    parts.push(`${down} more ${down === 1 ? "system is" : "systems are"} down`);
-  }
-  if (degraded > 0) {
-    // "1 more system is down and 4 are degraded": the noun is said once.
-    const lead =
-      down > 0 ? "" : `more ${degraded === 1 ? "system" : "systems"} `;
-    parts.push(
-      `${degraded} ${lead}${degraded === 1 ? "is" : "are"} degraded`.replace("  ", " "),
-    );
-  }
-  if (parts.length === 0) return null;
-  return `${parts.join(" and ")} outside ${scopeLabel}`;
+  const incidents = [...rows.open, ...rows.handled].filter(
+    (row) => row.kind === "issue" && !row.issue.inScope,
+  ).length;
+  const count =
+    incidents + (outsideScope?.down ?? 0) + (outsideScope?.degraded ?? 0);
+  if (count === 0) return null;
+  const subject = hasInScope
+    ? `${formatNumber(count)} more`
+    : countLabel({ count, singular: "problem" });
+  return `${subject} outside ${scopeLabel}`;
 }
 
 /** "3 systems have early signals" / "1 system has an early signal". */

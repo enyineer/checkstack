@@ -75,12 +75,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   return (
     <Select
       value={value ?? null}
-      onValueChange={(id) =>
-        onChange({
-          id,
-          name: dashboards.find((dashboard) => dashboard.id === id)?.title,
-        })
-      }
+      onValueChange={(id) => onChange({ id })}
       disabled={isLoading}
     >
       <SelectTrigger aria-labelledby={labelledBy}>
@@ -97,4 +92,14 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
       </SelectContent>
     </Select>
   );
+};
+
+/** The title of the dashboard a wall link shows, for the list of wall links. */
+export const WallDashboardName: React.FC<{ targetId: string }> = ({ targetId }) => {
+  const client = usePluginClient(DashboardsApi);
+  const read = client.listDashboards.useGatedQuery({});
+  if (read.state === "loading") return <>...</>;
+  if (read.state !== "ready") return <>could not load its name</>;
+  const dashboard = read.data.dashboards.find((entry) => entry.id === targetId);
+  return <>{dashboard?.title ?? "deleted, or you cannot see it"}</>;
 };

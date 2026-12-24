@@ -1,13 +1,18 @@
 import { describe, expect, it } from "bun:test";
-import { makeGroup, makeIssue } from "../testing/fixtures";
+import type { TriageGroup } from "@checkstack/triage-common";
 import {
-  filterGroupsByTone,
+  FIXTURE_NOW,
+  makeAcknowledgement,
+  makeGroup,
+  makeIssue,
+} from "../testing/fixtures";
+import { buildAttentionRows } from "./attention-rows.logic";
+import {
   filterNoteText,
-  healthyCountText,
   freezeRowDefault,
+  handlingText,
   isRowExpanded,
   issueChips,
-  ownerCell,
   summaryCounts,
 } from "./home-table.logic";
 
@@ -16,70 +21,29 @@ const failing = makeGroup({ systemId: "b", worstSeverity: "error", status: "down
 const degraded = makeGroup({ systemId: "c", worstSeverity: "warn", status: "degraded" });
 const watch = makeGroup({ systemId: "d", worstSeverity: "info", status: null });
 
+const rowsOf = (groups: TriageGroup[]) =>
+  buildAttentionRows({ data: { groups, spanningIssues: [] } }).open;
+
 describe("summaryCounts", () => {
-  it("counts systems in the Down / Degraded / Watch buckets, worst first", () => {
+  it("counts the rows by bucket, worst first, and leaves empty buckets out", () => {
     expect(
-      summaryCounts({ groups: [critical, failing, degraded, watch] }).map(
+      summaryCounts({ rows: rowsOf([critical, failing, degraded, watch]) }).map(
         ({ tone, count, word }) => ({ tone, count, word }),
       ),
     ).toEqual([
-      { tone: "error", count: 2, word: "down" },
-      { tone: "warn", count: 1, word: "degraded" },
-      { tone: "info", count: 1, word: "watch" },
+      { tone: "error", count: 2, word: "Down" },
+      { tone: "warn", count: 1, word: "Degraded" },
+      { tone: "info", count: 1, word: "Watch" },
     ]);
-  });
-
-  it("counts a major incident (severity error, status degraded) as degraded", () => {
-    const major = makeGroup({ systemId: "e", worstSeverity: "error", status: "degraded" });
-    expect(
-      summaryCounts({ groups: [major] }).map(({ tone, count }) => ({ tone, count })),
-    ).toEqual([
-      { tone: "error", count: 0 },
-      { tone: "warn", count: 1 },
-      { tone: "info", count: 0 },
-    ]);
-  });
-
-  it("keeps empty buckets so the strip always reads the same", () => {
-    const counts = summaryCounts({ groups: [critical] });
-    expect(counts.map((c) => c.count)).toEqual([1, 0, 0]);
-    expect(counts[0].filterLabel).toBe("Show only down systems");
-    expect(counts[2].status).toBe("neutral");
-  });
-
-  it("names the healthy count only when it is known", () => {
-    expect(healthyCountText({ count: 18 })).toBe("18 up");
-    expect(healthyCountText({ count: 0 })).toBe("0 up");
-    expect(healthyCountText({ count: null })).toBeNull();
+    const only = summaryCounts({ rows: rowsOf([critical]) });
+    expect(only.map((count) => count.filterLabel)).toEqual(["Show only down"]);
   });
 });
 
-describe("filterGroupsByTone", () => {
-  const groups = [critical, failing, degraded, watch];
-
-  it("keeps every row without a filter", () => {
-    expect(filterGroupsByTone({ groups, tone: null })).toEqual(groups);
-  });
-
-  it("keeps only the rows of the chosen bucket, in order", () => {
-    expect(
-      filterGroupsByTone({ groups, tone: "error" }).map((g) => g.systemId),
-    ).toEqual(["a", "b"]);
-    expect(
-      filterGroupsByTone({ groups, tone: "info" }).map((g) => g.systemId),
-    ).toEqual(["d"]);
-  });
-
+describe("filterNoteText", () => {
   it("describes what a filter hides", () => {
-    expect(filterNoteText({ tone: "error", shown: 2, total: 4 })).toBe(
-      "Showing 2 down systems of 4.",
-    );
-    expect(filterNoteText({ tone: "warn", shown: 1, total: 4 })).toBe(
-      "Showing 1 degraded system of 4.",
-    );
-    expect(filterNoteText({ tone: "info", shown: 0, total: 4 })).toBe(
-      "No watch systems right now.",
-    );
+    expect(filterNoteText({ tone: "error", shown: 2, total: 4 })).toBe("Showing 2 of 4: only down");
+    expect(filterNoteText({ tone: "warn", shown: 0, total: 4 })).toBe("Nothing is degraded right now.");
   });
 });
 
@@ -101,6 +65,29 @@ describe("issueChips", () => {
     });
   });
 
+  it("never shows two chips with the same text", () => {
+    const group = makeGroup({
+      issues: [
+        makeIssue({ id: "1", title: "Missed its target" }),
+        makeIssue({ id: "2", title: "Missed its target" }),
+        makeIssue({ id: "3", title: "HTTP check" }),
+      ],
+    });
+    const labels = issueChips({ group }).chips.map((chip) => chip.label);
+    expect(labels).toEqual(["Missed its target (2 problems)", "HTTP check"]);
+    expect(new Set(labels).size).toBe(labels.length);
+  });
+
+  it("shows only the number of an incident that has a row of its own", () => {
+    const group = makeGroup({
+      issues: [
+        makeIssue({ id: "1", title: "Checkout is failing", reference: "INC-2", spanningId: "incident:inc-2" }),
+        makeIssue({ id: "2" }),
+      ],
+    });
+    expect(issueChips({ group }).chips.map((chip) => chip.label)).toEqual(["INC-2", "HTTP check"]);
+  });
+
   it("folds issues beyond three into +N", () => {
     const group = makeGroup({
       issues: ["1", "2", "3", "4", "5"].map((id) =>
@@ -119,97 +106,76 @@ describe("issueChips", () => {
 });
 
 describe("isRowExpanded", () => {
-  it("starts rows expanded when there are one or two systems", () => {
-    expect(isRowExpanded({ systemId: "a", toggled: {}, groupCount: 1 })).toBe(true);
-    expect(isRowExpanded({ systemId: "a", toggled: {}, groupCount: 2 })).toBe(true);
+  it("starts rows expanded when there are one or two rows", () => {
+    expect(isRowExpanded({ rowId: "a", toggled: {}, rowCount: 1 })).toBe(true);
+    expect(isRowExpanded({ rowId: "a", toggled: {}, rowCount: 2 })).toBe(true);
   });
 
-  it("starts rows collapsed from three systems on", () => {
-    expect(isRowExpanded({ systemId: "a", toggled: {}, groupCount: 3 })).toBe(false);
+  it("starts rows collapsed from three rows on", () => {
+    expect(isRowExpanded({ rowId: "a", toggled: {}, rowCount: 3 })).toBe(false);
   });
 
   it("follows the user's own toggle over the default", () => {
     expect(
-      isRowExpanded({ systemId: "a", toggled: { a: false }, groupCount: 1 }),
+      isRowExpanded({ rowId: "a", toggled: { a: false }, rowCount: 1 }),
     ).toBe(false);
     expect(
-      isRowExpanded({ systemId: "a", toggled: { a: true }, groupCount: 9 }),
+      isRowExpanded({ rowId: "a", toggled: { a: true }, rowCount: 9 }),
     ).toBe(true);
   });
 });
 
-describe("ownerCell", () => {
-  it("names the owning team and who acknowledged", () => {
+describe("handlingText", () => {
+  const acknowledgement = makeAcknowledgement();
+  const now = FIXTURE_NOW;
+
+  it("says who has it and since when, in one line", () => {
+    expect(handlingText({ acknowledgement, now })).toBe("Alex Rivera is handling it, 44 min");
     expect(
-      ownerCell({
-        group: makeGroup({
-          acknowledgement: {
-            byUserId: "u1",
-            byName: "Nico",
-            at: new Date().toISOString(),
-            note: null,
-          },
-        }),
-      }),
-    ).toEqual({ owner: "Payments", responder: null, acknowledged: "Nico is handling it" });
+      handlingText({ acknowledgement: makeAcknowledgement({ at: now.toISOString() }), now }),
+    ).toBe("Alex Rivera is handling it");
   });
 
-  it("adds the responder next to the owning team, never instead of it", () => {
+  it("does not name the same person twice, and counts others", () => {
     expect(
-      ownerCell({
-        group: makeGroup({ responder: { userId: "u2", name: "Ada" } }),
-      }),
-    ).toEqual({ owner: "Payments", responder: "Responder: Ada", acknowledged: null });
+      handlingText({ acknowledgement, responder: { userId: "u1", name: "Alex Rivera" }, now }),
+    ).toBe("Alex Rivera is handling it, 44 min");
+    expect(
+      handlingText({ acknowledgement, responder: { userId: "u2", name: "Ada", others: 1 }, now }),
+    ).toBe("Alex Rivera and 2 others are handling it, 44 min");
   });
 
-  it("hints at other responders when a system has several", () => {
-    const cell = (others: number) =>
-      ownerCell({
-        group: makeGroup({ responder: { userId: "u2", name: "Ada", others } }),
-      }).responder;
-    expect(cell(0)).toBe("Responder: Ada");
-    expect(cell(1)).toBe("Responder: Ada +1 other");
-    expect(cell(3)).toBe("Responder: Ada +3 others");
-  });
-
-  it("names a responder even when no team owns the system", () => {
+  it("tells somebody on one problem from somebody who took the system", () => {
     expect(
-      ownerCell({
-        group: makeGroup({ ownerTeam: null, responder: { userId: "u2", name: "Ada" } }),
-      }),
-    ).toEqual({ owner: null, responder: "Responder: Ada", acknowledged: null });
-  });
-
-  it("is empty without an owner or acknowledgement", () => {
-    expect(
-      ownerCell({ group: makeGroup({ ownerTeam: null, acknowledgement: null }) }),
-    ).toEqual({ owner: null, responder: null, acknowledged: null });
+      handlingText({ acknowledgement: null, responder: { userId: "u2", name: "Ada" }, now }),
+    ).toBe("Ada is working on a problem here");
+    expect(handlingText({ acknowledgement: null, responder: null, now })).toBeNull();
   });
 });
 
 describe("frozen row defaults", () => {
   it("freezes a row's default at first sight and never changes it", () => {
-    let defaults = freezeRowDefault({ defaults: {}, systemId: "a", groupCount: 2 });
+    let defaults = freezeRowDefault({ defaults: {}, rowId: "a", rowCount: 2 });
     expect(defaults).toEqual({ a: true });
     // A refetch now lists 5 groups: "a" keeps its default, a new row gets its own.
-    defaults = freezeRowDefault({ defaults, systemId: "a", groupCount: 5 });
-    defaults = freezeRowDefault({ defaults, systemId: "b", groupCount: 5 });
+    defaults = freezeRowDefault({ defaults, rowId: "a", rowCount: 5 });
+    defaults = freezeRowDefault({ defaults, rowId: "b", rowCount: 5 });
     expect(defaults).toEqual({ a: true, b: false });
   });
 
   it("returns the same object when the row is already frozen", () => {
     const defaults = { a: true };
-    expect(freezeRowDefault({ defaults, systemId: "a", groupCount: 9 })).toBe(defaults);
+    expect(freezeRowDefault({ defaults, rowId: "a", rowCount: 9 })).toBe(defaults);
   });
 
   it("an untouched row does not flip when the group count crosses the limit", () => {
-    const defaults = freezeRowDefault({ defaults: {}, systemId: "a", groupCount: 2 });
-    expect(isRowExpanded({ systemId: "a", toggled: {}, defaults, groupCount: 3 })).toBe(true);
-    const closed = freezeRowDefault({ defaults: {}, systemId: "z", groupCount: 3 });
-    expect(isRowExpanded({ systemId: "z", toggled: {}, defaults: closed, groupCount: 1 })).toBe(false);
+    const defaults = freezeRowDefault({ defaults: {}, rowId: "a", rowCount: 2 });
+    expect(isRowExpanded({ rowId: "a", toggled: {}, defaults, rowCount: 3 })).toBe(true);
+    const closed = freezeRowDefault({ defaults: {}, rowId: "z", rowCount: 3 });
+    expect(isRowExpanded({ rowId: "z", toggled: {}, defaults: closed, rowCount: 1 })).toBe(false);
   });
 
   it("a user toggle still beats a frozen default", () => {
-    expect(isRowExpanded({ systemId: "a", toggled: { a: false }, defaults: { a: true }, groupCount: 1 })).toBe(false);
+    expect(isRowExpanded({ rowId: "a", toggled: { a: false }, defaults: { a: true }, rowCount: 1 })).toBe(false);
   });
 });

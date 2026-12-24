@@ -1,23 +1,19 @@
 import { describe, expect, it } from "bun:test";
 import type { TriageGroup, TriageIssue } from "@checkstack/triage-common";
 import {
-  acknowledgementText,
   ageText,
   countWithUnit,
   downstreamText,
   groupStateWord,
-  healthyText,
   isQualifiedRuleGranted,
   issueFoldText,
-  summaryText,
   systemNameMap,
   orderTasks,
   taskActionText,
   taskGridColumns,
   taskKindText,
+  taskNoteText,
 } from "./group.logic";
-import { summaryCounts } from "./home-table.logic";
-import { countGroups } from "@checkstack/triage-common";
 
 const now = new Date("2026-12-08T12:00:00Z");
 const minutesAgo = (m: number) => new Date(now.getTime() - m * 60_000).toISOString();
@@ -78,25 +74,11 @@ describe("time text", () => {
 });
 
 describe("group header", () => {
-  it("uses the status word, or the severity for a neutral group", () => {
+  it("uses the status word, or Watch for a group without one", () => {
     expect(groupStateWord({ group: group() })).toBe("Down");
     expect(
       groupStateWord({ group: group({ status: null, worstSeverity: "warn" }) }),
-    ).toBe("Degraded");
-  });
-
-  it("says who acknowledged and when", () => {
-    expect(
-      acknowledgementText({
-        acknowledgement: {
-          byUserId: "u",
-          byName: "Nico",
-          at: minutesAgo(12),
-          note: null,
-        },
-        now,
-      }),
-    ).toBe("Acknowledged by Nico · 12 min ago");
+    ).toBe("Watch");
   });
 });
 
@@ -151,57 +133,7 @@ describe("issueFoldText", () => {
   });
 });
 
-describe("summary and footer", () => {
-  it("counts the systems that need attention, and the acknowledged ones", () => {
-    expect(
-      summaryText({
-        groups: [
-          group({ systemId: "a", issues: [issue(), issue(), issue()] }),
-          group({ systemId: "b" }),
-          group({
-            systemId: "c",
-            acknowledgement: { byUserId: "u", byName: "Nico", at: minutesAgo(3), note: null },
-          }),
-        ],
-      }),
-    ).toBe("3 systems need attention · 1 acknowledged · worst first");
-    expect(summaryText({ groups: [group()] })).toBe(
-      "1 system needs attention · worst first",
-    );
-    expect(summaryText({ groups: [] })).toBe("Nothing needs attention");
-  });
-
-  // Regression (UX re-check M11): Home read "7 open problems", "3 critical"
-  // and a badge of 3 on one screen. The line, the legend and the badge are
-  // all counted from the same groups now.
-  it("agrees with the tone legend and the sidebar badge", () => {
-    const groups = [
-      group({ systemId: "a", worstSeverity: "critical", issues: [issue(), issue()] }),
-      group({ systemId: "b", worstSeverity: "error" }),
-      group({ systemId: "c", worstSeverity: "warn", status: "degraded" }),
-      group({
-        systemId: "d",
-        worstSeverity: "critical",
-        acknowledgement: { byUserId: "u", byName: "Nico", at: minutesAgo(3), note: null },
-      }),
-    ];
-    const legendTotal = summaryCounts({ groups }).reduce((sum, count) => sum + count.count, 0);
-    const badge = countGroups({ groups });
-    const line = summaryText({ groups });
-    expect(line.startsWith(`${legendTotal} systems need attention`)).toBe(true);
-    expect(legendTotal).toBe(badge.total);
-    expect(line).toContain(`${badge.total - badge.unacknowledged} acknowledged`);
-  });
-
-  it("counts healthy systems in the scope", () => {
-    expect(healthyText({ count: 38, scope: { id: "catalog.teams", label: "My teams" } })).toBe(
-      "38 systems in My teams are up",
-    );
-    expect(healthyText({ count: 1, scope: { id: "all", label: "All" } })).toBe("1 system is up");
-    expect(healthyText({ count: 0, scope: { id: "all", label: "All" } })).toBeNull();
-    expect(healthyText({ count: null, scope: { id: "all", label: "All" } })).toBeNull();
-  });
-
+describe("counts and names", () => {
   it("counts downstream systems", () => {
     expect(downstreamText({ group: group() })).toBe("");
     expect(
@@ -249,6 +181,30 @@ describe("taskKindText", () => {
       }),
     ).toBe("Automation failed");
     expect(taskKindText({ task: soon, now })).toBe("Maintenance soon");
+  });
+});
+
+describe("taskNoteText", () => {
+  const note = (task: { title: string; kindLabel: string; dueAt?: string; dueNoun?: string }) =>
+    taskNoteText({ task, now });
+
+  it("never repeats what the title says", () => {
+    expect(note({ title: "You are on call for Payments", kindLabel: "Your on-call" })).toBeNull();
+    expect(note({ title: "Follow up on checkout-api", kindLabel: "Your follow-up" })).toBeNull();
+  });
+
+  it("keeps the kind when the title does not say it, and always the due time", () => {
+    expect(note({ title: "INC-2 Checkout is failing", kindLabel: "Incident needs an update" })).toBe(
+      "Incident needs an update",
+    );
+    expect(
+      note({
+        title: "Database maintenance",
+        kindLabel: "Maintenance soon",
+        dueNoun: "Maintenance",
+        dueAt: new Date(now.getTime() + 7_200_000).toISOString(),
+      }),
+    ).toBe("Maintenance in 2 h");
   });
 });
 

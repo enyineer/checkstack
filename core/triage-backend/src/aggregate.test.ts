@@ -118,7 +118,7 @@ describe("applyDemotions (rule 4)", () => {
       status: "maintenance",
       expectedDuringMaintenance: true,
     });
-    expect(out.find((i) => i.source === "slo")?.severity).toBe("error");
+    expect(out.find((i) => i.source === "slo")?.severity).toBe("warn");
     expect(out).toHaveLength(3);
   });
 

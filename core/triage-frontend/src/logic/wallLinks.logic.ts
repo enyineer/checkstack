@@ -1,10 +1,6 @@
 import { requiredMessage } from "@checkstack/common";
 import type { StatusOrNeutral } from "@checkstack/common";
-import {
-  isHomeWallLinkScope,
-  type WallLink,
-  type WallLinkScope,
-} from "@checkstack/triage-common";
+import type { HomeWallLinkScope, WallLink } from "@checkstack/triage-common";
 
 /** Expiry choices offered when creating a link (days); `0` = never. */
 export const WALL_LINK_EXPIRY_CHOICES: readonly number[] = [0, 7, 30, 90, 365];
@@ -36,28 +32,16 @@ export function sortWallLinks(links: readonly WallLink[]): WallLink[] {
 }
 
 /**
- * PURE: a one-line summary of a link's frozen scope, naming the systems or
- * teams the viewer can still resolve and counting the rest.
+ * PURE: a one-line summary of a Home link's frozen scope, naming the systems
+ * or teams the viewer can still resolve and counting the rest.
  */
 export function wallLinkScopeSummary({
   scope,
   names,
-  viewTarget,
 }: {
-  scope: WallLinkScope;
+  scope: HomeWallLinkScope;
   names: ReadonlyMap<string, string>;
-  /**
-   * For a contributed view: the view's label and the target its scope points
-   * at (from the view's own `targetIdOf`). Absent for a Home link.
-   */
-  viewTarget?: { label: string; targetId: string | undefined };
 }): string {
-  if (!isHomeWallLinkScope(scope)) {
-    const target =
-      viewTarget?.targetId === undefined ? undefined : names.get(viewTarget.targetId);
-    const label = viewTarget?.label ?? "View";
-    return target ? `${label}: ${target}` : `A ${label.toLowerCase()}`;
-  }
   const ids = scope.kind === "systems" ? scope.systemIds : scope.teamIds;
   const noun =
     scope.kind === "systems"

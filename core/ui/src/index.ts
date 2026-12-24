@@ -31,6 +31,7 @@ export {
   type SectionCardProps,
   SectionCardRow,
   type SectionCardRowProps,
+  ShowMoreRow,
   SectionCardSkeleton,
   SectionCardSkeletonRows,
   SectionCardSubheading,

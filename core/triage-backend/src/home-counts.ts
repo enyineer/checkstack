@@ -70,10 +70,13 @@ export function countOutsideScope({
   groups,
   issuesBySystem,
   environmentId,
+  isExplained = () => false,
 }: {
   groups: readonly Pick<TriageGroup, "systemId" | "status" | "downstreamSystemIds">[];
   issuesBySystem: ReadonlyMap<string, readonly TriageIssue[]>;
   environmentId: string | null | undefined;
+  /** The system's problems are listed another way (a spanning issue): not counted twice. */
+  isExplained?: (systemId: string) => boolean;
 }): { down: number; degraded: number } {
   const tally = { down: 0, degraded: 0 };
   const count = (status: StatusKind | null): void => {
@@ -81,8 +84,9 @@ export function countOutsideScope({
     else if (status === "degraded") tally.degraded++;
   };
   for (const group of groups) {
-    count(group.status);
+    if (!isExplained(group.systemId)) count(group.status);
     for (const downstreamId of group.downstreamSystemIds) {
+      if (isExplained(downstreamId)) continue;
       const issues = filterByEnvironment({
         issues: issuesBySystem.get(downstreamId) ?? [],
         environmentId,

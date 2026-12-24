@@ -105,6 +105,10 @@ export const TriageIssueDraftSchema = z.object({
   href: z.string().optional(),
   /** Short human reference of the underlying object, e.g. an incident's `INC-208`. */
   reference: z.string().optional(),
+  /** The severity in the source's own words ("Critical"), for a kind that spans systems. */
+  severityLabel: z.string().optional(),
+  /** ISO timestamp of the last change people were told about, for a kind that spans systems. */
+  updatedAt: z.string().optional(),
   /**
    * Deep link to the OPEN PROBLEM page for this issue, when one exists (an
    * open metric anomaly, a failing check). The primary click target is
@@ -166,6 +170,11 @@ export const TriageIssueSchema = z.object({
   accessRule: z.string().optional(),
   relatedIncidentId: z.string().optional(),
   causedBySystemId: z.string().optional(),
+  /**
+   * The {@link TriageSpanningIssueSchema} this issue is one system's part of,
+   * for a kind that spans systems.
+   */
+  spanningId: z.string().optional(),
   /** Issue ids folded INTO this one (e.g. check failures folded into an open incident). */
   foldedIssueIds: z.array(z.string()),
   /** True when an in-progress maintenance demoted this issue to `info`. */
@@ -189,6 +198,48 @@ export const TriageOwnerTeamSchema = z.object({
 /** Where a group's team came from: the "owner" relation, or an "editor" team as fallback. */
 export const TriageOwnerSourceSchema = z.enum(["owner", "editor"]);
 export type TriageOwnerSource = z.infer<typeof TriageOwnerSourceSchema>;
+
+/** One affected system, as a spanning issue names it. */
+export const TriageSpanningSystemSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
+
+/**
+ * One issue that affects several systems (an open incident), listed once. The
+ * systems keep their own `issues` entry, linked by `spanningId`.
+ */
+export const TriageSpanningIssueSchema = z.object({
+  /** `${source}:${dedupeKey}`. */
+  id: z.string(),
+  source: z.string(),
+  kind: TriageIssueKindSchema,
+  kindLabel: z.string(),
+  severity: TriageSeveritySchema,
+  /** The severity in the source's words ("Critical"). */
+  severityLabel: z.string().optional(),
+  status: statusKindSchema.nullable(),
+  title: z.string(),
+  reference: z.string().optional(),
+  since: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+  href: z.string().optional(),
+  accessRule: z.string().optional(),
+  /** Label of its link ("View incident"). */
+  actionLabel: z.string().optional(),
+  /** Up to {@link SPANNING_SYSTEMS_SHOWN} affected systems the caller can read, by name. */
+  systems: z.array(TriageSpanningSystemSchema),
+  /** All affected systems the caller can read. */
+  systemCount: z.number().int().min(1),
+  /** At least one affected system is in the scope shown. */
+  inScope: z.boolean(),
+  /** Set when every affected system is acknowledged: the latest of them. */
+  acknowledgement: TriageAcknowledgementSchema.nullable(),
+});
+export type TriageSpanningIssue = z.infer<typeof TriageSpanningIssueSchema>;
+
+/** Affected systems a spanning issue names; the rest is a number. */
+export const SPANNING_SYSTEMS_SHOWN = 3;
 
 /** One system with at least one issue. */
 export const TriageGroupSchema = z.object({
@@ -299,6 +350,13 @@ export type GetIssuesInput = z.infer<typeof GetIssuesInputSchema>;
 export const GetIssuesOutputSchema = z.object({
   groups: z.array(TriageGroupSchema),
   /**
+   * Issues that affect several systems (open incidents), each once. All of the
+   * scope, plus the worst urgent ones OUTSIDE it (`inScope: false`), so an
+   * outage elsewhere is never invisible. Empty when the caller narrowed the
+   * read to specific systems.
+   */
+  spanningIssues: z.array(TriageSpanningIssueSchema),
+  /**
    * Systems in scope the caller can read with NO issue in ANY source. A system
    * whose problem sits in a source the caller cannot read (see
    * `inaccessibleSources`) is not counted as healthy. `null` when that cannot be
@@ -352,7 +410,8 @@ export const GetIssuesOutputSchema = z.object({
     .nullable(),
   /**
    * Systems that are Down or Degraded OUTSIDE the requested scope and that the
-   * caller can read (an unreadable system is never counted). `null` when the
+   * caller can read (an unreadable system is never counted). A system whose
+   * problems are all listed in `spanningIssues` is not counted again. `null` when the
    * scope already is "all", or the caller narrowed to specific systems.
    */
   outsideScope: z

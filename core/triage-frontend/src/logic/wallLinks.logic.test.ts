@@ -100,15 +100,6 @@ describe("wallLinks.logic", () => {
     expect(wallTokenFromHash({ hash: new URL(url).hash })).toBe(token);
   });
 
-  it("summarizes a dashboard link by its name, or generically when unknown", () => {
-    const scope = { kind: "dashboard" as const, dashboardId: "d1" };
-    const viewTarget = { label: "Dashboard", targetId: "d1" };
-    expect(
-      wallLinkScopeSummary({ scope, names: new Map([["d1", "Ops"]]), viewTarget }),
-    ).toBe("Dashboard: Ops");
-    expect(wallLinkScopeSummary({ scope, names: new Map(), viewTarget })).toBe("A dashboard");
-  });
-
   it("asks for a dashboard when none is picked", () => {
     expect(
       validateWallLinkDraft({ name: "TV", selectedIds: [], kind: "dashboard" }).scope,

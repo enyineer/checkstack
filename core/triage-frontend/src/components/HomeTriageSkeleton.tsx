@@ -75,11 +75,10 @@ export const HomeTriageSkeleton: React.FC = () => (
   <PageLayout
     title="Home"
     meta={<HomeMetaSkeleton />}
+    actions={<HomeScopeSkeleton />}
     maxWidth="5xl"
+    flushBottom
   >
-    <div className="flex justify-end">
-      <HomeScopeSkeleton />
-    </div>
     <ExtensionSlot slot={HomeTopSlot} />
     <HomeQueueBodySkeleton />
   </PageLayout>

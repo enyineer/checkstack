@@ -269,9 +269,6 @@ export const HomeSectionSlot = createSlot<
   HomeSectionMetadata
 >({ plugin: corePlugin, id: "home.section" });
 
-/** One compact line (or nothing) between the verdict and "Needs attention". */
-export const HomeAttentionInsertSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.attention-insert" });
-
 /** Warning chips in the verdict bar (queue lag). */
 export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.verdict-warning" });
 

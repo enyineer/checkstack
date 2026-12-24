@@ -12,7 +12,7 @@ import {
   TriageApi,
   WallLinkEnvironmentPickerSlot,
   WallLinkViewSlot,
-  type WallLinkViewMetadata,
+  isHomeWallLinkScope,
   triageRoutes,
   type HomeWallLinkScope,
   type WallLink,
@@ -20,7 +20,6 @@ import {
 import {
   Button,
   useConfirm,
-  CopyableValue,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -34,6 +33,7 @@ import {
   Panel,
   QueryBoundary,
   SegmentedControl,
+  ShownOnceDialog,
   Select,
   SelectContent,
   SelectItem,
@@ -146,11 +146,8 @@ function CreateWallLinkDialog({
     setSubmitted(false);
   };
   const handleTarget = useCallback(
-    ({ id, name: targetName }: { id: string | null; name?: string }) => {
-      setTargetId(id);
-      if (id && targetName) onSystemNames(new Map([[id, targetName]]));
-    },
-    [onSystemNames],
+    ({ id }: { id: string | null }) => setTargetId(id),
+    [],
   );
   const environmentContext = useMemo(
     () => ({
@@ -195,6 +192,17 @@ function CreateWallLinkDialog({
     ? extractErrorMessage(createMutation.error, "Could not create the wall link.")
     : undefined;
 
+  if (open && createdUrl) {
+    return (
+      <ShownOnceDialog
+        open
+        onOpenChange={close}
+        noun="wall link"
+        value={createdUrl}
+        hint="Open it on the wall screen. Anyone with the link sees this wall without signing in."
+      />
+    );
+  }
   return (
     <Dialog open={open} onOpenChange={close}>
       {/* Top-anchored: the system list and environment picker load after the
@@ -202,20 +210,13 @@ function CreateWallLinkDialog({
           mid-click (the Home/Dashboard segment click was swallowed). */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>
-            {createdUrl ? "Copy your wall link" : "New wall link"}
-          </DialogTitle>
+          <DialogTitle>New wall link</DialogTitle>
           <DialogDescription>
-            {createdUrl
-              ? "This is the only time the link is shown. Open it on the wall screen; anyone with the link sees this wall without signing in."
-              : view === "home"
-                ? "A read-only wall screen for a TV, without signing in. The link always shows the systems you pick now, with only their names and status."
-                : "A read-only wall screen of one dashboard for a TV, without signing in. It shows what you can see in the dashboard now, and stops showing what you lose access to."}
+            {view === "home"
+              ? "A screen for a TV that needs no sign-in. It shows the names and the status of systems, nothing else."
+              : "A screen for a TV that needs no sign-in. It shows one dashboard as you see it, and stops showing what you lose access to."}
           </DialogDescription>
         </DialogHeader>
-        {createdUrl ? (
-          <CopyableValue value={createdUrl} noun="Wall link" shownOnce />
-        ) : (
           <form noValidate
             id="create-wall-link"
             className="space-y-4"
@@ -334,10 +335,8 @@ function CreateWallLinkDialog({
               )}
               <p className="text-xs text-muted-foreground">
                 {TargetPicker
-                  ? "Only dashboards you can see are offered. Widgets of data sources without a wall reader show a not-available tile."
-                  : kind === "systems"
-                    ? "Only systems you can see are offered. The link keeps showing exactly these systems."
-                    : "The link shows the systems these teams own or edit, as they change over time."}
+                  ? "Some panels cannot be shown on a wall. They say so."
+                  : "Shows the systems you pick. If you pick a team, new systems of the team are added."}
               </p>
               <FormError>{errors.scope}</FormError>
             </div>
@@ -372,12 +371,7 @@ function CreateWallLinkDialog({
             </div>
             <FormError>{createError}</FormError>
           </form>
-        )}
         <DialogFooter>
-          {createdUrl ? (
-            <Button onClick={() => close(false)}>Done</Button>
-          ) : (
-            <>
               <DialogCancel
                 onClick={() => close(false)}
                 disabled={createMutation.isPending}
@@ -389,28 +383,35 @@ function CreateWallLinkDialog({
               >
                 {createMutation.isPending ? "Creating..." : "Create wall link"}
               </Button>
-            </>
-          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
 }
 
-/** The contributed view a link shows, as the summary needs it (undefined for Home). */
-function viewTargetOf({
+/** What a link shows: its systems or teams, or the named target of a plugin's view. */
+function WallLinkShows({
   link,
-  viewChoices,
+  names,
 }: {
   link: WallLink;
-  viewChoices: ReadonlyArray<{ metadata: WallLinkViewMetadata }>;
-}): { label: string; targetId: string | undefined } | undefined {
+  names: ReadonlyMap<string, string>;
+}): React.ReactElement {
+  const viewChoices = useSlotExtensions(WallLinkViewSlot);
+  if (isHomeWallLinkScope(link.scope)) {
+    return <>{wallLinkScopeSummary({ scope: link.scope, names })}</>;
+  }
   const entry = viewChoices.find((choice) => choice.metadata.viewId === link.view);
-  if (!entry) return undefined;
-  return {
-    label: resolveText(entry.metadata.label),
-    targetId: entry.metadata.targetIdOf({ scope: link.scope }),
-  };
+  const targetId = entry?.metadata.targetIdOf({ scope: link.scope });
+  if (!entry || targetId === undefined) {
+    return <>A view of a plugin that is not installed</>;
+  }
+  const { TargetName } = entry.metadata;
+  return (
+    <>
+      {resolveText(entry.metadata.label)}: <TargetName targetId={targetId} />
+    </>
+  );
 }
 
 function WallLinkTable({
@@ -422,7 +423,6 @@ function WallLinkTable({
   names: ReadonlyMap<string, string>;
   onRevoke: (link: WallLink) => void;
 }): React.ReactElement {
-  const viewChoices = useSlotExtensions(WallLinkViewSlot);
   const isMobile = useIsMobile();
   if (isMobile) {
     // Phone: one card per link, so the status and the Revoke button are always
@@ -443,11 +443,7 @@ function WallLinkTable({
                 <StatusBadge status={status.status} size="sm" label={status.label} />
               </div>
               <p className="text-sm text-muted-foreground">
-                {wallLinkScopeSummary({
-                  scope: link.scope,
-                  names,
-                  viewTarget: viewTargetOf({ link, viewChoices }),
-                })}
+                <WallLinkShows link={link} names={names} />
               </p>
               <p className="text-xs text-muted-foreground">
                 Last used {link.lastUsedAt ? formatRelativeTime(link.lastUsedAt) : "never"}
@@ -496,11 +492,7 @@ function WallLinkTable({
                 </div>
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {wallLinkScopeSummary({
-                  scope: link.scope,
-                  names,
-                  viewTarget: viewTargetOf({ link, viewChoices }),
-                })}
+                <WallLinkShows link={link} names={names} />
               </TableCell>
               <TableCell>
                 <StatusBadge status={status.status} size="sm" label={status.label} />

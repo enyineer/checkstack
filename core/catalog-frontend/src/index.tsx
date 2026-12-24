@@ -35,6 +35,7 @@ import {
 import { resolveRoute } from "@checkstack/common";
 import { StatusPageScopeSourceSlot } from "@checkstack/status-page-common";
 import {
+  TriageNoSystemsSlot,
   TriageOwnerAssignSlot,
   WallLinkEnvironmentPickerSlot,
 } from "@checkstack/triage-common";
@@ -42,6 +43,7 @@ import {
   resourceManagedByReads,
   resourceNamesReads,
 } from "@checkstack/auth-frontend";
+import { HomeWelcomeCard } from "./components/HomeWelcomeCard";
 import { OwnerAssignLink } from "./components/OwnerAssignLink";
 import { StreamSystemLinksFiller } from "./components/StreamSystemLinksFiller";
 import {
@@ -260,7 +262,12 @@ export const catalogPlugin = createFrontendPlugin({
       component: WallLinkEnvironmentPicker,
       reads: [catalogContract.listEnvironments],
     }),
-    // Home's "No owner" row says "Assign" through this slot, only for callers
+    // Home before the first system exists: how to start.
+    ext.slot(TriageNoSystemsSlot, {
+      id: "home-welcome",
+      component: HomeWelcomeCard,
+    }),
+    // Home's "No owning team" row says "Assign" through this slot, only for callers
     // who may manage the system (triage cannot import the catalog).
     ext.slot(TriageOwnerAssignSlot, {
       id: "triage-owner-assign",

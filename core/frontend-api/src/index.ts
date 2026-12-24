@@ -48,7 +48,6 @@ export {
   DashboardSlot,
   type ForeignSignalsMetadata,
   ForeignSignalsSlot,
-  HomeAttentionInsertSlot,
   type HomeSectionContext,
   type HomeSectionMetadata,
   HomeSectionSlot,
@@ -208,6 +207,8 @@ export {
 export {
   type KioskMode,
   useKioskMode,
+  useWallZoomStyle,
+  wallZoom,
 } from "./kiosk";
 export {
   type NavRevealRequest,
