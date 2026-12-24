@@ -94,6 +94,7 @@ export const Chats: Story = {
           { id: "1", title: "Why is checkout slow since the release on Tuesday evening" },
           { id: "2", title: null },
         ]}
+        loading={false}
         archivedChats={[{ id: "3", title: "Backups" }]}
         onReload={nothing}
         activeId="1"

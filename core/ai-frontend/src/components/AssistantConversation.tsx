@@ -651,6 +651,7 @@ export function AssistantConversation({
     <ChatList
       chats={conversations}
       archivedChats={archivedChats}
+      loading={conversationsQuery.state === "loading"}
       loadError={chatsError}
       onReload={() => {
         void conversationsQuery.refetch();

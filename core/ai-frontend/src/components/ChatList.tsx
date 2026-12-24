@@ -10,6 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
   RowButton,
+  Skeleton,
   cn,
 } from "@checkstack/ui";
 import { chatTitle } from "../lib/chat-title.logic";
@@ -23,8 +24,9 @@ export interface ChatListProps {
   chats: ReadonlyArray<ChatListEntry>;
   /** Chats an older version archived; empty for everybody who never had any. */
   archivedChats: ReadonlyArray<ChatListEntry>;
-  /** What to say when the chats did not load (never an empty list). */
-  /** The failed read of the chats. */
+  /** The chats are not read yet: the list is not called empty. */
+  loading: boolean;
+  /** The failed read of the chats (never an empty list). */
   loadError?: Error;
   onReload: () => void;
   activeId: string | undefined;
@@ -38,6 +40,7 @@ export interface ChatListProps {
 export function ChatList({
   chats,
   archivedChats,
+  loading,
   loadError,
   onReload,
   activeId,
@@ -55,6 +58,11 @@ export function ChatList({
       </Button>
       {loadError ? (
         <QueryErrorState compact className="px-2" error={loadError} resource="your chats" onRetry={onReload} />
+      ) : loading ? (
+        <div className="flex flex-col gap-2 px-2" data-testid="chats-loading">
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-5 w-2/3" />
+        </div>
       ) : chats.length === 0 ? (
         <p className="px-2 text-sm text-muted-foreground">No chats yet.</p>
       ) : null}
