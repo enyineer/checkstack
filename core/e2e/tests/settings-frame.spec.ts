@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import { createSystemViaEditor } from "./support/catalog";
+import { listOf, listRow } from "./support/lists";
 import { setDarkAndSettle, setLight } from "./support/theme";
 
 /**
@@ -99,10 +100,17 @@ test("on a phone the menu stays beside the button and the save bar stays small",
   await page.goto("/systems?configure=1");
   await createSystemViaEditor({ page, name });
   await page.goto("/systems?configure=1");
-  await page.getByRole("link", { name }).first().click();
+  const link = await listRow({ page, text: name }).locator('a[href^="/systems/"]').first().getAttribute("href");
+  const systemId = /\/systems\/([^/?]+)/.exec(link ?? "")?.[1];
+  expect(systemId).toBeTruthy();
+  for (const width of [390, 320, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(listOf(page).getByText(name, { exact: true })).toBeVisible();
+    await shoot({ page, name: "systems-list" });
+  }
+  const hub = `/systems/${systemId}`;
+  await page.goto(hub);
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible({ timeout: NAV });
-  const hub = page.url();
-  await page.setViewportSize({ width: 1440, height: 900 });
   await shoot({ page, name: "system-header" });
 
   for (const width of [390, 320]) {
@@ -128,7 +136,7 @@ test("on a phone the menu stays beside the button and the save bar stays small",
     data: {
       json: {
         title: name,
-        systemIds: [new URL(hub).pathname.split("/")[2]],
+        systemIds: [systemId],
         startAt: new Date(Date.now() + 3_600_000).toISOString(),
         endAt: new Date(Date.now() + 7_200_000).toISOString(),
       },

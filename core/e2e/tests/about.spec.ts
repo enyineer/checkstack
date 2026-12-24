@@ -53,9 +53,9 @@ test.describe("about area", () => {
       page.getByRole("link", { name: "GitHub Repository" }),
     ).toHaveAttribute("href", "https://github.com/enyineer/checkstack");
 
-    // License card (CardTitle is an <h3>) names the Elastic License 2.0.
+    // License section (its title is an <h2>) names the Elastic License 2.0.
     await expect(
-      page.getByRole("heading", { name: "License", level: 3 }),
+      page.getByRole("heading", { name: "License", level: 2 }),
     ).toBeVisible();
     await expect(
       page.getByText("Elastic License 2.0 (ELv2)", { exact: true }),
@@ -68,7 +68,7 @@ test.describe("about area", () => {
     await page.goto("/settings/about");
 
     await expect(
-      page.getByRole("heading", { name: "Version information", level: 3 }),
+      page.getByRole("heading", { name: "Version information", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
     // One number is shown: the platform RELEASE version (the GitHub release /

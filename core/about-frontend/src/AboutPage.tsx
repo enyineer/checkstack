@@ -88,7 +88,7 @@ export function AboutPage() {
             {/* Allowed panel: glyph shape + word, never hue alone. */}
             <div className={PANEL_CLASS}>
               <Subheading
-                headingLevel={4}
+                headingLevel={3}
                 icon={<StatusGlyph status="up" />}
                 className="text-status-up-text"
               >
@@ -107,7 +107,7 @@ export function AboutPage() {
             {/* Not-allowed panel: glyph shape + word. */}
             <div className={PANEL_CLASS}>
               <Subheading
-                headingLevel={4}
+                headingLevel={3}
                 icon={<StatusGlyph status="down" />}
                 className="text-status-down-text"
               >
@@ -181,7 +181,7 @@ function AboutPlugins({ plugins }: Pick<AboutInfo, "plugins">) {
   const builtIn = plugins.length - installed.length;
   return (
     <div className="space-y-3">
-      <Subheading headingLevel={4}>Plugins</Subheading>
+      <Subheading headingLevel={3}>Plugins</Subheading>
       <p className="text-sm text-muted-foreground">
         {countLabel({ count: builtIn, singular: "plugin is", plural: "plugins are" })} part
         of this release, and{" "}
