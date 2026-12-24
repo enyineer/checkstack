@@ -552,7 +552,7 @@ export function explainRun({
 
 /** Why an item could not complete, with the part of it that failed. */
 export function itemErrorText(item: Pick<RunExplanationItem, "error" | "errorPart">): string {
-  return [item.errorPart, item.error].filter((text) => text).join(": ");
+  return [item.errorPart, item.error].filter(Boolean).join(": ");
 }
 
 /** The part of an item; with several items also whose part it is. */

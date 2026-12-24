@@ -95,16 +95,18 @@ export function latestFailureSql({
       : environmentId === null
         ? sql`AND r.environment_id IS NULL`
         : sql`AND r.environment_id = ${environmentId}`;
-  return sql`${healthCheckRuns.id} IN (
-    SELECT newest.id
-    FROM (VALUES ${pairs}) AS wanted(system_id, configuration_id)
-    CROSS JOIN LATERAL (
-      SELECT r.id FROM ${healthCheckRuns} AS r
-      WHERE r.system_id = wanted.system_id
-        AND r.configuration_id = wanted.configuration_id
-        AND r.status <> 'healthy' ${inEnvironment}
-      ORDER BY r.timestamp DESC
-      LIMIT 1
-    ) AS newest
-  )`;
+  return sql`
+    ${healthCheckRuns.id} IN (
+        SELECT newest.id
+        FROM (VALUES ${pairs}) AS wanted(system_id, configuration_id)
+        CROSS JOIN LATERAL (
+          SELECT r.id FROM ${healthCheckRuns} AS r
+          WHERE r.system_id = wanted.system_id
+            AND r.configuration_id = wanted.configuration_id
+            AND r.status <> 'healthy' ${inEnvironment}
+          ORDER BY r.timestamp DESC
+          LIMIT 1
+        ) AS newest
+      )
+  `;
 }
