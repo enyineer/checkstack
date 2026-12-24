@@ -121,6 +121,8 @@ const USER_DATA: ReadonlyArray<{
   { file: "core/e2e/tests/backstage-embed.spec.ts", text: "reject-{}", kind: "data", why: "entity name the spec creates" },
   { file: "core/e2e/tests/home.problem-wording.spec.ts", text: "affects Home wording {}", kind: "data", why: "the sentence ends with the name of the system the spec creates" },
   { file: "core/e2e/tests/oncall-goalert.spec.ts", text: "E2E rota {}", kind: "data", why: "name of the rota the spec creates" },
+  { file: "core/e2e/tests/oncall-paging.spec.ts", text: "/^Step 1 of 1/", kind: "runtime", why: "the escalation step is counted from the policy" },
+  { file: "core/e2e/tests/oncall-phone.spec.ts", text: "/^Step 1 of 2/", kind: "runtime", why: "the escalation step is counted from the policy" },
   { file: "core/e2e/tests/oncall-paging.spec.ts", text: "Manual page {}", kind: "data", why: "reason the spec types into the page" },
   { file: "core/e2e/browser-editor-image.e2e.it.test.ts", text: "test_app_password", kind: "data", why: "name of the secret the test creates" },
 ];

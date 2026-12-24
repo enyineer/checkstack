@@ -148,7 +148,7 @@ export const PageSystemInputSchema = z.object({
   /** The problem the page is about, to link it and resolve the page with it. */
   problemId: ResourceIdSchema.optional(),
   incidentId: ResourceIdSchema.optional(),
-  /** Shown in the page; defaults to "On-call page for <system>". */
+  /** Shown in the alert; defaults to "On-call alert for <system>". */
   message: z.string().trim().min(1).max(300).optional(),
 });
 export type PageSystemInput = z.input<typeof PageSystemInputSchema>;

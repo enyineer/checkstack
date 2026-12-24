@@ -138,7 +138,7 @@ const pageSystemConfigSchema = z.object({
   message: configString({
     "x-help": {
       summary: "What the alert says.",
-      details: 'Leave empty for "On-call page for <system>".',
+      details: 'Leave empty for "On-call alert for <system>".',
     },
   })
     .max(300)
