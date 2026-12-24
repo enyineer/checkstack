@@ -93,6 +93,8 @@ async function shoot({ page, name }: { page: Page; name: string }) {
   await setLight(page);
   await page.screenshot({ path: `${dir}/${name}-light.png` });
   await setDarkAndSettle(page);
+  // Rows inside a sheet change color one after the other (nested transitions).
+  await page.waitForTimeout(1200);
   await page.screenshot({ path: `${dir}/${name}-dark.png` });
   await setLight(page);
 }
