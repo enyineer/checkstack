@@ -31,7 +31,7 @@ const entry = (over: Partial<Provenance> & Pick<Provenance, "id" | "status">): P
 });
 
 const GONE = entry({ id: "e1", status: "orphaned" });
-const SYNCED = entry({ id: "e2", status: "synced", kind: "HealthCheck", entityTitle: "Homepage" });
+const SYNCED = entry({ id: "e2", status: "synced", kind: "Healthcheck", entityTitle: "Homepage" });
 
 function renderStatus({
   entries,

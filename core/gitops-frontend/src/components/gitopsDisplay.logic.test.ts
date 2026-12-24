@@ -19,6 +19,7 @@ describe("gitops display", () => {
 
   it("splits a camel-case kind into words", () => {
     expect(kindLabel({ kind: "HealthCheck" })).toBe("Health check");
+    expect(kindLabel({ kind: "Healthcheck" })).toBe("Health check");
     expect(kindLabel({ kind: "System" })).toBe("System");
   });
 
