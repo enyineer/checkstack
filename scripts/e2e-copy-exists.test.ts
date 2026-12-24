@@ -55,7 +55,7 @@ const USER_DATA: ReadonlyArray<{
 }> = [
   { file: "core/e2e/tests/backstage-setup.spec.ts", text: "Backstage group payments", kind: "runtime", why: "the name of the group in the stub Backstage catalog, after the fixed words" },
   { file: "core/e2e/tests/backstage-setup.spec.ts", text: "0 matched", kind: "runtime", why: "the count of matched people, before the fixed word" },
-  { file: "core/e2e/tests/backstage-setup.spec.ts", text: "search-indexer", kind: "data", why: "entity name in the stub Backstage catalog the spec serves" },
+  { file: "core/e2e/tests/backstage-setup.spec.ts", text: "ledger-api", kind: "data", why: "entity name in the stub Backstage catalog the spec serves" },
   { file: "core/e2e/tests/navigation.spec.ts", text: "Expand Monitors", kind: "runtime", why: "Sidebar aria-label picks Expand or Collapse with a ternary, then the group label" },
   { file: "core/e2e/tests/profile.spec.ts", text: "Edit Email and password", kind: "runtime", why: "aria-label is 'Edit' plus the sign-in method's display name" },
   { file: "core/e2e/tests/healthcheck-run-history-state.spec.ts", text: "Page 2", kind: "runtime", why: "Pagination aria-label is `Page ${n}`" },
