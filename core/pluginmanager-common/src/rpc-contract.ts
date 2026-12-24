@@ -107,7 +107,13 @@ export const pluginManagerContract = {
     access: [pluginManagerAccess.view],
   })
     .input(z.void())
-    .output(z.object({ plugins: z.array(installedPluginSchema) })),
+    .output(
+      z.object({
+        /** The running Checkstack release, which is the version of every built-in plugin. */
+        releaseVersion: z.string(),
+        plugins: z.array(installedPluginSchema),
+      }),
+    ),
 
   /**
    * Resolve a `PluginSource` to its full bundle metadata + compatibility

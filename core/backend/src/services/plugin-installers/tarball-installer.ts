@@ -17,8 +17,8 @@ import { PluginInstallError } from "./plugin-install-error";
  */
 export class TarballPluginInstaller implements PluginInstaller {
   readonly id = "tarball";
-  readonly label = "Tarball upload";
-  readonly description = "Upload a tarball produced by plugin-pack.";
+  readonly label = "File upload";
+  readonly description = "Upload the plugin file you got from its author.";
   readonly input = "upload" as const;
 
   constructor(

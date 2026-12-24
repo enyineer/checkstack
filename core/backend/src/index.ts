@@ -104,6 +104,7 @@ import { legacyRename } from "@checkstack/backend-api";
 import { setPluginLegacyApi } from "./plugin-manager/legacy-api-dispatch";
 import { incompatiblePluginsNotice } from "./plugin-manager/upgrade-notice";
 import { upgradeNoticeExtensionPoint } from "@checkstack/updates-backend-api";
+import { aboutInfo } from "./services/about-info";
 import { createPluginManagerRouter } from "./services/plugin-manager-router";
 import {
   pluginMetadata as pluginManagerMetadata,
@@ -554,58 +555,25 @@ app.get("/api/plugins", async (c) => {
   return c.json(await getEnabledRemoteFrontendPlugins());
 });
 
-// About endpoint - returns the platform release version, the core package
-// version, and loaded plugin versions.
+// What this installation is: the release and its plugins, for the About page.
 app.get("/api/about", async (c) => {
-  // Read core backend version from package.json
-  let coreVersion = "unknown";
-  try {
-    const corePkgPath = path.join(import.meta.dir, "..", "package.json");
-    if (fs.existsSync(corePkgPath)) {
-      const corePkg = JSON.parse(fs.readFileSync(corePkgPath, "utf8"));
-      coreVersion = corePkg.version ?? "unknown";
-    }
-  } catch {
-    rootLogger.debug("Failed to read core backend package.json for version");
-  }
-
-  // Read all enabled plugins with their versions from their package.json files
-  const enabledPlugins = await db
+  const packages = await db
     .select({
       name: plugins.name,
-      path: plugins.path,
+      version: plugins.version,
       type: plugins.type,
+      isUninstallable: plugins.isUninstallable,
+      metadata: plugins.metadata,
     })
     .from(plugins)
     .where(eq(plugins.enabled, true));
-
-  const pluginInfos = enabledPlugins.map((plugin) => {
-    let version = "unknown";
-    try {
-      const pkgJsonPath = path.join(plugin.path, "package.json");
-      if (fs.existsSync(pkgJsonPath)) {
-        const pkgJson = JSON.parse(fs.readFileSync(pkgJsonPath, "utf8"));
-        version = pkgJson.version ?? "unknown";
-      }
-    } catch {
-      // Plugin path may not have a readable package.json (e.g., remote plugins)
-    }
-    return {
-      name: plugin.name,
-      version,
-      type: plugin.type,
-    };
-  });
-
-  return c.json({
-    // The number that matches the GitHub release, the Docker image tag, and
-    // the release announcement. Baked in at version time (see
-    // `scripts/generate-release-version.ts`) because `@checkstack/release` is
-    // private and so is absent from `node_modules` in an npm install.
-    releaseVersion: RELEASE_VERSION,
-    coreVersion,
-    plugins: pluginInfos,
-  });
+  return c.json(
+    aboutInfo({
+      packages,
+      titles: pluginManager.getPluginTitles(),
+      releaseVersion: RELEASE_VERSION,
+    }),
+  );
 });
 
 app.get("/.well-known/jwks.json", async (c) => {
@@ -1009,16 +977,16 @@ const init = async () => {
     const formData = await c.req.formData();
     const file = formData.get("file");
     if (!file || typeof file === "string") {
-      return c.json({ error: "Missing 'file' field in multipart body" }, 400);
+      return c.json({ error: "Choose a plugin file." }, 400);
     }
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (bytes.byteLength === 0) {
-      return c.json({ error: "Uploaded file is empty" }, 400);
+      return c.json({ error: "This file is empty." }, 400);
     }
     if (bytes.byteLength > MAX_TARBALL_SIZE_BYTES) {
       return c.json(
         {
-          error: `Tarball exceeds maximum size: ${bytes.byteLength} > ${MAX_TARBALL_SIZE_BYTES} bytes`,
+          error: `This file is too large. A plugin can have up to ${Math.floor(MAX_TARBALL_SIZE_BYTES / 1024 / 1024)} MB.`,
         },
         413,
       );
@@ -1039,7 +1007,7 @@ const init = async () => {
         );
         if (!primaryEntry) {
           return c.json(
-            { error: `Bundle manifest missing primary entry '${pluginName}'` },
+            { error: `This plugin file is damaged: it does not contain '${pluginName}'. Pack the plugin again.` },
             400,
           );
         }
@@ -1051,7 +1019,7 @@ const init = async () => {
       }
     } catch (error) {
       return c.json(
-        { error: `Failed to peek tarball: ${extractErrorMessage(error)}` },
+        { error: `This is not a plugin file: ${extractErrorMessage(error)}` },
         400,
       );
     }
