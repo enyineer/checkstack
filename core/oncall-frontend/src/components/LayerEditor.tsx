@@ -213,64 +213,62 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         </FormGrid>
       )}
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <Label>
           {layer.simultaneous ? "People on call" : "Rotation order"}
         </Label>
-        {layer.participants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nobody yet. Add the people who take turns.
-          </p>
-        ) : (
-          <ol className="divide-y divide-border rounded-md border border-border">
+        {layer.participants.length > 0 && (
+          <ol className="divide-y divide-border rounded-md border border-border bg-card">
             {layer.participants.map((userId, at) => (
               <li
                 key={userId}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm"
+                className="flex min-w-0 flex-wrap items-center gap-x-2 px-3 py-1.5 text-sm"
               >
-                <span className="w-5 text-xs text-muted-foreground">
+                <span className="w-5 shrink-0 text-xs text-muted-foreground">
                   {at + 1}
                 </span>
-                <span className="flex-1 truncate">{nameOf(userId)}</span>
-                {!layer.simultaneous && (
-                  <>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Move ${nameOf(userId)} earlier`}
-                      disabled={at === 0}
-                      onClick={() => movePerson(at, at - 1)}
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-label={`Move ${nameOf(userId)} later`}
-                      disabled={at === layer.participants.length - 1}
-                      onClick={() => movePerson(at, at + 1)}
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </Button>
-                  </>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label={`Remove ${nameOf(userId)}`}
-                  onClick={() =>
-                    onChange({
-                      participants: layer.participants.filter(
-                        (p) => p !== userId,
-                      ),
-                    })
-                  }
-                >
-                  <X className="h-3.5 w-3.5" />
-                </Button>
+                <span className="min-w-32 flex-1 break-words">{nameOf(userId)}</span>
+                <div className="ml-auto flex shrink-0 items-center gap-2">
+                  {!layer.simultaneous && (
+                    <>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Move ${nameOf(userId)} earlier`}
+                        disabled={at === 0}
+                        onClick={() => movePerson(at, at - 1)}
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`Move ${nameOf(userId)} later`}
+                        disabled={at === layer.participants.length - 1}
+                        onClick={() => movePerson(at, at + 1)}
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Remove ${nameOf(userId)}`}
+                    onClick={() =>
+                      onChange({
+                        participants: layer.participants.filter(
+                          (p) => p !== userId,
+                        ),
+                      })
+                    }
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </li>
             ))}
           </ol>
@@ -289,7 +287,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         />
       </div>
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <div className="flex items-center justify-between gap-2">
           <Label>Only on call during</Label>
           <Button
@@ -338,7 +336,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                     })
                   }
                 />
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <TimeOfDayInput
                     value={restriction.start}
                     onValueChange={(start) =>

@@ -4,6 +4,11 @@ import { cn, focusRing, touchTarget } from "../utils";
 export interface VariableChip {
   /** The variable name without braces, e.g. `system.name`. */
   name: string;
+  /**
+   * What the chip says: "problem title". Give it for every variable a person
+   * did not name themselves; without it the chip shows the token.
+   */
+  label?: string;
   /** What it stands for; shown as the chip's tooltip. */
   description?: string;
 }
@@ -30,7 +35,7 @@ export function VariableChips({
   return (
     <div
       role="group"
-      aria-label="Insert a variable"
+      aria-label="Insert a value"
       className={cn("flex flex-wrap gap-1.5", className)}
     >
       {variables.map((variable) => (
@@ -43,11 +48,12 @@ export function VariableChips({
           onClick={() => onInsert(variable.name)}
           className={cn(
             focusRing,
-            touchTarget, "rounded border border-border bg-card px-2 py-0.5 font-mono text-xs text-muted-foreground",
+            touchTarget, "rounded border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground",
+            variable.label === undefined && "font-mono",
             "hover:bg-hover hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
           )}
         >
-          {`{{${variable.name}}}`}
+          {variable.label ?? `{{${variable.name}}}`}
         </button>
       ))}
     </div>

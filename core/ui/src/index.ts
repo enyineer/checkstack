@@ -142,6 +142,7 @@ export {
   systemsColumn,
   teamColumn,
   timeColumn,
+  withFacetValue,
 } from "./components/DataTable";
 export { ActionIcon, type ActionKind } from "./components/ActionIcon";
 export {
@@ -592,17 +593,11 @@ export {
   type ResultViewerMode,
   type ResultViewerProps,
   type RuleFlip,
-  type TimingChange,
   type ValueChange,
   diffResultEnvelopes,
 } from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
-export {
-  type UseUnsavedChangesOptions,
-  type UseUnsavedChangesResult,
-  useUnsavedChanges,
-} from "./hooks/useUnsavedChanges";
 export * from "./hooks/useUnsavedChangesGuard";
 export {
   type UseKeptPreviousResult,

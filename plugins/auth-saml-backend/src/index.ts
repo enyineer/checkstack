@@ -337,7 +337,7 @@ const samlConfigV4 = defineForm(
     }),
     wantAssertionsSigned: field.ui(samlV3Shape.wantAssertionsSigned, {
       label: "Require signed assertions",
-      description: "Require signed SAML assertions",
+      description: "Refuse a sign-in whose details your identity provider did not sign.",
       section: "security",
     }),
     signAuthnRequest: field.ui(samlV3Shape.signAuthnRequest, {
@@ -441,7 +441,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   category: "enterprise",
   order: 20,
   docsUrl: docsPath({ slug: APP_DOC_SLUGS.authenticationStrategies }),
-  keywords: ["sso", "single sign-on", "okta", "azure ad", "adfs", "onelogin", "identity provider"],
+  keywords: ["sso", "single sign-on", "okta", "microsoft entra id", "azure ad", "adfs", "onelogin", "identity provider"],
   // Maps IdP groups to roles on every sign-in.
   capabilities: { roleSync: true },
   config: new Versioned({
@@ -467,7 +467,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
 Configure SAML 2.0 Single Sign-On to allow users to authenticate via your organization's Identity Provider:
 
 ### Option 1: Using IdP Metadata URL (Recommended)
-1. Copy your IdP's metadata URL from your identity provider (Okta, Azure AD, OneLogin, ADFS)
+1. Copy your IdP's metadata URL from your identity provider (Okta, Microsoft Entra ID, OneLogin, ADFS)
 2. Paste it in the **IdP Metadata URL** field
 3. Set your **SP Entity ID** (a unique identifier for this application)
 

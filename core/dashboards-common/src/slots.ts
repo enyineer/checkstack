@@ -257,6 +257,12 @@ export interface VisualizationProps {
   description?: string;
 }
 
+/** What {@link DashboardVisualizationMetadata.contentHeight} may look at. */
+export type VisualizationContentProps = Pick<
+  VisualizationProps,
+  "frames" | "options" | "width"
+>;
+
 export interface VisualizationOptionsEditorProps {
   options: Record<string, unknown>;
   onChange: (options: Record<string, unknown>) => void;
@@ -289,6 +295,18 @@ export interface DashboardVisualizationMetadata extends SlotOrdering {
    * elements like section headers and dividers, which draw their own title.
    */
   chrome?: "card" | "none";
+  /**
+   * How tall the content is, so a panel does not stay half empty:
+   *
+   * - omitted: the visualization fills the height it gets (a chart). The panel
+   *   keeps its height everywhere.
+   * - `"auto"`: a list, a table or a text with a natural height. The panel takes
+   *   it when panels stand in one column (a phone), up to a maximum. The
+   *   component must be able to shrink and scroll (`min-h-0`, `overflow-auto`).
+   * - a function: the height in px a drawing of fixed proportions (a number, a
+   *   gauge) needs at `width`. Used when panels stand in one column.
+   */
+  contentHeight?: "auto" | ((props: VisualizationContentProps) => number);
   /**
    * For a visualization whose panel title IS its content (a section header):
    * the title a new panel starts with. Adding one opens its editor so it can

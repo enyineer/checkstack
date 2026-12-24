@@ -204,6 +204,7 @@ export function abortedRunResult({
       error: finalError,
       transport: {
         ...describeTransportFailure(outcome.abortError),
+        ...(outcome.target === undefined ? {} : { target: maskText(outcome.target) }),
         ...(finalError === undefined ? {} : { message: finalError }),
       },
     },

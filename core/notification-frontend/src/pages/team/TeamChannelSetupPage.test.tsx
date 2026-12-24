@@ -125,6 +125,9 @@ describe("New team channel", () => {
 
     fireEvent.click(view.getByRole("button", { name: "Send code" }));
     const code = await view.findByLabelText("Code");
+    // The new step starts without a complaint about the code nobody typed yet.
+    expect(view.queryByText(/Fix before saving/)).toBeNull();
+    expect(view.getAllByRole("button", { name: /confirm/i })).toHaveLength(1);
     expect(view.getAllByText(/A code was sent to the channel/).length).toBeGreaterThan(0);
     expect(view.getByRole("button", { name: "Confirm channel" })).toBeTruthy();
     // Resending waits out its cooldown.
@@ -203,15 +206,19 @@ describe("Edit team channel", () => {
     // The type is a fixed row, not a choice.
     expect(view.queryByRole("radio", { name: /Slack/ })).toBeNull();
     expect(view.getByText("Webhook")).toBeTruthy();
-    expect(view.getByText(/leave them blank to keep them/)).toBeTruthy();
-    // Nothing changed and the channel waits for its code: the save bar's action
-    // (and the Verify section's button) sends it.
-    expect(view.getAllByRole("button", { name: "Send code" })).toHaveLength(2);
-    fireEvent.click(view.getAllByRole("button", { name: "Send code" }).at(-1) as HTMLElement);
+    // Nothing is stored in secret, so nothing is said about secrets.
+    expect(view.queryByText(/Saved secrets are not shown/)).toBeNull();
+    // Nothing changed and the channel waits for its code: only the save bar sends it.
+    fireEvent.click(view.getByRole("button", { name: "Send code" }));
     await waitFor(() =>
       expect(view.calls.some((call) => call.procedure === "sendTeamChannelCode")).toBe(true),
     );
     expect(await view.findByRole("button", { name: "Confirm channel" })).toBeTruthy();
+  });
+
+  it("says that secrets are kept when the channel has some", async () => {
+    const view = await editPage({ list: [{ ...stored, storedAddressSecretFields: ["url"] }] });
+    expect(await view.findByText(/Saved secrets are not shown/)).toBeTruthy();
   });
 
   it("saves only what changed", async () => {

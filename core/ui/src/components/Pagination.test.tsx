@@ -28,4 +28,18 @@ describe("Pagination", () => {
     expect(view.getByRole("combobox", { name: "Rows per page" }).textContent).toContain("20");
     expect(view.getByText("1 incident")).toBeDefined();
   });
+
+  it("groups a large total", () => {
+    const view = render(
+      <Pagination
+        page={1}
+        totalPages={359}
+        onPageChange={() => {}}
+        total={8959}
+        noun={{ singular: "run", plural: "runs" }}
+        showTotal
+      />,
+    );
+    expect(view.getByText("8,959 runs")).toBeDefined();
+  });
 });

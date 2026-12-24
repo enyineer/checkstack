@@ -1,25 +1,18 @@
 import { createWebhookFetch, postJson, type NotificationInteractionHttpResponse, type NotificationInteractionOutcome, type NotificationStrategyRegistry, validateWebhookUrl } from "@checkstack/notification-backend-api";
-import { CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
 import { ORPCError } from "@orpc/server";
 import type { RpcClient, VerificationService } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
 import {
   extractErrorMessage,
-  resolveRoute,
   resolveText,
 } from "@checkstack/common";
-import { notificationRoutes } from "@checkstack/notification-common";
+import { chatLinkPath } from "@checkstack/notification-common";
 import type { AcknowledgeActionRegistry } from "./acknowledge-actions";
 import { REPLAY_TTL_MS, type InteractionStore } from "./interaction-stores";
 import { startChatLink, startClickerChatLink } from "./chat-link";
 import { teamChannelIdOfRecipient } from "./team-channels";
 import type { StrategyService } from "./strategy-service";
 import { readAckParams } from "./ack-params";
-
-/** Query parameter the Notifications settings page reads to confirm a link. */
-export const LINK_CHANNEL_QUERY_PARAM = "linkChannel";
-/** Query parameter naming the clicking chat account of a team channel link. */
-export const LINK_CLICKER_QUERY_PARAM = CHAT_LINK_CLICKER_PARAM;
 
 /** Largest interaction body accepted (chat platforms send a few KB). */
 export const MAX_INTERACTION_BODY_BYTES = 256 * 1024;
@@ -58,10 +51,7 @@ export function buildLinkUrl({
   /** Team channel clicks: the chat account the code is bound to. */
   clicker?: string;
 }): string {
-  const clickerQuery = clicker
-    ? `&${LINK_CLICKER_QUERY_PARAM}=${encodeURIComponent(clicker)}`
-    : "";
-  const path = `${resolveRoute(notificationRoutes.routes.settings)}?${LINK_CHANNEL_QUERY_PARAM}=${encodeURIComponent(challengeId)}${clickerQuery}`;
+  const path = chatLinkPath({ challengeId, clicker });
   return baseUrl ? `${baseUrl.replace(/\/$/, "")}${path}` : path;
 }
 

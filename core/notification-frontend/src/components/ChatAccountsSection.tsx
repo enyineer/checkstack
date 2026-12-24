@@ -23,10 +23,12 @@ import {
   Panel,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
-import { NotificationApi } from "@checkstack/notification-common";
 import {
-  LINK_CHANNEL_PARAM,
-  LINK_CLICKER_PARAM,
+  CHAT_LINK_CHANNEL_PARAM,
+  CHAT_LINK_CLICKER_PARAM,
+  NotificationApi,
+} from "@checkstack/notification-common";
+import {
   readLinkClicker,
   readLinkRequestId,
 } from "./deliverySchedule.logic";
@@ -134,8 +136,8 @@ function ChatLinkConfirmDialog() {
 
   const close = () => {
     const next = new URLSearchParams(params);
-    next.delete(LINK_CHANNEL_PARAM);
-    next.delete(LINK_CLICKER_PARAM);
+    next.delete(CHAT_LINK_CHANNEL_PARAM);
+    next.delete(CHAT_LINK_CLICKER_PARAM);
     setParams(next, { replace: true });
     setResult(undefined);
     setCode("");

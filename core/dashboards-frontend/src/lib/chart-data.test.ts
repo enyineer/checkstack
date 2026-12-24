@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { mergePoints } from "@checkstack/dashboards-common";
 import {
   allIntegers,
   bucketSeries,
@@ -53,6 +54,21 @@ describe("bar bucketing", () => {
     });
     expect(rows.map((r) => r.fail)).toEqual([3, 1, 0]);
     expect(rows[0].t).toBe(5 * MIN);
+  });
+
+  // LATE-6: bars on a wall screen, whose points were merged by the server.
+  it("draws the same total from merged points", () => {
+    const raw = series(
+      "fail",
+      Array.from({ length: 1440 }, (_, i) => [i * MIN, i % 7]),
+    );
+    const total = raw.points.reduce((sum, p) => sum + (p.v ?? 0), 0);
+    const merged = mergePoints({ series: raw, max: 300 });
+    expect(merged.points).toHaveLength(288);
+    const range = { from: 0, to: 1440 * MIN, bucketMs: 60 * MIN };
+    const rows = bucketSeries({ series: [merged], ...range });
+    expect(rows.reduce((sum, row) => sum + (row.fail ?? 0), 0)).toBe(total);
+    expect(legendSummary({ series: [merged], ...range }).values.get("fail")?.[0]).toBe(total);
   });
 
   it("averages measurements and leaves empty buckets null", () => {

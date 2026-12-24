@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { AuthApi, authRoutes } from "@checkstack/auth-common";
-import { extractErrorMessage, lucideIconSchema, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
+import { userFacingErrorText, lucideIconSchema, resolveRoute, CHANGES_SAVED } from "@checkstack/common";
 import { readyData, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import {
   applySchemaDefaults,
@@ -339,6 +339,8 @@ export function TeamChannelSetupForm({
       showCodeResult(result.code);
       return;
     }
+    // Still unconfirmed: stay, so the next step (the code) is right there.
+    if (!progress.verified) return;
     guard.markSaved();
     back();
   };
@@ -349,7 +351,7 @@ export function TeamChannelSetupForm({
     try {
       await step();
     } catch (error) {
-      setFormError(extractErrorMessage(error, "That did not work. Try again."));
+      setFormError(userFacingErrorText({ error }));
     }
   };
   const steps = {
@@ -434,7 +436,7 @@ export function TeamChannelSetupForm({
         : {})}
       formError={formError}
       saveBar={{
-        dirty: mode === "edit" ? draftDirty || action.kind !== "save" : true,
+        dirty: mode === "edit" ? draftDirty || action.kind !== "save" : dirty,
         pending: saving,
         createLabel: action.label,
         // A plain save says "Save changes"; only a save that leads on to a code
@@ -448,7 +450,7 @@ export function TeamChannelSetupForm({
     >
       <EditorSection
         {...sectionProps({ id: "destination", summary: destinationSummary })}
-        description="Where the alerts go. Nothing is sent before you confirm the code."
+        description="Where the alerts go."
       >
         {mode === "edit" && strategy && (
           <ConnectorTypePicker
@@ -477,7 +479,7 @@ export function TeamChannelSetupForm({
 
       <EditorSection
         {...sectionProps({ id: "verify", summary: verifySummary })}
-        description="Checkstack sends a 6-digit code to the destination. Type it back to prove the team controls it."
+        description="Checkstack sends a 6-digit code to the destination. Type it here to prove that the team controls it. Until then the channel receives nothing."
       >
         <TeamVerifyFields
           channelName={name.trim()}

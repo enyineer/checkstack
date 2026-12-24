@@ -17,9 +17,10 @@ const entry: SpeechLibraryEntry = {
     kind: "tts",                        // "tts" | "stt" | "both"
     setup: "install",                   // "install" | "self-hosted" | "cloud" | "provider-native"
     summary: "One sentence.",
+    quality: "Natural voice",            // optional: how it sounds, in two or three words; shown first
     requirements: { cpuCores: 1, ramMb: 128, diskMb: 60, gpu: "none", arches: ["x64", "arm64"] },
     latency: "Under 1 s", languages: { kind: "tags", tags: ["en-US"] }, cost: "Free",
-    privacy: "Audio never leaves your instance.",
+    privacy: "Audio stays on your servers.",
     pros: ["Small"], cons: ["Robotic"],
     licenses: [{ spdx: "MIT", scope: "engine", url: "https://..." }],
     installOnRequest: true,
@@ -47,6 +48,8 @@ The platform defines the contract; the plugin supplies the entry, so the depende
 - `registration.connection()`: for `self-hosted` and `cloud` entries, the saved `{ baseUrl, model, voice, apiKey }` with the secret read.
 
 `register` also takes `engineProblem` (why the engine program is missing on this server, shown on the card) and `testConnection` (the card's "Test" button; returns a `ConnectionTestOutcome`). A connection entry declares `connection: { fixedBaseUrl?, defaults, placeholders }`, which is what the settings form starts from: a vendor API pins its base URL there, and the platform never special-cases a vendor. A duplicate entry id throws, naming both plugins, and a plugin's entries leave with it. Entry ids name the installed rows, the shared files and the folder every server extracts into, so they never change. Your entry's id starts with your plugin id (`acme.my-tts`, build it with `qualifyId`); only the built-in entries keep their older short ids.
+
+A card leads with the languages, `quality`, the download size and where the engine runs, then `summary`. Requirements, cost, privacy, `latency`, pros, cons and licenses wait under **Details**, so write `summary` for a person who does not know the engine: no license names and no API paths.
 
 Metadata the platform uses beyond the facts shown on the card:
 

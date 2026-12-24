@@ -2,15 +2,18 @@ import { extractErrorMessage } from "@checkstack/common";
 import type { ProviderShift } from "@checkstack/oncall-backend-api";
 import {
   buildEscalationChain,
+  computeScheduleSegments,
   nextShifts,
   precedenceForGroup,
   precedenceForSystem,
   resolveAttachment,
+  segmentsToShifts,
   shiftsAt,
   type OnCallResult,
   type OnCallUser,
   type PolicyDefinition,
   type Schedule,
+  type ScheduleOnCall,
   type Shift,
   type TargetRef,
   type UserShift,
@@ -206,6 +209,79 @@ export class OnCallResolver {
       start: s.start,
       end: s.end,
     }));
+  }
+
+  /**
+   * Who is on call at `at` on each of these schedules. Native schedules are
+   * read in one query; external ones go through the shared cache, and one that
+   * cannot be read answers "unknown" without touching the others.
+   */
+  async currentForSchedules({
+    scheduleIds,
+    at,
+  }: {
+    scheduleIds: string[];
+    at: Date;
+  }): Promise<Record<string, ScheduleOnCall>> {
+    const { service, providers } = this.deps;
+    const schedules = await service.listSchedulesByIds({
+      ids: [...new Set(scheduleIds)],
+    });
+    const to = new Date(at.getTime() + 60_000);
+    const isNative = (s: Schedule) => providers.isBuiltin(s.providerId);
+    const native = await service.loadNativeData({
+      schedules: schedules.filter((s) => isNative(s)),
+      from: at,
+      to,
+    });
+    const answers = new Map<string, { keys: string[]; unknownReason: string | null }>();
+    const people = new Map<string, OnCallUser>();
+    await Promise.all(
+      schedules.map(async (schedule) => {
+        if (isNative(schedule)) {
+          const data = native.get(schedule.id);
+          const { final } = computeScheduleSegments({
+            layers: data?.layers ?? [],
+            overrides: data?.overrides ?? [],
+            timeZone: schedule.timeZone,
+            from: at,
+            to,
+          });
+          const keys = shiftsAt({
+            shifts: segmentsToShifts({ segments: final }),
+            at,
+          }).map((s) => s.userId);
+          for (const id of keys) people.set(id, { userId: id, name: null });
+          answers.set(schedule.id, { keys, unknownReason: null });
+          return;
+        }
+        try {
+          const read = await this.shiftsOf({ schedule, from: at, to });
+          for (const [key, person] of read.people) people.set(key, person);
+          answers.set(schedule.id, {
+            keys: shiftsAt({ shifts: read.shifts, at }).map((s) => s.userId),
+            unknownReason: null,
+          });
+        } catch (error) {
+          answers.set(schedule.id, {
+            keys: [],
+            unknownReason: unknownReasonOf({ schedule, error }),
+          });
+        }
+      }),
+    );
+    const named = await this.withNames({ people });
+    return Object.fromEntries(
+      [...answers].map(([id, { keys, unknownReason }]) => [
+        id,
+        {
+          current: [...new Set(keys)].map(
+            (key) => named.get(key) ?? { userId: null, name: null },
+          ),
+          unknownReason,
+        },
+      ]),
+    );
   }
 
   // ===========================================================================

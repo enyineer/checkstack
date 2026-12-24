@@ -384,8 +384,8 @@ describe("system hub service: situation", () => {
           seen.push(input);
           return {
             groups: [
-              { systemId: "major", status: "down", since: null, issues: [] },
-              { systemId: "minor", status: null, since: null, issues: [] },
+              { systemId: "major", status: "down", since: null, issues: [], downstream: [] },
+              { systemId: "minor", status: null, since: null, issues: [], downstream: [] },
             ],
           } as never;
         },

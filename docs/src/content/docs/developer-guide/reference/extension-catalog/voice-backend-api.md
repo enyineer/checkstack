@@ -59,7 +59,7 @@ env.getExtensionPoint(flowNodeTypeExtensionPoint).register(definition); // defin
 
 ### `voice.provider`
 
-Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
+Contribute a phone provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
 
 - Export: `voiceProviderExtensionPoint` from `@checkstack/voice-backend-api`
 - Defined in: `core/voice-backend-api/src/index.ts`

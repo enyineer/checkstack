@@ -38,6 +38,7 @@ import {
 } from "./follows";
 import { teamChannelProcedures } from "./team-channels";
 import { identityProcedures } from "./identity";
+import { NotificationDetailsSchema } from "./notification-times";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
@@ -73,6 +74,9 @@ const NotificationImageUrlInput = z
   .max(2000)
   .optional()
   .describe("Optional http(s) image or chart URL shown in external channels that support images.");
+const NotificationDetailsInput = NotificationDetailsSchema.optional().describe(
+  "Times the notification tells about, as data. The inbox writes them in the reader's own time zone, other channels in the recipient's saved zone. Never write a formatted time into the body.",
+);
 const NotificationSubjectsInput = z
   .array(NotificationSubjectSchema)
   .min(1)
@@ -372,7 +376,7 @@ export const notificationContract = {
    */
   getDeliveryAttempts: proc({
     ai: {
-      label: "Get delivery attempts",
+      label: "Get deliveries",
       effect: "read",
       description:
         "List per-channel delivery attempts (email, chat, webhook and so on) with their success or failure outcome, newest first. Use this to find out why a notification did not arrive; optionally scope to one notification id.",
@@ -561,7 +565,7 @@ export const notificationContract = {
    */
   listNotificationResources: proc({
     ai: {
-      label: "List notification resources",
+      label: "List what can be followed",
       effect: "read",
       description:
         "List the known resources of one notification target type with their keys and labels. Find target type ids with {{tool:notification.listNotificationTargets}}.",
@@ -649,6 +653,7 @@ export const notificationContract = {
           .string()
           .max(20_000)
           .describe("Notification body (supports markdown)"),
+        details: NotificationDetailsInput,
         importance: z
           .enum(["info", "warning", "critical"])
           .optional()
@@ -743,6 +748,7 @@ export const notificationContract = {
         userIds: z.array(ResourceIdSchema).min(1).max(200).describe("Recipients."),
         title: z.string().min(1).max(300),
         body: z.string().max(20_000).describe("Notification body (supports markdown)"),
+        details: NotificationDetailsInput,
         importance: z
           .enum(["info", "warning", "critical"])
           .optional()
@@ -917,7 +923,7 @@ export const notificationContract = {
   // Get all registered delivery strategies with current config
   getDeliveryStrategies: proc({
     ai: {
-      label: "Get delivery strategies",
+      label: "Get delivery channels",
       effect: "read",
       description:
         "List the notification delivery strategies (email, Slack, Teams and so on) with their enabled state and redacted configuration. Use this to find strategy ids for {{tool:notification.updateDeliveryStrategy}}.",
@@ -942,6 +948,13 @@ export const notificationContract = {
         userConfigSchema: z.record(z.string(), z.unknown()).optional(),
         layoutConfigSchema: z.record(z.string(), z.unknown()).optional(),
         enabled: z.boolean(),
+        /** Whether the channel has every setting it needs to deliver. */
+        configured: z.boolean(),
+        /** What its last deliveries say: `unknown` when nothing was sent lately. */
+        delivery: z.discriminatedUnion("state", [
+          z.object({ state: z.enum(["unknown", "working"]) }),
+          z.object({ state: z.literal("failing"), reason: z.string() }),
+        ]),
         config: z.record(z.string(), z.unknown()).optional(),
         /** The secret fields of `config` that hold a stored value (an edit form says "stored" only for these). */
         storedSecretFields: z.array(z.string()),
@@ -956,7 +969,7 @@ export const notificationContract = {
   // Update strategy enabled state and config
   updateDeliveryStrategy: proc({
     ai: {
-      label: "Update delivery strategy",
+      label: "Update delivery channel",
       effect: "mutate",
       description:
         "Enable or disable a delivery strategy and update its configuration. Find strategy ids with {{tool:notification.getDeliveryStrategies}}.",
@@ -998,7 +1011,7 @@ export const notificationContract = {
       idempotent: false,
     },
     ai: {
-      label: "Test delivery strategy",
+      label: "Test delivery channel",
       effect: "mutate",
       description:
         "Check a delivery strategy's settings before saving them: validates the draft config and sends a test message to the current user's own address on that channel. Find strategy ids with {{tool:notification.getDeliveryStrategies}}. Omit config to test the saved settings.",

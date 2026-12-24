@@ -42,7 +42,7 @@ describe("external source", () => {
       externalSourceIssues({ source: withConnection, providers }).map(
         (i) => i.message,
       ),
-    ).toEqual(["Choose the GoAlert schedule this one mirrors."]);
+    ).toEqual(["Choose the GoAlert schedule to read from."]);
     expect(
       externalSourceIssues({
         source: {
@@ -91,13 +91,13 @@ describe("external source", () => {
 
   test("describes how a person resolves", () => {
     expect(describeMatch({ source: null, userName: null })).toMatch(
-      /cannot be paged/,
+      /cannot be alerted/,
     );
     expect(describeMatch({ source: "email", userName: "Ada" })).toBe(
       "Ada (matched by verified email)",
     );
     expect(describeMatch({ source: "manual", userName: null })).toBe(
-      "a Checkstack user (mapped by hand)",
+      "a Checkstack user (chosen by hand)",
     );
   });
 });

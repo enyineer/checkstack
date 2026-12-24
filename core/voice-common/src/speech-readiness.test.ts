@@ -84,7 +84,7 @@ describe("evaluateSpeechReadiness", () => {
     expect(result.canActivate).toBe(false);
     expect(result.message).toBe(INSTALL_VOICE_MESSAGE);
     expect(result.message).toContain(
-      "Install a text-to-speech engine in Settings > Voice calls > Speech providers first",
+      "Calls have no voice yet. Install one first",
     );
   });
 
@@ -197,7 +197,7 @@ describe("evaluateSpeechUninstall", () => {
       activeProviderUsesPlatformSpeech: true,
     });
     expect(decision.allowed).toBe(false);
-    expect(decision.message).toContain("last working text-to-speech engine");
+    expect(decision.message).toContain("is the only working voice");
   });
 
   it("allows it when another engine can still speak", () => {

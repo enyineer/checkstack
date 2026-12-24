@@ -61,7 +61,7 @@ export default createBackendPlugin({
           },
         });
 
-        logger.debug("Twilio voice provider registered.");
+        logger.debug("Twilio phone provider registered.");
       },
     });
   },

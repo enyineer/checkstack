@@ -4,20 +4,6 @@
       "capability": 1
     }
   },
-  "W2-F": {
-    "core/healthcheck-common/src/access.ts": {
-      "strategy": 1
-    },
-    "core/healthcheck-common/src/capabilities.ts": {
-      "collector": 1
-    },
-    "core/healthcheck-frontend/src/components/HealthCheckDrawer.tsx": {
-      "execution": 1
-    },
-    "core/ui/src/components/ResultViewer/ResultTree.tsx": {
-      "object": 1
-    }
-  },
   "W2-G": {
     "core/logstream-backend/src/ai/guidance.ts": {
       "signal": 1
@@ -87,76 +73,6 @@
     },
     "core/tracestream-frontend/src/pages/TraceStreamListPage.tsx": {
       "baseline": 1
-    }
-  },
-  "W2-H": {
-    "core/dashboards-frontend/src/pages/ExploreQueryPage.tsx": {
-      "instance": 1
-    },
-    "core/embed-common/src/capabilities.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/rpc-contract.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/settings.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/widget-surface-settings.ts": {
-      "entity": 2
-    }
-  },
-  "W2-K": {
-    "core/notification-common/src/capabilities.ts": {
-      "strategies": 1
-    },
-    "core/notification-common/src/config-registry.ts": {
-      "strategy": 1
-    },
-    "core/notification-common/src/rpc-contract.ts": {
-      "resource": 1,
-      "strategies": 1,
-      "strategy": 2
-    },
-    "core/notification-common/src/team-channels.ts": {
-      "strategies": 1
-    },
-    "core/notification-frontend/src/components/deliveryChannels.logic.ts": {
-      "green for On": 1
-    },
-    "core/oncall-backend/src/paging-service.ts": {
-      "on-call page": 2
-    },
-    "plugins/integration-jira-backend/src/automation-templates.ts": {
-      "payload": 1
-    },
-    "plugins/integration-jira-backend/src/index.ts": {
-      "baseline": 1
-    },
-    "plugins/integration-jira-backend/src/provider.ts": {
-      "personal access token": 3
-    },
-    "plugins/integration-script-backend/src/automations.ts": {
-      "object": 1
-    },
-    "plugins/integration-teams-backend/src/automations.ts": {
-      "login": 1
-    },
-    "plugins/integration-webex-backend/src/automations.ts": {
-      "login": 1
-    },
-    "plugins/integration-webhook-backend/src/automations.ts": {
-      "resource": 2,
-      "payload": 1
-    },
-    "plugins/notification-backstage-backend/src/catalog.ts": {
-      "entity": 2
-    },
-    "plugins/notification-gotify-backend/src/index.ts": {
-      "instance": 1
-    },
-    "plugins/oncall-goalert-backend/src/connection-config.ts": {
-      "instance": 2
     }
   },
   "W2-L": {
@@ -234,39 +150,6 @@
     "plugins/backstage-frontend/src/pages/BackstageSetupSection.tsx": {
       "orphan": 2,
       "entity": 4
-    }
-  },
-  "W2-M": {
-    "core/oncall-backend/src/automations.ts": {
-      "on-call page": 5
-    },
-    "core/oncall-common/src/paging-sync-contract.ts": {
-      "paging sync": 8
-    },
-    "core/oncall-common/src/routes.ts": {
-      "on-call page": 1,
-      "paging sync": 1
-    },
-    "core/oncall-frontend/src/pages/PagesPage.tsx": {
-      "on-call page": 1
-    },
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx": {
-      "paging sync": 1,
-      "on-call page": 1
-    }
-  },
-  "W2-N": {
-    "core/voice-backend-api/src/speech-library.ts": {
-      "artifact": 2
-    },
-    "core/voice-common/src/template.ts": {
-      "instance": 1
-    },
-    "core/voice-frontend/src/components/SpeechLibrarySection.tsx": {
-      "storage adapter": 1
-    },
-    "plugins/voice-sip-backend/src/config.ts": {
-      "signal": 1
     }
   },
   "W2-O": {

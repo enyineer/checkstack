@@ -57,6 +57,7 @@ export const notificationsSettingsPage = defineSettingsPage({
       order: 1,
     },
     {
+      // `CHAT_ACCOUNTS_SECTION`: links in chat messages open this section.
       id: "chat-accounts",
       label: "Linked chat accounts",
       description:
@@ -101,7 +102,7 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
   group: "organization",
   label: "Notification routing",
   description:
-    "Delivery channels for everyone, how long notifications are kept, and delivery attempts.",
+    "Delivery channels for everyone, how long notifications are kept, and what was sent to whom.",
   icon: "Send",
   routes: { page: "routing", section: "routingSection" },
   keywords: ["delivery", "smtp", "webhook", "notification admin"],
@@ -138,9 +139,9 @@ export const notificationRoutingSettingsPage = defineSettingsPage({
         key: "deliveryAttempts",
         legacy: ["/notification/delivery-attempts"],
       },
-      label: "Delivery attempts",
-      description: "Per-channel outcomes of recent deliveries, to debug failures.",
-      keywords: ["failed", "debug", "not delivered"],
+      label: "Deliveries",
+      description: "What was sent outside the app, to whom, and what did not arrive.",
+      keywords: ["failed", "attempts", "debug", "not delivered"],
       gate: { procedure: notificationContract.getDeliveryAttempts },
       aiTools: ["notification.getDeliveryAttempts"],
       order: 2,

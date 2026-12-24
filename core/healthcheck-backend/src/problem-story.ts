@@ -26,6 +26,7 @@ import {
   explainRun,
   healthCheckResourceTypes,
   healthRunLinkId,
+  itemErrorText,
   pluginMetadata,
   type EnvelopeCollectorInfo,
   type RunExplanationItem,
@@ -209,10 +210,13 @@ export function buildHealthProblemStory({
   run,
   collectors,
   contributedLinks = [],
+  target,
 }: {
   checkName: string;
   configurationId: string;
   systemId: string;
+  /** Where the check connects to: "orders-db:5432". */
+  target?: string;
   /** The stored run, when it has one (a failure that stored no run has none). */
   runId?: string;
   run: Record<string, unknown> | undefined;
@@ -220,7 +224,7 @@ export function buildHealthProblemStory({
   /** Links the check's strategy and collectors contribute ({@link collectContributedLinks}). */
   contributedLinks?: ReadonlyArray<HealthStoryLink>;
 }): ProblemStoryInput {
-  const explanation = explainRun({ run, collectors });
+  const explanation = explainRun({ run, collectors, ...(target ? { target } : {}) });
   const infoById = new Map(collectors.map((info) => [info.entryId, info]));
   const itemById = new Map(explanation.items.map((item) => [item.entryId, item]));
   const collectorIdOf = (entryId: string): string =>
@@ -267,7 +271,7 @@ export function buildHealthProblemStory({
           facts: [
             {
               field: say({ key: "problemStoryFieldError" }),
-              value: clip({ text: item.error ?? "", max: FACT_VALUE_MAX }),
+              value: clip({ text: itemErrorText(item), max: FACT_VALUE_MAX }),
             },
           ],
         }),
@@ -377,7 +381,7 @@ function headlineOf({
     if (failing === 1 && total === 1) {
       return say({
         key: "headlineDown",
-        params: { check, reason: clip({ text: erroredItems[0]?.error ?? "", max: 300 }) },
+        params: { check, reason: clip({ text: itemErrorText(erroredItems[0] ?? {}), max: 300 }) },
       });
     }
     return say({ key: "headlineDownMany", params: { check, count } });

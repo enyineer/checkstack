@@ -142,6 +142,8 @@ defaultSize: { w: number; h: number };
 minSize?: { w: number; h: number };
 /** `card` (default) wraps the panel in a bordered card with a title header. `none` renders the visualization straight onto the dashboard - for layout elements like section headers and dividers, which draw their own title. */
 chrome?: "card" | "none";
+/** How tall the content is, so a panel does not stay half empty: */
+contentHeight?: "auto" | ((props: VisualizationContentProps) => number);
 /** For a visualization whose panel title IS its content (a section header): the title a new panel starts with. Adding one opens its editor so it can be named; without it a new layout panel just drops in untitled. */
 newPanelTitle?: Text;
 OptionsEditor?: React.ComponentType<VisualizationOptionsEditorProps>;

@@ -336,9 +336,9 @@ test("admin notification routing: the channel list links to the Backstage setup 
 
   // Backstage was switched on by the seed but never configured (no base URL or
   // token saved). Missing required settings win over the on/off switch, so
-  // its row reads "Not configured" and offers "Set up" rather than "Edit".
+  // its row reads "Not set up" and offers "Set up" rather than "Edit".
   const row = page.getByRole("listitem").filter({ hasText: "Backstage" });
-  await expect(row.getByText("Not configured")).toBeVisible({ timeout: NAV });
+  await expect(row.getByText("Not set up")).toBeVisible({ timeout: NAV });
   await row.getByRole("link", { name: "Set up Backstage" }).click();
   await expect(page).toHaveURL(
     new RegExp(`/settings/notification-routing/channel/${BACKSTAGE_STRATEGY}$`),

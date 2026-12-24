@@ -9,9 +9,9 @@ export const PageStatusSchema = z.enum(PAGE_STATUSES);
 export const PageSourceSchema = z.enum([
   /** A problem opened on a system with an escalation policy. */
   "problem",
-  /** Someone pressed "Page on-call". */
+  /** Someone pressed "Alert the people on call". */
   "manual",
-  /** The "Page on-call for system" automation action. */
+  /** The "Alert the people on call for a system" automation action. */
   "automation",
 ]);
 export type PageSource = z.infer<typeof PageSourceSchema>;
@@ -148,7 +148,7 @@ export const PageSystemInputSchema = z.object({
   /** The problem the page is about, to link it and resolve the page with it. */
   problemId: ResourceIdSchema.optional(),
   incidentId: ResourceIdSchema.optional(),
-  /** Shown in the page; defaults to "On-call page for <system>". */
+  /** Shown in the alert; defaults to "On-call alert for <system>". */
   message: z.string().trim().min(1).max(300).optional(),
 });
 export type PageSystemInput = z.input<typeof PageSystemInputSchema>;

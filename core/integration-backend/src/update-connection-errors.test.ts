@@ -42,6 +42,7 @@ function build({
   } as unknown as ConnectionStore;
   const noop = () => {};
   return createIntegrationRouter({
+    listUsageContributors: () => [],
     db: {} as unknown as SafeDatabase<typeof schema>,
     providerRegistry: registry,
     connectionStore: store,

@@ -85,13 +85,13 @@ export const oncallPagingSyncProcedures = {
     instanceAccess: { by: "global" },
     docs: {
       summary:
-        "The installed providers that can mirror pages to an external incident system.",
+        "The installed providers that can send on-call alerts to an external incident tool.",
     },
     ai: {
-      label: "List paging sync providers",
+      label: "List tools to sync with",
       effect: "read",
       description:
-        "List the installed paging-sync providers (for example PagerDuty) and what each can do.",
+        "List the installed providers that sync on-call alerts with another tool (for example PagerDuty) and what each can do.",
     },
   })
     .input(z.object({}).optional())
@@ -102,15 +102,15 @@ export const oncallPagingSyncProcedures = {
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
     docs: {
-      summary: "The connections (credentials) of a paging-sync provider.",
+      summary: "The connections (credentials) of a tool on-call alerts sync with.",
       description:
         "Names and ids only; secrets never leave the integration platform.",
     },
     ai: {
-      label: "List paging sync connections",
+      label: "List connections of a synced tool",
       effect: "read",
       description:
-        "List the connections of a paging-sync provider, to pick one for a target. Find providers with {{tool:oncall.listPagingSyncProviders}}.",
+        "List the connections of a tool on-call alerts can sync with, to pick one for a sync target. Find providers with {{tool:oncall.listPagingSyncProviders}}.",
     },
   })
     .input(z.object({ providerId: ScheduleProviderIdSchema }))
@@ -126,10 +126,10 @@ export const oncallPagingSyncProcedures = {
         "Asks the provider live. Only providers that declare the services capability answer; an unreachable provider answers with an error naming the cause.",
     },
     ai: {
-      label: "List paging sync services",
+      label: "List services of a synced tool",
       effect: "read",
       description:
-        "List the services of the external incident system behind a paging-sync connection. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
+        "List the services of the external incident tool behind a sync connection. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
     },
   })
     .input(
@@ -147,15 +147,15 @@ export const oncallPagingSyncProcedures = {
     instanceAccess: { by: "global" },
     docs: {
       summary:
-        "Check that a paging-sync connection can be reached and signed in to.",
+        "Check that the connection to a synced tool can be reached and signed in to.",
       description:
         "Runs the provider's own connection test. A completed check that fails answers ok: false with the reason; the result never contains a secret.",
     },
     ai: {
-      label: "Test paging sync connection",
+      label: "Test connection to a synced tool",
       effect: "read",
       description:
-        "Test a paging-sync provider connection and report why it fails. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
+        "Test the connection to a tool on-call alerts sync with and report why it fails. Find connections with {{tool:oncall.listPagingSyncConnections}}.",
     },
   })
     .input(
@@ -170,12 +170,12 @@ export const oncallPagingSyncProcedures = {
     userType: "authenticated",
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
-    docs: { summary: "The targets pages are mirrored to." },
+    docs: { summary: "The external tools on-call alerts are sent to." },
     ai: {
-      label: "List paging sync targets",
+      label: "List synced tools",
       effect: "read",
       description:
-        "List the paging-sync targets: the external incident systems every on-call page is mirrored to.",
+        "List the sync targets: the external incident tools every on-call alert is sent to.",
     },
   })
     .input(z.object({}).optional())
@@ -186,16 +186,16 @@ export const oncallPagingSyncProcedures = {
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
     docs: {
-      summary: "Mirror every page to an external incident system.",
+      summary: "Send every on-call alert to an external incident tool.",
       sideEffects: [
-        "Every page opened from now on (and the lifecycle of pages already open) is sent to the external system.",
+        "Every on-call alert opened from now on (and what happens to alerts already open) is sent to the external tool.",
       ],
     },
     ai: {
-      label: "Create paging sync target",
+      label: "Sync on-call alerts with a tool",
       effect: "mutate",
       description:
-        "Create a paging-sync target: pick a provider ({{tool:oncall.listPagingSyncProviders}}), one of its connections ({{tool:oncall.listPagingSyncConnections}}) and optionally a service ({{tool:oncall.listPagingSyncServices}}). Every page is then mirrored there.",
+        "Create a sync target: pick a provider ({{tool:oncall.listPagingSyncProviders}}), one of its connections ({{tool:oncall.listPagingSyncConnections}}) and optionally a service ({{tool:oncall.listPagingSyncServices}}). Every on-call alert is then sent there.",
     },
   })
     .input(CreatePagingSyncTargetInputSchema)
@@ -206,13 +206,13 @@ export const oncallPagingSyncProcedures = {
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
     docs: {
-      summary: "Rename, re-point, enable or disable a paging-sync target.",
+      summary: "Rename, re-point, switch on or switch off a sync target.",
     },
     ai: {
-      label: "Update paging sync target",
+      label: "Change a synced tool",
       effect: "mutate",
       description:
-        "Change a paging-sync target's name, connection, service or enabled flag. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
+        "Change a sync target's name, connection, service or enabled flag. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
     },
   })
     .route({ method: "PATCH" })
@@ -224,14 +224,14 @@ export const oncallPagingSyncProcedures = {
     access: [oncallAccess.policy.manage],
     instanceAccess: { by: "global" },
     docs: {
-      summary: "Stop mirroring pages to a target.",
+      summary: "Stop sending on-call alerts to a tool.",
       sideEffects: ["Deliveries still waiting for this target are dropped."],
     },
     ai: {
-      label: "Delete paging sync target",
+      label: "Stop syncing with a tool",
       effect: "destructive",
       description:
-        "Delete a paging-sync target and its waiting deliveries. Incidents already created in the external system stay there. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
+        "Delete a sync target and its waiting deliveries. Incidents already created in the external system stay there. Find the id with {{tool:oncall.listPagingSyncTargets}}.",
     },
   })
     .route({ method: "DELETE" })

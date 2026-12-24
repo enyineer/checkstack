@@ -46,10 +46,10 @@ Dashboards are grids of panels you build for the things you want to watch over t
 
 Below what needs attention, Home shows the dashboards you pinned. Nothing is pinned by default. See [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home).
 
-The sections of the start page are also available as widgets you can place on any dashboard:
+The sections of the start page are also available as ready-made panels you can place on any dashboard:
 
 - **System health**, the same triage groups as the Home list, as problem cards.
-- **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this widget is the forward-looking companion to the active-maintenance issues.
+- **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this panel is the forward-looking companion to the active-maintenance issues.
 - **Welcome**, **Announcements** and **Recent activity**, a feed of the latest health-check runs.
 
 ## Who can see and change a dependency

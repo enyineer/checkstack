@@ -96,6 +96,7 @@ export const healthCheckSystemHubExtensions = [
       HealthCheckApi.contract.getCollectors,
       HealthCheckApi.contract.getConfiguration,
       HealthCheckApi.contract.getHistory,
+      HealthCheckApi.contract.getDetailedHistory,
       HealthCheckApi.contract.getDetailedAggregatedHistory,
       HealthCheckApi.contract.getRunById,
       HealthCheckApi.contract.getRunCaptures,

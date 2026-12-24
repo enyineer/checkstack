@@ -1,49 +1,29 @@
 import { useState, useCallback, useMemo, useEffect } from "react";
 import { Link } from "react-router";
-import { Bell, Check, ChevronDown, ChevronUp } from "lucide-react";
+import { Bell, Check, ChevronDown } from "lucide-react";
 import {
   PageLayout,
   Button,
   Card,
-  cn,
   EmptyState,
   ListEmptyState,
   Skeleton,
-  formatRelativeTime,
   Popover,
   PopoverContent,
   PopoverTrigger,
   DropdownMenuItem,
   MenuList,
-  Markdown,
   KpiValue,
-  StatusBadge,
-  usePerformance,
   QueryBoundary,
-  RowActionMenu,
-  DeleteIconButton,
-  useIsMobile,
-  Subheading,
-  linkClass,
-  NoValue,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { NotificationApi, notificationRoutes } from "@checkstack/notification-common";
-import { countLabel, resolveRoute, doneText } from "@checkstack/common";
-import { NotificationSubjects } from "../components/NotificationSubjects";
-import {
-  isThreadCollapsed,
-  markThreadsRead,
-  timelineTruncationNote,
-} from "../components/threads.logic";
-import { CollapsedGroupTimeline } from "../components/CollapsedGroupTimeline";
-import { presentImportance } from "../components/notificationDisplay.logic";
+import { resolveRoute, doneText } from "@checkstack/common";
+import { InboxCard } from "../components/InboxCard";
+import { markThreadsRead } from "../components/threads.logic";
 
 export const NotificationsPage = () => {
   const notificationClient = usePluginClient(NotificationApi);
-  const { isLowPower } = usePerformance();
-
-  const isMobile = useIsMobile();
   const [filter, setFilter] = useState<"all" | "unread">("all");
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
     () => new Set(),
@@ -101,6 +81,7 @@ export const NotificationsPage = () => {
     unreadOnly: true,
   });
   const unreadTotal = readyData(unreadQuery)?.total;
+  const noun = total === 1 ? "notification" : "notifications";
 
   // Deleting or reading the last card of a page can leave it empty while
   // earlier pages still exist: step back instead of showing an empty state.
@@ -167,20 +148,20 @@ export const NotificationsPage = () => {
             summarize on an empty inbox, so the empty state speaks alone. */}
         {!(notificationsData && total === 0 && filter === "all") && (
         <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg border border-border bg-card p-[var(--d-pad)]">
-          <div>
+          {/* No count line until the count is known, also after an error. */}
+          {notificationsData && (
             <p className="leading-none">
-              {/* No "0" for a count that could not be read. */}
-              {notificationsData ? <KpiValue value={total} /> : <NoValue ariaLabel="Not known" />}{" "}
+              <KpiValue value={total} />{" "}
               <span className="text-xs text-muted-foreground">
                 {filter === "unread"
                   ? "unread"
                   : unreadTotal === undefined
-                    ? "notifications"
-                    : `notifications, ${unreadTotal} unread`}
+                    ? noun
+                    : `${noun}, ${unreadTotal} unread`}
               </span>
             </p>
-          </div>
-          <div className="flex items-center gap-2">
+          )}
+          <div className="ml-auto flex items-center gap-2">
             <Popover
               open={filterDropdownOpen}
               onOpenChange={setFilterDropdownOpen}
@@ -216,7 +197,7 @@ export const NotificationsPage = () => {
               variant="secondary"
               size="sm"
               onClick={handleMarkAllAsRead}
-              disabled={markAllAsReadMutation.isPending || unreadTotal === 0}
+              disabled={markAllAsReadMutation.isPending || !unreadTotal}
             >
               <Check className="h-4 w-4 mr-1" /> Mark all read
             </Button>
@@ -263,7 +244,7 @@ export const NotificationsPage = () => {
           ) : (
           <ListEmptyState
             resource="notifications"
-            description="No notifications yet. Follow a system, group or incident and what happens to it shows up here."
+            description="New alerts from the systems you follow appear here."
             icon={<Bell className="h-10 w-10" />}
             actions={
               <Button variant="secondary" asChild>
@@ -278,160 +259,18 @@ export const NotificationsPage = () => {
         >
           {() => (
           <div className="space-y-2">
-            {threads.map((group) => {
-              const notification = group.representative;
-              const collapsed = isThreadCollapsed({ thread: group });
-              const isExpanded = expandedGroups.has(group.key);
-              const importance = presentImportance({
-                importance: notification.importance,
-              });
-              return (
-                <div key={group.key} className="group relative">
-                  <Card
-                    className={cn(
-                      "relative overflow-hidden p-[var(--d-pad)] group-hover:border-border-strong",
-                      !isLowPower && "transition-colors",
-                      // Read rows recede to the inset surface so the eye
-                      // lands on what still needs attention.
-                      group.unreadCount === 0 && "bg-surface-inset",
-                    )}
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 mb-1.5">
-                          <StatusBadge
-                            size="sm"
-                            status={importance.status}
-                            label={importance.label}
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            {formatRelativeTime(notification.createdAt)}
-                          </span>
-                          {collapsed && (
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              className="h-5 gap-0.5 px-1.5 text-xs"
-                              onClick={() => toggleExpanded(group.key)}
-                              aria-expanded={isExpanded}
-                              aria-controls={`thread-history-${group.key}`}
-                              aria-label="Update history"
-                            >
-                              +{countLabel({ count: group.count - 1, singular: "update" })}
-                              {isExpanded ? (
-                                <ChevronUp className="h-3 w-3" />
-                              ) : (
-                                <ChevronDown className="h-3 w-3" />
-                              )}
-                            </Button>
-                          )}
-                        </div>
-                        <Subheading
-                          className={cn(
-                            "leading-snug",
-                            group.unreadCount === 0 && "text-muted-foreground",
-                          )}
-                        >
-                          {notification.title}
-                        </Subheading>
-                        <Markdown
-                          size="sm"
-                          className="text-muted-foreground mt-1"
-                        >
-                          {notification.body}
-                        </Markdown>
-                        {notification.subjects &&
-                          notification.subjects.length > 0 && (
-                            <NotificationSubjects
-                              subjects={notification.subjects}
-                              maxVisible={5}
-                            />
-                          )}
-                        {notification.action && (
-                          <div className="flex gap-2 mt-2">
-                            <Link
-                              to={notification.action.url}
-                              className={cn(linkClass, "text-sm font-medium")}
-                              onClick={() => {
-                                if (group.unreadCount > 0) {
-                                  handleMarkThreadAsRead(group.key);
-                                }
-                              }}
-                            >
-                              {notification.action.label}
-                            </Link>
-                          </div>
-                        )}
-                        {collapsed && isExpanded && (
-                          <CollapsedGroupTimeline
-                            id={`thread-history-${group.key}`}
-                            notifications={group.notifications}
-                            truncationNote={timelineTruncationNote({
-                              thread: group,
-                            })}
-                            variant="page"
-                          />
-                        )}
-                      </div>
-                      {isMobile ? (
-                        // Phone: one "..." menu instead of a red trash icon on every card.
-                        <RowActionMenu
-                          label="Notification actions"
-                          items={[
-                            ...(group.unreadCount > 0
-                              ? [
-                                  {
-                                    label: "Mark as read",
-                                    icon: Check,
-                                    onClick: () => handleMarkThreadAsRead(group.key),
-                                    disabledReason: markAsReadMutation.isPending
-                                      ? "Saving..."
-                                      : undefined,
-                                  },
-                                ]
-                              : []),
-                            {
-                              kind: "delete" as const,
-                              onClick: () => handleDeleteThread(group.key),
-                              disabledReason: deleteMutation.isPending
-                                ? "Deleting..."
-                                : undefined,
-                            },
-                          ]}
-                        />
-                      ) : (
-                      <div className="flex items-center gap-1 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                        {group.unreadCount > 0 && (
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => {
-                              // One request marks the whole thread read, so
-                              // the badge clears in one shot even when the
-                              // thread is longer than the timeline shows.
-                              handleMarkThreadAsRead(group.key);
-                            }}
-                            disabled={markAsReadMutation.isPending}
-                            title="Mark as read"
-                            aria-label="Mark as read"
-                          >
-                            <Check className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <DeleteIconButton
-                          onClick={() => {
-                            handleDeleteThread(group.key);
-                          }}
-                          disabled={deleteMutation.isPending}
-                          label="Delete notification"
-                        />
-                      </div>
-                      )}
-                    </div>
-                  </Card>
-                </div>
-              );
-            })}
+            {threads.map((thread) => (
+              <InboxCard
+                key={thread.key}
+                thread={thread}
+                expanded={expandedGroups.has(thread.key)}
+                onToggleExpanded={() => toggleExpanded(thread.key)}
+                onMarkRead={() => handleMarkThreadAsRead(thread.key)}
+                onDelete={() => handleDeleteThread(thread.key)}
+                markingRead={markAsReadMutation.isPending}
+                deleting={deleteMutation.isPending}
+              />
+            ))}
           </div>
           )}
         </QueryBoundary>

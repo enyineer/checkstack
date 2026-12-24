@@ -9,7 +9,7 @@ A wall link is a read-only address that opens a wall screen **without signing in
 
 1. Open **Settings > Organization > Wall links** and click **New wall link**.
 2. Give the link a name, for example the screen it runs on. The name and expiry are kept when you switch between **Home** and **Dashboard**.
-3. Under **Wall screen**, choose **Home** or **Dashboard**. The choice only appears when dashboards are available on your instance.
+3. Under **Wall screen**, choose **Home** or **Dashboard**. The choice only appears when dashboards are installed.
 4. For **Home**, choose the systems you can see, or the systems owned by your teams. Optionally pick an **Environment** so the wall shows each system's status in that environment only. Leave it on **All environments** to show every environment.
 5. For **Dashboard**, pick one of the dashboards you can open. If you can see none, the picker shows a link to create one, and **Create wall link** asks you to pick a dashboard first.
 6. Optionally set an expiry (7 to 365 days). Without one, the link works until it is revoked.
@@ -34,7 +34,7 @@ The data is read on the server **as you, the person who created the link**, and 
 
 - A panel shows only what you can still read. If you lose access to a system or a stream, that panel changes to **No longer available to this link**. If you lose access to the whole dashboard, the link is revoked.
 - Panel queries never leave the server. The page receives the layout, the chart options and the data to draw, not the stream, system or check ids behind them.
-- Data is bounded: at most 20 series per chart, 300 points per series and 50 table rows. Panels that did not fit in the size budget show **Left out to keep the wall light**.
+- Data is bounded: at most 20 series per chart, 300 points per series, 50 table rows and 50 log lines. A panel that leaves something out says so in a line below its content, for example "This screen shows 20 of 26 series." Points of a longer series are merged, and totals, averages and maximums still count every original point. Panels that did not fit in the size budget show **Too much data for this screen**.
 
 ### Layout on a TV
 
@@ -71,7 +71,7 @@ A panel shows **Not available on wall screens** when it cannot be drawn from dat
 - The **Recent activity** widget, a live feed of check runs that a browser receives while it is open and that has no history to read.
 - Widgets contributed by other plugins that do not offer a wall form.
 
-The rest of the dashboard keeps working. A panel with several queries shows the data it has and a small warning icon when one query is not available.
+The rest of the dashboard keeps working. A panel with several queries shows the data it has and a line such as "Shows 1 of 2 queries." when one is not available.
 
 ## Revoke and expiry
 

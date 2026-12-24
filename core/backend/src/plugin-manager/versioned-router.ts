@@ -1,7 +1,8 @@
 import { pluginError } from "@checkstack/common/host";
 import type { AnyContractRouter } from "@orpc/contract";
 import { assertRouterGuarded } from "@checkstack/backend-api/host";
-import { resolveApiVersion, type PluginMetadata } from "@checkstack/common";
+import type { PluginMetadata } from "@checkstack/common";
+import { resolveApiVersion } from "@checkstack/common/host";
 import { apiRouterKey, parseApiRouterKey } from "@checkstack/common/host";
 import { ObservableContractMap } from "../services/contract-registry";
 import type { LegacyApi } from "@checkstack/backend-api";

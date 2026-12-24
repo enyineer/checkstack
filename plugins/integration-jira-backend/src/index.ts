@@ -92,7 +92,7 @@ export const jiraPlugin = createBackendPlugin({
         entityPoint.declareNonReactiveState({
           table: "jira_issue_snapshots",
           reason: "externally-owned",
-          note: "Last observed state of watched Jira issues; the diff baseline for the issue-lifecycle triggers. Jira owns the real state.",
+          note: "Last observed state of watched Jira issues; what new changes are compared with. Jira owns the real state.",
         });
         entityPoint.declareNonReactiveState({
           table: "jira_poll_cursors",

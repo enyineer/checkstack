@@ -66,7 +66,7 @@ const MESSAGE_TITLES = {
   unsupported: "Not available on wall screens",
   restricted: "No longer available to this link",
   error: loadErrorText({ thing: "this panel" }),
-  omitted: "Left out to keep the wall light",
+  omitted: "Too much data for this screen",
 } as const;
 
 /**
@@ -76,7 +76,7 @@ const MESSAGE_TITLES = {
  *   built-in visualization the reader named; without a reader it is a clear
  *   tile saying why.
  * - A panel with data shows its frames; a query that failed next to one that
- *   worked is reported as a small notice, not as an empty tile.
+ *   worked is reported as a line under it, not as an empty tile.
  * - A panel whose queries all have no data shows the first reason as a clear
  *   tile instead of failing.
  * - A panel that takes no queries (text, dividers) renders with no frames.
@@ -143,7 +143,7 @@ export function wallTileContent({
     ...(summary ? { summary } : {}),
     ...(visualization ? { visualization } : {}),
     ...(problems > 0
-      ? { notice: `${problems} of ${countLabel({ count: states.length, singular: "query", plural: "queries" })} not available on wall screens` }
+      ? { notice: `Shows ${states.length - problems} of ${countLabel({ count: states.length, singular: "query", plural: "queries" })}.` }
       : {}),
   };
 }
@@ -168,4 +168,20 @@ export function wallTilePlacement({
     gridColumn: `${x + 1} / span ${w}`,
     gridRow: `${y + 1} / span ${h}`,
   };
+}
+
+/**
+ * PURE: whether a panel could not be read (the header of the wall says so). What
+ * was only cut to fit the screen says so under its own panel.
+ */
+export function wallHasFailures({
+  snapshots,
+}: {
+  snapshots: readonly WallPanelSnapshot[];
+}): boolean {
+  return snapshots.some(
+    ({ queries, widget }) =>
+      widget?.status === "error" ||
+      queries.some(({ state }) => state.status === "error" || state.status === "omitted"),
+  );
 }

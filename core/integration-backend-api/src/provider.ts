@@ -85,6 +85,13 @@ export interface IntegrationProvider<TConnection = unknown>
   documentation?: ProviderDocumentation;
 
   /**
+   * What uses the connections of this provider, as a plural phrase that can
+   * start a sentence: "On-call schedules". Shown where a connection is added or
+   * changed ("On-call schedules can use it right away."). Default "Automations".
+   */
+  usedBy?: Text;
+
+  /**
    * Optional: Test the connection configuration.
    * Called when admin clicks "Test Connection" in the connections UI.
    */

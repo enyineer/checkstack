@@ -63,12 +63,17 @@ export interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
  * directly inside `Alert` would become one flex item PER text node and inline
  * element, so a sentence with a link breaks into narrow columns. Every run of
  * direct text and inline elements is therefore gathered into one
- * `AlertContent`; element-only children keep their own layout.
+ * `AlertContent`. The same goes for an `AlertTitle` or `AlertDescription`
+ * placed directly in `Alert`: side by side, a phone shows the title one word
+ * per line. Other element-only children keep their own layout.
  */
 function layoutAlertChildren(children: React.ReactNode): React.ReactNode {
   const items = React.Children.toArray(children);
   const isText = (node: React.ReactNode) =>
-    (typeof node === "string" && node.trim() !== "") || typeof node === "number";
+    (typeof node === "string" && node.trim() !== "") ||
+    typeof node === "number" ||
+    (React.isValidElement(node) &&
+      (node.type === AlertTitle || node.type === AlertDescription));
   if (!items.some((node) => isText(node))) return children;
   // A leading `AlertIcon` stays outside the body so it keeps its own column.
   const isIcon = (node: React.ReactNode) =>

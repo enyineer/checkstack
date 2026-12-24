@@ -74,6 +74,7 @@ describe("on-call contract", () => {
       "getSchedule",
       "listShifts",
       "myShifts",
+      "whoIsOnCallForSchedules",
       "whoIsOnCallForSystem",
       "whoIsOnCallForGroup",
       "whoIsOnCallForGroups",

@@ -20,13 +20,13 @@ import {
   Button,
   DataTable,
   EmptyState,
-  LoadingSpinner,
   linkClass,
   PageLayout,
   QueryBoundary,
   useConfirm,
   type ListColumns,
 } from "@checkstack/ui";
+import { ScheduleOnCallNow } from "../components/ScheduleOnCallNow";
 import { OncallApi } from "../api";
 import { NATIVE_PROVIDER, providerLabel } from "../external-source.logic";
 import { useScheduleProviders } from "../hooks";
@@ -43,10 +43,11 @@ const SchedulesPageContent: React.FC = () => {
   const read = client.listSchedules.useGatedQuery();
   const providers = useScheduleProviders();
   const schedules = useMemo(() => readyData(read) ?? [], [read]);
+  const scheduleIds = useMemo(() => schedules.map((s) => s.id), [schedules]);
   const { canAccess } = accessApi.useResourceAccess({
     accessRule: oncallAccess.schedule.manage,
     objectType: oncallResourceTypes.schedule,
-    resourceIds: schedules.map((s) => s.id),
+    resourceIds: scheduleIds,
   });
 
   const remove = client.deleteSchedule.useMutation({
@@ -70,15 +71,25 @@ const SchedulesPageContent: React.FC = () => {
     name: { text: (s) => s.name, to: (s) => editHref(s.id) },
     facts: [
       {
+        id: "now",
+        header: "On call now",
+        priority: "high",
+        card: true,
+        width: "12rem",
+        cell: (s) => (
+          <ScheduleOnCallNow scheduleId={s.id} visibleScheduleIds={scheduleIds} />
+        ),
+      },
+      {
         id: "source",
         header: "Rotation",
-        priority: "high",
+        priority: "medium",
         card: true,
         width: "12rem",
         cell: (s) =>
           s.providerId === NATIVE_PROVIDER
             ? countLabel({ count: s.layerCount, singular: "layer" })
-            : `Mirrors ${providerLabel({ providerId: s.providerId, providers })}`,
+            : `From ${providerLabel({ providerId: s.providerId, providers })}`,
       },
       {
         id: "zone",
@@ -99,14 +110,12 @@ const SchedulesPageContent: React.FC = () => {
         : undefined,
   };
 
-  const listEmpty = read.state === "ready" && schedules.length === 0;
-
   return (
     <PageLayout
-      title="On-call"
-      subtitle="Who answers for your systems, and when."
-      actions={
-        canCreate && !listEmpty ? (
+      title="On-call schedules"
+      subtitle="Who is on call for your systems now, and who is next."
+      createAction={
+        canCreate ? (
           <Button onClick={() => void navigate(createHref)}>
             <Plus className="mr-2 h-4 w-4" />
             New schedule
@@ -116,12 +125,8 @@ const SchedulesPageContent: React.FC = () => {
     >
       <QueryBoundary
         query={read}
-        resource="schedules"
-        loading={
-          <div className="flex justify-center p-12">
-            <LoadingSpinner />
-          </div>
-        }
+        resource="on-call schedules"
+        kind="table"
       >
         {() => (
           <DataTable
@@ -133,7 +138,8 @@ const SchedulesPageContent: React.FC = () => {
               <EmptyState
                 icon={<PhoneCall className="size-10" />}
                 title="No on-call schedules yet"
-                description="A schedule says who is on call and when: a rotation of people, business-hours windows and overrides for swaps. Attach it to a system, a group or a team and their pages show who to reach."
+                description="A schedule says who is on call and when: a rotation of people, business-hours windows and overrides for swaps. Attach it to a system, a group or a team, and Checkstack knows who to alert."
+                ownsCreateAction
                 actions={
                   canCreate ? (
                     <Button
@@ -150,7 +156,7 @@ const SchedulesPageContent: React.FC = () => {
         )}
       </QueryBoundary>
       <p className="text-sm text-muted-foreground">
-        Escalation policies decide who is reached next when nobody answers:{" "}
+        Escalation policies decide who is alerted next when nobody answers:{" "}
         <Link
           to={resolveRoute(oncallRoutes.routes.policies)}
           className={linkClass}

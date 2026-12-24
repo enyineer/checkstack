@@ -76,7 +76,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [incident](/checkstack/developer-guide/reference/extension-catalog/incident/)
 
-- `incident.actions` (`@checkstack/incident-common`): Buttons in the header of the incident page: something to do about this incident right now ("Page on-call").
+- `incident.actions` (`@checkstack/incident-common`): Buttons in the header of the incident page: something to do about this incident right now ("Alert the people on call").
 - `incident.details` (`@checkstack/incident-common`): The end of the incident page, under the affected systems: who can manage the incident and other facts about it.
 
 ### [logstream](/checkstack/developer-guide/reference/extension-catalog/logstream/)

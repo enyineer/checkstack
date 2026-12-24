@@ -7,6 +7,7 @@ import {
   type ProcedureWithMeta,
   type RouteDefinition,
   type Text,
+  declaringPluginId,
 } from "@checkstack/common";
 import { z } from "zod";
 
@@ -206,10 +207,11 @@ export function defineTourChapter({
   levels: TourLevelDef[];
   covers?: RouteDefinition[];
 }): TourChapterDef {
+  const pluginId = declaringPluginId({ plugin, what: "defineTourChapter", args: { id: localId, levels } });
   if (!KEY_PATTERN.test(localId)) {
     throw new Error(`Tour chapter id "${localId}" must be lowercase kebab-case`);
   }
-  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${localId}`);
+  const id = TourChapterIdSchema.parse(`${pluginId}.${localId}`);
   if (levels.length === 0) {
     throw new Error(`Tour chapter ${id} needs at least one level`);
   }
@@ -269,7 +271,7 @@ export function defineTourChapter({
   }
   return {
     id,
-    pluginId: plugin.pluginId,
+    pluginId,
     label,
     promise,
     order,
@@ -329,13 +331,14 @@ export function defineContributedTourChapter({
   version?: number;
   since: string;
 }): TourChapterDef {
+  const pluginId = declaringPluginId({ plugin, what: "defineContributedTourChapter", args: { id: localId } });
   if (!KEY_PATTERN.test(localId)) {
     throw new Error(`Tour chapter id "${localId}" must be lowercase kebab-case`);
   }
-  const id = TourChapterIdSchema.parse(`${plugin.pluginId}.${localId}`);
+  const id = TourChapterIdSchema.parse(`${pluginId}.${localId}`);
   return {
     id,
-    pluginId: plugin.pluginId,
+    pluginId,
     label,
     promise,
     order,

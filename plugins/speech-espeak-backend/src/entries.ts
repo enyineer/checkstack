@@ -58,8 +58,9 @@ export const espeakEntry: SpeechLibraryEntry = {
     label: "eSpeak NG",
     kind: "tts",
     setup: "install",
+    quality: "Robotic voice",
     summary:
-      "Compact formant synthesizer with over 100 languages. GPL-3.0: installed only on your request.",
+      "A tiny, robotic voice that speaks over 100 languages. For small servers and rare languages.",
     requirements: {
       cpuCores: 1,
       ramMb: 64,
@@ -121,9 +122,9 @@ export const espeakEntry: SpeechLibraryEntry = {
       ],
     },
     cost: "Free",
-    privacy: "Audio never leaves your instance.",
+    privacy: "Audio stays on your servers.",
     pros: ["Many languages", "Very small", "Works on 1 CPU core"],
-    cons: ["Very robotic voice", "GPL-3.0 license"],
+    cons: ["Very robotic voice", "Has its own license to accept"],
     licenses: [
       {
         spdx: "GPL-3.0-or-later",

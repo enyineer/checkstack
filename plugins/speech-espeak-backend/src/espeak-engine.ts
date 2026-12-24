@@ -26,7 +26,7 @@ export interface EspeakRuntime {
 
 const TIMEOUT_MS = 15_000;
 export const ESPEAK_MISSING_REASON =
-  "eSpeak NG is not installed. An administrator can install it from the speech library in the voice call settings (it is GPL-3.0, so it is never part of the image), or set ESPEAK_NG_PATH to a binary.";
+  "eSpeak NG is not installed. An administrator can install it under Voices in the voice call settings.";
 
 export const bunEspeakRuntime: EspeakRuntime = {
   run: async ({ command, args, env, timeoutMs }) => {
