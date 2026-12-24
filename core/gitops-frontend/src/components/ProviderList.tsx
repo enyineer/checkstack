@@ -21,16 +21,15 @@ import {
   EmptyState,
   QueryErrorState,
   useConfirm,
-  Spinner,
+  LoadingSkeleton,
   timeColumn,
+  usePageCreateAction,
   type ListColumns,
 } from "@checkstack/ui";
 import { GitBranch, Plus, RefreshCw } from "lucide-react";
 import { ProviderTypeIcon } from "./ProviderTypeIcon";
 import { deletionPolicyLabel } from "./gitopsDisplay.logic";
 import { classifySyncHealth } from "./providerSyncHealth.logic";
-
-
 
 export const ProviderList = () => {
   const client = usePluginClient(GitOpsApi);
@@ -59,7 +58,7 @@ export const ProviderList = () => {
     const confirmed = await confirm.confirmDelete({
       type: "provider",
       name: provider.name,
-      loses: "Syncing stops. What it created stays, but Checkstack no longer knows which file it came from.",
+      loses: "Its items stay, but are no longer updated from Git. You can edit them here again.",
     });
     if (confirmed) deleteMutation.mutate({ id: provider.id });
   };
@@ -112,7 +111,7 @@ export const ProviderList = () => {
     facts: [
       {
         id: "path",
-        header: "Path pattern",
+        header: "Files",
         priority: "low",
         card: true,
         width: "12rem",
@@ -123,14 +122,14 @@ export const ProviderList = () => {
       },
       {
         id: "interval",
-        header: "Interval",
+        header: "Syncs",
         priority: "low",
         card: false,
         width: "8rem",
         sortValue: ({ provider }) => provider.syncInterval,
         cell: ({ provider }) => (
           <span className="tabular-nums text-muted-foreground">
-            every {formatDuration({ ms: provider.syncInterval * 1000 })}
+            Every {formatDuration({ ms: provider.syncInterval * 1000 })}
           </span>
         ),
       },
@@ -177,6 +176,27 @@ export const ProviderList = () => {
     },
   };
 
+  // In the page header, next to the title; while there is no provider the empty
+  // state holds the only button.
+  usePageCreateAction(
+    canManage && (
+      <Tip
+        plugin={gitopsPluginMetadata}
+        id="providers.create"
+        gate={{ procedure: gitopsContract.createProvider }}
+        title="Manage Checkstack from Git"
+        description="Connect a GitHub or GitLab repository and Checkstack keeps your systems, groups and health checks in sync with the files in it. Changes are reviewed as pull requests, and the history lives in Git."
+        side="bottom"
+        align="end"
+      >
+        <Button onClick={openCreate}>
+          <Plus className="w-4 h-4 mr-2" />
+          New provider
+        </Button>
+      </Tip>
+    ),
+  );
+
   if (providersRead.state === "error") {
     return (
       <QueryErrorState
@@ -188,11 +208,7 @@ export const ProviderList = () => {
   }
   if (providersRead.state === "denied") return null;
   if (providers === undefined) {
-    return (
-      <div className="flex justify-center py-8">
-        <Spinner label="Loading..." />
-      </div>
-    );
+    return <LoadingSkeleton kind="table" />;
   }
   if (providers.length === 0) {
     return (
@@ -220,29 +236,12 @@ export const ProviderList = () => {
   }
   return (
     <DataTable
+      surface={false}
       noun={{ singular: "provider", plural: "providers" }}
       data={providerRows}
       columns={columns}
       getRowId={({ provider }) => provider.id}
       defaultSort={{ columnId: "provider", direction: "asc" }}
-      toolbar={
-        canManage ? (
-          <Tip
-            plugin={gitopsPluginMetadata}
-            id="providers.create"
-            gate={{ procedure: gitopsContract.createProvider }}
-            title="Manage Checkstack from Git"
-            description="Connect a GitHub or GitLab repository and Checkstack keeps your systems, groups and health checks in sync with the files in it. Changes are reviewed as pull requests, and the history lives in Git."
-            side="bottom"
-            align="end"
-          >
-            <Button size="sm" onClick={openCreate}>
-              <Plus className="w-4 h-4 mr-2" />
-              New provider
-            </Button>
-          </Tip>
-        ) : undefined
-      }
     />
   );
 };

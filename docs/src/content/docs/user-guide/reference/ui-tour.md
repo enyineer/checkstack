@@ -174,7 +174,7 @@ Settings collects everything you configure rather than operate, in three groups 
 
 ### GitOps
 
-**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **Kind registry** (`/settings/developer/kind-registry`, under **Developer tools**) lists every YAML kind a plugin has registered. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
+**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **GitOps file reference** (`/settings/developer/kind-registry`, under **Developer tools**) shows how to write each kind of file. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
 
 ### Queue and cache
 

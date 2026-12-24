@@ -14,7 +14,7 @@ export function deletionPolicyLabel({
   return policy === "auto" ? "Delete removed items" : "Keep removed items";
 }
 
-/** A sync status as a capitalized phrase, matching the summary tiles. */
+/** A sync status as a capitalized phrase, as the list names it. */
 export function provenanceStatusLabel({
   status,
 }: {
@@ -28,7 +28,7 @@ export function provenanceStatusLabel({
       return "Error";
     }
     case "orphaned": {
-      return "Orphaned";
+      return "No longer in Git";
     }
   }
 }

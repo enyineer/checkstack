@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { MANAGED_IN_GIT_TITLE, RowActionSlotCell } from "./rowActionSlots";
+import { RowActionSlotCell } from "./rowActionSlots";
 import {
   DataTable,
   type ListColumns,
@@ -22,6 +22,7 @@ import {
   catalogResourceTypes,
 } from "@checkstack/catalog-common";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -338,7 +339,7 @@ function GroupChips({
       canAdd={canManage}
       canRemove={() => canManage}
       isLocked={isLocked}
-      lockReason={MANAGED_IN_GIT_TITLE}
+      lockReason={GIT_MANAGED_REASON}
       onAdd={(groupId) => onAddToGroup(system.id, groupId)}
       onRemove={(groupId) => onRemoveFromGroup(groupId, system.id)}
       removeLabel={(item) => `Remove ${system.name} from ${item.label}`}
@@ -381,7 +382,7 @@ function EnvChips({
       canAdd={canManage}
       canRemove={() => canManage}
       isLocked={isLocked}
-      lockReason={MANAGED_IN_GIT_TITLE}
+      lockReason={GIT_MANAGED_REASON}
       onAdd={(envId) => onAddToEnvironment(system.id, envId)}
       onRemove={(envId) => onRemoveFromEnvironment(system.id, envId)}
       removeLabel={(item) => `Remove ${system.name} from ${item.label}`}
@@ -419,7 +420,7 @@ function systemActions({
   onClone: (system: System) => void;
   onDelete: (id: string) => void;
 }): RowActionSet {
-  const lockReason = isLocked ? MANAGED_IN_GIT_TITLE : undefined;
+  const lockReason = isLocked ? GIT_MANAGED_REASON : undefined;
   return manageRowActions({
     controls: (
       <RowActionSlotCell widthClass="min-w-[4.75rem]">

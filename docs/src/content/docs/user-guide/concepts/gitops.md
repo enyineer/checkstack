@@ -97,7 +97,7 @@ The typical loop:
 Deletions work the same way: removing a descriptor from the repo flags the corresponding live resource for cleanup on the next sync.
 
 > [!IMPORTANT]
-> Only resources Checkstack created from a GitOps sync are managed by GitOps. Removing a YAML file does not delete a hand-created resource with the same name. The reconciler tracks provenance per resource.
+> Only resources Checkstack created from a GitOps sync are managed in Git. Removing a YAML file does not delete a hand-created resource with the same name. The reconciler tracks provenance per resource.
 
 ## Secrets
 

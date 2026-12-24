@@ -10,6 +10,7 @@ import {
   providerInitialConfig,
   providerKeptSecrets,
   providerSaveErrors,
+  withReportedProblems,
   type EditableProvider,
 } from "./providerEditor.logic";
 
@@ -161,7 +162,42 @@ describe("nested field issues", () => {
   });
 });
 
+describe("withReportedProblems", () => {
+  const sections = [{ id: "teams", title: "Teams", schema, keys: [] }];
+  const issue = { section: "teams", anchor: "a", message: "Schema says no." };
+
+  it("adds what a field's own editor reports, once and with the place to jump to", () => {
+    expect(
+      withReportedProblems({
+        issues: [issue],
+        sections,
+        reported: {
+          teams: [
+            { path: "groupTeamMap", message: "Choose a team.", kind: "other", fieldId: "gp-field-groupTeamMap-0" },
+            { path: "a", message: "Schema says no.", kind: "other", fieldId: "a" },
+          ],
+          // A section of the type that was chosen before.
+          gone: [{ path: "x", message: "Old.", kind: "other", fieldId: "x" }],
+        },
+      }),
+    ).toEqual([
+      issue,
+      { section: "teams", anchor: "gp-field-groupTeamMap-0", message: "Choose a team." },
+    ]);
+  });
+});
+
 describe("providerSaveSummary", () => {
+  it("names the provider, not its address", () => {
+    expect(
+      providerSaveSummary({
+        mode: "create",
+        typeLabel: "Backstage",
+        value: { target: "http://127.0.0.1:7007/x", displayName: "Company catalog" },
+      }),
+    ).toContain("Company catalog");
+  });
+
   it("says what the save does", () => {
     expect(
       providerSaveSummary({ mode: "create", typeLabel: "GitHub", value: { target: "acme/infra", syncInterval: 300 } }),

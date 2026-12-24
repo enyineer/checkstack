@@ -308,7 +308,7 @@ test.describe("embed and backstage settings", () => {
     await setLight(page);
 
     // Suggestions: a readable system whose name matches an unlinked entity.
-    await page.getByRole("radio", { name: "Suggested", exact: true }).click();
+    await page.getByRole("radio", { name: /^Suggested/ }).click();
     const suggestionRow = page.getByRole("row", { name: new RegExp(`search-${NS}`) });
     await expect(suggestionRow).toBeVisible({ timeout: NAV });
     await expect(suggestionRow.getByText(SEARCH_SYSTEM, { exact: true })).toBeVisible();
@@ -343,18 +343,18 @@ test.describe("embed and backstage settings", () => {
     await page.goto("/settings/backstage/links", { timeout: NAV });
     const row = page.getByRole("row", { name: new RegExp(`reject-${NS}`) });
     await expect(row).toBeVisible({ timeout: NAV });
-    await row.getByRole("button", { name: "Reject link", exact: true }).click();
+    await row.getByRole("button", { name: /^Reject link/ }).click();
 
     // Gone from claims.
     await expect(page.getByText(`reject-${NS}`, { exact: true })).toHaveCount(0, { timeout: NAV });
 
     // Present on the rejected tab, with the audit line, and restorable.
-    await page.getByRole("radio", { name: "Rejected", exact: true }).click();
+    await page.getByRole("radio", { name: /^Rejected/ }).click();
     const ignoredRow = page.getByRole("row", { name: new RegExp(`reject-${NS}`) });
     await expect(ignoredRow).toBeVisible({ timeout: NAV });
-    await ignoredRow.getByRole("button", { name: "Restore", exact: true }).click();
+    await ignoredRow.getByRole("button", { name: /^Restore link/ }).click();
 
-    await page.getByRole("radio", { name: "Claimed by annotation", exact: true }).click();
+    await page.getByRole("radio", { name: /^Linked/ }).click();
     await expect(page.getByRole("row", { name: new RegExp(`reject-${NS}`) })).toBeVisible({
       timeout: NAV,
     });

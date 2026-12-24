@@ -37,7 +37,7 @@ const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedu
 
 ### BackstageApi
 ```ts
-const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9187 sha1=816040cf117f]
+const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9796 sha1=26f9695c097c]
 ```
 
 ### CacheApi

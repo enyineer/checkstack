@@ -9,7 +9,7 @@ import {
 import { gitopsKindRegistrySection, gitopsSettingsPage } from "./settings";
 
 /**
- * The kind registry: a section of Settings > Developer tools (contributed to
+ * The GitOps file reference (kind registry): a section of Settings > Developer tools (contributed to
  * the api-docs page) served on its own page, derived from the contribution.
  */
 const kindsRoute = settingsSectionRoute(gitopsKindRegistrySection);

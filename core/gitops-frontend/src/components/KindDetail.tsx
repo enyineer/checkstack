@@ -23,6 +23,7 @@ import {
   type KindDescription,
   type KindVariant,
 } from "@checkstack/gitops-common";
+import { kindLabel } from "./gitopsDisplay.logic";
 import { YamlBlock } from "./YamlBlock";
 import { buildKindDisplaySchema } from "../pages/kindDocumentSchema.logic";
 import {
@@ -60,7 +61,7 @@ function About({
   if (!docs) {
     return (
       <p className="text-sm text-muted-foreground">
-        The plugin that owns this kind ships no description yet. The Fields tab shows its schema.
+        This kind has no description yet. The Fields tab shows what you can write.
       </p>
     );
   }
@@ -90,7 +91,7 @@ function About({
               <li key={reference.field}>
                 <code className="font-mono text-xs">{reference.field}</code> refers to{" "}
                 <Link to={hrefForKind(reference.kind)} className={linkClass}>
-                  {reference.kind}
+                  {kindLabel({ kind: reference.kind })}
                 </Link>
                 . <span className="text-muted-foreground">{reference.description}</span>
               </li>
@@ -106,7 +107,7 @@ function About({
               <span key={name}>
                 {index > 0 && ", "}
                 <Link to={hrefForKind(name)} className={linkClass}>
-                  {name}
+                  {kindLabel({ kind: name })}
                 </Link>
               </span>
             ))}
@@ -199,7 +200,7 @@ function Extensions({ kind }: { kind: KindDescription }) {
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        Other plugins add these namespaces under <code className="font-mono">spec</code>.
+        Other plugins add these parts under <code className="font-mono">spec</code>.
       </p>
       {kind.extensions.map((extension) => (
         <Panel
@@ -258,13 +259,13 @@ function Variants({ kind }: { kind: KindDescription }) {
   const [selection, setSelection] = useState<Record<string, string>>({});
 
   if (byField.length === 0) {
-    return <p className="text-sm text-muted-foreground">This kind has no polymorphic fields.</p>;
+    return <p className="text-sm text-muted-foreground">This kind has no variants.</p>;
   }
   return (
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">
-        These fields take a different shape depending on another field, for example the strategy or
-        the action. Pick a variant to see its fields.
+        What you write here depends on another field, for example the type of a health check or the
+        action of an automation. Pick a variant to see its fields.
       </p>
       {byField.map(([fieldPath, variants]) => {
         const sorted = variants.toSorted((a, b) => a.label.localeCompare(b.label));
@@ -312,11 +313,11 @@ function EditorSetup({ kind }: { kind: KindDescription }) {
   return (
     <div className="space-y-4">
       <MarkdownBlock>
-        {`Put this line at the top of a file and the YAML extension of VS Code validates and completes \`${kind.kind}\` while you type. Use the any-kind schema for files with several kinds (see the overview).`}
+        {`Put this line at the top of a file and the YAML extension of VS Code validates and completes \`${kind.kind}\` while you type. For files with several kinds, the overview has a line that covers all of them.`}
       </MarkdownBlock>
-      <YamlBlock value={modeline} label="Editor modeline" />
+      <YamlBlock value={modeline} label="Line for the top of the file" />
       <p className="text-sm text-muted-foreground">
-        Schema URL: <code className="font-mono">{origin}{kind.schemaPath}</code>
+        Address of the definition: <code className="font-mono">{origin}{kind.schemaPath}</code>
       </p>
     </div>
   );
@@ -342,7 +343,10 @@ export function KindDetail({ kind, tab, onTabChange, hrefForKind }: KindDetailPr
     <div className="space-y-4">
       <header className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Subheading>{kind.kind}</Subheading>
+          <Subheading>{kindLabel({ kind: kind.kind })}</Subheading>
+          <Badge variant="secondary" className="font-mono text-xs">
+            kind: {kind.kind}
+          </Badge>
           <Badge variant="secondary" className="font-mono text-xs">
             {kind.apiVersion}
           </Badge>
@@ -353,7 +357,7 @@ export function KindDetail({ kind, tab, onTabChange, hrefForKind }: KindDetailPr
           )}
           {kind.docs?.deprecated && (
             <Badge variant="destructive" className="text-xs">
-              deprecated
+              Deprecated
             </Badge>
           )}
         </div>

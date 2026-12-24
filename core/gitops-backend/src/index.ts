@@ -236,8 +236,8 @@ export default createBackendPlugin({
             },
             {
               id: "kinds",
-              label: "Kind registry",
-              subtitle: "Browse entity kind definitions and schemas",
+              label: "GitOps file reference",
+              subtitle: "How to write files for GitOps, with examples",
               icon: "Blocks",
               route: resolveRoute(gitopsRoutes.routes.kinds),
               gate: { anyRule: [gitopsAccess.kinds.read] },

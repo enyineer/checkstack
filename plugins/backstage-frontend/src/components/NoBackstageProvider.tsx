@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { resolveRoute } from "@checkstack/common";
 import { accessApiRef, useApi } from "@checkstack/frontend-api";
 import { BACKSTAGE_IMPORT_PROVIDER_TYPE_ID } from "@checkstack/backstage-common";
-import { gitopsContract, gitopsRoutes } from "@checkstack/gitops-common";
-import { Button, EmptyState } from "@checkstack/ui";
+import { gitopsContract, gitopsRoutes, gitopsSettingsPage } from "@checkstack/gitops-common";
+import { Button, EmptyState, SettingsLink } from "@checkstack/ui";
 
 /** Where a Backstage provider is added: the GitOps editor with Backstage chosen. */
 export const addBackstageProviderPath = (): string =>
@@ -35,9 +35,12 @@ export function NoBackstageProvider({
       title={title}
       description={description}
       reason={
-        allowed || loading
-          ? undefined
-          : "Ask an administrator to add a Backstage provider in Settings, GitOps."
+        allowed || loading ? undefined : (
+          <>
+            Ask an administrator to add a Backstage provider in{" "}
+            <SettingsLink page={gitopsSettingsPage} section="providers" />.
+          </>
+        )
       }
       actions={
         allowed ? (

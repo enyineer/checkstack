@@ -45,6 +45,16 @@ const BACKSTAGE_IMPORT_ALLOWLIST_MAX: 50
 const BACKSTAGE_IMPORT_DEFAULT_SYNC_INTERVAL_SECONDS: 300
 ```
 
+### BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID
+```ts
+const BACKSTAGE_IMPORT_PROVIDER_LOCAL_ID: "import"
+```
+
+### BACKSTAGE_IMPORT_PROVIDER_TYPE_ID
+```ts
+const BACKSTAGE_IMPORT_PROVIDER_TYPE_ID: `${string}.${string}`
+```
+
 ### BACKSTAGE_LINK_PROVENANCE
 ```ts
 const BACKSTAGE_LINK_PROVENANCE: readonly ["annotation", "imported", "suggestion"]
@@ -67,7 +77,7 @@ const BACKSTAGE_SAME_IDP_SUBJECT_KEYS: readonly ["backstage.io/oidc-sub", "backs
 
 ### BackstageApi
 ```ts
-const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9187 sha1=816040cf117f]
+const BackstageApi: ClientDefinition<{ reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkRevie ...[len=9796 sha1=26f9695c097c]
 ```
 
 ### BackstageCatalogEntity
@@ -130,6 +140,11 @@ type BackstageTeamGroup = z.infer<typeof backstageTeamGroupSchema>;
 type BackstageUserEntity = z.infer<typeof backstageUserEntitySchema>;
 ```
 
+### CheckstackAccount
+```ts
+type CheckstackAccount = z.infer<typeof checkstackAccountSchema>;
+```
+
 ### CheckstackTeam
 ```ts
 type CheckstackTeam = z.infer<typeof checkstackTeamSchema>;
@@ -180,6 +195,11 @@ type LinkReview = z.infer<typeof linkReviewSchema>;
 interface LinkSource { text: string; href?: string; }
 ```
 
+### ManagedBackstageSystem
+```ts
+interface ManagedBackstageSystem { name: string; title?: string; isUnchanged: (args: { content: string; }) => boolean; }
+```
+
 ### SuggestedEntityLink
 ```ts
 type SuggestedEntityLink = z.infer<typeof suggestedEntityLinkSchema>;
@@ -205,6 +225,11 @@ type TeamSyncPlan = z.infer<typeof teamSyncPlanSchema>;
 type TeamSyncPlanEntry = z.infer<typeof teamSyncPlanEntrySchema>;
 ```
 
+### TeamSyncPreview
+```ts
+type TeamSyncPreview = z.infer<typeof teamSyncPreviewSchema>;
+```
+
 ### UnresolvedTeamMember
 ```ts
 type UnresolvedTeamMember = z.infer<typeof unresolvedTeamMemberSchema>;
@@ -227,7 +252,7 @@ function backstageCatalogUrlFromRef({ base, entityRef, }: { base: string; entity
 
 ### backstageContract
 ```ts
-const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9174 sha1=f6406147bc84]
+const backstageContract: { reportEntityLink: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; location: z.ZodString; }, z.core.$strip>, z.ZodObject<{ stored: z.ZodBoolean; }, z.core.$strip>, ErrorMap, ResolvedProcedureMeta<{ userType: "service"; access: never[]; operationType: "mutation"; docs: { summary: string; }; }>>; listLinkReview: ContractP ...[len=9783 sha1=2a75d7e6180f]
 ```
 
 ### backstageDirectoryEntrySchema
@@ -248,6 +273,11 @@ const backstageEntityRefSchema: z.ZodString
 ### backstageGroupEntitySchema
 ```ts
 const backstageGroupEntitySchema: z.ZodObject<{ kind: z.ZodString; metadata: z.ZodObject<{ name: z.ZodString; namespace: z.ZodDefault<z.ZodString>; title: z.ZodOptional<z.ZodString>; }, z.core.$strip>; spec: z.ZodOptional<z.ZodObject<{ members: z.ZodOptional<z.ZodArray<z.ZodString>>; }, z.core.$strip>>; relations: z.ZodOptional<z.ZodArray<z.ZodObject<{ type: z.ZodString; targetRef: z.ZodString; }, z.core.$strip>>>; }, z.core.$strip>
+```
+
+### backstageGroupTeamsKind
+```ts
+const backstageGroupTeamsKind: FieldKind<Record<string, string>>
 ```
 
 ### backstageIdentityMatchMethodSchema
@@ -272,12 +302,12 @@ const backstageImportPlanEntrySchema: z.ZodObject<{ entityRef: z.ZodString; syst
 
 ### backstageImportPlanSchema
 ```ts
-const backstageImportPlanSchema: z.ZodObject<{ create: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemName: z.ZodString; systemKey: z.ZodString; action: z.ZodEnum<{ create: "create"; update: "update"; }>; summary: z.ZodString; sourceUrl: z.ZodOptional<z.ZodURL>; }, z.core.$strip>>; update: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemName: z.ZodString; systemKey: z.ZodString; action: z.ZodEnum<{ create: "create"; update: "update"; }>; summary: z.ZodString; sourceUrl: z.ZodOptional<z.ZodURL>; }, z.core.$strip>>; orphan: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>
+const backstageImportPlanSchema: z.ZodObject<{ create: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemName: z.ZodString; systemKey: z.ZodString; action: z.ZodEnum<{ create: "create"; update: "update"; }>; summary: z.ZodString; sourceUrl: z.ZodOptional<z.ZodURL>; }, z.core.$strip>>; update: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemName: z.ZodString; systemKey: z.ZodString; action: z.ZodEnum<{ create: "create"; update: "update"; }>; summary: z.ZodString; sourceUrl: z.ZodOptional<z.ZodURL>; }, z.core.$strip>>; unchangedCount: z.ZodNumber; orphan: z.ZodArray<z.ZodObject<{ systemName: z.ZodString; systemKey: z.ZodString; }, z.core.$strip>>; summary: z.ZodString; }, z.core.$strip>
 ```
 
 ### backstageImportProviderForm
 ```ts
-const backstageImportProviderForm: FormDefinition<z.ZodObject<{ target: z.ZodString; displayName: z.ZodOptional<z.ZodString>; authToken: z.ZodOptional<z.ZodString>; pathPattern: z.ZodDefault<z.ZodString>; syncInterval: z.ZodDefault<z.ZodNumber>; deletionPolicy: z.ZodDefault<z.ZodEnum<{ auto: "auto"; orphan: "orphan"; }>>; namespaces: z.ZodArray<z.ZodString>; kinds: z.ZodArray<z.ZodString>; defaultOwnerGroup: z.ZodOptional<z.ZodString>; createTeamPerOwnerGroup: z.ZodDefault<z.ZodBoolean>; fallbackTeamId: z.ZodOptional<z.ZodString>; groupTeamMap: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>; }, z.core.$strip>>
+const backstageImportProviderForm: FormDefinition<z.ZodObject<{ target: z.ZodString; displayName: z.ZodOptional<z.ZodString>; authToken: z.ZodOptional<z.ZodString>; pathPattern: z.ZodDefault<z.ZodString>; syncInterval: z.ZodDefault<z.ZodNumber>; deletionPolicy: z.ZodDefault<z.ZodEnum<{ auto: "auto"; orphan: "orphan"; }>>; namespaces: z.ZodArray<z.ZodString>; kinds: z.ZodArray<z.ZodString>; defaultOwnerGroup: z.ZodOptional<z.ZodString>; createTeamPerOwnerGroup: z.ZodDefault<z.ZodBoolean>; fallbackTeamId: z.ZodOptional<z.ZodType<string, unknown, z.core.$ZodTypeInternals<string, unknown>>>; groupTeamMap: z.ZodOptional<z.ZodType<Record<string, string>, unknown, z.core.$ZodTypeInternals<Record<string, string>, unknown>>>; }, z.core.$strip>>
 ```
 
 ### backstageLegacyRedirects
@@ -302,12 +332,12 @@ function backstageProviderName({ config, target, }: { config?: Record<string, un
 
 ### backstageRoutes
 ```ts
-const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly  ...[len=3982 sha1=6b2daaf53e23]
+const backstageRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly  ...[len=4021 sha1=73bd3a7f0f61]
 ```
 
 ### backstageSettingsPage
 ```ts
-const backstageSettingsPage: { readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["bac ...[len=3956 sha1=b6095fa972fd]
+const backstageSettingsPage: { readonly pluginId: string; readonly id: "backstage"; readonly group: "organization"; readonly label: "Backstage"; readonly description: "Import from Backstage, sync its teams and people, and review the links to your systems."; readonly icon: "Link"; readonly routes: { readonly page: "settings"; readonly section: "settingsSection"; }; readonly keywords: readonly ["bac ...[len=3995 sha1=e07061414214]
 ```
 
 ### backstageSourceRef
@@ -318,6 +348,11 @@ function backstageSourceRef({ ref }: { ref: BackstageEntityRef; }): string
 ### backstageTeamGroupSchema
 ```ts
 const backstageTeamGroupSchema: z.ZodObject<{ groupRef: z.ZodString; teamName: z.ZodString; memberUserIds: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodString>; }, z.core.$strip>
+```
+
+### backstageTeamKind
+```ts
+const backstageTeamKind: FieldKind<string>
 ```
 
 ### backstageUserEntitySchema
@@ -382,7 +417,7 @@ const directoryMatchSchema: z.ZodObject<{ userRef: z.ZodString; userId: z.ZodStr
 
 ### entityLinkClaimSchema
 ```ts
-const entityLinkClaimSchema: z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>
+const entityLinkClaimSchema: z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredByName: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>
 ```
 
 ### foldBackstageEntityName
@@ -412,7 +447,7 @@ const identityMappingCountsSchema: z.ZodObject<{ matched: z.ZodNumber; ambiguous
 
 ### identityMappingPreviewSchema
 ```ts
-const identityMappingPreviewSchema: z.ZodObject<{ method: z.ZodEnum<{ directory: "directory"; "same-idp": "same-idp"; }>; counts: z.ZodObject<{ matched: z.ZodNumber; ambiguous: z.ZodNumber; noAccount: z.ZodNumber; }, z.core.$strip>; matched: z.ZodArray<z.ZodObject<{ userRef: z.ZodString; userId: z.ZodString; key: z.ZodString; }, z.core.$strip>>; ambiguous: z.ZodArray<z.ZodObject<{ key: z.ZodString; userRefs: z.ZodArray<z.ZodString>; userIds: z.ZodArray<z.ZodString>; }, z.core.$strip>>; unmatchedBackstage: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>
+const identityMappingPreviewSchema: z.ZodObject<{ method: z.ZodEnum<{ directory: "directory"; "same-idp": "same-idp"; }>; counts: z.ZodObject<{ matched: z.ZodNumber; ambiguous: z.ZodNumber; noAccount: z.ZodNumber; }, z.core.$strip>; matched: z.ZodArray<z.ZodObject<{ userRef: z.ZodString; userId: z.ZodString; key: z.ZodString; account: z.ZodObject<{ userId: z.ZodString; name: z.ZodString; email: z.ZodOptional<z.ZodString>; }, z.core.$strip>; }, z.core.$strip>>; ambiguous: z.ZodArray<z.ZodObject<{ key: z.ZodString; userRefs: z.ZodArray<z.ZodString>; accounts: z.ZodArray<z.ZodObject<{ userId: z.ZodString; name: z.ZodString; email: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; }, z.core.$strip>>; unmatchedBackstage: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>
 ```
 
 ### isAllowedLinkSourceUrl
@@ -437,7 +472,12 @@ const linkLocationSchema: z.ZodString
 
 ### linkReviewSchema
 ```ts
-const linkReviewSchema: z.ZodObject<{ claims: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; suggestions: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; reason: z.ZodEnum<{ "same-repo-url": "same-repo-url"; "similar-name": "similar-name"; }>; }, z.core.$strip>>; ignored: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; }, z.core.$strip>
+const linkReviewSchema: z.ZodObject<{ claims: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredByName: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; suggestions: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; reason: z.ZodEnum<{ "same-repo-url": "same-repo-url"; "similar-name": "similar-name"; }>; }, z.core.$strip>>; ignored: z.ZodArray<z.ZodObject<{ entityRef: z.ZodString; systemId: z.ZodString; systemName: z.ZodString; provenance: z.ZodEnum<{ suggestion: "suggestion"; annotation: "annotation"; imported: "imported"; }>; location: z.ZodString; sourceUrl: z.ZodOptional<z.ZodString>; ignored: z.ZodBoolean; ignoredBy: z.ZodOptional<z.ZodString>; ignoredByName: z.ZodOptional<z.ZodString>; ignoredAt: z.ZodOptional<z.ZodISODateTime>; }, z.core.$strip>>; }, z.core.$strip>
+```
+
+### normalizeGroupRef
+```ts
+function normalizeGroupRef({ ref }: { ref: string; }): string
 ```
 
 ### normalizeMemberRef
@@ -452,7 +492,7 @@ function parseBackstageEntityRef({ ref, }: { ref: string; }): BackstageEntityRef
 
 ### planBackstageImport
 ```ts
-function planBackstageImport({ entities, namespaces, kinds, managedEntityNames, baseUrl, }: { entities: readonly BackstageCatalogEntity[]; namespaces: readonly string[]; kinds: readonly string[]; managedEntityNames: readonly string[]; baseUrl?: string; }): BackstageImportPlan
+function planBackstageImport({ entities, namespaces, kinds, managed: managedSystems, baseUrl, }: { entities: readonly BackstageCatalogEntity[]; namespaces: readonly string[]; kinds: readonly string[]; managed: readonly ManagedBackstageSystem[]; baseUrl?: string; }): BackstageImportPlan
 ```
 
 ### planDirectoryMatches
@@ -487,7 +527,7 @@ const teamMembershipSourceSchema: z.ZodEnum<{ backstage: "backstage"; manual: "m
 
 ### teamSyncApplyResultSchema
 ```ts
-const teamSyncApplyResultSchema: z.ZodObject<{ created: z.ZodNumber; updated: z.ZodNumber; added: z.ZodNumber; removed: z.ZodNumber; orphanTeamIds: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodObject<{ teamName: z.ZodString; userRef: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
+const teamSyncApplyResultSchema: z.ZodObject<{ created: z.ZodNumber; updated: z.ZodNumber; added: z.ZodNumber; removed: z.ZodNumber; orphanTeams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; unresolvedMembers: z.ZodArray<z.ZodObject<{ teamName: z.ZodString; userRef: z.ZodString; }, z.core.$strip>>; }, z.core.$strip>
 ```
 
 ### teamSyncPlanEntrySchema
@@ -497,7 +537,12 @@ const teamSyncPlanEntrySchema: z.ZodObject<{ groupRef: z.ZodString; teamName: z.
 
 ### teamSyncPlanSchema
 ```ts
-const teamSyncPlanSchema: z.ZodObject<{ teams: z.ZodArray<z.ZodObject<{ groupRef: z.ZodString; teamName: z.ZodString; teamId: z.ZodOptional<z.ZodString>; action: z.ZodEnum<{ create: "create"; update: "update"; }>; mappingSource: z.ZodEnum<{ map: "map"; name: "name"; fallback: "fallback"; new: "new"; }>; mappedTeamId: z.ZodOptional<z.ZodString>; addMembers: z.ZodArray<z.ZodString>; removeMembers: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>>; orphanTeamIds: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>
+const teamSyncPlanSchema: z.ZodObject<{ teams: z.ZodArray<z.ZodObject<{ groupRef: z.ZodString; teamName: z.ZodString; teamId: z.ZodOptional<z.ZodString>; action: z.ZodEnum<{ create: "create"; update: "update"; }>; mappingSource: z.ZodEnum<{ map: "map"; name: "name"; fallback: "fallback"; new: "new"; }>; mappedTeamId: z.ZodOptional<z.ZodString>; addMembers: z.ZodArray<z.ZodString>; removeMembers: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>>; orphanTeams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; summary: z.ZodString; }, z.core.$strip>
+```
+
+### teamSyncPreviewSchema
+```ts
+const teamSyncPreviewSchema: z.ZodObject<{ teams: z.ZodArray<z.ZodObject<{ groupRef: z.ZodString; teamName: z.ZodString; teamId: z.ZodOptional<z.ZodString>; action: z.ZodEnum<{ create: "create"; update: "update"; }>; mappingSource: z.ZodEnum<{ map: "map"; name: "name"; fallback: "fallback"; new: "new"; }>; mappedTeamId: z.ZodOptional<z.ZodString>; addMembers: z.ZodArray<z.ZodString>; removeMembers: z.ZodArray<z.ZodString>; unresolvedMembers: z.ZodArray<z.ZodString>; summary: z.ZodString; }, z.core.$strip>>; orphanTeams: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; }, z.core.$strip>>; summary: z.ZodString; previewId: z.ZodString; }, z.core.$strip>
 ```
 
 ### unresolvedTeamMemberSchema

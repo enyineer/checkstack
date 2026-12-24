@@ -48,6 +48,16 @@ const EXCEPTIONS: readonly Exception[] = [
     reason: "Errors for the author of a plugin about the zod schema of a result.",
   },
   {
+    file: "plugins/backstage-common/src/import-provider.ts",
+    words: ["namespace"],
+    reason: "The namespace of a Backstage component: the name of the field in Backstage, which the admin copies.",
+  },
+  {
+    file: "plugins/backstage-frontend/src/components/ImportPreview.tsx",
+    words: ["namespace"],
+    reason: "The provider's Namespaces field, named as on its form and in Backstage.",
+  },
+  {
     file: "core/ui/src/components/SchemaViewer/SchemaTree.tsx",
     words: ["object"],
     reason: "The type name in a JSON schema, which this component shows.",

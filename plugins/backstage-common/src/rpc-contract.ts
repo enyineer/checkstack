@@ -91,7 +91,7 @@ export const backstageContract = {
       summary: "Reject a component-to-system annotation link.",
     },
     ai: {
-      label: "Reject entity link",
+      label: "Reject a Backstage link",
       effect: "mutate",
       description:
         "Reject a Backstage annotation link, adding it to the persisted rejected list so it is not re-applied. Find the entity ref and system id with {{tool:backstage.listLinkReview}}.",
@@ -121,7 +121,7 @@ export const backstageContract = {
       summary: "Restore a rejected component-to-system link.",
     },
     ai: {
-      label: "Restore entity link",
+      label: "Restore a Backstage link",
       effect: "mutate",
       description:
         "Restore a previously rejected Backstage link, removing it from the rejected list. Find it in {{tool:backstage.listLinkReview}} under the rejected links.",
@@ -381,7 +381,7 @@ export const backstageContract = {
     docs: {
       summary: "Confirm Backstage to Checkstack identity matches (bulk).",
       description:
-        "Stores each confirmed match as an admin-mapped (vouched) link in the personal-identity store and writes an identity audit entry per link. It is not proof by the person: the label is 'linked by admin mapping'. Preview first with previewIdentityMapping.",
+        "Stores each confirmed match as an admin-mapped (vouched) link in the personal-identity store and writes an identity audit entry per link. It is not proof by the person: the label is 'Linked by an admin'. Preview first with previewIdentityMapping.",
     },
     ai: {
       label: "Confirm identity mapping",

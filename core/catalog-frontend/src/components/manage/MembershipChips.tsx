@@ -1,3 +1,4 @@
+import { GIT_MANAGED_LABEL } from "@checkstack/gitops-frontend";
 import { useMemo, useState } from "react";
 import {
   Chip,
@@ -159,7 +160,7 @@ export function MembershipChips({
             </p>
             {isLocked && (
               <p className="mb-1.5 px-1 text-xs text-muted-foreground">
-                {lockReason ?? "Managed in Git"}
+                {lockReason ?? GIT_MANAGED_LABEL}
               </p>
             )}
             <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">

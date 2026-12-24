@@ -1,76 +1,47 @@
-import {
-  accessApiRef,
-  readyData,
-  useApi,
-  usePluginClient,
-} from "@checkstack/frontend-api";
+import { useEffect, useState } from "react";
+import { Check } from "lucide-react";
+import { accessApiRef, readyData, useApi, usePluginClient } from "@checkstack/frontend-api";
 import {
   GitOpsApi,
-  gitopsAccess,
+  gitopsContract,
   provenanceStatusToKind,
+  type Provenance,
 } from "@checkstack/gitops-common";
-import type { Provenance } from "@checkstack/gitops-common";
 import {
-  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardHeaderRow,
-  CardTitle,
-  cn,
-  DeleteIconButton,
+  DataTable,
   EmptyState,
-  QueryErrorState,
-  StatTile,
-  StatusBadge,
-  useConfirm,
-  usePerformance,
   FormError,
-  Panel,
-  Spinner,
+  linkClass,
+  LoadingSkeleton,
+  QueryErrorState,
+  timeColumn,
+  useConfirm,
+  type ListColumns,
+  type ListView,
 } from "@checkstack/ui";
-import { useEffect, useState } from "react";
-import {
-  entityDisplayName,
-  kindLabel,
-  provenanceStatusLabel,
-} from "./gitopsDisplay.logic";
+import { entityDisplayName, kindLabel, provenanceStatusLabel } from "./gitopsDisplay.logic";
 import { computePagerState, offsetAfterEmptyPage } from "./listPager.logic";
-import { CheckCircle, AlertTriangle, XCircle, X } from "lucide-react";
 
-const SUMMARY_TONE = {
-  up: "success",
-  down: "danger",
-  degraded: "warning",
-} as const;
+const PAGE_SIZE = 50;
 
-/**
- * A number-led summary tile for the Sync Status grid. A zero count reads as
- * neutral so non-zero error/orphan counts stand out.
- */
-const SummaryStat = ({
-  count,
-  label,
-  status,
-  animate,
-}: {
-  count: number;
-  label: string;
-  status: keyof typeof SUMMARY_TONE;
-  animate: boolean;
-}) => (
-  <StatTile
-    label={label}
-    value={count}
-    tone={count === 0 ? "neutral" : SUMMARY_TONE[status]}
-    className={cn(animate && "animate-in fade-in duration-300")}
-  />
-);
+type View = "orphaned" | "error" | "synced";
+const VIEWS: readonly View[] = ["orphaned", "error", "synced"];
 
-const SYNCED_PAGE_SIZE = 50;
+const EMPTY: Record<View, { title: string; description: string }> = {
+  orphaned: {
+    title: "Nothing to decide",
+    description: "When a file disappears from Git, what it created is listed here until you decide.",
+  },
+  error: { title: "No errors", description: "Every file was applied." },
+  synced: {
+    title: "Nothing synced from Git yet",
+    description:
+      "After the first sync you see every system, group and health check that comes from Git, and the file it comes from.",
+  },
+};
 
-/** Previous/Next footer shared by the synced, error and orphaned lists. */
+/** Previous / Next under one page of a longer list. */
 const ListPager = ({
   offset,
   shown,
@@ -82,15 +53,10 @@ const ListPager = ({
   total: number;
   onOffsetChange: (offset: number) => void;
 }) => {
-  const pager = computePagerState({
-    offset,
-    shown,
-    total,
-    pageSize: SYNCED_PAGE_SIZE,
-  });
-  if (!pager.visible) return <></>;
+  const pager = computePagerState({ offset, shown, total, pageSize: PAGE_SIZE });
+  if (!pager.visible) return null;
   return (
-    <div className="flex items-center justify-between mt-3 text-xs text-muted-foreground">
+    <div className="mt-3 flex items-center justify-between text-xs text-muted-foreground">
       <span>{pager.label}</span>
       <div className="flex gap-2">
         <Button
@@ -114,347 +80,195 @@ const ListPager = ({
   );
 };
 
+/** The file an item comes from, as a link when its address is known. */
+const SourceFile = ({ entry }: { entry: Provenance }) => {
+  const text = `${entry.repository}/${entry.filePath}`;
+  return entry.sourceUrl === null ? (
+    <span className="break-all">{text}</span>
+  ) : (
+    <a
+      href={entry.sourceUrl}
+      target="_blank"
+      rel="noreferrer noopener"
+      className={`${linkClass} break-all`}
+    >
+      {text}
+    </a>
+  );
+};
+
+/**
+ * What Checkstack created from Git, one status at a time. It opens on what
+ * needs a person: items whose file is gone, then failed files, then the rest.
+ */
 export const ProvenanceStatus = () => {
   const client = usePluginClient(GitOpsApi);
   const accessApi = useApi(accessApiRef);
-
-  const { isLowPower } = usePerformance();
-
-  const { allowed: canManage } = accessApi.useAccess(gitopsAccess.provider.manage);
-
+  const { allowed: canDecide } = accessApi.useProcedureAccess(gitopsContract.confirmOrphanDeletion);
   const confirm = useConfirm();
 
-  const [syncedOffset, setSyncedOffset] = useState(0);
-  const [errorOffset, setErrorOffset] = useState(0);
-  const [orphanedOffset, setOrphanedOffset] = useState(0);
-  const syncedRead = client.listProvenance.useGatedQuery({
-    status: "synced",
-    limit: SYNCED_PAGE_SIZE,
-    offset: syncedOffset,
-  });
-  const errorRead = client.listProvenance.useGatedQuery({
-    status: "error",
-    limit: SYNCED_PAGE_SIZE,
-    offset: errorOffset,
-  });
-  const orphanedRead = client.listProvenance.useGatedQuery({
-    status: "orphaned",
-    limit: SYNCED_PAGE_SIZE,
-    offset: orphanedOffset,
-  });
-  // Ready data only: a failed or denied read returns before anything renders
-  // (below), so "0 errors" / "Nothing synced" never stands in for a failure.
-  const syncedPage = readyData(syncedRead);
-  const errorPage = readyData(errorRead);
-  const orphanedPage = readyData(orphanedRead);
-  const isLoading = syncedRead.state === "loading";
+  const [chosen, setChosen] = useState<View | null>(null);
+  const [offsets, setOffsets] = useState<Record<View, number>>({ orphaned: 0, error: 0, synced: 0 });
+  const reads = {
+    orphaned: client.listProvenance.useGatedQuery({
+      status: "orphaned",
+      limit: PAGE_SIZE,
+      offset: offsets.orphaned,
+    }),
+    error: client.listProvenance.useGatedQuery({
+      status: "error",
+      limit: PAGE_SIZE,
+      offset: offsets.error,
+    }),
+    synced: client.listProvenance.useGatedQuery({
+      status: "synced",
+      limit: PAGE_SIZE,
+      offset: offsets.synced,
+    }),
+  };
+  // The counts of the last answer stay while the next page loads.
+  const pages = {
+    orphaned: readyData(reads.orphaned),
+    error: readyData(reads.error),
+    synced: readyData(reads.synced),
+  };
   const refetch = () => {
-    void syncedRead.refetch();
-    void errorRead.refetch();
-    void orphanedRead.refetch();
+    for (const view of VIEWS) void reads[view].refetch();
   };
 
-  const confirmDeleteMutation = client.confirmOrphanDeletion.useMutation({
+  const deleteMutation = client.confirmOrphanDeletion.useMutation({
     toast: { ok: "Deleted from Checkstack.", fail: "Could not delete it" },
-    onSuccess: () => {
-      refetch();
+  });
+  const keepMutation = client.dismissOrphan.useMutation({
+    toast: {
+      ok: "Checkstack keeps it. You can edit it here again.",
+      fail: "Could not keep it in Checkstack",
     },
   });
-  const requestOrphanDeletion = async (entry: {
-    id: string;
-    entityName: string;
-  }) => {
+  const requestDelete = async (entry: Provenance) => {
+    const kind = kindLabel({ kind: entry.kind });
     const confirmed = await confirm.confirmDelete({
-      type: "from Checkstack",
-      name: entry.entityName,
-      loses: "It is deleted from Checkstack.",
+      type: kind.toLowerCase(),
+      name: entityDisplayName(entry),
+      loses: "It is deleted from Checkstack with everything that belongs to it.",
     });
-    if (confirmed) confirmDeleteMutation.mutate({ provenanceId: entry.id });
+    if (confirmed) deleteMutation.mutate({ provenanceId: entry.id });
   };
 
-  const dismissMutation = client.dismissOrphan.useMutation({
-    toast: { ok: "Checkstack keeps it and no longer tracks it in Git.", fail: "Could not keep it in Checkstack" },
-    onSuccess: () => {
-      refetch();
-    },
-  });
+  const view: View =
+    chosen ?? VIEWS.find((candidate) => (pages[candidate]?.total ?? 0) > 0) ?? "synced";
+  const page = pages[view];
+  const offset = offsets[view];
+  const shown = page?.items.length ?? 0;
+  const total = page?.total ?? 0;
+  const setOffset = (next: number) => setOffsets((current) => ({ ...current, [view]: next }));
 
-  const synced = syncedPage?.items ?? [];
-  const errors = errorPage?.items ?? [];
-  const orphaned = orphanedPage?.items ?? [];
-  const syncedTotal = syncedPage?.total ?? 0;
-  const errorTotal = errorPage?.total ?? 0;
-  const orphanedTotal = orphanedPage?.total ?? 0;
-  // Deleting/dismissing the last entry of the last page leaves an empty page;
-  // step back so the list does not vanish while entries remain.
+  // Deciding on the last entry of the last page leaves an empty page; step
+  // back so the list does not vanish while entries remain.
+  const correction =
+    page === undefined ? undefined : offsetAfterEmptyPage({ offset, shown, total, pageSize: PAGE_SIZE });
   useEffect(() => {
-    const errorFix = offsetAfterEmptyPage({
-      offset: errorOffset,
-      shown: errors.length,
-      total: errorTotal,
-      pageSize: SYNCED_PAGE_SIZE,
-    });
-    if (errorFix !== undefined) setErrorOffset(errorFix);
-    const orphanedFix = offsetAfterEmptyPage({
-      offset: orphanedOffset,
-      shown: orphaned.length,
-      total: orphanedTotal,
-      pageSize: SYNCED_PAGE_SIZE,
-    });
-    if (orphanedFix !== undefined) setOrphanedOffset(orphanedFix);
-  }, [
-    errorOffset,
-    errors.length,
-    errorTotal,
-    orphanedOffset,
-    orphaned.length,
-    orphanedTotal,
-  ]);
-  const withWarnings = synced.filter((e) => e.warnings.length > 0);
+    if (correction !== undefined) setOffsets((current) => ({ ...current, [view]: correction }));
+  }, [correction, view]);
 
-  const statusIcon = (status: Provenance["status"]) => {
-    switch (status) {
-      case "synced": {
-        return <CheckCircle className="w-4 h-4 text-status-up-text" />;
-      }
-      case "error": {
-        return <XCircle className="w-4 h-4 text-status-down-text" />;
-      }
-      case "orphaned": {
-        return <AlertTriangle className="w-4 h-4 text-status-degraded-text" />;
-      }
-    }
+  if (VIEWS.some((candidate) => reads[candidate].state === "denied")) return null;
+  // A failed read renders before any count, so "0" never stands in for it.
+  const failed = VIEWS.map((candidate) => reads[candidate]).find((read) => read.state === "error");
+  if (failed?.state === "error") {
+    return <QueryErrorState error={failed.error} resource="the sync status" onRetry={refetch} />;
+  }
+  if (page === undefined || VIEWS.some((candidate) => pages[candidate] === undefined)) {
+    return <LoadingSkeleton kind="table" />;
+  }
+
+  const switcher: ListView<View> = {
+    ariaLabel: "Which items to show",
+    value: view,
+    onValueChange: setChosen,
+    options: VIEWS.map((value) => ({
+      value,
+      label: provenanceStatusLabel({ status: value }),
+      count: pages[value]?.total ?? 0,
+    })),
   };
 
-  const statusBadge = (status: Provenance["status"]) => (
-    <StatusBadge
-      status={provenanceStatusToKind({ status })}
-      label={provenanceStatusLabel({ status })}
-    />
-  );
-
-  const renderEntryList = (list: Provenance[], showOrphanActions: boolean) => (
-    <div className="space-y-2">
-      {list.map((entry) => {
-        return (
-        <Panel
-          key={entry.id}
-          surface="inset"
-          className="flex items-center justify-between gap-3 hover:bg-hover transition-colors"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            {statusIcon(entry.status)}
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2 text-sm font-semibold text-foreground">
-                <span title={entry.entityName}>{entityDisplayName(entry)}</span>
-                <Badge variant="outline" className="font-normal">
-                  {kindLabel({ kind: entry.kind })}
-                </Badge>
-              </div>
-              <div className="text-xs text-muted-foreground mt-0.5 truncate">
-                {entry.repository}/{entry.filePath}
-              </div>
-              {entry.errorMessage && (
-                <FormError className="mt-0.5 truncate text-xs">
-                  {entry.errorMessage}
-                </FormError>
-              )}
-              {entry.warnings.length > 0 && (
-                <div className="mt-1 space-y-0.5">
-                  {entry.warnings.map((warning, index) => (
-                    <div
-                      key={index}
-                      className="text-xs text-status-degraded-text flex items-start gap-1"
-                    >
-                      <AlertTriangle className="w-3 h-3 shrink-0 mt-0.5" />
-                      <span className="truncate">{warning}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {statusBadge(entry.status)}
-            {showOrphanActions && canManage && (
-              <>
-                <DeleteIconButton
-                  label={`Confirm deletion of ${entityDisplayName(entry)}`}
-                  onClick={() =>
-                    void requestOrphanDeletion({
-                      id: entry.id,
-                      entityName: `${kindLabel({ kind: entry.kind })} ${entityDisplayName(entry)}`,
-                    })
-                  }
-                />
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => dismissMutation.mutate({ provenanceId: entry.id })}
-                  title={`Dismiss ${entityDisplayName(entry)}`}
-                  aria-label={`Dismiss ${entityDisplayName(entry)}`}
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </>
-            )}
-          </div>
-        </Panel>
-        );
-      })}
-    </div>
-  );
-
-  if (
-    syncedRead.state === "denied" ||
-    errorRead.state === "denied" ||
-    orphanedRead.state === "denied"
-  ) {
-    return null;
-  }
-  const failure =
-    syncedRead.state === "error"
-      ? syncedRead.error
-      : errorRead.state === "error"
-        ? errorRead.error
-        : orphanedRead.state === "error"
-          ? orphanedRead.error
-          : undefined;
-  if (failure) {
-    return (
-      <QueryErrorState
-        error={failure}
-        resource="the sync status"
-        onRetry={refetch}
-      />
-    );
-  }
+  const columns: ListColumns<Provenance> = {
+    status: {
+      width: "11rem",
+      value: ({ status, warnings }) =>
+        status === "synced" && warnings.length > 0
+          ? { status: "degraded", word: "Synced, with a warning" }
+          : { status: provenanceStatusToKind({ status }), word: provenanceStatusLabel({ status }) },
+    },
+    name: {
+      text: (entry) => entityDisplayName(entry),
+      description: (entry) => (
+        <>
+          <SourceFile entry={entry} />
+          {entry.errorMessage && (
+            <FormError live={false} className="mt-0.5 break-words text-xs">
+              {entry.errorMessage}
+            </FormError>
+          )}
+          {entry.warnings.map((warning) => (
+            <span key={warning} className="mt-0.5 block break-words text-xs text-status-degraded-text">
+              {warning}
+            </span>
+          ))}
+        </>
+      ),
+    },
+    facts: [
+      {
+        id: "kind",
+        header: "Kind",
+        priority: "medium",
+        card: true,
+        width: "10rem",
+        cell: ({ kind }) => kindLabel({ kind }),
+      },
+      timeColumn<Provenance>({
+        id: "lastSynced",
+        header: "Last sync",
+        value: ({ lastSyncedAt }) => lastSyncedAt,
+      }),
+    ],
+    actions: (entry) =>
+      entry.status === "orphaned" && canDecide
+        ? {
+            primary: {
+              label: "Keep in Checkstack",
+              icon: Check,
+              onClick: () => keepMutation.mutate({ provenanceId: entry.id }),
+            },
+            more: [{ kind: "delete", onClick: () => void requestDelete(entry) }],
+          }
+        : undefined,
+  };
 
   return (
-    <>
-      <div className="space-y-6">
-        {/* Summary */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <SummaryStat
-            count={syncedTotal}
-            label="Synced"
-            status="up"
-            animate={!isLowPower}
-          />
-          <SummaryStat
-            count={errorPage?.total ?? 0}
-            label="Errors"
-            status="down"
-            animate={!isLowPower}
-          />
-          <SummaryStat
-            count={orphanedPage?.total ?? 0}
-            label="Orphaned"
-            status="degraded"
-            animate={!isLowPower}
-          />
-          <SummaryStat
-            count={withWarnings.length}
-            label="Warnings"
-            status="degraded"
-            animate={!isLowPower}
-          />
-        </div>
-
-        {/* Orphaned entities — shown first if any */}
-        {orphaned.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardHeaderRow>
-                <CardTitle className="flex items-center gap-2">
-                  <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
-                  Orphaned entities
-                </CardTitle>
-              </CardHeaderRow>
-              <p className="text-xs text-muted-foreground mt-1">
-                These entities were removed from Git. Confirm deletion or dismiss to keep the entity.
-              </p>
-            </CardHeader>
-            <CardContent>
-              {renderEntryList(orphaned, true)}
-              <ListPager
-                offset={orphanedOffset}
-                shown={orphaned.length}
-                total={orphanedTotal}
-                onOffsetChange={setOrphanedOffset}
-              />
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Warnings */}
-        {withWarnings.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5 text-status-degraded-text" />
-                Sync warnings
-              </CardTitle>
-              <p className="text-xs text-muted-foreground mt-1">
-                These entities contain secret templates in non-secret fields. The templates will not be resolved.
-              </p>
-            </CardHeader>
-            <CardContent>{renderEntryList(withWarnings, false)}</CardContent>
-          </Card>
-        )}
-
-        {/* Errors */}
-        {errors.length > 0 && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <XCircle className="w-5 h-5 text-status-down-text" />
-                Sync errors
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              {renderEntryList(errors, false)}
-              <ListPager
-                offset={errorOffset}
-                shown={errors.length}
-                total={errorTotal}
-                onOffsetChange={setErrorOffset}
-              />
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Synced entities */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CheckCircle className="w-5 h-5 text-status-up-text" />
-              Synced entities
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <div className="flex justify-center py-8"><Spinner label="Loading..." /></div>
-            ) : synced.length === 0 ? (
-              <EmptyState
-                title="Nothing synced from Git yet"
-                description="Once a sync run finds and applies YAML descriptors from your Git providers, the resulting Checkstack entities (systems, groups, health checks, …) appear here with provenance: which file they came from and which commit. That's how you know which resources are managed in Git versus created in the UI."
-              />
-            ) : (
-              <>
-                {renderEntryList(synced, false)}
-                <ListPager
-                  offset={syncedOffset}
-                  shown={synced.length}
-                  total={syncedTotal}
-                  onOffsetChange={setSyncedOffset}
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
+    <div className="space-y-4">
+      {view === "orphaned" && total > 0 && (
+        <p className="text-sm text-muted-foreground">
+          The files of these items were removed from Git. Keep an item to edit it here from now on,
+          or delete it.
+        </p>
+      )}
+      <div>
+        <DataTable
+          surface={false}
+          noun={{ singular: "item", plural: "items" }}
+          data={page.items}
+          columns={columns}
+          getRowId={({ id }) => id}
+          view={switcher}
+          // One page of a longer list: sorting or searching it would lie.
+          sortable={false}
+          searchable={false}
+          emptyState={<EmptyState embedded {...EMPTY[view]} />}
+        />
+        <ListPager offset={offset} shown={shown} total={total} onOffsetChange={setOffset} />
       </div>
-    </>
+    </div>
   );
 };

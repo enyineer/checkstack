@@ -51,9 +51,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
     "core/notification-frontend/src/components/team/TeamChannelSetupForm.tsx",
   ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/KindRegistryPage.tsx",
-  ],
   "W2-M": [
     "core/oncall-frontend/src/components/AttachmentsSection.tsx",
     "core/oncall-frontend/src/components/ExternalPeopleSection.tsx",
@@ -123,9 +120,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/notification-frontend/src/pages/NotificationRoutingPage.tsx",
     "core/notification-frontend/src/pages/NotificationSettingsPage.tsx",
     "core/notification-frontend/src/pages/team/TeamChannelSetupPage.tsx",
-  ],
-  "W2-L": [
-    "core/gitops-frontend/src/pages/ProviderEditorPage.tsx",
   ],
   "W2-M": [
     "core/oncall-frontend/src/pages/PageDetailPage.tsx",

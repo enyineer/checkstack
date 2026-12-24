@@ -9,7 +9,7 @@ import { ADMIN_USER } from "./support/auth";
 
 /**
  * Browser verification for the Backstage setup page: the import preview, the
- * team sync and the identity matching, each a dry run the admin applies.
+ * team sync and the identity matching, each a preview the admin applies.
  *
  * The backend reads the catalog over HTTP, so the test serves a tiny catalog on
  * a loopback port and points a real `backstage` GitOps provider at it (created
@@ -137,7 +137,7 @@ async function shot({ page, name }: { page: Page; name: string }): Promise<void>
  * Screenshot the viewport with one settings section scrolled into view. The
  * settings shell scrolls its own main area, so a full-page screenshot only
  * captures the top of the page; scrolling the section up first shows the whole
- * changed section (method cards, pickers, dry-run chips) at 1440x900.
+ * changed section (method cards, pickers, count chips) at 1440x900.
  */
 async function shotSection({
   page,
@@ -181,6 +181,23 @@ function contrastRatio(a: [number, number, number], b: [number, number, number])
   const lb = relativeLuminance(b);
   const [hi, lo] = la > lb ? [la, lb] : [lb, la];
   return (hi + 0.05) / (lo + 0.05);
+}
+
+/** What is wider than the screen, by name, so a failure says what to fix. */
+async function widerThanScreen(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const main = document.querySelector("main");
+    if (!main) throw new Error("no main");
+    const limit = document.documentElement.clientWidth;
+    const scrolls = [document.documentElement, main].filter(
+      (el) => el.scrollWidth > el.clientWidth + 1,
+    );
+    if (scrolls.length === 0) return [];
+    return [...main.querySelectorAll("*")]
+      .filter((el) => el.getBoundingClientRect().right > limit + 1)
+      .map((el) => `${el.tagName} ${(el.textContent ?? "").trim().slice(0, 60)}`)
+      .concat("the page scrolls sideways");
+  });
 }
 
 /** The WCAG contrast ratio between a table cell's text and its painted background. */
@@ -278,7 +295,7 @@ async function credentialAccountId(): Promise<string> {
 }
 
 test.describe("backstage setup", () => {
-  test("previews the import, syncs teams and dry-runs the identity mapping", async ({
+  test("previews the import, syncs teams and previews the identity mapping", async ({
     page,
   }) => {
     const created = await orpc<{ id: string }>({
@@ -320,9 +337,6 @@ test.describe("backstage setup", () => {
 
     // Import preview: the two annotated components are planned by their DISPLAY
     // name; the generated folded key is plumbing and is never shown.
-    await expect(main.getByText(/2 to (create|update), 0 orphans/)).toBeVisible({
-      timeout: NAV,
-    });
     await expect(main.getByRole("link", { name: "payments-api" })).toBeVisible();
     await expect(main.getByRole("link", { name: "search-indexer" })).toBeVisible();
     await expect(main.getByText("Payments API", { exact: true })).toBeVisible();
@@ -339,27 +353,31 @@ test.describe("backstage setup", () => {
     }
     await setLight(page);
 
-    // Team sync: a dry run names the group's team, then applying it runs inline.
-    await main.getByRole("button", { name: "Preview sync", exact: true }).click();
-    await expect(main.getByText("Preview ready", { exact: false })).toBeVisible({
+    // Team sync: the preview names the group's team, then applying it runs inline.
+    await main.getByRole("button", { name: "Preview team sync", exact: true }).click();
+    const teams = main.getByRole("region", { name: "Team sync" });
+    await expect(teams.getByText("Backstage group payments", { exact: true })).toBeVisible({
       timeout: NAV,
     });
-    await expect(main.getByText("1 team, 0 members to add, 0 to remove")).toBeVisible();
-    await expect(main.getByText("group:default/payments", { exact: true })).toBeVisible();
-    // The unresolved member is explained inline, not left as a bare count.
-    await expect(main.getByText("Unresolved members")).toBeVisible();
-    await expect(main.getByText("user:default/jane")).toBeVisible();
-    await shot({ page, name: "bs-setup-team-sync" });
+    // The person who cannot be added is named, not left as a bare count.
+    await expect(teams.getByRole("heading", { name: "People without an account" })).toBeVisible();
+    await expect(teams.getByText(/jane/)).toBeVisible();
+    await expect(main.getByText(/orphan|vouched|dry run|\(s\)/i)).toHaveCount(0);
+    await shotSection({ page, name: "bs-setup-team-sync", section: "Team sync" });
     await setDarkAndSettle(page);
-    await shot({ page, name: "bs-setup-team-sync-dark" });
+    await shotSection({ page, name: "bs-setup-team-sync-dark", section: "Team sync" });
     await setLight(page);
-    await main.getByRole("button", { name: "Apply sync", exact: true }).click();
-    await page.getByRole("button", { name: "Apply team sync", exact: true }).click();
-    await expect(main.getByText("Team sync applied", { exact: false })).toBeVisible({
+    await teams.getByRole("button", { name: "Apply team sync", exact: true }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Apply team sync", exact: true })
+      .click();
+    await expect(teams.getByText("Team sync applied", { exact: false })).toBeVisible({
       timeout: NAV,
     });
-    // The apply status replaces the preview status: exactly one status line.
-    await expect(main.getByText("Preview ready", { exact: false })).toHaveCount(0);
+    // The result replaces the plan: what was applied cannot be applied twice.
+    await expect(teams.getByText("Backstage group payments", { exact: true })).toHaveCount(0);
+    await expect(teams.getByRole("button", { name: "Apply team sync", exact: true })).toBeDisabled();
 
     // The apply wrote an admin audit entry with the acting user (item 8).
     const audit = await orpc<{ events: Array<{ action: string; actorId: string }> }>({
@@ -372,26 +390,58 @@ test.describe("backstage setup", () => {
     expect(applied, "a team-sync-applied audit entry").toBeDefined();
     expect(applied?.actorId).toBeTruthy();
 
-    // Identity matching: the directory-key dry run shows the counts, and a zero
-    // count chip is NOT toned as a warning.
-    await main.getByRole("button", { name: "Run dry run", exact: true }).click();
-    await expect(main.getByText("0 match", { exact: true })).toBeVisible({ timeout: NAV });
-    await expect(main.getByText("1 no account yet", { exact: true })).toBeVisible();
-    const ambiguousChip = main.getByText("0 ambiguous keys", { exact: true });
-    await expect(ambiguousChip).toBeVisible();
-    await expect(ambiguousChip).not.toHaveClass(/status-down|status-degraded/);
+    // Identity matching: the preview shows the counts, and a zero count chip is
+    // NOT toned as a warning.
+    const identity = main.getByRole("region", { name: "Identity matching" });
+    await identity.getByRole("radio", { name: /Directory key/ }).click();
+    await identity.getByRole("button", { name: "Preview matches", exact: true }).click();
+    await expect(identity.getByText("0 matched", { exact: true })).toBeVisible({ timeout: NAV });
+    await expect(identity.getByText("1 without an account", { exact: true })).toBeVisible();
+    const sharedChip = identity.getByText("0 values shared by several people", { exact: true });
+    await expect(sharedChip).toBeVisible();
+    await expect(sharedChip).not.toHaveClass(/status-down|status-degraded/);
     await shotSection({ page, name: "bs-setup-identity", section: "Identity matching" });
     await setDarkAndSettle(page);
     await shotSection({ page, name: "bs-setup-identity-dark", section: "Identity matching" });
     await setLight(page);
 
-    // Same SSO: the method card switches the key to the provider subject.
-    await main.getByRole("radio", { name: /Same SSO/ }).click();
-    await expect(
-      main.getByRole("combobox", { name: "Backstage user entity key" }),
-    ).toContainText("backstage.io/oidc-sub");
-    await main.getByRole("button", { name: "Run dry run", exact: true }).click();
-    await expect(main.getByText("0 match", { exact: true })).toBeVisible({ timeout: NAV });
+    // Same SSO: the method card switches the key to the provider subject, and
+    // the matches of the other method are gone.
+    await identity.getByRole("radio", { name: /Same SSO/ }).click();
+    await expect(identity.getByText("0 matched", { exact: true })).toHaveCount(0);
+    await identity.getByRole("button", { name: "Preview matches", exact: true }).click();
+    await expect(identity.getByText("0 matched", { exact: true })).toBeVisible({ timeout: NAV });
+
+    // Every width: nothing is wider than the screen, with all results open
+    // (DEF-5: the page was 413 px wide on a 390 px phone).
+    await teams.getByRole("button", { name: "Preview team sync", exact: true }).click();
+    await expect(teams.getByText("Backstage group payments", { exact: true }).first()).toBeAttached({
+      timeout: NAV,
+    });
+    for (const width of [768, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(400);
+      expect(await widerThanScreen(page), `setup at ${width} px`).toEqual([]);
+      for (const section of ["Import preview", "Team sync", "Identity matching"]) {
+        await shotSection({
+          page,
+          name: `bs-setup-${section.toLowerCase().replace(" ", "-")}-${width}`,
+          section,
+        });
+      }
+    }
+    await page.goto("/settings/backstage/links", { timeout: NAV });
+    await expect(page.getByRole("heading", { name: "Backstage", level: 1 })).toBeVisible({
+      timeout: NAV,
+    });
+    await expect(main.getByText(/No links yet|Linked/).first()).toBeVisible({ timeout: NAV });
+    for (const width of [768, 390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.waitForTimeout(400);
+      expect(await widerThanScreen(page), `links at ${width} px`).toEqual([]);
+      await shot({ page, name: `bs-links-${width}` });
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
 
     // Regression (B1): the Checkstack side of the mapping is really consulted.
     // Before the fix the `backstage` service was refused by `listUserIdentityFacts`
@@ -430,6 +480,32 @@ test.describe("backstage setup", () => {
     const names = await systemNames();
     expect(names.some((name) => name.startsWith("backstage-backstage-"))).toBe(false);
 
+    // GitOps: the provider is listed by its name with one create button, and
+    // what it created is a list that fits a phone.
+    for (const [tab, wanted] of [
+      ["providers", PROVIDER_NAME],
+      ["status", "Payments API"],
+    ] as const) {
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(`/settings/gitops/${tab}`, { timeout: NAV });
+      await expect(main.getByText(wanted).first()).toBeVisible({ timeout: NAV });
+      if (tab === "providers") {
+        await expect(page.getByRole("button", { name: "New provider" })).toHaveCount(1);
+        await expect(main.getByText("Every 5 minutes").first()).toBeVisible();
+      }
+      await shot({ page, name: `gitops-${tab}` });
+      await setDarkAndSettle(page);
+      await shot({ page, name: `gitops-${tab}-dark` });
+      await setLight(page);
+      for (const width of [768, 390, 320]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.waitForTimeout(400);
+        expect(await widerThanScreen(page), `gitops ${tab} at ${width} px`).toEqual([]);
+        await shot({ page, name: `gitops-${tab}-${width}` });
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+
     // Regression (M2): a catalog sync never changes teams on its own (no
     // audit entry appears); the explicit Apply is the only writer and is
     // audited with the acting admin, so membership never changes without a trail.
@@ -449,7 +525,23 @@ test.describe("backstage setup", () => {
     // The earlier Apply (and this catalog sync) were audited with the admin,
     // never with the backstage service (the retired automatic sync's actor).
     expect(await hasAudit({ actorId: "service:backstage" })).toBe(false);
-    await orpc({ page, plugin: "backstage", proc: "applyTeamSync", input: { providerId: created.id } });
+    // What is applied is a preview somebody saw: an unknown one is refused.
+    const refused = await page.request.post("/api/backstage/applyTeamSync", {
+      data: { json: { providerId: created.id, previewId: "0".repeat(64) } },
+    });
+    expect(refused.ok()).toBe(false);
+    const { previewId } = await orpc<{ previewId: string }>({
+      page,
+      plugin: "backstage",
+      proc: "previewTeamSync",
+      input: { providerId: created.id },
+    });
+    await orpc({
+      page,
+      plugin: "backstage",
+      proc: "applyTeamSync",
+      input: { providerId: created.id, previewId },
+    });
     await expect.poll(() => hasAudit({}), { timeout: 30_000 }).toBe(true);
   });
 });

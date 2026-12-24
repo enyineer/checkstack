@@ -21,7 +21,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Notification settings | `/settings/notifications` | Your delivery channels, delivery schedule, linked chat accounts and everything you follow (the **Following** section) |
 | Appearance | `/settings/appearance` | Theme (light, dark, system), density, time zone, Reduce motion, and restoring dismissed tips |
 | API tokens | `/settings/api-tokens` | [Personal access tokens](/checkstack/user-guide/reference/personal-access-tokens/) that act as you |
-| Developer tools | `/settings/developer` | The REST API reference and the GitOps kind registry |
+| Developer tools | `/settings/developer` | The REST API reference and the GitOps file reference |
 
 ## Organization
 

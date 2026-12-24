@@ -14,6 +14,7 @@ describe("gitops display", () => {
 
   it("capitalizes statuses like the summary tiles", () => {
     expect(provenanceStatusLabel({ status: "synced" })).toBe("Synced");
+    expect(provenanceStatusLabel({ status: "orphaned" })).toBe("No longer in Git");
   });
 
   it("splits a camel-case kind into words", () => {

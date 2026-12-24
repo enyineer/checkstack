@@ -8,7 +8,7 @@ import { backstageEntityRefSchema } from "./entity-ref";
  * The "Connect Checkstack" OAuth login is the proof: it records a PROVEN link
  * (the same personal identity store a notification channel uses). A same-IdP
  * subject match or a directory-key match is NOT proven: it creates an
- * admin-confirmed `vouched` link, labeled "linked by admin mapping", and an
+ * admin-confirmed `vouched` link, labeled "Linked by an admin", and an
  * ambiguous key never links. Every decision is written to an identity audit
  * log. The pure matcher below is the dry run an admin confirms in bulk.
  */

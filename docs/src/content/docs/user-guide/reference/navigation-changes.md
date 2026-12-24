@@ -46,7 +46,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Settings: Secrets | **Settings > Organization > Secrets** |
 | Platform: GitOps, Integrations | **Settings > Organization > GitOps** and **Integrations** |
 | Platform: Plugin Manager, Infrastructure | **Settings > Platform > Plugins** and **Queue and cache** |
-| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Sandbox section), and **Settings > Personal > Developer tools** (API reference and Kind registry) |
+| Developer: Script packages, Script sandbox, API docs | **Settings > Platform > Script packages** (with its Sandbox section), and **Settings > Personal > Developer tools** (API reference and GitOps file reference) |
 | User menu: Profile, Theme | **Settings > Personal** (open **Settings** from the account menu; the menu header links to your profile) |
 
 ## Systems

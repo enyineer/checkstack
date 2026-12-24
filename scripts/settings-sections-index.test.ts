@@ -44,7 +44,7 @@ describe("settings page sections are indexed", () => {
       expect.arrayContaining(["Log streams", "Metric streams"]),
     );
     expect(byPath.get("/settings/developer")).toEqual(
-      expect.arrayContaining(["Kind registry"]),
+      expect.arrayContaining(["GitOps file reference"]),
     );
   });
 });
