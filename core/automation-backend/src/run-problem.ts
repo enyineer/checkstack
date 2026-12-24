@@ -97,13 +97,15 @@ const inner = alias(schema.automationRunSteps, "inner_step");
 /** The SQL twin of `failedRunSteps` (automation-common), for one step row. */
 function reallyFailed(): SQL {
   const step = schema.automationRunSteps;
-  return sql`(${step.status} = 'failed'
-    AND ${step.errorMessage} IS DISTINCT FROM ${CONDITION_GATE_MESSAGE}
-    AND NOT (${inArray(step.actionKind, [...CONTAINER_STEP_KINDS])} AND EXISTS (
-      SELECT 1 FROM ${step} AS "inner_step"
-      WHERE ${inner.runId} = ${step.runId}
-        AND starts_with(${inner.actionPath}, ${step.actionPath} || '.')
-    )))`;
+  return sql`
+    (${step.status} = 'failed'
+        AND ${step.errorMessage} IS DISTINCT FROM ${CONDITION_GATE_MESSAGE}
+        AND NOT (${inArray(step.actionKind, [...CONTAINER_STEP_KINDS])} AND EXISTS (
+          SELECT 1 FROM ${step} AS "inner_step"
+          WHERE ${inner.runId} = ${step.runId}
+            AND starts_with(${inner.actionPath}, ${step.actionPath} || '.')
+        )))
+  `;
 }
 
 /** True for a run (row of `automation_runs`) in which a step really failed. */

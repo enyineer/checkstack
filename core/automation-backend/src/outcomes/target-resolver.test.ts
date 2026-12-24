@@ -185,7 +185,7 @@ describe("resolveTarget - dimension support", () => {
     });
     expect(result.systemIds).toEqual(["s1"]);
     expect(result.issues[0]?.path).toEqual(["target", "groups"]);
-    expect(result.issues[0]?.message).toContain("No plugin");
+    expect(result.issues[0]?.message).toContain("No plugin on this instance");
   });
 
   it("matches nothing when only unusable dimensions are listed", async () => {

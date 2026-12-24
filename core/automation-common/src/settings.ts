@@ -12,7 +12,7 @@ export const automationSettingsPage = defineSettingsPage({
   id: "automations",
   group: "organization",
   label: "Automation settings",
-  description: "How long finished automation runs and their artifacts are kept.",
+  description: "How long finished automation runs and their results are kept.",
   icon: "Workflow",
   routes: { page: "settings", section: "settingsSection" },
   keywords: ["automation", "runs", "artifacts", "cleanup", "delete old"],
@@ -22,7 +22,7 @@ export const automationSettingsPage = defineSettingsPage({
       id: "retention",
       label: "Run retention",
       description:
-        "How long finished runs, their steps and their artifacts are kept before they are deleted.",
+        "How long finished runs, their steps and their results are kept before they are deleted.",
       keywords: ["retention", "cleanup", "history", "artifacts"],
       gate: { procedure: automationContract.setRunRetentionSettings },
       fields: [

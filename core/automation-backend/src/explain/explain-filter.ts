@@ -1,3 +1,4 @@
+import type { ClauseDraft } from "./draft";
 import {
   evaluate,
   isTruthy,
@@ -6,7 +7,6 @@ import {
   type TemplateContext,
 } from "@checkstack/template-engine";
 import { extractErrorMessage } from "@checkstack/common";
-import type { ExplanationClause } from "@checkstack/automation-common";
 
 /**
  * Split a bare filter expression into its top-level `&&` parts, ignoring `&&`
@@ -138,7 +138,7 @@ export interface FilterExplanation {
   /** `undefined` when the filter itself could not be evaluated. */
   passed: boolean | undefined;
   error?: string;
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 /**
@@ -159,7 +159,7 @@ export function explainFilter({
   const evaluateOne = (expression: string): boolean =>
     isTruthy(evaluate(parseCondition(expression), context, { filters }));
 
-  const clauses: ExplanationClause[] = splitTopLevelAnd(filter).map(
+  const clauses: ClauseDraft[] = splitTopLevelAnd(filter).map(
     (expression) => {
       const path = LEFT_PATH.exec(expression)?.[1];
       const actual =

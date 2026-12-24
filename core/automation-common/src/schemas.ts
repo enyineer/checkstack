@@ -723,7 +723,7 @@ export const SetSubjectConfigSchema = z
       .describe("replace (default) sets the subject; add widens the current subject."),
   })
   .refine((config) => (config.from === undefined) !== (config.systems === undefined), {
-    message: "set_subject needs exactly one of from (an artifact) or systems (a list of system ids)",
+    message: "set_subject needs exactly one of from (the result of a step) or systems (a list of system ids)",
   });
 
 export type SetSubjectConfig = z.input<typeof SetSubjectConfigSchema>;

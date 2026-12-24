@@ -99,7 +99,7 @@ describe("previewTarget", () => {
     });
     expect(result.available).toBe(false);
     expect(result.systemCount).toBe(0);
-    expect(result.message).toContain("No plugin");
+    expect(result.message).toContain("No installed plugin");
   });
 
   it("lists matching systems by name, hidden count and part summaries", async () => {

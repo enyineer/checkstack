@@ -796,7 +796,7 @@ function buildTriggerEntries(args: {
             path: "trigger.payload",
             templateRef: "trigger.payload",
             type: "unknown",
-            description: "Trigger payload (no registered schema).",
+            description: "The event that started the run. Its trigger does not list the fields.",
             jsonSchema: {},
           },
         ],
@@ -836,7 +836,7 @@ function buildPayloadUnion(triggers: TriggerInfo[]): VariableEntry {
       path: "trigger.payload",
       templateRef: "trigger.payload",
       type: schemaTypeLabel(only.payloadSchema as JsonSchemaLike),
-      description: "Trigger payload.",
+      description: "The event that started the run.",
       jsonSchema: only.payloadSchema,
       children: entriesFromSchema(
         only.payloadSchema as JsonSchemaLike,
@@ -905,7 +905,7 @@ function buildPayloadUnion(triggers: TriggerInfo[]): VariableEntry {
     templateRef: "trigger.payload",
     type: "object",
     description:
-      "Trigger payload — discriminated union over trigger.event. Fields contributed by only some triggers carry an `Only when …` hint.",
+      "The event that started the run. Its fields depend on the trigger; those of only some triggers say so.",
     jsonSchema: undefined,
     children,
   };
@@ -1270,8 +1270,8 @@ export function resolveVariableScope(
       type: "object",
       description:
         earlierOnly.length > 0
-          ? `Artifacts produced upstream in this run, or by an earlier run for the same ${contextLabel}.`
-          : "Artifacts produced by upstream actions in this run.",
+          ? `Results of earlier steps of this run, or of an earlier run for the same ${contextLabel}.`
+          : "Results of earlier steps of this run.",
       children: artifactEntries,
     });
   }

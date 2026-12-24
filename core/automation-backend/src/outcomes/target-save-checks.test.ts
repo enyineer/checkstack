@@ -232,7 +232,7 @@ describe("collectTargetWarnings", () => {
       reader: fakeReader,
     });
     expect(warnings.map((w) => w.message)).toEqual([
-      expect.stringContaining("501 instances"),
+      expect.stringContaining("501 items"),
     ]);
   });
 

@@ -1,3 +1,4 @@
+import type { ClauseDraft } from "./draft";
 import {
   evaluateBoolean,
   parseCondition,
@@ -10,7 +11,6 @@ import {
   isSubjectTarget,
   joinExplanation,
   type Condition,
-  type ExplanationClause,
   type ExplanationText,
   type NumericStateCondition,
   type OutcomeCondition,
@@ -48,13 +48,13 @@ export interface ConditionExplanation {
    * Every part in document order. `depth` nests them: a part belongs to the
    * closest earlier part with a smaller depth (all / any / not heads).
    */
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 interface Node {
   passed: boolean | undefined;
   error?: string;
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 interface ExplainContext {
@@ -541,7 +541,7 @@ function explainOutcome({
   }
   if (ctx.healthNote) detailParts.push(ctx.healthNote);
 
-  const head: ExplanationClause = {
+  const head: ClauseDraft = {
     expression,
     passed: inspection.passed,
     actual,
@@ -552,7 +552,7 @@ function explainOutcome({
     return { passed: inspection.passed, clauses: [head] };
   }
 
-  const members: ExplanationClause[] = inspection.failing.map((member) => {
+  const members: ClauseDraft[] = inspection.failing.map((member) => {
     const [systemId = member.id, environmentId] = member.id.split("::");
     const environment = environmentId
       ? ` in ${ctx.names({ kind: "environment", id: environmentId })}`

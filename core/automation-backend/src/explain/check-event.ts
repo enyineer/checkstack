@@ -1,9 +1,9 @@
+import type { EventCheckDraft, EventCheckTriggerDraft, ItemDraft } from "./draft";
 import type { FilterRegistry } from "@checkstack/template-engine";
 import { countLabel, extractErrorMessage } from "@checkstack/common";
 import type {
   AutomationDefinition,
   EventCheckResult,
-  ExplanationItem,
   Trigger,
 } from "@checkstack/automation-common";
 import { buildInitialScope } from "../dispatch/scope";
@@ -55,7 +55,7 @@ export interface CheckEventArgs {
  */
 export async function checkEvent(
   args: CheckEventArgs,
-): Promise<EventCheckResult> {
+): Promise<EventCheckDraft> {
   const triggers = args.definition.triggers.filter(
     (t) => args.triggerId === undefined || (t.id ?? deriveTriggerId(t)) === args.triggerId,
   );
@@ -122,9 +122,9 @@ async function checkTrigger({
 }: {
   trigger: Trigger;
   args: CheckEventArgs;
-}): Promise<EventCheckResult["triggers"][number]> {
+}): Promise<EventCheckTriggerDraft> {
   const triggerId = trigger.id ?? deriveTriggerId(trigger);
-  const items: ExplanationItem[] = [];
+  const items: ItemDraft[] = [];
   const registered = args.getTrigger(trigger.event);
   let matched = true;
   const outcomeCheck = args.outcomeChecks?.get(triggerId);
@@ -224,7 +224,7 @@ function checkConditions({
 }: {
   args: CheckEventArgs;
   triggers: readonly Trigger[];
-}): ExplanationItem[] {
+}): ItemDraft[] {
   const first = triggers[0];
   if (!first) return [];
   const scope = scopeFor({ trigger: first, args });

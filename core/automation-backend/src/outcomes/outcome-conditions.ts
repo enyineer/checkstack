@@ -546,7 +546,7 @@ export async function resolveOutcomeSnapshot({
     const uniqueInstances = [...new Set(instanceIds)];
     if (uniqueInstances.length > MAX_OUTCOME_CONDITION_INSTANCES) {
       return fail(
-        `The target selects ${countLabel({ count: uniqueInstances.length, singular: "instance" })}, more than the ${MAX_OUTCOME_CONDITION_INSTANCES} an outcome condition may read. Narrow the target.`,
+        `The target covers ${countLabel({ count: uniqueInstances.length, singular: "item" })}, more than the ${MAX_OUTCOME_CONDITION_INSTANCES} a condition may read. Narrow the target.`,
       );
     }
 

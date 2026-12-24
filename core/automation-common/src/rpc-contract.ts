@@ -464,7 +464,7 @@ export const automationContract = {
 
   listArtifacts: proc({
     docs: {
-      summary: "List automation artifacts across the automations you can read",
+      summary: "List results of an automation across the automations you can read",
       description:
         "Artifacts are the records automation steps produce (an incident opened, a Jira issue filed, a message sent). Each has a key (what it is about, usually a system id) and is open until its type's lifecycle or a close_artifact step closes it. Newest first, keyset-paged with `cursor`.",
       notes: [
@@ -473,10 +473,10 @@ export const automationContract = {
       ],
     },
     ai: {
-      label: "List automation artifacts",
+      label: "List results of an automation",
       effect: "read",
       description:
-        "List automation artifacts (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
+        "List results of an automation (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],

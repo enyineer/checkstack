@@ -1,3 +1,4 @@
+import type { ItemDraft } from "./draft";
 /**
  * "Why did (or would) this outcome trigger fire?" for `checkEvent` /
  * `explainRun`: the outcome gate (`dispatch/outcome-gate.ts`) step by step,
@@ -15,7 +16,6 @@ import { SYSTEM_ACTOR, countLabel, extractErrorMessage, resolveText } from "@che
 import { selectionIds } from "@checkstack/automation-common";
 import type {
   EntityChanged,
-  ExplanationItem,
   OutcomeCheck,
   OutcomeMemberVerdict,
   Target,
@@ -53,7 +53,7 @@ const NOUN: Record<TargetDimension, string> = {
 
 export interface OutcomeTriggerExplanation {
   matched: boolean;
-  items: ExplanationItem[];
+  items: ItemDraft[];
   outcome: OutcomeCheck;
 }
 
@@ -280,7 +280,7 @@ export async function explainOutcomeTrigger({
 }): Promise<OutcomeTriggerExplanation> {
   const behavior = trigger.behavior ?? "each";
   const check: OutcomeCheck = { outcomeId: trigger.event, behavior };
-  const items: ExplanationItem[] = [];
+  const items: ItemDraft[] = [];
   const fail = (title: string, detail?: string, suggestion?: string) => {
     items.push({ kind: "trigger", tone: "error", title, detail, suggestion });
     return { matched: false, items, outcome: check };

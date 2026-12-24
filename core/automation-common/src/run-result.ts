@@ -54,7 +54,8 @@ export const CONDITION_GATE_MESSAGE = "condition gate failed";
 /** Steps that only hold other steps. They repeat a failure from inside. */
 export const CONTAINER_STEP_KINDS = ["choose", "parallel", "repeat", "sequence"] as const;
 
-const isContainer = (kind: string) => CONTAINER_STEP_KINDS.some((container) => container === kind);
+const CONTAINERS: ReadonlySet<string> = new Set(CONTAINER_STEP_KINDS);
+const isContainer = (kind: string) => CONTAINERS.has(kind);
 
 /**
  * The steps that really failed: not a condition that ended the run on purpose,

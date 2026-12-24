@@ -5,13 +5,13 @@
  */
 import { z } from "zod";
 
-export const ExplanationTextSchema = z
-  .union([
-    z.string(),
-    z.array(z.union([z.string(), z.object({ time: z.coerce.date() })])),
-  ])
-  .describe("Plain text, or its parts in order when it contains moments ({ time }).");
-export type ExplanationText = z.infer<typeof ExplanationTextSchema>;
+export const ExplanationPartsSchema = z
+  .array(z.union([z.string(), z.object({ time: z.coerce.date() })]))
+  .describe("The same text in parts, in order, when it contains moments ({ time }).");
+export type ExplanationParts = z.infer<typeof ExplanationPartsSchema>;
+
+/** Text, or its parts when it contains moments. */
+export type ExplanationText = string | ExplanationParts;
 
 /** Write a sentence with moments in it: ``explain`Checked at ${date}.` ``. */
 export function explain(

@@ -1,3 +1,4 @@
+import type { ItemDraft, RunExplanationDraft } from "./draft";
 import type { FilterRegistry } from "@checkstack/template-engine";
 import { countLabel } from "@checkstack/common";
 import type {
@@ -5,7 +6,6 @@ import type {
   AutomationRun,
   AutomationRunStep,
   Condition,
-  ExplanationItem,
   RunExplanation,
   RunResult,
   RunSubject,
@@ -138,9 +138,9 @@ const VERDICT_BY_RESULT: Record<
  * (with the actual values), and for every step what happened, why a failed one
  * failed and what to try. Pure so it is tested without a database.
  */
-export function explainRun(args: ExplainRunArgs): RunExplanation {
+export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
   const { run, steps, definition, filters, displayName, names = noNames } = args;
-  const items: ExplanationItem[] = [];
+  const items: ItemDraft[] = [];
   const triggerName = displayName({ kind: "trigger", id: run.triggerEventId });
   const trigger = findTrigger({ definition, run });
 
@@ -307,7 +307,7 @@ function explainStep({
   step: AutomationRunStep;
   args: ExplainRunArgs;
   scope: Record<string, unknown>;
-}): ExplanationItem {
+}): ItemDraft {
   const title = stepName({ step, displayName: args.displayName });
   const names = args.names ?? noNames;
   const base = { kind: "step" as const, actionPath: step.actionPath };
@@ -316,7 +316,7 @@ function explainStep({
     return conditionGateItem({ step, title, args, scope, base });
   }
   if (step.status === "success" && step.actionKind === "set_subject") {
-    return subjectChangeItem({ step, title, base, names });
+    return subjectChangeItem({ step, base, names });
   }
   if (step.status === "success" && step.actionKind === "find_artifact") {
     const item = findArtifactItem({ step, title, base });
@@ -391,15 +391,13 @@ function describeSubject({ subject, names }: { subject: RunSubject; names: Reade
 /** A step that sets the run's systems: what the run was about before and after. */
 function subjectChangeItem({
   step,
-  title,
   base,
   names,
 }: {
   step: AutomationRunStep;
-  title: string;
   base: { kind: "step"; actionPath: string };
   names: ReaderName;
-}): ExplanationItem {
+}): ItemDraft {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.subject : undefined;
   const change = isRecord(recorded) ? recorded : {};
   const before = normalizeRunSubject(change.before);
@@ -421,7 +419,7 @@ function findArtifactItem({
   step: AutomationRunStep;
   title: string;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem | undefined {
+}): ItemDraft | undefined {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.find : undefined;
   const parsed = FindArtifactStepResultSchema.safeParse(recorded);
   if (!parsed.success) return undefined;
@@ -456,7 +454,7 @@ function closeArtifactItem({
   step: AutomationRunStep;
   title: string;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem | undefined {
+}): ItemDraft | undefined {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.close : undefined;
   const parsed = CloseArtifactStepResultSchema.safeParse(recorded);
   if (!parsed.success) return undefined;
@@ -492,7 +490,7 @@ function conditionGateItem({
   args: ExplainRunArgs;
   scope: Record<string, unknown>;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem {
+}): ItemDraft {
   const condition = findGuardCondition({
     definition: args.definition,
     step,

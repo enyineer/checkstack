@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { RunSubjectSchema } from "./run-subject";
 import { ResourceIdSchema } from "@checkstack/common";
-import { ExplanationTextSchema } from "./explanation-text";
+import { ExplanationPartsSchema } from "./explanation-text";
 
 /**
  * Wire shapes for the plain-language run / event explanations, the
@@ -32,10 +32,13 @@ export const ExplanationClauseSchema = z.object({
     .describe(
       "What the part asks for, as text, e.g. \"above 500\". Only set where `expression` does not already say it.",
     ),
-  detail: ExplanationTextSchema.optional()
+  detail: z
+    .string()
+    .optional()
     .describe(
-      "Extra context for this part, e.g. which clock and timezone a time condition used.",
+      "Extra context for this part, e.g. which clock and timezone a time condition used. Moments are in UTC.",
     ),
+  detailParts: ExplanationPartsSchema.optional(),
   depth: z
     .number()
     .int()
@@ -52,8 +55,10 @@ export type ExplanationClause = z.infer<typeof ExplanationClauseSchema>;
 export const ExplanationItemSchema = z.object({
   kind: z.enum(["run", "trigger", "filter", "condition", "step"]),
   tone: ExplanationToneSchema,
-  title: ExplanationTextSchema.describe("One short line."),
-  detail: ExplanationTextSchema.optional().describe("Plain-language explanation."),
+  title: z.string().describe("One short line. Moments are in UTC."),
+  titleParts: ExplanationPartsSchema.optional(),
+  detail: z.string().optional().describe("Plain-language explanation. Moments are in UTC."),
+  detailParts: ExplanationPartsSchema.optional(),
   suggestion: z
     .string()
     .optional()

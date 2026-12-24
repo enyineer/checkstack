@@ -563,7 +563,7 @@ export function createOpenProblemAction({ handle, loadAutomationName, now = () =
     id: "open_problem",
     label: "Open problem",
     description:
-      "Open a problem (or update the open one) with a title, severity, optional system and environment, and facts. Produces a problem artifact with its id and link.",
+      "Open a problem (or update the open one) with a title, severity, optional system and environment, and facts. Its result is the problem, with its id and link.",
     category: "Problems",
     icon: "CircleExclamationPoint",
     config: new Versioned({ version: 1, schema: openProblemConfigSchema }),
@@ -636,7 +636,7 @@ export function createCloseProblemAction({ handle, loadAutomationName, now = () 
     id: "close_problem",
     label: "Close problem",
     description:
-      "Close the problem an Open problem step opened (same key, system and environment). Produces a problem artifact with its final state.",
+      "Close the problem an Open problem step opened (same key, system and environment). Its result is the problem, with its final state.",
     category: "Problems",
     icon: "CircleCheck",
     config: new Versioned({ version: 1, schema: closeProblemConfigSchema }),

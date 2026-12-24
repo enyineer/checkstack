@@ -1,4 +1,3 @@
-import { midSentence } from "@checkstack/common/host";
 import {
   resolveRoute,
   statusKindOrUndefined,
@@ -98,7 +97,7 @@ export async function readAutomationActivity({
       kind: "automation-run" as const,
       at: run.startedAt,
       title:
-        `${automation.name}: ${midSentence({ text: RUN_RESULT_LABELS[runResult(run)] })}${run.problem ? ` · ${run.problem}` : ""}`.slice(0, 200),
+        `${automation.name}: ${RUN_RESULT_LABELS[runResult(run)].toLowerCase()}${run.problem ? ` · ${run.problem}` : ""}`.slice(0, 200),
       status:
         statusKindOrUndefined(runResultToKind(run)) ?? null,
       actor: automation.name,

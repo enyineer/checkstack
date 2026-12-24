@@ -98,6 +98,7 @@ import {
   groupRunsByAutomation,
 } from "./system-runs.logic";
 import { namesById } from "./outcomes/target-resolver";
+import { finishEventCheck, finishRunExplanation } from "./explain/draft";
 import { explainWithNames } from "./explain/reader-names";
 import { hasFailedStep, loadRunProblems, type ActionName, type RunProblem } from "./run-problem";
 import {
@@ -1196,7 +1197,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           return {
             dimension: input.dimension,
             available: false,
-            message: "No plugin on this instance provides automation targets.",
+            message: "No installed plugin provides anything to pick.",
             options: [],
           };
         }
@@ -1214,7 +1215,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         return {
           available: false,
           message:
-            "No plugin on this instance provides automation targets, so a target matches no systems.",
+            "No installed plugin provides systems to pick, so nothing matches.",
           systems: [],
           systemCount: 0,
           truncated: false,
@@ -1390,7 +1391,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
         subject: loaded.run.subject ?? undefined,
       });
-      return explainWithNames({
+      const draft = await explainWithNames({
         loadNames: readerNames(context),
         explain: (names) =>
           explainRun({
@@ -1404,6 +1405,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             names,
           }),
       });
+      return finishRunExplanation(draft);
     }),
 
     checkEvent: os.checkEvent.handler(async ({ input, context }) => {
@@ -1479,7 +1481,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           payload: picked.payload,
         }),
       });
-      return await explainWithNames({
+      const draft = await explainWithNames({
         loadNames: readerNames(context),
         explain: (names) =>
           checkEvent({
@@ -1495,6 +1497,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             names,
           }),
       });
+      return finishEventCheck(draft);
     }),
 
     getExampleScope: os.getExampleScope.handler(async ({ input }) => {

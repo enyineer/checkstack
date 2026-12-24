@@ -966,7 +966,7 @@ export default createBackendPlugin({
             {
               id: "playground",
               label: "Template playground",
-              subtitle: "Test automation templates against a sample payload",
+              subtitle: "Try automation templates with example values",
               icon: "Beaker",
               route: resolveRoute(automationRoutes.routes.playground),
               gate: { procedure: automationContract.listAutomations },

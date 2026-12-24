@@ -61,10 +61,10 @@ export const automationRoutes = mergeRoutes(
         ia: { parentRoute: "edit", label: "Runs" },
         legacy: ["/automation/:automationId/runs"],
       },
-      /** The automation's Artifacts tab: the records its steps produced. */
+      /** The automation's Results tab: what its steps produced. */
       artifacts: {
         path: "/:automationId/artifacts",
-        ia: { parentRoute: "edit", label: "Artifacts" },
+        ia: { parentRoute: "edit", label: "Results" },
       },
       runDetail: {
         path: "/:automationId/runs/:runId",

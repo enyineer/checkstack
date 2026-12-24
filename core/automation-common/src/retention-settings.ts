@@ -17,13 +17,13 @@ export const RunRetentionSettingsSchema = z.object({
   enabled: field
     .boolean({
       label: "Delete finished runs automatically",
-      description: "Turn off to keep every run and its artifacts.",
+      description: "Turn off to keep every run and its results.",
     })
     .default(true),
   retentionDays: field
     .number({
       label: "Keep runs for",
-      description: "Finished runs and their artifacts older than this are deleted.",
+      description: "Finished runs and their results older than this are deleted.",
       unit: "days",
       integer: true,
       min: 1,
@@ -43,7 +43,7 @@ export const runRetentionSettings = defineSettings({
     get: {
       title: "Get automation run retention",
       description:
-        "Get how long finished automation runs and their artifacts are kept before cleanup.",
+        "Get how long finished automation runs and their results are kept before cleanup.",
     },
     update: {
       title: "Update automation run retention",
