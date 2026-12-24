@@ -185,7 +185,7 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
   it("refuses an unknown user when autoCreateUsers is off, and signs a known one in", async () => {
     state.config = { ...baseConfig, autoCreateUsers: false };
     const refused = await login({ username: "alice", password: ldap.users.alice.password });
-    expect(errorOf(refused)).toContain("auto-creation is disabled");
+    expect(errorOf(refused)).toContain("You have no account here yet");
 
     state.existingEmails.add(ldap.users.alice.mail);
     const accepted = await login({ username: "alice", password: ldap.users.alice.password });

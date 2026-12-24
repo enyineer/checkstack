@@ -5,6 +5,7 @@ import {
   METRICSTREAM_STORY_NAMESPACE,
   METRICSTREAM_STORY_STREAM_KIND,
   metricstreamResource,
+  metricstreamStreamStoryLink,
   pluginMetadata,
 } from "@checkstack/metricstream-common";
 import {
@@ -24,7 +25,6 @@ const messages = defineMessages({
     feeds: "feeds {stream}",
     factFailures: "Failed scrapes in a row",
     factLastError: "Last error",
-    openStream: "Open stream",
     metricStream: "Metric stream",
     scrapeTarget: "Scrape target",
     linkedSystem: "Linked system",
@@ -99,7 +99,7 @@ export function scrapeProblemStory({
     ],
     links: [
       { ...streamLink, label: toStoredText({ ref: messages.metricStream }), role: "subject" },
-      { ...streamLink, label: toStoredText({ ref: messages.openStream }), role: "primary" },
+      metricstreamStreamStoryLink({ streamId, role: "primary" }),
       {
         namespace: TELEMETRY_STORY_NAMESPACE,
         kindId: TELEMETRY_STORY_SOURCE_KIND,

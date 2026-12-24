@@ -151,6 +151,8 @@ describe("MysqlHealthCheckStrategy", () => {
       const call = (mockClient.connect as ReturnType<typeof mock>).mock
         .calls[0]?.[0] as Record<string, unknown>;
       expect(call.ssl).toBeUndefined();
+      // Checks saved before the option existed still sign in to MySQL 8.
+      expect(call.allowPublicKeyRetrieval).toBe(true);
       expect(call.connectTimeout).toBe(1234);
       expect(call.queryTimeout).toBe(1234);
       connected.close();
