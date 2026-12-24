@@ -184,6 +184,7 @@ export type {
   FieldHelpContent,
 } from "./components/FieldHelp.logic";
 export * from "./components/Toggle";
+export { findFieldElement } from "./components/field-element";
 export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
@@ -246,6 +247,7 @@ export {
   EditorSection,
   type EditorSectionDef,
   EditorSectionIndex,
+  EditorSectionJump,
   type EditorSectionIndexProps,
   type EditorSectionProps,
   editorSectionAnchor,
@@ -419,7 +421,6 @@ export {
   type PanelFrame,
   STEP_SELECTED_CLASS,
   StepBadge,
-  type StepBadgeDescription,
   type StepBadgeProps,
   StepList,
   type StepListController,
@@ -440,7 +441,6 @@ export {
   type StepTypePickerTab,
   StepVariablesPanel,
   type StepVariablesPanelProps,
-  describeStepBadge,
   displayOrderOf,
   groupStepTypeOptions,
   matchesStepTypeQuery,

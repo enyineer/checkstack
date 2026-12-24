@@ -3,6 +3,7 @@ import type { Meta, StoryObj } from "@storybook/react";
 import { userEvent, within } from "storybook/test";
 import {
   EditorSectionIndex,
+  EditorSectionJump,
   EditorBody,
   EditorSaveBar,
   EditorSection,
@@ -149,5 +150,45 @@ export const IndexAlone: Story = {
       active="when"
       onJump={() => {}}
     />
+  ),
+};
+
+/** A warning that does not block saving leads to where it is solved. */
+export const WarningWithLink: Story = {
+  render: () => (
+    <div className="bg-background p-6">
+      <div id="warning-systems" tabIndex={-1} />
+      <EditorSaveBar
+        mode="create"
+        createLabel="Create health check"
+        summary={["Checks https://example.com every minute."]}
+        warning="Choose a system, or it will not run yet."
+        warningAnchor="warning-systems"
+        issues={[]}
+        dirty
+        pending={false}
+        onSave={() => {}}
+        onDiscard={() => {}}
+        onCancel={() => {}}
+        onJump={() => {}}
+      />
+    </div>
+  ),
+};
+
+/** On a phone, where the index has no room, one button leads to every section. */
+export const SectionJumpPhone: Story = {
+  globals: { viewport: { value: "phone" } },
+  render: () => (
+    <div className="bg-background p-4">
+      <EditorSectionJump
+        sections={[
+          { id: "what", title: "What", anchor: "jump-what" },
+          { id: "when", title: "When", anchor: "jump-when" },
+        ]}
+        issues={{ when: 1 }}
+        onJump={() => {}}
+      />
+    </div>
   ),
 };

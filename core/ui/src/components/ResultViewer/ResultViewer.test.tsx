@@ -389,13 +389,35 @@ describe("item errors", () => {
           verdict: "failed",
           summary: "Script failed",
           sections: [],
-          itemErrors: [{ itemId: "e1", itemLabel: "Inline script", message: "Disk almost full" }],
+          itemErrors: [{ itemId: "e1", itemLabel: "TypeScript script", message: "Disk almost full" }],
         }}
       />,
     );
     expect(getByLabelText("Check items that failed")).toBeTruthy();
-    expect(getByText("Inline script failed:")).toBeTruthy();
+    expect(getByText("TypeScript script failed:")).toBeTruthy();
     expect(getByText("Disk almost full")).toBeTruthy();
+  });
+});
+
+describe("which rule decided (LATE-16)", () => {
+  it("marks a failed rule, never one that passed", () => {
+    const rule = { field: "statusCode", label: "Status code", operator: "equals" as const, value: 200 };
+    const { getAllByText, getByText } = render(
+      <ResultViewer
+        result={{
+          verdict: "failed",
+          summary: "Down",
+          sections: [],
+          decidedBy: ["bad", "good"],
+          rules: [
+            { ...rule, ruleId: "bad", state: "fail", reason: "mismatch", actual: "503", actualType: "number" },
+            { ...rule, ruleId: "good", state: "pass" },
+          ],
+        }}
+      />,
+    );
+    expect(getAllByText("decided the verdict")).toHaveLength(1);
+    expect(getByText("Got 503.")).toBeTruthy();
   });
 });
 
