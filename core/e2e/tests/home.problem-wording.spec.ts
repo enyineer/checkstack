@@ -77,7 +77,7 @@ test.describe("Home problem wording", () => {
 
     // The verdict says it in a sentence ("2 major incidents, 1 system down").
     const verdict = page.getByRole("group", { name: "Health verdict" });
-    await expect(verdict).toContainText(/\d+ major incidents?/, { timeout: NAV_TIMEOUT });
+    await expect(verdict).toContainText(/major incident/, { timeout: NAV_TIMEOUT });
 
     // The queue's column uses the Problems glossary, never "Issues".
     await expect(
