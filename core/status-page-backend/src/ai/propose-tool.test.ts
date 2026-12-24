@@ -139,7 +139,7 @@ describe("statuspage.propose dry run: a valid draft", () => {
       ],
     });
     expect(result.summary).toBe(
-      'Create status page "Acme status" at /status/acme-public with 2 blocks (statuspage.systemHealth, statuspage.text), unpublished.',
+      'Create status page "Acme status" at /status/acme-public with 2 blocks (System health, Text), unpublished.',
     );
     expect(result.diff).toBeUndefined();
   });
@@ -288,26 +288,24 @@ describe("statuspage.propose dry run: an update shows a before -> after diff", (
       ],
     });
     expect(result.summary).toBe(
-      'Update status page "Acme status": set title, set emailSubscriptionsEnabled, add 1 block, remove 1 block, change 1 block, reorder blocks.',
+      'Update status page "Acme status": set "Title", set "Email subscriptions", add 1 block, remove 1 block, change 1 block, reorder blocks.',
     );
-    expect(result.diff).toEqual([
-      { path: "title", before: "Acme status", after: "Acme platform status" },
-      { path: "emailSubscriptionsEnabled", before: false, after: true },
-      { path: "draftLayout.health.config.systemIds[1]", before: undefined, after: "s-2" },
+    // Labelled as on screen: no block id and no field name reaches the card.
+    expect(result.diff?.map(({ label, before, after }) => ({ label, before, after }))).toEqual([
+      { label: "Title", before: "Acme status", after: "Acme platform status" },
+      { label: "Email subscriptions", before: false, after: true },
+      { label: expect.stringMatching(/^Block System health > /), before: undefined, after: "s-2" },
       {
-        path: "draftLayout.links",
+        label: "Block Links",
         before: undefined,
-        after: {
-          type: "statuspage.links",
-          config: { links: [{ label: "Help", url: "https://example.com" }] },
-        },
+        after: { links: [{ label: "Help", url: "https://example.com" }] },
       },
+      { label: "Block Divider", before: "No settings", after: undefined },
       {
-        path: "draftLayout.rule",
-        before: { type: "statuspage.divider", config: {} },
-        after: undefined,
+        label: "Order of the blocks",
+        before: ["Heading", "System health"],
+        after: ["System health", "Heading"],
       },
-      { path: "draftLayout.order", before: ["intro", "health"], after: ["health", "intro"] },
     ]);
   });
 

@@ -15,7 +15,7 @@ import {
 } from "@checkstack/healthcheck-common";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { z } from "zod";
-import { countLabel } from "@checkstack/common";
+import { countLabel, formatDuration } from "@checkstack/common";
 import {
   buildPreviewDetails,
   type AiPreviewDetail,
@@ -199,13 +199,6 @@ export function draftTargetIssues({
   return issues;
 }
 
-/** "every 60s" style interval for a card row: "1 min", "30 s", "2 h". */
-function formatIntervalSeconds(seconds: number): string {
-  if (seconds % 3600 === 0) return `${seconds / 3600} h`;
-  if (seconds % 60 === 0) return `${seconds / 60} min`;
-  return `${seconds} s`;
-}
-
 /**
  * The readable rows of a health-check proposal for its confirm card: names and
  * labels instead of ids, and the REAL target (each collector's settings, e.g.
@@ -230,7 +223,7 @@ export function healthcheckProposeDetails({
   const rows: AiPreviewDetail[] = [
     { label: "Name", value: input.name },
     { label: "Type", value: strategy.displayName },
-    { label: "Runs every", value: formatIntervalSeconds(input.intervalSeconds) },
+    { label: "Runs every", value: formatDuration({ ms: input.intervalSeconds * 1000 }) },
     ...buildPreviewDetails({
       value: input.config,
       schema: strategy.configSchema as JsonSchemaNode,

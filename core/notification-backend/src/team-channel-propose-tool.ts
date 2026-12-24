@@ -121,25 +121,25 @@ export function createProposeTeamChannelTool({
       }
       const diff: AiFieldDiff[] = [];
       if (current.name !== input.name) {
-        diff.push({ path: "name", before: current.name, after: input.name });
+        diff.push({ path: "name", label: "Name", before: current.name, after: input.name });
       }
       if (current.destination !== destination) {
-        diff.push({ path: "destination", before: current.destination, after: destination });
+        diff.push({ path: "destination", label: "Sends to", before: current.destination, after: destination });
       }
       if (input.enabled !== undefined && input.enabled !== current.enabled) {
-        diff.push({ path: "enabled", before: current.enabled, after: input.enabled });
+        diff.push({ path: "enabled", label: "On", before: current.enabled, after: input.enabled });
       }
       if (
         input.schedule !== undefined &&
         JSON.stringify(input.schedule) !== JSON.stringify(current.schedule)
       ) {
-        diff.push({ path: "schedule", before: current.schedule, after: input.schedule });
+        diff.push({ path: "schedule", label: "When it sends", before: current.schedule, after: input.schedule });
       }
       const reverify =
         current.destination === destination ? "" : " The new address needs a new code.";
       return {
         summary: `Update team channel "${current.name}": ${
-          diff.map((d) => d.path).join(", ") || "no changes"
+          diff.map((d) => d.label).join(", ") || "no changes"
         }.${reverify}`,
         payload: input,
         diff,

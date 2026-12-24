@@ -215,8 +215,14 @@ describe("dashboards.propose", () => {
       },
       existing,
     );
-    expect(preview.summary).toBe('Update dashboard "API": add 1 panel, change 1 panel, set title.');
-    expect(preview.diff?.map((d) => d.path)).toEqual(["title", "panels.b", "panels.a"]);
+    expect(preview.summary).toBe('Update dashboard "API": add 1 panel, change 1 panel, set "Title".');
+    expect(preview.diff?.map((d) => d.path)).toEqual(["title", "panels.a.title", "panels.b"]);
+    // Named by title, never by id.
+    expect(preview.diff?.map((d) => d.label)).toEqual([
+      "Title",
+      "Panel CPU load > Title",
+      "Panel CPU",
+    ]);
   });
 
   it("refuses to move a dashboard to another system", async () => {

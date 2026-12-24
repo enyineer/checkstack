@@ -70,11 +70,38 @@ describe("healthcheck.update tool", () => {
     expect(fns.validateConfiguration).toHaveBeenCalledTimes(1);
     expect(fns.updateConfiguration).not.toHaveBeenCalled();
     expect(preview.summary).toContain("google-com-http");
-    expect(preview.summary).toContain("30s");
+    expect(preview.summary).toContain("every 30 seconds");
     expect(preview.payload).toEqual({ id: "hc1", body: { intervalSeconds: 30 } });
     // The before -> after diff captures exactly what changes.
     expect(preview.diff).toEqual([
-      { path: "intervalSeconds", before: 60, after: 30 },
+      { path: "intervalSeconds", label: "Runs every", before: 60, after: 30 },
+    ]);
+  });
+
+  test("a check item's setting is named after its own form", async () => {
+    const collector = {
+      id: "healthcheck-http.request",
+      displayName: "HTTP request",
+      configSchema: {
+        type: "object",
+        properties: { url: { type: "string", title: "Address" } },
+      },
+      result: { assertable: [], defaults: [] },
+    };
+    const item = (url: string) => [
+      { id: "c1", collectorId: collector.id, config: { url } },
+    ];
+    const { rpcClient } = fakeRpcClient({
+      getConfiguration: mock(() => Promise.resolve({ ...existing, collectors: item("https://a") })),
+      getCollectors: mock(() => Promise.resolve([collector])),
+    });
+    const preview = await createHealthcheckUpdateTool().dryRun!({
+      input: { id: "hc1", body: { collectors: item("https://b") } },
+      principal,
+      rpcClient,
+    });
+    expect(preview.diff).toMatchObject([
+      { label: "HTTP request > Address", before: "https://a", after: "https://b" },
     ]);
   });
 
