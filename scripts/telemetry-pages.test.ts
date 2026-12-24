@@ -70,3 +70,29 @@ describe("the stored error of a source is a message", () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe("logs and patterns on a phone (DEF-15, DEF-58)", () => {
+  it("a log line gives its message a full-width line with two lines of text", () => {
+    const row = read({ file: "core/logstream-frontend/src/components/LogEventRow.tsx" });
+    expect(row).toContain("flex-wrap items-start");
+    expect(row).toContain("w-full min-w-0 font-mono");
+    expect(row).toContain("max-sm:line-clamp-2");
+  });
+
+  it("the patterns list is a table that turns into cards with what matters", () => {
+    const tab = read({ file: "core/logstream-frontend/src/components/tabs/PatternsTab.tsx" });
+    expect(tab).toContain("<DataTable");
+    expect(tab.match(/\bcard: true/g)?.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("the overview of a trace stream speaks of traces and steps (DEF-65)", () => {
+  it("has no span in its words and names the tiles after what they count", () => {
+    const tab = read({ file: "core/tracestream-frontend/src/components/tabs/OverviewTab.tsx" });
+    const words = [...tab.matchAll(/(?:label|title|description)="([^"]+)"|>([^<>{}]+)</g)].map(
+      (match) => (match[1] ?? match[2] ?? "").trim(),
+    );
+    expect(words).toEqual(expect.arrayContaining(["Traces (24h)", "Steps not stored", "Slowest traces"]));
+    expect(words.filter((word) => /\bspans?\b/i.test(word))).toEqual([]);
+  });
+});
