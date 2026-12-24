@@ -46,7 +46,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 - `core.forms.options-resolver` (`@checkstack/frontend-api`): The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings).
 - `core.home.section` (`@checkstack/frontend-api`): A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable).
 - `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), right under the page title and above the rest of the page.
-- `core.home.verdict-warning` (`@checkstack/frontend-api`): Warning chips in the verdict bar (queue lag).
+- `core.home.verdict-warning` (`@checkstack/frontend-api`): Warning chips in the verdict bar (such as "1,204 jobs waiting").
 - `core.page.actions` (`@checkstack/frontend-api`): Small actions every page offers, in its title row before the "..." menu (the navigation plugin's star toggle).
 - `core.settings.shell` (`@checkstack/frontend-api`): The settings shell: ONE filler (contributed by `@checkstack/settings-frontend`) wraps every page under `/settings` with the section nav, search and page gate.
 - `core.shell.app-status` (`@checkstack/frontend-api`): Headless slot mounted ONCE by the app shell.

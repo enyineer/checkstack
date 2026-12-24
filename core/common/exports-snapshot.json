@@ -545,6 +545,7 @@
       "readSystemFilter": "function",
       "readSystemFilterName": "function",
       "registryConfig": "function",
+      "registryEntryName": "function",
       "registryMetaDtoSchema": "const",
       "renderPreviewSummary": "function",
       "replaceAiToolPlaceholders": "function",

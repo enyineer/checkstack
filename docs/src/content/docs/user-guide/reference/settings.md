@@ -47,11 +47,11 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 
 | Page | Address | What it controls |
 | --- | --- | --- |
-| Queue and cache | `/settings/queue-and-cache` | Job queue and shared cache backends with their live state |
+| Queue and cache | `/settings/queue-and-cache` | Where background jobs wait and where short-lived copies of data are kept, with their live state |
 | Plugins | `/settings/plugins` | Installed plugins, installing new ones and the plugin event log |
 | Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
-| Script packages | `/settings/script-packages` | npm packages scripts may import, and the script sandbox policy |
-| Storage | `/settings/storage` | Where Checkstack keeps files: the adapter for small and large files (Postgres, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
+| Script packages | `/settings/script-packages` | npm packages scripts may import, and **Script safety**: what scripts may reach, see and use on the servers |
+| Storage | `/settings/storage` | Where Checkstack keeps files: the place for small and for large files (PostgreSQL, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
 | Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
 | Health check settings | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Stay quiet when a system improves but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
 

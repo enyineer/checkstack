@@ -60,7 +60,7 @@ A neural model takes a few seconds for a whole prompt on 2 to 4 cores, so Checks
 
 - A prompt is split into short chunks (sentences, then clauses of about 3 to 10 words). The first chunk is spoken as soon as it is ready while the next is computed.
 - Every chunk is stored in your shared storage under its engine, voice and text. A fixed prompt such as "Press 1 to acknowledge" is synthesized once for the whole cluster. Fixed texts of a call flow are prepared in the background when you save it; a call then only synthesizes what it fills in (the problem title, the system name).
-- Without shared large-file storage the chunks use the shared platform cache instead.
+- Without a shared place for large files the chunks use the shared platform cache instead.
 
 ### Pronunciations
 
@@ -76,7 +76,7 @@ A word you add applies to every text on every server and replaces the built-in p
 Click **Install** on a card. Nothing is downloaded by your browser or by the server that answered: the click writes one shared setting, and every Checkstack server then downloads its own checksum-verified copy into its data volume (`CHECKSTACK_DATA_DIR`, below `voice/engines/`). The card lists **Your servers** with a requirement check per server (CPU cores, architecture) and the install state of each: **Not installed**, **Installing 40%**, **Ready** or **Failed** with the reason. A failed install is retried every minute.
 
 - A server that is still installing keeps serving normal traffic. It does not place a call that needs the engine; another server that is ready takes the call.
-- With a large-file storage adapter configured (Settings, Storage), one server downloads each file from the internet and shares it with the others. Without one, every server downloads for itself, and the page says so.
+- When large files have a place to go (**Settings > Platform > Storage**), one server downloads each file from the internet and shares it with the others. Without one, every server downloads for itself, and the page says so.
 - Uninstalling removes the setting; every server deletes its copy. The last working voice cannot be removed while a provider that speaks with Checkstack's engines is active.
 
 ## GPL licenses and what you agree to
@@ -121,7 +121,7 @@ Downloads follow the [outbound network settings](/checkstack/user-guide/guides/r
 
 Each local card has **Install without internet access**. It lists the pinned files of the entry (the same URL, SHA-256 and size as the offline bundle). On a computer with internet access download each file, then upload it here:
 
-1. Configure large-file storage first (an S3-compatible bucket or a shared folder in **Settings > Platform > Storage**). Without it the page says so and the upload controls stay disabled.
+1. Choose a place for large files first (an S3-compatible bucket or a shared folder in **Settings > Platform > Storage**). Without it the page says so and the upload controls stay disabled.
 2. Choose the file under its row. The server streams it into the shared storage and checks the pinned SHA-256 and size while writing. A file that does not match is rejected with a clear message and nothing is stored. The row turns **Uploaded** when the file is accepted.
 3. Click **Install** (or **Switch model**). Every server pulls the files from your storage and never contacts the internet.
 

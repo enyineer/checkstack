@@ -29,8 +29,8 @@ const EXCEPTIONS: readonly Exception[] = [
   },
   {
     file: "core/backend-api/src/script-sandbox/wrapper.ts",
-    words: ["namespace"],
-    reason: "Linux namespaces, in the report for the person who sets up the sandbox.",
+    words: ["namespace", "confinement"],
+    reason: "Linux namespaces and what they confine, in the report for the person who sets up the server.",
   },
   {
     file: "core/common/src/capabilities.ts",

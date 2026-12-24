@@ -34,7 +34,7 @@ The page marks the model that fits the CPU of your server with **Recommended for
 
 To turn speech recognition off, click **Uninstall**. Calls stop understanding spoken answers and use key presses; every server deletes its copy.
 
-Installing the model is the same mechanism as every other engine of the library: one shared setting, a checksum-verified download per server (or one download shared through your large-file storage), and no internet access needed when you [upload the files](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/) yourself.
+Installing the model is the same mechanism as every other engine of the library: one shared setting, a checksum-verified download per server (or one download shared through your storage for large files), and no internet access needed when you [upload the files](/checkstack/user-guide/guides/choose-speech-providers-for-voice-calls/) yourself.
 
 > [!NOTE]
 > Upgrading from an earlier release: the model you had selected is imported into the library automatically at the first start, and a model file already on a server's disk is kept (it is checked against its SHA-256 and not downloaded again).

@@ -2716,6 +2716,11 @@ function readSystemFilterName({ searchParams, systemId, }: { searchParams: URLSe
 function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
 ```
 
+### registryEntryName
+```ts
+function registryEntryName({ id, entries, missing, }: { id: string; entries: ReadonlyArray<Pick<RegistryMetaDto, "id" | "label">>; missing: string; }): string
+```
+
 ### registryMetaDtoSchema
 ```ts
 const registryMetaDtoSchema: z.ZodObject<{ id: z.ZodString; label: z.ZodString; description: z.ZodOptional<z.ZodString>; icon: z.ZodOptional<z.ZodType<PluginIcon, unknown, z.core.$ZodTypeInternals<PluginIcon, unknown>>>; docsUrl: z.ZodOptional<z.ZodString>; category: z.ZodOptional<z.ZodString>; order: z.ZodOptional<z.ZodNumber>; deprecated: z.ZodOptional<z.ZodObject<{ reason: z.ZodString; since: z.ZodOptional<z.ZodString>; replacedBy: z.ZodOptional<z.ZodString>; }, z.core.$strip>>; stability: z.ZodOptional<z.ZodEnum<{ stable: "stable"; beta: "beta"; experimental: "experimental"; }>>; since: z.ZodOptional<z.ZodString>; keywords: z.ZodOptional<z.ZodArray<z.ZodString>>; capabilities: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodBoolean, z.ZodNumber, z.ZodString]>>>; }, z.core.$strip>

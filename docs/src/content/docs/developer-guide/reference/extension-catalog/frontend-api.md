@@ -233,7 +233,7 @@ ext.slot(HomeTopSlot, {
 
 ### `core.home.verdict-warning`
 
-Warning chips in the verdict bar (queue lag).
+Warning chips in the verdict bar (such as "1,204 jobs waiting").
 
 - Export: `HomeVerdictWarningSlot` from `@checkstack/frontend-api`
 - Defined in: `core/frontend-api/src/slots.ts`

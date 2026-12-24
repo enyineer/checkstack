@@ -33,8 +33,8 @@ These are about Checkstack itself. Only administrators (holders of the rule) can
 | --- | --- | --- | --- | --- |
 | Telemetry source failing (`telemetry.source-failing`) | Telemetry source | Opens at the third failed pull in a row, closes on a successful pull | 5 min, or the pull interval when longer | Telemetry source read |
 | GitOps sync failing (`gitops.sync-failing`) | GitOps provider | Opens when a sync fails, closes on a successful sync | 15 min, or the sync interval when longer | GitOps provider read |
-| Queue lag (`queue.lag`) | The platform (one problem) | Checked every minute: opens when more jobs are pending than the warning threshold (critical above the critical threshold), closes below it | 5 min | Queue settings read |
-| Script package vulnerability (`script-packages.vulnerability`) | Package and advisory | Opens when an audit finds the advisory, closes when an audit no longer finds it | 0 (closes at once) | Script packages manage |
+| Too many waiting jobs (`queue.lag`) | The platform (one problem) | Checked every minute: opens when more jobs wait than the warning number (critical above the critical number), closes below it | 5 min | Queue settings read |
+| Script package vulnerability (`script-packages.vulnerability`) | Package and advisory | Opens when a security check finds the advisory, closes when a check no longer finds it | 0 (closes at once) | Script packages manage |
 | Webhook deliveries failing (`integration-webhook.delivery-failing`) | Webhook endpoint (scheme, host and port; never the path or query) | Opens after three failed deliveries in a row, closes after a successful delivery | 5 min | Integrations manage |
 
 ## Automation kinds

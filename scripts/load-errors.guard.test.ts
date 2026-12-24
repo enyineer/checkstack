@@ -86,11 +86,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/secrets-frontend/src/pages/SecretDetailPage.tsx",
     "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
   ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
-  ],
   "W2-S": [
     "core/about-frontend/src/AboutPage.tsx",
     "core/pluginmanager-frontend/src/components/SourceForm.tsx",
@@ -139,12 +134,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/satellite-frontend/src/pages/SatelliteListPage.tsx",
     "core/secrets-frontend/src/pages/BackendSetupPage.tsx",
     "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-R": [
-    "core/script-packages-frontend/src/pages/SandboxSettingsPage.tsx",
-    "core/script-packages-frontend/src/pages/ScriptPackagesSettingsPage.tsx",
-    "core/storage-frontend/src/pages/AdapterSetupPage.tsx",
-    "core/storage-frontend/src/pages/StorageOverviewPage.tsx",
   ],
   "W2-S": [
     "core/outbound-proxy-frontend/src/pages/OutboundProxySettingsPage.tsx",

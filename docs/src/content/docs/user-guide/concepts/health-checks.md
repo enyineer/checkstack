@@ -159,7 +159,7 @@ For most checks you only ever see strategies. Collectors come into play when a s
 > [!NOTE]
 > Strategies and collectors are both implemented as plugins. If you do not see the strategy you need (for example, gRPC or RCON), check **Settings > Platform > Plugins** for an off-the-shelf plugin before writing a custom one.
 
-### HTTP egress safety
+### Addresses an HTTP check cannot reach
 
 When the HTTP strategy runs on the core (rather than on a satellite), it applies a secure-by-default egress guard. It resolves the target host to its IP and refuses to connect to the cloud-metadata and link-local ranges (`169.254.0.0/16`, the IPv6 link-local and unique-local ranges that cover `fd00:ec2::254`, and similar), so a check cannot be pointed at `http://169.254.169.254/...` to read instance credentials. IPv6 spellings of a blocked IPv4 address (an IPv4-mapped `::ffff:a9fe:a9fe`, a NAT64 `64:ff9b::a9fe:a9fe`, 6to4, and similar) are recognized and blocked too.
 
