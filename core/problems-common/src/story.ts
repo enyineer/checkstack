@@ -1,5 +1,12 @@
 import { z } from "zod";
-import { StoredTextSchema, stableHash, type StoredText } from "@checkstack/common";
+import {
+  MeasuredValueSchema,
+  StoredTextSchema,
+  measuredValueText,
+  stableHash,
+  type MeasuredValue,
+  type StoredText,
+} from "@checkstack/common";
 
 /**
  * The problem "story": what a problem means in plain language, computed by the
@@ -36,16 +43,42 @@ export type FindingState = z.infer<typeof FindingStateSchema>;
 export const StoryTrendSchema = z.enum(["worse", "same", "better"]);
 export type StoryTrend = z.infer<typeof StoryTrendSchema>;
 
+/** Which direction of a measured value is bad news ("Waiting jobs": higher). */
+export const WorseWhenSchema = z.enum(["higher", "lower"]);
+export type WorseWhen = z.infer<typeof WorseWhenSchema>;
+
+/**
+ * The value a reporter sends for a fact. Send a {@link MeasuredValue}: a time
+ * then follows the viewer's clock, and a number can be compared with the one at
+ * open. Plain text is for values that have no measure (an error code, a name).
+ */
+export type FactValue = MeasuredValue | string;
+
 /** One measured value of an item. Stores only the CURRENT value; the "then" comes from the story at open. */
 export const StoryFactSchema = z.object({
   /** What is measured ("Last sample age"). Facts of the same item are matched by `field.key`. */
   field: StoredTextSchema,
-  /** The current value, already formatted ("786 s"). */
+  /** The current value as text ("5 jobs"). */
   value: z.string().max(STORY_LIMITS.factText),
+  /** The same value with its type, when it has a measure. Show this one if it is there. */
+  measured: MeasuredValueSchema.optional(),
   /** What it should be ("under 60 s"), when there is an expectation. */
   expected: z.string().max(STORY_LIMITS.factText).optional(),
+  /**
+   * The direction that means the problem got worse. Only facts that have it
+   * decide the trend, so leave it out when neither direction is worse.
+   */
+  worseWhen: WorseWhenSchema.optional(),
 });
 export type StoryFact = z.infer<typeof StoryFactSchema>;
+
+/** A fact as a reporter sends it: one value, typed when it has a measure. */
+export type StoryFactInput = Omit<StoryFact, "value" | "measured"> & { value: FactValue };
+
+/** The value of a stored fact to show and to compare: typed, or the text of an old story. */
+export function storyFactValue({ value, measured }: StoryFact): FactValue {
+  return measured ?? value;
+}
 
 export const FindingItemSchema = z.object({
   /** Stable across reports of the same problem (so open and now can be matched). */
@@ -99,7 +132,16 @@ export const ProblemStorySchema = z.object({
   links: z.array(StoryLinkSchema).max(STORY_LIMITS.links),
 });
 export type ProblemStory = z.output<typeof ProblemStorySchema>;
-export type ProblemStoryInput = z.input<typeof ProblemStorySchema>;
+/** An item as a reporter sends it. */
+export type FindingItemInput = Omit<FindingItem, "facts"> & { facts: StoryFactInput[] };
+
+/** A group as a reporter sends it. */
+export type FindingGroupInput = Omit<FindingGroup, "items"> & { items: FindingItemInput[] };
+
+/** A story as a reporter sends it; {@link normalizeStory} makes the stored one. */
+export type ProblemStoryInput = Omit<z.input<typeof ProblemStorySchema>, "findings"> & {
+  findings: FindingGroupInput[];
+};
 
 /** Cut a text to `max` characters, with an ellipsis, never inside a surrogate pair. */
 function cut({ text, max }: { text: string; max: number }): string {
@@ -123,6 +165,14 @@ function cutStoredText(text: StoredText): StoredText {
   };
 }
 
+/** The stored form of a value: always its text, and its type when it has a measure. */
+function storedValue(value: FactValue): Pick<StoryFact, "value" | "measured"> {
+  return {
+    value: cut({ text: measuredValueText({ value }), max: STORY_LIMITS.factText }),
+    ...(typeof value !== "string" && value.type !== "text" && { measured: value }),
+  };
+}
+
 /** A too long id keeps its start and ends in a hash of the whole, so it stays stable and unique. */
 function shortId(id: string): string {
   if (id.length <= STORY_LIMITS.id) return id;
@@ -136,7 +186,7 @@ function shortId(id: string): string {
  * a readable error for a malformed story (a bug in the kind).
  */
 export function normalizeStory({ story }: { story: ProblemStoryInput }): ProblemStory {
-  const capped: ProblemStoryInput = {
+  const capped: z.input<typeof ProblemStorySchema> = {
     ...story,
     headline: cutStoredText(story.headline),
     findings: story.findings.slice(0, STORY_LIMITS.groups).map((group) => ({
@@ -150,10 +200,11 @@ export function normalizeStory({ story }: { story: ProblemStoryInput }): Problem
         ...(item.context && { context: cutStoredText(item.context) }),
         facts: item.facts.slice(0, STORY_LIMITS.factsPerItem).map((fact) => ({
           field: cutStoredText(fact.field),
-          value: cut({ text: fact.value, max: STORY_LIMITS.factText }),
+          ...storedValue(fact.value),
           ...(fact.expected !== undefined && {
             expected: cut({ text: fact.expected, max: STORY_LIMITS.factText }),
           }),
+          ...(fact.worseWhen && { worseWhen: fact.worseWhen }),
         })),
       })),
     })),
@@ -210,9 +261,9 @@ export function storyHasFindings({ story }: { story: ProblemStory | null | undef
 export interface DiffFact {
   field: StoredText;
   /** The value now (absent when the item is gone). */
-  now?: string;
+  now?: FactValue;
   /** The value when the problem opened (absent when it did not exist then). */
-  before?: string;
+  before?: FactValue;
   expected?: string;
   /** `before` and `now` both exist and differ: show "before -> now". */
   changed: boolean;
@@ -234,7 +285,8 @@ export interface DiffGroup {
 }
 
 export interface StoryDiff {
-  trend: StoryTrend;
+  /** Absent when nothing measured says whether it got worse or better. */
+  trend?: StoryTrend;
   groups: DiffGroup[];
   /** Items that fail now (`failing` and `new`). */
   failingNow: number;
@@ -264,6 +316,46 @@ function itemState({
   return failedThen ? "recovered" : "ok";
 }
 
+/** The number a value is compared by; undefined for text and for old, untyped values. */
+function comparable(value: FactValue): { kind: string; at: number } | undefined {
+  if (typeof value === "string" || value.type === "text") return undefined;
+  if (value.type === "time") return { kind: "time", at: Date.parse(value.at) };
+  if (value.type === "duration") return { kind: "duration", at: value.ms };
+  return { kind: `number:${value.unit ?? ""}`, at: value.value };
+}
+
+function sameValue({ a, b }: { a: FactValue; b: FactValue }): boolean {
+  if (typeof a === "string" || typeof b === "string") return a === b;
+  if (a.type === "text" && b.type === "text") return a.text === b.text;
+  const left = comparable(a);
+  const right = comparable(b);
+  return left !== undefined && left.kind === right?.kind && left.at === right.at;
+}
+
+/** How one fact moved, or undefined when it says nothing about better or worse. */
+function factTrend({
+  before,
+  now,
+}: {
+  before: StoryFact | undefined;
+  now: StoryFact;
+}): StoryTrend | undefined {
+  if (!before || !now.worseWhen) return undefined;
+  const then = comparable(storyFactValue(before));
+  const current = comparable(storyFactValue(now));
+  if (!then || !current || then.kind !== current.kind) return undefined;
+  if (current.at === then.at) return "same";
+  return current.at > then.at === (now.worseWhen === "higher") ? "worse" : "better";
+}
+
+/** The trend all moving facts agree on; undefined when they disagree or none is known. */
+function combinedTrend(trends: readonly StoryTrend[]): StoryTrend | undefined {
+  if (trends.length === 0) return undefined;
+  const moved = new Set(trends.filter((trend) => trend !== "same"));
+  if (moved.size === 0) return "same";
+  return moved.size === 1 ? [...moved][0] : undefined;
+}
+
 function diffFacts({
   atOpen,
   later,
@@ -275,21 +367,22 @@ function diffFacts({
   const out: DiffFact[] = [];
   const seen = new Set<string>();
   for (const fact of later?.facts ?? []) {
+    const value = storyFactValue(fact);
     const earlier = thenByKey.get(factKey(fact));
     seen.add(factKey(fact));
     out.push({
       field: fact.field,
-      now: fact.value,
-      ...(earlier ? { before: earlier.value } : {}),
+      now: value,
+      ...(earlier ? { before: storyFactValue(earlier) } : {}),
       ...(fact.expected === undefined ? {} : { expected: fact.expected }),
-      changed: earlier !== undefined && earlier.value !== fact.value,
+      changed: earlier !== undefined && !sameValue({ a: storyFactValue(earlier), b: value }),
     });
   }
   for (const fact of atOpen?.facts ?? []) {
     if (seen.has(factKey(fact))) continue;
     out.push({
       field: fact.field,
-      before: fact.value,
+      before: storyFactValue(fact),
       ...(fact.expected === undefined ? {} : { expected: fact.expected }),
       changed: false,
     });
@@ -304,10 +397,12 @@ function diffFacts({
  * - an item failing at both moments is `failing`; failing now only is `new`;
  *   failing at open only (or gone) is `recovered`; never failing is `ok`;
  * - `before -> now` per fact comes from matching facts by `field.key`;
- * - `trend` compares how many items fail now with how many failed at open
- *   (more: worse, fewer: better, equal: same);
+ * - `trend` compares how many items fail now with how many failed at open (more:
+ *   worse, fewer: better). When the same items still fail, the values that carry
+ *   `worseWhen` decide. It is absent when nothing measured can tell, so a page
+ *   never claims "unchanged" about a number that grew;
  * - a missing `atOpen` (old rows, no story at open) compares against nothing:
- *   no `new` / `recovered`, no `before`, trend `same`.
+ *   no `new` / `recovered`, no `before`, no trend.
  */
 export function diffStories({
   atOpen,
@@ -324,6 +419,7 @@ export function diffStories({
   ];
   const counts = emptyCounts();
   let failingThen = 0;
+  const factTrends: StoryTrend[] = [];
   const groups: DiffGroup[] = groupIds.map((groupId) => {
     const openGroup = openGroups.get(groupId);
     const laterGroup = laterGroups.get(groupId);
@@ -342,6 +438,13 @@ export function diffStories({
         ? itemState({ before: open?.state, now: now?.state })
         : (now?.state === "failing" ? "failing" : "ok");
       if (open?.state === "failing") failingThen += 1;
+      if (atOpen && state === "failing" && open && now) {
+        const thenByKey = new Map(open.facts.map((fact) => [factKey(fact), fact]));
+        for (const fact of now.facts) {
+          const moved = factTrend({ before: thenByKey.get(factKey(fact)), now: fact });
+          if (moved) factTrends.push(moved);
+        }
+      }
       groupCounts[state] += 1;
       counts[state] += 1;
       const source = now ?? open!;
@@ -361,10 +464,12 @@ export function diffStories({
     };
   });
   const failingNow = counts.failing + counts.new;
-  let trend: StoryTrend = "same";
+  let trend: StoryTrend | undefined;
   if (atOpen) {
     if (failingNow > failingThen) trend = "worse";
     else if (failingNow < failingThen) trend = "better";
+    // One recovered while another one started: neither better nor the same.
+    else if (counts.new === 0) trend = combinedTrend(factTrends);
   }
-  return { trend, groups, failingNow, failingThen, counts };
+  return { ...(trend && { trend }), groups, failingNow, failingThen, counts };
 }

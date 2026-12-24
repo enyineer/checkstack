@@ -131,7 +131,7 @@ export function problemEventUpdateText({
 
 const PROBLEM_EVENT_WORDS: Record<string, string> = {
   opened: "Problem opened",
-  reopened: "Problem came back (flapping)",
+  reopened: "Problem came back",
   escalated: "Problem got worse",
   deescalated: "Problem got better",
   closed: "Problem recovered",

@@ -9,10 +9,10 @@ import { pluginMetadata } from "./plugin-metadata";
 export const scriptPackageProblemMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    headline: "Script package {package} has a {severity} security advisory: {advisory}",
-    headlineNoTitle: "Script package {package} has a {severity} security advisory",
-    headlineResolved: "Script package {package} no longer has the advisory: {advisory}",
-    headlineResolvedNoTitle: "Script package {package} no longer has the advisory",
+    headline: "Script package “{package}” has a {severity} security advisory: {advisory}",
+    headlineNoTitle: "Script package “{package}” has a {severity} security advisory",
+    headlineResolved: "Script package “{package}” no longer has the advisory: {advisory}",
+    headlineResolvedNoTitle: "Script package “{package}” no longer has the advisory",
     symptom: "Known security advisory",
     symptomResolved: "Advisory no longer found",
     itemAdvisory: "Advisory in {package}",

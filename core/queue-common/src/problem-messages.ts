@@ -12,6 +12,7 @@ export const queueProblemMessages = defineMessages({
     lagHeadlineCritical: "The job queue is badly behind ({waiting} waiting)",
     lagHeadlineCaughtUp: "The job queue has caught up ({waiting} waiting)",
     lagSymptom: "Too many jobs waiting",
+    lagSymptomCaughtUp: "The waiting jobs were worked off",
     lagItemQueue: "Job queue",
     lagContext: "Checks, syncs and automations run through it",
     factJobsWaiting: "Jobs waiting",

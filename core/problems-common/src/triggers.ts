@@ -54,7 +54,7 @@ export const ProblemTriggerPayloadSchema = z.object({
   closedAt: z.string().nullable().describe("When it closed (ISO 8601), null while it is not over."),
   flapCount: z.number().int(),
   occurrence: z.number().int().describe("How many times this thing has gone wrong (1 = first)."),
-  note: z.string().nullable().describe("The timeline note of the event, e.g. \"warning -> critical\"."),
+  note: z.string().nullable().describe("The timeline note of the event, e.g. \"From warning to critical\"."),
 });
 export type ProblemTriggerPayload = z.infer<typeof ProblemTriggerPayloadSchema>;
 

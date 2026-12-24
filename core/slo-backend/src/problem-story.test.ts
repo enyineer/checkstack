@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { sloBreachProblem } from "@checkstack/slo-common";
@@ -26,7 +26,7 @@ describe("sloBreachProblemStory", () => {
     expect(item.state).toBe("failing");
     expect(resolveStoredText(item.label)).toBe("99.9% availability over 30 days");
     expect(resolveStoredText(item.context!)).toBe("on Checkout");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value }), f.expected])).toEqual([
       ["Availability", "99.82%", "at least 99.9%"],
       ["Error budget left", "-12.346%", "above 0%"],
     ]);

@@ -21,6 +21,7 @@ function createSim({
   recoveryMs = 2 * MIN,
 }: { clear?: "edge" | "quiet"; recoveryMs?: number } = {}) {
   const rows: ProblemRecord[] = [];
+  const notes: string[] = [];
   const sent: Array<{ at: number; message: ProblemMessage; problemId: string }> = [];
   let nextId = 1;
   let mute: MuteRef | null = null;
@@ -35,6 +36,7 @@ function createSim({
       record = decision.record;
       rows[rows.findIndex((r) => r.id === record.id)] = record;
     }
+    for (const event of decision.events) if (event.note) notes.push(event.note);
     for (const m of decision.messages) sent.push({ at, message: m.message, problemId: record.id });
   };
   const current = () => rows.find((r) => r.state !== "closed") ?? null;
@@ -73,6 +75,7 @@ function createSim({
 
   return {
     rows,
+    notes,
     sent,
     report,
     fireTimers,
@@ -86,6 +89,23 @@ function createSim({
     messages: () => sent.map((s) => s.message),
   };
 }
+
+describe("timeline notes", () => {
+  it("use words that fit every kind of problem, not those of a health check", () => {
+    const sim = createSim({ recoveryMs: 2 * MIN });
+    for (const start of [0, 10, 25]) {
+      sim.report(T0 + start * MIN, "bad", "warning");
+      sim.report(T0 + (start + 1) * MIN, "clear", "warning");
+      sim.report(T0 + (start + 2) * MIN, "bad", "critical");
+      sim.report(T0 + (start + 3) * MIN, "clear", "critical");
+    }
+    sim.fireTimers(T0 + 5 * 60 * MIN);
+    expect(sim.notes.length).toBeGreaterThan(5);
+    expect(sim.notes).toContain("From warning to critical");
+    // The opening note is the title, which belongs to the kind.
+    expect(sim.notes.filter((note) => note !== "API failing").join(" | ")).not.toMatch(/\b(fail\w*|pass\w*|healthy|flapp\w*)\b|->/i);
+  });
+});
 
 describe("lifecycle: flapping guard (resolution-3 section 1)", () => {
   it("a check failing 2 min every 20 min for 4 h sends 4 messages in all: opened, recovered, flapping, then one recovered with a summary after the stable window", () => {

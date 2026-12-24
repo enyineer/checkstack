@@ -8,12 +8,13 @@ import { pluginMetadata } from "./plugin-metadata";
 export const satelliteProblemMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    offlineHeadline: "Satellite {name} has not reported for {silence}",
-    offlineHeadlineNever: "Satellite {name} has never reported",
-    backOnlineHeadline: "Satellite {name} is back online",
+    offlineHeadline: "Satellite “{name}” has not reported for {silence}",
+    offlineHeadlineNever: "Satellite “{name}” has never reported",
+    backOnlineHeadline: "Satellite “{name}” is back online",
     symptom: "Stopped sending heartbeats",
     symptomBack: "Heartbeats are arriving again",
     context: "The checks assigned to it are not running",
+    contextBack: "The checks assigned to it run again",
     factLastHeartbeat: "Last heartbeat",
     factSilentFor: "Silent for",
     factRegion: "Region",

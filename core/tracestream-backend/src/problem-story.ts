@@ -12,7 +12,7 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     headline:
-      'Trace stream "{stream}" recorded {count} error spans in one minute, far more than its usual {usual} a minute',
+      "Trace stream “{stream}” recorded {count} error spans in one minute, far more than its usual {usual} a minute",
     symptom: "More error spans than usual",
     item: "Error spans",
     inStream: "in {stream}",
@@ -75,12 +75,13 @@ export function traceSpikeProblemStory({
             facts: [
               {
                 field: toStoredText({ ref: messages.factCount }),
-                value: String(errorSpanCount),
+                value: { type: "number", value: errorSpanCount },
                 expected: `under ${round({ value: threshold })}`,
+                worseWhen: "higher",
               },
               {
                 field: toStoredText({ ref: messages.factUsual }),
-                value: round({ value: trailingAvgPerMinute }),
+                value: { type: "number", value: Number(trailingAvgPerMinute.toFixed(1)) },
               },
             ],
           },

@@ -108,7 +108,7 @@ const maintenanceSection = defineEmbedWidget({
   id: "forEntity",
   surface: "entity-section",
   label: "Maintenance",
-  description: "The maintenance windows on the systems this entity links to.",
+  description: "The maintenance windows on the systems this page is about.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
     procedure: "maintenance.getBulkMaintenancesForSystems",

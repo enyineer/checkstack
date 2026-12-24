@@ -6,7 +6,7 @@ import type { MaintenanceService } from "./service";
 
 /**
  * The `maintenance.window` MUTE SOURCE of the problems platform: an
- * in-progress maintenance window with "Suppress notifications" silences
+ * in-progress maintenance window with "Hold back alerts" silences
  * problems of its systems that OPEN during the window, for their whole life.
  * Problems announced before the window keep their "recovered". When the
  * window changes (completed, closed early, suppression off, a system removed,

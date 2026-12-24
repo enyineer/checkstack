@@ -12,7 +12,7 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     headline:
-      'Log stream "{stream}" logged {count} error lines in one minute, far more than its usual {usual} a minute',
+      "Log stream “{stream}” logged {count} error lines in one minute, far more than its usual {usual} a minute",
     symptom: "More error lines than usual",
     item: "Error and fatal lines",
     inStream: "in {stream}",
@@ -75,12 +75,13 @@ export function logSpikeProblemStory({
             facts: [
               {
                 field: toStoredText({ ref: messages.factCount }),
-                value: String(errorFatalCount),
+                value: { type: "number", value: errorFatalCount },
                 expected: `under ${round({ value: threshold })}`,
+                worseWhen: "higher",
               },
               {
                 field: toStoredText({ ref: messages.factUsual }),
-                value: round({ value: trailingAvgPerMinute }),
+                value: { type: "number", value: Number(trailingAvgPerMinute.toFixed(1)) },
               },
             ],
           },

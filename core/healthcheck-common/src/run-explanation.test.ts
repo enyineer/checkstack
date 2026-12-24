@@ -63,6 +63,27 @@ describe("explainRun", () => {
       "“Player <*> was kicked” pattern: occurrences 1, expected less than 1",
     );
     expect(explanation.headline).not.toContain("occurrenceCount");
+    // The number itself, so a problem can tell a worse value from a better one.
+    expect(explanation.rules[0]?.measured).toEqual({ value: 1, worseWhen: "higher" });
+  });
+
+  it("measures nothing for a rule on equality, where no direction is worse", () => {
+    const entry = storedOccurrence({ count: 1, limit: 1, ruleId: "r-kicked" });
+    const run = {
+      ...playerRun,
+      metadata: {
+        connected: true,
+        collectors: {
+          kicked: {
+            ...entry,
+            _assertions: entry._assertions.map((rule) => ({ ...rule, operator: "equals", value: "0" })),
+          },
+        },
+      },
+    };
+    const [rule] = explainRun({ run, collectors: playerCollectors }).rules;
+    expect(rule?.state).toBe("fail");
+    expect(rule?.measured).toBeUndefined();
   });
 
   it("attributes every rule to its item, failing and deciding first", () => {
