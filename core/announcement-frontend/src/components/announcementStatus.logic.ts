@@ -105,11 +105,16 @@ export const STATUS_BUCKETS: readonly {
   status: AnnouncementStatus;
   label: string;
 }[] = [
-  { status: "active", label: "Active" },
+  { status: "active", label: "Showing now" },
   { status: "scheduled", label: "Scheduled" },
-  { status: "expired", label: "Expired" },
-  { status: "inactive", label: "Inactive" },
+  { status: "expired", label: "Ended" },
+  { status: "inactive", label: "Off" },
 ] as const;
+
+/** The word for one status, the same in the list, its filter and the tiles. */
+export function announcementStatusLabel({ status }: { status: AnnouncementStatus }): string {
+  return STATUS_BUCKETS.find((bucket) => bucket.status === status)?.label ?? status;
+}
 
 /**
  * Tallies a list of announcements into per-status counts. Pure and total: every

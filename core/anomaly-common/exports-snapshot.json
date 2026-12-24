@@ -92,6 +92,7 @@
       "parseFieldPath": "function",
       "pluginMetadata": "const",
       "resolveEffectiveConfig": "function",
+      "roundAnomalyValue": "function",
       "sensitivityFromMultiplier": "function",
       "sensitivityLevelOf": "function",
       "sensitivityMultiplier": "function"

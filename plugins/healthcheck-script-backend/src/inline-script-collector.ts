@@ -193,7 +193,7 @@ const inlineScriptResultSchema = healthResultSchema({
   }).optional(),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Run time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -291,7 +291,7 @@ export const inlineScriptResultContract = defineCollectorResult({
     success: { label: "Success", symptom: "reported a failure", kind: "boolean" },
     message: { label: "Message", symptom: "reported an unexpected message", kind: "string" },
     value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
-    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    executionTimeMs: { label: "Run time", symptom: "ran too long", kind: "duration", unit: "ms" },
     timedOut: { label: "Timed out", symptom: "ran into its time limit", kind: "boolean" },
   },
 });
@@ -337,7 +337,7 @@ export class InlineScriptCollector implements CollectorStrategy<
   typeof inlineScriptAggregatedFields
 > {
   id = "inline-script";
-  label = "Inline script";
+  label = "TypeScript script";
   instanceNoun = { singular: "script", plural: "scripts" };
   description = "Run TypeScript or JavaScript code and check what it returns";
 
@@ -447,11 +447,11 @@ export class InlineScriptCollector implements CollectorStrategy<
       return {
         result: {
           success: false,
-          message: exec.error ?? "Script execution timed out",
+          message: exec.error ?? "The script took too long",
           executionTimeMs,
           timedOut: true,
         },
-        error: exec.error ?? "Script execution timed out",
+        error: exec.error ?? "The script took too long",
       };
     }
 

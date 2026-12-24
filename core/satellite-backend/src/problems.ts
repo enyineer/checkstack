@@ -39,21 +39,20 @@ export function buildSatelliteStory({
   observedAt: Date;
 }): ProblemStoryInput {
   const m = satelliteProblemMessages;
-  const quoted = `'${name}'`;
   const silentMs = lastHeartbeatAt ? Math.max(0, observedAt.getTime() - lastHeartbeatAt.getTime()) : null;
   const silence = silentMs === null ? null : formatDuration({ ms: silentMs, smallest: "min", maxParts: 2 });
   const failing = condition === "bad";
-  let headline = toStoredText({ ref: m.backOnlineHeadline, params: { name: quoted } });
+  let headline = toStoredText({ ref: m.backOnlineHeadline, params: { name } });
   if (failing) {
     headline =
       silence === null
-        ? toStoredText({ ref: m.offlineHeadlineNever, params: { name: quoted } })
-        : toStoredText({ ref: m.offlineHeadline, params: { name: quoted, silence } });
+        ? toStoredText({ ref: m.offlineHeadlineNever, params: { name } })
+        : toStoredText({ ref: m.offlineHeadline, params: { name, silence } });
   }
   const link = (role: "subject" | "primary", ref: typeof m.linkSatellite) => ({
     namespace: "satellite",
     kindId: "satellite",
-    label: toStoredText({ ref, params: { name: quoted } }),
+    label: toStoredText({ ref, params: { name } }),
     resourceType: "satellite.satellite",
     resourceId: satelliteId,
     role,
@@ -68,18 +67,24 @@ export function buildSatelliteStory({
           {
             id: SATELLITE_STORY_IDS.item,
             label: toStoredText({ ref: m.itemName, params: { name } }),
-            context: toStoredText({ ref: m.context }),
+            context: toStoredText({ ref: failing ? m.context : m.contextBack }),
             state: failing ? "failing" : "ok",
             facts: [
               {
                 field: toStoredText({ ref: m.factLastHeartbeat }),
                 value: lastHeartbeatAt
-                  ? `${lastHeartbeatAt.toISOString().slice(0, 16).replace("T", " ")} UTC`
-                  : "Never",
+                  ? { type: "time", at: lastHeartbeatAt.toISOString() }
+                  : m.never.default,
               },
-              ...(silence === null
+              // No `worseWhen`: silence always grows while the satellite is away.
+              ...(silentMs === null || !failing
                 ? []
-                : [{ field: toStoredText({ ref: m.factSilentFor }), value: silence }]),
+                : [
+                    {
+                      field: toStoredText({ ref: m.factSilentFor }),
+                      value: { type: "duration" as const, ms: silentMs },
+                    },
+                  ]),
               { field: toStoredText({ ref: m.factRegion }), value: region },
             ],
           },

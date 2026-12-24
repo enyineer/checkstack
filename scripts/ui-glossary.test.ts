@@ -67,6 +67,26 @@ const EXCEPTIONS: readonly Exception[] = [
     words: ["collector"],
     reason: "OpenTelemetry Collector is the name of a product.",
   },
+  {
+    file: "plugins/healthcheck-kubernetes-backend/src/cronjob-collector.ts",
+    words: ["namespace"],
+    reason: "The names Kubernetes itself uses; the reader looks for them.",
+  },
+  {
+    file: "plugins/healthcheck-kubernetes-backend/src/pods-collector.ts",
+    words: ["namespace", "pod"],
+    reason: "The names Kubernetes itself uses; the reader looks for them.",
+  },
+  {
+    file: "plugins/healthcheck-kubernetes-backend/src/strategy.ts",
+    words: ["pod"],
+    reason: "The names Kubernetes itself uses; the reader looks for them.",
+  },
+  {
+    file: "plugins/healthcheck-kubernetes-backend/src/workload-collector.ts",
+    words: ["namespace", "pod", "replica"],
+    reason: "The names Kubernetes itself uses; the reader looks for them.",
+  },
 ];
 
 type Counts = Record<string, number>;

@@ -25,14 +25,14 @@ export const dependencyTourContribution = defineTourContribution({
       {
         id: "map",
         title: "Open the dependency map",
-        text: "The map draws the systems you can see and the links between them, so you can tell who is affected when something upstream fails.",
+        text: "The map draws the systems you can see and the links between them, so you can tell who is affected when something fails.",
         anchor: navAnchor(dependencyRoutes.routes.map),
         route: dependencyRoutes.routes.map,
       },
       {
         id: "warnings",
         title: "Read the warnings",
-        text: "A system whose upstream is unhealthy is flagged, so you can start at the cause instead of the symptom.",
+        text: "A system is flagged when something it depends on fails, so you can start at the cause instead of the symptom.",
         anchor: navAnchor(dependencyRoutes.routes.map),
       },
       ],

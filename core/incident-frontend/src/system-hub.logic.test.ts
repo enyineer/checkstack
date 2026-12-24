@@ -49,20 +49,18 @@ function incident({
 }
 
 describe("incidentsTabState", () => {
-  it("counts every incident and the unresolved ones as problems", () => {
+  it("counts the open ones only, so the badge is one number", () => {
     expect(
       incidentsTabState({
         incidents: [{ status: "resolved" }, { status: "investigating" }],
         loading: false,
       }),
-    ).toEqual({ visible: true, count: 2, problemCount: 1, loading: false });
+    ).toEqual({ visible: true, problemCount: 1, loading: false });
   });
 
   it("is hidden without incidents", () => {
     expect(incidentsTabState({ incidents: undefined, loading: true })).toEqual({
       visible: false,
-      count: 0,
-      problemCount: 0,
       loading: true,
     });
   });

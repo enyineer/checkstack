@@ -2,7 +2,7 @@ import type {
   ProblemKindHandle,
   ProblemNotifyContext,
 } from "@checkstack/problems-backend-api";
-import { formatDuration, toStoredText } from "@checkstack/common";
+import { toStoredText } from "@checkstack/common";
 import {
   severityImportance,
   type ProblemEvidenceOf,
@@ -76,7 +76,7 @@ export function buildGitopsSyncStory({
 }): ProblemStoryInput {
   const m = gitopsProblemMessages;
   const failing = error !== null;
-  const params = { target: `'${provider.target}'`, host: provider.typeLabel };
+  const params = { target: provider.target, host: provider.typeLabel };
   const link = (role: "subject" | "primary", ref: typeof m.linkProvider) => ({
     namespace: "gitops",
     kindId: "provider",
@@ -110,7 +110,7 @@ export function buildGitopsSyncStory({
                 ? [
                     {
                       field: toStoredText({ ref: m.factSyncEvery }),
-                      value: formatDuration({ ms: provider.syncInterval * 1000, maxParts: 1 }),
+                      value: { type: "duration" as const, ms: provider.syncInterval * 1000 },
                     },
                   ]
                 : []),

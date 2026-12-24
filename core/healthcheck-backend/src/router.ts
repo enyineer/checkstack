@@ -1,4 +1,5 @@
 import type { HeartbeatReader } from "./heartbeat";
+import { readinessText } from "@checkstack/satellite-common";
 import { readStrategyReadiness } from "./strategy-readiness";
 import {
   assertSatellitesCanRun,
@@ -157,6 +158,13 @@ function pickRegistryExtras({ meta }: { meta: RegistryMetaDto }) {
   };
 }
 
+/** The group of a template that does not sit in its strategy's own. */
+function templateCategory({ category }: { category: StrategyTemplate["category"] }) {
+  if (category === undefined) return {};
+  const { id, label, order } = describeStrategyCategory({ category });
+  return { category: id, categoryLabel: label, categoryOrder: order };
+}
+
 /** A strategy's own templates followed by the ones other plugins contributed, as DTOs. */
 function strategyTemplates({
   own,
@@ -170,6 +178,7 @@ function strategyTemplates({
   return all.map((template) => ({
     id: template.id,
     label: resolveText(template.label),
+    ...templateCategory({ category: template.category }),
     description: resolveOptionalText(template.description),
     icon: template.icon,
     featured: template.featuredOrder,
@@ -414,6 +423,8 @@ export const createHealthCheckRouter = (opts: {
         category: category.id,
         categoryLabel: category.label,
         categoryOrder: category.order,
+        connectionIsTheCheck: r.strategy.connectionIsTheCheck,
+        example: resolveText(r.strategy.example),
         templates: strategyTemplates({
           own: r.strategy.templates,
           contributed: opts.contributedTemplates?.({
@@ -422,7 +433,7 @@ export const createHealthCheckRouter = (opts: {
           }),
         }),
         setupInstructions: resolveOptionalText(r.strategy.setupInstructions),
-        ...(state && !state.ready ? { unavailableReason: state.reason.slice(0, 2000) } : {}),
+        ...(state && !state.ready ? { unavailableReason: readinessText({ location: "The Checkstack server", verdict: state }) } : {}),
         configSchema: toJsonSchema(r.strategy.config.schema),
         resultSchema: r.strategy.result
           ? toJsonSchemaWithChartMeta(r.strategy.result.schema)
@@ -479,6 +490,7 @@ export const createHealthCheckRouter = (opts: {
           : undefined,
         allowMultiple: collector.allowMultiple ?? false,
         result: collector.resultContract.toDto(),
+        ...(collector.defaultRulesWhenUnruled ? { defaultRulesWhenUnruled: true } : {}),
       }));
     }),
 
@@ -1220,10 +1232,6 @@ export const createHealthCheckRouter = (opts: {
 
       await assertSatellitesCanRun({
         strategyId: input.strategyId,
-        strategyLabel:
-          resolveText(
-            opts.registry.getStrategy(input.strategyId)?.label ?? input.strategyId,
-          ),
         satelliteIds: input.satelliteId ? [input.satelliteId] : undefined,
         readSatellites: opts.readSatellites,
       });

@@ -11,6 +11,7 @@ import {
   type SystemContact,
   scopeEnvironmentFieldsForCaller } from "@checkstack/catalog-common";
 import { type SignalService } from "@checkstack/signal-common";
+import { deleteMany } from "./services/bulk-delete";
 import { EntityService } from "./services/entity-service";
 import {
   CatalogNameConflictError,
@@ -344,6 +345,17 @@ export const createCatalogRouter = ({
     return { success: true };
   });
 
+  const bulkDeleteSystems = os.bulkDeleteSystems.handler(({ input, context }) =>
+    deleteMany({
+      ids: input.ids,
+      partition: context.bulkAccess?.ids,
+      kind: "System",
+      lock: context.gitopsLock,
+      deleteOne: (id) => writes.deleteSystem({ id, emitHook: context.emitHook }),
+      logger,
+    }),
+  );
+
   const createGroup = os.createGroup.handler(async ({ input, context }) =>
     writes.createGroup({
       data: { name: input.name, metadata: input.metadata },
@@ -372,6 +384,17 @@ export const createCatalogRouter = ({
     await writes.deleteGroup({ id: input.id, emitHook: context.emitHook });
     return { success: true };
   });
+
+  const bulkDeleteGroups = os.bulkDeleteGroups.handler(({ input, context }) =>
+    deleteMany({
+      ids: input.ids,
+      partition: context.bulkAccess?.ids,
+      kind: "Group",
+      lock: context.gitopsLock,
+      deleteOne: (id) => writes.deleteGroup({ id, emitHook: context.emitHook }),
+      logger,
+    }),
+  );
 
   const reorderGroups = os.reorderGroups.handler(async ({ input, context }) => {
     await writes.reorderGroups({
@@ -651,6 +674,17 @@ export const createCatalogRouter = ({
     },
   );
 
+  const bulkDeleteEnvironments = os.bulkDeleteEnvironments.handler(({ input, context }) =>
+    deleteMany({
+      ids: input.ids,
+      partition: context.bulkAccess?.ids,
+      kind: "Environment",
+      lock: context.gitopsLock,
+      deleteOne: (id) => writes.deleteEnvironment({ id, emitHook: context.emitHook }),
+      logger,
+    }),
+  );
+
   // Org-wide setting: authorized by the GLOBAL environment-manage rule only
   // (contract declares `instanceAccess: { global: true }`). Not GitOps-locked:
   // the default flag is an org preference, not part of an environment's
@@ -721,6 +755,7 @@ export const createCatalogRouter = ({
     createSystem,
     updateSystem,
     deleteSystem,
+    bulkDeleteSystems,
     listSystemContacts,
     addSystemContact,
     removeSystemContact,
@@ -731,6 +766,7 @@ export const createCatalogRouter = ({
     createGroup,
     updateGroup,
     deleteGroup,
+    bulkDeleteGroups,
     reorderGroups,
     addSystemToGroup,
     removeSystemFromGroup,
@@ -739,6 +775,7 @@ export const createCatalogRouter = ({
     createEnvironment,
     updateEnvironment,
     deleteEnvironment,
+    bulkDeleteEnvironments,
     setDefaultEnvironment,
     setSystemEnvironments,
     listSystemEnvironments,

@@ -62,7 +62,8 @@ describe("story persistence in the lifecycle", () => {
   it("freezes the story at open and keeps it as latest", () => {
     const record = open(report({ story: story(["a", "b"]) }));
     expect(record.storyAtOpen?.findings[0]!.items).toHaveLength(2);
-    expect(record.storyLatest?.trend).toBe("same");
+    // Nothing measured yet: no trend is claimed.
+    expect(record.storyLatest?.trend).toBeUndefined();
     expect(record.storyAtClose).toBeNull();
   });
 
@@ -161,17 +162,18 @@ describe("effective story on the read side", () => {
   it("reads latest while not closed and the closing story once closed", () => {
     const latest = story(["a"]);
     const atClose = story([], ["a"]);
-    expect(effectiveStory({ row: row({ storyLatest: latest }) })).toBe(latest);
+    expect(effectiveStory({ row: row({ storyLatest: latest }) })).toEqual(latest);
     expect(
       effectiveStory({
         row: row({ state: "closed", closedAt: T0, storyLatest: latest, storyAtClose: atClose }),
       }),
-    ).toBe(atClose);
+    ).toEqual(atClose);
   });
 
   it("exposes the trend on the summary and never a raw kind id for an unregistered kind", () => {
     const summary = rowToSummary({
-      row: row({ storyLatest: { ...story(["a"]), trend: "worse" } }),
+      // An older release stored "same" for it; the stories themselves decide.
+      row: row({ storyAtOpen: story(["a"]), storyLatest: { ...story(["a", "b"]), trend: "same" } }),
       labels: { labelOf: () => undefined },
     });
     expect(summary.trend).toBe("worse");

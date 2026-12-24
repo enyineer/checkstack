@@ -58,6 +58,10 @@ export interface MarkdownEditorProps {
   rows?: number;
   id?: string;
   disabled?: boolean;
+  /** Red border and `aria-invalid`; show the reason in a `FormError` below. */
+  invalid?: boolean;
+  /** Id of the element that explains the problem. */
+  ariaDescribedBy?: string;
   /** Formatting toolbar above the textarea. On by default. */
   showToolbar?: boolean;
   /**
@@ -130,6 +134,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
   rows = 4,
   id,
   disabled = false,
+  invalid = false,
+  ariaDescribedBy,
   showToolbar = true,
   onMentionSearch,
   className,
@@ -319,6 +325,7 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
     <div
       className={cn(
         "rounded-md border border-input bg-background overflow-hidden",
+        invalid && "border-destructive",
         className,
       )}
     >
@@ -410,6 +417,8 @@ export const MarkdownEditor: React.FC<MarkdownEditorProps> = ({
                 className="rounded-none border-0 focus:ring-0"
                 style={{ minHeight }}
                 {...comboboxAnchorProps}
+                aria-invalid={invalid ? true : undefined}
+                aria-describedby={invalid ? ariaDescribedBy : undefined}
               />
             </div>
           </PopoverAnchor>

@@ -194,7 +194,7 @@ export const DISPLAY_MODE_CHOICES: ReadonlyArray<{
   {
     value: "dashboard",
     label: DISPLAY_MODE_LABELS.dashboard,
-    description: "A card at the top of Home and in the Announcements dashboard widget.",
+    description: "A card at the top of Home, and in the Announcements panel of your dashboards.",
   },
 ];
 
@@ -233,7 +233,7 @@ export function placementSummary({ draft }: { draft: AnnouncementDraft }): strin
   return `${where ?? draft.displayMode}, for ${draft.visibility === "all" ? "everyone" : "signed-in users"}`;
 }
 
-/** The lifecycle the draft lands in once saved (Active, Scheduled, ...). */
+/** The lifecycle the draft lands in once saved (Showing now, Scheduled, ...). */
 export function draftStatus({
   draft,
   now,

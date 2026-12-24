@@ -17,8 +17,7 @@ import { listRow } from "./support/lists";
  * /health-checks/:id (the one-page editor), /health-checks/runs.
  *
  * The "Website or API" type adds an HTTP request item that needs a URL. The
- * create tests remove that item, so a check is valid to save with just a Name
- * and nothing depends on the request form's field widgets.
+ * checks are saved without a system, so nothing is ever requested.
  */
 test.describe.configure({ mode: "serial" });
 
@@ -60,16 +59,15 @@ test.describe("health checks", () => {
     await page
       .getByRole("radio", { name: /Website or API/ })
       .click({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: /^Remove / }).click();
 
     // No target, no name: Save stays enabled and lists the blocker on press.
-    const saveButton = page.getByRole("button", { name: "Save without running" });
+    const saveButton = page.getByRole("button", { name: "Create health check" });
     await expect(saveButton).toBeEnabled();
     await saveButton.click();
     await expect(page.getByRole("button", { name: "Enter a name" })).toBeVisible();
 
     // Typing a name clears the blocker.
-    await page.getByLabel("Name").fill(checkName);
+    await page.getByRole("textbox", { name: /^Name\b/ }).fill(checkName);
     await expect(page.getByRole("button", { name: "Enter a name" })).toBeHidden();
   });
 
@@ -80,10 +78,10 @@ test.describe("health checks", () => {
     await page
       .getByRole("radio", { name: /Website or API/ })
       .click({ timeout: NAV_TIMEOUT });
-    await page.getByRole("button", { name: /^Remove / }).click();
-    await page.getByLabel("Name").fill(checkName);
+    await page.getByRole("combobox", { name: /^URL\b/ }).fill("https://shop.example.com");
+    await page.getByRole("textbox", { name: /^Name\b/ }).fill(checkName);
 
-    await page.getByRole("button", { name: "Save without running" }).click();
+    await page.getByRole("button", { name: "Create health check" }).click();
 
     // Create hands over to the edit route of the new check.
     await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, {

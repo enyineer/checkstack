@@ -56,7 +56,7 @@ const sessionResultSchema = healthResultSchema({
   ehloCode: healthResultNumber({ "x-chart-label": "EHLO code" }).optional(),
   capabilities: healthResultArray({
     "x-chart-type": "text",
-    "x-chart-label": "Capabilities",
+    "x-chart-label": "Server features",
     "x-anomaly-enabled": false,
   }).optional(),
   supportsStarttls: healthResultBoolean({
@@ -149,7 +149,7 @@ export const sessionResultContract = defineCollectorResult({
     bannerCode: { label: "Banner code", symptom: "got an unexpected banner code", kind: "number" },
     banner: { label: "Banner", symptom: "sent an unexpected banner", kind: "string" },
     ehloCode: { label: "EHLO code", symptom: "got an unexpected EHLO reply", kind: "number" },
-    capabilities: { label: "Capabilities", symptom: "offers unexpected capabilities", kind: "list" },
+    capabilities: { label: "Server features", symptom: "offers unexpected capabilities", kind: "list" },
     supportsStarttls: { label: "Offers STARTTLS", symptom: "does not offer STARTTLS", kind: "boolean" },
     starttlsCode: { label: "STARTTLS reply code", symptom: "got an unexpected STARTTLS reply", kind: "number" },
     authMechanisms: { label: "AUTH mechanisms", symptom: "offers unexpected sign-in mechanisms", kind: "list" },

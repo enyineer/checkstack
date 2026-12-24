@@ -1,6 +1,6 @@
 import { resolveRoute } from "@checkstack/common";
 import {
-  usePluginClient,
+  readyData, usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
 import type { SystemTabSectionsSlot } from "@checkstack/catalog-common";
@@ -27,6 +27,10 @@ export function TraceSystemLinksCard({ system }: SlotProps) {
   const read = client.listStreamsForSystem.useGatedQuery({
     systemId: system.id,
   });
+  // false-all-clear-safe: a failed or denied read shows no statement at all.
+  const statuses = readyData(
+    client.listLinkedStreamStatuses.useGatedQuery({ systemIds: [system.id] }),
+  )?.matches;
 
   // A failed read says so (the card would otherwise self-hide as if nothing
   // were linked); denied / loading render nothing.
@@ -46,6 +50,7 @@ export function TraceSystemLinksCard({ system }: SlotProps) {
       title="Traces"
       icon={Waypoints}
       streams={read.data.streams}
+      statuses={statuses}
       buildHref={(streamId) =>
         resolveRoute(tracestreamRoutes.routes.detail, { streamId })
       }

@@ -1,5 +1,5 @@
-import { loadErrorText } from "@checkstack/common";
-import type React from "react";
+import { countLabel, loadErrorText } from "@checkstack/common";
+import React from "react";
 import { Link } from "react-router";
 import {
   usePluginClient,
@@ -16,13 +16,19 @@ import {
   Card,
   DynamicIcon,
   EmptyState,
-  LoadingSpinner,
+  LoadingSkeleton,
+  MetaLine,
+  Pagination,
+  QueryErrorState,
   SectionCardAction,
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
   SectionCardSkeletonRows,
   StatusBadge,
+  StatusGlyph,
+  cn,
+  focusRing,
   formatRelativeTime,
 } from "@checkstack/ui";
 import {
@@ -32,8 +38,8 @@ import {
 import {
   problemOpenedWording,
   problemSeverityLabel,
+  problemSeverityStatus,
   problemStateLabel,
-  problemStateStatus,
   isHeadlineRedundant,
 } from "../logic/problem-display.logic";
 
@@ -48,7 +54,9 @@ export interface ProblemsListProps {
   /** Default: open, recovering and flapping. */
   states?: ProblemState[];
   kindIds?: string[];
-  /** Rows to show (max 200). */
+  /** Only problems with this text in their title. */
+  search?: string;
+  /** Rows to show, or rows per page when the list is not embedded (max 200). */
   limit?: number;
   /**
    * Shown when nothing matches. When the read is filtered to what the caller
@@ -88,6 +96,7 @@ export function ProblemsList({
   environmentId,
   states,
   kindIds,
+  search,
   limit = 50,
   emptyTitle = "No problems",
   emptyDescription = "Nothing is failing here right now.",
@@ -97,13 +106,21 @@ export function ProblemsList({
   countView = "all",
 }: ProblemsListProps) {
   const client = usePluginClient(ProblemsApi);
-  const read = client.listProblems.useGatedQuery({
-    limit,
-    offset: 0,
+  const filters = {
     ...(systemIds ? { systemIds } : {}),
     ...(environmentId === undefined ? {} : { environmentId }),
     ...(states ? { states } : {}),
     ...(kindIds ? { kindIds } : {}),
+    ...(search ? { search } : {}),
+  };
+  // The page belongs to the filters it was opened under: other filters start on page 1.
+  const filterKey = JSON.stringify(filters);
+  const [paging, setPaging] = React.useState({ filterKey, page: 1 });
+  const page = paging.filterKey === filterKey ? paging.page : 1;
+  const read = client.listProblems.useGatedQuery({
+    limit,
+    offset: (page - 1) * limit,
+    ...filters,
   });
 
   // A caller who may not read problems (a guest) gets no list at all.
@@ -112,7 +129,7 @@ export function ProblemsList({
     return embedded ? (
       <SectionCardSkeletonRows rows={2} ariaLabel="Loading problems" />
     ) : (
-      <LoadingSpinner />
+      <LoadingSkeleton kind="table" />
     );
   }
   // A failed read is not "nothing is wrong": never render the empty state for it.
@@ -132,13 +149,19 @@ export function ProblemsList({
       );
     }
     return (
-      <p className="text-sm text-muted-foreground" role="status">
-        {loadErrorText({ thing: "the problems" })}
-      </p>
+      <QueryErrorState
+        error={read.error}
+        resource="the problems"
+        onRetry={() => void read.refetch()}
+      />
     );
   }
   const data = read.data;
   const problems = data.problems;
+  // The last rows of this page closed while it was open: go to the page that is last now.
+  if (problems.length === 0 && data.total > 0 && page > 1) {
+    setPaging({ filterKey, page: Math.min(page - 1, Math.ceil(data.total / limit)) });
+  }
   if (problems.length === 0) {
     const title = scopedEmptyTitle({ title: emptyTitle, scope: read.scope });
     if (embedded) return <SectionCardMessage>{title}.</SectionCardMessage>;
@@ -170,17 +193,8 @@ export function ProblemsList({
               }
               title={problem.title}
               // The kind is in the icon and usually the title; the meta line adds only the severity.
-              secondary={problemSeverityLabel({ severity: problem.severity })}
-              trailing={
-                <StatusBadge
-                  status={problemStateStatus({
-                    state: problem.state,
-                    severity: problem.severity,
-                  })}
-                  size="sm"
-                  label={problemStateLabel({ state: problem.state })}
-                />
-              }
+              secondary={<SeverityMark problem={problem} />}
+              trailing={<StateBadge problem={problem} />}
             />
           ))}
         </SectionCardList>
@@ -211,12 +225,14 @@ export function ProblemsList({
             }
           />
         ))}
-        {data.total > problems.length && (
-          <p className="px-4 py-2 text-xs text-muted-foreground">
-            Showing {problems.length} of {data.total}.
-          </p>
-        )}
       </Card>
+      {data.total > limit && (
+        <Pagination
+          page={page}
+          totalPages={Math.ceil(data.total / limit)}
+          onPageChange={(next) => setPaging({ filterKey, page: next })}
+        />
+      )}
     </div>
   );
 }
@@ -236,6 +252,33 @@ export function scopedEmptyTitle({
   return scope === "visible" ? `${title} you can see` : title;
 }
 
+/** How bad it is: the one colored thing in a row. A closed problem needs nobody, so it has no color. */
+function SeverityMark({ problem }: { problem: ProblemSummary }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap" data-testid="problem-severity">
+      <StatusGlyph
+        status={
+          problem.state === "closed"
+            ? "neutral"
+            : problemSeverityStatus({ severity: problem.severity })
+        }
+      />
+      {problemSeverityLabel({ severity: problem.severity })}
+    </span>
+  );
+}
+
+function StateBadge({ problem, className }: { problem: ProblemSummary; className?: string }) {
+  return (
+    <StatusBadge
+      status="neutral"
+      size="sm"
+      className={className}
+      label={problemStateLabel({ state: problem.state })}
+    />
+  );
+}
+
 function ProblemRow({
   problem,
   showAllEnvironments,
@@ -245,16 +288,16 @@ function ProblemRow({
 }) {
   const t = useText();
   const headlineText = problem.headline ? t(problem.headline) : "";
-  const headline = isHeadlineRedundant({
-    title: problem.title,
-    headline: headlineText,
-  })
-    ? undefined
-    : headlineText;
+  // What is wrong stops being news once the problem is closed.
+  const headline =
+    problem.state === "closed" ||
+    isHeadlineRedundant({ title: problem.title, headline: headlineText })
+      ? undefined
+      : headlineText;
   return (
     <Link
       to={problem.href}
-      className="flex items-start gap-3 px-4 py-3 hover:bg-hover sm:items-center"
+      className={cn("flex items-start gap-3 px-4 py-3 hover:bg-hover sm:items-center", focusRing)}
       data-problem-id={problem.id}
     >
       <DynamicIcon
@@ -269,41 +312,27 @@ function ProblemRow({
         </p>
         {headline && (
           <p
-            className="truncate text-xs text-foreground"
+            className="line-clamp-2 text-xs text-foreground [overflow-wrap:anywhere] sm:line-clamp-1"
             data-testid="problem-row-headline"
           >
             {headline}
           </p>
         )}
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            {problemSeverityLabel({ severity: problem.severity })} ·{" "}
-            {problemOpenedWording({ problem }).verb}{" "}
-            {formatRelativeTime(problem.openedAt)}
-            {problem.flapCount > 0 ? ` · flapped ${problem.flapCount}x` : ""}
-          </span>
-          {/* Phone: the state sits on the meta line instead of squeezing the title. */}
-          <StatusBadge
-            status={problemStateStatus({
-              state: problem.state,
-              severity: problem.severity,
-            })}
-            size="sm"
-            className="sm:hidden"
-            label={problemStateLabel({ state: problem.state })}
+        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <MetaLine
+            className="text-xs"
+            facts={[
+              <SeverityMark key="severity" problem={problem} />,
+              `${problemOpenedWording({ problem }).verb} ${formatRelativeTime(problem.openedAt)}`,
+              problem.flapCount > 0 && `came back ${countLabel({ count: problem.flapCount, singular: "time" })}`,
+            ]}
           />
-        </p>
+          {/* Phone: the state sits on the meta line instead of squeezing the title. */}
+          <StateBadge problem={problem} className="sm:hidden" />
+        </div>
       </div>
       {showAllEnvironments && <Badge variant="outline">All environments</Badge>}
-      <StatusBadge
-        status={problemStateStatus({
-          state: problem.state,
-          severity: problem.severity,
-        })}
-        size="sm"
-        className="hidden sm:inline-flex"
-        label={problemStateLabel({ state: problem.state })}
-      />
+      <StateBadge problem={problem} className="hidden sm:inline-flex" />
     </Link>
   );
 }

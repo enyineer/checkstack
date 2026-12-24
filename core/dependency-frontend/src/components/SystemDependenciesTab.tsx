@@ -16,7 +16,7 @@ export const SystemDependenciesTab: React.FC<Props> = ({
   canManageSystem,
 }) => {
   if (canManageSystem) {
-    return <DependencyEditor systemId={system.id} />;
+    return <DependencyEditor systemId={system.id} systemName={system.name} />;
   }
   return <SystemDependenciesPanel system={system} />;
 };

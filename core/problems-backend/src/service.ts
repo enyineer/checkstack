@@ -512,6 +512,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
           ...(input.includeUnscoped === undefined ? {} : { includeUnscoped: input.includeUnscoped }),
           ...(input.since ? { since: input.since } : {}),
           ...(input.withoutSystem ? { withoutSystem: true } : {}),
+          ...(input.search ? { search: input.search } : {}),
           ...(input.changedSince ? { changedSince: input.changedSince } : {}),
         },
         limit: input.limit,
@@ -747,7 +748,7 @@ export function createProblemsService({ registry }: { registry: ProblemsRegistry
         problemId: id,
         userId,
         onlyIfUnset,
-        note: () => (name === null ? "Responder cleared" : `Responder: ${name}`),
+        note: () => (name === null ? "Nobody is handling it" : `${name} is handling it`),
         now: runtime.now(),
       });
       if (!result) throw new ORPCError("NOT_FOUND", { message: "Problem not found" });

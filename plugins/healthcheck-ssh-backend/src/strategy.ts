@@ -52,16 +52,14 @@ export const sshConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection fields: support `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. The auth secrets stay `secret()` (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "server.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "SSH server hostname.",
-    ),
-  port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("SSH port"),
+    .describe("The name or IP address of the server."),
+  port: configNumber({ "x-destination": true }).int().min(1).max(65_535).default(22).describe("Usually 22."),
   username: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "SSH username.",
+      "The user the check signs in as.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
@@ -208,6 +206,8 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "SSH";
   description = "Connect to a server over SSH and run a command";
   category = StrategyCategory.INFRASTRUCTURE;
+  connectionIsTheCheck = true;
+  example = "a command to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

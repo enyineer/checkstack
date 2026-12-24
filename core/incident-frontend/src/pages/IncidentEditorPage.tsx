@@ -10,7 +10,7 @@ import {
   usePluginQueryInvalidation,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute, CHANGES_SAVED, editorTitle } from "@checkstack/common";
+import { userFacingErrorText, resolveRoute, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import {
   IncidentSeverityEnum,
   incidentAccess,
@@ -117,7 +117,7 @@ function EditIncident({ incidentId }: { incidentId: string }) {
   if (isObjectMissing(read)) return notFound;
   if (read.state === "loading" || read.state === "idle") {
     return (
-      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })} loading>
+      <PageLayout title={editorTitle({ kind: "incident", mode: "edit" })} maxWidth="full" loading loadingKind="form">
         <div />
       </PageLayout>
     );
@@ -284,7 +284,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
   const saveFailure = mutation.error;
   const saveError =
     saveFailure && submitAttempted && !ownerTeamError
-      ? extractErrorMessage(saveFailure, "Could not save.")
+      ? userFacingErrorText({ error: saveFailure })
       : undefined;
   const severityLabel = incidentSeverityLabel({ severity: draft.severity });
 
@@ -346,7 +346,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
               onChange={(event) => update({ title: event.target.value })}
               onBlur={() => setTouched((prev) => ({ ...prev, title: true }))}
               placeholder="Checkout API degraded"
-              aria-invalid={Boolean(showError("title"))}
+              aria-invalid={showError("title") ? true : undefined}
               aria-describedby={showError("title") ? "incident-title-error" : undefined}
             />
             <FormError id="incident-title-error" className="text-xs">
@@ -425,7 +425,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
             <p className="text-xs text-muted-foreground">
               {draft.healthOverride === "none"
                 ? "Health checks decide the systems' status. Override it for issues no check can detect."
-                : `The systems show as ${presentIncidentHealthOverride(draft.healthOverride).label.toLowerCase()} on status pages, dashboards and the dependency map until the incident is resolved. A check reporting a worse status still wins.`}
+                : `The systems show as ${presentIncidentHealthOverride(draft.healthOverride).label.toLowerCase()} on status pages, on dashboards and on the dependency map until the incident is resolved. A check reporting a worse status still wins.`}
             </p>
           </div>
         </EditorSection>
@@ -435,8 +435,8 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
           description="Avoid a flood of alerts for a problem you already know about."
           summary={
             draft.suppressNotifications
-              ? "Health notifications paused while open"
-              : "Notifications sent as usual"
+              ? "Alerts held back while open"
+              : "Alerts sent as usual"
           }
         >
           {/* The same toggle as the maintenance editor. */}
@@ -447,7 +447,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
               onCheckedChange={(suppressNotifications) => update({ suppressNotifications })}
             />
             <div>
-              <Label htmlFor="suppress-notifications">Suppress notifications</Label>
+              <Label htmlFor="suppress-notifications">Hold back alerts</Label>
               <p className="mt-1 text-xs text-muted-foreground">
                 Don&apos;t send alerts about these systems while this incident is open (health
                 changes and effects on systems that depend on them).
@@ -481,7 +481,7 @@ function IncidentEditorForm(props: IncidentEditorFormProps) {
           mode={mode}
           createLabel="Report incident"
           summary={incidentSaveSummary({ mode, draft, fromProblemCount: fromProblemIds.length })}
-          issues={submitAttempted ? issues : []}
+          issues={issues}
           dirty={dirty}
           pending={mutation.isPending}
           onSave={save}

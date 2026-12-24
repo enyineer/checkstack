@@ -179,7 +179,12 @@ function minutes(ms: number): string {
   return `${h} h`;
 }
 
-/** "flapped 6 times in 2 h" for the recovered message and the timeline. */
+/** ", 3 times so far" from the second return on. */
+function soFar({ flapCount }: { flapCount: number }): string {
+  return flapCount > 1 ? `, ${flapCount} times so far` : "";
+}
+
+/** "came back 6 times in 2 h" for the recovered message and the timeline. */
 export function flapSummary({
   record,
   until,
@@ -189,7 +194,7 @@ export function flapSummary({
 }): string | null {
   if (record.flapCount === 0 || !record.flapStartedAt) return null;
   const times = record.flapCount === 1 ? "once" : countLabel({ count: record.flapCount, singular: "time" });
-  return `flapped ${times} in ${minutes(until.getTime() - record.flapStartedAt.getTime())}`;
+  return `came back ${times} in ${minutes(until.getTime() - record.flapStartedAt.getTime())}`;
 }
 
 /**
@@ -205,8 +210,9 @@ export function withTrend({
   atOpen: ProblemStory | null;
 }): ProblemStory | null {
   if (!story) return null;
+  const { trend: _previous, ...rest } = story;
   const { trend } = diffStories({ atOpen, later: story });
-  return { ...story, trend };
+  return { ...rest, ...(trend && { trend }) };
 }
 
 class Recorder {
@@ -378,7 +384,7 @@ function reopenAsFlapping({
     at,
     type: "reopened",
     severity: report.severity,
-    note: `Came back ${minutes(gap)} after recovering (flap ${flapCount})`,
+    note: `${minutes(gap)} after it recovered${soFar({ flapCount })}`,
   });
   if (mutedNow) {
     rec.event({
@@ -472,8 +478,8 @@ function applyToActive({
       type: "recovering",
       severity: null,
       note: flapping
-        ? `Healthy again; closes after ${minutes(holdMs)} without failing`
-        : `Healthy again; closes in ${minutes(holdMs)} unless it fails again`,
+        ? `Closes after ${minutes(holdMs)} without coming back`
+        : `Closes in ${minutes(holdMs)} unless it comes back`,
     });
     next = {
       ...next,
@@ -494,7 +500,7 @@ function applyToActive({
       at,
       type: "relapsed",
       severity: report.severity,
-      note: "Failed again while recovering; the same problem continues and nobody is notified",
+      note: "While recovering, so the same problem goes on and nobody is notified",
     });
     next = { ...next, state: "open", recoveringSince: null, closeAt: null };
   } else if (current.state === "flapping") {
@@ -507,7 +513,7 @@ function applyToActive({
         at,
         type: "failing",
         severity: report.severity,
-        note: `Failed again (flap ${flapCount})`,
+        note: `Again${soFar({ flapCount })}`,
       });
       next = { ...next, flapCount, recoveringSince: null, closeAt: null };
     }
@@ -524,7 +530,7 @@ function applyToActive({
       at,
       type: escalated ? "escalated" : "deescalated",
       severity: report.severity,
-      note: `${current.severity} -> ${report.severity}`,
+      note: `From ${current.severity} to ${report.severity}`,
     });
     const wanted = escalated || kind.notifyOnDeescalate;
     if (wanted && !silenced && current.openNotified) {

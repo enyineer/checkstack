@@ -73,6 +73,18 @@ export const RunExplanationRuleSchema = z.object({
   symptom: z.string().optional(),
   /** The observed value as display text, with its unit ("786 s"). Absent when nothing was read. */
   actual: z.string().optional(),
+  /**
+   * The observed value as a number, for a rule that compares sizes ("less
+   * than", "at least"), with the direction that breaks the rule further.
+   * Absent for a rule on equality or text, where no direction is worse.
+   */
+  measured: z
+    .object({
+      value: z.number(),
+      unit: z.string().optional(),
+      worseWhen: z.enum(["higher", "lower"]),
+    })
+    .optional(),
   /** What the rule expects, without the word "expected" ("less than 180 s"). */
   expected: z.string().optional(),
   /** True when this rule counts against the run (deciding, or a failing rule of a failing group). */
@@ -233,6 +245,14 @@ function sourceFieldOf(field: string): string {
   return field.endsWith(".$") ? field.slice(0, -2) : field;
 }
 
+/** Which way a value moves away from what a size comparison asks for. */
+const WORSE_WHEN: Partial<Record<RuleOperator, "higher" | "lower">> = {
+  lessThan: "higher",
+  lessThanOrEqual: "higher",
+  greaterThan: "lower",
+  greaterThanOrEqual: "lower",
+};
+
 interface RuleWords {
   sentence: string;
   subject: string;
@@ -240,6 +260,7 @@ interface RuleWords {
   fieldLabel: string;
   symptom?: string;
   actual?: string;
+  measured?: RunExplanationRule["measured"];
   expected?: string;
 }
 
@@ -266,6 +287,7 @@ function ruleWords({
   const subject = ruleSubject(input);
   const numericActual =
     outcome.actual !== undefined && /^\s*-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?\s*$/.test(outcome.actual);
+  const worseWhen = WORSE_WHEN[operator];
   const expected = expectedPhrase({
     operator,
     ...(outcome.value === undefined ? {} : { value: typedValue(outcome) }),
@@ -286,6 +308,15 @@ function ruleWords({
     ...(outcome.actual === undefined
       ? {}
       : { actual: declared?.unit && numericActual ? `${outcome.actual} ${declared.unit}` : outcome.actual }),
+    ...(numericActual && worseWhen
+      ? {
+          measured: {
+            value: Number(outcome.actual),
+            ...(declared?.unit ? { unit: declared.unit } : {}),
+            worseWhen,
+          },
+        }
+      : {}),
     ...(expected.length > 0 ? { expected } : {}),
   };
 }
@@ -409,6 +440,8 @@ export function explainRun({
         fieldLabel: words.fieldLabel,
         ...(words.symptom ? { symptom: words.symptom } : {}),
         ...(words.actual ? { actual: words.actual } : {}),
+        // Inside a "None of" group the rule must NOT hold, so its direction says nothing.
+        ...(words.measured && group?.mode !== "none" ? { measured: words.measured } : {}),
         ...(words.expected ? { expected: words.expected } : {}),
         failing: false,
       };

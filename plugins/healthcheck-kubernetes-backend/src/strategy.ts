@@ -63,7 +63,7 @@ export const kubernetesConfigSchema = baseStrategyConfigSchema.extend({
         "in-cluster": {
           label: "Checkstack's own service account",
           description:
-            "Only works when an administrator has enabled it for this Checkstack instance.",
+            "Only works when an administrator has turned it on for this Checkstack.",
         },
       },
     })
@@ -164,6 +164,8 @@ export class KubernetesHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Check workloads, pods, CronJobs and nodes through the Kubernetes API";
   category = StrategyCategory.INFRASTRUCTURE;
+  connectionIsTheCheck = false;
+  example = "a Deployment";
   setupInstructions =
     "Create a service account with read-only access (get and list on deployments, statefulsets, daemonsets, pods, jobs, cronjobs and nodes), create a token with `kubectl create token`, and paste a kubeconfig that uses it.";
   /** Starting points shown as type chips in the health-check editor. */

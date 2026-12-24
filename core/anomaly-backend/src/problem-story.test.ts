@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { metricAnomalyProblem } from "@checkstack/anomaly-common";
@@ -40,7 +40,7 @@ describe("anomalyProblemStory", () => {
     const item = story.findings[0]!.items[0]!;
     expect(item.state).toBe("failing");
     expect(resolveStoredText(item.label)).toBe("Response time");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Now", "250 ms"],
       ["Usually", "100 ms"],
     ]);
@@ -58,7 +58,7 @@ describe("anomalyProblemStory", () => {
       "Response time on Payments API is drifting down (now 80 ms, usually 100 ms)",
     );
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Trending away from normal");
-    expect(story.findings[0]!.items[0]!.facts.at(-1)!.value).toBe("-12.35");
+    expect(measuredValueText({ value: story.findings[0]!.items[0]!.facts.at(-1)!.value })).toBe("-12.35 ms");
   });
 
   it("closing and accepting edges mark the item ok with their own headline", () => {

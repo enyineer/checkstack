@@ -2,10 +2,8 @@ import type { StatusKind } from "@checkstack/common";
 import type {
   GetIssuesOutput,
   TriageGroup,
-  TriageIssue,
   TriageIssueDraft,
 } from "@checkstack/triage-common";
-import { filterByEnvironment, summarize } from "./aggregate";
 
 /**
  * Pure counts behind the two "not listed, but worth a line" results of
@@ -68,12 +66,8 @@ export function earlySignalsResult({
  */
 export function countOutsideScope({
   groups,
-  issuesBySystem,
-  environmentId,
 }: {
-  groups: readonly Pick<TriageGroup, "systemId" | "status" | "downstreamSystemIds">[];
-  issuesBySystem: ReadonlyMap<string, readonly TriageIssue[]>;
-  environmentId: string | null | undefined;
+  groups: readonly Pick<TriageGroup, "status" | "downstream">[];
 }): { down: number; degraded: number } {
   const tally = { down: 0, degraded: 0 };
   const count = (status: StatusKind | null): void => {
@@ -82,13 +76,7 @@ export function countOutsideScope({
   };
   for (const group of groups) {
     count(group.status);
-    for (const downstreamId of group.downstreamSystemIds) {
-      const issues = filterByEnvironment({
-        issues: issuesBySystem.get(downstreamId) ?? [],
-        environmentId,
-      });
-      count(issues.length > 0 ? summarize({ issues }).status : null);
-    }
+    for (const system of group.downstream) count(system.status);
   }
   return tally;
 }

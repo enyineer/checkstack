@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { metricScrapeFailingProblem } from "@checkstack/metricstream-common";
@@ -36,14 +36,14 @@ describe("scrapeProblemStory", () => {
   it("names the scrape target and the stream that is blind", () => {
     const story = scrapeProblemStory(input);
     expect(resolveStoredText(story.headline)).toBe(
-      'Scrape target "node-exporter" failed 5 times in a row, so metric stream "Node metrics" gets no data',
+      "Scrape target “node-exporter” failed 5 times in a row, so metric stream “Node metrics” gets no data",
     );
     const item = story.findings[0]!.items[0]!;
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Scrape target is failing");
     expect(resolveStoredText(item.label)).toBe("node-exporter");
     expect(resolveStoredText(item.context!)).toBe("feeds Node metrics");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Failed scrapes in a row", "5"],
       ["Last error", "HTTP 503"],
     ]);
@@ -52,7 +52,7 @@ describe("scrapeProblemStory", () => {
   it("the recovered edge is the ok story", () => {
     const story = scrapeProblemStory({ ...input, failing: false, lastError: null });
     expect(resolveStoredText(story.headline)).toBe(
-      'Scrape target "node-exporter" is scraping again, so metric stream "Node metrics" gets data',
+      "Scrape target “node-exporter” is scraping again, so metric stream “Node metrics” gets data",
     );
     expect(story.findings[0]!.items[0]!.state).toBe("ok");
     expect(story.findings[0]!.items[0]!.facts).toHaveLength(1);
@@ -104,6 +104,6 @@ describe("scrapeProblemStory", () => {
     });
     await sim.handle.report(report);
     expect(report.story).toBeDefined();
-    expect(resolveStoredText(report.story!.headline)).toContain('"node-exporter" failed 3 times');
+    expect(resolveStoredText(report.story!.headline)).toContain("“node-exporter” failed 3 times");
   });
 });

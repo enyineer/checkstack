@@ -114,7 +114,7 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
   await page.getByRole("button", { name: /^Remove / }).click();
   await page.getByLabel("Name").fill(CHECK_NAME);
   await page.getByRole("button", { name: /^Add (another )?check item$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /HTTP flow/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Multi-step HTTP request/ }).click();
 
   // Empty state: the first step comes from a picker with a blank request.
   await expect(page.getByText("This flow has no steps yet.")).toBeVisible({ timeout: NAV });
@@ -206,7 +206,7 @@ test("build a two-step flow, test it, run up to a step and save", async ({ page,
   expect(target.requests.filter((seen) => seen.path === "/api/me").length).toBe(meCalls);
 
   // Save: the stored flow is plain JSON with readable ids and the secret mapped, never its value.
-  await page.getByRole("button", { name: "Save without running" }).click();
+  await page.getByRole("button", { name: "Create health check" }).click();
   await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, { timeout: NAV });
   const id = page.url().split("/").pop() as string;
   savedId = id;
@@ -230,14 +230,14 @@ test("a problem across steps blocks Save and shows on the card, with the form's 
   await page.getByRole("button", { name: /^Remove / }).click();
   await page.getByLabel("Name").fill(`${CHECK_NAME} blocked`);
   await page.getByRole("button", { name: /^Add (another )?check item$/ }).click();
-  await page.getByRole("dialog").getByRole("button", { name: /HTTP flow/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Multi-step HTTP request/ }).click();
   await page.getByRole("button", { name: "Add the first step" }).click();
   await page.getByRole("option", { name: /Blank request/ }).click();
   const panel = page.getByTestId("step-panel");
   await panel.getByLabel("URL", { exact: true }).fill(`${target.baseUrl}/x/\${{ steps.later.token }}`);
 
   // Only this editor can see the reference to a step that does not run before: Save still refuses.
-  await page.getByRole("button", { name: "Save without running" }).click();
+  await page.getByRole("button", { name: "Create health check" }).click();
   await page.waitForTimeout(1000);
   expect(page.url()).toContain("/health-checks/new");
   await panel.getByRole("button", { name: "Close editor" }).click();
@@ -256,9 +256,11 @@ test("on a phone the cards stack, move with buttons and edit in a bottom sheet",
   await page.goto(`/health-checks/${savedId}`, { timeout: NAV });
   await expect(stepCard(page, "Log in")).toContainText("POST /login", { timeout: NAV });
 
-  // Reordering needs no drag: Move up / Move down are always there.
-  await expect(stepCard(page, "Who am I").getByRole("button", { name: "Move Who am I up" })).toBeVisible();
-  await expect(stepCard(page, "Log in").getByRole("button", { name: "Move Log in down" })).toBeVisible();
+  // Reordering needs no drag: the card's menu moves a step.
+  await stepCard(page, "Who am I").getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Move up" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Move down" })).toBeHidden();
+  await page.keyboard.press("Escape");
   const boxes = await Promise.all(
     ["Log in", "Who am I"].map((name) => stepCard(page, name).boundingBox()),
   );

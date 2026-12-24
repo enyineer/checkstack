@@ -54,10 +54,7 @@ const OnCallBody: React.FC<{
     return (
       <div className="space-y-1 text-sm" data-testid="oncall-card">
         <p className="text-muted-foreground">{summary.headline}.</p>
-        <Link
-          to={setupHref}
-          className={linkClass}
-        >
+        <Link to={setupHref} className={linkClass}>
           Set up on-call
         </Link>
       </div>
@@ -173,7 +170,7 @@ export const SystemOnCallRailSection: React.FC<
     systemId: system.id,
   });
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col items-start gap-3">
       <OnCallBoundary query={query} targetKind="system" />
       <ActivePagesLine systemId={system.id} />
       <PageOnCallButton systemId={system.id} />

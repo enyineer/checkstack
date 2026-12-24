@@ -53,11 +53,9 @@ export const jenkinsConfigSchema = baseStrategyConfigSchema.extend({
   // environments. The `.url()` validation moves to POST-RENDER (see
   // `createClient`) because the stored value `{{ environment.baseUrl }}` is not
   // itself a valid URL.
-  baseUrl: configString({ "x-templatable": true, "x-destination": true })
+  baseUrl: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "https://jenkins.example.com" })
     .max(MAX_URL_CHARS)
-    .describe(
-      "Jenkins server URL (e.g., https://jenkins.example.com).",
-    )
+    .describe("The address Jenkins opens at.")
     .meta({ title: "Jenkins URL" }),
   username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
@@ -169,6 +167,8 @@ export class JenkinsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Jenkins";
   description = "Check a Jenkins server, its jobs, build queue and nodes";
   category = StrategyCategory.INTEGRATION;
+  connectionIsTheCheck = false;
+  example = "a job";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

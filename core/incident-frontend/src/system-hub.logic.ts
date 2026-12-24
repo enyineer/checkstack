@@ -13,7 +13,10 @@ export function systemIncidentsQueryInput({ systemId }: { systemId: string }) {
   return { systemId, includeResolved: true } as const;
 }
 
-/** Tab-bar state of the Incidents tab: total incidents, open ones in red. */
+/**
+ * Tab-bar state of the Incidents tab: it counts what is open. A total beside it
+ * ("1/2") told nobody what the two numbers were.
+ */
 export function incidentsTabState({
   incidents,
   loading,
@@ -25,8 +28,7 @@ export function incidentsTabState({
   const open = list.filter((incident) => incident.status !== "resolved").length;
   return {
     visible: list.length > 0,
-    count: list.length,
-    problemCount: open,
+    ...(open > 0 ? { problemCount: open } : {}),
     loading,
   };
 }

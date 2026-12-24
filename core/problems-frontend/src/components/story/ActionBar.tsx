@@ -22,13 +22,16 @@ import {
   usePerformance,
   useShellBottomBar,
 } from "@checkstack/ui";
+import { ResponderPicker } from "../ResponderControl";
 
 /**
- * The next step: "Assign to me" (become the responder), the kind's primary step
- * from its story links ("Open check"), and the contributed actions (link an
- * incident, page on-call) behind "More". Sticky at the bottom on phones so the
- * thumb reaches it; inline from `md` up. "Assign to me" is offered only to a caller
- * the contract lets assign responders and never for a closed problem.
+ * The next step: "Acknowledge" (tell the others you are handling it), the
+ * kind's primary step from its story links ("Open check"), and the rest
+ * (assign someone else, link an incident, page on-call) behind "More actions".
+ * Sticky at the bottom on phones so the thumb reaches it; inline from `md` up.
+ * Who handles it is said once, in the Status card. "Acknowledge" is offered
+ * only to a caller the contract lets assign responders and never for a closed
+ * problem.
  */
 export const ActionBar: React.FC<{
   problem: ProblemDetail;
@@ -38,7 +41,7 @@ export const ActionBar: React.FC<{
   const client = usePluginClient(ProblemsApi);
   const me = readyData(usePluginClient(AuthApi).getCurrentUserProfile.useGatedQuery({}))?.id;
   const take = client.setProblemResponder.useGatedMutation({
-    toast: { ok: "You are handling this problem.", fail: "Could not assign the problem to you" },
+    toast: { ok: "You are handling it.", fail: "Could not acknowledge the problem" },
   });
   const more = useDisclosure();
   const barRef = useShellBottomBar();
@@ -49,7 +52,8 @@ export const ActionBar: React.FC<{
     me !== undefined &&
     problem.state !== "closed" &&
     problem.responderUserId !== me;
-  const youHandleIt = me !== undefined && problem.responderUserId === me && problem.state !== "closed";
+  const canAssign = !take.accessLoading && take.allowed && problem.state !== "closed";
+  const [assigning, setAssigning] = React.useState(false);
 
   // A closed problem with no primary step would show only "More": no bar.
   if (problem.state === "closed" && !primary) return null;
@@ -69,10 +73,9 @@ export const ActionBar: React.FC<{
             disabled={take.isPending}
             onClick={() => take.mutate({ id: problem.id, userId: me })}
           >
-            Assign to me
+            Acknowledge
           </Button>
         )}
-        {youHandleIt && <span className="text-sm text-muted-foreground">You are handling it</span>}
         {primary && (
           <Button size="sm" variant={canTake ? "secondary" : "primary"} asChild>
             <Link to={primary.href}>{t(primary.link.label)}</Link>
@@ -99,6 +102,14 @@ export const ActionBar: React.FC<{
       <div {...more.panelProps}>
         {more.open && (
           <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
+            {canAssign &&
+              (assigning ? (
+                <ResponderPicker problem={problem} onDone={() => setAssigning(false)} />
+              ) : (
+                <Button size="sm" variant="secondary" onClick={() => setAssigning(true)}>
+                  Assign to someone else
+                </Button>
+              ))}
             <ExtensionSlot slot={ProblemActionsSlot} context={{ problem }} />
           </div>
         )}

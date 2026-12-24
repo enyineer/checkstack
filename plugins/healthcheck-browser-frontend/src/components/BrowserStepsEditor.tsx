@@ -12,7 +12,6 @@ import {
   StepList,
   StepTypePicker,
   createFlowCompletionProvider,
-  describeStepBadge,
   useIsMobile,
   useStepList,
   FormError,
@@ -27,7 +26,7 @@ import {
   type RecorderImportResult,
   type Target,
 } from "@checkstack/healthcheck-browser-common";
-import type { CollectorTestState } from "@checkstack/healthcheck-common";
+import { stepTimeNotes, type CollectorTestState } from "@checkstack/healthcheck-common";
 import { FileDown, FlaskConical, Plus, Upload } from "lucide-react";
 import {
   cardStatus,
@@ -76,6 +75,8 @@ export interface BrowserStepsEditorProps {
   title?: string;
   /** The check's device preset (`desktop`, `mobile`, ...): the exported recording's viewport. */
   device?: unknown;
+  /** The check's time limits, in milliseconds: a step that cannot use its time is named. */
+  limits?: { check?: number; step?: number };
   disabled?: boolean;
 }
 
@@ -94,7 +95,7 @@ function pickAvailability({
   test: CollectorTestState | undefined;
   unavailableReason: string | undefined;
 }): { available: boolean; reason?: string } {
-  if (unavailableReason) return { available: false, reason: "This server cannot run browser checks." };
+  if (unavailableReason) return { available: false, reason: unavailableReason };
   if (!test) return { available: false, reason: "Testing is not available here." };
   if (index === 0 || !steps[index - 1]) {
     return { available: false, reason: "Add a step that opens the page before this one, then pick on it." };
@@ -131,12 +132,11 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
   hostCompletion,
   title = "Browser check",
   device,
+  limits,
   disabled,
 }) => {
   const steps = given ?? EMPTY_STEPS;
-  // A narrow card has no room for a badge, a drag handle and four buttons:
-  // the badge moves into the card's menu and its summary line, and the Move
-  // buttons replace dragging.
+  // A narrow card has no room for a drag handle: the Move buttons replace it.
   const compact = useIsMobile();
   const [openKey, setOpenKey] = React.useState<string>();
   const [typePickerOpen, setTypePickerOpen] = React.useState(false);
@@ -266,6 +266,12 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
     />
   );
 
+  const timeNotes = stepTimeNotes({
+    steps: steps.map((step) => ({ name: titleOf({ step }), timeMs: step.timeoutMs })),
+    defaultStepMs: limits?.step,
+    totalMs: limits?.check,
+  });
+
   if (steps.length === 0) {
     return (
       <div className="space-y-3">
@@ -293,7 +299,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
           <Button
             variant="secondary"
             disabled={disabled || !test.canRun || test.running || unavailableReason !== undefined}
-            title={unavailableReason ? "This server cannot run browser checks." : test.disabledReason}
+            title={unavailableReason ?? test.disabledReason}
             onClick={runAll}
           >
             <FlaskConical className="mr-1.5 h-4 w-4" aria-hidden />
@@ -328,6 +334,14 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
         )}
       </div>
 
+      {timeNotes.length > 0 && (
+        <ul className="space-y-1 text-xs text-warning" aria-label="Time limits" data-testid="step-time-notes">
+          {timeNotes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
+
       <StepList
         list={list}
         disabled={disabled}
@@ -347,7 +361,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
             <ActionCard
               id={stepKey}
               title={`${index + 1}. ${titleOf({ step })}`}
-              summary={compact && showBadge ? `${info.label} · ${describeStepBadge({ status, ...(entry ? { durationMs: entry.durationMs } : {}) }).parts.join(" · ")}` : info.label}
+              summary={info.label}
               icon={info.icon as never}
               {...(compact ? {} : { dragHandleProps })}
               reorder={reorder}
@@ -356,7 +370,7 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
               onExpandedChange={(open) => setOpenKey(open ? stepKey : undefined)}
               errors={messages}
               trailing={
-                !compact && showBadge ? (
+                showBadge ? (
                   <StepBadge
                     status={status}
                     {...(entry ? { durationMs: entry.durationMs } : {})}
@@ -366,7 +380,6 @@ export const BrowserStepsEditor: React.FC<BrowserStepsEditorProps> = ({
                 ) : undefined
               }
               actions={[
-                ...(compact && entry ? [{ label: "Open test result", icon: "FlaskConical" as const, onClick: () => setDrawerStepId(step.id) }] : []),
                 ...(test && !disabled
                   ? [{ label: "Run up to this step", icon: "Play" as const, onClick: () => runUpTo(step.id) }]
                   : []),

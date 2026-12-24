@@ -16,6 +16,7 @@ import { DynamicIcon, type PluginIcon } from "./DynamicIcon";
 import { Badge, type BadgeProps } from "./Badge";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { DropdownMenuItem, MenuList } from "./Menu";
+import { useMediaQuery } from "./step-editor/useMediaQuery";
 import { cn, focusRing, touchTarget, touchTargetHeight } from "../utils";
 
 /**
@@ -52,10 +53,10 @@ export interface ActionCardProps {
     ref?: React.Ref<HTMLButtonElement>;
   };
   /**
-   * Explicit Move up / Move down buttons, shown on every viewport (dragging
-   * is awkward on touch screens and with a keyboard). Each button is disabled
-   * when its callback is omitted (the first step cannot move up). Pass the
-   * object only when the card sits in a reorderable list.
+   * Explicit Move up / Move down (dragging is awkward on touch screens and
+   * with a keyboard): buttons, or entries of the three-dot menu on a phone.
+   * Each is unavailable when its callback is omitted (the first step cannot
+   * move up). Pass the object only when the card sits in a reorderable list.
    */
   reorder?: {
     onMoveUp?: () => void;
@@ -65,7 +66,8 @@ export interface ActionCardProps {
   };
   /**
    * Content after the title block in the header, e.g. a `StepBadge` showing
-   * the last run's status. Keep it small: the header is one line.
+   * the last run's status. Keep it small: the header is one line. On a phone
+   * it sits under the title, so the title keeps the whole row.
    */
   trailing?: React.ReactNode;
   /**
@@ -204,6 +206,19 @@ export const ActionCard: React.FC<ActionCardProps> = ({
     onExpandedChange?.(next);
   };
   const hasErrors = errors !== undefined && errors.length > 0;
+  // On a phone the name comes first: moving and deleting go into the menu and
+  // the status drops under the name, so a row is the name and one button.
+  const roomy = useMediaQuery({ query: "(min-width: 640px)" });
+  const menuItems: ActionCardMenuItem[] = roomy
+    ? (actions ?? [])
+    : [
+        ...(reorder?.onMoveUp ? [{ label: "Move up", icon: "ArrowUp" as const, onClick: reorder.onMoveUp }] : []),
+        ...(reorder?.onMoveDown ? [{ label: "Move down", icon: "ArrowDown" as const, onClick: reorder.onMoveDown }] : []),
+        ...(actions ?? []),
+        ...(onDelete
+          ? [{ label: "Delete", icon: "Trash" as const, variant: "destructive" as const, onClick: onDelete }]
+          : []),
+      ];
   // ONE value for the toggle's state AND its label: an action with no
   // `enabled` flag is on, so the toggle shows on and offers "Disable".
   const isEnabled = enabled ?? true;
@@ -219,8 +234,6 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         className,
       )}
     >
-      {/* On a phone the controls drop under the title: beside it, they would
-          leave no room for the title and run out of the card. */}
       <CardHeader className="flex flex-row flex-wrap items-center gap-2 p-3 space-y-0">
         {dragHandleProps && (
           <button
@@ -240,7 +253,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
         <button
           type="button"
           onClick={handleHeaderClick}
-          className={cn("flex min-w-0 flex-1 basis-40 items-center gap-2 rounded-sm text-left", focusRing, touchTargetHeight)}
+          className={cn("flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left sm:basis-40", focusRing, touchTargetHeight)}
           aria-expanded={sheetMode ? selected : isExpanded}
           aria-controls={sheetMode ? undefined : `${id}-body`}
         >
@@ -301,10 +314,13 @@ export const ActionCard: React.FC<ActionCardProps> = ({
             )}
           </div>
         </button>
+        {!roomy && trailing !== undefined && trailing !== null && (
+          <div className="order-last basis-full pl-6 empty:hidden">{trailing}</div>
+        )}
         <div className="ml-auto flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden">
-          {trailing}
+          {roomy && trailing}
           <div className="flex max-w-full flex-wrap items-center justify-end gap-2 empty:hidden">
-            {reorder && (
+            {roomy && reorder && (
               <div className="flex shrink-0 items-center">
                 <Button
                   type="button"
@@ -339,7 +355,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 ariaLabel={`${title}: on or off`}
               />
             )}
-            {actions && actions.length > 0 && (
+            {menuItems.length > 0 && (
               <Popover open={menuOpen} onOpenChange={setMenuOpen}>
                 <PopoverTrigger asChild>
                   <Button
@@ -354,7 +370,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 </PopoverTrigger>
                 <PopoverContent align="end" className="w-48 p-1">
                   <MenuList ariaLabel={`Actions for ${title}`} onClose={() => setMenuOpen(false)}>
-                    {actions.map((item) => (
+                    {menuItems.map((item) => (
                       <DropdownMenuItem
                         key={item.label}
                         onClick={item.onClick}
@@ -376,7 +392,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
                 </PopoverContent>
               </Popover>
             )}
-            {onDelete && (
+            {roomy && onDelete && (
               <DeleteIconButton label="Delete action" onClick={onDelete} />
             )}
           </div>

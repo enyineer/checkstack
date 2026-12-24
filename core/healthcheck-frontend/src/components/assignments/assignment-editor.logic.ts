@@ -1,3 +1,4 @@
+import { readinessText, type SatelliteStrategyReadinessMap } from "@checkstack/satellite-common";
 import {
   MAX_RECOVERY_SECONDS,
   MIN_RECOVERY_SECONDS,
@@ -180,9 +181,7 @@ export function withSatelliteAvailability({
 }: {
   satellites: ReadonlyArray<
     Omit<SatelliteOption, "unavailableReason"> & {
-      strategyReadiness?: Readonly<
-        Record<string, { ready: true } | { ready: false; reason: string }>
-      >;
+      strategyReadiness?: Readonly<SatelliteStrategyReadinessMap>;
     }
   >;
   strategyId: string | undefined;
@@ -190,7 +189,7 @@ export function withSatelliteAvailability({
   return satellites.map(({ strategyReadiness, ...satellite }) => {
     const verdict = strategyId ? strategyReadiness?.[strategyId] : undefined;
     return verdict?.ready === false
-      ? { ...satellite, unavailableReason: verdict.reason }
+      ? { ...satellite, unavailableReason: readinessText({ location: satellite.name, verdict }) }
       : satellite;
   });
 }

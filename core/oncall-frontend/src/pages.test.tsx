@@ -354,7 +354,7 @@ describe("Page on-call button", () => {
     });
   });
 
-  it("is disabled when nobody is attached to the system", async () => {
+  it("is left out when nobody is set up to be on call", async () => {
     const view = await renderPlugin({
       ui: wrap(<PageOnCallButton systemId="s1" />),
       as: responder(),
@@ -368,11 +368,7 @@ describe("Page on-call button", () => {
         }),
       ],
     });
-    await view.findByRole("button", { name: /Page on-call/ });
     await settle();
-    expect(
-      (view.getByRole("button", { name: /Page on-call/ }) as HTMLButtonElement)
-        .disabled,
-    ).toBe(true);
+    expect(view.queryByRole("button", { name: /Page on-call/ })).toBeNull();
   });
 });

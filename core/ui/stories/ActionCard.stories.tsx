@@ -121,3 +121,13 @@ const CollapsedSummaryDemo = () => {
 export const CollapsedSummary: Story = {
   render: () => <CollapsedSummaryDemo />,
 };
+
+/** On a phone the name keeps its own line; the badge sits under it, beside the summary. */
+export const CollapsedSummaryPhone: Story = {
+  render: () => (
+    <div className="max-w-[320px]">
+      <CollapsedSummaryDemo />
+    </div>
+  ),
+  globals: { viewport: { value: "phone" } },
+};

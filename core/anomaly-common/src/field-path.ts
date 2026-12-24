@@ -97,9 +97,8 @@ export function fieldUnitOf({ fieldPath }: { fieldPath: string }): string {
 }
 
 /** Round to at most 2 decimals (whole numbers from 100 up), no trailing zeros. */
-function roundNumber({ value }: { value: number }): string {
-  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100;
-  return String(rounded);
+export function roundAnomalyValue({ value }: { value: number }): number {
+  return Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100;
 }
 
 /** A value as a person reads it: rounded, with the field's unit when known. */
@@ -114,7 +113,7 @@ export function formatAnomalyValue({
   const isNumber = typeof value !== "boolean" && value !== "" && Number.isFinite(numeric);
   if (!isNumber) return String(value);
   const unit = fieldUnitOf({ fieldPath });
-  const text = roundNumber({ value: numeric });
+  const text = String(roundAnomalyValue({ value: numeric }));
   return unit ? `${text} ${unit}` : text;
 }
 

@@ -290,7 +290,7 @@ test.describe("page scrolling below lg (390x844)", () => {
       .getByRole("radio", { name: /Website or API/ })
       .click({ timeout: NAV_TIMEOUT });
     await page.getByRole("button", { name: /^Remove / }).click();
-    const save = page.getByRole("button", { name: "Save without running" });
+    const save = page.getByRole("button", { name: "Create health check" });
     await expect(save).toBeVisible({ timeout: NAV_TIMEOUT });
     await save.click();
     const blocker = page.getByRole("button", { name: "Enter a name" });
@@ -533,7 +533,7 @@ test.describe("the top safe-area inset is applied exactly once (390x844, inset 4
       .getByRole("radio", { name: /Website or API/ })
       .click({ timeout: NAV_TIMEOUT });
     await page.getByRole("button", { name: /^Remove / }).click();
-    const save = page.getByRole("button", { name: "Save without running" });
+    const save = page.getByRole("button", { name: "Create health check" });
     await expect(save).toBeVisible({ timeout: NAV_TIMEOUT });
     const geometry = await save.evaluate((button) => {
       let node: Element | null = button;

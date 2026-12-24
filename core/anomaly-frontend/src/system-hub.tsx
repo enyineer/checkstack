@@ -24,6 +24,12 @@ export const anomalySystemHubExtensions = [
     id: SystemTabIds.anomalies,
     label: "Anomalies",
     order: 50,
+    emptyState: {
+      title: "No confirmed anomalies",
+      things: "anomalies",
+      description:
+        "Nothing measured on this system is clearly outside its usual range right now.",
+    },
     source: {
       api: AnomalyApi,
       procedure: "getAnomalies",

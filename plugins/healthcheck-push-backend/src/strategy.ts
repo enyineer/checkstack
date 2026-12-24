@@ -91,6 +91,8 @@ export class PushHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Your job calls Checkstack when it runs. A missed call turns the check unhealthy.";
   category = StrategyCategory.INFRASTRUCTURE;
+  connectionIsTheCheck = false;
+  example = "the status a job reports";
   capabilities = { execution: "push" as const, satellite: false, egress: false };
   setupInstructions =
     "Save the check, assign it to a system, then open that system's settings in this editor to create the ping URL. The URL is shown once.";

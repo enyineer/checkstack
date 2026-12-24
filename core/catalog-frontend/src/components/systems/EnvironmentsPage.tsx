@@ -12,7 +12,7 @@ import { OrganizationDefaultEnvironmentCard } from "../OrganizationDefaultEnviro
 const EnvironmentsPageContent: React.FC = () => (
   <PageLayout
     title="Environments"
-    subtitle="Tag where your systems run and give each environment its own custom fields."
+    subtitle="Where your systems run, such as production and staging."
   >
     <OrganizationDefaultEnvironmentCard />
     <CatalogManagement section="environments" />

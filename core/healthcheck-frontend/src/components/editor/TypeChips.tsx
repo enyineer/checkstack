@@ -48,6 +48,9 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
   const chips = picked && !featured.some((choice) => choice.key === picked.key) ? [...featured, picked] : featured;
   return (
     <div className="space-y-2">
+      <p className="text-sm text-muted-foreground">
+        Not sure? Check a website: enter its address and Checkstack tells you when it stops answering.
+      </p>
       <OptionCardGroup
         ariaLabel="Check type"
         columns={3}
@@ -64,7 +67,7 @@ export function TypeChips({ choices, selectedKey, onPick, disabled }: TypeChipsP
             title={choice.label}
             icon={<ChoiceIcon icon={choice.icon} />}
             description={choice.description}
-            descriptionAs="tooltip"
+            descriptionAs="description"
             disabled={disabled}
           />
         ))}
@@ -108,7 +111,7 @@ function MoreTypesDialog({
       <DialogContent className="max-w-3xl">
         <DialogHeader>
           <DialogTitle>Choose what to check</DialogTitle>
-          <DialogDescription>Every check type installed on this instance.</DialogDescription>
+          <DialogDescription>All check types.</DialogDescription>
         </DialogHeader>
         <SearchInput
           what="check types"

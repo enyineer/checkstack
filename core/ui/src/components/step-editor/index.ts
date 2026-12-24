@@ -20,10 +20,8 @@ export {
   type PanelFrame,
 } from "./step-panel.logic";
 export {
-  describeStepBadge,
   formatStepDuration,
   type StepRunStatus,
-  type StepBadgeDescription,
 } from "./step-badge.logic";
 export {
   buildVariableSections,

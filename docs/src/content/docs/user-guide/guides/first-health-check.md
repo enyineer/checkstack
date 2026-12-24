@@ -69,7 +69,7 @@ A check item is one probe the check runs (a "collector" in the developer docs). 
 - **Method** - `GET` for most health checks.
 - **Request timeout** - how long to wait for the response, in milliseconds. The type's **Check timeout** caps the whole check. Defaults work for most cases.
 
-The **Name** follows the URL until you type your own, for example `Payments API root`. **Also check** adds another check item.
+The **Name** follows the URL until you type your own, for example `Payments API root`. **Add another check item** adds another check item.
 
 ### Rules
 
@@ -112,7 +112,7 @@ The settings under **For all systems** and in **Alerting** apply to every system
 
 ## 7. Save
 
-Click **Save and start** in the footer. Save writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
+Click **Create health check** in the footer. It writes the check and its system in one go and schedules the first run. If something in the draft needs fixing, the footer lists it with a link to the field instead. You stay in the editor, now on the saved check's address.
 
 ## 8. Watch the first result
 
@@ -131,7 +131,7 @@ From here you can:
 - Add more check items to the same check to assert response body content, certificate expiry, or custom headers.
 - Add more checks to the system - for example a Postgres connectivity check from the same plugin family.
 - Run the check from a remote location by attaching a satellite. See [Connect a satellite](/checkstack/user-guide/guides/connect-a-satellite/).
-- Suppress notifications for known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
+- Hold back alerts during known disruptions. See [Silence alerts](/checkstack/user-guide/guides/silence-alerts/).
 
 > [!IMPORTANT]
 > Failing health checks do NOT auto-open incidents. They flip the system status, burn SLO error budget, and notify the system's followers, but the incident timeline is reported by hand. See [Open and resolve an incident](/checkstack/user-guide/guides/open-and-resolve-incident/).

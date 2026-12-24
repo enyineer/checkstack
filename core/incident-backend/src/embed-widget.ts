@@ -51,7 +51,7 @@ const incidentsWidget = defineEmbedWidget({
   id: "open",
   surface: "entity-section",
   label: "Incidents",
-  description: "The open incidents on the systems this entity links to.",
+  description: "The open incidents on the systems this page is about.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
     procedure: "incident.getBulkIncidentsForSystems",

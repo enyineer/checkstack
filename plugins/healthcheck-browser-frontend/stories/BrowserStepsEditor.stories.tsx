@@ -249,7 +249,7 @@ export const BrowserUnavailable: Story = {
       initial={SAMPLE_STEPS}
       secretEnv={{ PASSWORD: "${{ secrets.login_password }}" }}
       test={{}}
-      unavailableReason="Browser unavailable: this node runs the standard Checkstack image, which ships no browser."
+      unavailableReason="The Checkstack server has no browser installed."
     />
   ),
 };

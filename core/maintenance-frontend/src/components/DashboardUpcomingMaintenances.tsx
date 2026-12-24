@@ -12,6 +12,8 @@ import {
   cn,
   QueryErrorState,
   SectionHeader,
+  resolveSystemLabel,
+  shortSystemNames,
   usePerformance,
   useDateFormatters,
 } from "@checkstack/ui";
@@ -20,7 +22,6 @@ import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
 import {
   getMaintenanceStatusBadge,
 } from "../utils/badges";
-import { summarizeSystemNames } from "../pages/maintenanceConfig.logic";
 import { selectUpcomingMaintenances } from "./dashboardUpcoming.logic";
 
 /**
@@ -157,9 +158,10 @@ const UpcomingMaintenanceRow: React.FC<{
             {getMaintenanceStatusBadge(maintenance.status)}
           </div>
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
-            {summarizeSystemNames({
-              systemIds: maintenance.systemIds,
-              systems,
+            {shortSystemNames({
+              names: maintenance.systemIds.map((systemId) =>
+                resolveSystemLabel({ systems, systemId }),
+              ),
             })}
             {" · "}
             {hint}

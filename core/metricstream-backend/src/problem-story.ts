@@ -1,10 +1,11 @@
 import { defineMessages, toStoredText } from "@checkstack/common";
 import { catalogSystemStoryLink } from "@checkstack/catalog-common";
-import type { ProblemStoryInput } from "@checkstack/problems-common";
+import type { ProblemStoryInput, StoryFactInput } from "@checkstack/problems-common";
 import {
   METRICSTREAM_STORY_NAMESPACE,
   METRICSTREAM_STORY_STREAM_KIND,
   metricstreamResource,
+  metricstreamStreamStoryLink,
   pluginMetadata,
 } from "@checkstack/metricstream-common";
 import {
@@ -17,14 +18,14 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     failing:
-      'Scrape target "{source}" failed {count} times in a row, so metric stream "{stream}" gets no data',
-    recovered: 'Scrape target "{source}" is scraping again, so metric stream "{stream}" gets data',
+      "Scrape target “{source}” failed {count} times in a row, so metric stream “{stream}” gets no data",
+    recovered: "Scrape target “{source}” is scraping again, so metric stream “{stream}” gets data",
     symptom: "Scrape target is failing",
+    symptomRecovered: "Scrape target works again",
     target: "{source}",
     feeds: "feeds {stream}",
     factFailures: "Failed scrapes in a row",
     factLastError: "Last error",
-    openStream: "Open stream",
     metricStream: "Metric stream",
     scrapeTarget: "Scrape target",
     linkedSystem: "Linked system",
@@ -68,10 +69,10 @@ export function scrapeProblemStory({
     resourceType: metricstreamResource.type,
     resourceId: streamId,
   };
-  const facts = [
+  const facts: StoryFactInput[] = [
     {
       field: toStoredText({ ref: messages.factFailures }),
-      value: String(failing ? consecutiveFailures : 0),
+      value: { type: "number", value: failing ? consecutiveFailures : 0 },
     },
   ];
   if (lastError) {
@@ -85,7 +86,7 @@ export function scrapeProblemStory({
     findings: [
       {
         id: "scrape",
-        symptom: toStoredText({ ref: messages.symptom }),
+        symptom: toStoredText({ ref: failing ? messages.symptom : messages.symptomRecovered }),
         items: [
           {
             id: sourceId,
@@ -99,7 +100,7 @@ export function scrapeProblemStory({
     ],
     links: [
       { ...streamLink, label: toStoredText({ ref: messages.metricStream }), role: "subject" },
-      { ...streamLink, label: toStoredText({ ref: messages.openStream }), role: "primary" },
+      metricstreamStreamStoryLink({ streamId, role: "primary" }),
       {
         namespace: TELEMETRY_STORY_NAMESPACE,
         kindId: TELEMETRY_STORY_SOURCE_KIND,

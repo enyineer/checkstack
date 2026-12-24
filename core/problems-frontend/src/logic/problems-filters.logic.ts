@@ -6,6 +6,7 @@ export type ProblemsView = "active" | "closed" | "all";
 export const PROBLEMS_VIEW_PARAM = "state";
 export const PROBLEMS_SYSTEM_PARAM = "system";
 export const PROBLEMS_KIND_PARAM = "kind";
+export const PROBLEMS_SEARCH_PARAM = "q";
 
 /** Parse `?state=`; anything unknown is the default "open" view. */
 export function parseProblemsView(value: string | null): ProblemsView {
@@ -22,6 +23,8 @@ export interface ProblemsFilters {
   view: ProblemsView;
   systemId: string | undefined;
   kindId: string | undefined;
+  /** Text in the title. */
+  search: string | undefined;
 }
 
 const clean = (value: string | null) => (value && value.trim() !== "" ? value : undefined);
@@ -36,6 +39,7 @@ export function parseProblemsFilters({
     view: parseProblemsView(searchParams.get(PROBLEMS_VIEW_PARAM)),
     systemId: clean(searchParams.get(PROBLEMS_SYSTEM_PARAM)),
     kindId: clean(searchParams.get(PROBLEMS_KIND_PARAM)),
+    search: clean(searchParams.get(PROBLEMS_SEARCH_PARAM)),
   };
 }
 
@@ -55,6 +59,7 @@ export function withProblemsFilters({
   write(PROBLEMS_VIEW_PARAM, filters.view === "active" ? undefined : filters.view);
   write(PROBLEMS_SYSTEM_PARAM, filters.systemId);
   write(PROBLEMS_KIND_PARAM, filters.kindId);
+  write(PROBLEMS_SEARCH_PARAM, filters.search?.trim() ? filters.search : undefined);
   return params;
 }
 

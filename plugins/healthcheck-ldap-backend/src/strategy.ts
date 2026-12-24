@@ -51,11 +51,9 @@ import {
 // ============================================================================
 
 export const ldapConfigSchema = baseStrategyConfigSchema.extend({
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "ldap.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "LDAP server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -202,6 +200,8 @@ export class LdapHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to a directory server over LDAP: StartTLS or LDAPS, bind and search";
   category = StrategyCategory.INFRASTRUCTURE;
+  connectionIsTheCheck = true;
+  example = "a search to run";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "ldap",

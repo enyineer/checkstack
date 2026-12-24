@@ -1,4 +1,5 @@
 import type { StrategyTemplate } from "@checkstack/healthcheck-backend-api";
+import { StrategyCategory } from "@checkstack/healthcheck-common";
 
 /**
  * Ready-made starting points for services that speak HTTP/JSON, offered as
@@ -24,6 +25,7 @@ export const presetTemplates: ReadonlyArray<StrategyTemplate> = [
     description:
       "Cluster health: status green or yellow, unassigned shards and node count.",
     icon: "Database",
+    category: StrategyCategory.DATABASE,
     config: BASIC_AUTH,
     collectors: [
       {
@@ -47,6 +49,7 @@ export const presetTemplates: ReadonlyArray<StrategyTemplate> = [
     description:
       "Node health through the management API: no memory or disk alarm is raised.",
     icon: "Inbox",
+    category: StrategyCategory.MESSAGING,
     config: BASIC_AUTH,
     collectors: [
       {
@@ -62,8 +65,9 @@ export const presetTemplates: ReadonlyArray<StrategyTemplate> = [
     id: "rabbitmq-queue",
     label: "RabbitMQ queue",
     description:
-      "One queue: messages waiting and consumers attached. %2F is the default vhost (/).",
+      "One queue: messages waiting and consumers attached. In the address, %2F stands for the default virtual host.",
     icon: "Inbox",
+    category: StrategyCategory.MESSAGING,
     config: BASIC_AUTH,
     collectors: [
       {
@@ -83,6 +87,7 @@ export const presetTemplates: ReadonlyArray<StrategyTemplate> = [
     description:
       "Totals across the cluster: messages queued and consumers connected.",
     icon: "Inbox",
+    category: StrategyCategory.MESSAGING,
     config: BASIC_AUTH,
     collectors: [
       {

@@ -110,6 +110,7 @@ export const HealthCheckOverviewRow: React.FC<{
   // `null` is the env-less slice; `undefined` is the single-row rollup (no
   // pill). A non-null env with no resolved name has been deleted from the
   // catalog, so it reads as "Removed environment" rather than a raw id.
+  const recentRuns = item.recentStatusHistory.map((status) => ({ status }));
   const envScoped =
     item.environmentId !== undefined && item.environmentId !== null;
   const envLabel =
@@ -159,6 +160,12 @@ export const HealthCheckOverviewRow: React.FC<{
               : ""}
           </span>
         )}
+        {/* Phone: the recent runs too, the wide layout shows them on the right. */}
+        {historyLength > 0 && (
+          <div className="md:hidden">
+            <HealthCheckSparkline runs={recentRuns} />
+          </div>
+        )}
         {/* Since-when indicator: for a live, currently-unhealthy/degraded row,
             surface when it was last healthy so operators see how long it has
             been failing without opening the drawer. Hidden for healthy/paused
@@ -192,11 +199,7 @@ export const HealthCheckOverviewRow: React.FC<{
       {/* Sparkline */}
       {historyLength > 0 && (
         <div className="hidden shrink-0 md:block">
-          <HealthCheckSparkline
-            runs={item.recentStatusHistory.map((status) => ({
-              status,
-            }))}
-          />
+          <HealthCheckSparkline runs={recentRuns} />
         </div>
       )}
 

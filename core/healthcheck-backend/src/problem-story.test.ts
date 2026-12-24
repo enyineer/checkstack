@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText, type CollectorResultContractDto, type StoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText, type CollectorResultContractDto, type StoredText } from "@checkstack/common";
 import { ProblemStorySchema, normalizeStory, type ProblemStoryInput } from "@checkstack/problems-common";
 import type { EnvelopeCollectorInfo } from "@checkstack/healthcheck-common";
 import { buildHealthProblemStory, collectContributedLinks } from "./problem-story";
@@ -130,10 +130,10 @@ describe("buildHealthProblemStory: the metric stream case", () => {
   it("gives facts the field's human name with its unit, the current value and what was expected", () => {
     const fact = story.findings[0]!.items[0]!.facts[0]!;
     expect(resolveStoredText(fact.field)).toBe("Time since last sample");
-    expect(fact.value).toBe("786 s");
+    expect(measuredValueText({ value: fact.value })).toBe("786 s");
     expect(fact.expected).toBe("less than 180 s");
     // The ok item shows its own healthy reading.
-    expect(story.findings[0]!.items[4]!.facts[0]!.value).toBe("40 s");
+    expect(measuredValueText({ value: story.findings[0]!.items[4]!.facts[0]!.value })).toBe("40 s");
   });
 
   it("keeps every group and item id the same on the next run, so the platform can compare", () => {
@@ -145,7 +145,7 @@ describe("buildHealthProblemStory: the metric stream case", () => {
       value.findings.map((group) => [group.id, group.items.map((item) => item.id)]);
     expect(ids(later)).toEqual(ids(story));
     // Only the current value moved.
-    expect(later.findings[0]!.items[0]!.facts[0]!.value).toBe("1200 s");
+    expect(measuredValueText({ value: later.findings[0]!.items[0]!.facts[0]!.value })).toBe("1,200 s");
   });
 
   it("never shows a plugin id in anything a viewer reads", () => {
@@ -167,7 +167,7 @@ describe("buildHealthProblemStory: the metric stream case", () => {
 
   it("is a story the platform accepts", () => {
     expect(() => normalizeStory({ story })).not.toThrow();
-    expect(ProblemStorySchema.safeParse(story).success).toBe(true);
+    expect(ProblemStorySchema.safeParse(normalizeStory({ story })).success).toBe(true);
   });
 });
 

@@ -44,7 +44,7 @@ const unready: SatelliteReadinessReader = async () => [
     id: "sat-paris",
     name: "Paris",
     strategyReadiness: {
-      [BROWSER]: { ready: false, reason: "Browser unavailable: no browser" },
+      [BROWSER]: { ready: false, reason: "No browser is installed here.", code: "missing", needs: "browser" },
     },
   },
 ];
@@ -65,7 +65,7 @@ describe("associateSystem satellite readiness", () => {
       }),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
-      message: expect.stringContaining("Paris"),
+      message: "Paris has no browser installed. Choose another satellite.",
     });
     expect(associateSystem).not.toHaveBeenCalled();
   });

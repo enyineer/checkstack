@@ -51,11 +51,9 @@ import {
 // ============================================================================
 
 export const imapConfigSchema = baseStrategyConfigSchema.extend({
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "imap.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "IMAP server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -198,6 +196,8 @@ export class ImapHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to a mailbox server over IMAP: TLS, sign-in and mailbox contents";
   category = StrategyCategory.EMAIL;
+  connectionIsTheCheck = true;
+  example = "the messages in a mailbox";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "imap",

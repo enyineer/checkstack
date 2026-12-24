@@ -301,7 +301,9 @@ export const SystemSettingsTab: React.FC<{
         {canEditAbout ? (
           <>
             <SystemAboutFields about={about} />
-            <SystemDates system={system} withMetadata={false} />
+            <div className="pt-4">
+              <SystemDates system={system} withMetadata={false} />
+            </div>
           </>
         ) : (
           <>
@@ -358,7 +360,7 @@ export const SystemSettingsTab: React.FC<{
             query={linksRead}
             resource="links"
             loading={<Skeleton className="h-4 w-1/2" />}
-            empty={<p className="text-sm text-muted-foreground">No links</p>}
+            empty={<p className="text-sm text-muted-foreground">No links yet</p>}
           >
             {(links) => (
           <ul className="space-y-1 text-sm">

@@ -16,6 +16,7 @@ import {
   severityImportance,
   type ProblemEvidenceOf,
   type ProblemKeyOf,
+  type FactValue,
   type ProblemStoryInput,
 } from "@checkstack/problems-common";
 import {
@@ -128,13 +129,13 @@ export function buildRunFailingStory({
   failure: RunFailureContext | null;
 }): ProblemStoryInput {
   const m = automationProblemMessages;
-  const automation = `'${automationName}'`;
+  const automation = automationName;
   const stepLabel = failure?.failedStep?.label ?? null;
   const count = failure?.consecutiveFailures ?? 1;
   const stepName = stepLabel ? (stepLabel.params?.["name"] ?? stepLabel.default) : null;
   const headline: StoredText = failingHeadline({
     automation,
-    stepName: stepLabel ? `'${stepName}'` : null,
+    stepName: stepName === null ? null : String(stepName),
     count,
   });
   const itemId = failure?.failedStep?.path ?? RUN_FAILING_STORY_RUN_ITEM_ID;
@@ -165,7 +166,7 @@ export function buildRunFailingStory({
                   ]
                 : []),
               ...(count > 1
-                ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: String(count) }]
+                ? [{ field: toStoredText({ ref: m.factFailedInARow }), value: { type: "number" as const, value: count } }]
                 : []),
             ],
           },
@@ -261,6 +262,14 @@ function factField({ name }: { name: string }): StoredText {
   };
 }
 
+/** A fact of a step as a story value: a number stays a number, yes and no are words. */
+function factValue({ value }: { value: string | number | boolean | null }): FactValue {
+  if (value === null) return "None";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return { type: "number", value };
+  return clip(value, MAX_FACT_VALUE_CHARS);
+}
+
 /**
  * The story of a problem an automation opened: the user's own title as the
  * headline, the facts the step attached as one finding, and links to the
@@ -293,7 +302,7 @@ export function buildAutomationProblemStory({
               id: AUTOMATION_PROBLEM_STORY_GROUP_ID,
               symptom: toStoredText({
                 ref: m.userSymptom,
-                params: { automation: `'${automationName}'` },
+                params: { automation: automationName },
               }),
               items: [
                 {
@@ -302,7 +311,7 @@ export function buildAutomationProblemStory({
                   state: condition === "bad" ? "failing" : "ok",
                   facts: entries.map(([name, value]) => ({
                     field: factField({ name }),
-                    value: clip(value === null ? "-" : String(value), MAX_FACT_VALUE_CHARS),
+                    value: factValue({ value }),
                   })),
                 },
               ],

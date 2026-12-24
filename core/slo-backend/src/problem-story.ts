@@ -1,6 +1,6 @@
-import { defineMessages, toStoredText, type StoredText } from "@checkstack/common";
+import { defineMessages, toStoredText, type MeasuredValue } from "@checkstack/common";
 import { catalogSystemStoryLink } from "@checkstack/catalog-common";
-import type { ProblemStoryInput } from "@checkstack/problems-common";
+import type { ProblemStoryInput, StoryFactInput } from "@checkstack/problems-common";
 import {
   SLO_STORY_NAMESPACE,
   SLO_STORY_OBJECTIVE_KIND,
@@ -17,6 +17,7 @@ const messages = defineMessages({
       "{system} used up the error budget of its {target} availability goal over {days} days",
     recovered: "{system} is back within its {target} availability goal over {days} days",
     symptom: "Error budget used up",
+    symptomRecovered: "Downtime left again",
     objective: "{target} availability over {days} days",
     onSystem: "on {system}",
     factAvailability: "Availability",
@@ -28,6 +29,10 @@ const messages = defineMessages({
 /** A percentage with at most 3 decimals ("99.823%"). */
 export function formatPercent(value: number): string {
   return `${Number(value.toFixed(3))}%`;
+}
+
+function percent(value: number): MeasuredValue {
+  return { type: "number", value: Number(value.toFixed(3)), unit: "%" };
 }
 
 /** The plain-language story of one published budget evaluation. Pure. */
@@ -55,25 +60,27 @@ export function sloBreachProblemStory({
       ? messages.breachedNoAvailability
       : messages.breached
     : messages.recovered;
-  const facts: Array<{ field: StoredText; value: string; expected?: string }> = [];
+  const facts: StoryFactInput[] = [];
   if (availability !== null) {
     facts.push({
       field: toStoredText({ ref: messages.factAvailability }),
-      value: formatPercent(availability),
+      value: percent(availability),
       expected: `at least ${target}`,
+      worseWhen: "lower",
     });
   }
   facts.push({
     field: toStoredText({ ref: messages.factBudget }),
-    value: formatPercent(budgetRemainingPercent),
+    value: percent(budgetRemainingPercent),
     expected: "above 0%",
+    worseWhen: "lower",
   });
   return {
     headline: toStoredText({ ref: headlineRef, params }),
     findings: [
       {
         id: "budget",
-        symptom: toStoredText({ ref: messages.symptom }),
+        symptom: toStoredText({ ref: exhausted ? messages.symptom : messages.symptomRecovered }),
         items: [
           {
             id: objective.id,

@@ -3,7 +3,7 @@ title: "Open and resolve an incident"
 description: "Manually open an incident, attach affected systems, post status updates, transition through the lifecycle states, and resolve it."
 ---
 
-Incidents in Checkstack are hand-reported events: a human decides that something is wrong, opens an incident with the affected systems, and posts updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, burn SLO error budget, and notify followers, but the incident timeline is yours to author.
+Incidents tell people about an outage. Create one by hand, or let an automation create it, and post updates until it is resolved. Checkstack does NOT auto-open incidents from failing health checks. Failing checks flip the system status, burn SLO error budget, and notify followers, but the incident timeline is yours to author.
 
 This walkthrough takes you through one full incident: open it, attach systems, suppress notification noise from the affected systems, transition through investigating, identified, fixing, monitoring, and finally resolved.
 
@@ -15,7 +15,7 @@ In the sidebar, open **Incidents** (`/incidents`). The page lists every incident
 
 ## 2. Create a new incident
 
-1. Click **Report incident** in the page header. The editor opens as its own page (`/incidents/new`). To start from one system instead, open the system's page and pick **Declare incident** from its header menu (or from the status banner while the system is failing); the system is then preselected. To start from a [problem](/checkstack/user-guide/concepts/problems/), open it (every alert links to it) and click **Open incident**: the title, severity and system are filled in and the problem is linked to the incident.
+1. Click **Report incident** in the page header. The editor opens as its own page (`/incidents/new`). To start from one system instead, open the system's page and pick **Report incident** from its header menu (or from the status banner while the system is failing); the system is then preselected. To start from a [problem](/checkstack/user-guide/concepts/problems/), open it (every alert links to it) and click **Open incident**: the title, severity and system are filled in and the problem is linked to the incident.
 2. Fill in the editor's sections, top to bottom:
    - **What happened**
      - **Title** - short, descriptive, present tense. For example `Payments API returning 502s`.

@@ -98,15 +98,27 @@ describe("ruleSampleForStep", () => {
 });
 
 describe("describeFlowOutcome", () => {
-  it("names the step that stopped the flow", () => {
-    expect(describeFlowOutcome({ values: { failedStep: "me", failureReason: "Status 401" } })).toBe(
-      "Stopped at me: Status 401",
-    );
+  const outcomeOf = (values: Record<string, unknown> | undefined) =>
+    describeFlowOutcome({
+      values,
+      steps: [{ type: "request", id: "who_am_i", name: "Who am I", method: "GET", url: "https://x.test/" }],
+      trace: [
+        { id: "who_am_i", name: "Who am I", status: "failed", failure: "status code should be 200, but was 401" },
+      ],
+    });
+
+  it("names the step that stopped the flow and the reason, never a slug or a field name", () => {
+    const outcome = outcomeOf({ failedStep: "who_am_i", failureReason: "statusCode equals 200 failed" });
+    expect(outcome).toEqual({
+      status: "failed",
+      text: "Stopped at Who am I: status code should be 200, but was 401.",
+    });
+    expect(outcome?.text).not.toMatch(/who_am_i|statusCode/);
   });
 
   it("counts the steps that passed", () => {
-    expect(describeFlowOutcome({ values: { stepsPassed: 2, stepsTotal: 2 } })).toBe("2 of 2 steps passed.");
-    expect(describeFlowOutcome({ values: { stepsPassed: 1, stepsTotal: 1 } })).toBe("1 of 1 step passed.");
-    expect(describeFlowOutcome({ values: undefined })).toBeUndefined();
+    expect(outcomeOf({ stepsPassed: 2, stepsTotal: 2 })).toEqual({ status: "passed", text: "2 of 2 steps passed." });
+    expect(outcomeOf({ stepsPassed: 1, stepsTotal: 2 })?.status).toBe("failed");
+    expect(outcomeOf(undefined)).toBeUndefined();
   });
 });

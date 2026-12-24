@@ -43,8 +43,8 @@ test.describe("Catalog (empty state)", () => {
     await expect(addFirst).toBeVisible();
     await expect(addFirst).toHaveAttribute("href", "/systems/new");
 
-    // The header keeps the Configure toggle for managers.
-    await expect(page.getByRole("button", { name: "Configure" })).toBeVisible();
+    // The header keeps the "Edit list" button for managers.
+    await expect(page.getByRole("button", { name: "Edit list" })).toBeVisible();
 
     // Following the CTA opens the full-page create editor.
     await addFirst.click();

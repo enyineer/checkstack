@@ -222,7 +222,7 @@ test.describe("incidents", () => {
     ).toBeVisible();
     await expect(page.getByText(INCIDENT_DESCRIPTION)).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Incident details" }),
+      page.getByRole("heading", { name: "Summary" }),
     ).toBeVisible();
     // The affected system is listed.
     await expect(

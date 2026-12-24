@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { traceErrorSpikeProblem } from "@checkstack/tracestream-common";
@@ -19,14 +19,14 @@ describe("traceSpikeProblemStory", () => {
   it("names the stream, the spike and the usual rate", () => {
     const story = traceSpikeProblemStory(input);
     expect(resolveStoredText(story.headline)).toBe(
-      'Trace stream "payments" recorded 320 error spans in one minute, far more than its usual 12.3 a minute',
+      "Trace stream “payments” recorded 320 error spans in one minute, far more than its usual 12.3 a minute",
     );
     const item = story.findings[0]!.items[0]!;
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("More error spans than usual");
     expect(resolveStoredText(item.label)).toBe("Error spans");
     expect(resolveStoredText(item.context!)).toBe("in payments");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value }), f.expected])).toEqual([
       ["In the spiking minute", "320", "under 40"],
       ["Usual per minute", "12.3", undefined],
     ]);
@@ -82,6 +82,6 @@ describe("traceSpikeProblemStory", () => {
     })!;
     await sim.handle.report(report);
     expect(report.story).toBeDefined();
-    expect(resolveStoredText(report.story!.headline)).toContain('Trace stream "payments" recorded 320 error spans');
+    expect(resolveStoredText(report.story!.headline)).toContain("Trace stream “payments” recorded 320 error spans");
   });
 });

@@ -23,7 +23,7 @@ export const ActionBar: Story = {
   render: () => (
     <Shell>
       <PageBleed className="border-y border-border bg-card py-2">
-        <Button size="sm">Assign to me</Button>
+        <Button size="sm">Acknowledge</Button>
       </PageBleed>
     </Shell>
   ),

@@ -14,6 +14,7 @@ import {
 } from "@checkstack/maintenance-common";
 import { MaintenanceApi } from "../api";
 import maintenancePlugin from "../index";
+import { maintenanceFieldAnchors } from "./maintenanceEditor.logic";
 
 afterEach(() => cleanup());
 
@@ -111,6 +112,24 @@ describe("Maintenance editor page: create", () => {
     expect((await view.findAllByText(/^Enter a title\.?$/)).length).toBe(2);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(callsTo(view.calls, "createMaintenance")).toEqual([]);
+  });
+
+  it("marks every field a message leads to, and says that the description may stay empty", async () => {
+    const view = await renderPlugin({
+      plugin: maintenancePlugin,
+      route: maintenanceRoutes.routes.create,
+      apis: [maintenanceApi()],
+    });
+    await view.findByRole("heading", { name: "Schedule maintenance", level: 1 });
+    fireEvent.click(saveButton(view, "Schedule maintenance"));
+    await view.findAllByText(/^Enter a title\.?$/);
+    for (const anchor of [maintenanceFieldAnchors.title, maintenanceFieldAnchors.systems]) {
+      expect(document.getElementById(anchor)?.getAttribute("aria-invalid")).toBe("true");
+    }
+    const labelOf = (text: string) =>
+      [...view.container.querySelectorAll("label")].find((label) => label.textContent?.startsWith(text))
+        ?.textContent;
+    expect(labelOf("Description")).toBe("DescriptionOptional");
   });
 
   it("schedules a valid window and leaves the editor", async () => {

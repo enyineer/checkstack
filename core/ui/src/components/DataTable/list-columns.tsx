@@ -167,6 +167,51 @@ export function teamColumn<TData>({
   };
 }
 
+/** How many systems a cell names before it only counts them. */
+const SYSTEM_NAMES_SHOWN = 2;
+
+/** "Auth, Billing, +3 more": the affected systems of a row, short enough for its column. */
+export function shortSystemNames({ names }: { names: readonly string[] }): string {
+  const more = names.length - SYSTEM_NAMES_SHOWN;
+  return more > 0
+    ? [...names.slice(0, SYSTEM_NAMES_SHOWN), `+${more} more`].join(", ")
+    : names.join(", ");
+}
+
+/**
+ * The systems something affects, called "Systems" everywhere: the first two by
+ * name, the rest as a number. All of them are in the tooltip, and the search
+ * finds each one.
+ */
+export function systemsColumn<TData>({
+  names,
+  ...overrides
+}: {
+  /** The names of all systems of the row. */
+  names: (row: TData) => readonly string[];
+} & FactOverrides<TData>): ListFactColumn<TData> {
+  return {
+    id: "systems",
+    header: "Systems",
+    priority: "medium",
+    card: true,
+    width: "14rem",
+    searchValue: (row) => names(row).join(" "),
+    cell: (row) =>
+      names(row).length > 0 ? (
+        <span
+          className="line-clamp-2 text-muted-foreground [overflow-wrap:anywhere]"
+          title={names(row).join(", ")}
+        >
+          {shortSystemNames({ names: names(row) })}
+        </span>
+      ) : (
+        <NoValue word="No systems" />
+      ),
+    ...overrides,
+  };
+}
+
 /** A point in time. The header says what happened: "Started", "Last run". */
 export function timeColumn<TData>({
   value,

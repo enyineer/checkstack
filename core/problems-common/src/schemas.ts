@@ -128,7 +128,7 @@ export const ProblemSummarySchema = z.object({
   responderName: z.string().nullable().optional(),
   /**
    * How the problem developed since it opened (worse / same / better), from
-   * its story; null when the kind sends no story.
+   * its story; null when nothing measured can tell, or the kind sends no story.
    */
   trend: StoryTrendSchema.nullable().optional(),
   /**
@@ -230,6 +230,12 @@ export const ListProblemsInputSchema = z.object({
     .describe(
       "True: only problems that are not tied to any system (satellites, platform problems). Cannot be combined with systemIds.",
     ),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .describe("Only problems whose title contains this text (upper and lower case are the same)."),
   changedSince: z.coerce
     .date()
     .optional()

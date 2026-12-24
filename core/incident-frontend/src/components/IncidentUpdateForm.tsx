@@ -1,4 +1,4 @@
-import { CHANGES_SAVED } from "@checkstack/common";
+import { userFacingErrorText, requiredMessage, CHANGES_SAVED } from "@checkstack/common";
 import React, { useState } from "react";
 import { usePluginClient, useMentions } from "@checkstack/frontend-api";
 import { IncidentApi } from "../api";
@@ -19,11 +19,10 @@ import {
   SelectContent,
   SelectItem,
   DateTimePicker,
-  useToast,
+  FormError,
   Spinner,
   Panel,
 } from "@checkstack/ui";
-import { validateIncidentUpdate } from "../utils/incident.logic";
 import { presentIncidentStatus } from "../utils/badges";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
@@ -52,7 +51,8 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   editing,
 }) => {
   const incidentClient = usePluginClient(IncidentApi);
-  const toast = useToast();
+  // Inline errors (never toast-only): revealed by the first submit.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
   // `#` opens a picker over every mentionable record type - incidents,
   // maintenances, anything a plugin registers. The reference is stored as WHAT
   // it points at, so it resolves correctly in the app, on a status page, and in
@@ -78,28 +78,31 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   const isEditing = Boolean(editing);
 
   const addUpdateMutation = incidentClient.addUpdate.useMutation({
-    toast: { ok: "Update posted.", fail: "Could not post the update" },
+    toast: { ok: "Update posted." },
     onSuccess: () => {
       setMessage("");
       setStatusChange("");
       setVisibility("public");
+      setSubmitAttempted(false);
       onSuccess();
     },
   });
 
   const editUpdateMutation = incidentClient.editUpdate.useMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the update" },
+    toast: { ok: CHANGES_SAVED },
     onSuccess: () => {
       onSuccess();
     },
   });
 
+  const messageError =
+    submitAttempted && !message.trim() ? requiredMessage({ field: "message" }) : undefined;
+  const failed = addUpdateMutation.error ?? editUpdateMutation.error;
+  const saveError = failed ? userFacingErrorText({ error: failed }) : undefined;
+
   const handleSubmit = () => {
-    const validation = validateIncidentUpdate({ message });
-    if (!validation.ok) {
-      toast.error(validation.error);
-      return;
-    }
+    setSubmitAttempted(true);
+    if (!message.trim()) return;
 
     if (editing) {
       editUpdateMutation.mutate({
@@ -128,7 +131,9 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
   return (
     <Panel surface="inset" padding="lg" className="space-y-3">
       <div className="grid gap-2">
-        <Label htmlFor="updateMessage">Update message</Label>
+        <Label htmlFor="updateMessage" required>
+          Update message
+        </Label>
         <MarkdownEditor
           id="updateMessage"
           value={message}
@@ -136,10 +141,13 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           onMentionSearch={onMentionSearch}
           placeholder="Describe the status update..."
           rows={3}
+          invalid={messageError !== undefined}
+          ariaDescribedBy="updateMessage-error"
         />
+        <FormError id="updateMessage-error">{messageError}</FormError>
         <p className="text-xs text-muted-foreground">
-          Markdown supported, and <code>#</code> links another incident or
-          maintenance. Switch to Preview to check how it will render.
+          Markdown works, and <code>#</code> links another incident or
+          maintenance.
         </p>
       </div>
       <div className="grid gap-2">
@@ -186,7 +194,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         </Select>
         <p className="text-xs text-muted-foreground">
           {visibility === "internal"
-            ? "Internal note - visible only to managers, never notified."
+            ? "Only people who can manage this incident see it. Nobody is notified."
             : visibility === "logged_in"
               ? "Visible only to signed-in users, not the public."
               : "Visible to everyone, including the public status page."}
@@ -202,6 +210,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
           </p>
         </div>
       )}
+      <FormError>{saveError}</FormError>
       <div className="flex gap-2 justify-end">
         {onCancel && (
           <CancelButton size="sm" onClick={onCancel} />
@@ -209,7 +218,7 @@ export const IncidentUpdateForm: React.FC<IncidentUpdateFormProps> = ({
         <Button
           size="sm"
           onClick={handleSubmit}
-          disabled={pending || !message.trim()}
+          disabled={pending}
         >
           {pending ? (
             <>

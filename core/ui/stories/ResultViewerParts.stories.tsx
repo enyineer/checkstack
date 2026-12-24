@@ -95,7 +95,26 @@ export const ItemErrors: Story = {
   render: () => (
     <div className="max-w-md">
       <ItemErrorsPanel
-        itemErrors={[{ itemId: "e1", itemLabel: "Inline script", message: "Disk almost full" }]}
+        result={{ itemErrors: [{ itemId: "e1", itemLabel: "TypeScript script", message: "Disk almost full" }] }}
+      />
+    </div>
+  ),
+};
+
+/** Several items failed for the same reason: one row, not five. */
+export const ItemErrorsSameReason: Story = {
+  render: () => (
+    <div className="max-w-md">
+      <ItemErrorsPanel
+        result={{
+          itemCount: 3,
+          itemErrors: ["/health", "/login", "/cart"].map((path) => ({
+            itemId: path,
+            itemLabel: `GET https://shop.example.com${path}`,
+            itemNoun: "requests",
+            message: "connection refused",
+          })),
+        }}
       />
     </div>
   ),

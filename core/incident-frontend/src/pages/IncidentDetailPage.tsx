@@ -1,5 +1,5 @@
 import React, { useMemo } from "react";
-import { Link, useParams, useNavigate, useSearchParams } from "react-router";
+import { Link, useParams } from "react-router";
 import {
   isObjectMissing,
   usePluginClient,
@@ -18,6 +18,7 @@ import {
   incidentRoutes,
   incidentAccess,
   incidentResourceTypes,
+  IncidentActionsSlot,
   IncidentDetailsSlot,
   IncidentVisibilityEnum,
   incidentTarget,
@@ -27,20 +28,11 @@ import {
   catalogResourceTypes,
   catalogRoutes,
   catalogSystemTarget,
-  SystemTabIds,
-  readFromSystemParam,
-  safeLinkHref,
 } from "@checkstack/catalog-common";
 import {
   ActionIcon,
-  linkClass,
   NotFound,
-  Card,
-  CardContent,
   Button,
-  Badge,
-  LoadingSpinner,
-  BackLink,
   PageLayout,
   MarkdownBlock,
   preloadMarkdownHtml,
@@ -49,10 +41,11 @@ import {
   resolveSystemLabel,
   VisibilityBadge,
   QueryErrorState,
-  formatDateTime,
-  Panel,
-  StatTile,
-  Subheading,
+  DateTimeText,
+  EventDetailLayout,
+  SectionCard,
+  useNow,
+  formatRelativeTime,
 } from "@checkstack/ui";
 import {
   incidentDuration,
@@ -62,13 +55,7 @@ import { MissingAccessNotice, TeamAccessEditor } from "@checkstack/auth-frontend
 import { FollowButton } from "@checkstack/notification-frontend";
 import { followRef } from "@checkstack/notification-common";
 import { INCIDENT_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
-import {
-  Calendar,
-  CheckCircle2,
-  Server,
-  ExternalLink,
-  HeartPulse,
-} from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { IncidentUpdatesSection } from "../components/IncidentUpdatesSection";
 import { IncidentLinkedProblems } from "../components/IncidentLinkedProblems";
 import {
@@ -83,8 +70,7 @@ preloadMarkdownHtml();
 
 const IncidentDetailPageContent: React.FC = () => {
   const { incidentId } = useParams<{ incidentId: string }>();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
+  const now = useNow({ intervalMs: 30_000 });
   const incidentClient = usePluginClient(IncidentApi);
   const catalogClient = usePluginClient(CatalogApi);
   const accessApi = useApi(accessApiRef);
@@ -184,18 +170,6 @@ const IncidentDetailPageContent: React.FC = () => {
     resolveMutation.mutate({ id: incidentId });
   };
 
-  const getSystemName = (systemId: string): string => {
-    return resolveSystemLabel({ systems, systemId });
-  };
-
-  if (loading) {
-    return (
-      <div className="p-12 flex justify-center">
-        <LoadingSpinner />
-      </div>
-    );
-  }
-
   // Missing and hidden read the same: nobody learns that an incident exists.
   const notFound = (
     <NotFound
@@ -203,22 +177,19 @@ const IncidentDetailPageContent: React.FC = () => {
       backTo={{ label: "incidents", to: resolveRoute(incidentRoutes.routes.overview, {}) }}
     />
   );
-  if (isObjectMissing(incidentRead)) return notFound;
-  if (incidentRead.state === "error") {
+  if (!incidentId || isObjectMissing(incidentRead)) return notFound;
+  if (loading || incidentRead.state === "error") {
     return (
-      <div className="p-12">
+      <PageLayout title="Incident" loading={loading} loadingKind="detail">
         <QueryErrorState
-          error={incidentRead.error}
+          error={incidentRead.state === "error" ? incidentRead.error : undefined}
           resource="the incident"
           onRetry={() => void incidentRead.refetch()}
         />
-      </div>
+      </PageLayout>
     );
   }
-
-  if (!incident) {
-    return notFound;
-  }
+  if (!incident) return notFound;
 
   // `canManage` = may respond (operate): resolve, post updates, links.
   const canManage = canAccess(incident.id);
@@ -238,17 +209,18 @@ const IncidentDetailPageContent: React.FC = () => {
   const duration = incidentDuration({
     createdAt: new Date(incident.createdAt),
     resolvedAt,
-    now: new Date(),
+    now,
   });
-  // Use 'from' query param for back navigation, fallback to first affected system
-  const sourceSystemId = readFromSystemParam({ params: searchParams }) ?? incident.systemIds[0];
-
   return (
     <PageLayout
       title={incident.title}
       // The word only: the severity keeps the one color (see `utils/badges`).
       status={{ kind: "neutral", label: presentIncidentStatus(incident.status).label }}
-      subtitle="Incident details and status history."
+      meta={
+        resolvedAt
+          ? `Resolved ${formatRelativeTime(resolvedAt)}`
+          : `Started ${formatRelativeTime(incident.createdAt)}`
+      }
       createAction={
         canResolve ? (
           <Button onClick={handleResolve} disabled={resolveMutation.isPending}>
@@ -257,10 +229,8 @@ const IncidentDetailPageContent: React.FC = () => {
           </Button>
         ) : undefined
       }
-      loading={false}
-      allowed={true}
       actions={
-        <div className="flex flex-wrap items-center gap-2">
+        <>
           <FollowButton
             target={incidentTarget}
             resourceKey={incident.id}
@@ -269,6 +239,7 @@ const IncidentDetailPageContent: React.FC = () => {
               followRef(catalogSystemTarget, id),
             )}
           />
+          <ExtensionSlot slot={IncidentActionsSlot} context={{ incident }} />
           {/* The incident's own fields (title, severity, systems, health
               override) are edited on the full-page editor. */}
           {canAdminister && (
@@ -283,84 +254,50 @@ const IncidentDetailPageContent: React.FC = () => {
               </Link>
             </Button>
           )}
-          {sourceSystemId && (
-            <BackLink
-              onClick={() =>
-                navigate(
-                  resolveRoute(catalogRoutes.routes.systemTab, {
-                    systemId: sourceSystemId,
-                    tab: SystemTabIds.incidents,
-                  }),
-                )
-              }
-            >
-              {`Back to ${getSystemName(sourceSystemId)}`}
-            </BackLink>
-          )}
-        </div>
+        </>
       }
     >
-      <div className="space-y-6">
-        {/* A viewer who cannot respond or edit gets the reason and who to ask,
-            not a page with controls silently missing. */}
-        {(!canManage || !canAdminister) && (
-          <MissingAccessNotice
-            subject="this incident"
-            action={canManage ? "edit" : "operate"}
-            resourceType={incidentResourceTypes.incident}
-            resourceId={incident.id}
-            inheritedFrom={{
-              parentType: catalogResourceTypes.system,
-              parentIds: incident.systemIds,
-              kind: "operational",
-            }}
-          />
-        )}
-        {/* Incident summary panel: severity-led hero with a duration figure,
-            status carried by the severity glyph and word, and a quiet
-            metadata zone beneath. Static depth - this is a detail page. */}
-        <Panel padding="lg" className="relative overflow-hidden p-6">
-          <div>
-            <Subheading variant="label" className="mb-3">
-              Incident details
-            </Subheading>
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              {/* Duration hero */}
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  {getIncidentSeverityBadge(incident.severity)}
-                </div>
-                <StatTile
-                  variant="plain"
-                  className="mt-3"
-                  label={duration.ended ? "Resolved after" : "Duration so far"}
-                  value={duration.text}
-                />
-              </div>
-            </div>
-
-            {/* "Who can change this" — filled by auth-frontend; renders nothing
-                when the incident is not team-scoped. */}
-            <ExtensionSlot slot={IncidentDetailsSlot} context={{ incident }} />
-
-            {/* Quiet metadata zone */}
-            <div className="mt-5 space-y-4 border-t border-border/60 pt-4">
+      <div className="space-y-4">
+        <EventDetailLayout
+          notice={
+            (!canManage || !canAdminister) && (
+              <MissingAccessNotice
+                subject="this incident"
+                action={canManage ? "edit" : "operate"}
+                resourceType={incidentResourceTypes.incident}
+                resourceId={incident.id}
+                inheritedFrom={{
+                  parentType: catalogResourceTypes.system,
+                  parentIds: incident.systemIds,
+                  kind: "operational",
+                }}
+              />
+            )
+          }
+          figure={{
+            label: duration.ended ? "Resolved after" : "Duration so far",
+            value: duration.text,
+          }}
+          badge={getIncidentSeverityBadge(incident.severity)}
+          facts={[
+            { label: "Started", value: <DateTimeText value={incident.createdAt} mode="datetime" /> },
+            resolvedAt && {
+              label: "Resolved",
+              value: <DateTimeText value={resolvedAt} mode="datetime" />,
+            },
+            incident.healthOverride &&
+              incident.status !== "resolved" && {
+                label: "Shown health of the affected systems",
+                value: getIncidentHealthOverrideBadge(incident.healthOverride),
+              },
+          ]}
+          description={
+            <>
               {incident.description && (
-                <div>
-                  <Subheading headingLevel={4} variant="label" className="mb-1">Description</Subheading>
-                  <MarkdownBlock
-                    size="sm"
-                    className="text-foreground"
-                    resolveMention={resolveMention}
-                  >
-                    {incident.description}
-                  </MarkdownBlock>
-                </div>
+                <MarkdownBlock size="sm" className="text-foreground" resolveMention={resolveMention}>
+                  {incident.description}
+                </MarkdownBlock>
               )}
-
-              {/* Derived from the authored text on every render - nothing is
-                  stored twice, so an edit that drops a reference drops it here
-                  too. */}
               <ReferencedItems
                 documents={mentionDocuments}
                 resolve={(ref) => {
@@ -379,81 +316,9 @@ const IncidentDetailPageContent: React.FC = () => {
                   </Link>
                 )}
               />
-
-              <div className="border-t border-border/60 pt-4">
-                <Subheading headingLevel={4} variant="label" className="mb-1">Started</Subheading>
-                <div className="flex items-center gap-2 text-sm text-foreground">
-                  <Calendar className="h-4 w-4 text-muted-foreground" />
-                  <span>{formatDateTime(incident.createdAt)}</span>
-                </div>
-              </div>
-
-              {resolvedAt && (
-                <div className="border-t border-border/60 pt-4">
-                  <Subheading headingLevel={4} variant="label" className="mb-1">Resolved</Subheading>
-                  <div className="flex items-center gap-2 text-sm text-foreground">
-                    <CheckCircle2 className="h-4 w-4 text-status-up-text" />
-                    <span>{formatDateTime(resolvedAt)}</span>
-                  </div>
-                </div>
-              )}
-
-              <div className="border-t border-border/60 pt-4">
-                <Subheading headingLevel={4} variant="label" className="mb-2">Affected systems</Subheading>
-                <div className="flex flex-wrap gap-2">
-                  {incident.systemIds.map((systemId) => (
-                    <Badge key={systemId} variant="outline">
-                      <Server className="h-3 w-3 mr-1" />
-                      {getSystemName(systemId)}
-                    </Badge>
-                  ))}
-                </div>
-              </div>
-
-              {incident.healthOverride &&
-                incident.status !== "resolved" && (
-                  <div className="border-t border-border/60 pt-4">
-                    <Subheading headingLevel={4} variant="label" className="mb-2">Health override</Subheading>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <HeartPulse className="h-4 w-4 text-muted-foreground" />
-                      {getIncidentHealthOverrideBadge(incident.healthOverride)}
-                      <span className="text-xs text-muted-foreground">
-                        Forced onto the affected systems while this incident is
-                        active.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-              {/* Read-only links for viewers who cannot manage. Managers get
-                  the self-persisting LinksEditor card below instead. */}
-              {!canManage && incident.links.length > 0 && (
-                <div className="border-t border-border/60 pt-4">
-                  <Subheading headingLevel={4} variant="label" className="mb-2">Links</Subheading>
-                  <div className="flex flex-wrap gap-2">
-                    {incident.links.map((link) => (
-                      <a
-                        key={link.id}
-                        href={safeLinkHref(link.url)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className={`inline-flex items-center gap-1 text-sm ${linkClass}`}
-                      >
-                        <ExternalLink className="h-3 w-3" />
-                        <span>{link.label ?? link.url}</span>
-                        <VisibilityBadge visibility={link.visibility} />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        </Panel>
-
-        {/* Status Updates - shared with the incident editor dialog. */}
-        <Card>
-          <CardContent className="p-6">
+            </>
+          }
+          updates={
             <IncidentUpdatesSection
               incidentId={incident.id}
               currentStatus={incident.status}
@@ -462,63 +327,64 @@ const IncidentDetailPageContent: React.FC = () => {
               onChanged={handleUpdatesChanged}
               emptyDescription="No status updates have been posted for this incident."
             />
-          </CardContent>
-        </Card>
-
-        {/* Problems behind the incident (internal; readers of the problems only). */}
-        <IncidentLinkedProblems incidentId={incident.id} />
-
-        {/* Links editor - self-persisting, managers only. Moved off the edit
-            dialog so the living data lives on the detail page. */}
-        {canManage && (
-          <Card>
-            <CardContent className="p-6">
-              <LinksEditor
-                title="Links"
-                description="Attach Jira tickets, runbooks, dashboards, or any URL relevant to this incident."
-                links={incident.links}
-                visibility={{
-                  options: INCIDENT_VISIBILITY_OPTIONS,
-                  default: "public",
-                  renderBadge: (v) => <VisibilityBadge visibility={v} />,
-                }}
-                pending={
-                  addLinkMutation.isPending ||
-                  updateLinkMutation.isPending ||
-                  removeLinkMutation.isPending
-                }
-                onAdd={async ({ label, url, visibility }) => {
-                  await addLinkMutation.mutateAsync({
-                    incidentId: incident.id,
-                    label,
-                    url,
-                    visibility: IncidentVisibilityEnum.parse(
-                      visibility ?? "public",
-                    ),
-                  });
-                }}
-                onEdit={async ({ id, label, url, visibility }) => {
-                  await updateLinkMutation.mutateAsync({
-                    id,
-                    incidentId: incident.id,
-                    label,
-                    url,
-                    visibility: visibility
-                      ? IncidentVisibilityEnum.parse(visibility)
-                      : undefined,
-                  });
-                }}
-                onRemove={async (link) => {
-                  await removeLinkMutation.mutateAsync({
-                    id: link.id,
-                    incidentId: incident.id,
-                  });
-                }}
-              />
-            </CardContent>
-          </Card>
-        )}
-
+          }
+          related={<IncidentLinkedProblems incidentId={incident.id} />}
+          links={(canManage || incident.links.length > 0) && (
+            <SectionCard title="Links">
+              <div className="p-4">
+                <LinksEditor
+                  hideTitle
+                  description="Attach Jira tickets, runbooks, dashboards, or any URL relevant to this incident."
+                  canManage={canManage}
+                  links={incident.links}
+                  visibility={{
+                    options: INCIDENT_VISIBILITY_OPTIONS,
+                    default: "public",
+                    renderBadge: (v) => <VisibilityBadge visibility={v} />,
+                  }}
+                  pending={
+                    addLinkMutation.isPending ||
+                    updateLinkMutation.isPending ||
+                    removeLinkMutation.isPending
+                  }
+                  onAdd={async ({ label, url, visibility }) => {
+                    await addLinkMutation.mutateAsync({
+                      incidentId: incident.id,
+                      label,
+                      url,
+                      visibility: IncidentVisibilityEnum.parse(
+                        visibility ?? "public",
+                      ),
+                    });
+                  }}
+                  onEdit={async ({ id, label, url, visibility }) => {
+                    await updateLinkMutation.mutateAsync({
+                      id,
+                      incidentId: incident.id,
+                      label,
+                      url,
+                      visibility: visibility
+                        ? IncidentVisibilityEnum.parse(visibility)
+                        : undefined,
+                    });
+                  }}
+                  onRemove={async (link) => {
+                    await removeLinkMutation.mutateAsync({
+                      id: link.id,
+                      incidentId: incident.id,
+                    });
+                  }}
+                />
+              </div>
+            </SectionCard>
+          )}
+          systems={incident.systemIds.map((systemId) => ({
+            id: systemId,
+            label: resolveSystemLabel({ systems, systemId }),
+            to: resolveRoute(catalogRoutes.routes.systemDetail, { systemId }),
+          }))}
+          access={<ExtensionSlot slot={IncidentDetailsSlot} context={{ incident }} />}
+        />
         {/* Team access editor - self-persisting, managers only. Renders its own
             card (nothing when the incident is not team-scopable). */}
         {canAdminister && (

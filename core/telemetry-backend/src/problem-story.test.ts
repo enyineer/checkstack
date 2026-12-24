@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory } from "@checkstack/problems-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
 import { telemetrySourceFailingProblem } from "@checkstack/telemetry-common";
@@ -22,14 +22,14 @@ describe("telemetrySourceProblemStory", () => {
   it("names the source, its type and what keeps failing", () => {
     const story = telemetrySourceProblemStory(input);
     expect(resolveStoredText(story.headline)).toBe(
-      'Telemetry source "prod-prometheus" failed 4 runs in a row, so no data comes in from it',
+      "Telemetry source “prod-prometheus” failed 4 runs in a row, so no data comes in from it",
     );
     const item = story.findings[0]!.items[0]!;
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Runs keep failing");
     expect(resolveStoredText(item.label)).toBe("prod-prometheus");
     expect(resolveStoredText(item.context!)).toBe("Prometheus scrape source");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value, f.expected])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value }), f.expected])).toEqual([
       ["Failed runs in a row", "4", "under 3"],
       ["Last error", "ECONNREFUSED", undefined],
     ]);
@@ -42,7 +42,7 @@ describe("telemetrySourceProblemStory", () => {
 
   it("the recovered edge is the ok story", () => {
     const story = telemetrySourceProblemStory({ ...input, failing: false, lastError: null });
-    expect(resolveStoredText(story.headline)).toBe('Telemetry source "prod-prometheus" is running again');
+    expect(resolveStoredText(story.headline)).toBe("Telemetry source “prod-prometheus” is running again");
     expect(story.findings[0]!.items[0]!.state).toBe("ok");
   });
 

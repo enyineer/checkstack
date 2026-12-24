@@ -88,6 +88,9 @@ describe("MaintenancesPage on a phone", () => {
     expect(actions?.textContent).not.toContain("Delete");
     expect(actions?.querySelector('[aria-label^="Delete"]')).toBeNull();
     const menu = view.getByRole("button", { name: "More actions for Checkout is slow" });
+    // Several at once works without the table header too.
+    fireEvent.click(view.getByRole("checkbox", { name: /Select all/ }));
+    expect(await view.findByText("1 selected")).toBeTruthy();
     fireEvent.click(menu);
     const items = (await view.findAllByRole("menuitem")).map((item) => item.textContent);
     expect(items).toEqual(["Edit", "Delete"]);

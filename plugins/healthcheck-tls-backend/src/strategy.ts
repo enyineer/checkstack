@@ -44,12 +44,10 @@ export const tlsConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable: supports `{{ environment.host }}` etc. so one config covers N
   // environments. Presence is enforced POST-RENDER in `createClient` (an empty
   // render must not silently connect to an empty host).
-  host: configString({ "x-templatable": true })
+  host: configString({ "x-templatable": true, "x-placeholder": "www.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Hostname to connect to.",
-    ),
-  port: z.number().int().min(1).max(65_535).default(443).describe("TLS port"),
+    .describe("The name of the server whose certificate is checked."),
+  port: z.number().int().min(1).max(65_535).default(443).describe("Usually 443."),
   // Templatable and optional: an empty render legitimately means "unset" (SNI
   // falls back to host), so no post-render presence guard is applied.
   servername: configString({ "x-templatable": true })
@@ -370,6 +368,8 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "TLS certificate";
   description = "Check a TLS (SSL) certificate is valid and not about to expire";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "when the certificate expires";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
@@ -377,7 +377,7 @@ export class TlsHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Certificate",
       description: "Check a TLS certificate's validity and days until expiry.",
       icon: "ShieldCheck",
-      featuredOrder: 5,
+      featuredOrder: 6,
       collectors: [{ collectorId: "healthcheck-tls.certificate" }],
     },
   ];

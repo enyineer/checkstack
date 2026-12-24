@@ -84,7 +84,7 @@ export class SnmpCollector implements CollectorStrategy<
   typeof snmpAggregatedFields
 > {
   id = "snmp";
-  label = "SNMP GET";
+  label = "SNMP value";
   instanceNoun = { singular: "OID", plural: "OIDs" };
   description = "Read an SNMP OID and check its value";
 

@@ -65,9 +65,8 @@ export const StepCard: React.FC<StepCardProps> = ({
   const { step, index, stepKey, dragHandleProps, reorder, onStepChange: onChange, onDelete, onDuplicate } = render;
   const panel = useStepPanelItem({ itemId: `step:${stepKey}`, rowId: stepKey });
   const state = run ?? { status: "notRun" as const };
-  // On a phone the header is one narrow line: the badge keeps only its status
-  // word, and the "Step N" label, the icon and the drag handle (Move up and
-  // Move down do the same) are dropped, so the name and the buttons fit.
+  // On a phone the "Step N" label, the icon and the drag handle (the menu has
+  // Move up and Move down) are dropped, so the name keeps the row.
   const roomy = useMediaQuery({ query: "(min-width: 640px)" });
   const menu: ActionCardMenuItem[] = [
     ...(canTest && !running && runDisabledReason === undefined
@@ -114,8 +113,8 @@ export const StepCard: React.FC<StepCardProps> = ({
         trailing={
           <StepBadge
             status={state.status}
-            {...(!roomy || state.durationMs === undefined ? {} : { durationMs: state.durationMs })}
-            {...(!roomy || state.variableCount === undefined ? {} : { variableCount: state.variableCount })}
+            {...(state.durationMs === undefined ? {} : { durationMs: state.durationMs })}
+            {...(state.variableCount === undefined ? {} : { variableCount: state.variableCount })}
             {...(state.trace ? { onClick: onOpenResult } : {})}
           />
         }

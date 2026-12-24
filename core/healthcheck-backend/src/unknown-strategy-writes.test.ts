@@ -178,7 +178,7 @@ describe("unknown strategy id is refused by every router write", () => {
       ),
     ).rejects.toMatchObject({
       code: "BAD_REQUEST",
-      message: expect.stringContaining('Unknown collector "nope.collector"'),
+      message: expect.stringContaining('Unknown check item "nope.collector"'),
     });
     expect(writes).toEqual([]);
   });

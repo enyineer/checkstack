@@ -40,6 +40,12 @@ export const StrategyTemplateDtoSchema = z.object({
   description: z.string().optional(),
   /** Lucide icon name. */
   icon: pluginIconSchema.optional(),
+  /** The group it is listed under, when it is not the check type's own. */
+  category: z.string().optional(),
+  /** Resolved label of `category`. */
+  categoryLabel: z.string().optional(),
+  /** Ascending sort position of `category`. */
+  categoryOrder: z.number().optional(),
   /** Position among the featured type chips (lower first); absent = only under "More types". */
   featured: z.number().optional(),
   /** Starting strategy config (merged over the schema defaults). */
@@ -89,6 +95,13 @@ export const HealthCheckStrategyDtoSchema = z.object({
   categoryLabel: z.string(),
   /** Ascending sort position of the category group. */
   categoryOrder: z.number(),
+  /**
+   * Whether connecting alone tests something. `false`: a check without a check
+   * item tests nothing, so the editor does not save a new one.
+   */
+  connectionIsTheCheck: z.boolean(),
+  /** One thing such a check looks at, to follow "for example" ("a DNS record"). */
+  example: z.string(),
   /** Starting points shown as type chips in the editor. */
   templates: z.array(StrategyTemplateDtoSchema).optional(),
   /**
@@ -138,6 +151,8 @@ export const CollectorDtoSchema = z.object({
    * kinds), default rules for a new check and the result viewer kind.
    */
   result: CollectorResultContractDtoSchema,
+  /** A check item of this kind without any rule is graded by `result.defaults`. */
+  defaultRulesWhenUnruled: z.boolean().optional(),
 });
 
 export type CollectorDto = z.infer<typeof CollectorDtoSchema>;
@@ -267,7 +282,7 @@ export const CreateHealthCheckConfigurationSchema = z.object({
   name: field.text({
     label: "Name",
     description: "Display name of the check.",
-    placeholder: "Payments API",
+    placeholder: "Checkout",
     minLength: 1,
     maxLength: 200,
   }),
@@ -418,8 +433,8 @@ export const RUN_TIMING_PHASE_LABELS: Record<keyof RunTimings, string> = {
   dnsMs: "DNS",
   connectMs: "Connect",
   tlsMs: "TLS",
-  waitMs: "Wait",
-  transferMs: "Transfer",
+  waitMs: "Waiting for the answer",
+  transferMs: "Downloading",
   processingMs: "Processing",
 };
 

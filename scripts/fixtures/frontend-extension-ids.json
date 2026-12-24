@@ -172,6 +172,9 @@
     ]
   },
   "dashboards": {
+    "catalog.system-actions-menu": [
+      "dashboards.system-action.add-dashboard"
+    ],
     "catalog.system-tabs": [
       "dashboards.system-tab.dashboards"
     ],
@@ -519,7 +522,7 @@
     "catalog.system-rail-sections": [
       "oncall.system-rail.oncall"
     ],
-    "incident.details": [
+    "incident.actions": [
       "oncall.incident-details.page-oncall"
     ],
     "problems.detail.actions": [

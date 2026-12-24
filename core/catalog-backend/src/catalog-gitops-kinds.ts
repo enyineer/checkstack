@@ -57,7 +57,7 @@ const systemDocs: KindDocs = {
     "A system: the thing you monitor, such as a service, an API or a database. Everything else attaches to a system.",
   description: [
     "A **System** is the unit of organization in Checkstack. Health checks, SLOs, incidents, maintenances, dependencies, logs and automations all hang off a system, and the status page and dashboards roll status up per system.",
-    "The manifest creates the system and can also attach it to groups and environments. Other plugins extend the `System` kind with their own namespaces under `spec` (health checks, dependencies, anomaly overrides); the *Extensions* section lists every namespace installed on this instance.",
+    "The manifest creates the system and can also attach it to groups and environments. Other plugins add their own sections under `spec` (health checks, dependencies, anomaly overrides); *Extensions* lists every section you can use here.",
     "`metadata.title` is the display name (the name defaults to `metadata.name`); `metadata.description` is the description. A sync is declarative: removing `metadata.description` or `spec.fields` from the manifest clears the stored value.",
   ].join("\n\n"),
   whenToUse: [
@@ -138,15 +138,15 @@ spec: {}
   dependsOn: ["Group", "Environment"],
   onApply: {
     create:
-      "Creates the system with its title, description and custom fields, then applies every extension namespace present in the spec.",
+      "Creates the system with its title, description and custom fields, then applies every section in the spec.",
     update:
-      "Updates the title, description and custom fields in place (the system keeps its id, so incidents and history stay attached). The manifest is the whole truth: an omitted `metadata.description` clears the description and `spec.fields` replaces the whole field set. A `groups` or `environments` list is the desired set: missing memberships are added and others are removed, so an explicit `[]` detaches all of them. Omit the namespace to leave memberships untouched.",
+      "Updates the title, description and custom fields in place (the system keeps its id, so incidents and history stay attached). The manifest is the whole truth: an omitted `metadata.description` clears the description and `spec.fields` replaces the whole field set. A `groups` or `environments` list is the desired set: missing memberships are added and others are removed, so an explicit `[]` detaches all of them. Leave the section out to keep the memberships as they are.",
     delete:
       "Deleting the manifest orphans the system (or deletes it with deletion policy `auto`). Deleting a system is destructive: check what is attached to it (health check assignments, SLOs, dependencies) first.",
   },
   notes: [
     "`metadata.name` is only the GitOps identity. Renaming it creates a second system and orphans the first; change `metadata.title` to rename what people see.",
-    "Omitting the `groups` or `environments` namespace leaves memberships untouched. Writing it with a list is the desired set, so `groups: []` detaches the system from every group.",
+    "Without a `groups` or `environments` section the memberships stay as they are. Writing it with a list is the desired set, so `groups: []` detaches the system from every group.",
   ],
 };
 
@@ -164,7 +164,7 @@ export const systemKindStatic: StaticKind<z.infer<typeof systemSpecSchema>> = {
 const groupsExtensionDocs: KindExtensionDocs = {
   summary: "Put the system into one or more groups.",
   description:
-    "Each entry references a `Group` manifest. On apply the system is added to every listed group and removed from groups that are not listed (the list is the desired set, so `groups: []` removes every membership). Omit the namespace to leave the memberships untouched.",
+    "Each entry references a `Group` manifest. On apply the system is added to every listed group and removed from groups that are not listed (the list is the desired set, so `groups: []` removes every membership). Leave the section out to keep the memberships as they are.",
   example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
@@ -186,7 +186,7 @@ spec:
 const environmentsExtensionDocs: KindExtensionDocs = {
   summary: "Attach the system to one or more environments.",
   description:
-    "Each entry references an `Environment` manifest. On apply the system is attached to every listed environment and detached from the ones not listed (the list is the desired set, so `environments: []` detaches all). Omit the namespace to leave the memberships untouched. A health check assigned to the system runs once per environment.",
+    "Each entry references an `Environment` manifest. On apply the system is attached to every listed environment and detached from the ones not listed (the list is the desired set, so `environments: []` detaches all). Leave the section out to keep the memberships as they are. A health check assigned to the system runs once per environment.",
   example: `apiVersion: checkstack.io/v1
 kind: System
 metadata:
@@ -245,7 +245,7 @@ export const groupKindStatic: StaticKind<z.infer<typeof groupSpecSchema>> = {
   docs: {
     summary: "A group: a named collection of systems, such as a team or a product area.",
     description: [
-      "A **Group** collects systems for navigation and reporting (the catalog, dashboards and status pages can be grouped by it). A group has no fields of its own: its name comes from `metadata.title` (or `metadata.name` when there is no title). Systems join a group with the `groups` namespace of the `System` kind.",
+      "A **Group** collects systems for navigation and reporting (the catalog, dashboards and status pages can be grouped by it). A group has no fields of its own: its name comes from `metadata.title` (or `metadata.name` when there is no title). Systems join a group with the `groups` section of the `System` kind.",
     ].join("\n\n"),
     whenToUse:
       "Declare a Group for every team, product or area you want to organize systems by. Declare it before (or next to) the systems that join it.",
@@ -305,7 +305,7 @@ export const environmentKindStatic: StaticKind<
       "An environment such as production or staging. Systems attach to environments; a health check runs once per environment.",
     description: [
       "An **Environment** is an instance-wide deployment stage with free-form custom fields (base URL, region, tier). A system can belong to many environments. A health check assigned to the system runs once per environment, and its configuration can use the environment's fields through templates such as `{{ environment.baseUrl }}`, so one check covers production and staging.",
-      "Systems attach to environments with the `environments` namespace of the `System` kind.",
+      "Systems attach to environments with the `environments` section of the `System` kind.",
     ].join("\n\n"),
     whenToUse:
       "Declare an Environment for each stage you monitor (production, staging, a region). Keep values that differ per stage here and values that belong to the system itself in `System.spec.fields`.",

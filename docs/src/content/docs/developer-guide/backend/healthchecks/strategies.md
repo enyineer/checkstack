@@ -117,6 +117,10 @@ export abstract class HealthCheckStrategyBase<
   declare icon?: PluginIcon;
   /** Category for UI grouping in the picker (REQUIRED, see below) */
   abstract category: StrategyCategoryId;
+  /** Does connecting already test something? (REQUIRED, see below) */
+  abstract connectionIsTheCheck: boolean;
+  /** One thing a check of this kind looks at (REQUIRED, see below) */
+  abstract example: Text;
   /** Optional Markdown operator setup guide shown above the config fields. */
   declare setupInstructions?: Text;
   declare templates?: ReadonlyArray<StrategyTemplate>;
@@ -155,6 +159,12 @@ export abstract class HealthCheckStrategyBase<
 
 `category` is required and groups the strategy in the picker. It is one of the well-known ids in `StrategyCategory` of `@checkstack/healthcheck-common` (`networking`, `database`, ..., `other`); the health-check plugin owns the label and order of those. When none fits, use a group of your own: `category: "<pluginId>.<id>"` together with `categoryLabel`. The strategy DTO carries `category`, `categoryLabel` and `categoryOrder`, all derived by the platform. `setupInstructions` is a `Text` too, so it can be localized.
 
+`connectionIsTheCheck` and `example` are required too. They decide what the editor says about a check without a check item:
+
+- `connectionIsTheCheck: true` when `connect` reaches the target, so a run without a check item already tests something (a TCP port, a TLS handshake, a database login). The editor adds a neutral note.
+- `connectionIsTheCheck: false` when `connect` makes no request and a check item does the work (an HTTP request, a DNS lookup). Such a check would always be healthy, so the editor asks for a check item before it creates a new one. Stored checks keep running.
+- `example` completes "for example ...": lower case, with its article and without a full stop (`"a DNS record"`).
+
 A strategy is a `RegistryDefinition`, so it inherits the shared metadata (`docsUrl`, `order`, `deprecated`, `stability`, `since`, `keywords`, `capabilities`) and that metadata travels on the DTOs. A deprecated strategy is hidden from the new-check picker, while stored checks of that kind keep working. `capabilities` is typed for strategies:
 
 ```ts
@@ -175,7 +185,9 @@ check" picker offers, such as "Website or API" for the HTTP strategy. A template
 carries a label, an optional description and Lucide icon, an optional strategy
 config and the collectors (by fully qualified id) the new check starts with.
 `featuredOrder` places it in the picker's featured row; positions are unique across
-all strategies. `getStrategies` serves the templates with the strategy's
+all strategies. A template that belongs in another picker group than its
+strategy names it in `category` (the RabbitMQ template of the HTTP strategy is
+listed under messaging). `getStrategies` serves the templates with the strategy's
 `icon`. The guard test `scripts/strategy-templates.test.ts` checks that every
 template collector is registered and supports the strategy, that template ids
 are unique per strategy and that featured positions are unique.
@@ -655,6 +667,8 @@ export class SshHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "SSH";
   description = "Connect to a server over SSH and run a command.";
   category = "infrastructure" as const;
+  connectionIsTheCheck = true;
+  example = "a command to run";
 
   config = new Versioned({ version: 1, schema: sshConfigSchema });
   result = new Versioned({ version: 1, schema: sshResultSchema });

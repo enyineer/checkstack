@@ -7,9 +7,38 @@ Slots and extension points owned by `@checkstack/incident-common`. This page is 
 
 ## Frontend slots
 
+### `incident.actions`
+
+Buttons in the header of the incident page: something to do about this incident right now ("Page on-call").
+
+- Export: `IncidentActionsSlot` from `@checkstack/incident-common`
+- Defined in: `core/incident-common/src/slots.ts`
+- Context: `{ incident: IncidentWithSystems; }`
+
+Context:
+
+```ts
+incident: IncidentWithSystems;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { IncidentActionsSlot } from "@checkstack/incident-common";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(IncidentActionsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: { incident: IncidentWithSystems; }
+});
+```
+
 ### `incident.details`
 
-Slot for extending incident detail views. Plugins can add additional content or actions to incident details.
+The end of the incident page, under the affected systems: who can manage the incident and other facts about it. For a button use `IncidentActionsSlot`.
 
 - Export: `IncidentDetailsSlot` from `@checkstack/incident-common`
 - Defined in: `core/incident-common/src/slots.ts`

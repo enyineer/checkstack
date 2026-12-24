@@ -1,4 +1,5 @@
 import { describe, it, expect } from "bun:test";
+import { resolveText } from "@checkstack/common";
 import { z } from "zod";
 import { toJsonSchema } from "@checkstack/common";
 import {
@@ -57,6 +58,8 @@ describe("TraceStreamHealthStrategy DTO conformance", () => {
       displayName: strategy.label,
       description: strategy.description,
       category: strategy.category,
+      connectionIsTheCheck: strategy.connectionIsTheCheck,
+      example: resolveText(strategy.example),
       categoryLabel: describeStrategyCategory({ category: strategy.category }).label,
       categoryOrder: describeStrategyCategory({ category: strategy.category }).order,
       setupInstructions: strategy.setupInstructions === undefined ? undefined : String(strategy.setupInstructions),

@@ -127,7 +127,7 @@ export class HttpHealthCheckStrategy extends HealthCheckStrategyBase<
     // `config` is already validated and typed
     return openHttpClient({ config, signal });
   }
-  // ... the other members: category, transport, result, aggregatedResult, mergeResult
+  // ... the other members: category, connectionIsTheCheck, example, transport, result, aggregatedResult, mergeResult
 }
 ```
 

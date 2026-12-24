@@ -33,22 +33,8 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-A": [
     "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",
   ],
-  "W2-B": [
-    "core/incident-frontend/src/pages/IncidentEditorPage.tsx",
-    "core/maintenance-frontend/src/components/MaintenanceUpdateForm.tsx",
-    "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx",
-  ],
-  "W2-C": [
-    "core/catalog-frontend/src/components/ContactsEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyEditor.tsx",
-    "core/dependency-frontend/src/components/DependencyMapPage.tsx",
-  ],
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
-  ],
-  "W2-E": [
-    "core/healthcheck-frontend/src/components/RunDetailPanel.tsx",
-    "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx",
   ],
   "W2-G": [
     "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
@@ -122,13 +108,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   "W1-F": [
     "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
-  ],
-  "W2-B": [
-    "core/announcement-frontend/src/pages/AnnouncementManagePage.tsx",
-    "core/incident-frontend/src/pages/IncidentDetailPage.tsx",
-    "core/incident-frontend/src/pages/IncidentsPage.tsx",
-    "core/maintenance-frontend/src/pages/MaintenanceDetailPage.tsx",
-    "core/maintenance-frontend/src/pages/MaintenancesPage.tsx",
   ],
   "W2-D": [
     "core/slo-frontend/src/pages/SloDetailPage.tsx",

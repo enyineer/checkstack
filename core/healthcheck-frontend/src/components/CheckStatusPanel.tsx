@@ -6,7 +6,7 @@ import { resolveRoute, loadErrorText } from "@checkstack/common";
 import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
 import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
-import { Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn } from "@checkstack/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn, useDisclosure } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
@@ -51,6 +51,7 @@ export function CheckStatusPanel({
   });
   const systemNames = React.useMemo(() => new Map(systems.map((system) => [system.id, system.name])), [systems]);
 
+  const details = useDisclosure();
   const rows = checkStatusRows({
     configurationId,
     systems,
@@ -81,7 +82,17 @@ export function CheckStatusPanel({
           All runs
         </Link>
       </CardHeader>
-      <CardContent className="grid gap-4 lg:grid-cols-2">
+      {/* On a phone the status line comes first and the settings right after:
+          the lists open on demand there. */}
+      <div className="px-4 pb-4 md:hidden">
+        <Button variant="secondary" size="sm" {...details.triggerProps}>
+          {details.open ? "Hide latest runs" : "Latest runs"}
+        </Button>
+      </div>
+      <CardContent
+        id={details.panelProps.id}
+        className={cn("gap-4 md:grid lg:grid-cols-2", details.open ? "grid" : "hidden")}
+      >
         <section aria-label="Status per system" className="min-w-0">
           <Subheading variant="label" className="mb-2">Per system</Subheading>
           {matrixLoading ? (

@@ -12,7 +12,7 @@ satellite the check is bound to:
 - **Shell script** - your text is fed to `sh -c`, so pipes, redirects,
   variable expansion, `if`/`for`/`while`, command substitution, etc.
   behave exactly like they do in a terminal.
-- **Inline script** - your text is executed as a real ES module by a
+- **TypeScript script** - your text is executed as a real ES module by a
   freshly-spawned Bun subprocess, so you can `import` from `node:os`,
   `node:fs/promises`, `node:child_process` and so on, use top-level
   `await`, and return your result via `export default`.
@@ -25,7 +25,7 @@ programming language with the Node/Bun standard library at hand.
 
 A script run ends in one of two ways, and they are graded differently:
 
-| The run... | Shell script | Inline script |
+| The run... | Shell script | TypeScript script |
 | --- | --- | --- |
 | could not complete | The script could not start, or ran past `timeout`. The run fails before any rule is checked. | The script threw, had a syntax error, or ran past `timeout`. The run fails before any rule is checked. |
 | completed | Any exit code, `0` or not. `exitCode` and `success` are results your rules grade. | The returned `success`, `message` and `value` are results. Returning `success: false` is your own verdict and fails the run with your `message`. |
@@ -151,7 +151,7 @@ The editor knows the names you mapped: `$API_TOKEN` appears in the shell
 `$` completion, and `process.env.API_TOKEN` is typed as a `string` in an
 inline script. It never sees the values.
 
-## Inline scripts (TypeScript / JavaScript)
+## TypeScript scripts
 
 The collector takes a `script` field - a TypeScript/JavaScript module
 source - plus a `timeout`. The runner exposes a `globalThis.context`
@@ -332,7 +332,7 @@ once, script included, with the real context of the system and environment
 you pick under **Test as**. It shows:
 
 - **Check completed** when the script ran (a non-zero shell exit code is
-  a completed run), **Inline script failed: `<message>`** when an inline
+  a completed run), **TypeScript script failed: `<message>`** when an inline
   script returned `success: false`, threw or did not compile (the run is
   failed, as a real run records it), or **Could not run** with the reason
   when it could not complete (crash or timeout);

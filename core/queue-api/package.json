@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@checkstack/common": "workspace:*",
-    "cron-parser": "^4.9.0",
+    "cron-parser": "^5.10.7",
     "zod": "^4.0.0"
   },
   "devDependencies": {

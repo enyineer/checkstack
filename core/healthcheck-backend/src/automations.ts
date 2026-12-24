@@ -317,7 +317,7 @@ export const numericStateTrigger = defineNumericStateTrigger({
   id: "numeric_state",
   label: "Numeric threshold",
   description:
-    "Fires when a health-check numeric field (latency, a collector metric) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
+    "Fires when a health-check numeric field (latency, a value of a check item) crosses an above/below threshold. Pair with `for:` for sustained thresholds.",
   category: "Health",
   icon: "Gauge",
   hook: healthCheckHooks.checkCompleted,
