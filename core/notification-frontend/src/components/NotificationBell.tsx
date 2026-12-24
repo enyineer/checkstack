@@ -1,6 +1,7 @@
 import { useState, useCallback, type ReactNode } from "react";
 import { Link } from "react-router";
-import { Bell, CheckCheck } from "lucide-react";
+import { Bell, CheckCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { tourAnchor } from "@checkstack/tips-frontend";
 import {
   Badge,
   Popover,
@@ -32,10 +33,10 @@ import {
   type NotificationThread,
 } from "@checkstack/notification-common";
 import { NotificationSubjects } from "./NotificationSubjects";
+import { NotificationTimes } from "./NotificationTimes";
 import { CollapsedGroupTimeline } from "./CollapsedGroupTimeline";
 import { isThreadCollapsed, timelineTruncationNote } from "./threads.logic";
 import { presentImportance } from "./notificationDisplay.logic";
-import { ChevronDown, ChevronUp } from "lucide-react";
 import { authApiRef } from "@checkstack/auth-frontend/api";
 
 export const NotificationBell = () => {
@@ -107,7 +108,14 @@ export const NotificationBell = () => {
   // query only starts then), unmounting the popover that was just opened.
   if (unreadRead.state === "loading" || unreadRead.state === "idle") {
     return (
-      <Button variant="ghost" size="icon" className="relative" disabled>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="relative"
+        aria-label="Notifications"
+        {...tourAnchor("notification.bell")}
+        disabled
+      >
         <Bell className="h-5 w-5" />
       </Button>
     );
@@ -118,6 +126,7 @@ export const NotificationBell = () => {
       variant="ghost"
       size="icon"
       className="relative group"
+      {...tourAnchor("notification.bell")}
       aria-label={
         unreadUnknown
           ? "Notifications, unread count unavailable"
@@ -187,6 +196,7 @@ export const NotificationBell = () => {
             {notification.title}
           </div>
         </div>
+        <NotificationTimes details={notification.details} className="text-xs" />
         <div className="text-xs text-muted-foreground line-clamp-2">
           {stripMarkdown(notification.body)}
         </div>

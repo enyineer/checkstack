@@ -156,8 +156,8 @@ test.describe("notifications & subscriptions", () => {
     ).toBeVisible();
 
     // The delivery-attempts inspector is a section too; empty on a fresh DB.
-    await page.getByRole("tab", { name: "Delivery attempts" }).click();
-    await expect(page.getByText("No delivery attempts yet")).toBeVisible();
+    await page.getByRole("tab", { name: "Deliveries" }).click();
+    await expect(page.getByText("No deliveries yet")).toBeVisible();
   });
 
   test("the navbar notification bell is present and links to the inbox", async ({

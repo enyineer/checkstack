@@ -3,6 +3,7 @@ import {
   PaginationInput as CanonicalPaginationInput,
   ResourceIdSchema,
 } from "@checkstack/common";
+import { NotificationDetailsSchema } from "./notification-times";
 
 // Notification importance levels
 export const ImportanceSchema = z.enum(["info", "warning", "critical"]);
@@ -84,6 +85,8 @@ export const NotificationSchema = z.object({
   collapseKey: z.string().optional(),
   /** Affected entities (renders as chips / native rich elements). */
   subjects: z.array(NotificationSubjectSchema).optional(),
+  /** Times the reader's side writes in the reader's own time zone. */
+  details: NotificationDetailsSchema.optional(),
   createdAt: z.coerce.date(),
 });
 export type Notification = z.infer<typeof NotificationSchema>;
@@ -131,9 +134,8 @@ export const DeliveryAttemptStatusSchema = z.enum(["success", "failure"]);
 export type DeliveryAttemptStatus = z.infer<typeof DeliveryAttemptStatusSchema>;
 
 /**
- * One row from `notification_delivery_attempts`. Mirrors the Drizzle
- * table 1:1 — keep these in sync; the schema-drift CI check (Phase 10)
- * will catch column-name skew once it lands.
+ * One row from `notification_delivery_attempts`, with the person and the
+ * notification it was about.
  */
 export const DeliveryAttemptSchema = z.object({
   id: z.string().uuid(),
@@ -146,6 +148,10 @@ export const DeliveryAttemptSchema = z.object({
   errorMessage: z.string().nullable(),
   /** Wall-clock duration of the `send()` call in milliseconds. */
   durationMs: z.number().int().min(0),
+  /** Who should have got it. `null` when the account no longer exists. */
+  recipientName: z.string().nullable(),
+  /** Title of the notification that was sent. */
+  notificationTitle: z.string().nullable(),
 });
 export type DeliveryAttempt = z.infer<typeof DeliveryAttemptSchema>;
 

@@ -38,6 +38,7 @@ import {
 } from "./follows";
 import { teamChannelProcedures } from "./team-channels";
 import { identityProcedures } from "./identity";
+import { NotificationDetailsSchema } from "./notification-times";
 
 // Shared input fragments for the notify* procedures.
 const NotificationActionInput = z
@@ -73,6 +74,9 @@ const NotificationImageUrlInput = z
   .max(2000)
   .optional()
   .describe("Optional http(s) image or chart URL shown in external channels that support images.");
+const NotificationDetailsInput = NotificationDetailsSchema.optional().describe(
+  "Times the notification tells about, as data. The inbox writes them in the reader's own time zone, other channels in the recipient's saved zone. Never write a formatted time into the body.",
+);
 const NotificationSubjectsInput = z
   .array(NotificationSubjectSchema)
   .min(1)
@@ -649,6 +653,7 @@ export const notificationContract = {
           .string()
           .max(20_000)
           .describe("Notification body (supports markdown)"),
+        details: NotificationDetailsInput,
         importance: z
           .enum(["info", "warning", "critical"])
           .optional()
@@ -743,6 +748,7 @@ export const notificationContract = {
         userIds: z.array(ResourceIdSchema).min(1).max(200).describe("Recipients."),
         title: z.string().min(1).max(300),
         body: z.string().max(20_000).describe("Notification body (supports markdown)"),
+        details: NotificationDetailsInput,
         importance: z
           .enum(["info", "warning", "critical"])
           .optional()

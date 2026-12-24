@@ -1,8 +1,8 @@
+import { countLabel } from "@checkstack/common";
 import { useMemo, useState } from "react";
 import { Send } from "lucide-react";
 import {
   Button,
-  cn,
   DataTable,
   type ListColumns,
   StatTile,
@@ -15,11 +15,9 @@ import {
   SelectTrigger,
   SelectValue,
   EmptyState,
-  StatusBadge,
   FormGrid,
   FormRow,
   FormGridAction,
-  NoValue,
 } from "@checkstack/ui";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import {
@@ -43,32 +41,11 @@ import {
 } from "../components/deliveryAttemptsFilter.logic";
 
 const PAGE_SIZE = ATTEMPT_PAGE_SIZE;
-const ERROR_MESSAGE_MAX = 120;
 
 /**
- * Truncate a sanitized error message to keep the table column tidy.
- * The full message is still available on hover via `title`.
+ * Settings > Notification routing > Deliveries: what went to whom outside the
+ * app, and what did not arrive. Newest first, notification admins only.
  */
-const truncate = (value: string, max: number): string =>
-  value.length > max ? `${value.slice(0, max - 1)}…` : value;
-
-const AttemptStatus = ({ status }: { status: DeliveryAttempt["status"] }) => (
-  <StatusBadge
-    size="sm"
-    status={deliveryAttemptToKind({ status })}
-    label={status === "success" ? "Success" : "Failure"}
-  />
-);
-
-/**
- * Admin-only visibility surface for per-channel notification delivery
- * attempts. Shows the most recent attempts (newest first); failures
- * expose the silent-failure mode the dispatch loop swallowed pre-v1.
- *
- * Scope is intentionally minimal — no filter chips, charts, or
- * exports. Retries are deferred to v1.1; this is visibility only.
- */
-/** Settings > Notification routing > Delivery attempts. */
 export const DeliveryAttemptsSection = () => {
   const notificationClient = usePluginClient(NotificationApi);
   const [page, setPage] = useState(0);
@@ -110,55 +87,55 @@ export const DeliveryAttemptsSection = () => {
 
   const columns: ListColumns<DeliveryAttempt> = {
     status: {
+      value: (attempt) => ({
+        status: deliveryAttemptToKind({ status: attempt.status }),
+        word: attempt.status === "success" ? "Sent" : "Failed",
+      }),
       sortValue: (attempt) => attempt.status,
-      cell: (attempt) => <AttemptStatus status={attempt.status} />,
     },
     name: {
-      id: "strategy",
-      nameOf: "Channel",
-      text: (attempt) => channelName(attempt.strategyQualifiedId),
+      id: "notification",
+      nameOf: "Notification",
+      text: (attempt) => attempt.notificationTitle ?? "Deleted notification",
+      // Why it failed, in full: this is what the reader came for.
+      description: (attempt) => attempt.errorMessage ?? undefined,
     },
     facts: [
       {
-        id: "duration",
-        header: "Duration",
-        priority: "medium",
+        id: "to",
+        header: "To",
+        priority: "high",
         card: true,
-        width: "7rem",
-        numeric: true,
-        sortValue: (attempt) => attempt.durationMs,
-        cell: (attempt) => (
-          <span className="text-muted-foreground">
-            {formatAttemptDuration({ durationMs: attempt.durationMs })}
-          </span>
-        ),
+        width: "10rem",
+        sortValue: (attempt) => attempt.recipientName ?? undefined,
+        cell: (attempt) => attempt.recipientName ?? "Unknown person",
       },
       {
-        id: "error",
-        header: "Error",
-        priority: "low",
+        id: "strategy",
+        header: "Channel",
+        priority: "medium",
         card: true,
-        width: "20rem",
-        cell: (attempt) => (
-          <span
-            className="text-xs text-muted-foreground"
-            title={attempt.errorMessage ?? undefined}
-          >
-            {attempt.errorMessage ? (
-              truncate(attempt.errorMessage, ERROR_MESSAGE_MAX)
-            ) : (
-              <NoValue />
-            )}
-          </span>
-        ),
+        width: "9rem",
+        sortValue: (attempt) => channelName(attempt.strategyQualifiedId),
+        cell: (attempt) => channelName(attempt.strategyQualifiedId),
       },
       timeColumn<DeliveryAttempt>({
         id: "attemptedAt",
-        header: "Attempted",
+        header: "Time",
         mode: "datetime",
         width: "11rem",
         value: (attempt) => attempt.attemptedAt,
       }),
+      {
+        id: "duration",
+        header: "Duration",
+        priority: "low",
+        card: false,
+        width: "7rem",
+        numeric: true,
+        sortValue: (attempt) => attempt.durationMs,
+        cell: (attempt) => formatAttemptDuration({ durationMs: attempt.durationMs }),
+      },
     ],
   };
 
@@ -173,8 +150,8 @@ export const DeliveryAttemptsSection = () => {
   return (
     <div id="section-attempts" className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Every attempt to deliver a notification to an outside channel. Filter
-        by channel, outcome and time to find channels that are failing.
+        Every notification sent by email, chat or webhook. Filter by channel,
+        status and time to find channels that are failing.
       </p>
 
       <FormGrid columns={4} className="rounded-lg border border-border bg-card p-[var(--d-pad)]">
@@ -210,8 +187,8 @@ export const DeliveryAttemptsSection = () => {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Any status</SelectItem>
-              <SelectItem value="failure">Failures</SelectItem>
-              <SelectItem value="success">Successes</SelectItem>
+              <SelectItem value="failure">Failed</SelectItem>
+              <SelectItem value="success">Sent</SelectItem>
             </SelectContent>
           </Select>
         </FormRow>
@@ -250,7 +227,7 @@ export const DeliveryAttemptsSection = () => {
         {data && (
         <FormGridAction>
           <p className="ml-auto text-xs text-muted-foreground">
-            {total} attempt{total === 1 ? "" : "s"}
+            {countLabel({ count: total, singular: "delivery", plural: "deliveries" })}
           </p>
         </FormGridAction>
         )}
@@ -264,7 +241,7 @@ export const DeliveryAttemptsSection = () => {
         <QueryErrorState
           error={attemptsRead.error}
           onRetry={() => void attemptsRead.refetch()}
-          resource="delivery attempts"
+          resource="deliveries"
         />
       ) : attempts.length === 0 ? (
         <EmptyState
@@ -278,11 +255,11 @@ export const DeliveryAttemptsSection = () => {
                 lead with the failure/success counts on the current page. */}
           <div className="grid grid-cols-2 gap-3">
             <StatTile
-              label="Failures"
+              label="Failed"
               value={failures}
               tone={failures > 0 ? "danger" : "neutral"}
             />
-            <StatTile label="Successes" value={successes} />
+            <StatTile label="Sent" value={successes} />
           </div>
 
           <DataTable
@@ -291,12 +268,6 @@ export const DeliveryAttemptsSection = () => {
             columns={columns}
             getRowId={(attempt) => attempt.id}
             searchable={false}
-            getRowProps={(attempt) => ({
-              className: cn(
-                "transition-colors hover:bg-surface-inset",
-                attempt.status !== "success" && "bg-surface-inset",
-              ),
-            })}
           />
         </>
       )}

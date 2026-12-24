@@ -4,6 +4,7 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import type { Logger } from "@checkstack/common";
+import type { NotificationDetails } from "@checkstack/notification-common";
 import { createAcknowledgeActionRegistry } from "./acknowledge-actions";
 import type { UserSchedule } from "./delivery-stores";
 import {
@@ -184,6 +185,7 @@ function quietBerlin(): UserSchedule {
 async function sendOne({
   h,
   importance = "info",
+  details,
   thread,
   acknowledge,
   userId = "u1",
@@ -194,6 +196,7 @@ async function sendOne({
   urgency?: "normal" | "page";
   callFlowId?: string;
   importance?: NotificationPayload["importance"];
+  details?: NotificationDetails;
   thread?: { key: string; event: "start" | "update" | "resolve" };
   acknowledge?: { actionId: string; params: Record<string, unknown> };
   userId?: string;
@@ -211,6 +214,7 @@ async function sendOne({
     notification: {
       title: "Incident",
       body: "b",
+      details,
       importance,
       ...(urgency ? { urgency } : {}),
       ...(callFlowId ? { callFlowId } : {}),
@@ -746,5 +750,30 @@ describe("retrying a failed send", () => {
     const queued = JSON.stringify(h.retries[0]);
     expect(queued).not.toContain("u1@example.com");
     expect(queued).not.toContain("strategyConfig");
+  });
+});
+
+describe("times in a message", () => {
+  const details: NotificationDetails = {
+    times: [
+      { label: "When", start: "2026-12-22T13:00:00.000Z", end: "2026-12-22T14:00:00.000Z" },
+    ],
+  };
+
+  it("are written in the person's saved time zone, which is named", async () => {
+    const h = harness();
+    (h as Harness & { schedules: Map<string, UserSchedule> }).schedules.set("u1", {
+      ...quietBerlin(),
+    });
+    await sendOne({ h, details });
+    expect(h.sends[0]?.notification.body).toBe(
+      "b\n\n**When:** Dec 22, 2:00 PM to 3:00 PM (Europe/Berlin)",
+    );
+  });
+
+  it("are in UTC, and say so, for a person who never chose a zone", async () => {
+    const h = harness();
+    await sendOne({ h, details });
+    expect(h.sends[0]?.notification.body).toBe("b\n\n**When:** Dec 22, 1:00 PM to 2:00 PM UTC");
   });
 });

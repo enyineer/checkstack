@@ -63,6 +63,7 @@ export {
 } from "./follows";
 export * from "./team-channels";
 export * from "./chat-link";
+export * from "./notification-times";
 export { notificationRoutes } from "./routes";
 export * from "./status-kind";
 export * from "./settings";

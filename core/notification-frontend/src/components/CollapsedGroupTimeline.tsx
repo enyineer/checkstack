@@ -1,5 +1,6 @@
 import { stripMarkdown, formatRelativeTime } from "@checkstack/ui";
 import type { Notification } from "@checkstack/notification-common";
+import { NotificationTimes } from "./NotificationTimes";
 
 interface CollapsedGroupTimelineProps {
   /**
@@ -43,6 +44,7 @@ export function CollapsedGroupTimeline({
           <span className="font-medium text-foreground line-clamp-1">
             {n.title}
           </span>
+          <NotificationTimes details={n.details} className={sizeClass} />
           {n.body && (
             <span className="text-muted-foreground line-clamp-2">
               {stripMarkdown(n.body)}

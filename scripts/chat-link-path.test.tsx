@@ -41,8 +41,12 @@ const notificationApi = () =>
     getChatLinkRequest: async () => ({
       status: "pending" as const,
       id: REQUEST_ID,
+      strategyId: "notification-slack.slack",
       channelName: "Slack",
+      externalUserId: "U-SLACK-1",
       displayName: "Ada",
+      expiresAt: new Date(Date.now() + 600_000),
+      attemptsLeft: 5,
     }),
     confirmChatLink: async () => ({ status: "linked" as const, channelName: "Slack" }),
     listMyChatAccounts: async () => [],
