@@ -29,7 +29,7 @@ export const notificationCapabilities = defineCapabilities({
     manage: {
       title: "Manage notification settings",
       description:
-        "Configure delivery strategies and retention and see delivery attempts.",
+        "Set up delivery channels, decide how long notifications are kept, and see deliveries.",
       level: "admin",
       rules: [notificationAccess.admin],
       requires: ["send"],

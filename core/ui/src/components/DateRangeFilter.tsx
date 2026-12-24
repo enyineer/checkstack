@@ -1,14 +1,21 @@
-import React, { useState, useMemo } from "react";
-import { subDays, subHours } from "date-fns";
-import { DateTimePicker } from "./DateTimePicker";
-import { Button } from "./Button";
+import React, { useState } from "react";
 import { Calendar } from "lucide-react";
+import { resolveTimeRange, TIME_RANGE_PRESETS } from "@checkstack/common";
+import { DateTimePicker } from "./DateTimePicker";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "./Select";
 
 export interface DateRange {
   startDate: Date;
   endDate: Date;
 }
 
+/** The ranges code names itself. Every range of the top bar has its short form as id. */
 export enum DateRangePreset {
   Last24Hours = "24h",
   Last7Days = "7d",
@@ -18,58 +25,65 @@ export enum DateRangePreset {
 
 export interface DateRangeFilterProps {
   value: DateRange;
-  /** Called when a preset is clicked (immediate) */
+  /** Called when a range is picked from the list. */
   onValueChange: (range: DateRange) => void;
-  /** Optional: Called when custom date picker values change (for debounced Apply pattern) */
+  /** Called while the start or end of a custom range changes. Default: `onValueChange`. */
   onCustomValueChange?: (range: DateRange) => void;
-  /** Disable all interactions (buttons and date pickers) */
+  /** Disable all interactions (list and date pickers) */
   disabled?: boolean;
   className?: string;
 }
 
-export const PRESETS: Array<{
-  id: DateRangePreset;
+/** The ranges of the top bar, in its words, and "Custom". */
+export const PRESETS: ReadonlyArray<{
+  id: string;
   label: string;
   shortLabel: string;
 }> = [
-  { id: DateRangePreset.Last24Hours, label: "Last 24h", shortLabel: "24h" },
-  { id: DateRangePreset.Last7Days, label: "Last 7 days", shortLabel: "7d" },
-  { id: DateRangePreset.Last30Days, label: "Last 30 days", shortLabel: "30d" },
+  ...TIME_RANGE_PRESETS.map((preset) => ({
+    id: preset.short,
+    label: preset.label,
+    shortLabel: preset.short,
+  })),
   { id: DateRangePreset.Custom, label: "Custom", shortLabel: "Custom" },
 ];
 
-export function getPresetRange(preset: DateRangePreset): DateRange {
-  const now = new Date();
-  switch (preset) {
-    case DateRangePreset.Last24Hours: {
-      return { startDate: subHours(now, 24), endDate: now };
-    }
-    case DateRangePreset.Last7Days: {
-      return { startDate: subDays(now, 7), endDate: now };
-    }
-    case DateRangePreset.Last30Days: {
-      return { startDate: subDays(now, 30), endDate: now };
-    }
-    case DateRangePreset.Custom: {
-      return { startDate: subDays(now, 7), endDate: now };
-    }
-  }
+/** The dates of a range by its id. "Custom" starts from the last 7 days. */
+export function getPresetRange(preset: string): DateRange {
+  const known =
+    TIME_RANGE_PRESETS.find((candidate) => candidate.short === preset) ??
+    TIME_RANGE_PRESETS.find((candidate) => candidate.short === DateRangePreset.Last7Days);
+  const { from, to } = resolveTimeRange({
+    range: known?.range ?? { from: "now-7d", to: "now" },
+    now: new Date(),
+  });
+  return { startDate: from, endDate: to };
 }
 
-export function detectPreset(range: DateRange): DateRangePreset {
-  const now = new Date();
-  const diffMs = now.getTime() - range.startDate.getTime();
-  const diffHours = diffMs / (1000 * 60 * 60);
-  const diffDays = diffHours / 24;
+/** How far a range may be off and still be the named one: it ages while it is shown. */
+const PRESET_TOLERANCE = 0.04;
 
-  if (diffHours <= 25 && diffHours >= 23) return DateRangePreset.Last24Hours;
-  if (diffDays <= 8 && diffDays >= 6) return DateRangePreset.Last7Days;
-  if (diffDays <= 31 && diffDays >= 29) return DateRangePreset.Last30Days;
-  return DateRangePreset.Custom;
+/** The id of the range these dates are, or "custom". */
+export function detectPreset(range: DateRange): string {
+  const now = Date.now();
+  const age = now - range.startDate.getTime();
+  const match = TIME_RANGE_PRESETS.find((preset) => {
+    const named = getPresetRange(preset.short);
+    const length = named.endDate.getTime() - named.startDate.getTime();
+    const slack = length * PRESET_TOLERANCE;
+    return (
+      Math.abs(age - length) <= slack &&
+      Math.abs(now - range.endDate.getTime()) <= slack
+    );
+  });
+  return match?.short ?? DateRangePreset.Custom;
 }
 
 /**
- * Date range filter with preset buttons and custom date pickers.
+ * The time range inside a drawer, where the top bar is covered. It offers the
+ * same ranges in the same words, plus a start and end of your own. A full page
+ * does not use it: its route sets `scope: { time: true }` and it reads the
+ * range of the top bar with `useGlobalScope()`.
  */
 export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   value,
@@ -78,113 +92,71 @@ export const DateRangeFilter: React.FC<DateRangeFilterProps> = ({
   disabled = false,
   className,
 }) => {
-  const activePreset = useMemo(() => detectPreset(value), [value]);
-  const [showCustom, setShowCustom] = useState(
-    activePreset === DateRangePreset.Custom,
-  );
+  // The pick stays the pick while its dates age; other dates are looked up.
+  const [picked, setPicked] = useState<{ id: string; start: number } | null>(null);
+  const start = value.startDate.getTime();
+  const active = picked?.start === start ? picked.id : detectPreset(value);
+  const custom = active === DateRangePreset.Custom;
 
-  const handlePresetClick = (preset: DateRangePreset) => {
-    if (disabled) return;
-    if (preset === DateRangePreset.Custom) {
-      setShowCustom(true);
-    } else {
-      setShowCustom(false);
-      onValueChange(getPresetRange(preset));
+  const pick = (id: string) => {
+    if (id === DateRangePreset.Custom) {
+      setPicked({ id, start });
+      return;
     }
+    const next = getPresetRange(id);
+    setPicked({ id, start: next.startDate.getTime() });
+    onValueChange(next);
   };
 
-  // Use onCustomValueChange if provided, otherwise fall back to onValueChange
-  const handleCustomDateChange = onCustomValueChange ?? onValueChange;
-
-  // Validate date range
-  const isInvalidRange = showCustom && value.startDate >= value.endDate;
+  const changeCustom = (next: DateRange) => {
+    setPicked({ id: DateRangePreset.Custom, start: next.startDate.getTime() });
+    (onCustomValueChange ?? onValueChange)(next);
+  };
 
   return (
     <div className={className}>
-      <div className="flex items-center gap-2 flex-wrap">
-        <Calendar className="h-4 w-4 text-muted-foreground shrink-0" />
-        <span className="text-sm font-medium text-muted-foreground shrink-0">
-          Time range:
-        </span>
-        <div className="flex gap-1 flex-wrap">
-          {PRESETS.map((preset) => (
-            <Button
-              key={preset.id}
-              variant={
-                activePreset === preset.id && !showCustom
-                  ? "primary"
-                  : preset.id === DateRangePreset.Custom && showCustom
-                    ? "primary"
-                    : "secondary"
-              }
-              size="sm"
-              onClick={() => handlePresetClick(preset.id)}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select value={active} onValueChange={pick} disabled={disabled}>
+          <SelectTrigger className="w-full sm:w-44" aria-label="Time range">
+            <span className="flex min-w-0 items-center gap-2">
+              <Calendar className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <SelectValue />
+            </span>
+          </SelectTrigger>
+          <SelectContent>
+            {PRESETS.map((preset) => (
+              <SelectItem key={preset.id} value={preset.id}>
+                {preset.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {custom && (
+          <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+            <DateTimePicker
+              value={value.startDate}
+              onValueChange={(startDate) => {
+                if (startDate && !disabled) changeCustom({ ...value, startDate });
+              }}
+              maxDate={value.endDate}
               disabled={disabled}
-            >
-              <span className="sm:hidden">{preset.shortLabel}</span>
-              <span className="hidden sm:inline">{preset.label}</span>
-            </Button>
-          ))}
-        </div>
-        {showCustom && (
-          <>
-            <div className="w-px h-5 bg-border hidden sm:block" />
-            {/* Desktop: inline with right arrow */}
-            <div className="hidden sm:flex items-center gap-2">
-              <DateTimePicker
-                value={value.startDate}
-                onValueChange={(startDate) => {
-                  if (startDate && !disabled) {
-                    handleCustomDateChange({ ...value, startDate });
-                  }
-                }}
-                maxDate={value.endDate}
-                disabled={disabled}
-              />
-              <span className="text-sm text-muted-foreground">→</span>
-              <DateTimePicker
-                value={value.endDate}
-                onValueChange={(endDate) => {
-                  if (endDate && !disabled) {
-                    handleCustomDateChange({ ...value, endDate });
-                  }
-                }}
-                minDate={value.startDate}
-                maxDate={new Date()}
-                disabled={disabled}
-              />
-            </div>
-            {/* Mobile: stacked vertically with down arrow, centered */}
-            <div className="flex sm:hidden flex-col items-center gap-1 w-full">
-              <DateTimePicker
-                value={value.startDate}
-                onValueChange={(startDate) => {
-                  if (startDate && !disabled) {
-                    handleCustomDateChange({ ...value, startDate });
-                  }
-                }}
-                maxDate={value.endDate}
-                disabled={disabled}
-              />
-              <span className="text-sm text-muted-foreground">↓</span>
-              <DateTimePicker
-                value={value.endDate}
-                onValueChange={(endDate) => {
-                  if (endDate && !disabled) {
-                    handleCustomDateChange({ ...value, endDate });
-                  }
-                }}
-                minDate={value.startDate}
-                maxDate={new Date()}
-                disabled={disabled}
-              />
-            </div>
-          </>
+            />
+            <span className="text-sm text-muted-foreground">to</span>
+            <DateTimePicker
+              value={value.endDate}
+              onValueChange={(endDate) => {
+                if (endDate && !disabled) changeCustom({ ...value, endDate });
+              }}
+              minDate={value.startDate}
+              maxDate={new Date()}
+              disabled={disabled}
+            />
+          </div>
         )}
       </div>
-      {isInvalidRange && (
-        <p className="text-sm text-destructive mt-2">
-          Start date must be before end date
+      {custom && value.startDate >= value.endDate && (
+        <p className="mt-2 text-sm text-destructive">
+          The start must be before the end
         </p>
       )}
     </div>

@@ -65,7 +65,6 @@ function makePlan(streamId: string): FlushPlan {
     newPatternEvents: [],
     affectedErrorMinutes: [],
     receivedAt: new Date(0),
-    rateEstimate: 0,
   };
 }
 
@@ -128,7 +127,6 @@ const FLUSH_ARGS = {
   lines: [],
   config: {} as never,
   now: new Date(1000),
-  flushIntervalMs: 500,
 };
 
 describe("createWorkerFlushExecutor", () => {

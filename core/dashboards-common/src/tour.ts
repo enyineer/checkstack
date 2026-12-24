@@ -45,7 +45,7 @@ export const dashboardsTourContribution = defineTourContribution({
       {
         id: "create",
         title: "Create a dashboard",
-        text: "Start a dashboard, add widgets and choose the data each one shows. The assistant can draft one for you to review first.",
+        text: "Start a dashboard, add panels and choose the data each one shows. The assistant can draft one for you to review first.",
         anchor: navAnchor(dashboardsRoutes.routes.list),
         route: dashboardsRoutes.routes.list,
         action: { label: "Open dashboards", gate: dashboardsContract.createDashboard, href: resolveRoute(dashboardsRoutes.routes.list) },

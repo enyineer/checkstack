@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useRef } from "react";
 import type { z } from "zod";
 import type { FormDefinition } from "@checkstack/common";
 import {
@@ -7,7 +7,8 @@ import {
   type StreamSettingsSource,
   type StreamSettingsUpdate,
 } from "@checkstack/telemetry-common";
-import { SchemaForm, useEditorForm } from "@checkstack/ui";
+import { isDeepEqual, SchemaForm, useEditorForm } from "@checkstack/ui";
+import { useStreamSettingsPart } from "./StreamSettingsPage";
 
 export interface StreamSettingsSchemaFormProps<C extends object, CIn> {
   /** The stream kind's settings form (declared once in its `*-common`). */
@@ -26,9 +27,8 @@ export interface StreamSettingsSchemaFormProps<C extends object, CIn> {
 /**
  * The settings form of a log, metric or trace stream, rendered by the shared
  * `SchemaForm` from the stream kind's form definition: sections, labeled
- * fields, durations in the stored unit, inline errors and the save bar. The
- * form is seeded once per stream id, so a background refetch never overwrites
- * edits in progress.
+ * fields, durations in the stored unit and inline errors. It saves with the bar
+ * of the {@link StreamSettingsPage} around it.
  */
 export function StreamSettingsSchemaForm<C extends object, CIn>({
   form,
@@ -40,31 +40,62 @@ export function StreamSettingsSchemaForm<C extends object, CIn>({
 }: StreamSettingsSchemaFormProps<C, CIn>) {
   const toValue = (source: StreamSettingsSource<C>) =>
     streamToSettingsValue({ stream: source, configKeys });
-  const { form: value, setForm } = useEditorForm({
+  // Seeded once per stream id: a background refetch never clobbers edits.
+  const editor = useEditorForm({
     data: stream,
     key: (s) => s.id,
     toForm: toValue,
     initial: toValue(stream),
+    // Compare what would be sent: an emptied field is the same as an unset one.
+    isEqual: (a, b) =>
+      isDeepEqual(
+        settingsValueToStreamUpdate({ value: a, configKeys }),
+        settingsValueToStreamUpdate({ value: b, configKeys }),
+      ),
   });
-  // The stored value "Unsaved changes" compares against; follows a save.
-  const initialValue = useMemo(
-    () => streamToSettingsValue({ stream, configKeys }),
-    [stream, configKeys],
-  );
+
+  const formId = `stream-settings-${stream.id}`;
+  // The page's save bar submits the form, so its problems show in place. The
+  // submit handler runs before `requestSubmit` returns: no run means a problem.
+  const requested = useRef(false);
+  const run = useRef<Promise<boolean> | undefined>(undefined);
+  const { pending, saveAll } = useStreamSettingsPart({
+    id: "details",
+    dirty: editor.dirty,
+    canSave: canManage,
+    reset: editor.reset,
+    save: async () => {
+      const element = document.querySelector<HTMLFormElement>(`#${CSS.escape(formId)}`);
+      run.current = undefined;
+      requested.current = true;
+      element?.requestSubmit();
+      requested.current = false;
+      return (await run.current) ?? false;
+    },
+  });
 
   return (
     <fieldset disabled={!canManage} className="min-w-0">
       <SchemaForm
         key={stream.id}
         form={form}
-        value={value}
-        onValueChange={setForm}
-        initialValue={initialValue}
-        onDiscard={() => setForm(initialValue)}
+        formId={formId}
+        value={editor.form}
+        onValueChange={editor.setForm}
         idPrefix={`stream-${stream.id}`}
+        saveBar="none"
+        pending={pending}
         onSubmit={async (parsed: Record<string, unknown>) => {
-          const update = settingsValueToStreamUpdate({ value: parsed, configKeys });
-          await onSave({ ...update, config: configInputSchema.parse(update.config) });
+          if (!requested.current) {
+            // Enter in a field saves the page, like the button.
+            queueMicrotask(() => void saveAll());
+            return;
+          }
+          run.current = editor.submit(async () => {
+            const update = settingsValueToStreamUpdate({ value: parsed, configKeys });
+            await onSave({ ...update, config: configInputSchema.parse(update.config) });
+          });
+          await run.current;
         }}
       />
     </fieldset>

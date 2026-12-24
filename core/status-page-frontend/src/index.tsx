@@ -19,6 +19,7 @@ import { statusPageTourContribution } from "@checkstack/status-page-common";
 // custom domains.
 export { PublicStatusPageView } from "./pages/PublicStatusPage";
 export { PublicEventDetailHost } from "./pages/PublicEventDetailHost";
+export { PublicMessage, PublicShell, PublicSkeleton } from "./public-kit/PublicShell";
 export {
   RendererRemotesProvider,
   useLoadRendererRemotes,

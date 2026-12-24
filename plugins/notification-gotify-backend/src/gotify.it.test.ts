@@ -151,6 +151,6 @@ describeItService("gotify", "notification-gotify against Gotify", () => {
       logger,
     });
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("private/internal/reserved");
+    expect(result.error).toContain("blocked for safety");
   });
 });

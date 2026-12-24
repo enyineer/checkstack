@@ -11,7 +11,7 @@ export const anomalyDetectedTrigger = defineTrigger({
   id: "detected",
   label: "Anomaly detected",
   description:
-    "Fires once when an anomaly is confirmed on a health-check signal (a suspicion that held, or a recovered anomaly that came back)",
+    "Runs once when an anomaly is confirmed: a health check result stayed unusual, or became unusual again",
   category: "Anomaly",
   icon: "TrendingUp",
   payloadSchema,
@@ -24,7 +24,7 @@ export const anomalyClearedTrigger = defineTrigger({
   id: "cleared",
   label: "Anomaly cleared",
   description:
-    "Fires once when a confirmed anomaly ends (the signal recovered, or the anomaly was removed)",
+    "Runs once when a confirmed anomaly ends: the value is back to normal, or the anomaly was removed",
   category: "Anomaly",
   icon: "CircleCheck",
   payloadSchema,

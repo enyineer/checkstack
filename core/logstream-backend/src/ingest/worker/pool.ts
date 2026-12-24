@@ -310,10 +310,10 @@ export function createWorkerFlushExecutor({
   }
 
   return {
-    prepare({ streamId, lines, config, now, flushIntervalMs }) {
+    prepare({ streamId, lines, config, now }) {
       const slot = slotFor(streamId);
       if (slot.dead) {
-        return fallback.prepare({ streamId, lines, config, now, flushIntervalMs });
+        return fallback.prepare({ streamId, lines, config, now });
       }
       const requestId = ++flushSeq;
       const promise = new Promise<FlushPlan>((resolve, reject) => {
@@ -326,7 +326,6 @@ export function createWorkerFlushExecutor({
         lines,
         config,
         nowMs: now.getTime(),
-        flushIntervalMs,
       };
       slot.transport.post(message);
       return promise;

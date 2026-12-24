@@ -114,7 +114,7 @@ export function anomalySensitivityField() {
     field.enum(ANOMALY_SENSITIVITY_LEVELS, {
       label: "Sensitivity",
       description:
-        "How far a value may move from its baseline before it counts as unusual. Higher sensitivity means more alerts.",
+        "How far a value may move from what is usual before it counts as unusual. Higher sensitivity means more alerts.",
       labels: ANOMALY_SENSITIVITY_LABELS,
     }),
   );

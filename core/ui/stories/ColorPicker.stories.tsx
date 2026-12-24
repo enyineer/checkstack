@@ -11,14 +11,17 @@ const meta: Meta<typeof ColorPicker> = {
 export default meta;
 type Story = StoryObj<typeof ColorPicker>;
 
-const Demo = () => {
-  const [color, setColor] = useState("#7c3aed");
+const Demo = ({ initial = "#7c3aed" }: { initial?: string }) => {
+  const [color, setColor] = useState(initial);
   return (
     <div className="space-y-3 max-w-sm">
       <ColorPicker value={color} onValueChange={setColor} />
-      <p className="text-sm text-muted-foreground">Selected: <code>{color}</code></p>
+      <p className="text-sm text-muted-foreground">Selected: <code>{color || "none"}</code></p>
     </div>
   );
 };
 
 export const Default: Story = { render: () => <Demo /> };
+
+/** No color chosen: an empty swatch, not black. */
+export const Empty: Story = { render: () => <Demo initial="" /> };

@@ -30,7 +30,7 @@ import {
 
 /**
  * Monitors > Anomalies. Detected: every anomaly the engine found, with an
- * Open / Suppressed / History switch. Rules: which health checks have their
+ * Open / Possible / Ignored / History switch. Rules: which health checks have their
  * own anomaly settings and per-system exceptions. Environment and time come
  * from the top bar; `?system=` narrows to one system (the system page links
  * here with it).
@@ -119,18 +119,13 @@ const AnomaliesPageContent: React.FC = () => {
     {
       id: "detected",
       label: "Detected",
-      count: counts
-        ? counts.suspicious === 0
-          ? { problems: counts.active }
-          : { problems: counts.active, total: counts.active + counts.suspicious }
-        : undefined,
+      count: counts ? { problems: counts.active } : undefined,
     },
     ...(rulesQuery.allowed
       ? [
           {
             id: "rules",
             label: "Settings",
-            count: rulesData ? { total: rules.length } : undefined,
           },
         ]
       : []),
@@ -141,7 +136,7 @@ const AnomaliesPageContent: React.FC = () => {
   return (
     <PageLayout
       title="Anomalies"
-      subtitle="Health check results that left their learned baseline."
+      subtitle="Health check results that are far from what is usual."
       actions={<FollowButton everything alertType={anomalyAlertType} />}
     >
       {systemId && (
@@ -189,7 +184,7 @@ const AnomaliesPageContent: React.FC = () => {
       <TabPanel id="rules" activeTab={tab}>
         <QueryBoundary
           query={rulesQuery}
-          resource="anomaly rules"
+          resource="anomaly settings"
           loading={<Skeleton className="h-32 w-full" />}
         >
           {() => (

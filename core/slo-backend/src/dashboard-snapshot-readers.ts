@@ -58,7 +58,7 @@ export const sloObjectivesSnapshotReader: DashboardSnapshotReader<SloObjectivesQ
             mode: query.mode,
             objectives: allowed.map((item, index) => ({
               objectiveId: item.objective.id,
-              name: objectiveLabel(item.objective),
+              name: objectiveLabel(item),
               snapshots: histories[index]?.snapshots ?? [],
             })),
           }),

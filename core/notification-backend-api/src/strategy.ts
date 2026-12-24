@@ -748,6 +748,14 @@ export interface NotificationStrategyBase<
   interactions?: NotificationInteractionHandler<TConfig>;
 
   /**
+   * Whether the saved settings are enough to deliver. Only for a channel whose
+   * settings are optional in the form although it cannot send without them (a
+   * mail server); a required field needs no word here. While it answers false
+   * the channel is shown as "Not set up".
+   */
+  isConfigured?(args: { config: TConfig }): boolean;
+
+  /**
    * A no-send check of the admin config (credentials accepted, host
    * reachable). Declare `capabilities.connectionTest`. Report a COMPLETED check
    * that failed as `{ ok: false }`; the platform turns a thrown error into a

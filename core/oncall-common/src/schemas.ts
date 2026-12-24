@@ -484,3 +484,16 @@ export const OnCallResultSchema = z.object({
   unknownReason: z.string().max(300).nullable().default(null),
 });
 export type OnCallResult = z.infer<typeof OnCallResultSchema>;
+
+/** Who is on call on one schedule at a moment, for a list of schedules. */
+export const ScheduleOnCallSchema = z.object({
+  /** Empty when nobody is on call at that moment (a gap). */
+  current: z.array(OnCallUserSchema).max(200),
+  /**
+   * Set when it could not be determined (the schedule's provider is not
+   * installed or did not answer): `current` is then empty and must not be read
+   * as "nobody is on call".
+   */
+  unknownReason: z.string().max(300).nullable(),
+});
+export type ScheduleOnCall = z.infer<typeof ScheduleOnCallSchema>;

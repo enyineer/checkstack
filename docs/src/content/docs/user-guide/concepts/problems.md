@@ -3,7 +3,7 @@ title: Problems
 description: What a problem is, how it opens, recovers, comes back and closes, and what the problem page shows.
 ---
 
-A problem is one thing going wrong, from the moment it starts until it is over. Features that detect trouble (such as failing checks, anomalies, breached objectives or disconnected satellites) report it as problems of their own kind. Checkstack keeps one problem for the whole episode instead of a stream of separate alerts, notifies you at its start and at its end, and keeps a permalink page with what was known at the time, even after the live data is gone.
+A problem is one thing going wrong, from the moment it starts until it is over. Features that detect trouble (such as failing checks, anomalies, missed SLOs or disconnected satellites) report it as problems of their own kind. Checkstack keeps one problem for the whole episode instead of a stream of separate alerts, notifies you at its start and at its end, and keeps a permalink page with what was known at the time, even after the live data is gone.
 
 ## How a problem lives
 

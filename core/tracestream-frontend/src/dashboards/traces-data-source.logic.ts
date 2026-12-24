@@ -40,7 +40,7 @@ export const TRACE_TABLE_COLUMNS: TableFrame["columns"] = [
   { key: "service", label: "Service", type: "string" },
   { key: "operation", label: "Operation", type: "string" },
   { key: "duration", label: "Duration", type: "number", unit: "ms" },
-  { key: "spans", label: "Spans", type: "number" },
+  { key: "spans", label: "Steps", type: "number" },
   { key: "status", label: "Status", type: "status" },
   { key: "traceId", label: "Trace ID", type: "string" },
 ];

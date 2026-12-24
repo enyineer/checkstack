@@ -19,12 +19,12 @@ import {
 
 /**
  * The dashboard editor's single "Add" menu: a data panel, a ready-made
- * widget, or a layout element (section header, divider).
+ * panel, or a layout element (section header, divider).
  */
 export const AddMenu: React.FC<{
   disabled: boolean;
   onAddPanel: () => void;
-  /** Omitted when no widgets are installed. */
+  /** Omitted when no ready-made panels are installed. */
   onAddWidget?: () => void;
   onAddSection: () => void;
   onAddDivider: () => void;
@@ -42,11 +42,9 @@ export const AddMenu: React.FC<{
           size="sm"
           className="gap-1.5"
           disabled={disabled}
-          aria-label="Add"
         >
           <Plus className="h-4 w-4" />
-          {/* Icon-only on phones so the edit toolbar fits one row. */}
-          <span className="hidden sm:inline">Add</span>
+          Add
           <ChevronDown className="h-3.5 w-3.5 opacity-60" />
         </Button>
       </PopoverTrigger>
@@ -57,8 +55,8 @@ export const AddMenu: React.FC<{
             onClick={run(onAddPanel)}
           >
             Panel
-            <span className="block text-xs text-muted-foreground">
-              Chart, stat, table or logs
+            <span className="block whitespace-normal text-xs text-muted-foreground">
+              A chart, number, table or logs of your choice
             </span>
           </DropdownMenuItem>
           {onAddWidget && (
@@ -66,9 +64,9 @@ export const AddMenu: React.FC<{
               icon={<LayoutTemplate className="h-4 w-4" />}
               onClick={run(onAddWidget)}
             >
-              Widget…
-              <span className="block text-xs text-muted-foreground">
-                Ready-made sections
+              Ready-made panel
+              <span className="block whitespace-normal text-xs text-muted-foreground">
+                Filled in for you, no query to set up
               </span>
             </DropdownMenuItem>
           )}
@@ -78,7 +76,7 @@ export const AddMenu: React.FC<{
             onClick={run(onAddSection)}
           >
             Section header
-            <span className="block text-xs text-muted-foreground">
+            <span className="block whitespace-normal text-xs text-muted-foreground">
               Label the row below
             </span>
           </DropdownMenuItem>
@@ -87,7 +85,7 @@ export const AddMenu: React.FC<{
             onClick={run(onAddDivider)}
           >
             Divider
-            <span className="block text-xs text-muted-foreground">
+            <span className="block whitespace-normal text-xs text-muted-foreground">
               Separate groups of panels
             </span>
           </DropdownMenuItem>

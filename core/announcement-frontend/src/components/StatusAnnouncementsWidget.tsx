@@ -7,13 +7,11 @@ import {
 import {
   MarkdownBlock,
   Panel,
+  SectionCard,
   StatusBadge,
   Subheading,
-  cn,
-  statusKindStyles,
 } from "@checkstack/ui";
 import type { StatusWidgetRendererProps } from "@checkstack/status-page-common";
-import { Info, AlertTriangle, AlertOctagon, Megaphone } from "lucide-react";
 
 /**
  * PURE, prop-only status-page renderer for the announcement widget. Like every
@@ -28,69 +26,31 @@ const SEVERITY_LABELS: Record<AnnouncementSeverity, string> = {
   info: "Info",
 };
 
-function SeverityIcon({
-  severity,
-  className,
-}: {
-  severity: AnnouncementSeverity;
-  className?: string;
-}) {
-  switch (severity) {
-    case "critical": {
-      return <AlertOctagon className={className} />;
-    }
-    case "warning": {
-      return <AlertTriangle className={className} />;
-    }
-    default: {
-      return <Info className={className} />;
-    }
-  }
-}
-
 export const StatusAnnouncementsWidget: React.FC<
   StatusWidgetRendererProps<AnnouncementsWidgetDto>
 > = ({ data, label }) => {
   if (data.announcements.length === 0) return null;
   return (
-    <section className="overflow-hidden rounded-lg border border-border bg-surface">
-      <div className="flex items-center gap-2 border-b border-border bg-surface px-5 py-3">
-        <Subheading
-          icon={<Megaphone />}
-          className="text-muted-foreground"
-        >
-          {label ?? "Announcements"}
-        </Subheading>
+    <SectionCard title={label ?? "Announcements"} headingLevel={2}>
+      <div className="space-y-3 p-4 sm:p-5">
+        {data.announcements.map((a, i) => (
+          <Panel as="article" key={i} padding="none" className="p-4">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <Subheading headingLevel={3} className="max-w-full text-base">
+                <span className="min-w-0 [overflow-wrap:anywhere]">{a.title}</span>
+              </Subheading>
+              <StatusBadge
+                size="sm"
+                status={announcementSeverityToKind({ severity: a.severity })}
+                label={SEVERITY_LABELS[a.severity]}
+              />
+            </div>
+            <div className="mt-2 text-sm text-muted-foreground">
+              <MarkdownBlock size="sm">{a.message}</MarkdownBlock>
+            </div>
+          </Panel>
+        ))}
       </div>
-      <div className="space-y-3 p-5">
-        {data.announcements.map((a, i) => {
-          const kind = announcementSeverityToKind({ severity: a.severity });
-          return (
-            <Panel as="article" key={i} padding="none" className="p-[var(--d-pad)]">
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <SeverityIcon
-                    severity={a.severity}
-                    className={cn(
-                      "h-4 w-4 shrink-0",
-                      statusKindStyles[kind].text,
-                    )}
-                  />
-                  <Subheading headingLevel={4}>{a.title}</Subheading>
-                  <StatusBadge
-                    size="sm"
-                    status={kind}
-                    label={SEVERITY_LABELS[a.severity]}
-                  />
-                </div>
-                <div className="mt-2 text-sm text-muted-foreground">
-                  <MarkdownBlock size="sm">{a.message}</MarkdownBlock>
-                </div>
-              </div>
-            </Panel>
-          );
-        })}
-      </div>
-    </section>
+    </SectionCard>
   );
 };

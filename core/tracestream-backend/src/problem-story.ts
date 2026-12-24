@@ -13,9 +13,9 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     headline:
-      "Trace stream “{stream}” recorded {count} error spans in one minute, far more than its usual {usual} a minute",
-    symptom: "More error spans than usual",
-    item: "Error spans",
+      "Trace stream “{stream}” recorded {count} failed steps in one minute, far more than its usual {usual} a minute",
+    symptom: "More failed steps than usual",
+    item: "Failed steps",
     inStream: "in {stream}",
     factCount: "In the spiking minute",
     factUsual: "Usual per minute",

@@ -422,7 +422,8 @@ describe("getDeliveryAttempts", () => {
       { context },
     );
 
-    expect(recorder.whereCalls).toBe(0);
+    // Only the lookup of the notifications behind this page is narrowed.
+    expect(recorder.whereCalls).toBe(1);
   });
 
   it("applies the notificationId filter to both the rows query and the count query", async () => {
@@ -448,8 +449,9 @@ describe("getDeliveryAttempts", () => {
     );
 
     // Both the rows and the total queries should have called `.where`
-    // - that's how `notificationId` propagates into the SQL.
-    expect(recorder.whereCalls).toBe(2);
+    // - that's how `notificationId` propagates into the SQL. The third is
+    // the lookup of the notifications behind the page.
+    expect(recorder.whereCalls).toBe(3);
     expect(result.total).toBe(1);
     expect(result.items).toHaveLength(1);
     expect(result.items[0].notificationId).toBe(

@@ -136,7 +136,7 @@ export function StreamSystemLinksEditor({
       {matched.length > 0 && (
         <Panel surface="inset" className="space-y-2">
           <p className="text-xs text-muted-foreground">
-            Suggested from observed service names
+            Suggested from the service names in the data
           </p>
           <div className="flex flex-wrap gap-2">
             {matched.map((system) => (
@@ -159,7 +159,7 @@ export function StreamSystemLinksEditor({
       {suggestionsLoading && (
         <Panel surface="inset">
           <p className="text-xs text-muted-foreground">
-            Looking for observed service names&hellip;
+            Looking for service names&hellip;
           </p>
         </Panel>
       )}

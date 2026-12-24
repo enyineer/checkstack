@@ -44,8 +44,8 @@ export interface PaginationProps {
   showPageSize?: boolean;
   /** Show total items count */
   showTotal?: boolean;
-  /** What is counted, for the total: "3 incidents". Default "items". */
-  noun?: ListNoun;
+  /** What is counted, for the total: "3 incidents". */
+  noun: ListNoun;
   /** Additional class name */
   className?: string;
 }
@@ -67,6 +67,7 @@ export interface PaginationProps {
  *   total={pagination.total}
  *   showPageSize
  *   showTotal
+ *   noun={{ singular: "incident", plural: "incidents" }}
  * />
  * ```
  */
@@ -80,7 +81,7 @@ export function Pagination({
   onPageSizeChange,
   showPageSize = false,
   showTotal = false,
-  noun = { singular: "item", plural: "items" },
+  noun,
   className,
 }: PaginationProps) {
   const hasPrev = page > 1;

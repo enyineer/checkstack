@@ -100,6 +100,11 @@ interface CollectorRegistry { getCollector(id: string): RegisteredCollector | un
 interface CollectorResult<TResult> { result: TResult; error?: CollectorError; }
 ```
 
+### CollectorResultWords
+```ts
+interface CollectorResultWords { fields?: ReadonlyArray<ResultFieldWords>; error?: { part?: string; text: string; }; }
+```
+
 ### CollectorRunContext
 ```ts
 interface CollectorRunContext { check: { id: string; name: string; intervalSeconds: number; }; system: { id: string; name: string; metadata?: Record<string, unknown>; }; environment?: { id: string; name: string; fields: Record<string, unknown>; }; }
@@ -107,7 +112,7 @@ interface CollectorRunContext { check: { id: string; name: string; intervalSecon
 
 ### CollectorStrategy
 ```ts
-interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; instanceNoun: ...[len=1916 sha1=176b81d38a9e]
+interface CollectorStrategy<TClient extends TransportClient<unknown, unknown>, TConfig = unknown, TResult = Record<string, unknown>, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig> { supportedPlugins: ReadonlyArray<TransportPluginRef<TClient>>; requiresCapabilities?: ReadonlyArray<string>; defaultRulesWhenUnruled?: boolean; instanceNoun: ...[len=2108 sha1=53e701ea2dd1]
 ```
 
 ### ConnectedClient
@@ -172,12 +177,12 @@ interface HealthCheckRunForAggregation<TResultMetadata = Record<string, unknown>
 
 ### HealthCheckStrategy
 ```ts
-interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; connectionIsThe ...[len=1271 sha1=b04dbcac0512]
+interface HealthCheckStrategy<TConfig extends BaseStrategyConfig = BaseStrategyConfig, TClient extends TransportClient<never, unknown> = TransportClient<never, unknown>, TResult = unknown, TAggregatedFields extends AggregatedResultShape = AggregatedResultShape> extends RegistryDefinition<TConfig, HealthCheckStrategyCapabilities> { category: StrategyCategoryId; categoryLabel?: Text; connectionIsThe ...[len=1354 sha1=4a3160f6cd4c]
 ```
 
 ### HealthCheckStrategyBase
 ```ts
-class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategoryId; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; connectionIsTheCheck: boolean; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservatio ...[len=1272 sha1=1408291e7b9a]
+class HealthCheckStrategyBase<TConfig, TClient, TResult, TAggregatedFields> { aggregatedResult: VersionedAggregated<TAggregatedFields>; category: StrategyCategoryId; categoryLabel?: Text | undefined; config: Versioned<TConfig, unknown>; connectionIsTheCheck: boolean; constructor(); createClient({ config, signal, }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>>; createObservatio ...[len=1358 sha1=f665c92d39a8]
 ```
 
 ### HealthCheckStrategyCapabilities

@@ -40,3 +40,9 @@ export const CustomRange: Story = {
     />
   ),
 };
+
+/** On a phone the dates sit below each other. */
+export const CustomRangePhone: Story = {
+  ...CustomRange,
+  globals: { viewport: { value: "phone" } },
+};

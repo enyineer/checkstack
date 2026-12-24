@@ -119,7 +119,7 @@ A `wait_until` on such a condition keeps waiting until a `set_subject` step give
 
 ## Start from a template
 
-The templates on the **Templates** tab of the Automations page are built on outcomes: for example *Open an incident when a system stays down* (System becomes unhealthy, for 10 minutes), *Warn me when an SLO has little downtime left* (Error budget drops below 25%) and *Re-check a system when its maintenance ends or its incident is resolved* (Maintenance ends, Incident resolved). Each target starts as a placeholder such as `REPLACE_GROUP`; pick the systems in the target picker before you save. The editor blocks **Save** until every placeholder is replaced.
+The templates on the **Templates** tab of the Automations page are built on outcomes: for example *Open an incident when a system stays down* (System becomes unhealthy, for 10 minutes), *Warn me when an SLO has little downtime left* (SLO has less than 25% downtime left) and *Re-check a system when its maintenance ends or its incident is resolved* (Maintenance ends, Incident resolved). Each target starts as a placeholder such as `REPLACE_GROUP`; pick the systems in the target picker before you save. The editor blocks **Save** until every placeholder is replaced.
 
 ## Find out why it fired or not
 

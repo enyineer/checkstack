@@ -6,6 +6,7 @@ import {
 
 const base = {
   systemId: "sys-1",
+  allowGlobal: true,
   effectiveTitle: "API overview",
   importing: false,
   importText: "",
@@ -21,6 +22,8 @@ describe("deriveCreateDashboardErrors", () => {
     const errors = deriveCreateDashboardErrors({ ...base, systemId: "", effectiveTitle: "" });
     expect(errors.system).toBe("Choose a system, or a global dashboard.");
     expect(errors.title).toBe("Enter a title.");
+    const own = deriveCreateDashboardErrors({ ...base, systemId: "", allowGlobal: false });
+    expect(own.system).toBe("Choose a system.");
   });
 
   it("asks for the JSON when importing nothing", () => {

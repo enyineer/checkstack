@@ -72,7 +72,7 @@ export type TraceWindowConfig = z.infer<typeof traceWindowConfigSchema>;
 const traceWindowResultSchema = healthResultSchema({
   spanCount: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Spans",
+    "x-chart-label": "Steps",
     "x-chart-priority": 40,
     "x-anomaly-enabled": false,
   }).describe(
@@ -86,7 +86,7 @@ const traceWindowResultSchema = healthResultSchema({
   }).describe("Traces whose start fell within the evaluation window."),
   errorSpanCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Error spans",
+    "x-chart-label": "Failed steps",
     "x-chart-priority": 10,
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": true,
@@ -116,7 +116,7 @@ const traceWindowResultSchema = healthResultSchema({
   ),
   secondsSinceLastSpan: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Seconds since last span",
+    "x-chart-label": "Seconds since the last step",
     "x-chart-unit": "s",
     "x-chart-priority": 30,
     // Absence is asserted directly (e.g. `secondsSinceLastSpan < 600`), not
@@ -141,7 +141,7 @@ export type TraceWindowResultShape = z.infer<typeof traceWindowResultSchema>;
 const traceWindowAggregatedFields = {
   avgSpanCount: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg spans",
+    "x-chart-label": "Average steps",
     "x-chart-priority": 40,
     "x-anomaly-enabled": false,
   }),
@@ -153,7 +153,7 @@ const traceWindowAggregatedFields = {
   }),
   avgErrorSpanCount: aggregatedAverage({
     "x-chart-type": "line",
-    "x-chart-label": "Avg error spans",
+    "x-chart-label": "Average failed steps",
     "x-chart-priority": 10,
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": true,
@@ -181,7 +181,7 @@ const traceWindowAggregatedFields = {
   }),
   secondsSinceLastSpan: aggregatedMinMax({
     "x-chart-type": "line",
-    "x-chart-label": "Seconds since last span",
+    "x-chart-label": "Seconds since the last step",
     "x-chart-unit": "s",
     "x-chart-priority": 30,
     "x-anomaly-enabled": false,
@@ -213,12 +213,12 @@ function resolveWindowSeconds({
 export const traceWindowResultContract = defineCollectorResult({
   schema: traceWindowResultSchema,
   assertable: {
-    spanCount: { label: "Spans", symptom: "had an unexpected number of spans", kind: "number" },
+    spanCount: { label: "Steps", symptom: "had an unexpected number of steps", kind: "number" },
     traceCount: { label: "Traces", symptom: "had an unexpected number of traces", kind: "number" },
-    errorSpanCount: { label: "Error spans", symptom: "had error spans", kind: "number" },
+    errorSpanCount: { label: "Failed steps", symptom: "had failed steps", kind: "number" },
     errorTraceCount: { label: "Error traces", symptom: "had error traces", kind: "number" },
     errorRatePerMinute: { label: "Error rate", symptom: "had a high error rate", kind: "number", unit: "/min" },
-    secondsSinceLastSpan: { label: "Time since last span", symptom: "stopped receiving spans", kind: "duration", unit: "s" },
+    secondsSinceLastSpan: { label: "Time since the last step", symptom: "stopped receiving steps", kind: "duration", unit: "s" },
   },
 });
 

@@ -21,7 +21,7 @@ export function ImportantEventsTimeline({
       events={events}
       getVisual={(event) => importantEventVisual(event.type)}
       getKind={(event) => metricEventToKind({ type: event.type })}
-      emptyDescription="Series-cap overflows, failing scrape targets and silence periods will appear here."
+      emptyDescription="You see here when a source stops working, when no data arrives, and when new series are not stored."
     />
   );
 }

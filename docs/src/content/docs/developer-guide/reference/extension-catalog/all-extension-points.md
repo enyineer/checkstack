@@ -68,6 +68,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [integration-backend-api](/checkstack/developer-guide/reference/extension-catalog/integration-backend-api/)
 
+- `integration.connectionUsage` (`@checkstack/integration-backend-api`): Report what uses an integration connection, so it is shown before one is deleted.
 - `integration.provider` (`@checkstack/integration-backend-api`): Register an integration provider: connection metadata, dropdown resolvers and a connection test.
 
 ### [notification-backend-api](/checkstack/developer-guide/reference/extension-catalog/notification-backend-api/)
@@ -80,7 +81,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [oncall-backend-api](/checkstack/developer-guide/reference/extension-catalog/oncall-backend-api/)
 
-- `oncall.pagingSyncProvider` (`@checkstack/oncall-backend-api`): Contribute a provider that mirrors on-call pages to an external incident system.
+- `oncall.pagingSyncProvider` (`@checkstack/oncall-backend-api`): Contribute a provider that sends on-call alerts to an external incident system.
 - `oncall.scheduleProvider` (`@checkstack/oncall-backend-api`): Contribute an on-call schedule provider.
 
 ### [outbound-proxy-backend-api](/checkstack/developer-guide/reference/extension-catalog/outbound-proxy-backend-api/)
@@ -143,7 +144,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 - `voice.callConversation` (`@checkstack/voice-backend-api`): Contribute the assistant that writes assistant-composed call texts and understands spoken replies.
 - `voice.flowNodeType` (`@checkstack/voice-backend-api`): Contribute a node type that call flows can use: its configuration, ports, compile and run behavior.
-- `voice.provider` (`@checkstack/voice-backend-api`): Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
+- `voice.provider` (`@checkstack/voice-backend-api`): Contribute a phone provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
 - `voice.speechLibrary` (`@checkstack/voice-backend-api`): Contribute a text-to-speech or speech-to-text engine to the speech library.
 - `voice.speechToText` (`@checkstack/voice-backend-api`): Contribute a speech-to-text engine that turns a caller's spoken answer into text.
 - `voice.ttsEngine` (`@checkstack/voice-backend-api`): Contribute a text-to-speech engine that turns call prompts into telephony audio.

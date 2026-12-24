@@ -127,6 +127,8 @@
       "Schedule": "type",
       "ScheduleDetail": "type",
       "ScheduleDetailSchema": "const",
+      "ScheduleOnCall": "type",
+      "ScheduleOnCallSchema": "const",
       "ScheduleOverride": "type",
       "ScheduleProviderIdSchema": "const",
       "ScheduleProviderInfo": "type",

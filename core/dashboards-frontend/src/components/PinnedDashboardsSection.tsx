@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowDown, ArrowUp, ExternalLink, PinOff } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, PinOff } from "lucide-react";
 import {
   accessApiRef,
   useApi,
@@ -85,7 +85,7 @@ const PinnedDashboard: React.FC<{
       </SectionCardSubheading>
       <SectionCardAction
         to={resolveRoute(dashboardsRoutes.routes.view, { dashboardId: dashboard.id })}
-        icon={<ExternalLink aria-hidden />}
+        icon={<ChevronRight aria-hidden />}
         aria-label={`Open ${dashboard.title}`}
       >
         Open

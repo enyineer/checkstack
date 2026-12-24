@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lucideIconSchema, resolveText, type Text } from "@checkstack/common";
+import { lucideIconSchema, resolveText, type Text, declaringPluginId } from "@checkstack/common";
 import { AutomationDefinitionSchema } from "./schemas";
 
 /**
@@ -128,7 +128,13 @@ export function qualifiedCapabilityId({
   pluginMetadata: { pluginId: string };
   id: string;
 }): string {
-  return `${pluginMetadata.pluginId}.${id}`;
+  const pluginId = declaringPluginId({
+    plugin: pluginMetadata,
+    argument: "pluginMetadata",
+    what: "qualifiedCapabilityId",
+    args: { id },
+  });
+  return `${pluginId}.${id}`;
 }
 
 /**

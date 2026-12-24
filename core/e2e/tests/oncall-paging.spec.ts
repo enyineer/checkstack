@@ -3,7 +3,7 @@ import type { APIRequestContext } from "@playwright/test";
 
 /**
  * Paging end to end: a failing health check on a system that has an on-call
- * schedule and an escalation policy opens a page, the page shows in the Pages
+ * schedule and an escalation policy opens an on-call alert, which shows in the
  * list and its detail with a timeline, and acknowledging it stops escalation.
  *
  * Data isolation: everything is seeded under a unique suffix and only its own
@@ -128,7 +128,7 @@ test("a failing check on a system with on-call opens a page that shows in Pages"
 
   await page.goto("/oncall/pages");
   await expect(
-    page.getByRole("heading", { name: "On-call pages" }).first(),
+    page.getByRole("heading", { name: "On-call alerts" }).first(),
   ).toBeVisible({ timeout: NAV });
   await expect(page.getByText(systemName).first()).toBeVisible({
     timeout: NAV,
@@ -137,7 +137,7 @@ test("a failing check on a system with on-call opens a page that shows in Pages"
 
   await page.getByText(systemName).first().click();
   await expect(
-    page.getByText(/Not acknowledged yet|Open/i).first(),
+    page.getByText(/^Step 1 of 1/).first(),
   ).toBeVisible({ timeout: NAV });
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/page-detail-1440.png` });
 });
@@ -158,7 +158,7 @@ test("acknowledging the page stops the escalation", async ({
     .getByRole("button", { name: /^Acknowledge/ })
     .first()
     .click();
-  await expect(page.getByText(/Acknowledged/).first()).toBeVisible({
+  await expect(page.getByText(/is handling it$/).first()).toBeVisible({
     timeout: NAV,
   });
   const detail = await orpc<{

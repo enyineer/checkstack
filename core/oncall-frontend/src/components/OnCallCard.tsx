@@ -1,12 +1,12 @@
 import React from "react";
 import { Link } from "react-router";
-import { BellRing,} from "lucide-react";
+import { BellRing } from "lucide-react";
 import {
   readyData,
   usePluginClient,
   type SlotContext,
 } from "@checkstack/frontend-api";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
+import { countLabel, resolveRoute, loadErrorText } from "@checkstack/common";
 import { SystemRailSectionsSlot } from "@checkstack/catalog-common";
 import { oncallRoutes, type OnCallResult } from "@checkstack/oncall-common";
 import {
@@ -25,11 +25,6 @@ import { PageOnCallButton } from "./PageOnCallButton";
 import { chunkContaining, summarizeOnCall } from "../onCallView.logic";
 
 type Gated = QueryBoundaryProps<OnCallResult>["query"];
-
-const timeFormat = (zone?: string) => ({
-  format: (value: Date) =>
-    formatWeekdayDateTime({ value, ...(zone ? { timeZone: zone } : {}) }),
-});
 
 /** The body of an on-call card: who now, who next, where it comes from. */
 const OnCallBody: React.FC<{
@@ -73,12 +68,14 @@ const OnCallBody: React.FC<{
       {summary.next && (
         <p className="text-muted-foreground">
           Next: {summary.next.names} from{" "}
-          {timeFormat().format(summary.next.start)}
+          {formatWeekdayDateTime({ value: summary.next.start })}
         </p>
       )}
       {summary.followUps.length > 0 && (
         <div className="space-y-0.5 pt-1" data-testid="oncall-escalation">
-          <p className="font-medium">Escalation</p>
+          <p className="font-medium">
+            {summary.namesFirstStep ? "Who is alerted" : "If nobody answers"}
+          </p>
           {summary.followUps.map((line) => (
             <p key={line} className="text-muted-foreground">
               {line}
@@ -127,9 +124,10 @@ const OnCallBoundary: React.FC<{
 );
 
 /**
- * "N active pages" link under the on-call card. Renders nothing while loading,
- * when the caller may not read pages, or when there is none; a failed read
- * says so rather than implying there are no pages.
+ * "N open on-call alerts" link under the on-call card; a single one leads
+ * straight to it. Renders nothing while loading, when the caller may not read
+ * them, or when there is none; a failed read says so rather than implying
+ * that nothing is alerting.
  */
 const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   const client = usePluginClient(OncallApi);
@@ -141,22 +139,29 @@ const ActivePagesLine: React.FC<{ systemId: string }> = ({ systemId }) => {
   if (read.state === "error") {
     return (
       <p className="text-xs text-muted-foreground" role="status">
-        {loadErrorText({ thing: "the active pages" })}
+        {loadErrorText({ thing: "the on-call alerts" })}
       </p>
     );
   }
   const pages = readyData(read) ?? [];
   if (pages.length === 0) return null;
-  const open = pages.filter((p) => p.status === "open").length;
+  const unanswered = pages.filter((p) => p.status === "open").length;
+  const only = pages.length === 1 ? pages[0] : undefined;
   return (
     <Link
-      to={resolveRoute(oncallRoutes.routes.pages)}
+      to={
+        only
+          ? resolveRoute(oncallRoutes.routes.pageDetail, { pageId: only.id })
+          : resolveRoute(oncallRoutes.routes.pages)
+      }
       className={cn(linkClass, "flex items-center gap-1.5 text-sm")}
       data-testid="active-pages-line"
     >
       <BellRing className="h-3.5 w-3.5" aria-hidden />
-      {pages.length} active {pages.length === 1 ? "page" : "pages"}
-      {open > 0 ? `, ${open} not acknowledged yet` : ""}
+      {countLabel({ count: pages.length, singular: "open on-call alert" })}
+      {unanswered === 0
+        ? ", being handled"
+        : `, ${unanswered === pages.length ? "nobody answered yet" : `${unanswered} not answered yet`}`}
     </Link>
   );
 };
@@ -173,7 +178,7 @@ export const SystemOnCallRailSection: React.FC<
     <div className="flex flex-col items-start gap-3">
       <OnCallBoundary query={query} targetKind="system" />
       <ActivePagesLine systemId={system.id} />
-      <PageOnCallButton systemId={system.id} />
+      <PageOnCallButton systemId={system.id} systemName={system.name} />
     </div>
   );
 };

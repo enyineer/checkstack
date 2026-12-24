@@ -63,6 +63,11 @@ const EXCEPTIONS: readonly Exception[] = [
     reason: "The login shell of a Unix user ($SHELL), in the help of the script editor.",
   },
   {
+    file: "core/telemetry-frontend/src/lib/push-snippets.logic.ts",
+    words: ["collector"],
+    reason: "OpenTelemetry Collector is the name of a product.",
+  },
+  {
     file: "docs/src/content/docs/user-guide/guides/ship-logs.md",
     words: ["collector"],
     reason: "OpenTelemetry Collector is the name of a product.",

@@ -1,4 +1,3 @@
-import { CHANGES_SAVED } from "@checkstack/common";
 import { useMemo } from "react";
 import {
   usePluginClient,
@@ -48,11 +47,11 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
   );
 
   const saveMutation = client.setSystemLinks.useGatedMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the linked systems" },
+    toast: { fail: "Could not save the linked systems" },
     gateInput: { streamId },
   });
 
-  const { mutate: save, isPending: saving, allowed: canManage } = saveMutation;
+  const { mutateAsync: save, allowed: canManage } = saveMutation;
   const onSave = useMemo(
     () => (systemIds: string[]) => save({ streamId, systemIds }),
     [save, streamId],
@@ -65,12 +64,11 @@ export function LinkedSystemsSection({ streamId }: LinkedSystemsSectionProps) {
       links={links}
       savedSystemIds={readyData(links)?.systemIds}
       onSave={onSave}
-      saving={saving}
       canManage={canManage}
       allowAnyReadable={allowAnyReadable}
       serviceNames={serviceNames}
       serviceNamesLoading={serviceNamesLoading}
-      description="Link this trace stream to the catalog systems it reports for. Linked systems surface this stream on their detail page and in the dashboard."
+      description="Choose the systems these traces belong to. Their pages then show this stream, and its problems count as theirs."
     />
   );
 }

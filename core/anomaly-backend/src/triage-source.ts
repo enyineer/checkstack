@@ -6,7 +6,7 @@ import {
   anomalyHeadline,
   anomalyRoutes,
   anomalyStateToKind,
-  describeAnomalyObservation,
+  describeAnomalyReading,
   type AnomalyDirectionWord,
   type metricAnomalyProblem,
   pluginMetadata,
@@ -171,11 +171,11 @@ export async function findProblemHrefs({
   return hrefs;
 }
 
-/** The "observed X vs normal Y" text of a folded issue (a list of metrics when several). */
+/** The "X, usually about Y" text of a folded issue (a list of metrics when several). */
 function detailOf({ rows }: { rows: readonly ActiveTriageAnomalyRow[] }): string {
   if (rows.length === 1) {
     const [row] = rows;
-    return describeAnomalyObservation({
+    return describeAnomalyReading({
       fieldPath: row.fieldPath,
       observedValue: row.observedValue,
       baselineValue: row.baselineValue,
@@ -192,8 +192,8 @@ function detailOf({ rows }: { rows: readonly ActiveTriageAnomalyRow[] }): string
 /**
  * Pure deriver: ONE triage issue per (check, environment) of a system, holding
  * every confirmed anomalous field of it. The title is the human metric phrase
- * ("Response time above normal", or "3 metrics unusual"), the detail "observed
- * X vs normal Y", and `since` the earliest start among the fields (stable
+ * ("Response time above normal", or "3 metrics unusual"), the detail "X,
+ * usually about Y", and `since` the earliest start among the fields (stable
  * across re-evaluations, because the rows keep their start). It links to the
  * open problem when there is one (`problemHrefs`, keyed like {@link findProblemHrefs}),
  * else to the anomalies page of the system.

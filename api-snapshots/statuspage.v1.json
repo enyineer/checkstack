@@ -570,6 +570,9 @@
                 },
                 "type": "array"
               },
+              "emailConfirmationRequired": {
+                "type": "boolean"
+              },
               "emailSubscriptionsEnabled": {
                 "type": "boolean"
               },
@@ -706,6 +709,7 @@
               "overallStatus",
               "rendererRemotes",
               "emailSubscriptionsEnabled",
+              "emailConfirmationRequired",
               "subscribableSystems",
               "subscriptionCategories",
               "generatedAt"
@@ -2235,16 +2239,41 @@
       },
       "operationType": "mutation",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "ok": {
-            "type": "boolean"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "tryLater"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "ok"
-        ],
-        "type": "object"
+        ]
       }
     },
     "unpublishStatusPage": {
@@ -2506,16 +2535,42 @@
       },
       "operationType": "mutation",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "ok": {
-            "type": "boolean"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "unknown",
+                  "closed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "ok"
-        ],
-        "type": "object"
+        ]
       }
     },
     "updateStatusPage": {
@@ -3143,16 +3198,42 @@
       },
       "operationType": "mutation",
       "output": {
-        "additionalProperties": false,
-        "properties": {
-          "ok": {
-            "type": "boolean"
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": true,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "ok"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "ok": {
+                "const": false,
+                "type": "boolean"
+              },
+              "reason": {
+                "enum": [
+                  "unknown",
+                  "closed"
+                ],
+                "type": "string"
+              }
+            },
+            "required": [
+              "ok",
+              "reason"
+            ],
+            "type": "object"
           }
-        },
-        "required": [
-          "ok"
-        ],
-        "type": "object"
+        ]
       }
     }
   },

@@ -47,6 +47,7 @@ export const healthStatusAlertType = defineAlertType({
   // A group is a subject only for a message to a whole group (the AI tool).
   about: [catalogSystemTarget, catalogGroupTarget, healthCheckTarget],
   label: "Health status",
+  things: "health checks",
   description: "A system or health check turning unhealthy, degraded or healthy again.",
   icon: "HeartPulse",
   replacesSpecLocalIds: ["system", "group"],

@@ -4,6 +4,7 @@ import {
   cleanup,
   mockApi,
   renderPlugin,
+  TestGlobalScope,
   userPersona,
   type Persona,
 } from "@checkstack/test-utils-frontend";
@@ -62,8 +63,8 @@ describe("Trace streams list page", () => {
       as: reader(),
       apis: [failing()],
     });
-    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
-    expect(view.queryByText(/See how requests flow/)).toBeNull();
+    expect(await view.findByText("Could not load the trace streams.")).toBeTruthy();
+    expect(view.queryByText("No trace streams yet")).toBeNull();
   });
 
   it("shows the empty state for a ready empty list", async () => {
@@ -72,7 +73,7 @@ describe("Trace streams list page", () => {
       as: reader(),
       apis: [empty()],
     });
-    expect(await view.findByText(/See how requests flow/)).toBeTruthy();
+    expect(await view.findByText("No trace streams yet")).toBeTruthy();
   });
 
   it("never calls the list or shows the empty state for a caller who may not read", async () => {
@@ -82,7 +83,7 @@ describe("Trace streams list page", () => {
       apis: [empty()],
     });
     await settle();
-    expect(view.queryByText(/See how requests flow/)).toBeNull();
+    expect(view.queryByText("No trace streams yet")).toBeNull();
     expect(traceCalls(view.calls)).toBe(0);
   });
 });
@@ -90,7 +91,11 @@ describe("Trace streams list page", () => {
 describe("Stream services tab", () => {
   it("shows a failed read as an error, never as 'No services yet'", async () => {
     const view = await renderPlugin({
-      ui: <ServicesTab streamId="stream-1" />,
+      ui: (
+        <TestGlobalScope>
+          <ServicesTab streamId="stream-1" />
+        </TestGlobalScope>
+      ),
       as: reader(),
       apis: [failing()],
     });

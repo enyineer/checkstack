@@ -34,7 +34,7 @@ import { inflateConfigSecrets, type HealthCheckSecretsDeps } from "./config-secr
 import type { EffectiveEnvironment } from "./effective-environments";
 import { liftRunCaptures } from "./run-capture-store";
 import { gradeSatelliteResult } from "./satellite-grading";
-import { envelopeCollectorsFor } from "./run-explanation";
+import { checkTarget, envelopeCollectorsFor } from "./run-explanation";
 
 // ─── Rate limit ──────────────────────────────────────────────────────────────
 
@@ -264,8 +264,15 @@ export async function runTestNow({
   // Every resolved secret is masked out of the result and the captures.
   const masked = maskSecretsDeep({ value: raw, values: secretValues });
   const { result, captures } = liftRunCaptures(masked as Record<string, unknown>);
+  const target = await checkTarget({
+    strategyId: draft.strategyId,
+    config: draft.config,
+    strategyRegistry: deps.registry,
+  });
   return runToResultEnvelope({
     run: result,
+    valuesAsReceived: true,
+    ...(target ? { target } : {}),
     at: (observedAt ?? new Date()).toISOString(),
     location: draft.satelliteId
       ? { id: draft.satelliteId, label: `Satellite ${draft.satelliteId}` }

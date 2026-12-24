@@ -48,6 +48,7 @@ import {
   SplitPane,
   Pagination,
   cn,
+  useDateFormatters,
   type DateRange,
 } from "@checkstack/ui";
 import { useLocation, useNavigate, useParams } from "react-router";
@@ -60,6 +61,7 @@ import { LocationTimeStrip } from "../components/LocationTimeStrip";
 import {
   RUN_FACET_ID,
   runFacetIds,
+  isSameRange,
   runServerFilterInput,
   runRuleControl,
   runSourceControl,
@@ -70,6 +72,7 @@ import {
 import {
   buildLocationStrip,
   ruleFilterOptions,
+  runOutcome,
 } from "../components/run-viewer.logic";
 import {
   buildRunHistoryRows,
@@ -78,7 +81,7 @@ import {
   shouldQueryAggregates,
 } from "../components/runHistoryRows.logic";
 import { getAdjacentRun } from "../components/runHistorySelection.logic";
-import { runHistoryHeading } from "../components/run-subjects.logic";
+import { runHistoryHeading, runTitle } from "../components/run-subjects.logic";
 import { nextRevealStep, type RevealState } from "../components/runReveal.logic";
 
 const HealthCheckHistoryDetailPageContent = () => {
@@ -109,7 +112,9 @@ const HealthCheckHistoryDetailPageContent = () => {
       parentType: catalogResourceTypes.system,
     });
 
-  const [dateRange, setDateRange] = useState<DateRange>(getDefaultDateRange);
+  // Computed once: a fresh default differs by a moment from the one shown.
+  const [defaultRange] = useState(getDefaultDateRange);
+  const [dateRange, setDateRange] = useState<DateRange>(defaultRange);
 
   // Status + source are applied by `getDetailedHistory`, so the bar drives the
   // query rather than the list. URL-backed: a link to "this check's failing
@@ -304,6 +309,16 @@ const HealthCheckHistoryDetailPageContent = () => {
         { enabled: revealNeeded },
       ),
     ) ?? undefined;
+  const formatters = useDateFormatters();
+  const selectedRun = pageRuns.find((run) => run.id === runId) ?? revealTarget;
+  const selectedTitle = selectedRun
+    ? runTitle({
+        checkName,
+        verdict: runOutcome(selectedRun).verdict,
+        at: formatters.dateTime(selectedRun.timestamp),
+      })
+    : undefined;
+  useBreadcrumbLabel({ routeId: healthcheckRoutes.routes.historyRun.id, label: selectedTitle });
   const revealRef = useRef<{ runId: string; state: RevealState | undefined } | undefined>(undefined);
   useEffect(() => {
     if (!revealNeeded || runId === undefined || revealTarget === undefined) return;
@@ -364,18 +379,15 @@ const HealthCheckHistoryDetailPageContent = () => {
   const canPrev = adjacentFor("prev").kind !== "none";
   const canNext = adjacentFor("next").kind !== "none";
 
-  // The default range is computed ONCE: a fresh one every render differs by a
-  // few milliseconds, which made "Clear filters" show with no filter set.
-  const [defaultRange] = useState(getDefaultDateRange);
   // The date range is a filter too, but it is not part of the facet state, so
   // the page keeps its own Clear button (and the bar renders none) - otherwise
   // a widened range alone would leave nothing to reset it with.
   const hasActiveFilters =
     filters.active ||
-    dateRange.startDate.getTime() !== defaultRange.startDate.getTime();
+    !isSameRange({ a: dateRange, b: defaultRange });
 
   const clearFilters = () => {
-    setDateRange(getDefaultDateRange());
+    setDateRange(defaultRange);
     filters.clear();
     pagination.setPage(1);
   };
@@ -404,10 +416,6 @@ const HealthCheckHistoryDetailPageContent = () => {
       }}
     />
   ) : undefined;
-
-  const emptyMessage = filters.active
-    ? "No runs match the current filters."
-    : "No health check runs found for this configuration.";
 
   return (
     <PageLayout
@@ -507,12 +515,14 @@ const HealthCheckHistoryDetailPageContent = () => {
               loading={isLoading || environmentLabelsLoading}
               isStale={isStale}
               environmentLabels={environmentLabels}
-              emptyMessage={emptyMessage}
+              filtered={hasActiveFilters}
+              onClearFilters={clearFilters}
               className="min-h-0 flex-1 max-md:h-[60dvh]"
             />
             )}
             {pagination.totalPages > 1 && (
               <Pagination
+                noun={{ singular: "run", plural: "runs" }}
                 page={pagination.page}
                 totalPages={pagination.totalPages}
                 onPageChange={pagination.setPage}
@@ -564,7 +574,7 @@ const HealthCheckHistoryDetailPageContent = () => {
             }}
           >
             <SheetHeader>
-              <SheetTitle>Run detail</SheetTitle>
+              <SheetTitle>{selectedTitle ?? "Health check run"}</SheetTitle>
               <SheetDescription className="sr-only">
                 Details for the selected health check run.
               </SheetDescription>

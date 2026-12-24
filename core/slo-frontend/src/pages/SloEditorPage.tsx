@@ -10,7 +10,7 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
-  extractErrorMessage,
+  userFacingErrorText,
   readSystemFilter,
   resolveRoute,
   systemFilterHref,
@@ -63,7 +63,7 @@ const noSubmit = () => {};
 /**
  * The full-page SLO editor (`/slos/new`, `/slos/:sloId/edit`). One scrolling
  * page in the order a person decides: what to measure, the target (with the
- * downtime it allows), how downtime counts against the error budget and, for a
+ * downtime it allows), which downtime counts and, for a
  * new SLO, who owns it. The fields, bounds and validation all come from
  * `sloObjectiveForm` in `@checkstack/slo-common` (the same declaration the
  * API, the AI propose tool and the `SLO` GitOps kind use). `?system=<id>`
@@ -187,7 +187,7 @@ const SloEditorPageContent: React.FC = () => {
         setOwnerTeamError(teamError);
         editorSections.jumpTo(editorSections.anchorOf("ownership"));
       } else {
-        setSubmitError(extractErrorMessage(error));
+        setSubmitError(userFacingErrorText({ error, fallback: mode === "create" ? "Could not create the SLO" : "Could not save the SLO" }));
       }
     } finally {
       setSaving(false);
@@ -198,7 +198,7 @@ const SloEditorPageContent: React.FC = () => {
   const title = editorTitle({ kind: "SLO", mode, name: identity });
   const subtitle =
     mode === "create"
-      ? "Set a reliability target for a system and track its error budget."
+      ? "Set how often a system must be up. Checkstack shows how much downtime is left."
       : systemName
         ? `For ${systemName}`
         : undefined;
@@ -255,7 +255,7 @@ const SloEditorPageContent: React.FC = () => {
           summary={scopeSummary}
           description={
             mode === "create"
-              ? "The system the SLO holds to a target, and optionally one of its health checks. You cannot change this later."
+              ? "The whole system, or one of its health checks. You cannot change this later."
               : "Fixed when the SLO was created."
           }
         >
@@ -289,7 +289,7 @@ const SloEditorPageContent: React.FC = () => {
         <EditorSection
           {...editorSections.sectionProps("objective")}
           summary={targetSummary}
-          description="How often the system must be healthy, and over which rolling window."
+          description="How often it must be up, and over which period."
         >
           <SchemaForm form={sloTargetForm} {...formProps} />
           <Panel surface="inset" className="text-sm text-muted-foreground" aria-live="polite">
@@ -299,7 +299,7 @@ const SloEditorPageContent: React.FC = () => {
         <EditorSection
           {...editorSections.sectionProps("budget")}
           summary={sloBudgetSummary({ value })}
-          description="Which downtime counts against the error budget, and when the SLO warns that the budget burns too fast."
+          description="Which downtime counts, and when the page of the SLO shows a warning."
         >
           <SchemaForm form={sloBudgetForm} {...formProps} />
         </EditorSection>

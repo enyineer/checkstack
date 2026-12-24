@@ -18,11 +18,11 @@ import { pluginMetadata } from "./plugin-metadata";
 export const {{pluginNameCamel}}Resource = defineResource({
   plugin: pluginMetadata,
   id: "item",
-  label: "{{pluginBaseName}} item",
-  labelPlural: "{{pluginBaseName}} items",
+  label: "{{pluginTitle}} item",
+  labelPlural: "{{pluginTitle}} items",
   levels: {
-    read: { description: "Read {{pluginBaseName}} data" },
-    manage: { description: "Manage {{pluginBaseName}} data" },
+    read: { description: "Read {{pluginTitle}} items" },
+    manage: { description: "Create, change and delete {{pluginTitle}} items" },
   },
 });
 

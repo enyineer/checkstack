@@ -28,17 +28,18 @@ You decide what you hear about by **following** things. There is one **Follow** 
 - An **incident**, a **maintenance** window or a **health check**.
 - A **satellite**.
 - The **SLO digest**.
-- **Everything** for one alert type, with the "Follow incidents", "Follow maintenance", "Follow health status", "Follow anomaly detection", "Follow dependency impact" and "Follow satellite connectivity" buttons on the list pages.
+- **Everything** for one alert type, with the "Follow incidents", "Follow maintenance windows", "Follow health checks", "Follow anomalies", "Follow dependencies" and "Follow satellites" buttons on the list pages.
 
 ### The Follow button
 
 - **One click** follows all alerts about that thing.
 - The **chevron menu** next to it lets you:
   - Pick the alert types you want: Incidents, Maintenance, Health status, Anomaly detection, Dependency impact, Satellite connectivity, SLO digest. The menu only lists the types that apply to what you are looking at.
-  - Set a minimum importance: **Everything**, **Warnings+** or **Critical**.
+  - Set a minimum importance: **All**, **Warnings and critical** or **Critical**.
   - **Mute** it, so you stop hearing about it.
   - **Unfollow** it.
-  - Open **Everything you follow** (your settings page).
+  - Open **All my notification settings**.
+- On a list page the menu is only about that list: "All incidents" changes nothing else you follow.
 
 After you click **Follow**, the menu opens so you can narrow it right away. If you have not connected an external channel yet, the menu says the alerts only reach the bell and links to **Settings > Personal > Notification settings** to connect one.
 
@@ -48,7 +49,7 @@ Guests do not see the button.
 
 - Following a **group** covers every system in it, including systems added later.
 - Following a **system** covers its incidents, maintenance windows and health checks.
-- When something is already covered by a parent you follow, its button shows **Following via `<name>`**, for example "Following via Production".
+- When something is already covered by a parent you follow, its button shows **Following** and its menu says why, for example "You follow Production, so this one is included."
 - A **mute** on one thing blocks you from hearing about it through anything you follow. Follow a group for incidents and mute one noisy system in it, and you hear about every other system in the group.
 - You only hear about things you can read. You cannot follow something you cannot see.
 
@@ -69,12 +70,12 @@ Picking environments narrows only that one follow. It does not stop other enviro
 | **System page** | The page header. |
 | **Manage > Groups** | Each group row. |
 | **Incidents** | The list header ("Follow incidents"), each row, and the incident page header. |
-| **Maintenance** | The list header ("Follow maintenance"), each row, and the maintenance page header. |
-| **Health checks** | The list header ("Follow health status"), each row, the health check editor header, and the history page of a check on a system. |
-| **Anomalies** | The page header ("Follow anomaly detection"). |
-| **Dependency map** | The page header ("Follow dependency impact"). |
+| **Maintenance** | The list header ("Follow maintenance windows"), each row, and the maintenance page header. |
+| **Health checks** | The list header ("Follow health checks"), each row, the health check editor header, and the history page of a check on a system. |
+| **Anomalies** | The page header ("Follow anomalies"). |
+| **Dependency map** | The page header ("Follow dependencies"). |
 | **SLOs** | The page header (the SLO digest). |
-| **Satellites** | The page header ("Follow satellite connectivity"), each row, and the edit dialog. |
+| **Satellites** | The page header ("Follow satellites"), each row, and the edit dialog. |
 
 ### Everything you follow
 
@@ -95,7 +96,7 @@ The bundled plugins send these alert types:
 | Maintenance | `maintenance-backend` | "Scheduled maintenance starting in 15 minutes." |
 | Dependency impact | `dependency-backend` | "Checkout API impacted because Payment DB is unhealthy." |
 | Satellite connectivity | `satellite-backend` | "Satellite offline: eu-west-1 probe." |
-| SLO digest | `slo-backend` | "Weekly SLO digest: 1 breaching." Follow it on the SLOs page. |
+| SLO digest | `slo-backend` | "Weekly SLO digest: 1 missed." Follow it on the SLOs page. |
 
 Pick the ones you want in the Follow menu: "incidents only", "anomalies only", or all of them.
 
@@ -128,12 +129,12 @@ Messages never ping @everyone or @channel from user-written text, and links are 
 web addresses. Very long messages are shortened to fit each service's limit, keeping the
 title, facts and link.
 
-Admins set channels up under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). The page is a compact list: one row per installed channel with its name, a one-line description, a status (**Enabled**, **Disabled** or **Not configured**) and a **Set up** link (or **Edit** once configured). Each channel opens on its own page (`/settings/notification-routing/channel/<channel id>`) with:
+Admins set channels up under **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`). The page is a compact list: one row per installed channel with its name, a one-line description, a status and a **Set up** link (or **Edit** once set up). The status is **Not set up** while a needed setting is missing, **Off**, **Working** when its last deliveries arrived, **Not working** with the reason when they all failed, or **On, not used lately** when nothing was sent in the last 7 days. Each channel opens on its own page (`/settings/notification-routing/channel/<channel id>`) with:
 
 - **Before you start**: the channel's own setup guide, when it has one (for example how to create the Slack app).
 - The channel's **settings**, grouped into sections. Secrets are stored encrypted and never shown again; leave a stored secret blank to keep it.
 - **Test**: press **Run test** to send yourself a test message through the channel with the settings on the page, before you save. The test goes to your own address on that channel, so add yours under **Settings > Personal > Notification settings** first. If it fails, the result shows the reason, with technical details you can expand.
-- **Status**: the **Enable this channel** switch. A disabled channel keeps its settings but delivers nothing, and people can only connect it while it is on.
+- **Status**: the **Use this channel** switch. While it is off, the channel keeps its settings but delivers nothing, and people can only connect it while it is on.
 
 Press **Save** to apply all of it at once; leaving with unsaved changes asks first. When no channel is turned on, the personal Notifications page links admins to Notification routing and tells everyone else who to ask. Each user then links the channels they want to receive on under **Settings > Personal > Notification settings**. Authentication details (Slack OAuth tokens, SMTP passwords, ...) are encrypted at rest. See [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
@@ -206,7 +207,7 @@ Silencing is decided when a problem opens, before followers are resolved: a sile
 | **Settings > Personal > Notification settings > Following** (`/settings/notifications/subscriptions`) | See everything you follow or muted, unfollow or unmute, and follow everything for some alert types. |
 | **Follow button** (systems, groups, incidents, maintenance, health checks, satellites, list pages) | Follow or mute what you are looking at. See [Where the Follow buttons are](#where-the-follow-buttons-are). |
 | **Settings > Organization > Notification routing > Delivery channels** (`/settings/notification-routing`) | Admin list of the external channels (open one to set it up, test it and turn it on), plus the **Retention** section. |
-| **Settings > Organization > Notification routing > Delivery attempts** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
+| **Settings > Organization > Notification routing > Deliveries** (`/settings/notification-routing/attempts`) | Admin view of every external delivery attempt. |
 
 ## Where to go next
 

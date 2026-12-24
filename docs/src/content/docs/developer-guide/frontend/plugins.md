@@ -349,7 +349,7 @@ A control the caller may not use should be hidden or disabled by the same rule t
 
 ```tsx
 const create = client.createItem.useGatedMutation({
-  toast: { ok: "Item created.", fail: "Could not create the item" },
+  toast: { ok: doneText({ thing: "Item", done: "created" }), fail: "Could not create the item" },
 });
 // create.allowed and create.accessLoading come with the mutation result.
 

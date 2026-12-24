@@ -232,7 +232,7 @@ type SpeechLibraryEntry = z.infer<typeof SpeechLibraryEntrySchema>;
 
 ### SpeechLibraryEntrySchema
 ```ts
-const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3326 sha1=d1c5f5093cfb]
+const SpeechLibraryEntrySchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb: z.ZodNumber; diskMb: z.ZodNumber; gpu: z.ZodEnum<{ required: "required"; none: "none"; recommended: "recommended"; }>; arches: z ...[len=3363 sha1=26928ba40fbe]
 ```
 
 ### SpeechLibraryExtensionPoint

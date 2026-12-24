@@ -63,21 +63,21 @@ export type AchievementType = z.infer<typeof AchievementTypeSchema>;
 export const BurnRateThresholdsSchema = z.object({
   warningPercent: field
     .percent({
-      label: "Warn at budget spent",
-      description: "Percent of the error budget spent at which the SLO warns.",
+      label: "Warn at",
+      description: "Share of the allowed downtime that is used up when the page turns yellow.",
     })
     .default(50),
   criticalPercent: field
     .percent({
-      label: "Critical at budget spent",
-      description: "Percent of the error budget spent at which the SLO is critical.",
+      label: "Critical at",
+      description: "Share of the allowed downtime that is used up when the page turns red.",
     })
     .default(80),
   fastBurnMultiplier: field
     .number({
-      label: "Fast burn multiplier",
+      label: "Used too fast at",
       description:
-        "A burn rate this many times faster than sustainable counts as a fast burn.",
+        "The pace turns red when the downtime is used this many times faster than allowed.",
       unit: "x",
       min: 1,
     })

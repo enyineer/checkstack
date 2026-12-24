@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common/docs-links";
 import {
   copyTemplate,
   prepareTemplateData,
@@ -554,6 +555,46 @@ export function writeMonorepoChangeset({
     file,
     renderInitialChangeset({ baseName, description, packageNames }),
   );
+  return file;
+}
+
+const CONTRIBUTE_PAGE = "docs/src/content/docs/developer-guide/reference/how-to-contribute.md";
+const CONTRIBUTE_SECTION = "## Platform services";
+
+/**
+ * Add the row for a new plugin's extension point to the index "How to
+ * contribute X", which names every extension point of this repository once.
+ * Returns the page's path, or undefined when the repository has no such page.
+ */
+export function writeContributeRow({
+  rootDir,
+  baseName,
+}: {
+  rootDir: string;
+  baseName: string;
+}): string | undefined {
+  const file = path.join(rootDir, CONTRIBUTE_PAGE);
+  if (!fs.existsSync(file)) return undefined;
+  const { pluginNameCamel, pluginTitle } = prepareTemplateData({
+    baseName,
+    pluginType: "backend-api",
+    description: "",
+  });
+  // The generated page of the new package, below the catalog's own page.
+  const guide = `${docsPath({ slug: APP_DOC_SLUGS.extensionCatalog })}${baseName}-backend-api/`;
+  const row =
+    `| A contribution to ${pluginTitle} | \`${baseName}.contributor\` (\`${pluginNameCamel}ExtensionPoint\`) | backend | ` +
+    `\`@checkstack/${baseName}-backend-api\` | [Extension catalog: ${baseName}](${guide}) |`;
+  const lines = fs.readFileSync(file, "utf8").split("\n");
+  if (lines.includes(row)) return file;
+  const section = lines.indexOf(CONTRIBUTE_SECTION);
+  const table = lines.findIndex((line, index) => index > section && line.startsWith("| "));
+  if (section === -1 || table === -1) {
+    throw new Error(`${CONTRIBUTE_PAGE} has no table under "${CONTRIBUTE_SECTION}" to add ${baseName} to.`);
+  }
+  const end = lines.findIndex((line, index) => index > table && !line.startsWith("|"));
+  lines.splice(end === -1 ? lines.length : end, 0, row);
+  fs.writeFileSync(file, lines.join("\n"));
   return file;
 }
 

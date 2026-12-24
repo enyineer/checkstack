@@ -1,20 +1,20 @@
 ---
 title: Alert when a log pattern appears
-description: Create a health check that turns unhealthy when a log pattern shows up, straight from the Signals Logs tab or a stream's Patterns tab.
+description: Create a health check that turns unhealthy when a log pattern shows up, straight from Logs and metrics or a stream's Patterns tab.
 ---
 
 A log alert in Checkstack is a [health check](/checkstack/user-guide/concepts/health-checks/) that counts one [log pattern](/checkstack/user-guide/concepts/log-streams/) over a window. This guide creates that check from the pattern itself, so you do not have to build it by hand. It assumes logs already flow into a [log stream](/checkstack/user-guide/guides/ship-logs/) and you can manage at least one system.
 
 ## Create the alert from a pattern
 
-1. Open **Explore > Signals** and choose the **Logs** tab, or open a log stream and choose its **Patterns** tab.
-2. Find the pattern. In Signals, either use the bell icon in the **Top patterns** table or click the pattern and use **Alert when this pattern appears** in the **Linked to the selected pattern** panel. On the Patterns tab, use the bell icon of the row.
+1. Open **Explore > Logs and metrics** and choose the **Logs** tab, or open a log stream and choose its **Patterns** tab.
+2. Find the pattern. On the **Logs** tab, either use the alert action in the **Top patterns** table or click the pattern and use **Alert when this pattern appears** in the **Linked to the selected pattern** panel. On the Patterns tab, choose **Alert when it appears** on the row.
 3. In the dialog, check the suggested **Alert at this many lines** and **Within (minutes)**. Error and fatal patterns start at 1 line in 5 minutes, warnings at 5 and chattier levels at 10.
 4. Pick the **System** the alert belongs to. Systems the stream is linked to are listed first, and you only see systems you can manage.
 5. Choose **Review alert**. Checkstack validates the check against the live health-check registries without saving anything and shows what it would create.
 6. Choose **Create alert**. The dialog links to the new health check.
 
-The bell icons only appear when you may create health checks and manage at least one system. A pattern gets one alert: when it already has one, the dialog shows and links to it instead of the form, and the panel lists the alerts that watch the selected pattern. Checkstack also refuses to create a second one, even when two people create it at the same moment, and editing a check cannot make it watch a pattern that already has an alert. The same holds for the assistant.
+The alert actions only appear when you may create health checks and manage at least one system. A pattern gets one alert: when it already has one, the dialog shows and links to it instead of the form, and the panel lists the alerts that watch the selected pattern. Checkstack also refuses to create a second one, even when two people create it at the same moment, and editing a check cannot make it watch a pattern that already has an alert. The same holds for the assistant.
 
 ## What gets created
 

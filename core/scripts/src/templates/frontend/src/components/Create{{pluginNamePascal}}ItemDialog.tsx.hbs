@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import {
   Button,
   Dialog,
@@ -81,7 +81,9 @@ const CreateItemFields = ({
             try {
               await onCreate(parsed);
             } catch (error_) {
-              setError(extractErrorMessage(error_, "Could not create the item."));
+              setError(
+                userFacingErrorText({ error: error_, fallback: "Could not create the item." }),
+              );
             }
           }}
         />

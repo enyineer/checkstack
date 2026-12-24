@@ -235,7 +235,7 @@ export function FlowCanvas({
             {pendingMessage({ graph, pending, locale, nodeTypes: flowTypes })}
           </span>
           <Button size="sm" variant="secondary" onClick={onAddHangup}>
-            Add hang up node
+            Add a hang up step
           </Button>
           <CancelButton size="sm" onClick={onCancelPending} />
         </div>
@@ -296,6 +296,8 @@ export function FlowCanvas({
             <Background gap={20} size={1} className="!bg-background" />
             <Controls
               showInteractive={false}
+              // "Fit view" is in the toolbar, with its name.
+              showFitView={false}
               className="!bg-card !border-border !shadow-float [&>button]:!bg-card [&>button]:!border-border [&>button]:!text-foreground [&>button:hover]:!bg-muted"
             />
             {/* The minimap is decoration: skipped on low power devices. */}

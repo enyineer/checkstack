@@ -29,27 +29,51 @@ describe("buildSloStatusFrame", () => {
     });
     expect(frame.columns.slice(0, 2).map((c) => [c.key, c.type])).toEqual([
       ["objective", "string"],
-      ["status", "string"],
+      ["status", "status"],
     ]);
     expect(frame.columns.find((c) => c.key === "availability")?.unit).toBe("percent");
     expect(frame.rows).toEqual([
       {
         objective: "99.9% over 30 days",
-        status: "On target",
+        status: "healthy",
+        statusText: "On target",
         availability: 99.95,
         target: 99.9,
         budgetRemaining: 60,
-        burnRate: 0.5,
+        pace: "Within the allowed pace",
       },
       {
         objective: "99.9% over 30 days",
-        status: "Missed",
+        status: "nodata",
+        statusText: "No data",
         availability: null,
         target: 99.9,
-        budgetRemaining: 60,
-        burnRate: null,
+        budgetRemaining: null,
+        pace: "No data yet",
       },
     ]);
+  });
+
+  it("shows a missed SLO with a sign and its own word, and names the check", () => {
+    const missed = item({
+      id: "a",
+      status: {
+        isBreaching: true,
+        currentAvailability: 99.5,
+        errorBudgetRemainingPercent: -40,
+        burnRate: 2.71,
+        healthCheckConfigurationName: "Login page",
+      },
+    });
+    const frame = buildSloStatusFrame({ items: [missed] });
+    expect(frame.columns.find((c) => c.key === "status")?.labelKey).toBe("statusText");
+    expect(frame.rows[0]).toMatchObject({
+      objective: "99.9% over 30 days (Login page)",
+      status: "degraded",
+      statusText: "SLO missed",
+      budgetRemaining: 0,
+      pace: "Using it 2.7 times too fast",
+    });
   });
 
   it("handles no objectives", () => {
@@ -104,7 +128,10 @@ describe("helpers", () => {
   });
 
   it("labels objectives and describes queries", () => {
-    expect(objectiveLabel({ target: 99, windowDays: 7 })).toBe("99% over 7 days");
+    expect(objectiveLabel({
+        ...item({ id: "a" }),
+        objective: { id: "a", target: 99, windowDays: 7 },
+      })).toBe("99% over 7 days");
     const query = SloObjectivesQuerySchema.parse({});
     expect(query).toEqual({ mode: "status", objectiveId: "" });
     expect(describeSloQuery({ query })).toBe("Status - All SLOs");

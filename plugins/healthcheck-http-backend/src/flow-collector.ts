@@ -9,6 +9,7 @@ import { maxEntries, MAX_TIMEOUT_MS } from "@checkstack/backend-api";
 import {
   type HealthCheckRunForAggregation,
   type CollectorResult,
+  type CollectorResultWords,
   type CollectorStrategy,
   type CollectorRunContext,
   type InferAggregatedResult,
@@ -38,6 +39,7 @@ import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import { httpTransportPlugin, type HttpTransportClient } from "./transport-client";
 import { runFlow } from "./flow-runner";
 import { describeFlowField } from "./flow-labels";
+import { describeFlowResult } from "./flow-words";
 
 // ============================================================================
 // CONFIGURATION
@@ -296,6 +298,27 @@ export class FlowCollector
     const url = urlForInstanceName({ url: first.url });
     const count = config.steps.length;
     return `${first.method} ${url ?? first.url} (${count} step${count === 1 ? "" : "s"})`;
+  }
+
+  /** Names the steps as the check does: "Check out: status code", never `steps.check_out.statusCode`. */
+  describeResult({
+    config,
+    result,
+    fields,
+    error,
+  }: {
+    config: FlowConfig | undefined;
+    result: Record<string, unknown>;
+    fields: ReadonlyArray<{ field: string; jsonPath?: string }>;
+    error?: string;
+  }): CollectorResultWords {
+    const steps = flowStepsSchema.safeParse(config?.steps);
+    return describeFlowResult({
+      steps: steps.success ? steps.data : [],
+      result,
+      fields,
+      ...(error ? { error } : {}),
+    });
   }
 
   /** The per-step rules, graded with the run's own rules by the stock evaluator. */

@@ -357,7 +357,9 @@ describe("escalation across delayed steps", () => {
       callFlowId: "flow-2",
       urgency: "page",
     });
-    expect(h.notifications[1]!.title).toContain("Escalated");
+    // One prefix at most: the alert's own title can start with one (AI-46).
+    expect(h.notifications[1]!.title).toBe(`${h.notifications[0]!.title} (escalated)`);
+    expect(h.notifications[1]!.title.split(": ").length).toBeLessThanOrEqual(2);
 
     await h.advance({ minutes: 5 });
     await h.advance({ minutes: 5 });
@@ -675,7 +677,7 @@ describe("external alert hand-off", () => {
       (e) => e.pageId === result.pageId && e.type === "sync_failed",
     );
     expect(failure?.detail).toBe(
-      "Raising the page in the external alert provider failed",
+      "Raising the alert in the other tool failed",
     );
     expect(failure?.detail).not.toContain("provider down");
   });

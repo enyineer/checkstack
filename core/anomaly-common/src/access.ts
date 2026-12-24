@@ -14,13 +14,13 @@ export const anomalyAccess = {
       plugin: pluginMetadata,
       resource: "anomaly_feed", label: "Anomaly", labelPlural: "Anomalies",
       level: "operate",
-      description: "Suppress and unsuppress anomalies",
+      description: "Ignore anomalies and stop ignoring them",
     }),
     manage: defineAccessRule({
       plugin: pluginMetadata,
       resource: "anomaly_feed", label: "Anomaly", labelPlural: "Anomalies",
       level: "manage",
-      description: "Manage anomaly configuration and noise floors",
+      description: "Change the anomaly detection settings",
     }),
   },
 };

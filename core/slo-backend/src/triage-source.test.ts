@@ -45,7 +45,7 @@ const status = (overrides: Partial<SloStatus>): SloStatus => ({
 describe("deriveSloTriageDrafts", () => {
   test("a breaching objective is an error keyed and gated on the objective", () => {
     const [draft] = deriveSloTriageDrafts({
-      rows: [{ objective, status: status({ isBreaching: true }) }],
+      rows: [{ objective, status: status({ isBreaching: true, currentAvailability: 99.5 }) }],
     });
     expect(draft).toMatchObject({
       systemId: "sys-a",
@@ -53,8 +53,9 @@ describe("deriveSloTriageDrafts", () => {
       gateResourceId: "obj-1",
       kind: "slo.slo",
       severity: "error",
-      status: "down",
+      status: "degraded",
       title: "SLO missed",
+      detail: "Up 99.5% of the last 30 days, target 99.9%",
       accessRule: "slo.slo.read",
     });
   });
@@ -76,7 +77,7 @@ describe("createSloTriageSource", () => {
   test("reads every objective and computes its status", async () => {
     const source = createSloTriageSource({
       service: { listObjectives: async () => [objective] },
-      engine: { computeStatus: async () => status({ isBreaching: true }) },
+      engine: { computeStatus: async () => status({ isBreaching: true, currentAvailability: 99.5 }) },
     });
     expect(source.id).toBe("slo.issues");
     expect((await source.readAll()).map((d) => d.dedupeKey)).toEqual([

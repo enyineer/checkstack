@@ -237,7 +237,7 @@ An outcome is a purpose-built trigger over a target of systems, such as "System 
 | `incident.incident_resolved` | Incident resolved | - | - | systems, groups, teams |
 | `maintenance.maintenance_starts` | Maintenance starts | System is in maintenance | - | systems, groups, teams |
 | `maintenance.maintenance_ends` | Maintenance ends | - | - | systems, groups, teams |
-| `slo.error_budget_below` | Error budget drops below X% | Error budget is below X% | `percent` 0-100 (default `25`) | systems, groups, teams |
+| `slo.error_budget_below` | SLO has less than X% downtime left | SLO has less than X% downtime left | `percent` 0-100 (default `25`) | systems, groups, teams |
 | `anomaly.anomaly_detected` | Anomaly detected | System has an active anomaly | `minSeverity`: `suspicious` or `confirmed` (default `confirmed`) | systems, groups, environments, teams |
 
 ```yaml
@@ -251,10 +251,10 @@ triggers:
 ```
 
 - With an environment in the target, health and anomaly outcomes match only that environment's slice of a system, not the system as a whole.
-- A condition `for:` (held for at least a duration) works for every condition above except "Error budget is below X%", which changes continuously and has no "held since" time.
+- A condition `for:` (held for at least a duration) works for every condition above except "SLO has less than X% downtime left", which changes continuously and has no "held since" time.
 - The SLO outcome is evaluated whenever the budget is recalculated: when downtime starts, ends or is reattributed, at the daily snapshot, and every 5 minutes for every objective with ongoing downtime. During a long outage the crossing is therefore reported within 5 minutes of the budget falling below the threshold. The first evaluation of a new objective only records its starting budget.
 - `incident.incident_open` is a condition only. To react when an incident is opened, use the `incident.incident_opened` trigger.
-- A suppressed anomaly does not count as active.
+- An ignored anomaly does not count as active.
 - In a condition, prefer the target **This run's system** (`subject: true`) over a fixed list, so a condition such as "not in maintenance" is about the system the run is about. See [this run's system](/checkstack/user-guide/guides/targets-and-outcomes/#check-this-runs-system).
 
 ## Who an automation runs as

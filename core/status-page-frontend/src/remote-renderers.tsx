@@ -6,8 +6,8 @@ import type { RendererRemote } from "@checkstack/status-page-common";
  * Loads the renderer remotes a published page needs: the lean public remote of
  * every plugin that owns one of the page's widget types (incidents,
  * maintenance, system health, ... and any third-party widget). Resolves once
- * every remote has registered (or failed: a missing remote just renders
- * nothing). The DEFAULT is a no-op: a tree that already has the plugins (the
+ * every remote has registered (or failed: its blocks then say that they are not
+ * available). The DEFAULT is a no-op: a tree that already has the plugins (the
  * admin app's builder preview, tests) needs nothing loaded. The lean public
  * bundle, which loads no plugins, provides the real implementation.
  */

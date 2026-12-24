@@ -76,7 +76,7 @@ export function externalSourceIssues({
   } else if (!source.externalScheduleId) {
     issues.push({
       anchor: externalSourceAnchors.schedule,
-      message: `Choose the ${label} schedule this one mirrors.`,
+      message: `Choose the ${label} schedule to read from.`,
     });
   }
   return issues;
@@ -118,9 +118,9 @@ export function describeMatch({
   source: "manual" | "email" | null;
   userName: string | null;
 }): string {
-  if (source === null) return "Not mapped: cannot be paged";
+  if (source === null) return "No Checkstack user: cannot be alerted";
   const who = userName ?? "a Checkstack user";
   return source === "email"
     ? `${who} (matched by verified email)`
-    : `${who} (mapped by hand)`;
+    : `${who} (chosen by hand)`;
 }

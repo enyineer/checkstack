@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import type { PluginMetadata, Text } from "@checkstack/common";
 import type { ProblemGate } from "./kind";
 
@@ -33,7 +34,11 @@ export interface ProblemLinkTypeInput {
 export function defineProblemLinkType(
   input: ProblemLinkTypeInput,
 ): ProblemLinkType {
-  const pluginMetadata = input.plugin;
+  const pluginId = declaringPluginId({
+    plugin: input.plugin,
+    what: "defineProblemLinkType",
+    args: { id: input.id },
+  });
   if (input.id.length === 0 || input.id.includes(".")) {
     throw new Error(
       `Problem link type id must be non-empty and contain no '.', got ${JSON.stringify(input.id)}`,
@@ -41,8 +46,8 @@ export function defineProblemLinkType(
   }
   const href = input.href;
   return {
-    id: `${pluginMetadata.pluginId}.${input.id}`,
-    ownerPluginId: pluginMetadata.pluginId,
+    id: `${pluginId}.${input.id}`,
+    ownerPluginId: pluginId,
     label: input.label,
     gate: input.gate,
     href: (objectId) => (href ? href(objectId) : null),

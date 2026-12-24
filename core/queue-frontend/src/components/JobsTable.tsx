@@ -202,6 +202,7 @@ export const JobsTableBody = ({
         sortable={false}
       />
       <Pagination
+        noun={{ singular: "job", plural: "jobs" }}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}

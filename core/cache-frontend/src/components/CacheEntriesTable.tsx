@@ -135,6 +135,7 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
         sortable={false}
       />
       <Pagination
+        noun={{ singular: "entry", plural: "entries" }}
         page={page}
         totalPages={totalPages}
         onPageChange={setPage}

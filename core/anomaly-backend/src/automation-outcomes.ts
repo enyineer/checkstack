@@ -94,7 +94,7 @@ export function createAnomalyDetectedOutcome(
     label: "Anomaly detected",
     conditionLabel: "System has an active anomaly",
     description:
-      "Fires when anomaly detection finds unusual behavior on a system's health check results. Suppressed anomalies do not count.",
+      "Runs when a health check result of a system is unusual. Ignored anomalies do not count.",
     keywords: ["spike", "drift", "outlier", "latency jump"],
     icon: "Activity",
     params: new Versioned({ version: 1, schema: anomalyDetectedParamsSchema }),

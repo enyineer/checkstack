@@ -28,13 +28,13 @@ export const warnOnLowErrorBudget = defineAutomationTemplate({
   id: "warn-on-low-error-budget",
   label: "Warn me when an SLO has little downtime left",
   description:
-    "Notifies you as soon as an SLO of the systems you pick drops below 25% of its error budget, so you can slow down risky changes before the SLO is missed. Warns once per drop and again only after the budget recovered.",
+    "Notifies you as soon as an SLO of the systems you pick has less than 25% of its allowed downtime left, so you can slow down risky changes before the SLO is missed. Warns once per drop and again only after it recovered.",
   category: "SLO",
   icon: "Gauge",
   definition: {
     name: "Warn me when an SLO has little downtime left",
     description:
-      "Notifies when an objective of the chosen systems drops below 25% of its error budget.",
+      "Notifies when an SLO of the chosen systems has less than 25% of its allowed downtime left.",
     triggers: [
       {
         id: "budget_low",
@@ -53,8 +53,8 @@ export const warnOnLowErrorBudget = defineAutomationTemplate({
         action: automationPrimitiveIds.notifyUser,
         config: {
           userId: "REPLACE_USER",
-          title: "SLO error budget is running low",
-          body: `Only {{ trigger.payload.budgetRemainingPercent | default(0) }}% of the error budget of objective {{ trigger.payload.objectiveId }} is left (warning below ${LOW_BUDGET_PERCENT}%). Consider pausing risky deploys until it recovers.`,
+          title: "An SLO has little downtime left",
+          body: `Only {{ trigger.payload.budgetRemainingPercent | default(0) }}% of the allowed downtime of an SLO is left (warning below ${LOW_BUDGET_PERCENT}%). Consider waiting with risky changes until it recovers.`,
           importance: "warning",
         },
       },
@@ -72,13 +72,13 @@ export const trackLowErrorBudgetAsProblem = defineAutomationTemplate({
   id: "track-low-error-budget-as-problem",
   label: "Open a problem while an SLO has little downtime left",
   description:
-    "Opens a warning problem on the system when an SLO of the systems you pick drops below 25% of its error budget, and closes it once the budget is back above 25%. People who follow the system or the problem hear about it.",
+    "Opens a warning problem on the system when an SLO of the systems you pick has less than 25% of its allowed downtime left, and closes it once there is more again. People who follow the system or the problem hear about it.",
   category: "SLO",
   icon: "Gauge",
   definition: {
     name: "Open a problem while an SLO has little downtime left",
     description:
-      "Opens a problem when an objective of the chosen systems drops below 25% of its error budget and closes it when the budget recovers.",
+      "Opens a problem when an SLO of the chosen systems has less than 25% of its allowed downtime left and closes it when it recovers.",
     triggers: [
       {
         id: "budget_low",
@@ -94,12 +94,12 @@ export const trackLowErrorBudgetAsProblem = defineAutomationTemplate({
         id: "open_problem",
         action: automationPrimitiveIds.openProblem,
         config: {
-          title: "SLO error budget below %",
+          title: "An SLO has little downtime left",
           severity: "warning",
           key: "error-budget:{{ trigger.payload.objectiveId }}",
           systemId: "{{ trigger.payload.systemId }}",
           summary:
-            "Only {{ trigger.payload.budgetRemainingPercent | default(0) }}% of the error budget of objective {{ trigger.payload.objectiveId }} is left. Consider pausing risky deploys until it recovers.",
+            "Only {{ trigger.payload.budgetRemainingPercent | default(0) }}% of the allowed downtime is left. Consider waiting with risky changes until it recovers.",
           facts: {
             budgetRemainingPercent: "{{ trigger.payload.budgetRemainingPercent | default(0) }}",
           },

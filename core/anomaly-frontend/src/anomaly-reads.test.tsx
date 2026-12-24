@@ -6,7 +6,8 @@ import {
   renderPlugin,
   userPersona,
 } from "@checkstack/test-utils-frontend";
-import { AnomalyApi } from "@checkstack/anomaly-common";
+import { AnomalyApi, type AnomalyDto } from "@checkstack/anomaly-common";
+import { HealthCheckApi } from "@checkstack/healthcheck-common";
 import { CatalogApi, type System } from "@checkstack/catalog-common";
 import { plugin } from "./plugin";
 import { AnomalyLandingStat } from "./components/AnomalyLandingStat";
@@ -14,7 +15,7 @@ import { AnomalyFieldMuteList } from "./components/AnomalyFieldMuteList";
 
 /**
  * No false all-clear: a failed anomaly read is shown as an error, never as
- * "No open anomalies" / "No tracked fields yet", and a caller who may not read
+ * "No open anomalies" / "No anomalies yet", and a caller who may not read
  * the anomaly feed gets no section and no call.
  */
 
@@ -96,9 +97,51 @@ describe("System hub anomalies tab body", () => {
           listAnomalyNotificationMutes: async () => [],
         }),
         mockApi(CatalogApi, { listSystemEnvironments: async () => [] }),
+        mockApi(HealthCheckApi, { getSystemAssociations: async () => [] }),
       ],
     });
     expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
+  });
+
+  it("says what is unusual in words, with visible buttons outside the link", async () => {
+    const anomaly = {
+      id: "an-1",
+      systemId: "sys-1",
+      configurationId: "check-1",
+      environmentId: null,
+      fieldPath: "latencyMs",
+      kind: "spike",
+      state: "anomaly",
+      direction: "above",
+      observedValue: "720",
+      baselineValue: 300.2,
+      deviation: 2.9,
+      startedAt: "2026-01-01T00:00:00.000Z",
+      confirmedAt: "2026-01-01T00:05:00.000Z",
+      recoveredAt: null,
+      suppressedAt: null,
+    } as unknown as AnomalyDto;
+    const view = await renderPlugin({
+      plugin,
+      extension: "anomaly.system-tab.anomalies",
+      extensionProps: { system },
+      apis: [
+        mockApi(AnomalyApi, {
+          getAnomalies: async ({ state }) => (state === "anomaly" ? [anomaly] : []),
+          listAnomalyNotificationMutes: async () => [],
+        }),
+        mockApi(CatalogApi, { listSystemEnvironments: async () => [] }),
+        mockApi(HealthCheckApi, { getSystemAssociations: async () => [] }),
+      ],
+    });
+    expect(await view.findByText("Response time")).toBeTruthy();
+    expect(view.getByText("720 ms, usually about 300 ms")).toBeTruthy();
+    const text = view.container.textContent ?? "";
+    expect(text).toContain("Confirmed");
+    expect(text).not.toMatch(/latencyMs|σ|baseline|suppress/i);
+    const ignore = view.getByRole("button", { name: "Ignore" });
+    expect(ignore.closest("a")).toBeNull();
+    expect(ignore.className).not.toContain("opacity-0");
   });
 
   it("is not mounted (and never calls) for a caller without the feed rule", async () => {
@@ -113,16 +156,17 @@ describe("System hub anomalies tab body", () => {
           listAnomalyNotificationMutes: async () => [],
         }),
         mockApi(CatalogApi, { listSystemEnvironments: async () => [] }),
+        mockApi(HealthCheckApi, { getSystemAssociations: async () => [] }),
       ],
     });
     await settle();
-    expect(view.queryByText("System anomalies")).toBeNull();
+    expect(view.queryByText("Mute all")).toBeNull();
     expect(anomalyCalls({ calls: view.calls, procedure: "getAnomalies" })).toBe(0);
   });
 });
 
 describe("Follow menu anomaly field list", () => {
-  it("shows a failed anomaly read as an error, never 'No tracked fields yet'", async () => {
+  it("shows a failed anomaly read as an error, never 'No anomalies yet'", async () => {
     const view = await renderPlugin({
       ui: <AnomalyFieldMuteList resourceKey="sys-1" />,
       apis: [
@@ -132,8 +176,8 @@ describe("Follow menu anomaly field list", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the anomaly fields.")).toBeTruthy();
-    expect(view.queryByText(/No tracked fields yet/)).toBeNull();
+    expect(await view.findByText("Could not load the anomalies.")).toBeTruthy();
+    expect(view.queryByText(/No anomalies yet/)).toBeNull();
   });
 
   it("shows the empty hint for a ready empty list", async () => {
@@ -146,6 +190,6 @@ describe("Follow menu anomaly field list", () => {
         }),
       ],
     });
-    expect(await view.findByText(/No tracked fields yet/)).toBeTruthy();
+    expect(await view.findByText(/No anomalies yet/)).toBeTruthy();
   });
 });

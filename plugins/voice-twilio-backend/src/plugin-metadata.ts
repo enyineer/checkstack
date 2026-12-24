@@ -1,6 +1,6 @@
 import { definePluginMetadata, qualifyId } from "@checkstack/common";
 
-/** Plugin metadata for the Twilio voice provider. Webhooks live under `/api/voice-twilio`. */
+/** Plugin metadata for the Twilio phone provider. Webhooks live under `/api/voice-twilio`. */
 export const pluginMetadata = definePluginMetadata({
   pluginId: "voice-twilio",
   title: "Twilio voice",

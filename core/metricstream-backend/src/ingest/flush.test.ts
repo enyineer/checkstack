@@ -184,7 +184,7 @@ function mockStorage(
     activity: [] as {
       droppedSeries?: number;
       droppedDatapoints?: number;
-      rateEstimate: number;
+      received: number;
     }[],
     exemplarUpdates: [] as SeriesExemplarUpdate[],
   };
@@ -208,8 +208,8 @@ function mockStorage(
     upsertMinuteBuckets: async ({ deltas }) => {
       calls.buckets.push(...deltas);
     },
-    touchStreamActivity: async ({ droppedSeries, droppedDatapoints, rateEstimate }) => {
-      calls.activity.push({ droppedSeries, droppedDatapoints, rateEstimate });
+    touchStreamActivity: async ({ droppedSeries, droppedDatapoints, received }) => {
+      calls.activity.push({ droppedSeries, droppedDatapoints, received });
     },
     updateSeriesExemplars: async ({ updates }) => {
       calls.exemplarUpdates.push(...updates);
@@ -239,7 +239,7 @@ describe("writeFlushPlan", () => {
       fold,
       config: DEFAULT_METRIC_STREAM_CONFIG,
       flushAt,
-      rateEstimate: 42,
+      received: 42,
     });
     expect(outcome.admittedNewSeries).toBe(2);
     expect(outcome.droppedSeries).toBe(0);
@@ -248,7 +248,7 @@ describe("writeFlushPlan", () => {
     expect(calls.inserted).toHaveLength(2);
     expect(calls.buckets).toHaveLength(2);
     expect(calls.nameUpserts[0].seriesCountDelta).toBe(2);
-    expect(calls.activity[0]).toMatchObject({ droppedSeries: 0, rateEstimate: 42 });
+    expect(calls.activity[0]).toMatchObject({ droppedSeries: 0, received: 42 });
   });
 
   it("drops NEW series past the cardinality cap but keeps existing ones", async () => {
@@ -271,7 +271,7 @@ describe("writeFlushPlan", () => {
       fold,
       config,
       flushAt,
-      rateEstimate: 1,
+      received: 1,
     });
     expect(outcome.admittedNewSeries).toBe(1);
     expect(outcome.droppedSeries).toBe(1);
@@ -304,7 +304,7 @@ describe("writeFlushPlan", () => {
       fold,
       config: DEFAULT_METRIC_STREAM_CONFIG,
       flushAt,
-      rateEstimate: 1,
+      received: 1,
     });
     // Both were cap-admitted and both sets of datapoints persist to buckets...
     expect(outcome.droppedSeries).toBe(0);
@@ -333,7 +333,7 @@ describe("writeFlushPlan", () => {
       fold,
       config: DEFAULT_METRIC_STREAM_CONFIG,
       flushAt,
-      rateEstimate: 1,
+      received: 1,
     });
     // New series carries its exemplars on the insert row.
     const newRow = calls.inserted.find((r) => r.name === "m" && r.labels.host === "new");
@@ -358,7 +358,7 @@ describe("writeFlushPlan", () => {
       fold,
       config,
       flushAt,
-      rateEstimate: 0,
+      received: 0,
     });
     expect(calls.inserted).toHaveLength(0);
     expect(calls.exemplarUpdates).toHaveLength(0);
@@ -377,7 +377,7 @@ describe("writeFlushPlan", () => {
       fold,
       config,
       flushAt,
-      rateEstimate: 0,
+      received: 0,
     });
     expect(outcome.droppedSeries).toBe(1);
     expect(calls.nameUpserts).toHaveLength(0);

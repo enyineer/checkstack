@@ -5,38 +5,44 @@
  * so authoring and analysis always agree (see `assertion-display.logic.test.ts`).
  */
 
-import { OPERATOR_LABELS, RuleOperatorSchema } from "@checkstack/common";
+import { RuleOperatorSchema, ruleSentence, type AssertableFieldDto } from "@checkstack/common";
 import {
   parseAssertionKey,
+  resultFieldName,
   type AssertionKeyParts,
 } from "@checkstack/healthcheck-common";
 
-/** Sentence-case operator for inline labels ("statusCode is 200"). */
-export function operatorSentence({ operator }: { operator: string }): string {
-  const parsed = RuleOperatorSchema.safeParse(operator);
-  return parsed.success ? OPERATOR_LABELS[parsed.data] : operator;
-}
-
-/**
- * One-line human identity of an assertion, e.g. `statusCode is 200` or
- * `body.$ $.status is ok`. Used as tile labels and row headings.
- */
+/** One-line human identity of an assertion: "Status code is 200". */
 export function formatAssertionLabel({
   parts,
+  fields = [],
 }: {
   parts: Pick<AssertionKeyParts, "field" | "jsonPath" | "operator" | "value">;
+  /** The collector's assertable fields, for their labels and units. */
+  fields?: ReadonlyArray<Pick<AssertableFieldDto, "field" | "label" | "unit">>;
 }): string {
-  const segments = [
-    parts.field,
-    ...(parts.jsonPath === undefined ? [] : [parts.jsonPath]),
-    operatorSentence({ operator: parts.operator }),
-    ...(parts.value === undefined ? [] : [parts.value]),
-  ];
-  return segments.join(" ");
+  const field = parts.field.replace(/\.\$$/, "");
+  const declared = fields.find((candidate) => candidate.field === field);
+  const label = declared?.label ?? resultFieldName(field);
+  const operator = RuleOperatorSchema.safeParse(parts.operator);
+  if (!operator.success) return `${label} ${parts.operator}${parts.value === undefined ? "" : ` ${parts.value}`}`;
+  return ruleSentence({
+    label,
+    ...(parts.jsonPath === undefined ? {} : { jsonPath: parts.jsonPath }),
+    operator: operator.data,
+    ...(parts.value === undefined ? {} : { value: parts.value }),
+    ...(declared?.unit ? { unit: declared.unit } : {}),
+  });
 }
 
 /** Label an assertion series by its canonical key (historical series too). */
-export function labelForAssertionKey({ key }: { key: string }): string {
+export function labelForAssertionKey({
+  key,
+  fields,
+}: {
+  key: string;
+  fields?: ReadonlyArray<Pick<AssertableFieldDto, "field" | "label" | "unit">>;
+}): string {
   const parts = parseAssertionKey({ key });
-  return parts === undefined ? key : formatAssertionLabel({ parts });
+  return parts === undefined ? key : formatAssertionLabel({ parts, ...(fields ? { fields } : {}) });
 }

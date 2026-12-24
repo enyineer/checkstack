@@ -40,9 +40,10 @@ describe("SLO missed problem", () => {
       evaluatedAt: new Date(0),
     });
     expect(report.evidence.availability).toBe(99.8234);
-    expect(report.summary).toContain("Availability is 99.823%, below the target.");
+    expect(report.summary).toBe(
+      "Payments API was up 99.82% of the last 30 days, target 99.9%. The allowed downtime is used up.",
+    );
     // The summary is plain text (problem page, Home, AI tools): no markdown.
-    expect(report.summary).toStartWith("Payments API used up the error budget");
     expect(report.summary).not.toContain("**");
     const empty = sloBreachProblemReport({
       objective,
@@ -52,7 +53,26 @@ describe("SLO missed problem", () => {
       evaluatedAt: new Date(0),
     });
     expect("availability" in empty.evidence).toBe(false);
-    expect(empty.summary).toContain("Availability is below the target.");
+    expect(empty.summary).toContain("less than 99.9%");
+  });
+
+  it("names the one check it measures in the notification and in the evidence", async () => {
+    const sent: Array<ReturnType<typeof buildSloBreachProblemDispatch>> = [];
+    const sim = createInMemoryProblems({
+      kind: sloBreachProblem,
+      notify: async (context) => void sent.push(buildSloBreachProblemDispatch({ context })),
+    });
+    const report = sloBreachProblemReport({
+      objective,
+      systemName: "Payments API",
+      checkName: "Login page",
+      budgetRemainingPercent: -1,
+      availability: 99.5,
+      evaluatedAt: sim.date(),
+    });
+    expect(report.evidence.checkName).toBe("Login page");
+    await sim.handle.report(report);
+    expect(`${sent[0]!.title} ${sent[0]!.body}`).toContain("Login page");
   });
 
   it("a budget with something left is not a problem", async () => {
@@ -71,14 +91,14 @@ describe("SLO missed problem", () => {
       alertTypeId: sloBreachAlertType.id,
       about: [{ targetTypeId: "catalog.system", resourceKey: "sys-1" }],
       importance: "critical",
-      title: "SLO missed: Payments API (99.9% over 30 days)",
+      title: "SLO missed: Payments API, 99.9% over 30 days",
       collapseKey: "slo.breach.obj-1",
     });
     expect(sent[0]!.action.url).toBe(result.href!);
     expect(sent[0]!.idempotencyKey).toMatch(/^problem:/);
     // The notification (markdown) bolds the system; the stored summary does not.
     expect(sent[0]!.body).toBe(
-      "**Payments API** used up the error budget of its 99.9% over 30 days objective (-0.5% left). Availability is 99.82%, below the target.",
+      "**Payments API** was up 99.82% of the last 30 days, target 99.9%. The allowed downtime is used up.",
     );
   });
 
@@ -97,8 +117,8 @@ describe("SLO missed problem", () => {
     await sim.advance(1 * MIN);
     expect(sim.problems()[0]!.state).toBe("closed");
     expect(sent.map((s) => s.title)).toEqual([
-      "SLO missed: Payments API (99.9% over 30 days)",
-      "SLO on target again: Payments API (99.9% over 30 days)",
+      "SLO missed: Payments API, 99.9% over 30 days",
+      "SLO on target again: Payments API, 99.9% over 30 days",
     ]);
     expect(sent[1]!.importance).toBe("info");
   });

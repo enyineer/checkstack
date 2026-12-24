@@ -882,7 +882,7 @@ describe("upload of a pinned file (an air-gapped install)", () => {
         contentLength: wrong.byteLength,
         body: stream(wrong),
       }),
-    ).rejects.toThrow(/does not match the pinned checksum/);
+    ).rejects.toThrow(/its checksum or size is different/);
     expect(storage.objects.size).toBe(0);
     expect(events).toEqual([]);
   });
@@ -904,7 +904,7 @@ describe("upload of a pinned file (an air-gapped install)", () => {
         contentLength: bytes.byteLength + 1,
         body: stream(bytes),
       }),
-    ).rejects.toThrow(/pinned file is \d+ bytes/);
+    ).rejects.toThrow(/not the right file: it has \d+ bytes/);
     expect(storage.objects.size).toBe(0);
   });
 

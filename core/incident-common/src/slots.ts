@@ -4,7 +4,7 @@ import type { IncidentWithSystems } from "./schemas";
 
 /**
  * Buttons in the header of the incident page: something to do about this
- * incident right now ("Page on-call").
+ * incident right now ("Alert the people on call").
  */
 export const IncidentActionsSlot = createSlot<{
   incident: IncidentWithSystems;

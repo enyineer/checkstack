@@ -22,7 +22,7 @@ export const telemetrySourceResource = defineResource({
   labelPlural: "Telemetry sources",
   levels: {
     read: {
-      description: "Read telemetry source instances and the source-type catalog",
+      description: "See telemetry sources and the kinds of sources you can add",
     },
     operate: {
       description:
@@ -30,7 +30,7 @@ export const telemetrySourceResource = defineResource({
     },
     manage: {
       description:
-        "Manage telemetry source instances, including their stream bindings (binding a stream also requires manage on that stream)",
+        "Create, change and delete telemetry sources and choose the streams they send to (this also needs manage access to the stream)",
     },
   },
 });
@@ -45,7 +45,7 @@ export const telemetryCredentialManageRule = defineAccessRule({
   resource: "source-credential", label: "Telemetry source credential", labelPlural: "Telemetry source credentials",
   level: "manage",
   description:
-    "Rotate telemetry ingest tokens and webhook secrets (Warning: a rotated credential grants ingest access)",
+    "Replace the tokens and webhook secrets of telemetry sources (Warning: whoever has the new one can send data)",
 });
 
 /** Rules by name, for `proc({ access: [...] })`. */

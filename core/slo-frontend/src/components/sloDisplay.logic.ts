@@ -2,87 +2,53 @@ import {
   formatDuration,
   type StatusKind,
 } from "@checkstack/common";
+import { describeSloTarget, sloTooFastText } from "@checkstack/slo-common";
+
 /**
  * Pure, DOM-free display helpers for the SLO dashboard components.
  *
  * These derive the visual classification (color tier, formatted text) shown by
- * the burn-rate, error-budget, streak, and downtime widgets. They are kept here
+ * the pace, downtime-left, streak, and downtime widgets. They are kept here
  * so the branch logic can be unit-tested without rendering React or importing
  * `@checkstack/ui`.
  */
 
-/** Qualitative classification of a burn rate relative to the SLO window. */
-export type BurnRateTier = "good" | "warn" | "bad" | "unknown";
-
 /**
- * Classify a burn rate. A rate below 1 consumes budget slower than the window
- * allows (`"good"`); above 1.5 it is consuming dangerously fast (`"bad"`);
- * anything in between is on-pace (`"warn"`). A null/undefined rate is
- * `"unknown"` (no data).
+ * The color of the pace on the SLO's own page: fine up to the allowed pace,
+ * a warning above it, critical from the "Used too fast at" setting of the SLO.
  */
-export function classifyBurnRate({
+export function paceTone({
   burnRate,
+  fastBurnMultiplier,
 }: {
-  burnRate: number | null | undefined;
-}): BurnRateTier {
-  if (burnRate === null || burnRate === undefined) return "unknown";
-  if (burnRate < 1) return "good";
-  if (burnRate > 1.5) return "bad";
-  return "warn";
-}
-
-/** Color tier for the error-budget bar, by consumption vs. thresholds. */
-export type BudgetTier = "ok" | "warning" | "critical";
-
-/**
- * Resolve the error-budget consumption tier. Thresholds are checked
- * critical-first so an exact threshold hit lands in the more severe tier.
- */
-export function classifyBudgetConsumption({
-  consumedPercent,
-  warningThreshold,
-  criticalThreshold,
-}: {
-  consumedPercent: number;
-  warningThreshold: number;
-  criticalThreshold: number;
-}): BudgetTier {
-  if (consumedPercent >= criticalThreshold) return "critical";
-  if (consumedPercent >= warningThreshold) return "warning";
-  return "ok";
+  burnRate: number | null;
+  fastBurnMultiplier: number;
+}): "neutral" | "success" | "warning" | "danger" {
+  if (burnRate === null) return "neutral";
+  if (sloTooFastText({ burnRate }) === undefined) return "success";
+  return burnRate >= fastBurnMultiplier ? "danger" : "warning";
 }
 
 /**
- * Remaining budget percentage, clamped to the `[0, 100]` range so an
- * over-consumed budget reports `0` rather than a negative number.
+ * The color of the "Downtime left" bar on the SLO's own page: the SLO's status,
+ * or worse once more of the allowed downtime is used than its "When to warn"
+ * settings accept.
  */
-export function remainingBudgetPercent({
-  consumedPercent,
+export function downtimeLeftStatus({
+  kind,
+  remainingPercent,
+  warningPercent,
+  criticalPercent,
 }: {
-  consumedPercent: number;
-}): number {
-  return Math.max(0, 100 - consumedPercent);
-}
-
-/** Width of the consumed portion of the bar, clamped to a maximum of 100. */
-export function consumedBarWidthPercent({
-  consumedPercent,
-}: {
-  consumedPercent: number;
-}): number {
-  return Math.min(consumedPercent, 100);
-}
-
-// The tier classification moved to @checkstack/slo-common so the backend and
-// the UI share it; re-exported here for existing imports.
-export {
-  classifySloStatus,
-  type SloStatusTier,
-} from "@checkstack/slo-common";
-
-export interface SloStatusPresentation {
-  label: string;
-  status: Extract<StatusKind, "up" | "degraded" | "down">;
+  kind: StatusKind;
+  remainingPercent: number | null;
+  warningPercent: number;
+  criticalPercent: number;
+}): StatusKind {
+  if (remainingPercent === null || kind === "down") return kind;
+  const used = 100 - remainingPercent;
+  if (used >= criticalPercent) return "down";
+  return used >= warningPercent ? "degraded" : kind;
 }
 
 /** Streak heat tier, escalating at the 7 / 30 / 90 consecutive-day marks. */
@@ -122,17 +88,6 @@ export function formatDowntimeDuration({
   });
 }
 
-/** "99.9% over 30 days": the objective in words. */
-export function describeObjective({
-  target,
-  windowDays,
-}: {
-  target: number;
-  windowDays: number;
-}): string {
-  return `${target}% over ${windowDays} ${windowDays === 1 ? "day" : "days"}`;
-}
-
 /**
  * What an SLO measures: the one health check it follows, or the system's
  * overall availability. `checkName` is the resolved name (undefined while it
@@ -164,38 +119,32 @@ export function sloIdentity({
   target: number;
   windowDays: number;
 }): string {
-  const objective = describeObjective({ target, windowDays });
+  const objective = describeSloTarget({ target, windowDays });
   return measures === "Overall availability"
     ? `${systemName}, ${objective}`
     : `${systemName}: ${measures}, ${objective}`;
 }
 
-/** Error budget minutes as the card reads them; never negative. */
-export function describeBudgetRemaining({
-  remainingMinutes,
-}: {
-  remainingMinutes: number;
-}): { value: string; note?: string } {
-  if (remainingMinutes > 0) return { value: remainingMinutes.toFixed(1) };
-  return { value: "0", note: "Budget used up" };
+/** Minutes of downtime as people write them: "0 min", "12 min", "1 h 5 min". */
+export function formatDowntimeMinutes({ minutes }: { minutes: number }): string {
+  if (minutes <= 0) return "0 min";
+  return formatDuration({ ms: minutes * 60_000, style: "compact", smallest: "min" });
 }
 
-/** "Over budget by 71.8 min" / "12.0 min left" for the attribution legend. */
-export function describeBudgetBalance({
-  remainingMinutes,
+/**
+ * The name of a dependency that took the system down. The stored event knows
+ * only its id, so the name comes from the systems the person may see; without
+ * one (deleted, or hidden from them) it is a plain phrase, never the id.
+ */
+export function dependencyLabel({
+  systemId,
+  systemNames,
 }: {
-  remainingMinutes: number;
+  systemId: string | null | undefined;
+  systemNames: ReadonlyMap<string, string>;
 }): string {
-  return remainingMinutes < 0
-    ? `Over budget by ${Math.abs(remainingMinutes).toFixed(1)} min`
-    : `${remainingMinutes.toFixed(1)} min left`;
-}
-
-/** Name of an upstream system, or a plain phrase when it no longer exists. */
-export function upstreamSystemLabel({
-  name,
-}: {
-  name: string | null | undefined;
-}): string {
-  return name ?? "A dependency that no longer exists";
+  return (
+    (systemId ? systemNames.get(systemId) : undefined) ??
+    "A dependency that was deleted or that you cannot see"
+  );
 }

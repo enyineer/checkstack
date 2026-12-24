@@ -134,7 +134,7 @@ export function SettingsShell({
 }: {
   children: React.ReactNode;
 }): React.ReactElement {
-  const { pathname, hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const t = useText();
   const model = useSettingsModel();
   const routes = useSyncExternalStore(subscribeRegistry, readRoutes);
@@ -189,7 +189,9 @@ export function SettingsShell({
       else if (outcome === "sign-in") {
         const login = resolveRoute(authRoutes.routes.login);
         const returnTo = new URLSearchParams({
-          [AUTH_RETURN_TO_PARAM]: pathname,
+          // The whole address: a link from a chat message carries its request
+          // in the query.
+          [AUTH_RETURN_TO_PARAM]: `${pathname}${search}${hash}`,
         });
         body = <Navigate replace to={`${login}?${returnTo.toString()}`} />;
       } else {

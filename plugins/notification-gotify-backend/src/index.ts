@@ -22,9 +22,9 @@ const gotifyConfigSchemaV1 = defineForm(
   z.object({
     serverUrl: field.ui(configString({}).url().max(2048), {
       label: "Server URL",
-      description: "Gotify server URL (e.g., https://gotify.example.com)",
+      description: "The address you open Gotify with, for example https://gotify.example.com.",
       help: {
-        summary: "The address you open Gotify at in the browser. It must be reachable from this Checkstack instance.",
+        summary: "The address you open Gotify at in the browser. Checkstack must be able to reach it.",
       },
       placeholder: "https://gotify.example.com",
       section: "server",
@@ -50,7 +50,7 @@ const gotifyUserConfigSchema = defineForm(
   z.object({
     appToken: field.ui(secret().max(512), {
       label: "Application token",
-      description: "Gotify application token",
+      description: "The token of the app you created for Checkstack in Gotify, under Apps.",
       help: {
         summary: "In the Gotify web UI open Apps > Create Application, then copy the token shown for it.",
       },
@@ -75,23 +75,19 @@ type GotifyUserConfig = z.infer<typeof gotifyUserConfigSchema>;
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Configure Gotify Server
-
-1. Deploy a [Gotify server](https://gotify.net/) or use an existing instance
-2. Enter the server URL below (e.g., \`https://gotify.example.com\`)
+1. Deploy a [Gotify server](https://gotify.net/) or use one you have
+2. Enter its address in **Server URL**, for example \`https://gotify.example.com\`
 3. Users will create their own application tokens in the Gotify web UI
 
-> **Note**: Ensure the server URL is accessible from this Checkstack instance.
+> **Note**: Checkstack must be able to reach this address.
 `.trim();
 
 const userInstructions = `
-## Get Your Gotify App Token
-
 1. Log into your organization's Gotify server
 2. Go to the **Apps** tab in the web interface
 3. Click **Create Application**
 4. Give it a name (e.g., "Checkstack Notifications")
-5. Copy the generated **Token** and paste it in the field above
+5. Copy the generated **Token** and paste it into **Application token**
 
 > **Tip**: You can customize the app icon in Gotify for easy identification.
 `.trim();

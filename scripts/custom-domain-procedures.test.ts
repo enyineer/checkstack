@@ -136,6 +136,7 @@ describe("a status page on its custom domain", () => {
   it("lets the public bundle call every procedure it uses", () => {
     const sources = [
       "core/status-page-frontend/src/pages/Public*.tsx",
+      "core/status-page-frontend/src/components/public/**/*.{ts,tsx}",
       "core/status-page-frontend/src/public-kit/**/*.{ts,tsx}",
       "core/status-page-frontend/src/public-extensions/**/*.{ts,tsx}",
       "{core,plugins}/*-frontend/src/status-page/**/*.{ts,tsx}",
@@ -151,6 +152,7 @@ describe("a status page on its custom domain", () => {
       }
     }
     expect(called).toContain("subscribeToStatusPage");
+    expect(called).toContain("verifyStatusPageSubscription");
     expect(called).toContain("getPublishedStatusPage");
     const refused = [...called].filter(
       (name) => !(name in statusPageContract) || !isPublic(name),

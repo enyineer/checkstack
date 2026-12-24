@@ -256,13 +256,45 @@ describe("schedules page", () => {
     const view = await renderPlugin({
       ui: <SchedulesPage />,
       as: reader(),
-      apis: [mockApi(OncallApi, { listSchedules: async () => [schedule] })],
+      apis: [
+        mockApi(OncallApi, {
+          listSchedules: async () => [schedule],
+          whoIsOnCallForSchedules: async () => ({
+            schedules: {
+              "sched-1": {
+                current: [{ userId: "u1", name: "Alice" }],
+                unknownReason: null,
+              },
+            },
+          }),
+        }),
+      ],
       overrides: [session],
     });
     expect(
       (await view.findAllByText("Platform rotation")).length,
     ).toBeGreaterThan(0);
     expect(view.container.textContent).toContain("2 layers");
+    // Who is on call now is what the list is opened for (GH-64).
+    expect((await view.findAllByText("Alice")).length).toBeGreaterThan(0);
+  });
+
+  it("says when who is on call could not be read, never 'Nobody'", async () => {
+    const view = await renderPlugin({
+      ui: <SchedulesPage />,
+      as: reader(),
+      apis: [
+        mockApi(OncallApi, {
+          listSchedules: async () => [schedule],
+          whoIsOnCallForSchedules: async () => down(),
+        }),
+      ],
+      overrides: [session],
+    });
+    expect(
+      (await view.findAllByText("Could not load who is on call.")).length,
+    ).toBeGreaterThan(0);
+    expect(view.container.textContent).not.toContain("Nobody");
   });
 
   it("shows a failed read as an error, never as 'No on-call schedules yet'", async () => {
@@ -272,7 +304,7 @@ describe("schedules page", () => {
       apis: [failing()],
       overrides: [session],
     });
-    expect(await view.findByText("Could not load the schedules.")).toBeTruthy();
+    expect(await view.findByText("Could not load the on-call schedules.")).toBeTruthy();
     expect(view.queryByText("No on-call schedules yet")).toBeNull();
   });
 

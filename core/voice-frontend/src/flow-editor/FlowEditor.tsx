@@ -1,6 +1,6 @@
 import React from "react";
 import { ReactFlowProvider, useReactFlow } from "@xyflow/react";
-import { LayoutGrid, Maximize, Plus, Undo2 } from "lucide-react";
+import { Plus, Scan, Undo2, Workflow } from "lucide-react";
 import {
   addNode,
   autoLayout,
@@ -8,7 +8,6 @@ import {
   paletteItemOf,
   paletteItemsOf,
   removeNode,
-  renameNodeId,
   replaceNode,
   type FlowGraph,
   type FlowIssue,
@@ -17,6 +16,7 @@ import {
 import {
   Button,
   DynamicIcon,
+  IconButton,
   SegmentedControl,
   cn,
   usePerformance,
@@ -35,8 +35,10 @@ import {
   applyDestination,
   canvasHeightOf,
   createNode,
+  edgeLabelOf,
   issuesByNode,
   nodeLabelOf,
+  portLabelOf,
   tapHangup,
   tapNode,
   tapPort,
@@ -91,7 +93,6 @@ function useIsWide({
 
 interface Actions {
   edit: (node: FlowNode) => void;
-  rename: (args: { id: string; to: string }) => void;
   setEntry: (args: { id: string }) => void;
   remove: (args: { id: string }) => void;
   choose: (args: {
@@ -102,23 +103,30 @@ interface Actions {
   add: (args: { item: string; near?: string }) => string | undefined;
 }
 
+/**
+ * Which step was just added. Its settings do not list problems until the
+ * person changed something in it, left it or pressed Create: a new step is
+ * unfinished, not wrong. The card and the list of problems still say so.
+ */
+type SetFresh = (id: string | undefined) => void;
+
 /** The graph edits the inspector, the palette and the outline share. */
 function useActions({
   graph,
   onChange,
   select,
+  setFresh,
 }: {
   graph: FlowGraph;
   onChange: (graph: FlowGraph) => void;
   select: (id: string | undefined) => void;
+  setFresh: SetFresh;
 }): Actions {
   const nodeTypes = useFlowNodeTypes();
   return {
-    edit: (node) =>
-      onChange(replaceNode({ graph, node, catalog: nodeTypes.catalog })),
-    rename: ({ id, to }) => {
-      onChange(renameNodeId({ graph, from: id, to }));
-      select(to);
+    edit: (node) => {
+      setFresh(undefined);
+      onChange(replaceNode({ graph, node, catalog: nodeTypes.catalog }));
     },
     setEntry: ({ id }) => onChange({ ...graph, entryNodeId: id }),
     remove: ({ id }) => {
@@ -136,6 +144,7 @@ function useActions({
       });
       onChange(result.graph);
       if (result.createdId) select(result.createdId);
+      setFresh(result.createdId);
     },
     add: ({ item, near }) => {
       const paletteItem = paletteItemOf({
@@ -151,6 +160,7 @@ function useActions({
       });
       onChange(addNode({ graph, node }));
       select(node.id);
+      setFresh(node.id);
       return node.id;
     },
   };
@@ -162,12 +172,15 @@ function InspectorFor({
   locale,
   issues,
   actions,
+  isFresh,
 }: {
   graph: FlowGraph;
   node: FlowNode;
   locale: string;
   issues: readonly FlowIssue[];
   actions: Actions;
+  /** The step was just added: its problems stay quiet. */
+  isFresh: boolean;
 }): React.ReactElement {
   return (
     <NodeInspector
@@ -175,10 +188,9 @@ function InspectorFor({
       node={node}
       graph={graph}
       locale={locale}
-      issues={issues}
+      issues={isFresh ? [] : issues}
       isEntry={graph.entryNodeId === node.id}
       onChange={actions.edit}
-      onRename={(to) => actions.rename({ id: node.id, to })}
       onSetEntry={() => actions.setEntry({ id: node.id })}
       onDelete={() => actions.remove({ id: node.id })}
       onChoose={({ port, choice }) =>
@@ -199,6 +211,8 @@ function DesktopEditor({
   pending,
   setPending,
   announce,
+  freshId,
+  setFresh,
 }: {
   graph: FlowGraph;
   onChange: (graph: FlowGraph) => void;
@@ -210,6 +224,8 @@ function DesktopEditor({
   pending: PendingConnection | undefined;
   setPending: (pending: PendingConnection | undefined) => void;
   announce: (message: string) => void;
+  freshId: string | undefined;
+  setFresh: SetFresh;
 }): React.ReactElement {
   const { fitView, getNodes } = useReactFlow();
   const { isLowPower } = usePerformance();
@@ -222,7 +238,7 @@ function DesktopEditor({
   const canvasHeight = canvasHeightOf({ graph });
   const rootRef = React.useRef<HTMLDivElement>(null);
   const wide = useIsWide({ ref: rootRef });
-  const actions = useActions({ graph, onChange, select });
+  const actions = useActions({ graph, onChange, select, setFresh });
   const selected = graph.nodes.find((node) => node.id === selectedId);
   const fit = React.useCallback(
     (options?: { nodeId?: string }) => {
@@ -265,7 +281,7 @@ function DesktopEditor({
       );
       setPending(undefined);
       announce(
-        `Added ${nodeLabelOf({ graph: added, id: node.id, locale, nodeTypes })} and connected ${pending.port} of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })} to it.`,
+        `Added ${nodeLabelOf({ graph: added, id: node.id, locale, nodeTypes })} as the step after "${portLabelOf({ graph, ...pending, nodeTypes })}" of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })}.`,
       );
     } else {
       onChange(added);
@@ -274,17 +290,18 @@ function DesktopEditor({
       );
     }
     select(node.id);
+    setFresh(node.id);
     // Bring the new node into view: it may sit outside the part of the canvas on screen.
     fit();
   };
 
   return (
     <div ref={rootRef} className="space-y-3">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-start gap-3">
         <div
           role="group"
           aria-label="Add a step"
-          className="flex flex-wrap items-center gap-1.5"
+          className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"
         >
           <span className="mr-1 inline-flex items-center gap-1 text-sm text-muted-foreground">
             <Plus className="h-4 w-4" aria-hidden />
@@ -296,11 +313,13 @@ function DesktopEditor({
                 key={item.key}
                 variant="secondary"
                 size="sm"
+                // Tight padding, so all steps fit on one line of the editor.
+                className="px-2"
                 title={item.help}
                 aria-label={`Add step: ${item.label}`}
                 onClick={() => addFromPalette({ item: item.key })}
               >
-                <span className="mr-1" aria-hidden>
+                <span aria-hidden>
                   <DynamicIcon
                     name={item.icon as never}
                     className="h-3.5 w-3.5"
@@ -311,7 +330,7 @@ function DesktopEditor({
             );
           })}
         </div>
-        <div className="ml-auto flex shrink-0 flex-nowrap items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5">
           {tidied?.after === graph && (
             <Button
               variant="ghost"
@@ -326,10 +345,10 @@ function DesktopEditor({
               Undo tidy up
             </Button>
           )}
-          <Button
+          <IconButton
             variant="secondary"
-            size="sm"
-            title="Arrange the steps left to right so the connections do not cross or overlap"
+            label="Tidy up"
+            icon={<Workflow aria-hidden />}
             onClick={() => {
               // Lay out with the real card heights, so rows of long texts do not collide.
               const heights = Object.fromEntries(
@@ -348,19 +367,13 @@ function DesktopEditor({
               onChange(after);
               fit();
             }}
-          >
-            <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
-            <span className="sr-only">Tidy up</span>
-          </Button>
-          <Button
+          />
+          <IconButton
             variant="secondary"
-            size="sm"
-            title="Fit the whole call flow into view"
+            label="Fit view"
+            icon={<Scan aria-hidden />}
             onClick={() => fit()}
-          >
-            <Maximize className="h-3.5 w-3.5" aria-hidden />
-            <span className="sr-only">Fit view</span>
-          </Button>
+          />
         </div>
       </div>
       <div
@@ -384,7 +397,8 @@ function DesktopEditor({
             onChange(result.graph);
             setPending(undefined);
             if (result.createdId) select(result.createdId);
-            announce("Added a Hang up step and connected the output to it.");
+            setFresh(result.createdId);
+            announce("Added Hang up as the next step.");
           }}
           onTapNode={context.onTapNode}
           className="overflow-hidden rounded-lg border border-border bg-surface-inset"
@@ -402,12 +416,13 @@ function DesktopEditor({
               locale={locale}
               issues={context.issues.get(selected.id) ?? []}
               actions={actions}
+              isFresh={freshId === selected.id}
             />
           ) : (
             <p className="text-sm text-muted-foreground">
-              Select a node to edit its texts, keys and where each output goes.
-              Connect outputs by dragging from the dot on a node, or select an
-              output and then the node it should go to.
+              Select a step to change what it says, its keys and what happens
+              next. To connect two steps, drag from the dot beside an answer to
+              the next step, or select the answer and then the next step.
             </p>
           )}
         </Card>
@@ -430,6 +445,8 @@ function PhoneEditor({
   issues,
   context,
   select,
+  freshId,
+  setFresh,
 }: {
   graph: FlowGraph;
   onChange: (graph: FlowGraph) => void;
@@ -437,6 +454,8 @@ function PhoneEditor({
   issues: readonly FlowIssue[];
   context: FlowEditorContextValue;
   select: (id: string | undefined) => void;
+  freshId: string | undefined;
+  setFresh: SetFresh;
 }): React.ReactElement {
   const [view, setView] = React.useState<"outline" | "overview">("outline");
   const [sheetId, setSheetId] = React.useState<string>();
@@ -444,9 +463,8 @@ function PhoneEditor({
   const actions = useActions({
     graph,
     onChange,
-    select: (id) => {
-      select(id);
-    },
+    select,
+    setFresh,
   });
   const sheetNode = graph.nodes.find((node) => node.id === sheetId);
   const openNode = ({ nodeId }: { nodeId: string }) => {
@@ -480,6 +498,7 @@ function PhoneEditor({
             });
             onChange(result.graph);
             if (result.createdId) setSheetId(result.createdId);
+            setFresh(result.createdId);
           }}
           onAdd={({ item }) => {
             const id = actions.add({ item });
@@ -489,8 +508,8 @@ function PhoneEditor({
       ) : (
         <div className="space-y-2">
           <p className="text-sm text-muted-foreground">
-            A read-only picture of the whole flow. Pinch to zoom and drag to
-            move around; edit nodes in the outline.
+            The whole call as a picture. Pinch to zoom, drag to move around. To
+            change a step, use the outline.
           </p>
           <FlowEditorContext.Provider
             value={{ ...context, readOnly: true, pending: undefined }}
@@ -522,7 +541,10 @@ function PhoneEditor({
       />
       <NodeSheet
         open={sheetNode !== undefined}
-        onClose={() => setSheetId(undefined)}
+        onClose={() => {
+          setSheetId(undefined);
+          setFresh(undefined);
+        }}
         title={
           sheetNode
             ? `Edit ${nodeLabelOf({ graph, id: sheetNode.id, locale, nodeTypes })}`
@@ -535,15 +557,12 @@ function PhoneEditor({
             node={sheetNode}
             locale={locale}
             issues={context.issues.get(sheetNode.id) ?? []}
+            isFresh={freshId === sheetNode.id}
             actions={{
               ...actions,
               remove: ({ id }) => {
                 actions.remove({ id });
                 setSheetId(undefined);
-              },
-              rename: ({ id, to }) => {
-                actions.rename({ id, to });
-                setSheetId(to);
               },
             }}
           />
@@ -565,12 +584,15 @@ export function FlowEditor({
   locale,
   issues,
   nodeTypes,
+  submitAttempted = false,
 }: {
   graph: FlowGraph;
   onChange: (graph: FlowGraph) => void;
   locale: string;
   /** The flow's validation errors. */
   issues: readonly FlowIssue[];
+  /** The person pressed Create or Save: a step that was just added shows its problems too. */
+  submitAttempted?: boolean;
   /** The node types the flow can use (palette, ports, editors): from the backend, plus the editors plugins contributed. */
   nodeTypes: FlowNodeTypes;
 }): React.ReactElement {
@@ -578,6 +600,13 @@ export function FlowEditor({
   const [selectedId, setSelectedId] = React.useState<string | undefined>(
     graph.entryNodeId,
   );
+  const [freshStep, setFresh] = React.useState<string>();
+  const freshId = submitAttempted ? undefined : freshStep;
+  // Going to another step ends the quiet time of the new one.
+  const select = React.useCallback((id: string | undefined) => {
+    setSelectedId(id);
+    setFresh((current) => (current === id ? current : undefined));
+  }, []);
   const [pending, setPending] = React.useState<PendingConnection>();
   const [message, setMessage] = React.useState("");
   const issueMap = React.useMemo(() => issuesByNode({ issues }), [issues]);
@@ -585,9 +614,9 @@ export function FlowEditor({
   const onTapPort = React.useCallback(
     ({ nodeId, port }: { nodeId: string; port: string }) => {
       setPending((current) => tapPort({ pending: current, nodeId, port }));
-      setSelectedId(nodeId);
+      select(nodeId);
     },
-    [],
+    [select],
   );
   const onTapNode = React.useCallback(
     ({ nodeId }: { nodeId: string }) => {
@@ -595,12 +624,12 @@ export function FlowEditor({
       if (!result.connected) return;
       onChange(result.graph);
       setPending(undefined);
-      setSelectedId(pending?.nodeId);
+      select(pending?.nodeId);
       setMessage(
-        `Connected ${pending?.port ?? ""} of ${pending ? nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes }) : ""} to ${nodeLabelOf({ graph, id: nodeId, locale, nodeTypes })}.`,
+        `${pending ? edgeLabelOf({ graph, source: pending.nodeId, port: pending.port, target: nodeId, locale, nodeTypes }) : ""}: connected.`,
       );
     },
-    [graph, locale, onChange, pending, nodeTypes],
+    [graph, locale, onChange, pending, nodeTypes, select],
   );
 
   const context = React.useMemo<FlowEditorContextValue>(
@@ -633,7 +662,9 @@ export function FlowEditor({
               locale={locale}
               issues={issues}
               context={context}
-              select={setSelectedId}
+              select={select}
+              freshId={freshId}
+              setFresh={setFresh}
             />
           ) : (
             <ReactFlowProvider>
@@ -644,7 +675,9 @@ export function FlowEditor({
                 issues={issues}
                 context={context}
                 selectedId={selectedId}
-                select={setSelectedId}
+                select={select}
+                freshId={freshId}
+                setFresh={setFresh}
                 pending={pending}
                 setPending={setPending}
                 announce={setMessage}

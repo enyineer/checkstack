@@ -19,11 +19,11 @@ describe("traceSpikeProblemStory", () => {
   it("names the stream, the spike and the usual rate", () => {
     const story = traceSpikeProblemStory(input);
     expect(resolveStoredText(story.headline)).toBe(
-      "Trace stream “payments” recorded 320 error spans in one minute, far more than its usual 12.3 a minute",
+      "Trace stream “payments” recorded 320 failed steps in one minute, far more than its usual 12.3 a minute",
     );
     const item = story.findings[0]!.items[0]!;
-    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("More error spans than usual");
-    expect(resolveStoredText(item.label)).toBe("Error spans");
+    expect(resolveStoredText(story.findings[0]!.symptom)).toBe("More failed steps than usual");
+    expect(resolveStoredText(item.label)).toBe("Failed steps");
     expect(resolveStoredText(item.context!)).toBe("in payments");
     expect(item.state).toBe("failing");
     expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value }), f.expected])).toEqual([
@@ -82,6 +82,6 @@ describe("traceSpikeProblemStory", () => {
     })!;
     await sim.handle.report(report);
     expect(report.story).toBeDefined();
-    expect(resolveStoredText(report.story!.headline)).toContain("Trace stream “payments” recorded 320 error spans");
+    expect(resolveStoredText(report.story!.headline)).toContain("Trace stream “payments” recorded 320 failed steps in one minute");
   });
 });

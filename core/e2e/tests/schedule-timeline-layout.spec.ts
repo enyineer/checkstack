@@ -27,9 +27,14 @@ async function assertHeaderInsideTimeline({ page }: { page: Page }): Promise<voi
   const content = page.getByTestId("schedule-timeline-content").first();
   await expect(content).toBeVisible({ timeout: NAV });
   const contentBox = (await content.boundingBox())!;
+  await expect(content.getByRole("listitem").first()).toBeVisible({ timeout: NAV });
   const labels = content.getByTestId("timeline-day-label");
   const count = await labels.count();
   expect(count).toBeGreaterThanOrEqual(13);
+  // The bars end where the box ends: no empty strip on the right (GH-64).
+  const lastBar = (await content.getByRole("listitem").last().boundingBox())!;
+  const edge = contentBox.x + contentBox.width - (lastBar.x + lastBar.width);
+  expect(edge, "the last bar ends at the edge of the box").toBeLessThanOrEqual(14);
   for (let index = 0; index < count; index++) {
     const label = labels.nth(index);
     const box = (await label.boundingBox())!;

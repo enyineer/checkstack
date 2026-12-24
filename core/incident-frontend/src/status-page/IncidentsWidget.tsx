@@ -2,9 +2,7 @@ import React from "react";
 import { CheckCircle2 } from "lucide-react";
 import {
   StatusBadge,
-  linkClass,
   EmptyHint,
-  Subheading,
 } from "@checkstack/ui";
 import {
   type StatusWidgetRendererProps,
@@ -12,7 +10,8 @@ import {
 } from "@checkstack/status-page-common";
 import {
   ActiveEventCard,
-  MaybeLink,
+  AffectedSystems,
+  EventHeading,
   PastHeader,
   PastRow,
   Section,
@@ -53,33 +52,29 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
         ) : (
           active.map((inc) => (
             <ActiveEventCard key={inc.id}>
-              <div className="flex flex-wrap items-center gap-2">
-                <MaybeLink
-                  href={hrefFor(inc.id)}
-                  className={`font-semibold ${linkClass}`}
-                >
-                  <Subheading headingLevel={4}>{inc.title}</Subheading>
-                </MaybeLink>
-                {/* Severity carries the hue; the lifecycle is neutral - one
-                    colored dimension per row (see `StatusBadge`). */}
-                <StatusBadge
-                  status={severityStatus(inc.severity)}
-                  size="sm"
-                  className="capitalize"
-                  label={inc.severityLabel ?? inc.severity}
-                />
-                <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(inc.status)} />
-              </div>
-              {inc.systems.length > 0 && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Affected: {inc.systems.join(", ")}
-                </p>
-              )}
+              <EventHeading
+                title={inc.title}
+                href={hrefFor(inc.id)}
+                badges={
+                  <>
+                    {/* Severity carries the hue; the lifecycle is neutral - one
+                        colored dimension per row (see `StatusBadge`). */}
+                    <StatusBadge
+                      status={severityStatus(inc.severity)}
+                      size="sm"
+                      className="capitalize"
+                      label={inc.severityLabel ?? inc.severity}
+                    />
+                    <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(inc.status)} />
+                  </>
+                }
+              />
+              <AffectedSystems systems={inc.systems} />
               <UpdatesTimeline
                 updates={inc.updates}
                 status={INCIDENT_STATUS_PRESENTER}
                 fallbackStatus={severityStatus(inc.severity)}
-                className="mt-3"
+                className="!mt-4"
                 {...(resolveMention ? { resolveMention } : {})}
               />
             </ActiveEventCard>

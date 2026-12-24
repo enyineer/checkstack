@@ -107,7 +107,7 @@ export const jiraIssueSearchArtifactType = defineArtifactType({
 type FieldHelp = NonNullable<PlainConfigMeta["x-help"]>;
 
 const JIRA_CONNECTION_HELP: FieldHelp = {
-  summary: "The Jira connection this step uses.",
+  summary: "The saved Jira connection this step uses.",
   details:
     "Connections are set up once under Settings, so the API token never lives in the automation. The other pickers load their lists through this connection.",
   docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),

@@ -7,6 +7,7 @@
       "EXTRACT_SOURCES": "const",
       "ExtractSource": "type",
       "FLOW_RESPONSES_FIELD": "const",
+      "FLOW_SUCCESS_FIELD": "const",
       "FlowExtract": "type",
       "FlowReference": "type",
       "FlowStep": "type",

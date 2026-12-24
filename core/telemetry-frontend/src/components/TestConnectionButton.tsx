@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage, simpleTestEnvelope } from "@checkstack/common";
+import { countLabel, simpleTestEnvelope, userFacingErrorText } from "@checkstack/common";
 import { Button, ResultVerdictLine } from "@checkstack/ui";
 import { PlugZap, Info } from "lucide-react";
 import {
+  TELEMETRY_SIGNALS,
   TelemetryApi,
+  type TelemetrySignal,
   type TestSourceConfigResult,
 } from "@checkstack/telemetry-common";
 import { isVerdictCurrent, testInputKey } from "./test-connection.logic";
@@ -20,13 +22,21 @@ export interface TestConnectionButtonProps {
   disabled?: boolean;
 }
 
+/** One record of each kind of data. */
+const RECORD_WORDS: Record<TelemetrySignal, string> = {
+  logs: "log line",
+  metrics: "metric value",
+  traces: "trace step",
+};
+
 function summarizeRecordCounts(
   recordCounts: TestSourceConfigResult["recordCounts"],
 ): string | null {
   if (!recordCounts) return null;
-  const parts = Object.entries(recordCounts).map(
-    ([signal, count]) => `${count} ${signal}`,
-  );
+  const parts = TELEMETRY_SIGNALS.flatMap((signal) => {
+    const count = recordCounts[signal];
+    return count === undefined ? [] : [countLabel({ count, singular: RECORD_WORDS[signal] })];
+  });
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
@@ -77,7 +87,10 @@ export function TestConnectionButton({
           subject="Connection test"
           result={simpleTestEnvelope({
             success: false,
-            message: extractErrorMessage(active.error) || "Test failed",
+            message: userFacingErrorText({
+              error: active.error,
+              fallback: "Could not run the test.",
+            }),
           })}
         />
       )}
@@ -92,7 +105,7 @@ function TestResult({ result }: { result: TestSourceConfigResult }) {
     return (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Info className="size-3.5" aria-hidden />
-        This source type does not support connection testing.
+        This type of source cannot be tested.
       </div>
     );
   }
@@ -112,7 +125,7 @@ export function testSourceEnvelope(result: TestSourceConfigResult) {
     success: result.ok,
     message: result.ok
       ? counts
-        ? `Collected ${counts} in the dry run`
+        ? `Found ${counts}`
         : result.message
       : result.message,
   });

@@ -19,7 +19,7 @@ const providerFailure = (error: unknown): ORPCError<"BAD_GATEWAY", undefined> =>
   new ORPCError("BAD_GATEWAY", {
     message: extractErrorMessage(
       error,
-      "The paging-sync provider did not answer.",
+      "The other tool did not answer.",
     ),
   });
 
@@ -60,7 +60,7 @@ export function createPagingSyncHandlers({
     const provider = providers.get(providerId);
     if (!provider) {
       throw badRequest(
-        `The paging-sync provider "${providerId}" is not installed.`,
+        `The sync provider "${providerId}" is not installed.`,
       );
     }
     return provider;
@@ -115,7 +115,7 @@ export function createPagingSyncHandlers({
         const provider = providerOrFail({ providerId: input.providerId });
         if (!provider.capabilities.services) {
           throw badRequest(
-            `The paging-sync provider "${input.providerId}" does not list services.`,
+            `The sync provider "${input.providerId}" does not list services.`,
           );
         }
         try {

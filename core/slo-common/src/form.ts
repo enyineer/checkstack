@@ -32,15 +32,15 @@ export const SLO_MAX_WINDOW_DAYS = 3650;
 /** The rolling window, stored in whole days (unchanged storage). */
 export const SloWindowDaysSchema = field
   .duration({
-    label: "Rolling window",
-    description: "The period the target is measured over, rolling forward every day.",
+    label: "Period",
+    description: "The target is measured over the last days, every day anew.",
     storedAs: "d",
     presets: ["7d", "28d", "30d", "90d"],
     min: "1d",
     max: `${SLO_MAX_WINDOW_DAYS}d`,
     section: "objective",
   })
-  .int("Window must be a whole number of days");
+  .int("Enter a whole number of days.");
 
 /** The plain-language line shown above Save and on the AI confirm card. */
 export const SLO_SUMMARY_TEMPLATE =
@@ -65,7 +65,7 @@ export const sloObjectiveFormSchema = z.object({
     type: catalogResourceTypes.system,
     action: "manage",
     label: "System",
-    description: "The system the objective is for. It cannot be changed later.",
+    description: "The system the target is for.",
     section: "scope",
   }),
   healthCheckConfigurationId: field
@@ -76,7 +76,7 @@ export const sloObjectiveFormSchema = z.object({
       action: "read",
       label: "Health check",
       description:
-        "Measure one health check assigned to the system. Leave empty to measure the system's overall availability. It cannot be changed later.",
+        "Leave empty to measure the whole system.",
       section: "scope",
     })
     .optional(),
@@ -84,23 +84,23 @@ export const sloObjectiveFormSchema = z.object({
     .percent({
       label: "Target",
       description:
-        "Share of the window the system must be healthy.",
+        "How much of the period it must be up.",
       placeholder: "99.9",
       section: "objective",
     }),
   windowDays: SloWindowDaysSchema,
   dependencyExclusion: field
     .enum(DEPENDENCY_EXCLUSION_MODES, {
-      label: "Upstream outages",
+      label: "Outages of dependencies",
       labels: {
         strict: {
           label: "Count all downtime",
-          description: "Every outage counts against the error budget, whatever caused it.",
+          description: "Every outage uses up allowed downtime, whatever caused it.",
         },
         "self-only": {
-          label: "Ignore upstream outages",
+          label: "Ignore outages of dependencies",
           description:
-            "Downtime while an upstream dependency is also down does not count.",
+            "Downtime while a dependency is also down does not count.",
         },
       },
       style: "cards",
@@ -112,8 +112,8 @@ export const sloObjectiveFormSchema = z.object({
       type: catalogResourceTypes.system,
       action: "read",
       multiple: true,
-      label: "Never count these upstream systems",
-      description: "Downtime caused by these upstream systems never counts against this SLO.",
+      label: "Never count these dependencies",
+      description: "Downtime caused by these systems never counts against this SLO.",
       section: "budget",
       advanced: true,
     })
@@ -123,14 +123,14 @@ export const sloObjectiveFormSchema = z.object({
     .boolean({
       label: "Exclude planned maintenance",
       description:
-        "Downtime during scheduled or in-progress maintenance windows is subtracted from the error budget.",
+        "Downtime during a planned maintenance does not count.",
       section: "budget",
     })
     .default(false),
   burnRateThresholds: field
     .ui(BurnRateThresholdsSchema, {
-      label: "Burn rate alerts",
-      description: "When the SLO warns about spending its error budget.",
+      label: "When to warn",
+      description: "When the page of this SLO turns yellow and red.",
       section: "budget",
       advanced: true,
     })
@@ -140,8 +140,8 @@ export const sloObjectiveFormSchema = z.object({
 export const sloObjectiveForm = defineForm(sloObjectiveFormSchema, {
   sections: [
     { id: "scope", title: "What to measure" },
-    { id: "objective", title: "Objective" },
-    { id: "budget", title: "Error budget" },
+    { id: "objective", title: "Target" },
+    { id: "budget", title: "Allowed downtime" },
   ],
   summary: sloObjectiveSummary,
 });
@@ -156,8 +156,8 @@ export const sloObjectiveEditForm = defineForm(
   sloObjectiveFormSchema.omit({ systemId: true, healthCheckConfigurationId: true }),
   {
     sections: [
-      { id: "objective", title: "Objective" },
-      { id: "budget", title: "Error budget" },
+      { id: "objective", title: "Target" },
+      { id: "budget", title: "Allowed downtime" },
     ],
     summary: sloObjectiveSummary,
   },

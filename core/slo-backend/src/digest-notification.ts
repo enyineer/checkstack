@@ -1,10 +1,11 @@
 import { createRuleGatedAccessResolver, type NotificationResourceAccessResolver } from "@checkstack/notification-backend-api";
-import { resolveRoute, type InferClient } from "@checkstack/common";
+import { countLabel, resolveRoute, type InferClient } from "@checkstack/common";
 import type { AuthApi } from "@checkstack/auth-common";
 import type { NotificationApi } from "@checkstack/notification-common";
 import {
   SLO_DIGEST_RESOURCE,
   createSloDigestSubject,
+  formatAvailability,
   sloAccess,
   sloDigestAlertType,
   sloDigestCollapseKey,
@@ -32,7 +33,7 @@ function percent(value: number): string {
 /**
  * Build the digest notification. Pure, so wording and importance are pinned by
  * tests. `systemNames` maps the system ids the digest names to display names;
- * an id without a name is shown as is.
+ * a system without one was deleted since, and says so.
  *
  * Importance is `warning` while any objective breaches, so a quiet-hours
  * follower still gets a bad week through the normal rules, never `critical`:
@@ -45,7 +46,7 @@ export function buildSloDigestNotification({
   digest: WeeklyDigestPayload;
   systemNames: ReadonlyMap<string, string>;
 }): SloDigestNotification {
-  const name = (systemId: string) => systemNames.get(systemId) ?? systemId;
+  const name = (systemId: string) => systemNames.get(systemId) ?? "A deleted system";
   const lines = [
     `Of ${digest.totalObjectives} SLOs, ${digest.healthyCount} are on target, ${digest.atRiskCount} at risk and ${digest.breachingCount} missed.`,
   ];
@@ -55,18 +56,18 @@ export function buildSloDigestNotification({
       "**Best performers**",
       ...digest.topPerformers.map(
         (p) =>
-          `- ${name(p.systemName)}: ${percent(p.availability)} available` +
-          (p.streakDays > 0 ? `, ${p.streakDays} day streak` : ""),
+          `- ${name(p.systemName)}: up ${formatAvailability({ value: p.availability })}%` +
+          (p.streakDays > 0 ? `, ${countLabel({ count: p.streakDays, singular: "day" })} on target` : ""),
       ),
     );
   }
   if (digest.worstPerformers.length > 0) {
     lines.push(
       "",
-      "**Least error budget left**",
+      "**Least downtime left**",
       ...digest.worstPerformers.map(
         (p) =>
-          `- ${name(p.systemName)}: ${percent(p.budgetRemainingPercent)} of the budget left, ${percent(p.availability)} available`,
+          `- ${name(p.systemName)}: ${percent(p.budgetRemainingPercent)} of the allowed downtime left, up ${formatAvailability({ value: p.availability })}%`,
       ),
     );
   }

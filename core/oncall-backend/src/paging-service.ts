@@ -29,7 +29,15 @@ export const pageTitleFor = ({
   systemName,
 }: {
   systemName: string | null;
-}): string => `On-call page for ${systemName ?? "a system"}`;
+}): string => `On-call alert for ${systemName ?? "a system"}`;
+
+/**
+ * The title of an alert that moved on to the next person. The alert's own title
+ * often starts with what happened ("SLO breached: ..."), so nothing is put in
+ * front of it.
+ */
+export const escalatedTitle = ({ title }: { title: string }): string =>
+  `${title} (escalated)`;
 
 /** What the engine needs to know about a system's on-call answer. */
 export interface ResolvedOnCall {
@@ -366,7 +374,7 @@ export class PagingService {
       ? []
       : await this.deps.notifyUsers({
       userIds: plan.userIds,
-      title: isEscalation ? `Escalated: ${page.title}` : page.title,
+      title: isEscalation ? escalatedTitle({ title: page.title }) : page.title,
       body: pageBody({ page, systemName }),
       urgency: "page",
       importance: "critical",
@@ -383,7 +391,7 @@ export class PagingService {
           name: systemName ?? "A system",
         },
       ],
-      action: { label: "View on-call page", url },
+      action: { label: "View on-call alert", url },
       acknowledge: {
         actionId: ACKNOWLEDGE_PAGE_ACTION_ID,
         params: { systemId: page.systemId, pageId: page.id },
@@ -564,7 +572,7 @@ export class PagingService {
             level,
             cycle,
             detail:
-              "Checkstack was not running when this page should have moved on, and it is too late to page somebody now",
+              "Checkstack was not running when the next step was due, and it is too late to alert somebody now",
             at: now,
           },
         ],
@@ -941,7 +949,7 @@ export class PagingService {
     await this.safelySurfaced({
       pageId: page.id,
       what: "hand the page off",
-      surface: "Raising the page in the external alert provider failed",
+      surface: "Raising the alert in the other tool failed",
       run: async () => {
         const opened = await handoff.open({ page, summary: page.title });
         if (!opened) return;
@@ -1048,8 +1056,8 @@ export class PagingService {
       });
       await this.deps.notifyUsers({
         userIds: members,
-        title: `Nobody answered the page: ${page.title}`,
-        body: `Nobody acknowledged the on-call page for ${systemName ?? "a system"} after the whole escalation policy. It needs attention now.`,
+        title: "Nobody answered an on-call alert",
+        body: `**${page.title}**: everybody in the escalation policy of ${systemName ?? "the system"} was alerted and nobody acknowledged it. It needs attention now.`,
         urgency: "normal",
         importance: "critical",
         idempotencyKey: `oncall.page-expired:${page.id}`,
@@ -1062,7 +1070,7 @@ export class PagingService {
           },
         ],
         action: {
-          label: "View on-call page",
+          label: "View on-call alert",
           url: resolveRoute(oncallRoutes.routes.pageDetail, {
             pageId: page.id,
           }),
@@ -1147,7 +1155,7 @@ export function pageBody({
 }): string {
   const lines = [
     `System: ${systemName ?? "unknown system"}.`,
-    "Acknowledge the page to stop the escalation.",
+    "Acknowledge the alert to stop the escalation.",
   ];
   return lines.join("\n\n");
 }

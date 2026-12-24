@@ -73,7 +73,7 @@ export function createProviderConfigService({
     const provider = registry.get(providerId);
     if (!provider)
       throw new ORPCError("NOT_FOUND", {
-        message: `Voice provider "${providerId}" is not installed.`,
+        message: "This phone provider is not installed.",
       });
     return provider;
   };

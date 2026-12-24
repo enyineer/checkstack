@@ -124,20 +124,35 @@ function sinceFact({
   };
 }
 
+/**
+ * What is wrong first. "Failing" is the word for a check that fails now. An
+ * SLO or an unusual value is not failing, it is the reason the system is
+ * Degraded: an SLO says its whole sentence itself.
+ */
 function failingFact(situation: SystemSituation | undefined): BannerFact | null {
   const worst = situation?.failing[0];
   if (!worst) return null;
+  const isCheck = worst.kind === "check";
   const parts: string[] = [];
   const locations = worst.locations;
-  parts.push(
-    locations && locations.total > 0
-      ? `${worst.name} from ${locations.failing} of ${plural(locations.total, "location", "locations")}`
-      : worst.name,
-  );
-  if (worst.lastResult) parts.push(worst.lastResult);
+  if (worst.kind !== "slo" || !worst.lastResult) {
+    parts.push(
+      locations && locations.total > 0
+        ? `${worst.name} from ${locations.failing} of ${plural(locations.total, "location", "locations")}`
+        : worst.name,
+    );
+  }
+  if (worst.lastResult) {
+    // "Response time is unusual: 720 ms, usually about 300 ms".
+    if (isCheck || worst.kind === "slo") parts.push(worst.lastResult);
+    else parts[0] = `${worst.name}: ${worst.lastResult}`;
+  }
   const more = (situation?.failing.length ?? 0) - 1;
-  if (more > 0) parts.push(`${more} more failing`);
-  return { id: "failing", label: "Failing", text: parts.join(" · ") };
+  if (more > 0) {
+    const allChecks = situation?.failing.every((item) => item.kind === "check");
+    parts.push(allChecks ? `${more} more failing` : plural(more, "more problem", "more problems"));
+  }
+  return { id: "failing", label: isCheck ? "Failing" : "Reason", text: parts.join(" · ") };
 }
 
 /**

@@ -14,7 +14,7 @@ import {
 } from "@checkstack/voice-backend-api";
 
 export const FLITE_MISSING_REASON =
-  "Flite is not installed. An administrator can install it from the speech library in the voice call settings.";
+  "Flite is not installed. An administrator can install it under Voices in the voice call settings.";
 const FLITE_TIMEOUT_MS = 15_000;
 
 /** What the engine needs to run the program: a test seam, Bun's in production. */

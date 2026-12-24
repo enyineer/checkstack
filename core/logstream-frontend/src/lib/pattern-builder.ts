@@ -96,7 +96,7 @@ export function patternPreviewEnvelope({
 }): ResultEnvelope {
   const summary =
     matchCount === 0
-      ? `Matches none of the last ${sampleLimit} lines. A new pattern starts classifying lines as they arrive`
+      ? `Matches none of the last ${sampleLimit} lines. New lines that match belong to it as they arrive`
       : `Matches ${matchCount} of the last ${sampleLimit} lines`;
   return {
     verdict: matchCount === 0 ? "degraded" : "passed",

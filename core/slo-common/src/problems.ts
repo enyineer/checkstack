@@ -23,6 +23,11 @@ export const sloBreachProblem = defineProblemKind({
   key: new Versioned({ version: 1, schema: z.object({ objectiveId: z.string(), systemId: z.string() }) }),
   evidence: new Versioned({ version: 1, schema: z.object({
     systemName: z.string(),
+    /**
+     * The health check the SLO measures, when it measures only one. Optional:
+     * an SLO of the whole system has none, and neither do older problems.
+     */
+    checkName: z.string().optional(),
     /** Target availability in percent (e.g. 99.9). */
     target: z.number(),
     windowDays: z.number().int(),

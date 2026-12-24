@@ -85,7 +85,7 @@ async function seedExtraChecks({ client, databaseUrl }: { client: CheckstackClie
           healthProfile: spec.profile,
           baseLatencyMs: spec.latency,
           intervalSeconds: 300,
-          strategyId: spec.strategyId,
+          shape: { strategyId: spec.strategyId, config: spec.config },
         });
       },
     });

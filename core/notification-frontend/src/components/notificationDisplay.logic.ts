@@ -9,6 +9,7 @@
  */
 
 import type { StatusOrNeutral } from "@checkstack/common";
+import { formatClockTime, formatDate, formatDateTime } from "@checkstack/ui";
 import type { Notification } from "@checkstack/notification-common";
 
 /** Human label and Porcelain status shown on a notification importance badge. */
@@ -39,6 +40,20 @@ export function presentImportance({
       return { label: "Info", status: "neutral" };
     }
   }
+}
+
+/**
+ * A moment or a range in the reader's display time zone: "Dec 22, 2:00 PM to
+ * 3:00 PM", with the second day when the range ends on another one.
+ */
+export function formatTimeRange({ start, end }: { start: string; end?: string }): string {
+  const from = formatDateTime(start);
+  if (end === undefined) return from;
+  const to =
+    formatDate(start) === formatDate(end)
+      ? formatClockTime({ value: end })
+      : formatDateTime(end);
+  return `${from} to ${to}`;
 }
 
 export interface DeliveryAttemptLike {

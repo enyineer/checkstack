@@ -1,3 +1,4 @@
+import { AuthApi } from "@checkstack/auth-common";
 import { traceErrorSpikeEvidence } from "./problem-evidence";
 import { defineStoryLinkResolver } from "@checkstack/problems-common";
 import { TRACESTREAM_STORY_NAMESPACE } from "@checkstack/tracestream-common";
@@ -25,7 +26,7 @@ import {
   traceSamplingPolicyKind,
 } from "@checkstack/tracestream-common";
 import { tracestreamOptionsResolverExtensions } from "./health-options-resolvers";
-import { SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
+import { CreateStreamSlot, SignalsExplorerTabSlot } from "@checkstack/telemetry-common";
 import { useTracesTabCount } from "./lib/use-signals-tab-count";
 import { TRACES_SIGNALS_FILTERS } from "./lib/signals-tab.logic";
 import { ViewTraceForLogEvent } from "./components/ViewTraceForLogEvent";
@@ -74,6 +75,17 @@ export default createFrontendPlugin({
       load: () =>
         import("./components/signals/TraceStreamsLandingStat").then((m) => ({
           default: m.TraceStreamsLandingStat,
+        })),
+    }),
+    // "New trace stream", opened by the source editor and the empty pages.
+    ext.slot(CreateStreamSlot, {
+      id: "create-stream",
+      metadata: { signal: "traces", gate: { procedure: tracestreamContract.createStream } },
+      // The team picker of the dialog. It copes without them.
+      optionalReads: [AuthApi.contract.getMyTeams, AuthApi.contract.getMyManagingTeams],
+      load: () =>
+        import("./components/CreateStreamDialog").then((m) => ({
+          default: m.CreateStreamDialog,
         })),
     }),
     ext.slot(SignalsExplorerTabSlot, {
@@ -156,6 +168,8 @@ export default createFrontendPlugin({
   routes: [
     {
       route: tracestreamRoutes.routes.detail,
+      // Its charts and lists follow the time range of the top bar.
+      scope: { time: true },
       load: () =>
         import("./pages/TraceStreamDetailPage").then((m) => ({
           default: m.TraceStreamDetailPage,

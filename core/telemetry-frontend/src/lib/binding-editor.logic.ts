@@ -8,14 +8,14 @@ import type {
 
 /**
  * Pure logic for the multi-signal binding editor. A source type emits one or
- * more signals (`descriptor.signals`); an instance routes each emitted signal
- * to at most one owning stream (or leaves it unbound). The editor holds a
+ * more signals (`descriptor.signals`); an instance sends each emitted signal
+ * to at most one owning stream (or does not keep it). The editor holds a
  * per-signal selection; these helpers seed it, convert it to the contract's
  * `SourceBinding[]`, and build the per-signal picker options. Kept React-free
  * so the seeding / conversion / option rules are unit-testable.
  */
 
-/** Per-signal stream selection: `null` (or absent) means "not routed". */
+/** Per-signal stream selection: `null` (or absent) means "not kept". */
 export type BindingSelection = Partial<Record<TelemetrySignal, string | null>>;
 
 const SIGNAL_LABELS: Record<TelemetrySignal, string> = {
@@ -29,17 +29,17 @@ export function signalLabel(signal: TelemetrySignal): string {
   return SIGNAL_LABELS[signal];
 }
 
-/** Select value standing in for "leave this signal unbound". */
-export const NOT_ROUTED_VALUE = "__telemetry_not_routed__";
+/** Select value standing in for "do not keep this signal". */
+export const NOT_KEPT_VALUE = "__telemetry_not_kept__";
 
 /** Map a selected stream id (or null) to the Select's string value. */
 export function toStreamValue(streamId: string | null | undefined): string {
-  return streamId ?? NOT_ROUTED_VALUE;
+  return streamId ?? NOT_KEPT_VALUE;
 }
 
-/** Map a Select value back to a stream id (or null for "not routed"). */
+/** Map a Select value back to a stream id (or null for "do not keep"). */
 export function fromStreamValue(value: string): string | null {
-  return value === NOT_ROUTED_VALUE ? null : value;
+  return value === NOT_KEPT_VALUE ? null : value;
 }
 
 /**
@@ -101,21 +101,21 @@ export function bindingsToArray({
   return bindings;
 }
 
-/** Presentation of one binding in the routing summary. */
+/** Presentation of one binding in a source list. */
 export interface BindingSummaryText {
   /** Always shown: the signal name. */
   primary: string;
   /** The resolved stream name, or null when it did not resolve. */
   secondary: string | null;
-  /** Tooltip: signal plus the resolved stream name, falling back to its id. */
+  /** Tooltip: where this kind of data goes, as a sentence. */
   title: string;
 }
 
 /**
- * Describe one binding for the routing summary. The read DTO resolves stream
+ * Describe one binding for a source list. The read DTO resolves stream
  * names into `bindingStreamNames` (null when the stream was deleted or its sink
  * is not installed); when a name is present it is shown next to the signal, else
- * the summary falls back to the signal alone with the stream id in the tooltip.
+ * the list shows the signal alone and the tooltip says why.
  */
 export function bindingSummaryText({
   binding,
@@ -129,8 +129,8 @@ export function bindingSummaryText({
     primary,
     secondary: streamName ?? null,
     title: streamName
-      ? `${primary} → ${streamName}`
-      : `${primary} → stream ${binding.streamId}`,
+      ? `${primary} go to ${streamName}`
+      : `${primary} go to a stream that is not available`,
   };
 }
 
@@ -169,7 +169,7 @@ export function buildStreamOptions({
   if (selectedId && !bindable.some((stream) => stream.id === selectedId)) {
     options.push({
       value: selectedId,
-      label: selectedName ?? "Currently bound stream",
+      label: selectedName ?? "The current stream",
       synthetic: true,
     });
   }

@@ -61,6 +61,7 @@ export {
   IngestCountersSchema,
   type IngestedLine,
   IngestedLineSchema,
+  patternTextOf,
   type ListImportantEvents,
   type ListImportantEventsResult,
   ListImportantEventsResultSchema,

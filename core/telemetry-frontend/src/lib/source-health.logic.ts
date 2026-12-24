@@ -1,3 +1,4 @@
+import type { StatusOrNeutral } from "@checkstack/common";
 import type { TelemetrySource } from "@checkstack/telemetry-common";
 
 /**
@@ -29,6 +30,34 @@ export function deriveSourceHealth(source: TelemetrySource): SourceHealthView {
     timeLabel: source.lastRunAt ? "ran" : "updated",
     timeAt: source.lastRunAt ?? source.updatedAt,
   };
+}
+
+/** The word for a source's state, and the error behind it. */
+export interface SourceStatusView {
+  status: Extract<StatusOrNeutral, "up" | "down" | "neutral">;
+  label: string;
+  /** Failed tries in a row. 0 when it does not fail. */
+  failures: number;
+  error: string | null;
+}
+
+/**
+ * "Working" needs proof: a source that is off or that never brought data does
+ * not get the green word.
+ */
+export function deriveSourceStatus(source: TelemetrySource): SourceStatusView {
+  const quiet = { status: "neutral", failures: 0, error: null } as const;
+  if (!source.enabled) return { ...quiet, label: "Off" };
+  if (source.consecutiveFailures > 0) {
+    return {
+      status: "down",
+      label: "Not working",
+      failures: source.consecutiveFailures,
+      error: source.lastError,
+    };
+  }
+  if (source.lastRunAt === null) return { ...quiet, label: "No data yet" };
+  return { ...quiet, status: "up", label: "Working" };
 }
 
 /**

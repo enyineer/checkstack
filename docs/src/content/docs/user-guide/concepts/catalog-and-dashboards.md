@@ -23,7 +23,7 @@ An **issue** is one piece of "needs attention" state that a feature reports abou
 |--------|----------------|
 | [Health checks](/checkstack/user-guide/concepts/health-checks/) | A check is failing or degraded, one issue per check and environment. |
 | [Incidents](/checkstack/user-guide/concepts/incidents/) | An incident is open against the system. |
-| [SLOs](/checkstack/user-guide/concepts/slo/) | An objective is breaching or its error budget is at risk. |
+| [SLOs](/checkstack/user-guide/concepts/slo/) | An SLO is missed or has little downtime left. The system reads Degraded, never Down. |
 | [Anomaly detection](/checkstack/user-guide/concepts/anomaly-detection/) | A metric is behaving unusually. |
 | Dependencies | An upstream system the system relies on has a problem. |
 | [Maintenances](/checkstack/user-guide/concepts/maintenances/) | A maintenance window is active for the system. |
@@ -46,10 +46,10 @@ Dashboards are grids of panels you build for the things you want to watch over t
 
 Below what needs attention, Home shows the dashboards you pinned. Nothing is pinned by default. See [Pin dashboards to Home](/checkstack/user-guide/concepts/system-dashboards/#pin-dashboards-to-home).
 
-The sections of the start page are also available as widgets you can place on any dashboard:
+The sections of the start page are also available as ready-made panels you can place on any dashboard:
 
 - **System health**, the same triage groups as the Home list, as problem cards.
-- **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this widget is the forward-looking companion to the active-maintenance issues.
+- **Upcoming maintenance**, the soonest scheduled [maintenance](/checkstack/user-guide/concepts/maintenances/) windows that have not started yet. A scheduled window is not an issue (nothing is broken yet), so this panel is the forward-looking companion to the active-maintenance issues.
 - **Welcome**, **Announcements** and **Recent activity**, a feed of the latest health-check runs.
 
 ## Who can see and change a dependency

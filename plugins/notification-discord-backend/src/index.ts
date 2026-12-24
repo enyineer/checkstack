@@ -98,7 +98,7 @@ const discordUserConfigSchema = defineForm(
   z.object({
     webhookUrl: field.ui(configString({}).url().max(2048), {
       label: "Webhook URL",
-      description: "Discord webhook URL",
+      description: "The address Discord gives a channel for messages from other tools. It starts with https://discord.com/api/webhooks/.",
       help: {
         summary:
           "In Discord, open the server settings, choose Integrations, then Webhooks, and create a new webhook. Pick the channel and copy the webhook URL.",
@@ -254,15 +254,13 @@ export async function listDiscordChannels({
 // ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 const adminInstructions = `
-## Discord Notifications
-
 Discord notifications are delivered via webhooks that users configure individually.
 Each user provides their own webhook URL in their notification settings.
 
 No admin configuration is required to receive notifications.
 
 Optional: **Acknowledge button.** Create a Discord application, copy its
-**Public Key** (General Information) into the field above and set its
+**Public Key** (General Information) into **Application public key** and set its
 **Interactions Endpoint URL** to the
 **Acknowledge button address** shown at the end of this guide. Buttons
 only work on webhooks owned by that application (users create them through the
@@ -280,13 +278,11 @@ and removes its button.
 `.trim();
 
 const userInstructions = `
-## Create a Discord Webhook
-
 1. Open Discord and go to the channel where you want notifications
 2. Click the **gear icon** (Edit Channel) next to the channel name
-3. Go to **Integrations** → **Webhooks** → **New Webhook**
+3. Go to **Integrations** > **Webhooks** > **New Webhook**
 4. Give your webhook a name (e.g., "Checkstack Alerts")
-5. Click **Copy Webhook URL** and paste it in the field above
+5. Click **Copy Webhook URL** and paste it into **Webhook URL**
 
 > **Privacy Note**: This webhook URL is private to you. Only use webhooks for channels you control.
 `.trim();
@@ -796,7 +792,7 @@ function createDiscordStrategy({
         return discordChannelOptions({ channels, query });
       },
       instructions:
-        "Pick the team's Discord channel from the list (when your admin configured the bot), or in the channel open Edit Channel > Integrations > Webhooks, create a webhook and paste its URL. The verification code is posted to the channel.",
+        "Pick the team's Discord channel from the list (when your admin configured the bot), or in the channel open Edit Channel > Integrations > Webhooks, create a webhook and paste its URL.",
     },
 
     interactions: discordInteractionHandler,

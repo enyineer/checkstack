@@ -56,7 +56,7 @@ describe("public maintenance detail page", () => {
     expect(await view.findByRole("heading", { name: "Database upgrade" })).toBeTruthy();
     // The detail view keeps the status page's identity.
     expect(await view.findByText("Acme status")).toBeTruthy();
-    expect(view.getByText("Affecting: Payments")).toBeTruthy();
+    expect(view.getByText("Affected systems: Payments")).toBeTruthy();
     expect(view.getByText("Half done.")).toBeTruthy();
     expect(view.getByRole("link", { name: /Back to status page/ }).getAttribute("href")).toBe(
       "/status",

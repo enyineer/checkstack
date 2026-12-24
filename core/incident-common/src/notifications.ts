@@ -32,6 +32,7 @@ export const incidentAlertType = defineAlertType({
   id: "incidents",
   about: [incidentTarget],
   label: "Incidents",
+  things: "incidents",
   description: "Incidents reported, updated and resolved.",
   icon: "AlertTriangle",
   replacesSpecLocalIds: ["system", "group"],

@@ -24,4 +24,6 @@ Queue and cache settings say how things are, in plain words:
 
 `registryEntryName` in `@checkstack/common` gives the readable name of a registered option.
 
-BREAKING CHANGES: `@checkstack/queue-frontend` no longer exports `QueueLagAlert`. The queue page and the chip on Home show the same information.
+BREAKING CHANGES:
+
+- `@checkstack/queue-frontend` no longer exports `QueueLagAlert`. The queue page and the chip on Home show the same information.

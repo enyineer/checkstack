@@ -19,6 +19,7 @@ import {
   decodeChoice,
   encodeChoice,
   hangupItemOf,
+  NO_NEXT_STEP,
   nodeLabelOf,
   nodeOptions,
   type DestinationChoice,
@@ -26,8 +27,8 @@ import {
 import { useFlowNodeTypes } from "./node-types";
 
 /**
- * Where one output goes: the other nodes, a new Hang up node, "not connected" and
- * "New node...". The same control on the phone outline and in the desktop
+ * Where one output goes: the other steps, a new Hang up step, "No next step" and
+ * a new step. The same control on the phone outline and in the desktop
  * inspector, so connecting never needs a drag.
  */
 export function DestinationPicker({
@@ -60,15 +61,15 @@ export function DestinationPicker({
     >
       <SelectTrigger
         id={id}
-        aria-label={`${portLabel} of ${nodeLabelOf({ graph, id: nodeId, locale, nodeTypes })}: where it goes`}
+        aria-label={`${portLabel} of ${nodeLabelOf({ graph, id: nodeId, locale, nodeTypes })}: what happens next`}
         className="min-w-0"
       >
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        <SelectItem value="none">Not connected</SelectItem>
+        <SelectItem value="none">{NO_NEXT_STEP}</SelectItem>
         {hangupItemOf({ nodeTypes }) && (
-          <SelectItem value="hangup">Add a hang up step here</SelectItem>
+          <SelectItem value="hangup">Add a hang up step</SelectItem>
         )}
         <SelectSeparator />
         <SelectGroup>
@@ -81,7 +82,7 @@ export function DestinationPicker({
         </SelectGroup>
         <SelectSeparator />
         <SelectGroup>
-          <SelectLabel>New node...</SelectLabel>
+          <SelectLabel>New step</SelectLabel>
           {paletteItemsOf({ catalog: nodeTypes.catalog })
             .filter((item) => item.type !== END_CALL_NODE_TYPE)
             .map((item) => (

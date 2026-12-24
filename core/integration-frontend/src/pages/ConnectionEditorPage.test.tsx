@@ -20,6 +20,7 @@ const jira: IntegrationProviderInfo = {
   qualifiedId: "jira",
   displayName: "Jira",
   ownerPluginId: "integration-jira",
+  usedBy: "Automations",
   connectionSchema: {
     type: "object",
     properties: {

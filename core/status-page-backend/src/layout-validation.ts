@@ -86,7 +86,7 @@ export function validateLayoutConfigs({
     if (!isRecord(config)) {
       issues.push({
         path: [index, "config"],
-        message: `The ${label} config must be an object of its fields.`,
+        message: `The ${label} settings must be given field by field.`,
       });
       continue;
     }

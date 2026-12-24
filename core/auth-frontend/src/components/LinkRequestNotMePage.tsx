@@ -118,12 +118,12 @@ export const LinkRequestNotMePage: React.FC = () => {
         <CardContent>{body()}</CardContent>
         <CardFooter className="flex gap-2 justify-center">
           {!signedIn && !sessionLoading && (
-            <Link to={signInPathReturningTo({ returnPath: here })}>
-              <Button variant="primary">
+            <Button variant="primary" asChild>
+              <Link to={signInPathReturningTo({ returnPath: here })}>
                 <LogIn className="mr-2 h-4 w-4" />
                 Sign in
-              </Button>
-            </Link>
+              </Link>
+            </Button>
           )}
           {canReport && (
             <Button

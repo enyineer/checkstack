@@ -50,6 +50,11 @@ type DependencyExclusionMode = z.infer<typeof DependencyExclusionModeSchema>;
 const DependencyExclusionModeSchema: z.ZodEnum<{ strict: "strict"; "self-only": "self-only"; }>
 ```
 
+### DescribedSloStatus
+```ts
+type DescribedSloStatus = Pick<SloStatus, "target" | "windowDays" | "currentAvailability" | "errorBudgetRemainingPercent" | "isBreaching" | "hasOpenDowntime"> & SloCheckScope;
+```
+
 ### DowntimeSource
 ```ts
 type DowntimeSource = z.infer<typeof DowntimeSourceSchema>;
@@ -140,6 +145,11 @@ const SloApi: ClientDefinition<{ listObjectives: ContractProcedureBuilderWithInp
 const SloAttributionEntrySchema: z.ZodObject<{ sourceType: z.ZodEnum<{ upstream: "upstream"; self: "self"; }>; systemId: z.ZodOptional<z.ZodString>; systemName: z.ZodOptional<z.ZodString>; minutes: z.ZodNumber; }, z.core.$strip>
 ```
 
+### SloCheckScope
+```ts
+interface SloCheckScope { healthCheckConfigurationId?: string | null; healthCheckConfigurationName?: string | null; }
+```
+
 ### SloDailySnapshot
 ```ts
 type SloDailySnapshot = z.infer<typeof SloDailySnapshotSchema>;
@@ -167,7 +177,7 @@ const SloDowntimeEventSchema: z.ZodObject<{ id: z.ZodString; objectiveId: z.ZodS
 
 ### SloItem
 ```ts
-interface SloItem { objective: { id: string; target: number; windowDays: number; }; status: { currentAvailability: number | null; errorBudgetRemainingPercent: number; burnRate: number | null; isBreaching: boolean; hasOpenDowntime: boolean; }; }
+interface SloItem { objective: { id: string; target: number; windowDays: number; healthCheckConfigurationId?: string | null; }; status: { currentAvailability: number | null; errorBudgetRemainingPercent: number; burnRate: number | null; isBreaching: boolean; hasOpenDowntime: boolean; healthCheckConfigurationName?: string | null; }; }
 ```
 
 ### SloObjective
@@ -285,9 +295,29 @@ const createSloDigestSubject: (props: { id: string; name: string; url?: string; 
 function deriveSloSignal({ objective, status, }: SloSignalRow): SystemSignal | null
 ```
 
+### describeSloPace
+```ts
+function describeSloPace({ burnRate }: { burnRate: number | null; }): string
+```
+
+### describeSloProblem
+```ts
+function describeSloProblem({ status }: { status: DescribedSloStatus; }): string
+```
+
 ### describeSloQuery
 ```ts
 function describeSloQuery({ query, }: { query: SloObjectivesQuery; }): string
+```
+
+### describeSloResult
+```ts
+function describeSloResult({ target, windowDays, currentAvailability, tier, errorBudgetRemainingPercent, ...scope }: Omit<DescribedSloStatus, "isBreaching" | "hasOpenDowntime"> & { tier: SloStatusTier; }): string
+```
+
+### describeSloTarget
+```ts
+function describeSloTarget({ target, windowDays, ...scope }: { target: number; windowDays: number; } & SloCheckScope): string
 ```
 
 ### filterObjectives
@@ -295,9 +325,14 @@ function describeSloQuery({ query, }: { query: SloObjectivesQuery; }): string
 function filterObjectives<T extends SloItem>({ items, objectiveId, }: { items: T[]; objectiveId: string; }): T[]
 ```
 
+### formatAvailability
+```ts
+function formatAvailability({ value, target, }: { value: number; target?: number; }): string
+```
+
 ### objectiveLabel
 ```ts
-function objectiveLabel({ target, windowDays, }: { target: number; windowDays: number; }): string
+function objectiveLabel({ objective, status }: SloItem): string
 ```
 
 ### pluginMetadata
@@ -307,7 +342,7 @@ const pluginMetadata: { pluginId: string; title: string; }
 
 ### sloAccess
 ```ts
-const sloAccess: { slo: ResourceRules<{ readonly read: { readonly description: "View SLOs and error budgets"; }; readonly manage: { readonly description: "Create, edit, and delete SLOs"; }; }>; }
+const sloAccess: { slo: ResourceRules<{ readonly read: { readonly description: "View SLOs and how much downtime each still allows"; }; readonly manage: { readonly description: "Create, edit, and delete SLOs"; }; }>; }
 ```
 
 ### sloAchievementUnlockedPayloadSchema
@@ -327,12 +362,17 @@ const sloBreachCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 
 ### sloBreachProblem
 ```ts
-const sloBreachProblem: ProblemKind<{ objectiveId: string; systemId: string; }, { systemName: string; target: number; windowDays: number; budgetRemainingPercent: number; evaluatedAt: string; availability?: number | undefined; }>
+const sloBreachProblem: ProblemKind<{ objectiveId: string; systemId: string; }, { systemName: string; target: number; windowDays: number; budgetRemainingPercent: number; evaluatedAt: string; checkName?: string | undefined; availability?: number | undefined; }>
 ```
 
 ### sloCapabilities
 ```ts
 const sloCapabilities: Record<"viewSlos" | "editSlos", CapabilityDefinition>
+```
+
+### sloCheckLabel
+```ts
+function sloCheckLabel({ healthCheckConfigurationId, healthCheckConfigurationName, }: SloCheckScope): string | undefined
 ```
 
 ### sloContract
@@ -353,6 +393,11 @@ const sloDigestCollapseKey: (entityIds_0: string, ...entityIds: string[]) => str
 ### sloDigestTarget
 ```ts
 const sloDigestTarget: NotificationTarget<SloDigestResource, `${string}.digest`>
+```
+
+### sloDowntimeLeftPercent
+```ts
+function sloDowntimeLeftPercent({ remainingPercent, }: { remainingPercent: number; }): number
 ```
 
 ### sloHooks
@@ -387,7 +432,7 @@ const sloObjectivesDataSourceSpec: DashboardDataSourceSpec<{ mode: "status" | "b
 
 ### sloResource
 ```ts
-const sloResource: ResourceDefinition<{ readonly read: { readonly description: "View SLOs and error budgets"; }; readonly manage: { readonly description: "Create, edit, and delete SLOs"; }; }>
+const sloResource: ResourceDefinition<{ readonly read: { readonly description: "View SLOs and how much downtime each still allows"; }; readonly manage: { readonly description: "Create, edit, and delete SLOs"; }; }>
 ```
 
 ### sloResourceTypes
@@ -403,6 +448,11 @@ const sloRoutes: PluginRoutes<{ readonly overview: RouteDefinition<never>; reado
 ### sloTierToKind
 ```ts
 function sloTierToKind({ tier, hasData, }: { tier: SloStatusTier; hasData?: boolean; }): StatusKind
+```
+
+### sloTooFastText
+```ts
+function sloTooFastText({ burnRate, }: { burnRate: number | null; }): string | undefined
 ```
 
 ### sloTourContribution

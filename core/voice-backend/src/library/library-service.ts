@@ -999,7 +999,7 @@ export function createSpeechLibraryService({
       if (contentLength !== undefined && contentLength !== pinned.size) {
         cancel();
         throw new ORPCError("BAD_REQUEST", {
-          message: `The file is ${contentLength} bytes, the pinned file is ${pinned.size} bytes. Nothing was stored.`,
+          message: `This is not the right file: it has ${contentLength} bytes, not ${pinned.size}. Nothing was stored.`,
         });
       }
       const state = await storage.state();
@@ -1008,7 +1008,7 @@ export function createSpeechLibraryService({
         throw new ORPCError("PRECONDITION_FAILED", {
           message:
             state.message ??
-            "Uploading needs large-file storage. Configure an S3-compatible bucket or a shared folder in Settings > Platform > Storage first.",
+            "Uploading needs a place for large files. An administrator sets one up under Storage in the settings first.",
         });
       }
       if (await storage.has({ sha256 })) {
@@ -1021,7 +1021,7 @@ export function createSpeechLibraryService({
         if (error instanceof StorageIntegrityError) {
           throw new ORPCError("BAD_REQUEST", {
             message:
-              "The file does not match the pinned checksum or size. It was rejected and nothing was stored.",
+              "This is not the right file: its checksum or size is different. Nothing was stored.",
           });
         }
         if (error instanceof StorageError)

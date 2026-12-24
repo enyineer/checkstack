@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 /**
  * Spoken answers and assistant-written speech in the call builder, and the
- * Speech recognition settings section, on the real app.
+ * Voices section of the settings, on the real app.
  *
  * What is real: the builder, the voice backend (status, the preview procedure,
  * its fallback when no AI connection is configured) and the settings page with
@@ -37,7 +37,9 @@ test("the whisper card is a library card with a model picker", async ({
   const section = page;
   await expect(
     section
-      .getByText("The speech library: how calls speak and listen.")
+      .getByText(
+        "How calls speak, and how they understand spoken answers.",
+      )
       .first(),
   ).toBeVisible({ timeout: NAV });
   await expect(section.getByTestId("entry-whisper-cpp")).toBeVisible();
@@ -70,7 +72,7 @@ test("the assistant section says no AI connection is chosen and offers no pick t
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/settings/voice", { waitUntil: "domcontentloaded" });
+  await page.goto("/settings/voice/assistant", { waitUntil: "domcontentloaded" });
   const section = page.locator("#section-assistant");
   await expect(
     section.getByText("Which AI connection calls use to write speech"),
@@ -79,6 +81,7 @@ test("the assistant section says no AI connection is chosen and offers no pick t
   await expect(section.getByText("AI wording is off")).toBeVisible();
   // The test instance has no AI connection: say so, and where to add one.
   await expect(section.getByText(/No AI connection exists yet/)).toBeVisible();
+  await expect(section.getByRole("link", { name: "Integrations" })).toBeVisible();
   await section.scrollIntoViewIfNeeded();
   await shot({ page, name: "voice-settings-assistant" });
 });

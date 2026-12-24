@@ -762,7 +762,7 @@ function tracesToWallSummaryFrame({ traces, limit, hasMore, }: { traces: readonl
 
 ### tracestreamAccess
 ```ts
-const tracestreamAccess: ResourceRules<{ readonly read: { readonly description: "Read trace streams, traces, spans, service stats and events"; }; readonly manage: { readonly description: "Manage trace streams, their system links and sampling/retention/caps settings"; }; }>
+const tracestreamAccess: ResourceRules<{ readonly read: { readonly description: "See trace streams with their traces, services and events"; }; readonly manage: { readonly description: "Create, change and delete trace streams, with their linked systems and limits"; }; }>
 ```
 
 ### tracestreamAlertType
@@ -787,7 +787,7 @@ const tracestreamProblemCollapseKey: (entityIds_0: string, ...entityIds: string[
 
 ### tracestreamResource
 ```ts
-const tracestreamResource: ResourceDefinition<{ readonly read: { readonly description: "Read trace streams, traces, spans, service stats and events"; }; readonly manage: { readonly description: "Manage trace streams, their system links and sampling/retention/caps settings"; }; }>
+const tracestreamResource: ResourceDefinition<{ readonly read: { readonly description: "See trace streams with their traces, services and events"; }; readonly manage: { readonly description: "Create, change and delete trace streams, with their linked systems and limits"; }; }>
 ```
 
 ### tracestreamResourceTypes

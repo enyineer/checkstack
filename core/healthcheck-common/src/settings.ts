@@ -34,7 +34,7 @@ export const healthCheckSettingsPage = defineSettingsPage({
       id: "notification-defaults",
       label: "Notification defaults",
       description:
-        "Every check uses these unless it sets its own. A check or system with its own settings is unaffected.",
+        "When the followers of a system are notified.",
       keywords: ["notification defaults", "notifications", "de-escalation", "suppress"],
       gate: { procedure: healthCheckContract.setPlatformNotificationDefaults },
       fields: [

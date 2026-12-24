@@ -1,245 +1,70 @@
-import { resolveRoute, loadErrorText } from "@checkstack/common";
-import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { resolveRoute } from "@checkstack/common";
+import { CatalogApi } from "@checkstack/catalog-common";
 import {
-  useApi,
-  usePluginClient,
   accessApiRef,
   readyData,
+  useApi,
+  usePluginClient,
 } from "@checkstack/frontend-api";
 import {
-  SettingsPageLayout,
-  EmptyState,
-  DataTable,
-  Button,
-  Skeleton,
-  formatRelativeTime,
-  statusKindStyles,
-  cn,
-  type ListColumns,
-  type ListFactColumn,
-  QueryBoundary,
-  NoValue,
-} from "@checkstack/ui";
-import { ScrollText, Plus } from "lucide-react";
-import {
   LogstreamApi,
-  type LogStream,
-  type LogStreamSummary,
   logstreamRoutes,
+  type LogStreamSummary,
 } from "@checkstack/logstream-common";
-import { useStreamEnvironmentColumn } from "@checkstack/telemetry-frontend";
-import { CatalogApi } from "@checkstack/catalog-common";
+import { StreamListPage, type StreamListFact } from "@checkstack/telemetry-frontend";
+import { ScrollText } from "lucide-react";
 import { CreateStreamDialog } from "../components/CreateStreamDialog";
 
-/** Stable accessor for the Environment column (a fresh closure would re-memo it). */
-const getStreamEnvironmentId = (stream: LogStream) => stream.environmentId;
+const FACTS: readonly StreamListFact<LogStreamSummary>[] = [
+  {
+    id: "errors24h",
+    header: "Errors (24h)",
+    value: (s) => s.last24hErrorCount,
+    tone: (s) => (s.last24hErrorCount > 0 ? "danger" : "neutral"),
+    priority: "high",
+    card: true,
+    width: "8rem",
+  },
+  {
+    id: "warnings24h",
+    header: "Warnings (24h)",
+    value: (s) => s.last24hWarnCount,
+    tone: (s) => (s.last24hWarnCount > 0 ? "warning" : "neutral"),
+    priority: "medium",
+    width: "8rem",
+  },
+  {
+    id: "patterns",
+    header: "Patterns",
+    value: (s) => s.patternCount,
+    priority: "low",
+    width: "6rem",
+  },
+];
 
-/**
- * Streams list. A read surface: the create action is gated on the
- * contract-derived `createStream` verdict, and the empty state coaches a new
- * user through shipping their first logs.
- */
+/** Settings > Telemetry > Log streams. The page itself is shared by the three kinds. */
 export function LogStreamListPage() {
-  const navigate = useNavigate();
   const client = usePluginClient(LogstreamApi);
   const accessApi = useApi(accessApiRef);
-  const [createOpen, setCreateOpen] = useState(false);
-
-  // These two are resource-agnostic (they span all streams and show per-row
-  // activity). Their input names no stream, so ANY stream's activity signal
-  // refreshes them without an opt-in; a detail query carries its streamId and
-  // only refreshes for its own stream.
-  const streamsRead = client.listStreams.useGatedQuery({});
-  // Per-stream activity metrics in ONE batched, RLAC-filtered query (never a
-  // per-row fetch); joined to the stream rows client-side by `id`.
-  const summaries = client.listStreamSummaries.useGatedQuery({});
   const { allowed: canCreate } = accessApi.useProcedureAccess(
     LogstreamApi.contract.createStream,
   );
-
-  const streams = readyData(streamsRead)?.streams ?? [];
-  // Environment names only (a label lookup): no ready list = no names.
-  const catalogClient = usePluginClient(CatalogApi);
-  const environments = readyData(catalogClient.listEnvironments.useGatedQuery({}));
-  const environmentColumn = useStreamEnvironmentColumn<LogStream>({
-    streams,
-    getEnvironmentId: getStreamEnvironmentId,
-    environments,
-  });
-  const summaryById = new Map<string, LogStreamSummary>(
-    (readyData(summaries)?.summaries ?? []).map((s) => [s.id, s]),
-  );
-
-  // Render a metric cell: skeleton while summaries load, else the value.
-  const metricCell = (
-    streamId: string,
-    render: (summary: LogStreamSummary) => ReactNode,
-  ): ReactNode => {
-    const summary = summaryById.get(streamId);
-    if (summary) return render(summary);
-    if (summaries.state === "loading")
-      return <Skeleton variant="text" className="h-4 w-10" />;
-    // A failed / denied activity read is unknown, never "0".
-    if (summaries.state === "error" || summaries.state === "denied") {
-      return (
-        <span
-          className="text-sm text-muted-foreground"
-          title={loadErrorText({ thing: "the activity" })}
-        >
-          <NoValue ariaLabel="Not known" />
-        </span>
-      );
-    }
-    return <span className="text-sm text-muted-foreground">0</span>;
-  };
-
-  const createButton = canCreate ? (
-    <Button onClick={() => setCreateOpen(true)}>
-      <Plus className="h-4 w-4" />
-      New stream
-    </Button>
-  ) : undefined;
-
-  const baseFacts: ListFactColumn<LogStream>[] = [
-    {
-      id: "lastReceived",
-      header: "Last received",
-      priority: "medium",
-      card: true,
-      width: "8rem",
-      sortValue: (s) => {
-        const at = summaryById.get(s.id)?.lastReceivedAt;
-        return at ? new Date(at).getTime() : 0;
-      },
-      cell: (s) =>
-        metricCell(s.id, (summary) => (
-          <span className="text-sm text-muted-foreground tabular-nums">
-            {summary.lastReceivedAt
-              ? formatRelativeTime(summary.lastReceivedAt)
-              : <NoValue word="Never" />}
-          </span>
-        )),
-    },
-    {
-      id: "errors24h",
-      header: "Errors (24h)",
-      priority: "high",
-      card: true,
-      width: "8rem",
-      numeric: true,
-      sortValue: (s) => summaryById.get(s.id)?.last24hErrorCount ?? 0,
-      cell: (s) =>
-        metricCell(s.id, (summary) => (
-          <span
-            className={cn(
-              "text-sm tabular-nums",
-              summary.last24hErrorCount > 0
-                ? cn("font-medium", statusKindStyles.down.text)
-                : "text-muted-foreground",
-            )}
-          >
-            {summary.last24hErrorCount}
-          </span>
-        )),
-    },
-    {
-      id: "warnings24h",
-      header: "Warnings (24h)",
-      priority: "medium",
-      card: false,
-      width: "8rem",
-      numeric: true,
-      sortValue: (s) => summaryById.get(s.id)?.last24hWarnCount ?? 0,
-      cell: (s) =>
-        metricCell(s.id, (summary) => (
-          <span
-            className={cn(
-              "text-sm tabular-nums",
-              summary.last24hWarnCount > 0
-                ? cn("font-medium", statusKindStyles.degraded.text)
-                : "text-muted-foreground",
-            )}
-          >
-            {summary.last24hWarnCount}
-          </span>
-        )),
-    },
-    {
-      id: "patterns",
-      header: "Patterns",
-      priority: "low",
-      card: false,
-      width: "6rem",
-      numeric: true,
-      sortValue: (s) => summaryById.get(s.id)?.patternCount ?? 0,
-      cell: (s) =>
-        metricCell(s.id, (summary) => (
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {summary.patternCount}
-          </span>
-        )),
-    },
-  ];
-
-  // Environment comes first among the facts; its filter defaults to ALL (not the
-  // top-bar environment) because managers must see every stream here.
-  const columns: ListColumns<LogStream> = {
-    name: {
-      text: (s) => s.name,
-      description: (s) => s.description,
-      to: (s) =>
-        resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }),
-    },
-    facts: [environmentColumn, ...baseFacts],
-  };
+  const catalog = usePluginClient(CatalogApi);
 
   return (
-    <SettingsPageLayout
-      width="table"
-      title="Telemetry"
-      createAction={createButton}
-    >
-      <QueryBoundary
-        query={streamsRead}
-        resource="streams"
-        loading={<div className="space-y-2" aria-busy="true">
-          <Skeleton variant="row" />
-          <Skeleton variant="row" />
-          <Skeleton variant="row" />
-        </div>}
-        empty={({ scope }) => <EmptyState
-          icon={<ScrollText className="h-8 w-8" />}
-          title={
-            scope === "visible"
-              ? "No log streams you can see"
-              : "Turn your logs into health"
-          }
-          description="Stream logs into Checkstack over OTLP, native JSON or syslog. We group them into patterns, keep windowed aggregates, and let you assert on log-derived metrics, like 'more than 5 errors in 5 minutes' or 'no logs for 10 minutes', right alongside your other health checks."
-          steps={[
-            "Create a stream to get an ingest endpoint.",
-            "Create a source and point your logging tool at it.",
-            "Add a Log Stream health check and assert on the metrics.",
-          ]}
-          ownsCreateAction
-          actions={createButton}
-        />}
-        isEmpty={() => streams.length === 0}
-      >
-        {() => (<DataTable
-          noun={{ singular: "log stream", plural: "log streams" }}
-          data={streams}
-          columns={columns}
-          getRowId={(s) => s.id}
-          onRowClick={(s) =>
-            void navigate(resolveRoute(logstreamRoutes.routes.detail, { streamId: s.id }))
-          }
-          searchable
-          defaultSort={{ columnId: "name", direction: "asc" }}
-        />)}
-      </QueryBoundary>
-
-      <CreateStreamDialog open={createOpen} onOpenChange={setCreateOpen} />
-    </SettingsPageLayout>
+    <StreamListPage
+      signal="logs"
+      icon={<ScrollText className="h-8 w-8" />}
+      streams={client.listStreams.useGatedQuery({})}
+      // One read for every row, so no row fetches its own numbers.
+      summaries={client.listStreamSummaries.useGatedQuery({})}
+      environments={readyData(catalog.listEnvironments.useGatedQuery({}))}
+      canCreate={canCreate}
+      detailHref={({ streamId }) =>
+        resolveRoute(logstreamRoutes.routes.detail, { streamId })
+      }
+      facts={FACTS}
+      createDialog={(dialog) => <CreateStreamDialog {...dialog} />}
+    />
   );
 }

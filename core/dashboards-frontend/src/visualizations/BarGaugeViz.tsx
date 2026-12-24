@@ -17,9 +17,9 @@ import {
 } from "../lib/thresholds";
 import { BarGaugeOptionsSchema, parseOptions } from "../lib/viz-options";
 import { PanelMessage } from "../components/option-fields";
-import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
+import { PanelNote } from "../components/PanelNote";
+import { BAR_GAP_PX, PANEL_NOTE_PX } from "../lib/content-height";
 
-const ROW_GAP_PX = 6;
 const MIN_ROW_PX = 22;
 const MAX_ROW_PX = 44;
 
@@ -31,7 +31,7 @@ export function barGaugeRowHeight({
   height: number;
   count: number;
 }): number {
-  const room = (height - (count - 1) * ROW_GAP_PX) / Math.max(1, count);
+  const room = (height - (count - 1) * BAR_GAP_PX) / Math.max(1, count);
   return Math.max(MIN_ROW_PX, Math.min(MAX_ROW_PX, room));
 }
 
@@ -55,7 +55,7 @@ export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw
       unit: s.unit,
       other: s.otherCount !== undefined,
       color: s.otherCount === undefined ? seriesColor(i) : OTHER_SERIES_STYLE.color,
-      value: reduceSeries({ points: s.points, reducer: options.reducer }),
+      value: reduceSeries({ series: s, reducer: options.reducer }),
     }));
     if (options.sort === "none") return list;
     const dir = options.sort === "desc" ? -1 : 1;
@@ -70,14 +70,22 @@ export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw
   const note = useMemo(() => panelNote({ frames }), [frames]);
 
   if (items.length === 0) {
-    return <PanelMessage icon={<BarChart3 className="h-6 w-6" />} title="No data" />;
+    return <PanelMessage icon={<BarChart3 className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
 
   const max = options.max ?? Math.max(...items.map((i) => i.value ?? 0), options.min + 1);
   const span = max - options.min || 1;
   const room = height - (note === undefined ? 0 : PANEL_NOTE_PX);
   const rowHeight = barGaugeRowHeight({ height: room, count: items.length });
-  const scrolls = items.length * (rowHeight + ROW_GAP_PX) - ROW_GAP_PX > room;
+  const scrolls = items.length * (rowHeight + BAR_GAP_PX) - BAR_GAP_PX > room;
+  const valueText = (item: (typeof items)[number]) =>
+    formatValue({
+      value: item.value,
+      unit: options.unit === "none" ? item.unit : options.unit,
+      decimals: options.decimals,
+    });
+  // One width for all values, so the bars end in one line and no value is cut.
+  const valueWidth = `${Math.max(6, ...items.map((item) => valueText(item).length))}ch`;
   const segmented = options.displayMode === "gradient";
 
   return (
@@ -94,7 +102,6 @@ export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw
             const fraction = item.value === null ? 0 : Math.min(1, Math.max(0, (item.value - options.min) / span));
             const tone = pickThresholdColor({ value: item.value, thresholds: options.thresholds });
             const color = tone ? THRESHOLD_CSS[tone] : item.color;
-            const unit = options.unit === "none" ? item.unit : options.unit;
             return (
               <div key={item.id} className="flex shrink-0 items-center gap-3" style={{ height: rowHeight }}>
                 <span className="w-1/4 min-w-16 max-w-48 truncate text-right text-xs text-muted-foreground" title={item.name}>
@@ -130,10 +137,10 @@ export const BarGaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw
                   )}
                 </div>
                 <span
-                  className="w-20 shrink-0 text-right font-mono text-sm font-semibold numeric"
-                  style={{ color: tone ? THRESHOLD_TEXT_CSS[tone] : undefined }}
+                  className="shrink-0 whitespace-nowrap text-right font-mono text-sm font-semibold numeric"
+                  style={{ minWidth: valueWidth, color: tone ? THRESHOLD_TEXT_CSS[tone] : undefined }}
                 >
-                  {formatValue({ value: item.value, unit, decimals: options.decimals })}
+                  {valueText(item)}
                 </span>
               </div>
             );
