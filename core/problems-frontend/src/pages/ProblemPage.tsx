@@ -16,6 +16,7 @@ import {
   formatRelativeTime,
   useNow,
   FactList,
+  MetaLine,
   Panel,
   Subheading,
   linkClass,
@@ -31,7 +32,7 @@ import { WhereToLook } from "../components/story/WhereToLook";
 import { useStoryLinks } from "../hooks/useStoryLinks";
 import {
   problemDurationMs,
-  problemEventLabel,
+  problemEventText,
   problemFlappingLine,
   problemLifecycleLine,
   problemOpenedWording,
@@ -42,9 +43,9 @@ import {
 } from "../logic/problem-display.logic";
 import { partitionLinks } from "../logic/problem-story.logic";
 
-/** Durations on this page use the shared compact style ("2h 5m"). */
+/** Durations on this page are compact, in whole seconds ("33 s", "2 h 5 min"). */
 const compactDuration = (ms: number): string =>
-  formatDuration({ ms, style: "compact" });
+  formatDuration({ ms, style: "compact", smallest: "s" });
 
 /** How many timeline events the page shows before folding the rest. */
 const TIMELINE_VISIBLE = 5;
@@ -78,7 +79,11 @@ export function ProblemPage() {
   }
   if (read.state !== "ready") {
     return (
-      <PageLayout title="Problem" loading={read.state === "loading"}>
+      <PageLayout
+        title="Problem"
+        loading={read.state === "loading"}
+        loadingKind="detail"
+      >
         {read.state === "error" && (
           <QueryErrorState
             error={read.error}
@@ -142,7 +147,7 @@ function ProblemView({ problem }: { problem: ProblemDetail }) {
       )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_21rem] lg:grid-rows-[auto_auto_auto_1fr]">
         <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-          <HeadlineCard story={problem.story} diff={diff} closed={closed} />
+          <HeadlineCard problem={problem} diff={diff} />
         </div>
         <div className="min-w-0 lg:col-start-1 lg:row-start-2">
           <ActionBar problem={problem} primary={primary} />
@@ -217,27 +222,14 @@ function EvidenceFindings({
 
 function ProblemMeta({ problem }: { problem: ProblemDetail }) {
   const now = useNow({ intervalMs: 30_000 });
-  const facts = problemMetaFacts({
-    problem,
-    duration: compactDuration(problemDurationMs({ problem, now })),
-    openedAgo: formatRelativeTime(problem.openedAt),
-  });
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
-      {facts.map((fact, index) => (
-        // The separator trails its item, so a wrapped line never starts with a dot.
-        <span
-          key={fact}
-          className={
-            index < facts.length - 1
-              ? "after:ml-2 after:content-['·']"
-              : undefined
-          }
-        >
-          {fact}
-        </span>
-      ))}
-    </span>
+    <MetaLine
+      facts={problemMetaFacts({
+        problem,
+        duration: compactDuration(problemDurationMs({ problem, now })),
+        openedAgo: formatRelativeTime(problem.openedAt),
+      })}
+    />
   );
 }
 
@@ -272,7 +264,7 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
             },
             { label: "Responder", value: <ResponderControl problem={problem} /> },
             problem.flapCount > 0 && {
-              label: "Flapping",
+              label: "On and off",
               value: problemFlappingLine({
                 problem,
                 stableMs: problem.stableMs,
@@ -294,17 +286,20 @@ function LifecycleCard({ problem }: { problem: ProblemDetail }) {
 function TimelineCard({ problem }: { problem: ProblemDetail }) {
   const recent = problem.events.slice(-TIMELINE_VISIBLE);
   const earlier = problem.events.slice(0, -TIMELINE_VISIBLE);
-  const row = (event: ProblemDetail["events"][number]) => (
+  const row = (event: ProblemDetail["events"][number]) => {
+    const text = problemEventText({ event, backfilled: problem.backfilled, title: problem.title });
+    return (
     <li key={event.seq} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
       <time className="shrink-0 text-xs text-muted-foreground sm:w-36" dateTime={event.at.toISOString()}>
         {formatDateTime(event.at)}
       </time>
       <span className="min-w-0 [overflow-wrap:anywhere]">
-        {problemEventLabel({ type: event.type, backfilled: problem.backfilled })}
-        {event.note ? <span className="text-muted-foreground">: {event.note}</span> : null}
+        {text.label}
+        {text.note ? <span className="text-muted-foreground">: {text.note}</span> : null}
       </span>
     </li>
-  );
+    );
+  };
   return (
     <SideCard title="Timeline" testId="problem-timeline-card">
       {problem.eventsTruncated && (

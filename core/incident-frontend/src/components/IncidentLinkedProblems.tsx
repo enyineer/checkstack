@@ -14,13 +14,11 @@ import {
 } from "@checkstack/problems-common";
 import {
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   QueryErrorState,
+  SectionCard,
   StatusBadge,
   formatRelativeTime,
+  MetaLine,
   Panel,
   linkClass,
   cn,
@@ -43,18 +41,15 @@ export function IncidentLinkedProblems({ incidentId }: { incidentId: string }) {
   });
   if (read.state === "error") {
     return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Linked problems</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <SectionCard title="Linked problems">
+        <div className="p-4">
           <QueryErrorState
             error={read.error}
             resource="linked problems"
             onRetry={() => void read.refetch()}
           />
-        </CardContent>
-      </Card>
+        </div>
+      </SectionCard>
     );
   }
   // A secondary panel: absent when there is nothing linked, while loading, or
@@ -63,20 +58,17 @@ export function IncidentLinkedProblems({ incidentId }: { incidentId: string }) {
   const problems = read.data.problems;
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Linked problems</CardTitle>
+    <SectionCard title="Linked problems">
+      <div className="grid gap-2 p-4">
         <p className="text-sm text-muted-foreground">
-          Internal: their recoveries and relapses are posted below as internal
-          updates and never published.
+          Only your team sees them. When one recovers or comes back, an internal
+          update says so; it is never published.
         </p>
-      </CardHeader>
-      <CardContent className="grid gap-2">
         {problems.map((problem) => (
           <LinkedProblemRow key={problem.id} incidentId={incidentId} problem={problem} />
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </SectionCard>
   );
 }
 
@@ -105,10 +97,13 @@ function LinkedProblemRow({
         <Link to={problem.href} className={cn(linkClass, "font-medium")}>
           {problem.title}
         </Link>
-        <div className="text-xs text-muted-foreground">
-          {problem.kindLabel} · {problemOpenedVerb({ problem })}{" "}
-          {formatRelativeTime(problem.openedAt)}
-        </div>
+        <MetaLine
+          className="text-xs"
+          facts={[
+            problem.kindLabel,
+            `${problemOpenedVerb({ problem })} ${formatRelativeTime(problem.openedAt)}`,
+          ]}
+        />
       </div>
       {unlink.allowed && (
         <Button

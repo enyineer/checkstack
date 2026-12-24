@@ -86,7 +86,7 @@ test.describe("announcements (boot-once)", () => {
       page.getByRole("heading", { name: "New announcement", level: 1 }),
     ).toBeVisible();
 
-    await page.getByLabel("Title", { exact: true }).fill(TITLE);
+    await page.getByRole("textbox", { name: /^Title/ }).fill(TITLE);
     await page.getByRole("textbox", { name: "Message" }).fill(MESSAGE);
 
     // The live preview follows the draft.
@@ -107,7 +107,7 @@ test.describe("announcements (boot-once)", () => {
 
     const row = listRow({ page, text: NS });
     await expect(row.getByText("Info")).toBeVisible();
-    await expect(row.getByText("Active")).toBeVisible();
+    await expect(row.getByText("Showing now")).toBeVisible();
   });
 
   test("surfaces the active announcement on Home", async ({ page }) => {
@@ -140,7 +140,7 @@ test.describe("announcements (boot-once)", () => {
     ).toBeVisible();
 
     // Existing values are pre-filled; nothing to save yet.
-    const title = page.getByLabel("Title", { exact: true });
+    const title = page.getByRole("textbox", { name: /^Title/ });
     await expect(title).toHaveValue(TITLE);
     await expect(page.getByRole("button", { name: "No changes" })).toBeDisabled();
 

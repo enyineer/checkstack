@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, expect, it } from "bun:test";
 import {
+  fireEvent,
   guestPersona,
   mockApi,
   renderPlugin,
@@ -74,6 +75,89 @@ describe("ProblemsList", () => {
     expect(view.getAllByTestId("problem-row-headline")).toHaveLength(1);
   });
 
+  it("colors the severity and leaves the state neutral, and says nothing in color once closed (AI-33)", async () => {
+    const at = new Date("2026-06-01T04:38:00Z");
+    const row = (id: string, state: "open" | "closed") => ({
+      id,
+      kindId: "demo.kind",
+      kindLabel: "Health check failing",
+      icon: "Activity" as const,
+      title: `Checkout ${id}`,
+      summary: null,
+      severity: "critical" as const,
+      state,
+      systemId: null,
+      environmentId: null,
+      openedAt: at,
+      lastBadAt: at,
+      recoveringSince: null,
+      closeAt: null,
+      closedAt: state === "closed" ? at : null,
+      flapCount: 0,
+      flapStartedAt: null,
+      occurrence: 1,
+      headline: { key: "demo.h", default: "4 of 5 requests failed" },
+      href: `/problems/${id}`,
+    });
+    const view = await renderPlugin({
+      plugin: problemsPlugin,
+      ui: <ProblemsList />,
+      apis: [
+        mockApi(ProblemsApi, {
+          listProblems: async () => ({ problems: [row("a", "open"), row("b", "closed")], total: 2 }),
+        }),
+      ],
+    });
+    const [open, closed] = await view.findAllByTestId("problem-severity");
+    expect(open!.innerHTML).toContain("status-down");
+    expect(closed!.innerHTML).not.toContain("status-down");
+    // What was wrong is not news on a closed row.
+    expect(view.getAllByTestId("problem-row-headline")).toHaveLength(1);
+  });
+
+  it("reaches every row: pages past the first and starts over with other filters", async () => {
+    const view = await renderPlugin({
+      plugin: problemsPlugin,
+      ui: <ProblemsList limit={2} search="checkout" />,
+      apis: [
+        mockApi(ProblemsApi, {
+          listProblems: async ({ offset }) => ({
+            problems: [
+              {
+                id: `p${offset}`,
+                kindId: "demo.kind",
+                kindLabel: "Demo",
+                icon: "Activity" as const,
+                title: `Problem at ${offset}`,
+                summary: null,
+                severity: "info" as const,
+                state: "open" as const,
+                systemId: null,
+                environmentId: null,
+                openedAt: new Date(),
+                lastBadAt: new Date(),
+                recoveringSince: null,
+                closeAt: null,
+                closedAt: null,
+                flapCount: 0,
+                flapStartedAt: null,
+                occurrence: 1,
+                headline: null,
+                href: "/problems/x",
+              },
+            ],
+            total: 5,
+          }),
+        }),
+      ],
+    });
+    await view.findByText("Problem at 0");
+    fireEvent.click(view.getByRole("button", { name: "Page 3" }));
+    await view.findByText("Problem at 4");
+    const inputs = view.calls.filter((c) => c.procedure === "listProblems").map((c) => c.input);
+    expect(inputs.at(-1)).toMatchObject({ search: "checkout", limit: 2, offset: 4 });
+  });
+
   it("shows an error line, not the empty line, when the read fails", async () => {
     const view = await renderPlugin({
       plugin: problemsPlugin,
@@ -86,7 +170,7 @@ describe("ProblemsList", () => {
         }),
       ],
     });
-    await view.findByText("Could not load the problems.");
+    await waitFor(() => expect(view.container.textContent).toContain("Could not load the problems"));
     expect(view.queryByText("No open problems.")).toBeNull();
   });
 

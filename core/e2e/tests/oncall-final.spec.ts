@@ -195,13 +195,13 @@ test("a failing check opens a problem and a page; the responder control and the 
 
   // The responder control on the problem (the on-call person was assigned).
   await page.goto(`/problems/${problemId}`, { waitUntil: "domcontentloaded" });
-  await expect(page.getByText(/Responder/).first()).toBeVisible({
+  await expect(page.getByTestId("problem-responder")).toBeVisible({
     timeout: NAV,
   });
   await expect(
     page
       .getByRole("button", { name: "Change" })
-      .or(page.getByRole("button", { name: "Assign" }))
+      .or(page.getByRole("button", { name: "Acknowledge" }))
       .first(),
   ).toBeVisible({ timeout: NAV });
   await shoot(page, "responder-control");

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { formatClockTime, setTimeZonePreference } from "@checkstack/ui";
 import {
+  byNextUp,
   filterBySystem,
   formatWindowRange,
 } from "./maintenancesIndex.logic";
@@ -27,7 +28,7 @@ describe("formatWindowRange", () => {
         startAt: new Date(2026, 4, 3, 14, 0),
         endAt: new Date(2026, 4, 3, 16, 30),
       }),
-    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 14, 0) })} - ${formatClockTime({ value: new Date(2026, 4, 3, 16, 30) })}`);
+    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 14, 0) })} to ${formatClockTime({ value: new Date(2026, 4, 3, 16, 30) })}`);
   });
   it("shows both dates across midnight", () => {
     expect(
@@ -35,7 +36,7 @@ describe("formatWindowRange", () => {
         startAt: new Date(2026, 4, 3, 22, 0),
         endAt: new Date(2026, 4, 4, 2, 0),
       }),
-    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 22, 0) })} - May 4, ${formatClockTime({ value: new Date(2026, 4, 4, 2, 0) })}`);
+    ).toBe(`May 3, ${formatClockTime({ value: new Date(2026, 4, 3, 22, 0) })} to May 4, ${formatClockTime({ value: new Date(2026, 4, 4, 2, 0) })}`);
   });
 });
 
@@ -54,5 +55,36 @@ describe("formatWindowRange display time zone", () => {
     const auckland = formatWindowRange(window);
     expect(auckland).toStartWith("May 4,");
     expect(auckland).not.toContain("May 3");
+  });
+});
+
+describe("byNextUp", () => {
+  const window = (
+    id: string,
+    status: "scheduled" | "in_progress" | "completed" | "cancelled",
+    startDay: number,
+    endDay: number,
+  ) => ({
+    id,
+    status,
+    startAt: new Date(Date.UTC(2026, 0, startDay)),
+    endAt: new Date(Date.UTC(2026, 0, endDay)),
+  });
+
+  it("lists what runs, then what starts next, then what ended last", () => {
+    const items = [
+      window("done-old", "completed", 1, 2),
+      window("later", "scheduled", 20, 21),
+      window("cancelled-newer", "cancelled", 3, 4),
+      window("next", "scheduled", 11, 12),
+      window("running", "in_progress", 9, 11),
+    ];
+    expect(byNextUp({ items }).map((item) => item.id)).toEqual([
+      "running",
+      "next",
+      "later",
+      "cancelled-newer",
+      "done-old",
+    ]);
   });
 });

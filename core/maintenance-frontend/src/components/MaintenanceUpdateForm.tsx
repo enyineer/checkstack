@@ -22,7 +22,7 @@ import {
   Spinner,
   Panel,
 } from "@checkstack/ui";
-import { extractErrorMessage, CHANGES_SAVED } from "@checkstack/common";
+import { userFacingErrorText, requiredMessage, CHANGES_SAVED } from "@checkstack/common";
 import { presentMaintenanceStatus } from "../utils/badges";
 import { MAINTENANCE_VISIBILITY_OPTIONS } from "../utils/visibilityOptions";
 
@@ -96,10 +96,10 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
   });
 
   const messageError =
-    submitAttempted && !message.trim() ? "Write the update message." : undefined;
+    submitAttempted && !message.trim() ? requiredMessage({ field: "message" }) : undefined;
   const failed = addUpdateMutation.error ?? editUpdateMutation.error;
   const saveError = failed
-    ? extractErrorMessage(failed, "Could not save the update.")
+    ? userFacingErrorText({ error: failed })
     : undefined;
 
   const handleSubmit = () => {
@@ -143,11 +143,13 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
           onMentionSearch={onMentionSearch}
           placeholder="Describe the status update..."
           rows={3}
+          invalid={messageError !== undefined}
+          ariaDescribedBy="updateMessage-error"
         />
         <FormError id="updateMessage-error">{messageError}</FormError>
         <p className="text-xs text-muted-foreground">
-          Markdown supported, and <code>#</code> links another incident or
-          maintenance. Switch to Preview to check how it will render.
+          Markdown works, and <code>#</code> links another incident or
+          maintenance.
         </p>
       </div>
       <div className="grid gap-2">
@@ -193,7 +195,7 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         </Select>
         <p className="text-xs text-muted-foreground">
           {visibility === "internal"
-            ? "Internal note - visible only to managers, never notified."
+            ? "Only people who can manage this maintenance see it. Nobody is notified."
             : visibility === "logged_in"
               ? "Visible only to signed-in users, not the public."
               : "Visible to everyone, including the public status page."}

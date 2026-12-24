@@ -19,8 +19,8 @@ export function systemMaintenancesQueryInput({
 }
 
 /**
- * Section state for the Incidents tab badge: maintenance windows add to the
- * total; they are never counted as problems (planned work is not an outage).
+ * What the section reports to the Incidents tab: only that it has content. The
+ * badge of that tab counts open incidents, and planned work is not one.
  */
 export function maintenanceSectionState({
   maintenances,
@@ -29,8 +29,7 @@ export function maintenanceSectionState({
   maintenances: ReadonlyArray<unknown> | undefined;
   loading: boolean;
 }): SystemTabState {
-  const count = maintenances?.length ?? 0;
-  return { visible: count > 0, count, loading };
+  return { visible: (maintenances?.length ?? 0) > 0, loading };
 }
 
 /**

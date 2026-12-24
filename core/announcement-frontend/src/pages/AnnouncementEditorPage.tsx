@@ -17,6 +17,8 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
+  FormError,
+  FormRow,
   Input,
   Label,
   MarkdownEditor,
@@ -29,6 +31,7 @@ import {
   useSaveShortcut,
   useUnsavedChangesGuard,
 } from "@checkstack/ui";
+import { ANNOUNCEMENT_FIELD_LABELS } from "../components/announcementFacets";
 import { AnnouncementBannerStrip } from "../components/AnnouncementBanner";
 import { AnnouncementCard } from "../components/DashboardAnnouncements";
 import {
@@ -69,18 +72,28 @@ function TimeField({
   id,
   label,
   hint,
+  error,
   value,
   onChange,
 }: {
   id: string;
   label: string;
   hint: string;
+  error: string | undefined;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="space-y-1.5" id={id} tabIndex={-1}>
-      <Label>{label}</Label>
+    <div
+      className="space-y-1.5"
+      id={id}
+      tabIndex={-1}
+      role="group"
+      aria-labelledby={`${id}-label`}
+      aria-invalid={error ? true : undefined}
+      aria-describedby={error ? `${id}-error` : undefined}
+    >
+      <Label id={`${id}-label`} optional>{label}</Label>
       <div className="flex min-h-9 items-center gap-2">
         <DateTimePicker
           value={parseLocalTime(value) ?? null}
@@ -93,6 +106,7 @@ function TimeField({
         )}
       </div>
       <p className="text-xs text-muted-foreground">{hint}</p>
+      <FormError id={`${id}-error`} className="text-xs">{error}</FormError>
     </div>
   );
 }
@@ -146,9 +160,18 @@ const AnnouncementEditorPageContent: React.FC = () => {
     issues,
   });
   const [saving, setSaving] = useState(false);
+  // Fields turn red once Save was pressed; from then on they follow the typing.
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const errorOf = (field: keyof typeof ANNOUNCEMENT_FIELD_IDS): string | undefined =>
+    submitAttempted
+      ? issues.find((issue) => issue.anchor === ANNOUNCEMENT_FIELD_IDS[field])?.message
+      : undefined;
+  const errorIdOf = (field: keyof typeof ANNOUNCEMENT_FIELD_IDS) =>
+    `${ANNOUNCEMENT_FIELD_IDS[field]}-error`;
   const guard = useUnsavedChangesGuard({ dirty: editor.dirty });
 
   const save = async () => {
+    setSubmitAttempted(true);
     const first = issues[0];
     if (first) {
       sections.jumpTo(first.anchor);
@@ -197,7 +220,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
 
   if (mode === "edit" && editor.isLoading) {
     return (
-      <PageLayout title={title} loading>
+      <PageLayout title={title} maxWidth="full" loading loadingKind="form">
         <div />
       </PageLayout>
     );
@@ -236,28 +259,40 @@ const AnnouncementEditorPageContent: React.FC = () => {
           summary={messageSummary({ draft })}
           description="What people read: a short title, the details and how urgent it is."
         >
-          <div className="space-y-1.5">
-            <Label htmlFor={ANNOUNCEMENT_FIELD_IDS.title}>Title</Label>
+          <FormRow
+            label="Title"
+            htmlFor={ANNOUNCEMENT_FIELD_IDS.title}
+            required
+            hint="The banner shows only the title until someone expands it."
+            error={errorOf("title")}
+            errorId={errorIdOf("title")}
+          >
             <Input
               id={ANNOUNCEMENT_FIELD_IDS.title}
               value={draft.title}
               onChange={(event) => patch({ title: event.target.value })}
               placeholder="Planned maintenance on Saturday"
+              invalid={errorOf("title") !== undefined}
+              aria-describedby={errorOf("title") ? errorIdOf("title") : undefined}
             />
-            <p className="text-xs text-muted-foreground">
-              The banner shows only the title until someone expands it.
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor={ANNOUNCEMENT_FIELD_IDS.message}>Message</Label>
+          </FormRow>
+          <FormRow
+            label="Message"
+            htmlFor={ANNOUNCEMENT_FIELD_IDS.message}
+            required
+            error={errorOf("message")}
+            errorId={errorIdOf("message")}
+          >
             <MarkdownEditor
               id={ANNOUNCEMENT_FIELD_IDS.message}
               value={draft.message}
               onValueChange={(message) => patch({ message })}
               placeholder="What happens, when, and what people should do. Markdown works."
               rows={6}
+              invalid={errorOf("message") !== undefined}
+              ariaDescribedBy={errorIdOf("message")}
             />
-          </div>
+          </FormRow>
           <div className="space-y-1.5">
             <p className="text-sm font-medium">Severity</p>
             <SegmentedControl
@@ -276,9 +311,9 @@ const AnnouncementEditorPageContent: React.FC = () => {
           description="Where the announcement appears and who sees it."
         >
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Placement</p>
+            <p className="text-sm font-medium">{ANNOUNCEMENT_FIELD_LABELS.displayMode}</p>
             <SegmentedControl
-              ariaLabel="Placement"
+              ariaLabel={ANNOUNCEMENT_FIELD_LABELS.displayMode}
               options={DISPLAY_MODE_CHOICES}
               value={draft.displayMode}
               onValueChange={(displayMode: AnnouncementDisplayMode) => patch({ displayMode })}
@@ -286,9 +321,9 @@ const AnnouncementEditorPageContent: React.FC = () => {
             <p className="text-xs text-muted-foreground">{display?.description}</p>
           </div>
           <div className="space-y-1.5">
-            <p className="text-sm font-medium">Audience</p>
+            <p className="text-sm font-medium">{ANNOUNCEMENT_FIELD_LABELS.visibility}</p>
             <SegmentedControl
-              ariaLabel="Audience"
+              ariaLabel={ANNOUNCEMENT_FIELD_LABELS.visibility}
               options={VISIBILITY_CHOICES}
               value={draft.visibility}
               onValueChange={(visibility: AnnouncementVisibility) => patch({ visibility })}
@@ -320,6 +355,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
               id={ANNOUNCEMENT_FIELD_IDS.startsAt}
               label="Show from"
               hint="Leave empty to show it right away."
+              error={errorOf("startsAt")}
               value={draft.startsAt}
               onChange={(startsAt) => patch({ startsAt })}
             />
@@ -327,6 +363,7 @@ const AnnouncementEditorPageContent: React.FC = () => {
               id={ANNOUNCEMENT_FIELD_IDS.expiresAt}
               label="Hide after"
               hint="Leave empty to show it until you remove it."
+              error={errorOf("expiresAt")}
               value={draft.expiresAt}
               onChange={(expiresAt) => patch({ expiresAt })}
             />

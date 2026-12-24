@@ -5,10 +5,10 @@ import { maintenanceStatusKind, maintenanceStatusLabel } from "./public-status";
 
 describe("maintenanceStatusKind", () => {
   it("maps each maintenance status to its status", () => {
-    expect(maintenanceStatusKind("in_progress")).toBe("degraded");
+    expect(maintenanceStatusKind("in_progress")).toBe("maintenance");
     expect(maintenanceStatusKind("scheduled")).toBe("neutral");
-    expect(maintenanceStatusKind("completed")).toBe("up");
-    expect(maintenanceStatusKind("cancelled")).toBe("nodata");
+    expect(maintenanceStatusKind("completed")).toBe("neutral");
+    expect(maintenanceStatusKind("cancelled")).toBe("neutral");
   });
 
   it("is the app's own mapping for every status (cannot drift)", () => {

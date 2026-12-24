@@ -1,3 +1,6 @@
+import type { IncidentSeverity, IncidentStatus } from "@checkstack/incident-common";
+import { incidentSeverityRank } from "../utils/badges.logic";
+
 /**
  * Pure helpers for the Incidents index (the one page that lists incidents for
  * everyone and adds the management controls for those who may manage).
@@ -33,4 +36,19 @@ export function filterBySystem<T extends { systemIds: string[] }>({
 }): T[] {
   if (!systemId) return [...items];
   return items.filter((item) => item.systemIds.includes(systemId));
+}
+
+/** What needs somebody first: open before resolved, then the worst, then the newest. */
+export function byUrgency<
+  T extends { status: IncidentStatus; severity: IncidentSeverity; createdAt: Date | string },
+>({ items }: { items: readonly T[] }): T[] {
+  const over = (item: T) => (item.status === "resolved" ? 1 : 0);
+  const started = (item: T) => new Date(item.createdAt).getTime();
+  return items.toSorted(
+    (a, b) =>
+      over(a) - over(b) ||
+      // Once it is over, when it happened matters more than how bad it was.
+      (over(a) === 0 ? incidentSeverityRank[a.severity] - incidentSeverityRank[b.severity] : 0) ||
+      started(b) - started(a),
+  );
 }

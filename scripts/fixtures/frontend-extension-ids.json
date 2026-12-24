@@ -516,7 +516,7 @@
     "catalog.system-rail-sections": [
       "oncall.system-rail.oncall"
     ],
-    "incident.details": [
+    "incident.actions": [
       "oncall.incident-details.page-oncall"
     ],
     "problems.detail.actions": [

@@ -237,7 +237,7 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: WINDOW_TITLE }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Maintenance details" }),
+      page.getByRole("heading", { name: "Summary" }),
     ).toBeVisible();
     await expect(page.getByText(WINDOW_DESCRIPTION)).toBeVisible();
     // The affected system is rendered as a clickable badge (scoped to the page
@@ -278,7 +278,7 @@ test.describe("maintenance windows", () => {
       page.getByRole("heading", { name: WINDOW_TITLE_EDITED }),
     ).toBeVisible({ timeout: 30_000 });
     await expect(
-      page.locator("#main-content").getByRole("button", { name: "Edit", exact: true }),
+      page.locator("#main-content").getByRole("link", { name: "Edit", exact: true }),
     ).toBeVisible();
 
     await page.goto("/maintenance", { waitUntil: "commit" });

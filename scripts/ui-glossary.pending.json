@@ -36,26 +36,6 @@
       "snoozed": 5
     }
   },
-  "W2-B": {
-    "core/incident-backend/src/embed-widget.ts": {
-      "entity": 1
-    },
-    "core/incident-frontend/src/pages/IncidentEditorPage.tsx": {
-      "suppress": 1
-    },
-    "core/maintenance-backend/src/embed-widget.ts": {
-      "entity": 1
-    },
-    "core/maintenance-frontend/src/pages/MaintenanceEditorPage.tsx": {
-      "suppress": 1
-    },
-    "core/maintenance-frontend/src/pages/MaintenancesPage.tsx": {
-      "error budget": 1
-    },
-    "core/problems-backend/src/embed-widget.ts": {
-      "entity": 1
-    }
-  },
   "W2-C": {
     "core/catalog-backend/src/automations.ts": {
       "object": 2

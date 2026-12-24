@@ -2,10 +2,7 @@ import React, { useEffect } from "react";
 import { Link } from "react-router";
 import { usePluginClient, type SlotContext } from "@checkstack/frontend-api";
 import { resolveRoute } from "@checkstack/common";
-import {
-  FROM_SYSTEM_PARAM,
-  SystemOverviewCardsSlot,
-} from "@checkstack/catalog-common";
+import { SystemOverviewCardsSlot } from "@checkstack/catalog-common";
 import { incidentRoutes } from "@checkstack/incident-common";
 import { IncidentApi } from "../api";
 import {
@@ -60,12 +57,10 @@ export const SystemOpenIncidentsCard: React.FC<Props> = ({
         {incidents.slice(0, 3).map((incident) => (
           <li key={incident.id}>
             <Link
-              to={`${resolveRoute(incidentRoutes.routes.detail, {
-                incidentId: incident.id,
-              })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(system.id)}`}
+              to={resolveRoute(incidentRoutes.routes.detail, { incidentId: incident.id })}
               className="flex items-center gap-2 px-4 py-2 no-underline hover:bg-hover"
             >
-              <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+              <span className="min-w-0 flex-1 line-clamp-2 text-sm text-foreground [overflow-wrap:anywhere]">
                 {incident.title}
               </span>
               {getIncidentSeverityBadge(incident.severity)}
