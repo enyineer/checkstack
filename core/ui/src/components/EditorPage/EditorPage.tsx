@@ -736,7 +736,7 @@ export function EditorSaveBar({
           )}
         </div>
         {extra}
-        {readOnlyReason && <span className="text-xs text-muted-foreground">{readOnlyReason}</span>}
+        {readOnlyReason && <span className="text-xs text-muted-foreground max-sm:basis-full">{readOnlyReason}</span>}
         {onCancel && (
           <CancelButton onClick={onCancel} disabled={pending} />
         )}
@@ -751,7 +751,8 @@ export function EditorSaveBar({
         )}
         <Button
           onClick={save}
-          className="max-sm:flex-1"
+          // Grows into the free space of the row, and never gets narrower than its label.
+          className="max-sm:shrink-0 max-sm:grow"
           disabled={pending || readOnlyReason !== undefined || !button.enabled}
           title={button.enabled ? "Ctrl or Cmd + S" : "Nothing changed since the last save"}
         >

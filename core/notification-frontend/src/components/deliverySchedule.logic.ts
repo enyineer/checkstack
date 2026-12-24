@@ -1,4 +1,5 @@
 import { CHAT_LINK_CHANNEL_PARAM, CHAT_LINK_CLICKER_PARAM } from "@checkstack/notification-common";
+import { formatClockTime } from "@checkstack/ui";
 import type {
   ChannelSchedule,
   DeliveryMode,
@@ -134,7 +135,15 @@ export function diffDraft({
   };
 }
 
-/** `22:00 to 07:00 (Europe/Berlin)`, with `next day` made explicit. */
+/**
+ * A stored "22:00" the way the time fields on this page write it: "10:00 PM"
+ * or "22:00", by the viewer's locale.
+ */
+export function formatStoredTime({ time }: { time: string }): string {
+  return formatClockTime({ value: new Date(`1970-01-01T${time}:00Z`), timeZone: "UTC" });
+}
+
+/** `10:00 PM to 7:00 AM (Europe/Berlin)`, with `next day` made explicit. */
 export function describeQuietWindow({
   quietHours,
 }: {
@@ -142,7 +151,7 @@ export function describeQuietWindow({
 }): string {
   if (!quietHours.enabled) return "Quiet hours are off.";
   const spansMidnight = quietHours.end < quietHours.start;
-  return `${quietHours.start} to ${quietHours.end}${spansMidnight ? " the next day" : ""} (${quietHours.timeZone})`;
+  return `${formatStoredTime({ time: quietHours.start })} to ${formatStoredTime({ time: quietHours.end })}${spansMidnight ? " the next day" : ""} (${quietHours.timeZone})`;
 }
 
 /** One sentence explaining what a channel mode does, shown under the select. */
@@ -161,7 +170,7 @@ export function describeChannelMode({
       return "Collected and sent as one summary at the start of each hour.";
     }
     case "daily": {
-      return `Collected and sent as one summary every day at ${channel.dailyAt}.`;
+      return `Collected and sent as one summary every day at ${formatStoredTime({ time: channel.dailyAt })}.`;
     }
   }
 }

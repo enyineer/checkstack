@@ -133,7 +133,7 @@ Locations collapse inside an environment. One environment probed from the core a
 
 ### One notification per environment outage
 
-When a fanned-out environment changes health, you get a single notification scoped to that environment (for example "... is unhealthy in environment **production**"). The system rollup ("... is unhealthy") describes the same outage, so it is **not** sent as a second, duplicate notification - the per-environment notification already tells you which environment is affected. The rollup notification is still sent for a system with no environments, and the rollup status change is still recorded and still drives automations (see section 6).
+When a fanned-out environment changes health, you get a single notification scoped to that environment (for example "... is down in environment **production**"). The system rollup ("... is unhealthy") describes the same outage, so it is **not** sent as a second, duplicate notification - the per-environment notification already tells you which environment is affected. The rollup notification is still sent for a system with no environments, and the rollup status change is still recorded and still drives automations (see section 6).
 
 ---
 

@@ -43,6 +43,7 @@ import {
   Versioned,
   withConfigMeta,
 } from "@checkstack/common";
+import { suggestFix } from "./explain/fix-hints";
 import type { RunFailureContext } from "./run-failure-context";
 import { automationRoutes } from "@checkstack/automation-common";
 import { defineAction, defineArtifactType } from "@checkstack/automation-backend-api";
@@ -220,7 +221,9 @@ export function createRunFailingReporter({
       severity: "error" as const,
       title: `Automation failing: ${name}`,
       summary:
-        `The latest run of automation **${name}** failed.` + (error ? `\n\nError: ${error}` : ""),
+        `The latest run of automation **${name}** failed.` +
+        // A known error in plain words; the raw text stays on the run itself.
+        (error ? `\n\n${suggestFix({ error })?.reason ?? `Error: ${error}`}` : ""),
       evidence: {
         automationName: name,
         runId: run.runId,

@@ -113,8 +113,8 @@ export const ActionListEditor: React.FC<ActionListEditorProps> = ({
         list={list}
         disabled={disabled}
         emptyState={
-          <p className="text-xs italic text-muted-foreground">
-            Step 3, "Then": add what should happen, for example send a notification
+          <p className="text-xs text-muted-foreground">
+            No steps yet. Add what should happen, for example send a notification
             or create a ticket.
           </p>
         }

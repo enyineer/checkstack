@@ -107,6 +107,7 @@ export const BlocksEditor: React.FC<{
           >
             <Disclosure
               variant="row"
+              stackTrailing
               open={open}
               onOpenChange={() => toggle(block.id)}
               label={

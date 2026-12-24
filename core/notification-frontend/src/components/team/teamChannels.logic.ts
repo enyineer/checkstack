@@ -4,6 +4,7 @@ import type {
   TeamChannelCodeResult,
   TeamChannelSchedule,
 } from "@checkstack/notification-common";
+import { formatStoredTime } from "../deliverySchedule.logic";
 import { countLabel, requiredMessage, type StatusOrNeutral } from "@checkstack/common";
 
 /** What a team channel row shows as its state. */
@@ -117,10 +118,10 @@ export function describeTeamSchedule(schedule: TeamChannelSchedule): string {
       ? "Instant"
       : schedule.mode === "hourly"
         ? "Hourly digest"
-        : `Daily digest at ${schedule.dailyAt}`;
+        : `Daily digest at ${formatStoredTime({ time: schedule.dailyAt })}`;
   if (!quietHours.enabled) return delivery;
   const bypass = quietHours.criticalBypass ? ", critical alerts always" : "";
-  return `${delivery}, quiet ${quietHours.start} to ${quietHours.end} (${quietHours.timeZone})${bypass}`;
+  return `${delivery}, quiet ${formatStoredTime({ time: quietHours.start })} to ${formatStoredTime({ time: quietHours.end })} (${quietHours.timeZone})${bypass}`;
 }
 
 /** `3 alerts held for the next digest`, or undefined when nothing is held. */

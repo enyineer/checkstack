@@ -1,6 +1,6 @@
 import * as React from "react";
 import { ExternalLink, Info } from "lucide-react";
-import { cn, focusRing, touchTarget, linkClass } from "../utils";
+import { cn, focusRing, touchHitArea, touchTarget, linkClass } from "../utils";
 import { Popover, PopoverContent, PopoverTrigger } from "./Popover";
 import { usePerformance } from "./PerformanceProvider";
 import {
@@ -54,7 +54,7 @@ export const FieldHelp: React.FC<FieldHelpProps> = ({
           <button
             type="button"
             aria-label={`Learn more: ${subject}`}
-            className={cn(focusRing, linkClass, touchTarget, "rounded", className)}
+            className={cn(focusRing, linkClass, touchHitArea, "rounded", className)}
           >
             Learn more
           </button>

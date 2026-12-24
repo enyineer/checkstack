@@ -98,14 +98,14 @@ describe("team channel schedule text", () => {
     expect(describeTeamSchedule(DEFAULT_TEAM_CHANNEL_SCHEDULE)).toBe("Instant");
     expect(
       describeTeamSchedule({ ...DEFAULT_TEAM_CHANNEL_SCHEDULE, mode: "daily", dailyAt: "08:30" }),
-    ).toBe("Daily digest at 08:30");
+    ).toBe("Daily digest at 8:30 AM");
     expect(
       describeTeamSchedule({
         ...DEFAULT_TEAM_CHANNEL_SCHEDULE,
         mode: "hourly",
         quietHours: { ...DEFAULT_TEAM_CHANNEL_SCHEDULE.quietHours, enabled: true },
       }),
-    ).toBe("Hourly digest, quiet 22:00 to 07:00 (UTC), critical alerts always");
+    ).toBe("Hourly digest, quiet 10:00 PM to 7:00 AM (UTC), critical alerts always");
   });
   it("counts held alerts", () => {
     expect(describePending(0)).toBeUndefined();

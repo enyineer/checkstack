@@ -1,4 +1,4 @@
-import { resolveRoute, type InferClient } from "@checkstack/common";
+import { resolveRoute, STATUS_WORD, type InferClient } from "@checkstack/common";
 import {
   catalogRoutes,
   catalogSystemTarget,
@@ -16,6 +16,7 @@ import {
   healthCheckTarget,
   healthProblemCollapseKey,
   healthStatusAlertType,
+  healthStatusToKind,
   healthcheckRoutes,
   type HealthCheckProblemEvidence,
   type HealthCheckProblemKey,
@@ -80,23 +81,25 @@ function wording({
     : `**${evidence.systemName}**`;
   const reason = evidence.failure ? `\n\n${evidence.failure}` : "";
   const flaps = flapSummary ? ` It ${flapSummary}.` : "";
+  // The word the pages use for the same state: "down", not "unhealthy".
+  const state = STATUS_WORD[healthStatusToKind({ status: evidence.status })].toLowerCase();
   switch (message) {
     case "opened": {
       return {
-        title: `${evidence.checkName} is ${evidence.status} on ${where({ evidence })}`,
-        body: `Health check ${check} on ${place} is ${evidence.status}.${reason}`,
+        title: `${evidence.checkName} is ${state} on ${where({ evidence })}`,
+        body: `Health check ${check} on ${place} is ${state}.${reason}`,
       };
     }
     case "escalated": {
       return {
-        title: `${evidence.checkName} is now ${evidence.status} on ${where({ evidence })}`,
-        body: `Health check ${check} on ${place} got worse and is now ${evidence.status}.${reason}`,
+        title: `${evidence.checkName} is now ${state} on ${where({ evidence })}`,
+        body: `Health check ${check} on ${place} got worse and is now ${state}.${reason}`,
       };
     }
     case "deescalated": {
       return {
-        title: `${evidence.checkName} improved to ${evidence.status} on ${where({ evidence })}`,
-        body: `Health check ${check} on ${place} is still failing, but is now ${evidence.status}.${reason}`,
+        title: `${evidence.checkName} improved to ${state} on ${where({ evidence })}`,
+        body: `Health check ${check} on ${place} is still failing, but is now ${state}.${reason}`,
       };
     }
     case "flapping": {
@@ -113,8 +116,8 @@ function wording({
     }
     case "still-open": {
       return {
-        title: `${evidence.checkName} is still ${evidence.status} on ${where({ evidence })}`,
-        body: `Health check ${check} on ${place} is still ${evidence.status}; notifications for it were muted until now.${reason}`,
+        title: `${evidence.checkName} is still ${state} on ${where({ evidence })}`,
+        body: `Health check ${check} on ${place} is still ${state}; notifications for it were muted until now.${reason}`,
       };
     }
   }

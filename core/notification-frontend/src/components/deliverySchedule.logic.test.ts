@@ -63,11 +63,11 @@ describe("validateDraft", () => {
 describe("describe helpers", () => {
   it("names the window, marking midnight spans", () => {
     expect(describeQuietWindow({ quietHours: saved.quietHours })).toBe(
-      "22:00 to 07:00 the next day (Europe/Berlin)",
+      "10:00 PM to 7:00 AM the next day (Europe/Berlin)",
     );
     expect(
       describeQuietWindow({ quietHours: { ...saved.quietHours, start: "01:00", end: "05:00" } }),
-    ).toBe("01:00 to 05:00 (Europe/Berlin)");
+    ).toBe("1:00 AM to 5:00 AM (Europe/Berlin)");
     expect(
       describeQuietWindow({ quietHours: { ...saved.quietHours, enabled: false } }),
     ).toBe("Quiet hours are off.");
@@ -78,7 +78,7 @@ describe("describe helpers", () => {
     expect(describeChannelMode({ channel: base })).toContain("except during quiet hours");
     expect(describeChannelMode({ channel: { ...base, respectQuietHours: false } })).toContain("even during");
     expect(describeChannelMode({ channel: { ...base, mode: "hourly" } })).toContain("each hour");
-    expect(describeChannelMode({ channel: { ...base, mode: "daily" } })).toContain("08:00");
+    expect(describeChannelMode({ channel: { ...base, mode: "daily" } })).toContain("every day at 8:00 AM");
   });
 });
 

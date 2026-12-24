@@ -98,7 +98,7 @@ function SetupForProvider({
           <SettingsSection
             id="import-preview"
             title="Import preview"
-            description="Which systems the next sync creates or changes, and which are no longer in Backstage. This page changes nothing."
+            description="Which systems the next sync creates or changes, and which are no longer in Backstage. The preview itself changes nothing."
           >
             <ImportPreview client={client} providerId={providerId} />
           </SettingsSection>
