@@ -36,6 +36,20 @@
       }
     },
     {
+      "id": "ai.createSkill",
+      "path": "/automations/assistant/skills/new",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
+      "id": "ai.editSkill",
+      "path": "/automations/assistant/skills/:skillId/edit",
+      "legacy": [],
+      "chrome": "app",
+      "listed": false
+    },
+    {
       "id": "ai.memories",
       "path": "/automations/assistant/memory",
       "legacy": [

@@ -55,7 +55,7 @@ export const SECRETS_GUIDANCE: AiGuidanceSection = {
 
 export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
   id: "usage-reporting.usage-reporting",
-  label: "Usage reporting",
+  label: "Usage reports",
   body:
     "Usage reporting is opt-in, anonymous product usage data this instance " +
     "can send to the Checkstack maintainers (it is not the OpenTelemetry " +

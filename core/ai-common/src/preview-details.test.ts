@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { z } from "zod";
 import { field, foreignResourceType, secret, toJsonSchema } from "@checkstack/common";
 import {
+  buildChangeRows,
   buildPreviewDetails,
+  collectDiffResourceIds,
   collectResourceIds,
   humanizeKey,
   type JsonSchemaNode,
@@ -62,7 +64,7 @@ describe("buildPreviewDetails", () => {
       { label: "Token", value: "(secret, hidden)" },
       { label: "Tags", value: "prod, eu" },
       { label: "Notify", value: "Yes" },
-      { label: "Config > Url", value: "https://checkout.example.test" },
+      { label: "Config > URL", value: "https://checkout.example.test" },
     ]);
   });
 
@@ -102,5 +104,81 @@ describe("a secret in a union", () => {
     });
     expect(rows.length).toBe(2);
     expect(JSON.stringify(rows)).not.toContain("s3cret");
+  });
+});
+
+describe("buildChangeRows", () => {
+  const updateSchema = toJsonSchema(
+    z.object({
+      id: z.string(),
+      body: z.object({
+        intervalSeconds: field.duration({ label: "Runs every", storedAs: "s" }).optional(),
+        severity: InputSchema.shape.severity.optional(),
+        enabled: z.boolean().optional(),
+        systemIds: z.array(InputSchema.shape.systemId).optional(),
+        token: secret().optional(),
+        collectors: z.array(z.object({ config: z.record(z.string(), z.unknown()) })).optional(),
+      }),
+    }),
+    { io: "input" },
+  ) as JsonSchemaNode;
+  const rows = (diff: Parameters<typeof buildChangeRows>[0]["diff"]) =>
+    buildChangeRows({ diff, schema: updateSchema, names: new Map([["0b1c", "Checkout"]]) });
+
+  it("writes labels, durations, choices and yes / no as the form does", () => {
+    expect(
+      rows([
+        { path: "intervalSeconds", before: 60, after: 120 },
+        { path: "severity", before: "minor", after: "major" },
+        { path: "enabled", before: false, after: true },
+      ]),
+    ).toEqual([
+      { label: "Runs every", before: "1 minute", after: "2 minutes" },
+      { label: "Severity", before: "Informational", after: "Major" },
+      { label: "Enabled", before: "No", after: "Yes" },
+    ]);
+  });
+
+  it("shows names for ids and never a secret", () => {
+    expect(rows([{ path: "systemIds[0]", before: undefined, after: "0b1c" }])[0]?.after).toBe(
+      "Checkout",
+    );
+    const secretRow = rows([{ path: "token", before: "old-s3cret", after: "new-s3cret" }]);
+    expect(JSON.stringify(secretRow)).not.toContain("s3cret");
+  });
+
+  it("reads a path the schema does not describe, without brackets or dots", () => {
+    expect(
+      rows([{ path: "collectors[1].config.url", before: "https://a", after: "https://b" }]),
+    ).toEqual([{ label: "Collectors 2 > URL", before: "https://a", after: "https://b" }]);
+    expect(buildChangeRows({ diff: [{ path: "(root)", before: "a", after: "b" }] })[0]?.label).toBe(
+      "Value",
+    );
+  });
+
+  it("keeps the label a tool set, and marks long text", () => {
+    expect(
+      rows([{ path: "panels.7f3a", label: "Panel CPU load", before: undefined, after: "a\nb" }]),
+    ).toEqual([{ label: "Panel CPU load", after: "a\nb", multiline: true }]);
+  });
+
+  it("collects the ids of both sides, so the old name is shown too", () => {
+    const ids = collectDiffResourceIds({
+      diff: [{ path: "systemIds[0]", before: "old-id", after: "0b1c" }],
+      schema: updateSchema,
+    });
+    expect([...(ids.get("catalog.system") ?? [])]).toEqual(["old-id", "0b1c"]);
+  });
+});
+
+describe("durations in a preview", () => {
+  it("are written with their unit", () => {
+    const node = toJsonSchema(
+      z.object({ intervalSeconds: field.duration({ label: "Runs every", storedAs: "s" }) }),
+      { io: "input" },
+    ) as JsonSchemaNode;
+    expect(buildPreviewDetails({ value: { intervalSeconds: 60 }, schema: node })).toEqual([
+      { label: "Runs every", value: "1 minute" },
+    ]);
   });
 });

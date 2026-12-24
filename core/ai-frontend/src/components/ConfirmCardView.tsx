@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Button, FormError, cn, StatusBadge } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AiApi } from "@checkstack/ai-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { ShieldExclamationPoint, Check, X } from "lucide-react";
 import type { ConfirmCard } from "../lib/stream-parser";
+import { TOOL_EFFECT_LABELS } from "../lib/tool-effect.logic";
 import { ProposalPreview } from "./ProposalPreview";
 import {
   toolCardToneStyles,
@@ -47,7 +48,7 @@ export function ConfirmCardView({
       onDecision?.({ token: card.token, decision: "apply" });
     },
     onError: (error_: unknown) =>
-      setError(extractErrorMessage(error_, "Apply failed")),
+      setError(userFacingErrorText({ error: error_, fallback: "Could not make the change." })),
   });
 
   const onDecline = () => {
@@ -70,30 +71,25 @@ export function ConfirmCardView({
         aria-hidden
       />
       <div className="space-y-3 pl-2">
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
           <div className="flex min-w-0 items-start gap-2">
             <ShieldExclamationPoint className={cn("mt-0.5 h-4 w-4 shrink-0", styles.text)} />
             <div className="min-w-0">
               <p className="text-sm font-medium text-foreground">
                 {card.summary}
               </p>
-              <p
-                className="mt-0.5 truncate text-xs text-muted-foreground"
-                title={card.toolName}
-              >
-                {toolTitle}
-              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{toolTitle}</p>
             </div>
           </div>
-          <StatusBadge status={tone === "down" ? "down" : "degraded"} size="sm" label={card.effect} />
+          <StatusBadge status={tone === "down" ? "down" : "degraded"} size="sm" label={TOOL_EFFECT_LABELS[card.effect]} />
         </div>
 
-        {/* For an update the before -> after diff (what changes); otherwise
+        {/* For an update what changes, old and new; otherwise
             readable rows of what will be created. Raw JSON only behind "Raw". */}
         <ProposalPreview
           heading="Preview"
           details={card.details}
-          diff={card.diff}
+          changes={card.changes}
           raw={card.payload}
         />
 
@@ -104,7 +100,10 @@ export function ConfirmCardView({
               size="sm"
               variant={destructive ? "destructive" : "primary"}
               disabled={applyMutation.isPending}
-              onClick={() => applyMutation.mutate({ token: card.token })}
+              onClick={() => {
+                setError(undefined);
+                applyMutation.mutate({ token: card.token });
+              }}
             >
               <Check className="w-3.5 h-3.5 mr-1" />
               {applyMutation.isPending ? "Applying..." : "Apply"}

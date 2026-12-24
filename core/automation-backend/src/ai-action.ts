@@ -98,7 +98,7 @@ const aiActionConfigSchema = z.object({
   connectionId: configString({
     "x-options-resolver": "connectionOptions",
     "x-help": {
-      summary: "The AI provider connection that answers this step.",
+      summary: "The AI connection that answers this step.",
       details:
         "Only OpenAI-compatible connections are listed. Create one under Settings first; the API key stays in the connection, not in the automation.",
       docsPath: docsPath({ slug: APP_DOC_SLUGS.integrations }),
@@ -106,7 +106,7 @@ const aiActionConfigSchema = z.object({
   })
     .min(1)
     .max(200)
-    .describe("AI integration connection (OpenAI-compatible) to use"),
+    .describe("AI connection (OpenAI-compatible) to use"),
   model: configString({
     "x-help": {
       summary: "Use a different model than the connection's default.",

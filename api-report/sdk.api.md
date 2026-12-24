@@ -7,7 +7,7 @@
 
 ### AiApi
 ```ts
-const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12604 sha1=6f388279a4dd]
+const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=13012 sha1=3d1baab8d4d9]
 ```
 
 ### AnnouncementApi

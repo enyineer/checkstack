@@ -1,35 +1,38 @@
 import { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button, CodeBlock, FactList, cn, ResultValue } from "@checkstack/ui";
-import { buildPreviewDetails } from "@checkstack/ai-common";
-import type { FieldDiff, PreviewDetail } from "../lib/stream-parser";
-import { DiffView } from "./DiffView";
+import {
+  buildPreviewDetails,
+  type AiChangeRow,
+  type AiPreviewDetail,
+} from "@checkstack/ai-common";
+import { ChangeList } from "./ChangeList";
 import { toolCardInset } from "./tool-card-styles";
 
 /**
- * The readable body of a confirm / applied card. An update shows its before ->
- * after diff; anything else shows readable rows (names, labels, the real
+ * The readable body of a confirm / applied card. An update shows what
+ * changes, field by field; anything else shows readable rows (names, labels, the real
  * target) from the backend's `details`, or rows derived from the payload when a
  * card carries none. The raw JSON is never the default: it sits behind "Raw".
  */
 export function ProposalPreview({
   heading,
   details,
-  diff,
+  changes,
   raw,
 }: {
   heading: string;
-  details?: PreviewDetail[];
-  diff?: FieldDiff[];
+  details?: AiPreviewDetail[];
+  changes?: AiChangeRow[];
   /** The payload (confirm) or result (applied), shown only behind "Raw". */
   raw: unknown;
 }) {
   const [showRaw, setShowRaw] = useState(false);
-  const hasDiff = diff !== undefined && diff.length > 0;
+  const hasChanges = changes !== undefined && changes.length > 0;
   const rows =
     details && details.length > 0 ? details : buildPreviewDetails({ value: raw });
   const hasRaw = raw !== undefined && raw !== null;
-  if (!hasDiff && rows.length === 0 && !hasRaw) return null;
+  if (!hasChanges && rows.length === 0 && !hasRaw) return null;
 
   return (
     <div className={cn(toolCardInset, "overflow-hidden")}>
@@ -40,7 +43,7 @@ export function ProposalPreview({
             type="button"
             variant="ghost"
             size="sm"
-            className="h-6 gap-0.5 px-1.5 text-xs text-muted-foreground"
+            className="gap-0.5 px-1.5 text-muted-foreground"
             aria-expanded={showRaw}
             onClick={() => setShowRaw((open) => !open)}
           >
@@ -53,9 +56,9 @@ export function ProposalPreview({
           </Button>
         ) : null}
       </div>
-      {hasDiff ? (
+      {hasChanges ? (
         <div className="max-h-72 overflow-auto p-2 pt-1">
-          <DiffView diff={diff} />
+          <ChangeList changes={changes} />
         </div>
       ) : rows.length > 0 ? (
         <div className="max-h-72 overflow-auto p-2 pt-1">

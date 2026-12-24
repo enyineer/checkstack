@@ -275,6 +275,8 @@ export interface ChatTurnInput {
   timeZone?: string;
   /** Optional active skill (reusable prompt) whose system-prompt seeds this turn. */
   skillId?: string;
+  /** The same question again after a failure: do not store it twice. */
+  retry?: boolean;
   /** The page the operator is looking at (Assistant panel), untrusted. */
   pageContext?: ChatPageContext;
 }
@@ -448,7 +450,7 @@ export function buildChatToolCallbacks({
         summary: proposal.summary,
         token: proposal.token,
         payload: proposal.payload,
-        diff: proposal.diff,
+        changes: proposal.changes,
         details: proposal.details,
         expiresAt: proposal.expiresAt.toISOString(),
         note:
@@ -515,7 +517,7 @@ export function buildChatToolCallbacks({
         summary: proposal.summary,
         toolCallId: applied.toolCallId,
         result: applied.result,
-        diff: proposal.diff,
+        changes: proposal.changes,
         details: proposal.details,
         note:
           "This change was applied, so there is no need to call this tool again " +
@@ -1053,6 +1055,7 @@ export function createChatService({
         timeZone,
         skillId,
         pageContext,
+        retry,
       } = input;
 
       // Ownership: the conversation MUST belong to the principal.
@@ -1071,7 +1074,7 @@ export function createChatService({
       const connection = await connections.resolve({ connectionId });
       if (!connection) {
         return Response.json(
-          { error: "AI integration connection not found." },
+          { error: "This AI connection no longer exists. Choose another one." },
           { status: 400 },
         );
       }
@@ -1096,11 +1099,19 @@ export function createChatService({
 
       // Persist the user's message before streaming, so a mid-stream pod crash
       // still leaves a complete, resumable transcript in shared Postgres.
-      await conversations.appendMessage({
-        conversationId,
-        role: "user",
-        content: { text: userText },
-      });
+      // "Try again" after a failure sends the same question; it is already the
+      // last row then, and must not show up twice in the chat.
+      const stored = retry ? await conversations.listMessages({ conversationId }) : [];
+      const lastMessage = stored.at(-1);
+      const alreadyStored =
+        lastMessage?.role === "user" && lastMessage.content.text === userText;
+      if (!alreadyStored) {
+        await conversations.appendMessage({
+          conversationId,
+          role: "user",
+          content: { text: userText },
+        });
+      }
 
       const history = await conversations.listMessages({ conversationId });
 
@@ -1259,7 +1270,7 @@ export function createChatService({
       const connection = await connections.resolve({ connectionId });
       if (!connection) {
         return Response.json(
-          { error: "AI integration connection not found." },
+          { error: "This AI connection no longer exists. Choose another one." },
           { status: 400 },
         );
       }

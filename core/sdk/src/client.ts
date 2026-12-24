@@ -54,17 +54,12 @@ import { VoiceApi } from "@checkstack/voice-common";
  * value is the contract's inferred client (`InferClient`).
  */
 export interface CheckstackClient {
-  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "archiveConversation" | "createConversation" | "createSkill" | "deleteMemory" | "deleteSkill" | "getConversation" | "getToolTitles" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
+  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "createConversation" | "createSkill" | "deleteConversation" | "deleteMemory" | "deleteSkill" | "getConversation" | "getToolTitles" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "restoreConversation" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
     /**
      * Commit a previously proposed AI tool call by its proposal token.
      * Side effects: Runs the proposed tool, with all of its own side effects. Consumes the token atomically.
      */
     applyTool: InferClient<typeof AiApi>["applyTool"];
-    /**
-     * Archive a conversation so it leaves the sidebar list.
-     * Side effects: Marks the conversation archived; the transcript is kept.
-     */
-    archiveConversation: InferClient<typeof AiApi>["archiveConversation"];
     /**
      * Start a new chat conversation for the caller.
      * Side effects: Creates a conversation owned by the caller.
@@ -75,6 +70,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     createSkill: InferClient<typeof AiApi>["createSkill"];
+    /**
+     * Delete one of the caller's conversations with all its messages.
+     * Side effects: Removes the conversation and its messages. This cannot be undone. The audit entries of changes made from the conversation stay.
+     */
+    deleteConversation: InferClient<typeof AiApi>["deleteConversation"];
     /**
      * Delete a saved AI memory by id.
      * Side effects: Removes the memory so it is no longer recalled or injected into prompts.
@@ -94,7 +94,7 @@ export interface CheckstackClient {
      */
     getToolTitles: InferClient<typeof AiApi>["getToolTitles"];
     /**
-     * List the AI provider connections a chat user can pick from.
+     * List the AI connections a chat user can pick from.
      */
     listChatIntegrations: InferClient<typeof AiApi>["listChatIntegrations"];
     /**
@@ -118,6 +118,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     proposeTool: InferClient<typeof AiApi>["proposeTool"];
+    /**
+     * Put an archived conversation back in the list.
+     * Side effects: Writes data.
+     */
+    restoreConversation: InferClient<typeof AiApi>["restoreConversation"];
     /**
      * Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand.
      * Side effects: Writes data.

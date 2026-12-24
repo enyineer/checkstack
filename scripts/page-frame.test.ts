@@ -192,7 +192,7 @@ describe("the create button has one place (X-3)", () => {
   };
   /** Buttons that create a part of what is on the screen, not the page's object. */
   const ALLOWED: Readonly<Record<string, string>> = {
-    "core/ai-frontend/src/components/AssistantConversation.tsx":
+    "core/ai-frontend/src/components/ChatList.tsx":
       "New chat heads the list of conversations, inside the chat.",
     "core/dashboards-frontend/src/components/SystemDashboardsCard.tsx":
       "One card of the system page; the page's own action is the system's.",

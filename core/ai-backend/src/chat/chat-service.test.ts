@@ -256,7 +256,7 @@ describe("per-turn mutating-tool dedupe (no triple proposals)", () => {
     token: "propose:row-1.nonce",
     summary: "Update health check",
     payload: { id: "hc1" },
-    diff: undefined,
+    changes: undefined,
     toolCallId: "row-1",
     expiresAt: new Date("2026-06-03T00:00:00Z"),
   };

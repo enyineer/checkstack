@@ -27,7 +27,6 @@ const ALLOWED: ReadonlyArray<{ file: string; rule: SentenceRule; text: string; w
   { file: "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx", rule: "required-field", text: "flags are required", why: "flags of a docker command, not a field" },
   { file: "core/healthcheck-frontend/src/components/RunHistoryList.tsx", rule: "missing-value", text: "-", why: "between the two ends of a time range" },
   { file: "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx", rule: "missing-value", text: "-", why: "between a name and its description" },
-  { file: "core/ai-frontend/src/components/AssistantConversation.tsx", rule: "missing-value", text: "-", why: "between a tool and its error" },
   { file: "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx", rule: "missing-value", text: "-", why: "between an action and its phase" },
   { file: "plugins/backstage-frontend/src/pages/BackstageSetupSection.tsx", rule: "missing-value", text: "-", why: "a minus sign before a number" },
 ];

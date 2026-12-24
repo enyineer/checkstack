@@ -504,18 +504,5 @@
     "core/usage-reporting-frontend/src/components/AboutUsageReporting.tsx": {
       "usage reporting": 1
     }
-  },
-  "W2-T": {
-    "core/ai-backend/src/builtin-skills/index.ts": {
-      "signal": 1,
-      "artifact": 1
-    },
-    "core/ai-backend/src/platform-guidance.ts": {
-      "usage reporting": 1
-    },
-    "core/ai-backend/src/registry-config-validation.ts": {
-      "object": 2,
-      "schema": 1
-    }
   }
 }

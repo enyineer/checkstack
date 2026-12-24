@@ -11,7 +11,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
  * model being configured.
  *
  * The harness boots an empty database, so NO AI integration exists — the chat
- * deterministically shows the "No AI integration configured" empty state.
+ * deterministically shows "The assistant needs an AI connection".
  */
 test.describe.configure({ mode: "serial" });
 
@@ -28,7 +28,7 @@ test.describe("AI assistant shell", () => {
     // With no OpenAI-compatible connection, the composer surface guides the
     // operator to connect one rather than failing.
     await expect(
-      page.getByText("The assistant needs an AI provider"),
+      page.getByText("The assistant needs an AI connection"),
     ).toBeVisible();
 
     // Not the catch-all 404 / a load failure.
@@ -54,7 +54,7 @@ test.describe("AI assistant shell", () => {
   test("the chat sidebar exposes a new-chat control", async ({ page }) => {
     await page.goto("/assistant", { waitUntil: "domcontentloaded" });
     await expect(
-      page.getByRole("button", { name: /New chat/i }),
+      page.getByRole("button", { name: "New chat", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
   });
 

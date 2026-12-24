@@ -88,7 +88,7 @@ describe("asConfirmCard", () => {
     expect(asConfirmCard("text")).toBeUndefined();
   });
 
-  test("parses an update card's before -> after diff", () => {
+  test("parses an update card's changes and ignores what is no row", () => {
     const card = asConfirmCard({
       __confirm: true,
       toolName: "healthcheck.update",
@@ -96,26 +96,26 @@ describe("asConfirmCard", () => {
       summary: "Update X",
       token: "propose:1.2",
       payload: {},
-      diff: [{ path: "intervalSeconds", before: 60, after: 30 }],
+      changes: [{ label: "Runs every", before: "1 minute", after: "30 seconds" }, { path: "x" }],
       expiresAt: "2026-06-01T00:10:00Z",
     });
-    expect(card?.diff).toEqual([
-      { path: "intervalSeconds", before: 60, after: 30 },
+    expect(card?.changes).toEqual([
+      { label: "Runs every", before: "1 minute", after: "30 seconds" },
     ]);
   });
 });
 
 describe("asAppliedCard", () => {
-  test("recognizes an auto-applied result with its diff", () => {
+  test("recognizes an auto-applied result with its changes", () => {
     const card = asAppliedCard({
       __applied: true,
       toolName: "healthcheck.update",
       summary: "Updated X",
       result: { id: "hc1" },
-      diff: [{ path: "intervalSeconds", before: 60, after: 30 }],
+      changes: [{ label: "Runs every", before: "1 minute", after: "30 seconds" }],
     });
     expect(card?.toolName).toBe("healthcheck.update");
-    expect(card?.diff).toHaveLength(1);
+    expect(card?.changes).toHaveLength(1);
     expect(card?.result).toEqual({ id: "hc1" });
   });
 

@@ -12,7 +12,7 @@ The page has these sections: **Proxy**, **Trusted certificates**, **Mirrors**, *
 | Setting | Applies to |
 | --- | --- |
 | Proxy | Every file download (speech engines and models, plugin tarballs), the update check and usage reports |
-| Trusted certificates | All outbound HTTPS the platform makes: downloads, integrations, notification channels and webhooks, AI providers, sign-in metadata (OIDC, SAML), GitOps providers, secrets backends, update checks and usage reports |
+| Trusted certificates | All outbound HTTPS the platform makes: downloads, integrations, notification channels and webhooks, AI connections, sign-in metadata (OIDC, SAML), GitOps providers, secrets backends, update checks and usage reports |
 | Mirrors and fallback | File downloads that name a pinned URL, and the update check (GET only) |
 
 Software that does not go through the platform keeps its own settings: the npm registry for script packages (**Settings > Platform > Script packages**, set it to your internal registry), a package manager you run yourself, and satellites (see [Satellites](#satellites-and-other-processes)).

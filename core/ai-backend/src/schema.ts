@@ -117,11 +117,9 @@ export const aiConversations = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
     /**
-     * Soft-delete marker (Phase 7). The user-facing "Delete" action ARCHIVES a
-     * conversation by stamping this column rather than hard-deleting the row, so
-     * the transcript is retained for later abuse introspection. `listConversations`
-     * filters `archivedAt IS NULL`, so archived chats disappear from the sidebar
-     * but the rows (and their messages) live on. Null = active.
+     * Set on chats a 0.x "Delete" only hid. Since 1.0 a delete removes the row,
+     * so nothing sets this anymore; the owner can still list these chats and
+     * restore or delete them. Null = a normal chat.
      */
     archivedAt: timestamp("archived_at"),
     /**

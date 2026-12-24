@@ -180,7 +180,7 @@ function fixFor({
 }): string {
   switch (issue.code) {
     case "invalid_type": {
-      return `Set it to a value of type ${issue.expected}, as the ${partLabel} config schema requires.`;
+      return `Set it to a value of type ${issue.expected}, as the ${partLabel} settings require.`;
     }
     case "invalid_value": {
       return `Use one of: ${listForFix(issue.values.map(String))}.`;
@@ -193,7 +193,7 @@ function fixFor({
       return `Write it in the ${issue.format} format.`;
     }
     default: {
-      return `Correct the value to match the ${partLabel} config schema.`;
+      return `Correct the value to what the ${partLabel} settings allow.`;
     }
   }
 }
@@ -250,7 +250,7 @@ export async function validateRegistryConfigs({
     if (!isRecord(value)) {
       issues.push({
         path,
-        message: `The ${label} config must be an object of its fields. Send an object shaped by the ${label} config schema.`,
+        message: `The ${label} config must be named fields, not a list or a single value. Send the fields of the ${label} settings.`,
       });
       continue;
     }
@@ -273,7 +273,7 @@ export async function validateRegistryConfigs({
         if (typeId === undefined) {
           issues.push({
             path: idPath,
-            message: `No ${label.toLowerCase()} object has the id "${objectId}". Look the id up with the matching list tool and retry.`,
+            message: `No ${label.toLowerCase()} has the id "${objectId}". Look the id up with the matching list tool and retry.`,
           });
           continue;
         }

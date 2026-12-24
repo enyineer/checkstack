@@ -4,11 +4,6 @@
     "userType": "authenticated",
     "ai": "exclude"
   },
-  "core/ai-common/src/rpc-contract.ts#AiApi.contract.archiveConversation": {
-    "operationType": "mutation",
-    "userType": "authenticated",
-    "ai": "exclude"
-  },
   "core/ai-common/src/rpc-contract.ts#AiApi.contract.createConversation": {
     "operationType": "mutation",
     "userType": "authenticated",
@@ -18,6 +13,11 @@
     "operationType": "mutation",
     "userType": "authenticated",
     "ai": "effect:mutate"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteConversation": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
   },
   "core/ai-common/src/rpc-contract.ts#AiApi.contract.deleteMemory": {
     "operationType": "mutation",
@@ -60,6 +60,11 @@
     "ai": "exclude"
   },
   "core/ai-common/src/rpc-contract.ts#AiApi.contract.proposeTool": {
+    "operationType": "mutation",
+    "userType": "authenticated",
+    "ai": "exclude"
+  },
+  "core/ai-common/src/rpc-contract.ts#AiApi.contract.restoreConversation": {
     "operationType": "mutation",
     "userType": "authenticated",
     "ai": "exclude"

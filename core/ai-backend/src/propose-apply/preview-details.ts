@@ -2,8 +2,11 @@ import { toJsonSchema } from "@checkstack/common";
 import type { RpcClient } from "@checkstack/backend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import {
+  buildChangeRows,
   buildPreviewDetails,
+  collectDiffResourceIds,
   collectResourceIds,
+  type AiChangeRow,
   type AiPreviewDetail,
   type AiProposalPreview,
   type JsonSchemaNode,
@@ -74,4 +77,26 @@ export async function previewDetailsFor({
   const ids = collectResourceIds({ value: preview.payload, schema });
   const names = ids.size > 0 ? await resolveNames({ ids, rpcClient }) : undefined;
   return buildPreviewDetails({ value: preview.payload, schema, names });
+}
+
+/**
+ * The changes of an update for its confirm / applied card, in the words of the
+ * form: labels, durations and choices from the input schema, names instead of
+ * ids (resolved AS THE CALLER), secrets hidden.
+ */
+export async function changeRowsFor({
+  preview,
+  input,
+  rpcClient,
+}: {
+  preview: AiProposalPreview;
+  input: z.ZodType<unknown>;
+  rpcClient: RpcClient;
+}): Promise<AiChangeRow[] | undefined> {
+  if (!preview.diff || preview.diff.length === 0) return undefined;
+  const { diff } = preview;
+  const schema = inputJsonSchema(input);
+  const ids = collectDiffResourceIds({ diff, schema });
+  const names = ids.size > 0 ? await resolveNames({ ids, rpcClient }) : undefined;
+  return buildChangeRows({ diff, schema, names });
 }

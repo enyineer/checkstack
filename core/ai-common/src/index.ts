@@ -46,8 +46,11 @@ export {
 export * from "./field-diff";
 export {
   type JsonSchemaNode,
+  buildChangeRows,
   buildPreviewDetails,
+  collectDiffResourceIds,
   collectResourceIds,
+  diffConfig,
 } from "./preview-details";
 export {
   CAPABILITY_SUMMARY_ENTRY_CAP,

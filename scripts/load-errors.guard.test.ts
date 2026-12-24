@@ -70,10 +70,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/pluginmanager-frontend/src/components/SourceForm.tsx",
     "core/pluginmanager-frontend/src/pages/InstallPluginPage.tsx",
   ],
-  "W2-T": [
-    "core/ai-frontend/src/components/ConfirmCardView.tsx",
-    "core/ai-frontend/src/pages/SkillsPage.tsx",
-  ],
 };
 
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
@@ -99,9 +95,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
     "core/pluginmanager-frontend/src/pages/InstalledPluginsPage.tsx",
     "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx",
     "core/usage-reporting-frontend/src/pages/UsageReportingPage.tsx",
-  ],
-  "W2-T": [
-    "core/ai-frontend/src/pages/SkillsPage.tsx",
   ],
 };
 

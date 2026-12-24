@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { field } from "@checkstack/common";
 import type { AuthUser, RpcClient } from "@checkstack/backend-api";
 import { createAiToolRegistry } from "../tool-registry";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
@@ -215,6 +216,30 @@ describe("propose/apply lifecycle (matrix #11)", () => {
     await expect(
       service.apply({ principal: allowed, token: proposal.token }),
     ).rejects.toMatchObject({ code: "consumed" });
+  });
+
+  test("an update is described in plain words, not in field paths", async () => {
+    const { service } = setup(
+      mutatingTool({
+        input: z.object({
+          body: z.object({ runEvery: field.duration({ label: "Runs every", storedAs: "s" }) }),
+        }),
+        dryRun: async ({ input }) => ({
+          summary: "Update it",
+          payload: input,
+          diff: [{ path: "runEvery", before: 60, after: 120 }],
+        }),
+      }),
+    );
+    const proposal = await service.propose({
+      principal: allowed,
+      toolName: "demo_mutate",
+      input: { body: { runEvery: 120 } },
+      transport: "chat",
+    });
+    expect(proposal.changes).toEqual([
+      { label: "Runs every", before: "1 minute", after: "2 minutes" },
+    ]);
   });
 
   test("an expired token is rejected", async () => {

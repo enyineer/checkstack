@@ -51,6 +51,16 @@ export const aiRoutes = mergeRoutes(
         },
         legacy: ["/ai/skills"],
       },
+      // The full-page skill editors. A skill has no page of its own: the list
+      // shows it, and saving goes back there.
+      createSkill: {
+        path: "/assistant/skills/new",
+        ia: { parentRoute: "skills", label: "New skill" },
+      },
+      editSkill: {
+        path: "/assistant/skills/:skillId/edit",
+        ia: { parentRoute: "skills", label: "Skill" },
+      },
     },
   }),
 );

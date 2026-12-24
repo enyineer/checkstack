@@ -32,7 +32,7 @@ export function ChatPage() {
   return (
     <PageLayout
       title="Assistant"
-      subtitle="Chat with Checkstack's built-in assistant. It can read incidents, health checks and anomalies, and propose changes for you to confirm."
+      subtitle="Ask about your systems, or let it propose a change for you to confirm."
       fillHeight
     >
       <AssistantConversation

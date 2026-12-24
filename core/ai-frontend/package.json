@@ -23,7 +23,8 @@
     "@checkstack/integration-common": "workspace:*",
     "@checkstack/tips-common": "workspace:*",
     "@checkstack/ui": "workspace:*",
-    "lucide-react": "^1.91.0"
+    "lucide-react": "^1.91.0",
+    "zod": "^4.2.1"
   },
   "peerDependencies": {
     "react": "^19.2.0",
@@ -31,6 +32,7 @@
   },
   "devDependencies": {
     "typescript": "^5.0.0",
+    "@storybook/react": "^10.5.9",
     "@types/react": "^19.0.0",
     "@checkstack/tsconfig": "workspace:*",
     "@checkstack/scripts": "workspace:*",

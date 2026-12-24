@@ -182,7 +182,7 @@ export function CertificatesSection({
     <SettingsSection
       id="certificates"
       title="Trusted certificates"
-      description="Extra root certificates trusted for outbound TLS: downloads, integrations, notification channels, AI providers, sign-in metadata, GitOps, update checks and usage reports. They are added to the system roots."
+      description="Extra root certificates trusted for outbound TLS: downloads, integrations, notification channels, AI connections, sign-in metadata, GitOps, update checks and usage reports. They are added to the system roots."
     >
       <div className="space-y-5">
         {(attention.expired > 0 || attention.expiringSoon > 0) && (
