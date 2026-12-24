@@ -162,7 +162,7 @@ export const DashboardAnnouncements: React.FC<{
           kind="error"
           action={
             <SectionCardAction onClick={() => void announcementsRead.refetch()}>
-              Retry
+              Try again
             </SectionCardAction>
           }
         >

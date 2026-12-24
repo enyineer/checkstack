@@ -198,7 +198,7 @@ export const triageContract = {
     access: [triageAccess.acknowledge],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
-      label: "Unacknowledge system",
+      label: "Stop handling a system",
       effect: "mutate",
       description:
         "Stop marking a system on Home as being handled, so it shows as unhandled again. Get the system id from {{tool:system.issues}}.",
@@ -215,7 +215,7 @@ export const triageContract = {
     access: [triageAccess.issues],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
-      label: "Snooze system",
+      label: "Hide a system for a while",
       effect: "mutate",
       description:
         "Hide a system from your own Home until a time (at most 7 days ahead, RFC 3339 with offset); it comes back early if it gets worse. Snooze is personal: nobody else's Home changes. Get the system id from {{tool:system.issues}}.",
@@ -229,7 +229,7 @@ export const triageContract = {
     access: [triageAccess.issues],
     instanceAccess: { by: "parent", type: TRIAGE_SYSTEM_RESOURCE_TYPE, action: "read", idParam: "systemId" },
     ai: {
-      label: "Unsnooze system",
+      label: "Show a hidden system again",
       effect: "mutate",
       description:
         "End your own snooze of a system so it shows on your Home again. Get the system id from {{tool:system.issues}}.",

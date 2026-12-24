@@ -21,7 +21,7 @@ describe("no-owner coverage gap", () => {
     const authClient = clientOwning(["s1", "s3"]);
     const gap = createNoOwnerCoverageGap({ authClient });
     expect(gap.id).toBe("catalog.no-owner");
-    expect(gap.label).toBe("without owner");
+    expect(gap.label).toBe("without owning team");
     const result = await gap.describe({ systemIds: ["s1", "s2", "s3", "s4"], principal });
     // The ids, in input order: the count Home shows is their length.
     expect(result.systemIds).toEqual(["s2", "s4"]);

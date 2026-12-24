@@ -23,7 +23,7 @@ import {
   type AccessApi,
   type HomeSectionContext,
 } from "@checkstack/frontend-api";
-import { hostPluginRegistry } from "@checkstack/frontend-api/host";
+import { KioskContext, hostPluginRegistry } from "@checkstack/frontend-api/host";
 import { PageLayout, SectionCard } from "@checkstack/ui";
 import { disclosureContract } from "@checkstack/test-utils-frontend";
 import { HomeRoute } from "./HomeRoute";
@@ -529,11 +529,52 @@ describe("Home's lower band waits for the top band's data", () => {
     expect(await view.findByText("lower section")).toBeTruthy();
   });
 
+  it("keeps the lower band mounted when the top band loads again (LATE-8)", async () => {
+    registerSettling();
+    const view = renderSettling({ settleTimeoutMs: 60_000 });
+    await view.findByText("queue loading");
+    await act(async () => settle(true));
+    const lower = await view.findByText("lower section");
+    await act(async () => settle(false));
+    // The same element: it was never unmounted, so none of its reads run again.
+    expect(view.getByText("lower section")).toBe(lower);
+  });
+
   it("shows the lower band after the timeout when the top band never reports", async () => {
     registerSettling();
     const view = renderSettling({ settleTimeoutMs: 40 });
     await view.findByText("queue loading");
     expect(await view.findByText("lower section")).toBeTruthy();
+  });
+});
+
+describe("Home on a wall screen (?kiosk)", () => {
+  const renderKiosk = () =>
+    render(
+      <KioskContext.Provider value={{ active: true, exit: () => {} }}>
+        {bandsElement()}
+      </KioskContext.Provider>,
+    );
+
+  it("uses the whole width and offers no 'Customize home' (AI-21)", async () => {
+    reportedRed = false;
+    savedHidden = [];
+    registerBands();
+    const view = renderKiosk();
+    await view.findByText("Reliability open");
+    expect(view.queryByRole("button", { name: "Customize home" })).toBeNull();
+    const band = view.container.querySelector("[data-home-lower-band]");
+    expect(band?.className).not.toContain("max-w");
+  });
+
+  it("never pulls a section over the one above it (AI-8)", async () => {
+    registerBands();
+    const view = renderKiosk();
+    await view.findByText("Reliability open");
+    const classes = [...view.container.querySelectorAll("*")].flatMap((element) => [
+      ...element.classList,
+    ]);
+    expect(classes.filter((name) => /^(?:\w+:)?-m[bty]-/.test(name))).toEqual([]);
   });
 });
 

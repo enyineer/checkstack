@@ -71,6 +71,7 @@ export const SignedInWall: React.FC = () => {
       snapshot={query.data}
       lastUpdatedAt={lastUpdatedAt}
       pausedAt={wallPausedAt({ lastUpdatedAt, refreshMs, now })}
+      framed
     />
   );
 };

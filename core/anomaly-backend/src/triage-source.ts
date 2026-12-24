@@ -259,7 +259,7 @@ export function deriveEarlySignalDrafts({
       dedupeKey: dedupeKeyOf({ configurationId: row.configurationId, environmentId }),
       kind: ANOMALY_TRIAGE_KIND.id,
       severity: "info",
-      title: "Early signal",
+      title: "Possible anomaly",
       since: row.startedAt,
       environmentId,
     });

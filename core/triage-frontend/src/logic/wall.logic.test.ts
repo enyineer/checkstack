@@ -154,14 +154,29 @@ describe("wallTokenFromHash", () => {
 describe("wallKpiCells", () => {
   it("always shows down, degraded and up; maintenance and no data only when present", () => {
     expect(
-      wallKpiCells({ kpis: { down: 1, degraded: 0, maintenance: 0, up: 3, nodata: 0 } }).map(
+      wallKpiCells({ kpis: { down: 1, degraded: 0, maintenance: 0, up: 3, nodata: 0 }, known: true }).map(
         (c) => c.label,
       ),
     ).toEqual(["Down", "Degraded", "Up"]);
     expect(
-      wallKpiCells({ kpis: { down: 0, degraded: 0, maintenance: 2, up: 3, nodata: 1 } }).map(
+      wallKpiCells({ kpis: { down: 0, degraded: 0, maintenance: 2, up: 3, nodata: 1 }, known: true }).map(
         (c) => c.label,
       ),
     ).toEqual(["Down", "Degraded", "Up", "Maintenance", "No data"]);
+  });
+
+  it("says no zero while nothing is known (DEF-39)", () => {
+    const zeros = { down: 0, degraded: 0, maintenance: 0, up: 0, nodata: 8 };
+    // Loading, and answered but nothing ever reported.
+    const loading = wallKpiCells({ kpis: { ...zeros, up: 3 }, known: false });
+    expect(loading.map((cell) => cell.value)).toEqual([null, null, null]);
+    expect(wallKpiCells({ kpis: zeros, known: true }).map((cell) => cell.value)).toEqual([
+      null,
+      null,
+      null,
+      8,
+    ]);
+    // A measured zero is an answer.
+    expect(wallKpiCells({ kpis: { ...zeros, up: 1 }, known: true })[0].value).toBe(0);
   });
 });

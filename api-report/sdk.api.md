@@ -237,7 +237,7 @@ const TracestreamApi: ClientDefinition<{ createStream: ContractProcedureBuilderW
 
 ### TriageApi
 ```ts
-const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=18069 sha1=d143a63fc25f]
+const TriageApi: ClientDefinition<{ getIssues: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ scope: z.ZodOptional<z.ZodString>; systemId: z.ZodOptional<z.ZodString>; systemIds: z.ZodOptional<z.ZodArray<z.ZodString>>; environmentId: z.ZodOptional<z.ZodNullable<z.ZodString>>; includeSnoozed: z.ZodOptional<z.ZodBoolean>; includeAcknowledged: z.ZodOptional<z.ZodBoolean>; }, z.core.$strip>, z.Z ...[len=19082 sha1=13df82b04a0b]
 ```
 
 ### UpdatesApi

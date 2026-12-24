@@ -4,6 +4,7 @@ import {
   incidentAccess,
   incidentResourceTypes,
   incidentRoutes,
+  incidentSeverityLabel,
   type IncidentWithSystems,
   pluginMetadata,
 } from "@checkstack/incident-common";
@@ -35,6 +36,8 @@ export const INCIDENT_TRIAGE_KIND = defineTriageIssueKind({
   primaryActionLabel: "View incident",
   // healthcheck's kind: ignored when health checks are not installed.
   absorbs: ["healthcheck.check"],
+  canReportDown: true,
+  spansSystems: true,
 });
 
 /** Qualified ids of this plugin's triage issue and task sources. */
@@ -101,6 +104,8 @@ export function deriveIncidentTriageDrafts({
             relatedIncidentId: incident.id,
             gateResourceId: incident.id,
             reference: incident.reference,
+            severityLabel: incidentSeverityLabel({ severity: incident.severity }),
+            updatedAt: new Date(incident.updatedAt).toISOString(),
           },
         }),
       );

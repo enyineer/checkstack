@@ -1,8 +1,6 @@
 import { useState, useEffect } from "react";
 import {
-  Button,
-  cn,
-  usePerformance,
+  RowButton,
   SearchShortcutHint,
   SEARCH_TRIGGER_LABEL,
 } from "@checkstack/ui";
@@ -23,7 +21,6 @@ import { SearchDialog } from "./SearchDialog";
  */
 export const NavbarSearch = () => {
   const [searchOpen, setSearchOpen] = useState(false);
-  const { isLowPower } = usePerformance();
 
   // Global keyboard shortcut for search (⌘K / Ctrl+K)
   useEffect(() => {
@@ -44,14 +41,10 @@ export const NavbarSearch = () => {
       <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} />
 
       {/* Compact trigger button */}
-      <Button
-        variant="secondary"
+      <RowButton
         onClick={() => setSearchOpen(true)}
-        className={cn(
-          // Base footprint. Hidden below `md` - see the component doc comment.
-          "hidden md:flex w-full justify-start gap-2 bg-surface px-3 font-normal",
-          !isLowPower && "transition-colors",
-        )}
+        // Hidden below `md` - see the component doc comment.
+        className="hidden h-8 gap-2 rounded-md border border-border-strong bg-surface px-3 py-0 md:flex"
         aria-label="Open search"
       >
         <Search className="w-4 h-4 text-muted-foreground" />
@@ -61,7 +54,7 @@ export const NavbarSearch = () => {
         </span>
         {/* Keyboard shortcut badge - hidden on small screens */}
         <SearchShortcutHint className="hidden sm:flex gap-0.5 px-1.5 py-0.5 bg-surface-inset border border-border/70" />
-      </Button>
+      </RowButton>
     </>
   );
 };

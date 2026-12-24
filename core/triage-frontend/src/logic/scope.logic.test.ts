@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { emptyScopeText, scopeOptions, scopeSuffix } from "./scope.logic";
+import { emptyScopeText, scopeOptions } from "./scope.logic";
 
 const starred = { id: "navigation.starred", label: "Starred", order: 10 };
 const teams = { id: "catalog.teams", label: "My teams", order: 20 };
@@ -30,13 +30,6 @@ describe("scopeOptions", () => {
   });
 });
 
-describe("scopeSuffix", () => {
-  it("names the scope except for All", () => {
-    expect(scopeSuffix({ scope: { id: "catalog.teams", label: "My teams" } })).toBe(" in My teams");
-    expect(scopeSuffix({ scope: { id: "all", label: "All" } })).toBe("");
-  });
-});
-
 describe("emptyScopeText", () => {
   it("uses the scope provider's own words for an empty scope", () => {
     expect(
@@ -47,7 +40,7 @@ describe("emptyScopeText", () => {
   it("says there are no systems yet for a scope with no words, never 'healthy'", () => {
     // Regression (UX critic M2): a fresh install said "All systems healthy".
     expect(emptyScopeText({ scope: {}, healthyCount: 0 })).toBe(
-      "No systems yet. Create a system to start monitoring it.",
+      "No systems yet. Add the first system you want to watch.",
     );
   });
 

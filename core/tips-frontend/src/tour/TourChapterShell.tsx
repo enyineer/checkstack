@@ -1,4 +1,5 @@
 import { BackLink, Badge, Button, Subheading } from "@checkstack/ui";
+import { CHAPTER_HEADING_ID } from "./useChapterScroll";
 import type { ChapterCardData } from "./view-types";
 
 /** The chapter header and footer around its steps (`children`). */
@@ -19,13 +20,13 @@ export function TourChapterShell({
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <section aria-labelledby="tour-chapter-title" className="flex min-w-0 flex-col gap-3 break-words p-3">
+    <section aria-labelledby={CHAPTER_HEADING_ID} className="flex min-w-0 flex-col gap-3 break-words p-3">
       <BackLink onClick={onBack} className="w-fit text-xs">
         All chapters
       </BackLink>
       <header className="flex flex-col gap-1">
         <Subheading
-          id="tour-chapter-title"
+          id={CHAPTER_HEADING_ID}
           tabIndex={-1}
           className="text-base font-bold outline-none"
         >
@@ -35,7 +36,7 @@ export function TourChapterShell({
         <div className="flex flex-wrap items-center gap-2 pt-1">
           {chapter.viewOnly && <Badge variant="outline">You can view</Badge>}
           {doneCount !== undefined && (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {doneCount} of {total} done
             </span>
           )}
@@ -44,7 +45,7 @@ export function TourChapterShell({
       <ol className="flex flex-col gap-2">{children}</ol>
       <footer className="flex justify-end border-t border-border pt-3">
         {chapter.state === "done" ? (
-          <span className="text-xs text-muted-foreground">Chapter done</span>
+          <span className="text-sm text-muted-foreground">Chapter done</span>
         ) : (
           <Button size="sm" variant="secondary" onClick={onMarkDone}>
             Mark chapter done

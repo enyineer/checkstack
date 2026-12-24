@@ -44,7 +44,6 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 - `core.dashboard.widget` (`@checkstack/frontend-api`): A section of the dashboards plugin's widget picker and the stacked fallback of Home.
 - `core.forms.field-renderer` (`@checkstack/frontend-api`): Plugins contribute renderers for field kinds the built-in set cannot express (and may override a built-in kind with a higher `precedence`).
 - `core.forms.options-resolver` (`@checkstack/frontend-api`): The ONE place a plugin supplies the options of a `field.options(ref)` field, whatever page the form is on (automation editor, health-check editor, settings).
-- `core.home.attention-insert` (`@checkstack/frontend-api`): One compact line (or nothing) between the verdict and "Needs attention".
 - `core.home.section` (`@checkstack/frontend-api`): A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable).
 - `core.home.top` (`@checkstack/frontend-api`): Content rendered at the top of Home (`/`), right under the page title and above the rest of the page.
 - `core.home.verdict-warning` (`@checkstack/frontend-api`): Warning chips in the verdict bar (queue lag).
@@ -121,12 +120,13 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [triage](/checkstack/developer-guide/reference/extension-catalog/triage/)
 
-- `triage.home.group-actions` (`@checkstack/triage-common`): Extra actions of one system in Home's table, next to Acknowledge and Snooze in the EXPANDED row.
+- `triage.home.group-actions` (`@checkstack/triage-common`): Extra actions of one system in Home's table, next to Acknowledge and Remind me later in the EXPANDED row.
 - `triage.home.group-detail` (`@checkstack/triage-common`): Extra content at the bottom of an EXPANDED row of Home's table, below the system's issue list (a runbook link, a recent deploy, an on-call name).
-- `triage.home.owner-assign` (`@checkstack/triage-common`): The "Assign" action next to "No owner" in Home's owner column.
+- `triage.home.no-systems` (`@checkstack/triage-common`): What Home shows in place of the verdict before the first system exists.
+- `triage.home.owner-assign` (`@checkstack/triage-common`): The "Assign" action next to "No owning team" in Home's owner column.
 - `triage.home.summary` (`@checkstack/triage-common`): Extra items in the summary strip above Home's "Needs attention" table, after the Down / Degraded / Watch / Up counts.
 - `triage.wall-link.environment-picker` (`@checkstack/triage-common`): The environment picker of the create-wall-link dialog.
-- `triage.wall-link.view` (`@checkstack/triage-common`): Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker.
+- `triage.wall-link.view` (`@checkstack/triage-common`): Renders a non-Home wall link on the anonymous wall page, and supplies the dialog's target picker and the target's name.
 
 ### [voice](/checkstack/developer-guide/reference/extension-catalog/voice/)
 

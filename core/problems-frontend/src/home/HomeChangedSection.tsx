@@ -39,7 +39,7 @@ const KIND_STATUS: Record<ChangedKind, StatusKind> = {
  * or got worse since the visitor's previous Home visit (at most the last
  * 24h), grouped as New / Recovered / Escalated. One read. Renders nothing
  * for a caller who may not read problems, while loading, or when nothing
- * changed; a failed read says so with a Retry, never "nothing changed".
+ * changed; a failed read says so with "Try again", never "nothing changed".
  */
 export const HomeChangedSection: React.FC<HomeSectionContext> = ({
   collapsed,
@@ -77,7 +77,7 @@ export const HomeChangedSection: React.FC<HomeSectionContext> = ({
           kind="error"
           action={
             <SectionCardAction onClick={() => void read.refetch()}>
-              Retry
+              Try again
             </SectionCardAction>
           }
         >

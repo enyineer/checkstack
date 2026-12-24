@@ -79,7 +79,7 @@ test.describe("triage capability wording", () => {
     await search.fill("problem");
 
     await expect(
-      page.getByText("View problems", { exact: true }),
+      page.getByText("View what needs attention", { exact: true }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
     await expect(
       page.getByText("Acknowledge problems", { exact: true }),

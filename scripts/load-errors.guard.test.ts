@@ -30,9 +30,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
   ],
-  "W2-A": [
-    "core/triage-frontend/src/pages/WallLinksSettingsPage.tsx",
-  ],
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
   ],

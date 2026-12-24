@@ -3,52 +3,42 @@ import React, { useMemo, useState } from "react";
 import { useEnvironmentDirectory } from "@checkstack/frontend-api";
 import type { GetIssuesOutput, TriageTone } from "@checkstack/triage-common";
 import {
+  Disclosure,
   SectionCard,
   SectionCardAction,
   SectionCardMessage,
 } from "@checkstack/ui";
 import type { ExpandedRows } from "../hooks/useExpandedRows";
 import { useHomeKeyboard } from "../hooks/useHomeKeyboard";
-import { orderRows } from "../logic/attention-rows.logic";
+import { filterRowsByTone, type AttentionRows } from "../logic/attention-rows.logic";
 import { systemNameMap } from "../logic/group.logic";
-import { filterGroupsByTone, filterNoteText } from "../logic/home-table.logic";
-import { earlySignalsText, outsideScopeHint } from "../logic/verdict.logic";
+import { filterNoteText } from "../logic/home-table.logic";
+import { earlySignalsText } from "../logic/verdict.logic";
 import { ShortcutHelpDialog } from "./ShortcutHelpDialog";
 import { TriageTable } from "./TriageTable";
 
 /**
- * Home's "Needs attention" (C): the table of systems with problems, worst
- * first with acknowledged ones dimmed at the end, then the muted lines under
- * it (systems with early signals, Down / Degraded systems outside the chosen
- * scope). The tone filter is owned by the page (the verdict counts toggle it).
+ * Home's "Needs attention" (C): the ONE list of incidents and systems with
+ * problems, worst first. What somebody is already handling sits in a closed
+ * group at its end ("Being handled (1)"), so the list starts with what nobody
+ * has. Under it, how many systems have early signals. The tone filter is owned
+ * by the page (the verdict counts toggle it).
  * Keyboard: j / k, Enter, x, a, s and ? (see `useHomeKeyboard`).
  */
 export const TriageQueue: React.FC<{
   data: GetIssuesOutput;
+  rows: AttentionRows;
   toneFilter: TriageTone | null;
   onClearFilter: () => void;
   grantedRules: readonly string[];
   now: Date;
-  /** The label of the scope Home shows ("My teams"), for the outside-scope hint. */
-  scopeLabel: string;
-  /** Switch the scope to All (the outside-scope hint's "Show"). */
-  onShowAll: () => void;
   /**
    * Which rows are expanded, owned by the page (`useExpandedRows`) so a
    * refetch error or access reload that swaps this queue for another frame
    * does not forget what the user opened or closed.
    */
   expansion: ExpandedRows;
-}> = ({
-  data,
-  toneFilter,
-  onClearFilter,
-  grantedRules,
-  now,
-  scopeLabel,
-  onShowAll,
-  expansion,
-}) => {
+}> = ({ data, rows, toneFilter, onClearFilter, grantedRules, now, expansion }) => {
   const environments = useEnvironmentDirectory();
   const environmentNames = useMemo(
     () => new Map(environments.map((environment) => [environment.id, environment.name])),
@@ -58,12 +48,18 @@ export const TriageQueue: React.FC<{
     () => systemNameMap({ groups: data.groups }),
     [data.groups],
   );
-  const shownGroups = useMemo(
-    () =>
-      orderRows({
-        groups: filterGroupsByTone({ groups: data.groups, tone: toneFilter }),
-      }),
-    [data.groups, toneFilter],
+  const open = useMemo(
+    () => filterRowsByTone({ rows: rows.open, tone: toneFilter }),
+    [rows.open, toneFilter],
+  );
+  const handled = useMemo(
+    () => filterRowsByTone({ rows: rows.handled, tone: toneFilter }),
+    [rows.handled, toneFilter],
+  );
+  const [handledOpen, setHandledOpen] = useState(false);
+  const reachable = useMemo(
+    () => (handledOpen ? [...open, ...handled] : open),
+    [open, handled, handledOpen],
   );
   const visibleSystemIds = useMemo(
     () => data.groups.map((group) => group.systemId).toSorted(),
@@ -72,7 +68,7 @@ export const TriageQueue: React.FC<{
   const { isExpanded, toggle, expand } = expansion;
   const [helpOpen, setHelpOpen] = useState(false);
   const { activeId, setActiveId } = useHomeKeyboard({
-    groups: shownGroups,
+    rows: reachable,
     grantedRules,
     expand,
     toggle,
@@ -80,17 +76,26 @@ export const TriageQueue: React.FC<{
   });
 
   const early = data.earlySignals ?? null;
-  const outside = outsideScopeHint({
-    outsideScope: data.outsideScope,
-    scopeLabel,
-  });
-  if (data.groups.length === 0 && !early && !outside) return null;
+  const total = rows.open.length + rows.handled.length;
+  if (total === 0 && !early) return null;
 
+  const table = {
+    systemNames,
+    environmentNames,
+    grantedRules,
+    now,
+    scopeLabel: data.scopeInfo.label,
+    visibleSystemIds,
+    activeId,
+    onActivate: setActiveId,
+    isExpanded,
+    onToggle: toggle,
+  };
   return (
     <SectionCard
       title="Needs attention"
       action={
-        shownGroups.length > 0 && (
+        reachable.length > 0 && (
           <SectionCardAction
             className="max-md:hidden"
             onClick={() => setHelpOpen(true)}
@@ -110,38 +115,32 @@ export const TriageQueue: React.FC<{
         >
           {filterNoteText({
             tone: toneFilter,
-            shown: shownGroups.length,
-            total: data.groups.length,
+            shown: open.length + handled.length,
+            total,
           })}
         </SectionCardMessage>
       )}
-      {shownGroups.length > 0 && (
-        <TriageTable
-          groups={shownGroups}
-          groupCount={data.groups.length}
-          systemNames={systemNames}
-          environmentNames={environmentNames}
-          grantedRules={grantedRules}
-          now={now}
-          visibleSystemIds={visibleSystemIds}
-          activeId={activeId}
-          onActivate={setActiveId}
-          isExpanded={isExpanded}
-          onToggle={toggle}
-        />
+      {open.length > 0 && (
+        <TriageTable {...table} rows={open} ariaLabel="Needs attention" />
+      )}
+      {open.length === 0 && handled.length > 0 && !toneFilter && (
+        <SectionCardMessage>Everything here is already being handled.</SectionCardMessage>
+      )}
+      {handled.length > 0 && (
+        <Disclosure
+          variant="row"
+          label={`Being handled (${handled.length})`}
+          open={handledOpen}
+          onOpenChange={setHandledOpen}
+        >
+          <TriageTable {...table} rows={handled} ariaLabel="Being handled" />
+        </Disclosure>
       )}
       {early && (
         <SectionCardMessage
           action={<SectionCardAction to={early.href}>Review</SectionCardAction>}
         >
           {earlySignalsText({ systemCount: early.systemCount })}
-        </SectionCardMessage>
-      )}
-      {outside && (
-        <SectionCardMessage
-          action={<SectionCardAction onClick={onShowAll}>Show</SectionCardAction>}
-        >
-          {outside}
         </SectionCardMessage>
       )}
       <ShortcutHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />

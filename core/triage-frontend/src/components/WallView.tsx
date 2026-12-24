@@ -4,11 +4,11 @@ import { countLabel } from "@checkstack/common";
 import {
   HeartbeatStrip,
   KpiValue,
+  NO_VALUE,
   Panel,
   StatusGlyph,
   cn,
   formatRelativeTime,
-  TightText,
   useNow,
   formatClockTime,
 } from "@checkstack/ui";
@@ -17,6 +17,9 @@ import {
   toHeartbeatBuckets,
   wallKpiCells,
 } from "../logic/wall.logic";
+
+/** Up to this many systems get wide tiles. */
+const ROOMY_TILES_MAX = 16;
 
 /** Short enough that the minute never looks late. */
 const CLOCK_TICK_MS = 5000;
@@ -27,11 +30,9 @@ export const WallClock: React.FC = () => {
   return (
     <time
       dateTime={now.toISOString()}
-      className="font-mono text-wall font-bold leading-none numeric text-foreground"
+      className="text-wall font-bold leading-none numeric text-foreground"
     >
-      <TightText
-        text={formatClockTime({ value: now })}
-      />
+      {formatClockTime({ value: now })}
     </time>
   );
 };
@@ -41,8 +42,17 @@ export const WallFreshness: React.FC<{
   lastUpdatedAt: Date | undefined;
   pausedAt: Date | null;
   incomplete: boolean;
-}> = ({ lastUpdatedAt, pausedAt, incomplete }) => {
+  /** Only what is wrong: the frame around the wall already says how fresh it is. */
+  problemsOnly?: boolean;
+}> = ({ lastUpdatedAt, pausedAt, incomplete, problemsOnly = false }) => {
   const now = useNow({ intervalMs: 15_000 });
+  if (problemsOnly && !pausedAt) {
+    return incomplete ? (
+      <p className="text-sm text-status-degraded-text" role="status">
+        Some sources could not be read
+      </p>
+    ) : null;
+  }
   return (
     <p
       className={cn(
@@ -98,9 +108,10 @@ const WallTileCard: React.FC<{
 };
 
 /**
- * The wall screen (R3Wall): header with the scope and a big clock, a KPI row
- * (down / degraded / up, plus maintenance and no data when present), then
- * one tile per system, worst first, each with a state line and a 6-hour
+ * The wall screen (R3Wall): header with the scope and a big clock (unless the
+ * frame around it brings one), a KPI row (down / degraded / up, plus
+ * maintenance and no data when present; a dash while nothing is known yet),
+ * then one tile per system, worst first, each with a state line and a 6-hour
  * heartbeat strip. Static: nothing animates (the clock only re-renders text).
  * Used by the signed-in kiosk wall and the anonymous wall-link page.
  */
@@ -110,9 +121,14 @@ export const WallView: React.FC<{
   lastUpdatedAt: Date | undefined;
   /** Set when fresh data stopped arriving ("Paused at 14:22"). */
   pausedAt: Date | null;
-}> = ({ snapshot, lastUpdatedAt, pausedAt }) => {
+  /** The kiosk frame shows the clock and the freshness: do not repeat them. */
+  framed?: boolean;
+}> = ({ snapshot, lastUpdatedAt, pausedAt, framed = false }) => {
   const now = useNow({ intervalMs: 30_000 });
-  const cells = wallKpiCells({ kpis: snapshot.kpis });
+  const cells = wallKpiCells({
+    kpis: snapshot.kpis,
+    known: lastUpdatedAt !== undefined,
+  });
   return (
     <div className="flex flex-col gap-5" data-testid="wall-view">
       <header className="flex flex-wrap items-end justify-between gap-4">
@@ -124,9 +140,10 @@ export const WallView: React.FC<{
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
             incomplete={snapshot.incomplete}
+            problemsOnly={framed}
           />
         </div>
-        <WallClock />
+        {!framed && <WallClock />}
       </header>
 
       {/* ui-kit-allow: raw-dl the kiosk KPI row is wall-scale typography (KpiValue size wall), not a label/value fact grid */}
@@ -135,7 +152,7 @@ export const WallView: React.FC<{
           <div key={cell.status} className="flex flex-col gap-1">
             <dt className="text-sm text-muted-foreground">{cell.label}</dt>
             <dd>
-              <KpiValue size="wall" value={cell.value} status={cell.status} />
+              <KpiValue size="wall" value={cell.value ?? NO_VALUE} status={cell.status} />
             </dd>
           </div>
         ))}
@@ -146,7 +163,15 @@ export const WallView: React.FC<{
           No systems in this wall.
         </Panel>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(16rem,1fr))] gap-3">
+        // Many systems get smaller tiles: nobody can scroll a TV.
+        <ul
+          className={cn(
+            "grid gap-3",
+            snapshot.tiles.length > ROOMY_TILES_MAX
+              ? "grid-cols-[repeat(auto-fill,minmax(12rem,1fr))]"
+              : "grid-cols-[repeat(auto-fill,minmax(16rem,1fr))]",
+          )}
+        >
           {snapshot.tiles.map((tile) => (
             <WallTileCard
               key={tile.key}

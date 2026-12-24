@@ -24,7 +24,7 @@ export async function listSystemIdsWithoutOwner({
 }
 
 /**
- * Home's "without owner" gap: systems of the scope that no team owns (no
+ * Home's "without owning team" gap: systems of the scope that no team owns (no
  * owner-team relation on the system). One batched relation read per 2000
  * systems, never one per system. Triage links it to the systems list filtered
  * to exactly these systems (`?coverage=catalog.no-owner`).
@@ -36,7 +36,7 @@ export function createNoOwnerCoverageGap({
 }): TriageCoverageGap {
   return {
     id: "catalog.no-owner",
-    label: "without owner",
+    label: "without owning team",
     order: 10,
     describe: async ({ systemIds }) => ({
       systemIds: await listSystemIdsWithoutOwner({ authClient, systemIds }),

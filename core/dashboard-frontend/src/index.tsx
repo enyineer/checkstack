@@ -44,7 +44,7 @@ export const dashboardPlugin = createFrontendPlugin({
       id: "system-health",
       order: 10,
       title: "System health",
-      description: "Fleet health overview and the systems that need attention",
+      description: "Health of all systems, and the ones that need attention",
       icon: HeartPulse,
       defaultSize: { w: 24, h: 14 },
       reads: [TriageApi.contract.getIssues],

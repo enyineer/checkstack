@@ -135,7 +135,7 @@ import { catalogContract } from "@checkstack/catalog-common";
   gate={{ procedure: catalogContract.createSystem }}
   readOnly={{ description: "Systems are what you monitor." }}
   title="Welcome to Checkstack"
-  description="Create a system, then attach a health check to it."
+  description="Add a system, then a health check for it."
   action={{ label: "Open systems", onClick: openSystems }}
 />
 ```

@@ -1,5 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
-import { afterEach, describe, expect, it } from "bun:test";
+import { testPluginMetadata } from "@checkstack/common";
+import { hostPluginRegistry } from "@checkstack/frontend-api/host";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { fireEvent } from "@testing-library/react";
 import {
   cleanup,
@@ -11,18 +13,24 @@ import {
 } from "@checkstack/test-utils-frontend";
 import { authApiRef, defaultAuthApi } from "@checkstack/auth-frontend/api";
 import { ProblemsApi } from "@checkstack/problems-common";
-import { TriageApi, triageAccess } from "@checkstack/triage-common";
-import { TipsApi } from "@checkstack/tips-common";
+import { TriageApi, TriageNoSystemsSlot, triageAccess } from "@checkstack/triage-common";
 import {
   GlobalScopeContext,
+  createFrontendPlugin,
+  createSlotExtension,
   useHomeAttention,
   useHomeTopSettled,
   type GlobalScopeController,
 } from "@checkstack/frontend-api";
 import { makeGroup, makeIssuesOutput } from "../testing/fixtures";
+import { HomeStateReporter } from "../components/HomeStateReporter";
 import { HomeTriagePage } from "./HomeTriagePage";
 
-afterEach(() => cleanup());
+beforeEach(() => hostPluginRegistry.reset());
+afterEach(() => {
+  cleanup();
+  hostPluginRegistry.reset();
+});
 
 const signedIn = provideApi(authApiRef, {
   ...defaultAuthApi,
@@ -104,7 +112,7 @@ const problemsApi = mockApi(ProblemsApi, {
 });
 
 describe("Home triage queue", () => {
-  it("shows a failed issues read as 'Could not check' with a Retry, never zeros or all clear", async () => {
+  it("says 'couldn\'t check' at the first failed read, with a way to try again, never zeros or all clear", async () => {
     const view = await renderPlugin({
       ui: home,
       as: userPersona({ rules: [issuesRule] }),
@@ -120,8 +128,8 @@ describe("Home triage queue", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not check")).toBeTruthy();
-    expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(await view.findByText("Couldn't check, trying again")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Try again" })).toBeTruthy();
     expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
     expect(view.queryByText(/systems you can see are up/)).toBeNull();
     expect(view.queryByText("No problems found")).toBeNull();
@@ -208,10 +216,10 @@ describe("Home triage queue", () => {
     expect(view.getByText("Anomalies are hidden by your role")).toBeTruthy();
     expect(view.getByText("ask an admin")).toBeTruthy();
     expect(view.getByText("Traces could not be checked")).toBeTruthy();
-    expect(view.getByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
-  it("reports red to the shell for a Down system and shows the verdict counts", async () => {
+  it("reports red to the shell for a Down system and shows the verdict sentence", async () => {
     const view = await renderPlugin({
       ui: home,
       as: userPersona({ rules: [issuesRule] }),
@@ -227,12 +235,14 @@ describe("Home triage queue", () => {
       ],
     });
     const bar = await view.findByRole("group", { name: "Health verdict" });
-    expect(bar.textContent).toContain("Down1");
+    expect(bar.textContent).toContain("1 system down");
     expect(bar.textContent).toContain("11Up");
     expect(view.getByTestId("attention").textContent).toBe("true/true");
     expect(view.getByTestId("settled").textContent).toBe("true");
     expect(view.getByRole("heading", { level: 1 }).textContent).toBe("Home");
     expect(view.getByText("Showing all systems (12)")).toBeTruthy();
+    // One scope only: nothing to switch.
+    expect(view.queryByRole("radiogroup", { name: "Scope" })).toBeNull();
     // The freshness lives once, in the top bar, not in the page header.
     expect(view.queryByText(/Updated/)).toBeNull();
   });
@@ -256,14 +266,14 @@ describe("Home triage queue", () => {
         }),
       ],
     });
-    fireEvent.click(await view.findByRole("button", { name: "Retry" }));
+    fireEvent.click(await view.findByRole("button", { name: "Try again" }));
     expect(await view.findByText("All 2 systems you can see are up")).toBeTruthy();
   });
 
   it("keeps a row the user closed closed after a failed read swaps the queue out and back", async () => {
     // One system (<= 2 rows start expanded). The user closes it; switching the
     // scope then fails once, which replaces the whole queue with the error
-    // frame. After Retry the queue is a NEW component: the user's choice must
+    // frame. After that the queue is a NEW component: the user's choice must
     // survive it (it used to reset, so the row re-opened and "could not be
     // closed").
     const one = makeIssuesOutput({
@@ -299,7 +309,7 @@ describe("Home triage queue", () => {
 
     networkDown = true;
     fireEvent.click(view.getByRole("radio", { name: "My teams" }));
-    const retry = await view.findByRole("button", { name: "Retry" });
+    const retry = await view.findByRole("button", { name: "Try again" });
     expect(view.queryByRole("button", { name: /details of checkout-api/ })).toBeNull();
     networkDown = false;
     fireEvent.click(retry);
@@ -307,44 +317,102 @@ describe("Home triage queue", () => {
   });
 
   describe("a fresh instance (no systems)", () => {
-    const emptyIssues = makeIssuesOutput({
-      groups: [],
-      healthy: { count: 0, noData: 0 },
-    });
-    const renderEmpty = async ({ dismissed }: { dismissed: string[] }) =>
+    const renderEmpty = () =>
       renderPlugin({
         ui: home,
         as: userPersona({ rules: [issuesRule] }),
         overrides: [signedIn],
         apis: [
           problemsApi,
-          mockApi(TipsApi, {
-            listDismissed: async () => ({
-              dismissed: dismissed.map((tipId) => ({
-                tipId,
-                dismissedAt: new Date("2026-12-01T00:00:00Z"),
-              })),
-            }),
-          }),
           mockApi(TriageApi, {
             getHomePreferences: async () => noPreferences,
             getMyTasks: async () => noTasks,
-            getIssues: async () => emptyIssues,
+            getIssues: async () =>
+              makeIssuesOutput({ groups: [], healthy: { count: 0, noData: 0 } }),
           }),
         ],
       });
 
-    it("folds 'No systems yet' into the Get started checklist while it is on the page", async () => {
-      const view = await renderEmpty({ dismissed: [] });
-      await view.findByRole("group", { name: "Health verdict" });
-      await new Promise((resolve) => setTimeout(resolve, 50));
+    it("starts with the catalog's welcome and no verdict, count or zero", async () => {
+      hostPluginRegistry.register(
+        createFrontendPlugin({
+          metadata: testPluginMetadata({ pluginId: "welcome" }),
+          extensions: [
+            createSlotExtension(TriageNoSystemsSlot, {
+              id: "welcome.card",
+              component: () => <p>Welcome to Checkstack</p>,
+            }),
+          ],
+        }),
+      );
+      const view = await renderEmpty();
+      expect(await view.findByText("Welcome to Checkstack")).toBeTruthy();
+      expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
+      expect(view.container.textContent).not.toMatch(/\b0\b/);
       expect(view.queryByText(/No systems yet/)).toBeNull();
     });
 
-    it("keeps saying 'No systems yet' once the checklist is dismissed", async () => {
-      const view = await renderEmpty({ dismissed: ["tips.home-get-started"] });
+    it("says it in one line when no plugin fills the welcome", async () => {
+      const view = await renderEmpty();
       expect(await view.findByText(/No systems yet/)).toBeTruthy();
+      expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
     });
+  });
+
+  it("settles when every read fails: no request storm, and the error stays (LATE-8)", async () => {
+    const fail = async () => {
+      throw new Error("backend down");
+    };
+    const view = await renderPlugin({
+      ui: (
+        <>
+          <HomeStateReporter />
+          {home}
+        </>
+      ),
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        mockApi(ProblemsApi, { listProblems: fail }),
+        mockApi(TriageApi, {
+          getHomePreferences: fail,
+          recordHomeVisit: fail,
+          getMyTasks: fail,
+          getIssues: fail,
+        }),
+      ],
+    });
+    expect(await view.findByText("Couldn't check, trying again")).toBeTruthy();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const sent = view.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(view.calls.length).toBe(sent);
+    expect(view.getByText("Couldn't check, trying again")).toBeTruthy();
+    expect(view.getByRole("button", { name: "Try again" })).toBeTruthy();
+    // One try each: the bar never waits for silent retries.
+    expect(view.calls.filter((call) => call.procedure === "getIssues")).toHaveLength(1);
+  });
+
+  it("loads the list in the default scope when only the preferences fail", async () => {
+    const view = await renderPlugin({
+      ui: home,
+      as: userPersona({ rules: [issuesRule] }),
+      overrides: [signedIn],
+      apis: [
+        problemsApi,
+        mockApi(TriageApi, {
+          getHomePreferences: async () => {
+            throw new Error("boom");
+          },
+          getMyTasks: async () => noTasks,
+          getIssues: async ({ scope }) => {
+            expect(scope).toBeUndefined();
+            return makeIssuesOutput({ groups: [makeGroup()] });
+          },
+        }),
+      ],
+    });
+    expect(await view.findByRole("link", { name: "checkout-api" })).toBeTruthy();
   });
 
   it("renders nothing and calls nothing for a caller who may not read the queue", async () => {

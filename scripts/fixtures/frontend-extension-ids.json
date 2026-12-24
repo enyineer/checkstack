@@ -149,6 +149,9 @@
     "tips.tour.chapters": [
       "catalog.tour"
     ],
+    "triage.home.no-systems": [
+      "catalog.home-welcome"
+    ],
     "triage.home.owner-assign": [
       "catalog.triage-owner-assign"
     ],
@@ -344,9 +347,6 @@
     ],
     "catalog.system-tabs": [
       "incident.system-tab.incidents"
-    ],
-    "core.home.attention-insert": [
-      "incident.home-active-incidents"
     ],
     "core.shell.headless": [
       "incident.mention-registrar"

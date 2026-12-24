@@ -90,6 +90,17 @@ describe("getStartedView by access", () => {
   });
 });
 
+describe("getStartedView while a step is unknown (LATE-13)", () => {
+  it("stays away: a failed read must not tell a person with 20 systems to add one", () => {
+    const view = getStartedView({
+      ...base,
+      steps: [{ ...step("add-system"), unknown: true }, step("attach-check", false)],
+      accountCreatedAt: daysAgo(1),
+    });
+    expect(view.visible).toBe(false);
+  });
+});
+
 describe("getStartedView steps", () => {
   it("lists at most 5 and counts progress over those", () => {
     const many = Array.from({ length: 8 }, (_, index) => step(`s${index}`, index < 2));

@@ -2,6 +2,7 @@ import type {
   GetIssuesOutput,
   TriageGroup,
   TriageIssue,
+  TriageSpanningIssue,
 } from "@checkstack/triage-common";
 
 /** Test fixtures for Home's triage table (tests only). */
@@ -50,10 +51,45 @@ export const makeGroup = (overrides: Partial<TriageGroup> = {}): TriageGroup => 
   ...overrides,
 });
 
+/** An incident as Home gets it: once, with the systems it covers. */
+export const makeSpanning = (
+  overrides: Partial<TriageSpanningIssue> = {},
+): TriageSpanningIssue => ({
+  id: "incident:inc-2",
+  source: "incident",
+  kind: "incident",
+  kindLabel: "Incident",
+  severity: "critical",
+  severityLabel: "Critical",
+  status: "down",
+  title: "Checkout is failing",
+  reference: "INC-2",
+  since: minutesAgo(44),
+  updatedAt: minutesAgo(5),
+  href: "/incident/inc-2",
+  actionLabel: "View incident",
+  systems: [{ id: "s1", name: "checkout-api" }],
+  systemCount: 1,
+  inScope: true,
+  acknowledgement: null,
+  ...overrides,
+});
+
+export const makeAcknowledgement = (
+  overrides: Partial<NonNullable<TriageGroup["acknowledgement"]>> = {},
+): NonNullable<TriageGroup["acknowledgement"]> => ({
+  byUserId: "u1",
+  byName: "Alex Rivera",
+  at: minutesAgo(44),
+  note: null,
+  ...overrides,
+});
+
 export const makeIssuesOutput = (
   overrides: Partial<GetIssuesOutput> = {},
 ): GetIssuesOutput => ({
   groups: [],
+  spanningIssues: [],
   healthy: { count: 18, noData: 0 },
   totals: { issues: 0, systems: 0, folded: 0 },
   snoozed: 0,

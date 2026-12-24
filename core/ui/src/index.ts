@@ -31,6 +31,7 @@ export {
   type SectionCardProps,
   SectionCardRow,
   type SectionCardRowProps,
+  ShowMoreRow,
   SectionCardSkeleton,
   SectionCardSkeletonRows,
   SectionCardSubheading,
@@ -698,7 +699,6 @@ export {
 } from "./tokens/color";
 export * from "./components/FactList";
 export {
-  SHELL_STICKY_TOP_CLASS,
   type ShellScrollDocument,
   type ShellScrollMetrics,
   getShellScrollElement,
