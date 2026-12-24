@@ -58,6 +58,9 @@ export const GuestPresetSchema = z.object({
   title: z.string(),
   description: z.string(),
   capabilityIds: z.array(CapabilityIdSchema),
+  extraRules: z
+    .array(RuleIdSchema)
+    .describe("Access rules to set as `extraRules` of the Anonymous role together with the capabilities."),
 });
 
 export const CapabilityCatalogSchema = z.object({
@@ -68,7 +71,7 @@ export const CapabilityCatalogSchema = z.object({
   presets: z.array(PresetRoleCatalogEntrySchema),
   guestPresets: z
     .array(GuestPresetSchema)
-    .describe("Goals for the Anonymous role; applying one sets its capabilities."),
+    .describe("Goals for the Anonymous role; applying one sets exactly its capabilities and its extra rules."),
 });
 
 export const RoleCapabilitiesSchema = z.object({

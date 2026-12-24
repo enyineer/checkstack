@@ -28,7 +28,7 @@ What you built around Checkstack keeps working too: bookmarks and links in old m
 
 ## What works differently
 
-- **Guests see nothing by default.** Visitors who are not signed in keep published status pages, wall links and public dashboards. What else they may see is your choice under **Settings > Organization > Teams and access > Visitors**.
+- **Guests see nothing by default.** Visitors who are not signed in keep published status pages, wall links and public dashboards. If you had taken one of these away from them, it stays closed. The page **Settings > Organization > Teams and access > Visitors** lists what is open to them, and there you choose what else they may see, or nothing at all.
 - **Roles are built from capabilities.** Every custom role keeps what it could do. A few permissions were merged, so a role that held one part of "create, change and delete roles" holds all of it.
 - **A team's role on a system covers what belongs to it**, and a private system hides its incidents, maintenances, checks and SLOs from everybody else. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/).
 - **A first sign-in through LDAP, SAML or GitHub is never connected to an existing person by email alone.** That person or an administrator approves it once. People who signed in that way before are not affected. See [Connect sign-in methods](/checkstack/user-guide/guides/connect-sign-in-methods/).

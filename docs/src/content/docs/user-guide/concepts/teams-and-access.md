@@ -57,18 +57,23 @@ You can only give out access you hold yourself. A permission you do not have is 
 
 ### Visitors who are not signed in
 
-What visitors see is opt-in. A visitor who is not signed in sees no systems, health, incidents, maintenances, SLOs or anomalies until an admin grants capabilities to the Anonymous role. Only capabilities marked guest-safe can be granted to it, and private systems stay hidden from guests whatever the role holds. Published status pages, public dashboards and wall links open for guests only while the Anonymous role holds the matching capability (View published status pages, View public dashboards, View wall screens); the choice **Nothing** switches them off too.
+A new instance opens three things to visitors, because somebody publishes or shares each of them on purpose: published status pages, public dashboards and wall screens. This is the choice **Published pages only**. Visitors see no systems, health, incidents, maintenances, SLOs or anomalies until you choose more. They can only get permissions that are safe for them, and private systems stay hidden from them whatever you choose.
 
 Manage it under **Settings > Organization > Teams and access > Visitors** (`/settings/access/guests`). Pick one of the cards, or **Choose yourself** to tick single permissions, then click **Save changes**. A review shows what visitors gain and lose before anything takes effect.
 
 | Choice | What visitors see |
 |--------|-------------------|
-| Nothing | Nothing. Published status pages and wall links stop opening for people who are not signed in. |
-| Published pages only | Published status pages and wall screens shared by link. Nothing else. |
-| Systems and their health | All systems, how they are doing and what is wrong with them: systems, health status, dependencies, anomalies and current issues. |
-| Status overview | The full status picture: the above plus incidents, maintenances and SLOs, published status pages, public dashboards and wall screens. |
+| Nothing | The sign-in page. Published status pages, public dashboards and wall screens close for them too. |
+| Published pages only | Published status pages, public dashboards and wall screens they have a link to. Nothing else. This is the default. |
+| Systems and their health | The above plus all systems, how they are doing and what is wrong with them: systems, health status, dependencies, anomalies and current issues. |
+| Status overview | The full status picture: the above plus incidents, maintenances and SLOs. |
 
-**What this means** lists what a visitor sees with your choice, by area. **Choose yourself** offers only permissions visitors may have. To **see it as a visitor**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
+> [!WARNING]
+> **Nothing** also closes status pages that you published, on your own domain too. They stay published, but only people who are signed in can open them. Visitors are asked to sign in instead.
+
+**What this means** lists everything a visitor can open with your choice, by area, whether it is open by default or because you chose it. **Choose yourself** offers only permissions visitors may have. **View public dashboards** normally comes with **View systems**; the list below the permissions lets you open public dashboards without it, as the default does.
+
+Your choice is complete and stays as it is. Once you have saved one, no restart, no new version and no plugin you install later opens anything else to visitors. As long as you have never chosen, a newly installed plugin may open what it publishes on purpose, and the Visitors page lists it at once. To **see it as a visitor**, open the home address in a private window (or sign out): you see exactly what a visitor sees. The page shows the address with a copy button.
 
 A guest whose Anonymous role holds **View problems** sees Home's "Needs attention" list with current issues of public systems (no detail text, owners or acknowledgements), and one that holds **View dependencies** sees the dependency map; a guest without them keeps the sign-in card on Home. The sidebar hides every page the visitor's role cannot open, and live updates reach a guest only for data the Anonymous role may read.
 

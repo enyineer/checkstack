@@ -4,8 +4,8 @@ import {
   defineCapabilities,
   isRuleGranted,
   rulesForCapabilities, testPluginMetadata } from "@checkstack/common";
+import { coverRulesWithCapabilities } from "@checkstack/auth-common";
 import {
-  coverRulesWithCapabilities,
   isUsersRoleUncustomized,
   planRoleConversion,
   type RoleConversionInput,

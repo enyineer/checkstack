@@ -10,7 +10,9 @@ import {
   PublicMessage,
   PublicShell,
   PublicSkeleton,
+  PublicSignIn,
   PublicUnavailable,
+  isPageClosed,
 } from "./PublicShell";
 
 /**
@@ -43,7 +45,15 @@ export const DetailShell: React.FC<
   DetailPageRef & { children: React.ReactNode }
 > = ({ children, slug, backHref }) => {
   const client = usePluginClient(StatusPageApi);
-  const page = readyData(client.getPublishedStatusPage.useGatedQuery({ slug }));
+  const read = client.getPublishedStatusPage.useGatedQuery({ slug });
+  if (isPageClosed(read)) {
+    return (
+      <PublicShell>
+        <PublicSignIn />
+      </PublicShell>
+    );
+  }
+  const page = readyData(read);
   return (
     <PublicShell homeHref={backHref} {...(page ? { identity: page } : {})}>
       <PublicBackLink href={backHref} />

@@ -1,6 +1,6 @@
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { resolveRoute } from "@checkstack/common";
-import { authRoutes, GUEST_ACCESS_PRESETS } from "@checkstack/auth-common";
+import { authRoutes, GUEST_ACCESS_PRESETS, PUBLISHED_CAPABILITY_IDS } from "@checkstack/auth-common";
 import type { UpgradeNotice } from "@checkstack/updates-backend-api";
 import { and, count, eq, inArray, ne, sql } from "drizzle-orm";
 import * as schema from "./schema";
@@ -8,7 +8,9 @@ import { ADMIN_ROLE_ID, ANONYMOUS_ROLE_ID } from "./role-ids";
 
 /** What a guest needs to look around: anything beyond published pages and walls. */
 export const BROWSING_CAPABILITY_IDS =
-  GUEST_ACCESS_PRESETS.find((preset) => preset.id === "degraded-systems")?.capabilityIds.slice() ?? [];
+  GUEST_ACCESS_PRESETS.find((preset) => preset.id === "degraded-systems")?.capabilityIds.filter(
+    (id) => !PUBLISHED_CAPABILITY_IDS.includes(id),
+  ) ?? [];
 
 const section = (id: string): string =>
   resolveRoute(authRoutes.routes.accessSection, { section: id });

@@ -161,7 +161,12 @@ describe.skipIf(!isIntegrationEnabled())("access model migration (real Postgres)
       resolve(migrationsFolder, "0024_dusty_shiver_man.sql"),
       "utf8",
     );
-    for (const statement of `${file}--> statement-breakpoint${superseded}`
+    const chosen = readFileSync(
+      resolve(migrationsFolder, "0026_chubby_donald_blake.sql"),
+      "utf8",
+    );
+    for (const statement of [file, superseded, chosen]
+      .join("--> statement-breakpoint")
       .replaceAll('"public".', "")
       .split("--> statement-breakpoint")) {
       if (statement.trim() !== "") await pool.query(statement);

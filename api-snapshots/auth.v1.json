@@ -1824,6 +1824,14 @@
                 "description": {
                   "type": "string"
                 },
+                "extraRules": {
+                  "items": {
+                    "maxLength": 300,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
                 "id": {
                   "type": "string"
                 },
@@ -1835,7 +1843,8 @@
                 "id",
                 "title",
                 "description",
-                "capabilityIds"
+                "capabilityIds",
+                "extraRules"
               ],
               "type": "object"
             },

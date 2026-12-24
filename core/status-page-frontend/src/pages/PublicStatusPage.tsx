@@ -26,7 +26,9 @@ import {
   PublicMessage,
   PublicShell,
   PublicSkeleton,
+  PublicSignIn,
   PublicUnavailable,
+  isPageClosed,
 } from "../public-kit/PublicShell";
 import { usePublicMentions } from "../public-kit/use-public-mentions";
 import { buildInAppDetailHref } from "../public-kit/public-detail-href";
@@ -152,6 +154,15 @@ export const PublicStatusPageView: React.FC<{
     return (
       <PublicShell>
         <PublicSkeleton kind="page" />
+      </PublicShell>
+    );
+  }
+
+  if (isPageClosed(read)) {
+    return (
+      <PublicShell>
+        {notice}
+        <PublicSignIn />
       </PublicShell>
     );
   }

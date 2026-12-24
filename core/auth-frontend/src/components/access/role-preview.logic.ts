@@ -155,6 +155,12 @@ export function buildRoleDiffModel({
 }): RoleDiffModel {
   const gained = groupCapabilities({ ids: preview.diff.gainedCapabilities, catalog });
   const lost = groupCapabilities({ ids: preview.diff.lostCapabilities, catalog });
+  // A rule of a listed permission is not news; only the others are named apart.
+  const index = catalogEntryIndex({ catalog });
+  const unnamed = ({ rules, capabilityIds }: { rules: readonly string[]; capabilityIds: readonly string[] }) => {
+    const named = new Set(capabilityIds.flatMap((id) => index.get(id)?.ruleIds ?? []));
+    return rules.filter((rule) => !named.has(rule));
+  };
   const noAccessChange =
     preview.diff.gainedCapabilities.length === 0 &&
     preview.diff.lostCapabilities.length === 0 &&
@@ -165,8 +171,14 @@ export function buildRoleDiffModel({
     headline: preview.summary,
     gained,
     lost,
-    gainedRules: preview.diff.gainedRules,
-    lostRules: preview.diff.lostRules,
+    gainedRules: unnamed({
+      rules: preview.diff.gainedRules,
+      capabilityIds: preview.diff.gainedCapabilities,
+    }),
+    lostRules: unnamed({
+      rules: preview.diff.lostRules,
+      capabilityIds: preview.diff.lostCapabilities,
+    }),
     affectedText: describeAffected({ affected: preview.affected, isNew }),
     warnings: preview.warnings,
     issues: preview.issues.map((issue) => ({

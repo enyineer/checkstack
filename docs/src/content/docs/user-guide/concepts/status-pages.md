@@ -54,7 +54,7 @@ The **Custom domain** and **Email updates** sections are not part of the draft. 
 
 ## What visitors see
 
-Visitors need no account and see only what you published. Every system has one status, with a word and a sign of its own:
+Visitors need no account and see only what you published. An administrator can close all status pages for people who are not signed in under **Settings > Organization > Teams and access > Visitors**; visitors are then asked to sign in. Every system has one status, with a word and a sign of its own:
 
 | Status | Meaning |
 |--------|---------|

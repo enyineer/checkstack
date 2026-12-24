@@ -9,6 +9,7 @@ import {
 } from "@checkstack/common";
 import {
   GUEST_ACCESS_PRESETS,
+  describeRuleAccess,
   diffRoleAccess,
   effectiveRulesForRole,
   holdsCapability,
@@ -110,6 +111,9 @@ export function buildCapabilityCatalog({
       title: preset.title,
       description: preset.description,
       capabilityIds: [...preset.capabilityIds],
+      extraRules: preset.extraRules.filter((rule) =>
+        registry.some((capability) => capability.ruleIds.includes(rule)),
+      ),
     })),
   };
 }
@@ -287,6 +291,27 @@ function summarizeAccess({
   };
 }
 
+/**
+ * The same access, also naming the capabilities that raw rules open. A public
+ * default is a raw rule: without this, taking it away would lose "nothing" and
+ * granting its capability would gain something people already have.
+ */
+function withOpenedCapabilities({
+  access,
+  registry,
+}: {
+  access: { effectiveCapabilityIds: string[]; rules: string[] };
+  registry: readonly CapabilityDefinition[];
+}): { effectiveCapabilityIds: string[]; rules: string[] } {
+  const { capabilityIds } = describeRuleAccess({ rules: access.rules, registry });
+  return {
+    effectiveCapabilityIds: [
+      ...new Set([...access.effectiveCapabilityIds, ...capabilityIds]),
+    ].toSorted(),
+    rules: access.rules,
+  };
+}
+
 function titleList({
   ids,
   registry,
@@ -399,9 +424,15 @@ export async function previewRoleChange({
     existingExtraRules: current.extraRules,
   });
 
-  const before = summarizeAccess({ draft: current, registry });
   const after = summarizeAccess({ draft: next, registry });
-  const diff = diffRoleAccess({ before, after, registry });
+  const diff = diffRoleAccess({
+    before: withOpenedCapabilities({
+      access: summarizeAccess({ draft: current, registry }),
+      registry,
+    }),
+    after: withOpenedCapabilities({ access: after, registry }),
+    registry,
+  });
   const affected = record
     ? await repository.countMembers({ roleId: record.id })
     : { users: 0, applications: 0 };

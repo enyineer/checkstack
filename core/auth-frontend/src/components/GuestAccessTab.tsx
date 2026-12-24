@@ -1,8 +1,11 @@
 import React, { useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import {
+  Checkbox,
   CopyableValue,
+  DefinitionName,
   FormRow,
+  Label,
   OptionCard,
   OptionCardGroup,
   Panel,
@@ -12,6 +15,7 @@ import {
   SettingsSection,
 } from "@checkstack/ui";
 import { accessApiRef, readyData, useApi } from "@checkstack/frontend-api";
+import { isRuleGranted } from "@checkstack/common";
 import { AuthApi, type RoleDto } from "@checkstack/auth-common";
 import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
 import { useAccessRules } from "../hooks/useAccessRules";
@@ -20,14 +24,18 @@ import { RoleChangeDiffDialog } from "./access/RoleChangeDiffDialog";
 import { useRoleReviewFlow } from "./access/useRoleReviewFlow";
 import {
   buildCapabilityMatrix,
+  describeLock,
   effectiveOf,
 } from "./access/capability-matrix.logic";
 import {
-  buildGuestAreas,
+  describeGuestAccess,
   guestAccessDirty,
-  guestChoiceOf,
   guestDraft,
-  type GuestChoice,
+  guestSingleOptions,
+  rulesOfGuestDraft,
+  storedGuestSelection,
+  type GuestSelection,
+  type GuestSingleOption,
 } from "./access/guest-access.logic";
 
 export interface GuestAccessTabProps {
@@ -56,18 +64,12 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
   const flow = useRoleReviewFlow({ catalog });
 
   // `undefined` while nothing was changed: the page then shows what is stored.
-  const [edited, setEdited] = useState<{
-    choice: GuestChoice;
-    selected: ReadonlySet<string>;
-  }>();
+  const [edited, setEdited] = useState<GuestSelection>();
 
   const stored = useMemo(
     () =>
-      catalog
-        ? {
-            choice: guestChoiceOf({ catalog, role: anonymous }),
-            selected: new Set(anonymous?.capabilities.added) as ReadonlySet<string>,
-          }
+      catalog && anonymous
+        ? storedGuestSelection({ catalog, role: anonymous })
         : undefined,
     [catalog, anonymous],
   );
@@ -75,17 +77,17 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
 
   const sections = useMemo(
     () =>
-      catalog && current?.choice === "custom"
+      catalog && stored && current?.choice === "custom"
         ? buildCapabilityMatrix({
             catalog,
             selected: current.selected,
-            initialEffective: new Set(anonymous?.capabilities.effective),
+            initialEffective: effectiveOf({ selected: stored.selected, catalog }),
             held: rulesLoading ? undefined : accessRules,
             guestOnly: true,
             readOnly: !canUpdate.allowed,
           })
         : [],
-    [catalog, current, anonymous, rulesLoading, accessRules, canUpdate.allowed],
+    [catalog, current, stored, rulesLoading, accessRules, canUpdate.allowed],
   );
 
   if (!canReadRoles) {
@@ -104,15 +106,16 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
       />
     );
   }
-  if (!catalog || !anonymous || !current) {
+  if (!catalog || !anonymous || !stored || !current) {
     return <Spinner label="Loading what visitors can see..." />;
   }
 
-  const draft = guestDraft({ ...current, catalog, role: anonymous });
-  const areas = buildGuestAreas({
+  const draft = guestDraft({ selection: current, catalog });
+  const { areas, otherRules } = describeGuestAccess({
     catalog,
-    effectiveIds: [...effectiveOf({ selected: draft.addedCapabilities, catalog })],
+    rules: rulesOfGuestDraft({ draft, catalog }),
   });
+  const singles = guestSingleOptions({ catalog, stored, current });
   const save = () =>
     void flow.review({
       roleId: anonymous.id,
@@ -140,20 +143,22 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
             columns={2}
             value={current.choice}
             onValueChange={(choice) =>
-              setEdited({
-                choice,
+              setEdited(
                 // Choosing by hand starts from what is chosen now.
-                selected:
-                  choice === "custom" && current.choice !== "custom"
-                    ? new Set(draft.addedCapabilities)
-                    : current.selected,
-              })
+                choice === "custom" && current.choice !== "custom"
+                  ? {
+                      choice,
+                      selected: new Set(draft.addedCapabilities),
+                      extraRules: new Set(draft.extraRules),
+                    }
+                  : { ...current, choice },
+              )
             }
           >
             <OptionCard
               value="none"
               title="Nothing"
-              description="They only see the sign-in page. Links to published status pages and wall screens stop working for them."
+              description="They only see the sign-in page. This also closes published status pages, public dashboards and wall screens for them."
               descriptionAs="description"
               disabled={!canUpdate.allowed}
             />
@@ -180,8 +185,33 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
               idPrefix="guest-cap"
               sections={sections}
               selected={current.selected}
-              onSelectedChange={(selected) => setEdited({ choice: "custom", selected })}
+              onSelectedChange={(selected) => setEdited({ ...current, selected })}
             />
+          )}
+          {current.choice === "custom" && singles.length > 0 && (
+            <FormRow label="Only this, without what it normally includes" group>
+              <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+                {singles.map((option) => (
+                  <SingleOptionRow
+                    key={option.ruleId}
+                    option={option}
+                    checked={current.extraRules.has(option.ruleId)}
+                    disabled={!canUpdate.allowed}
+                    grantable={
+                      rulesLoading ||
+                      anonymous.accessRules.includes(option.ruleId) ||
+                      isRuleGranted({ granted: accessRules, rule: option.ruleId })
+                    }
+                    onCheckedChange={(checked) => {
+                      const extraRules = new Set(current.extraRules);
+                      if (checked) extraRules.add(option.ruleId);
+                      else extraRules.delete(option.ruleId);
+                      setEdited({ ...current, extraRules });
+                    }}
+                  />
+                ))}
+              </ul>
+            </FormRow>
           )}
           {canUpdate.allowed && (
             <SettingsSaveBar
@@ -197,9 +227,10 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
       {current.choice !== "custom" && (
         <SettingsSection id="what-this-means" title="What this means">
           <div className="flex flex-col gap-4">
-            {areas.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                Visitors only see the sign-in page.
+            {areas.length === 0 && otherRules.length === 0 ? (
+              <p className="max-w-prose text-sm text-muted-foreground">
+                Visitors only see the sign-in page. Status pages you published
+                stay published, but only people who are signed in can open them.
               </p>
             ) : (
               <ul className="grid gap-3 sm:grid-cols-2">
@@ -221,6 +252,24 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
                     </ul>
                   </Panel>
                 ))}
+                {otherRules.length > 0 && (
+                  <Panel as="li">
+                    <p className="text-sm font-semibold text-foreground">
+                      Detailed permissions
+                    </p>
+                    <ul className="mt-1 flex flex-col gap-0.5">
+                      {otherRules.map((rule) => (
+                        <li
+                          key={rule}
+                          className="flex items-start gap-1.5 text-xs text-muted-foreground"
+                        >
+                          <Check className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+                          <DefinitionName namespace="accessRule" id={rule} />
+                        </li>
+                      ))}
+                    </ul>
+                  </Panel>
+                )}
               </ul>
             )}
             <FormRow
@@ -239,5 +288,51 @@ export const GuestAccessTab: React.FC<GuestAccessTabProps> = ({
 
       <RoleChangeDiffDialog {...flow.dialogProps} />
     </div>
+  );
+};
+
+/** One thing visitors can have on its own, ticked apart from the permissions. */
+const SingleOptionRow: React.FC<{
+  option: GuestSingleOption;
+  checked: boolean;
+  disabled: boolean;
+  /** False when the administrator does not have it and so cannot give it. */
+  grantable: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}> = ({ option, checked, disabled, grantable, onCheckedChange }) => {
+  const inputId = `guest-rule-${option.ruleId}`;
+  const title = option.title ?? "this";
+  const note = grantable
+    ? option.without.length > 0
+      ? `Without ${option.without.map((name) => `"${name}"`).join(" and ")}.`
+      : undefined
+    : describeLock({
+        lock: { kind: "escalation", missing: [{ id: option.ruleId, title }] },
+      });
+  return (
+    <li className="flex items-start gap-3 px-4 py-2.5">
+      <div className="pt-0.5">
+        <Checkbox
+          id={inputId}
+          checked={checked}
+          disabled={disabled || !grantable}
+          aria-describedby={note ? `${inputId}-note` : undefined}
+          onCheckedChange={onCheckedChange}
+        />
+      </div>
+      <div className="min-w-0 flex-1">
+        <Label
+          htmlFor={inputId}
+          className="leading-normal text-sm font-medium text-foreground"
+        >
+          {option.title ?? <DefinitionName namespace="accessRule" id={option.ruleId} />}
+        </Label>
+        {note && (
+          <p id={`${inputId}-note`} className="mt-0.5 text-xs text-muted-foreground">
+            {note}
+          </p>
+        )}
+      </div>
+    </li>
   );
 };

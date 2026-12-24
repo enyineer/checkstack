@@ -89,8 +89,9 @@ export async function seedSystemRoles({
  * - `seedSystemRoles` creates the built-in roles idempotently.
  * - `syncAccessRulesToDb` upserts every registered rule into `access_rule` (the
  *   FK target of raw role grants). With `fullSync` it also removes orphan rules
- *   (no longer registered by any plugin) and grants the public default rules to
- *   the `anonymous` role. The presets (Admin, Viewer, Responder, Editor) hold no
+ *   (no longer registered by any plugin). Until an administrator chooses what
+ *   visitors see, it grants the public default rules to the `anonymous` role
+ *   (see `grantPublicDefaults`). The presets (Admin, Viewer, Responder, Editor) hold no
  *   stored rule rows: they are computed live from the capability registry, so a
  *   new plugin's capabilities and rules appear in them with no sync.
  *
@@ -122,8 +123,8 @@ export async function syncAccessRulesToDb({
   }[];
   fullSync?: boolean;
   /**
-   * Shared auth cache. Only used on the `fullSync` path to evict `role -> rules`
-   * / anonymous entries when the sync actually mutates a role's grants.
+   * Shared auth cache, to evict `role -> rules` / anonymous entries when the
+   * sync actually mutates a role's grants.
    * Optional so boot-time callers without a cache still work.
    */
   authCache?: AuthCache;
@@ -143,9 +144,20 @@ export async function syncAccessRulesToDb({
       });
   }
 
-  // Only perform orphan cleanup and default sync when doing a full sync
-  // (i.e., when we have ALL access rules, not just one plugin's access rules from a hook)
+  // Orphans are only known when we have ALL access rules, not just those of one
+  // plugin from a hook. The public defaults of a plugin installed at runtime
+  // open right away, so what the Visitors page says does not change at a restart.
   if (!fullSync) {
+    const granted = await grantPublicDefaults({
+      database,
+      logger,
+      accessRules,
+      getCapabilities: getCapabilities ?? (() => []),
+    });
+    if (granted && authCache) {
+      await authCache.invalidateRoleAccessRules(ANONYMOUS_ROLE_ID);
+      await authCache.invalidateAnonymousAccessRules();
+    }
     return;
   }
 
@@ -188,8 +200,7 @@ export async function syncAccessRulesToDb({
     }
   }
 
-  // Sync public default access rules to anonymous role
-  const anonGrantsChanged = await syncPublicDefaultAccessRulesToAnonymousRole({
+  const anonGrantsChanged = await grantPublicDefaults({
     database,
     logger,
     accessRules,
@@ -210,13 +221,13 @@ export async function syncAccessRulesToDb({
 }
 
 /**
- * Sync public default access rules (isPublic=true) to the "anonymous" role.
- * Respects admin-disabled defaults stored in disabled_public_default_access_rule
- * table, and skips rules the role already holds through a capability (so a
- * converted role never gets the same grant twice). Returns whether any grant was
- * added (so the caller can evict the shared anonymous-access-rules cache).
+ * Open the public defaults (`isPublic` rules) to visitors, until an
+ * administrator has chosen what visitors see. That choice is complete: neither
+ * a later start nor a plugin installed afterwards adds anything to it. Rules the
+ * role already holds through a capability are left alone. Returns whether a
+ * grant was added (so the caller can evict the shared caches).
  */
-async function syncPublicDefaultAccessRulesToAnonymousRole({
+async function grantPublicDefaults({
   database,
   logger,
   accessRules,
@@ -227,50 +238,46 @@ async function syncPublicDefaultAccessRulesToAnonymousRole({
   accessRules: { id: string; isPublic?: boolean }[];
   getCapabilities: CapabilityRegistryProvider;
 }): Promise<boolean> {
-  const publicDefaults = accessRules.filter((r) => r.isPublic);
-  logger.debug(
-    `🌐 Found ${publicDefaults.length} public default access rules to sync to anonymous role`,
-  );
-  if (publicDefaults.length === 0) {
-    logger.debug(`   -> No public default access rules found, skipping sync`);
-    return false;
-  }
+  const publicDefaults = accessRules.filter((rule) => rule.isPublic);
+  if (publicDefaults.length === 0) return false;
 
-  // Get already disabled public defaults (admin has removed them)
-  const disabledDefaults = await database
-    .select()
-    .from(schema.disabledPublicDefaultAccessRule);
-  const disabledIds = new Set(disabledDefaults.map((d) => d.accessRuleId));
+  return database.transaction(async (tx) => {
+    // Locked, so an administrator who saves "Nothing" at this moment wins.
+    const [visitors] = await tx
+      .select({ accessChosenAt: schema.role.accessChosenAt })
+      .from(schema.role)
+      .where(eq(schema.role.id, ANONYMOUS_ROLE_ID))
+      .for("update");
+    // A pod of an older release records a choice only as a removed default.
+    const [removedDefault] = await tx
+      .select({ id: schema.disabledPublicDefaultAccessRule.accessRuleId })
+      .from(schema.disabledPublicDefaultAccessRule)
+      .limit(1);
+    if (!visitors || visitors.accessChosenAt || removedDefault) {
+      logger.debug("🌐 An administrator chose what visitors see, no public defaults are added");
+      return false;
+    }
 
-  // What the anonymous role already grants (capabilities and raw rules).
-  const heldByRole = await loadEffectiveRoleRules({
-    runner: database,
-    roleIds: [ANONYMOUS_ROLE_ID],
-    registry: getCapabilities(),
+    const rulesByRole = await loadEffectiveRoleRules({
+      runner: tx,
+      roleIds: [ANONYMOUS_ROLE_ID],
+      registry: getCapabilities(),
+    });
+    const held = new Set(rulesByRole.get(ANONYMOUS_ROLE_ID));
+    const missing = publicDefaults.filter((rule) => !held.has(rule.id));
+    if (missing.length === 0) return false;
+    await tx
+      .insert(schema.roleAccessRule)
+      .values(
+        missing.map((rule) => ({ roleId: ANONYMOUS_ROLE_ID, accessRuleId: rule.id })),
+      )
+      .onConflictDoUpdate({
+        target: [schema.roleAccessRule.roleId, schema.roleAccessRule.accessRuleId],
+        set: { superseded: false },
+      });
+    logger.debug(
+      `🌐 Opened to visitors by default: ${missing.map((rule) => rule.id).join(", ")}`,
+    );
+    return true;
   });
-  const heldSet = new Set(heldByRole.get(ANONYMOUS_ROLE_ID));
-
-  let changed = false;
-  for (const rule of publicDefaults) {
-    // Skip if admin has disabled this public default
-    if (disabledIds.has(rule.id)) {
-      logger.debug(`   -> Skipping disabled public default: ${rule.id}`);
-      continue;
-    }
-
-    if (!heldSet.has(rule.id)) {
-      await database
-        .insert(schema.roleAccessRule)
-        .values({ roleId: ANONYMOUS_ROLE_ID, accessRuleId: rule.id })
-        .onConflictDoUpdate({
-          target: [schema.roleAccessRule.roleId, schema.roleAccessRule.accessRuleId],
-          set: { superseded: false },
-        });
-      changed = true;
-      logger.debug(
-        `   -> Assigned public default access rule ${rule.id} to anonymous role`,
-      );
-    }
-  }
-  return changed;
 }

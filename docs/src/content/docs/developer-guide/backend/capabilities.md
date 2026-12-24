@@ -197,7 +197,7 @@ A role stores capabilities, not a flat rule list. The effective rules of a role 
 |---|---|
 | Preset (`admin`, `viewer`, `responder`, `editor`) | Computed live from the registry with `presetForLevel`. Built in and read-only. |
 | Custom | `basePreset` (`none`, `viewer`, `responder`, `editor`) plus added and removed capabilities plus optional raw extra rules, then the `requires` closure. |
-| Anonymous | Guest-safe (`publicSafe`) capabilities only, plus the public-rule mechanism. |
+| Anonymous | Guest-safe (`publicSafe`) capabilities only, plus the [public defaults](#public-defaults). |
 
 Removing a capability that another kept capability requires has no effect (the closure adds it back), so it is rejected as a validation issue at write time. `validateRoleDraft` in `@checkstack/auth-common` returns every issue at once, each with a `path` and a `fix`:
 
@@ -216,15 +216,43 @@ Escalation protection: a caller may only grant capabilities (and raw rules) they
 
 ### Guest presets
 
-`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities an admin applies to the Anonymous role in one step (Published pages only, Systems and their health, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities` in this repository:
+`GUEST_ACCESS_PRESETS` in `@checkstack/auth-common` are named sets of guest-safe capabilities (`capabilityIds`) and single access rules (`extraRules`) an admin applies to the Anonymous role in one step (Published pages only, Systems and their health, Status overview). They name capabilities by id. `auth-common` is a platform package and cannot import the domain `*-common` packages, so the ids are checked against the real registry by `bun run check:capabilities` in this repository:
 
 ```ts
 import { GUEST_ACCESS_PRESETS, validateGuestPresets } from "@checkstack/auth-common";
 
-validateGuestPresets({ registry }); // unknown ids, capabilities that are not publicSafe, empty presets
+validateGuestPresets({ registry }); // unknown ids, capabilities and rules that are not publicSafe, empty presets
 ```
 
-Applying one sets exactly those capabilities (plus their `requires`) on Anonymous. If you add a capability that guests should get with a preset, add its id to the preset.
+Applying one sets exactly those capabilities (plus their `requires`) and those rules on Anonymous. `extraRules` is for a goal that must leave out what a capability requires: "Published pages only" opens public dashboards without the systems that `dashboards.viewPublished` requires. If you add a capability that guests should get with a preset, add its id to the preset.
+
+### Public defaults
+
+An access rule with `isPublic: true` is open to visitors on a new instance. Use it only for something an administrator publishes or shares on purpose. The rule is granted to the Anonymous role as a rule of its own, without a capability:
+
+```ts
+const published = defineAccessRule({
+  plugin: pluginMetadata,
+  resource: "published",
+  label: "Published status page",
+  labelPlural: "Published status pages",
+  level: "read",
+  description: "View published status pages (public)",
+  isPublic: true,
+});
+```
+
+- The defaults apply until an administrator saves a choice on the **Visitors** page (`role.access_chosen_at`). From then on that choice is complete: no start, upgrade or newly installed plugin adds a default to it.
+- While nobody has chosen, the public default of a plugin installed at runtime opens at once, not at the next start.
+- The rule must belong to exactly one `publicSafe` capability, which gives it its name on the Visitors page, and to every guest preset. `scripts/anonymous-defaults.test.ts` fails otherwise.
+
+To say what a role really opens, start from its access rules, not from its capabilities:
+
+```ts
+import { describeRuleAccess } from "@checkstack/auth-common";
+
+const { capabilityIds, otherRules } = describeRuleAccess({ rules: role.accessRules, registry });
+```
 
 ### Agents and the API
 

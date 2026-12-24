@@ -1414,6 +1414,7 @@ export default createBackendPlugin({
               database: database as SafeDatabase<typeof schema>,
               logger,
               accessRules,
+              getCapabilities,
             });
             // A runtime-registered plugin adds capabilities to the presets.
             await resolvedAuthCache.invalidateRoleAccessRules();

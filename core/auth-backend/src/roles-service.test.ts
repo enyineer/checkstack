@@ -150,6 +150,24 @@ describe("previewRoleChange", () => {
     expect(missing.issues[0].code).toBe("unknown-role");
   });
 
+  it("names what raw rules open: a default taken away is lost, one kept is not gained", async () => {
+    const preview = (input: { addedCapabilities?: string[]; extraRules?: string[] }) =>
+      previewRoleChange({
+        input: { roleId: "anonymous", ...input },
+        repository: repository([{ ...anonymous, extraRules: ["blog.page.read"] }]),
+        registry,
+        accessRules,
+      });
+    const nothing = await preview({ addedCapabilities: [], extraRules: [] });
+    expect(nothing.diff.lostCapabilities).toEqual(["blog.pages"]);
+    expect(nothing.summary).toContain("loses 1 permission (Pages)");
+    expect(nothing.valid).toBe(true);
+
+    const same = await preview({ addedCapabilities: ["blog.pages"], extraRules: [] });
+    expect(same.diff.gainedCapabilities).toEqual([]);
+    expect(same.diff.lostRules).toEqual([]);
+  });
+
   it("flags guests as affected and rejects non-public-safe capabilities for Anonymous", async () => {
     const result = await previewRoleChange({
       input: { roleId: "anonymous", addedCapabilities: ["blog.view"] },

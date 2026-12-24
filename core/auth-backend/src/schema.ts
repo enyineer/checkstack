@@ -121,6 +121,12 @@ export const role = pgTable("role", {
    * contents live from the capability registry and ignore this column.
    */
   basePreset: text("base_preset").notNull().default("none"),
+  /**
+   * Anonymous role only: when an administrator last chose what visitors see.
+   * From then on their choice is complete, so no start and no newly installed
+   * plugin opens anything to visitors. Empty: the public defaults apply.
+   */
+  accessChosenAt: timestamp("access_chosen_at"),
 });
 
 /**
@@ -216,9 +222,9 @@ export const disabledDefaultAccessRule = pgTable(
 );
 
 /**
- * Tracks public default access rules that have been disabled by admins.
- * When a plugin registers an access rule with isPublicDefault=true, it gets assigned
- * to the "anonymous" role unless it's in this table.
+ * Public default access rules (`isPublic`) that an administrator took away from
+ * visitors. Any row means that visitors' access was chosen, like
+ * `role.accessChosenAt`; kept because pods of an older release only know this.
  */
 export const disabledPublicDefaultAccessRule = pgTable(
   "disabled_public_default_access_rule",

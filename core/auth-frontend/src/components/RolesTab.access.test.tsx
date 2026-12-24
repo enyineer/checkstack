@@ -5,14 +5,20 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { ConfirmProvider, PageLayout, ToastProvider } from "@checkstack/ui";
-import { authAccess } from "@checkstack/auth-common";
+import { authAccess, type RoleDto } from "@checkstack/auth-common";
 import {
   expectAttribute,
   expectDisabled,
   expectEnabled,
   expectPresent,
 } from "./access/test-dom";
-import { TEST_CATALOG, makeRole } from "./access/catalog.fixture";
+import {
+  TEST_CATALOG,
+  VISITOR_CATALOG,
+  VISITOR_DEFAULTS,
+  makeRole,
+  makeVisitorRole,
+} from "./access/catalog.fixture";
 
 // Snapshot the real module before mocking so it can be restored.
 const realFrontendApiModule = { ...realFrontendApi };
@@ -72,13 +78,17 @@ const roles = [
   }),
 ];
 
-function renderTab(rules: string[]) {
+function renderTab(rules: string[], visitors?: RoleDto) {
+  const catalog = visitors ? VISITOR_CATALOG : TEST_CATALOG;
+  const shown = visitors
+    ? roles.map((role) => (role.id === "anonymous" ? visitors : role))
+    : roles;
   harness.hold(rules);
   harness.setApi("auth.api", {
     useSession: () => ({ data: { user: { id: "me" } }, isPending: false }),
   });
   harness.setQueryData({
-    "auth.getCapabilities": TEST_CATALOG,
+    "auth.getCapabilities": catalog,
     "auth.getMyAccessRules": { accessRules: rules, isInAnyTeam: false },
   });
   return render(
@@ -90,7 +100,7 @@ function renderTab(rules: string[]) {
               path="/settings/access/roles"
               element={
                 <PageLayout title="Roles">
-                  <RolesTab roles={roles} userRoleIds={["admin"]} canReadRoles />
+                  <RolesTab roles={shown} userRoleIds={["admin"]} canReadRoles />
                 </PageLayout>
               }
             />
@@ -104,6 +114,16 @@ function renderTab(rules: string[]) {
 
 describe("RolesTab", () => {
   beforeEach(() => harness.reset());
+
+  it("says what visitors can really open, also what is open by default", () => {
+    renderTab([READ_ROLES], makeVisitorRole({ extraRules: VISITOR_DEFAULTS }));
+    expectPresent(
+      screen().getByText(/Right now they have: View public dashboards and View published status pages\./),
+    );
+    cleanup();
+    renderTab([READ_ROLES], makeVisitorRole());
+    expectPresent(screen().getByText(/Right now they only see the sign-in page\./));
+  });
 
   it("shows presets as built-in, custom roles apart and guests separately", () => {
     renderTab([READ_ROLES, MANAGE_ROLES]);

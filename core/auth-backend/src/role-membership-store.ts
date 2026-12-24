@@ -141,10 +141,16 @@ export class RoleMembershipStore {
         name?: string;
         description?: string | null;
         basePreset?: RoleBasePreset;
+        accessChosenAt?: Date;
       } = {};
       if (name !== undefined) updates.name = name;
       if (description !== undefined) updates.description = description;
       if (definition !== undefined) updates.basePreset = definition.basePreset;
+      // The choice is complete: the public defaults stop applying (see
+      // `grantPublicDefaults`, which locks this row).
+      if (definition !== undefined && roleId === ANONYMOUS_ROLE_ID) {
+        updates.accessChosenAt = new Date();
+      }
       if (Object.keys(updates).length > 0) {
         await tx.update(schema.role).set(updates).where(eq(schema.role.id, roleId));
       }

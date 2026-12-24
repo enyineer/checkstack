@@ -67,7 +67,7 @@ type AccountSessionKind = z.infer<typeof accountSessionKindSchema>;
 
 ### AuthApi
 ```ts
-const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70178 sha1=9611b9111005]
+const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNulla ...[len=70215 sha1=fc2180dbd297]
 ```
 
 ### AuthClientFlow
@@ -127,7 +127,7 @@ const CapabilityCatalogEntrySchema: z.ZodObject<{ id: z.ZodString; key: z.ZodStr
 
 ### CapabilityCatalogSchema
 ```ts
-const CapabilityCatalogSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>>; groups: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; ope ...[len=1207 sha1=1904539f34fd]
+const CapabilityCatalogSchema: z.ZodObject<{ levels: z.ZodArray<z.ZodEnum<{ view: "view"; operate: "operate"; edit: "edit"; admin: "admin"; }>>; groups: z.ZodArray<z.ZodObject<{ pluginId: z.ZodString; title: z.ZodString; capabilities: z.ZodArray<z.ZodObject<{ id: z.ZodString; key: z.ZodString; pluginId: z.ZodString; title: z.ZodString; description: z.ZodString; level: z.ZodEnum<{ view: "view"; ope ...[len=1244 sha1=19468f2d1fcb]
 ```
 
 ### CapabilityGroupSchema
@@ -252,7 +252,7 @@ const GUEST_ACCESS_PRESETS: readonly GuestAccessPreset[]
 
 ### GuestAccessPreset
 ```ts
-interface GuestAccessPreset { id: string; title: string; description: string; capabilityIds: readonly string[]; }
+interface GuestAccessPreset { id: string; title: string; description: string; capabilityIds: readonly string[]; extraRules: readonly string[]; }
 ```
 
 ### GuestPresetIssue
@@ -262,7 +262,7 @@ interface GuestPresetIssue { presetId: string; message: string; }
 
 ### GuestPresetSchema
 ```ts
-const GuestPresetSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodString; capabilityIds: z.ZodArray<z.ZodString>; }, z.core.$strip>
+const GuestPresetSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodString; description: z.ZodString; capabilityIds: z.ZodArray<z.ZodString>; extraRules: z.ZodArray<z.ZodString>; }, z.core.$strip>
 ```
 
 ### IDENTITY_OWNED_BY_OTHER_USER_MESSAGE
@@ -470,6 +470,11 @@ const PASSWORD_CRITERIA: readonly [{ readonly id: "length"; readonly label: "At 
 const PERSONAL_ACCESS_TOKEN_PREFIX: "ckpat_"
 ```
 
+### PUBLISHED_CAPABILITY_IDS
+```ts
+const PUBLISHED_CAPABILITY_IDS: readonly string[]
+```
+
 ### Password
 ```ts
 type Password = z.infer<typeof passwordSchema>;
@@ -620,6 +625,16 @@ type RoleKind = (typeof ROLE_KINDS)[number];
 const RoleKindSchema: z.ZodEnum<{ custom: "custom"; anonymous: "anonymous"; preset: "preset"; }>
 ```
 
+### RuleAccess
+```ts
+interface RuleAccess { capabilityIds: string[]; otherRules: string[]; }
+```
+
+### RuleCover
+```ts
+interface RuleCover { capabilityIds: string[]; leftoverRules: string[]; }
+```
+
 ### SIGN_IN_MESSAGE_CODE
 ```ts
 const SIGN_IN_MESSAGE_CODE: "sign_in_refused"
@@ -727,7 +742,7 @@ const authClientFlowSchema: z.ZodType<AuthClientFlow<string>, unknown, z.core.$Z
 
 ### authContract
 ```ts
-const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70165 sha1=5abaf2ccf847]
+const authContract: { listOAuthClients: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ clients: z.ZodArray<z.ZodObject<{ clientId: z.ZodString; name: z.ZodNullable<z.ZodString>; dynamicallyRegistered: z.ZodBoolean; redirectUris: z.ZodArray<z.ZodString>; createdAt: z.ZodNullable<z.ZodCoercedDate<unknown>>; connectedUsers: z.ZodNumber; lastActiveAt: z.ZodNullable<z.ZodCoe ...[len=70202 sha1=acb29b6a104b]
 ```
 
 ### authGrantHooks
@@ -765,6 +780,11 @@ const authStrategyRegistry: ConfigRegistryRef
 const authTourContribution: TourContribution
 ```
 
+### coverRulesWithCapabilities
+```ts
+function coverRulesWithCapabilities({ rules, registry, publicSafeOnly, }: { rules: readonly string[]; registry: CapabilityRegistry; publicSafeOnly?: boolean; }): RuleCover
+```
+
 ### createPersonalAccessTokenInputSchema
 ```ts
 const createPersonalAccessTokenInputSchema: z.ZodObject<{ name: z.ZodString; expiresInDays: z.ZodDefault<z.ZodNumber>; }, z.core.$strip>
@@ -780,6 +800,11 @@ const createPersonalAccessTokenOutputSchema: z.ZodObject<{ token: z.ZodString; p
 function describeAssertedIdentity({ accountId, assertedName, assertedEmail, }: { accountId: string; assertedName: string | null | undefined; assertedEmail: string; }): string
 ```
 
+### describeRuleAccess
+```ts
+function describeRuleAccess({ rules, registry, }: { rules: readonly string[]; registry: CapabilityRegistry; }): RuleAccess
+```
+
 ### diffRoleAccess
 ```ts
 function diffRoleAccess({ before, after, registry, }: { before: { effectiveCapabilityIds: readonly string[]; rules: readonly string[]; }; after: { effectiveCapabilityIds: readonly string[]; rules: readonly string[]; }; registry: CapabilityRegistry; }): RoleChangeDiff
@@ -793,6 +818,11 @@ function effectiveRulesForRole({ draft, extraRules, registry, }: { draft: RoleCa
 ### evaluatePasswordCriteria
 ```ts
 function evaluatePasswordCriteria(password: string): Array<{ id: PasswordCriterion["id"]; label: string; met: boolean; }>
+```
+
+### grantSameAccess
+```ts
+function grantSameAccess({ a, b, }: { a: readonly string[]; b: readonly string[]; }): boolean
 ```
 
 ### holdsCapability

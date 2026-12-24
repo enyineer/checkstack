@@ -28,6 +28,7 @@ import {
 import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
 import { duplicateRolePath } from "./role-editor-routes";
 import { plural } from "../lib/capability-registry";
+import { visitorSummary } from "./access/guest-access.logic";
 
 export interface RolesTabProps {
   roles: RoleDto[];
@@ -272,12 +273,7 @@ export const RolesTab: React.FC<RolesTabProps> = ({
         <SettingsSection id="visitors-who-are-not-signed-in" title="Visitors who are not signed in">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="max-w-prose text-sm text-muted-foreground">
-              {anonymous.capabilities.effective.length === 0
-                ? "Right now they see nothing."
-                : `Right now they have ${plural({
-                    count: anonymous.capabilities.effective.length,
-                    word: "permission",
-                  })}.`}
+              {visitorSummary({ role: anonymous, catalog })}
             </p>
             <Button asChild variant="secondary" size="sm">
               <Link

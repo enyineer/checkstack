@@ -36,6 +36,12 @@ const BASE_PRESET_LEVEL: Record<Exclude<RoleBasePreset, "none">, CapabilityLevel
   editor: "edit",
 };
 
+function listOf({ registry }: { registry: CapabilityRegistry }): readonly CapabilityDefinition[] {
+  return registry instanceof Map
+    ? [...registry.values()]
+    : (registry as readonly CapabilityDefinition[]);
+}
+
 /** The kind of a role, from its id. */
 export function roleKindOf({ roleId }: { roleId: string }): RoleKind {
   if (roleId === ANONYMOUS_ROLE_ID) return "anonymous";
@@ -156,6 +162,120 @@ export function effectiveRulesForRole({
   return [...new Set([...fromCapabilities, ...extraRules])].toSorted();
 }
 
+/** Result of expressing a rule set as capabilities. */
+export interface RuleCover {
+  /** The minimal set of capability ids that, closed over `requires`, the rules fully cover. */
+  capabilityIds: string[];
+  /** Rules the capabilities do not provide; kept as raw extra rules. */
+  leftoverRules: string[];
+}
+
+/**
+ * Express a set of rule ids as capabilities plus leftover rules, without
+ * changing what they grant.
+ *
+ * A capability qualifies when it owns at least one rule and every rule of its
+ * closure (itself plus everything it requires) is granted by `rules` (using the
+ * level implication). Of the qualifying capabilities only a minimal basis is
+ * kept: one that another qualifying capability already requires is implied by it.
+ */
+export function coverRulesWithCapabilities({
+  rules,
+  registry,
+  publicSafeOnly = false,
+}: {
+  rules: readonly string[];
+  registry: CapabilityRegistry;
+  /** Only consider capabilities guests may hold (for the Anonymous role). */
+  publicSafeOnly?: boolean;
+}): RuleCover {
+  const qualifying: CapabilityDefinition[] = [];
+  for (const capability of listOf({ registry })) {
+    if (capability.ruleIds.length === 0) continue;
+    const { capabilities } = resolveCapabilityClosure({
+      ids: [capability.id],
+      registry,
+    });
+    if (publicSafeOnly && capabilities.some((c) => !c.publicSafe)) continue;
+    const closureRules = rulesForCapabilities({ ids: [capability.id], registry });
+    if (closureRules.every((rule) => isRuleGranted({ granted: rules, rule }))) {
+      qualifying.push(capability);
+    }
+  }
+
+  const qualifyingIds = new Set(qualifying.map((c) => c.id));
+  const impliedByOther = new Set<string>();
+  for (const capability of qualifying) {
+    const { capabilities } = resolveCapabilityClosure({
+      ids: [capability.id],
+      registry,
+    });
+    for (const required of capabilities) {
+      if (required.id !== capability.id && qualifyingIds.has(required.id)) {
+        impliedByOther.add(required.id);
+      }
+    }
+  }
+  const capabilityIds = qualifying
+    .map((capability) => capability.id)
+    .filter((id) => !impliedByOther.has(id))
+    .toSorted();
+
+  const provided = rulesForCapabilities({ ids: capabilityIds, registry });
+  const leftoverRules = [...new Set(rules)]
+    .filter((rule) => !isRuleGranted({ granted: provided, rule }))
+    .toSorted();
+  return { capabilityIds, leftoverRules };
+}
+
+/** What a set of rules opens, in the words administrators grant. */
+export interface RuleAccess {
+  /** Capabilities of which every own rule is granted, whatever else they require. */
+  capabilityIds: string[];
+  /** Granted rules that none of these capabilities stands for. */
+  otherRules: string[];
+}
+
+/**
+ * Say what `rules` really open. Unlike {@link coverRulesWithCapabilities} this
+ * describes, it does not grant: "View public dashboards" is open as soon as its
+ * own rule is held, also when the systems it is normally granted with are not.
+ */
+export function describeRuleAccess({
+  rules,
+  registry,
+}: {
+  rules: readonly string[];
+  registry: CapabilityRegistry;
+}): RuleAccess {
+  const held = listOf({ registry }).filter(
+    (capability) =>
+      capability.ruleIds.length > 0 &&
+      capability.ruleIds.every((rule) => isRuleGranted({ granted: rules, rule })),
+  );
+  const named = held.flatMap((capability) => [...capability.ruleIds]);
+  return {
+    capabilityIds: held.map((capability) => capability.id).toSorted(),
+    otherRules: [...new Set(rules)]
+      .filter((rule) => !isRuleGranted({ granted: named, rule }))
+      .toSorted(),
+  };
+}
+
+/** Whether two rule sets grant the same (a higher level includes the lower). */
+export function grantSameAccess({
+  a,
+  b,
+}: {
+  a: readonly string[];
+  b: readonly string[];
+}): boolean {
+  return (
+    a.every((rule) => isRuleGranted({ granted: b, rule })) &&
+    b.every((rule) => isRuleGranted({ granted: a, rule }))
+  );
+}
+
 // =============================================================================
 // VALIDATION
 // =============================================================================
@@ -212,8 +332,7 @@ export function validateRoleDraft({
 }): RoleDraftIssue[] {
   const issues: RoleDraftIssue[] = [];
   const known = new Map<string, CapabilityDefinition>();
-  const list: readonly CapabilityDefinition[] =
-    registry instanceof Map ? [...registry.values()] : (registry as readonly CapabilityDefinition[]);
+  const list = listOf({ registry });
   for (const capability of list) known.set(capability.id, capability);
 
   const removed = new Set(draft.removed);
@@ -340,8 +459,7 @@ export function normalizeRoleCapabilityDraft({
   draft: RoleCapabilityDraft;
   registry: CapabilityRegistry;
 }): RoleCapabilityDraft {
-  const list: readonly CapabilityDefinition[] =
-    registry instanceof Map ? [...registry.values()] : (registry as readonly CapabilityDefinition[]);
+  const list = listOf({ registry });
   const knownIds = new Set(list.map((capability) => capability.id));
   const base = new Set(basePresetCapabilityIds({ basePreset: draft.basePreset, registry }));
   const added = [...new Set(draft.added)]
@@ -381,8 +499,7 @@ export function diffRoleAccess({
   after: { effectiveCapabilityIds: readonly string[]; rules: readonly string[] };
   registry: CapabilityRegistry;
 }): RoleChangeDiff {
-  const list: readonly CapabilityDefinition[] =
-    registry instanceof Map ? [...registry.values()] : (registry as readonly CapabilityDefinition[]);
+  const list = listOf({ registry });
   const levelOf = new Map(list.map((capability) => [capability.id, capability.level] as const));
   const gainedCapabilities = setDiff(after.effectiveCapabilityIds, before.effectiveCapabilityIds);
   return {

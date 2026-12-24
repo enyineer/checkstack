@@ -1,10 +1,9 @@
 import {
   isRuleGranted,
-  resolveCapabilityClosure,
-  rulesForCapabilities,
   countLabel,
   type CapabilityDefinition,
 } from "@checkstack/common";
+import { coverRulesWithCapabilities } from "@checkstack/auth-common";
 import {
   ADMIN_ROLE_ID,
   ANONYMOUS_ROLE_ID,
@@ -28,72 +27,6 @@ import {
 // so nobody gains access; leftover rules stay as raw "extra" rules, so nobody
 // loses any.
 // =============================================================================
-
-/** Result of expressing a rule set as capabilities. */
-export interface RuleCover {
-  /** The minimal set of capability ids that, closed over `requires`, the rules fully cover. */
-  capabilityIds: string[];
-  /** Rules the capabilities do not provide; kept as raw extra rules. */
-  leftoverRules: string[];
-}
-
-/**
- * Express a set of rule ids as capabilities plus leftover rules, without
- * changing what they grant.
- *
- * A capability qualifies when it owns at least one rule and every rule of its
- * closure (itself plus everything it requires) is granted by `rules` (using the
- * level implication). Of the qualifying capabilities only a minimal basis is
- * kept: one that another qualifying capability already requires is implied by it.
- */
-export function coverRulesWithCapabilities({
-  rules,
-  registry,
-  publicSafeOnly = false,
-}: {
-  rules: readonly string[];
-  registry: readonly CapabilityDefinition[];
-  /** Only consider capabilities guests may hold (for the Anonymous role). */
-  publicSafeOnly?: boolean;
-}): RuleCover {
-  const qualifying: CapabilityDefinition[] = [];
-  for (const capability of registry) {
-    if (capability.ruleIds.length === 0) continue;
-    const { capabilities } = resolveCapabilityClosure({
-      ids: [capability.id],
-      registry,
-    });
-    if (publicSafeOnly && capabilities.some((c) => !c.publicSafe)) continue;
-    const closureRules = rulesForCapabilities({ ids: [capability.id], registry });
-    if (closureRules.every((rule) => isRuleGranted({ granted: rules, rule }))) {
-      qualifying.push(capability);
-    }
-  }
-
-  const qualifyingIds = new Set(qualifying.map((c) => c.id));
-  const impliedByOther = new Set<string>();
-  for (const capability of qualifying) {
-    const { capabilities } = resolveCapabilityClosure({
-      ids: [capability.id],
-      registry,
-    });
-    for (const required of capabilities) {
-      if (required.id !== capability.id && qualifyingIds.has(required.id)) {
-        impliedByOther.add(required.id);
-      }
-    }
-  }
-  const capabilityIds = qualifying
-    .map((capability) => capability.id)
-    .filter((id) => !impliedByOther.has(id))
-    .toSorted();
-
-  const provided = rulesForCapabilities({ ids: capabilityIds, registry });
-  const leftoverRules = [...new Set(rules)]
-    .filter((rule) => !isRuleGranted({ granted: provided, rule }))
-    .toSorted();
-  return { capabilityIds, leftoverRules };
-}
 
 /** The rule ids a role granted before conversion, as stored. */
 export interface ConversionRoleInput {

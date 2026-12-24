@@ -26,8 +26,11 @@ export const DESIGNING_ROLES_INSTRUCTION =
   "only grant capabilities you hold yourself. " +
   "Guests: the Anonymous role holds only guest-safe capabilities. To open a public " +
   "view apply one of the guest presets from {{tool:auth.getCapabilities}} (for " +
-  "example Status overview) by proposing the Anonymous role with its capabilities, and " +
-  "tell the operator private systems stay hidden. To give someone a role use " +
+  "example Status overview) by proposing the Anonymous role with its capabilities AND its " +
+  "extraRules, and " +
+  "tell the operator private systems stay hidden. To close everything send both lists empty, " +
+  "and say that published status pages, public dashboards and wall screens close for " +
+  "visitors too. To give someone a role use " +
   "{{tool:auth.updateUserRoles}}.";
 
 /**

@@ -1,8 +1,10 @@
 import { describe, it, expect } from "bun:test";
 import { defineAccessRule, defineCapabilities, testPluginMetadata } from "@checkstack/common";
 import {
+  describeRuleAccess,
   diffRoleAccess,
   effectiveRulesForRole,
+  grantSameAccess,
   holdsCapability,
   normalizeRoleCapabilityDraft,
   resolveRoleCapabilities,
@@ -157,8 +159,33 @@ describe("guest presets", () => {
   it("reports unknown and non-public-safe capabilities", () => {
     const issues = validateGuestPresets({
       registry,
-      presets: [{ id: "p", title: "P", description: "d", capabilityIds: ["blog.view", "nope.cap", "blog.pages"] }],
+      presets: [{ id: "p", title: "P", description: "d", capabilityIds: ["blog.view", "nope.cap", "blog.pages"], extraRules: [] }],
     });
     expect(issues.length).toBe(2);
+  });
+
+  it("reports an extra rule that belongs to no public-safe capability", () => {
+    const preset = { id: "p", title: "P", description: "d", capabilityIds: ["blog.pages"] };
+    const issuesOf = (extraRules: string[]) =>
+      validateGuestPresets({ registry, presets: [{ ...preset, extraRules }] });
+    expect(issuesOf(["blog.page.read"])).toEqual([]);
+    expect(issuesOf(["blog.post.read"])).toHaveLength(1);
+    expect(issuesOf(["nope.rule.read"])).toHaveLength(1);
+  });
+});
+
+describe("describeRuleAccess", () => {
+  it("names a capability by its own rules, whatever else it requires", () => {
+    const opened = describeRuleAccess({ rules: ["blog.page.read", "other.thing.read"], registry });
+    expect(opened).toEqual({ capabilityIds: ["blog.pages"], otherRules: ["other.thing.read"] });
+    expect(describeRuleAccess({ rules: [], registry })).toEqual({ capabilityIds: [], otherRules: [] });
+  });
+
+  it("counts a higher level as the lower one", () => {
+    expect(describeRuleAccess({ rules: ["blog.post.operate"], registry }).capabilityIds).toEqual(
+      expect.arrayContaining(["blog.view", "blog.respond"]),
+    );
+    expect(grantSameAccess({ a: ["blog.post.operate"], b: ["blog.post.operate", "blog.post.read"] })).toBe(true);
+    expect(grantSameAccess({ a: ["blog.post.operate"], b: ["blog.post.read"] })).toBe(false);
   });
 });

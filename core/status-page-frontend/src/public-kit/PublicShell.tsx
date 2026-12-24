@@ -9,6 +9,8 @@ import {
   linkClass,
   useTheme,
 } from "@checkstack/ui";
+import { isRefusal, useRuntimeConfig, type ReadState } from "@checkstack/frontend-api";
+import { signInPathReturningTo } from "@checkstack/auth-common";
 import type { StatusPageTheme } from "@checkstack/status-page-common";
 import { brandColorStyle } from "../utils/brandColorStyle";
 
@@ -165,6 +167,35 @@ export const PublicUnavailable: React.FC<{ onRetry: () => void }> = ({ onRetry }
     </PublicMessage>
   </div>
 );
+
+/** Whether an administrator closed status pages for whoever asks. */
+export const isPageClosed = (read: ReadState<unknown>): boolean =>
+  read.state === "denied" || (read.state === "error" && isRefusal(read.error));
+
+/**
+ * Status pages are closed for visitors. It is the same answer for every
+ * address, so it does not tell whether there is a page. A custom domain serves
+ * no sign-in page, so there is nothing to click.
+ */
+export const PublicSignIn: React.FC = () => {
+  const { publicHost } = useRuntimeConfig();
+  return (
+    <PublicMessage
+      title="Sign in to see status pages"
+      action={
+        publicHost ? undefined : (
+          <Button asChild>
+            <a href={signInPathReturningTo({ returnPath: globalThis.location?.pathname ?? "/" })}>
+              Sign in
+            </a>
+          </Button>
+        )
+      }
+    >
+      They are only open to people who are signed in and may see them.
+    </PublicMessage>
+  );
+};
 
 /** The page while it loads, in the shape of what it becomes. */
 export const PublicSkeleton: React.FC<{

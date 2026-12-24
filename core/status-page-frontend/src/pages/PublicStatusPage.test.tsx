@@ -97,13 +97,33 @@ describe("Public status page", () => {
     expect(calls).toBeGreaterThan(0);
   });
 
-  it("shows 'not found' without a call when public pages are switched off", async () => {
+  it("asks to sign in, not to try again, when the server refuses visitors", async () => {
+    visit("/statuspage/view/acme");
+    const view = await renderPlugin({
+      ui: <PublicStatusPageView slug="acme" />,
+      as: anonymous(),
+      apis: [
+        mockApi(StatusPageApi, {
+          getPublishedStatusPage: async () => {
+            throw Object.assign(new Error("Anonymous access not permitted"), { code: "FORBIDDEN" });
+          },
+        }),
+      ],
+    });
+    const link = await view.findByRole("link", { name: "Sign in" });
+    expect(link.getAttribute("href")).toBe("/auth/login?returnTo=%2Fstatuspage%2Fview%2Facme");
+    expect(view.queryByRole("button", { name: "Try again" })).toBeNull();
+    expect(view.container.textContent).not.toContain("not permitted");
+  });
+
+  it("asks to sign in without a call when public pages are switched off", async () => {
     const view = await renderPlugin({
       ui: <PublicStatusPageView slug="acme" />,
       as: guestPersona(),
       apis: [mockApi(StatusPageApi, {})],
     });
-    expect(await view.findByText("Status page not found")).toBeTruthy();
+    expect(await view.findByText("Sign in to see status pages")).toBeTruthy();
+    expect(view.queryByText("Status page not found")).toBeNull();
     expect(view.calls).toEqual([]);
   });
 

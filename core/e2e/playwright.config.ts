@@ -68,9 +68,10 @@ process.env.CHECKSTACK_SPEECH_FIXTURE_PORT = String(SPEECH_FIXTURE_PORT);
 /**
  * Specs that change platform-wide state other specs depend on. `storage.spec`
  * selects the adapter for the LARGE size class; the voice and settings specs
- * assume none is selected.
+ * assume none is selected. `visitor-access.spec` closes everything for people
+ * who are not signed in, which every spec with a visitor would notice.
  */
-const GLOBAL_STATE_SPECS = /storage\.spec\.ts$/;
+const GLOBAL_STATE_SPECS = /(storage|visitor-access)\.spec\.ts$/;
 
 /**
  * Runs after every other admin spec and fails when one of them left a

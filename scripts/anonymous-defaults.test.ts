@@ -8,6 +8,20 @@
 import { describe, expect, it } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { GUEST_ACCESS_PRESETS } from "../core/auth-common/src/guest-presets.ts";
+import { buildCapabilityCatalog } from "../core/auth-backend/src/roles-service.ts";
+import {
+  describeGuestAccess,
+  guestAccessDirty,
+  guestDraft,
+  rulesOfGuestDraft,
+  storedGuestSelection,
+  visitorSummary,
+} from "../core/auth-frontend/src/components/access/guest-access.logic.ts";
+import {
+  collectCapabilities,
+  type LoadedModule,
+} from "../core/scripts/src/doctor/capabilities.logic.ts";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
@@ -107,5 +121,61 @@ describe("anonymous defaults", () => {
       expect(rules.get(id)?.isPublic).toBeUndefined();
     }
     for (const id of PUBLIC_RULES_RECORD) expect(sql).not.toContain(`'${id}'`);
+  });
+});
+
+/**
+ * What is open by default must be what the Visitors page says. A new `isPublic`
+ * rule needs a public-safe permission that names it, and every guest preset
+ * must keep it open.
+ */
+describe("the Visitors page represents every public default", async () => {
+  const defaults = [...(await loadAllRules()).values()]
+    .filter((rule) => rule.isPublic)
+    .map((rule) => `${rule.pluginId}.${rule.id}`)
+    .toSorted();
+  const files = [
+    ...new Bun.Glob("{core,plugins}/*-common/src/capabilities.ts").scanSync(ROOT),
+  ].toSorted();
+  const modules = await Promise.all(
+    files.map(async (file): Promise<LoadedModule> => import(path.join(ROOT, file))),
+  );
+  const registry = collectCapabilities({ modules });
+  const catalog = buildCapabilityCatalog({ registry });
+  const fresh = {
+    accessRules: defaults,
+    capabilities: { added: [], removed: [], effective: [] },
+  };
+  const draftOf = (choice: string) =>
+    guestDraft({
+      selection: { choice, selected: new Set(), extraRules: new Set() },
+      catalog,
+    });
+
+  it("names each one with a permission visitors may have", () => {
+    expect(defaults.length).toBeGreaterThan(0);
+    for (const rule of defaults) {
+      const { areas, otherRules } = describeGuestAccess({ catalog, rules: [rule] });
+      const named = areas.flatMap((area) => area.capabilities);
+      expect({ rule, named: named.length, otherRules }).toEqual({ rule, named: 1, otherRules: [] });
+      expect(registry.find((capability) => capability.id === named[0]!.id)?.publicSafe).toBe(true);
+      expect(visitorSummary({ role: { accessRules: [rule] }, catalog })).toContain(named[0]!.title);
+    }
+  });
+
+  it("shows a fresh instance as the first preset, exactly", () => {
+    expect(storedGuestSelection({ catalog, role: fresh }).choice).toBe("published-pages-only");
+    const draft = draftOf("published-pages-only");
+    expect(rulesOfGuestDraft({ draft, catalog }).toSorted()).toEqual(defaults);
+  });
+
+  it("closes them all with Nothing and keeps them all with every preset", () => {
+    const nothing = draftOf("none");
+    expect(rulesOfGuestDraft({ draft: nothing, catalog })).toEqual([]);
+    expect(guestAccessDirty({ draft: nothing, catalog, role: fresh })).toBe(true);
+    for (const preset of GUEST_ACCESS_PRESETS) {
+      const rules = rulesOfGuestDraft({ draft: draftOf(preset.id), catalog });
+      expect(rules).toEqual(expect.arrayContaining(defaults));
+    }
   });
 });

@@ -46,6 +46,7 @@ function makeRecordingAuthCache() {
  * inserts/updates/deletes are no-op awaitables (and `.onConflictDoNothing()` is
  * supported). The function's query order for a fullSync of a single public rule:
  *   1. all accessRule (orphans; the rules themselves are upserted)
+ *   2. the anonymous role row, locked: has an administrator chosen?
  *   3. disabledPublicDefaultAccessRule
  *   4-6. the anonymous role's definition: role row, role_capability rows,
  *        role_access_rule rows (issued in parallel, in that order)
@@ -57,6 +58,8 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
     chain.from = () => chain;
     chain.where = () => chain;
     chain.innerJoin = () => chain;
+    chain.for = () => chain;
+    chain.limit = () => chain;
     // eslint-disable-next-line unicorn/no-thenable
     chain.then = (resolve: (value: unknown) => void) =>
       resolve(selectResults[i++] ?? []);
@@ -75,8 +78,12 @@ function createSeqMockDb(selectResults: unknown[][]): SafeDatabase<typeof schema
     update: () => ({ set: () => ({ where: async () => undefined }) }),
     delete: () => ({ where: async () => undefined }),
   };
+  db.transaction = (run: (tx: unknown) => Promise<unknown>) => run(db);
   return db as unknown as SafeDatabase<typeof schema>;
 }
+
+/** The anonymous role as the sync locks it, before any administrator chose. */
+const NOT_CHOSEN = [{ accessChosenAt: null }];
 
 const silentLogger = { debug: () => {} };
 
@@ -98,7 +105,8 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
   it("invalidates the anonymous entry when a new public default is granted", async () => {
     // New rule (not in DB), no orphans, anonymous holds nothing yet.
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }], // 2. all accessRule -> no orphans
+      [{ id: "x.pub.read" }], // 1. all accessRule -> no orphans
+      NOT_CHOSEN, // 2.
       [], // 3. disabledPublicDefaultAccessRule
       [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
       [], // 5. its capabilities
@@ -123,7 +131,8 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
 
   it("evicts nothing on an idempotent fullSync (everything already granted)", async () => {
     const db = createSeqMockDb([
-      [{ id: "x.pub.read" }], // 2. all accessRule -> no orphans
+      [{ id: "x.pub.read" }], // 1. all accessRule -> no orphans
+      NOT_CHOSEN, // 2.
       [], // 3. disabledPublicDefaultAccessRule
       [{ id: "anonymous", basePreset: "none" }], // 4. anonymous role row
       [], // 5. its capabilities
@@ -145,6 +154,7 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
   it("does not grant a public default the Anonymous role already holds through a capability", async () => {
     const db = createSeqMockDb([
       [{ id: "x.pub.read" }],
+      NOT_CHOSEN,
       [],
       [{ id: "anonymous", basePreset: "none" }],
       [{ roleId: "anonymous", capabilityId: "x.viewPublic", effect: "add" }],
@@ -164,8 +174,24 @@ describe("syncAccessRulesToDb fullSync cache invalidation", () => {
     expect(calls).toEqual([]);
   });
 
+  it.each([
+    ["an administrator chose", [{ accessChosenAt: new Date() }], []],
+    ["a pod of an older release recorded a removed default", NOT_CHOSEN, [{ id: "x.other.read" }]],
+  ])("opens nothing once %s", async (_, role, removedDefaults) => {
+    const db = createSeqMockDb([[{ id: "x.pub.read" }], role, removedDefaults, [], [], []]);
+    const { authCache, calls } = makeRecordingAuthCache();
+    await syncAccessRulesToDb({
+      database: db,
+      logger: silentLogger,
+      accessRules: [{ id: "x.pub.read", isPublic: true }],
+      fullSync: true,
+      authCache,
+    });
+    expect(calls).toEqual([]);
+  });
+
   it("does not throw when no authCache is provided", async () => {
-    const db = createSeqMockDb([[], [{ id: "x.pub.read" }], [], [], [], []]);
+    const db = createSeqMockDb([[{ id: "x.pub.read" }], NOT_CHOSEN, [], [], [], []]);
     await syncAccessRulesToDb({
       database: db,
       logger: silentLogger,

@@ -1,123 +1,140 @@
 import { describe, expect, it } from "bun:test";
 import {
-  buildGuestAreas,
-  guestPresetCapabilities,
+  describeGuestAccess,
   guestAccessDirty,
-  guestChoiceOf,
   guestDraft,
-  matchGuestPreset,
+  guestSingleOptions,
+  rulesOfGuestDraft,
+  storedGuestSelection,
+  visitorSummary,
 } from "./guest-access.logic";
-import { TEST_CATALOG, makeRole } from "./catalog.fixture";
+import {
+  TEST_CATALOG,
+  VISITOR_CATALOG,
+  VISITOR_DEFAULTS,
+  makeVisitorRole,
+} from "./catalog.fixture";
 
-const [published, degraded, overview] = TEST_CATALOG.guestPresets;
+const catalog = VISITOR_CATALOG;
+const fresh = makeVisitorRole({ extraRules: VISITOR_DEFAULTS });
+const select = (choice: string, { selected = [], extraRules = [] }: { selected?: string[]; extraRules?: string[] } = {}) => ({
+  choice,
+  selected: new Set(selected),
+  extraRules: new Set(extraRules),
+});
+const titlesOf = (rules: readonly string[]) =>
+  describeGuestAccess({ catalog, rules }).areas.flatMap((area) =>
+    area.capabilities.map((capability) => capability.title),
+  );
 
-function anonymousWith(effective: string[]) {
-  return makeRole({
-    id: "anonymous",
-    name: "Anonymous",
-    kind: "anonymous",
-    capabilities: { added: effective, removed: [], effective },
-  });
-}
-
-describe("matchGuestPreset", () => {
-  it("is none when guests hold nothing", () => {
-    expect(matchGuestPreset({ catalog: TEST_CATALOG, role: anonymousWith([]) })).toEqual({
-      kind: "none",
-    });
-    expect(matchGuestPreset({ catalog: TEST_CATALOG, role: undefined })).toEqual({
-      kind: "none",
-    });
-  });
-
-  it("recognizes a preset by its closed capability set", () => {
-    // degraded = viewStatus + its requirement viewSystems
-    const state = matchGuestPreset({
-      catalog: TEST_CATALOG,
-      role: anonymousWith(["catalog.viewSystems", "healthcheck.viewStatus"]),
-    });
-    expect(state).toEqual({ kind: "preset", preset: degraded! });
-    expect(
-      matchGuestPreset({
-        catalog: TEST_CATALOG,
-        role: anonymousWith([
-          "catalog.viewSystems",
-          "healthcheck.viewStatus",
-          "incident.view",
-        ]),
-      }),
-    ).toEqual({ kind: "preset", preset: overview! });
-    expect(
-      matchGuestPreset({ catalog: TEST_CATALOG, role: anonymousWith(["catalog.viewSystems"]) }),
-    ).toEqual({ kind: "preset", preset: published! });
+describe("the defaults of a fresh instance", () => {
+  it("are what visitors really have, not nothing", () => {
+    expect(titlesOf(fresh.accessRules)).toEqual([
+      "View public dashboards",
+      "View published status pages",
+    ]);
+    expect(storedGuestSelection({ catalog, role: fresh }).choice).toBe("published-pages-only");
+    expect(visitorSummary({ role: fresh, catalog })).toBe(
+      "Right now they have: View public dashboards and View published status pages.",
+    );
   });
 
-  it("is custom when no preset matches exactly", () => {
-    expect(
-      matchGuestPreset({
-        catalog: TEST_CATALOG,
-        role: anonymousWith(["catalog.viewSystems", "incident.view"]),
-      }),
-    ).toEqual({ kind: "custom" });
+  it("are the preset exactly, without the systems the dashboard permission needs", () => {
+    const draft = guestDraft({ selection: select("published-pages-only"), catalog });
+    expect(guestAccessDirty({ draft, catalog, role: fresh })).toBe(false);
+    expect(rulesOfGuestDraft({ draft, catalog })).toEqual(VISITOR_DEFAULTS);
+  });
+
+  it("are taken away by Nothing, which is a change", () => {
+    const draft = guestDraft({ selection: select("none"), catalog });
+    expect(draft).toEqual({
+      basePreset: "none",
+      addedCapabilities: [],
+      removedCapabilities: [],
+      extraRules: [],
+    });
+    expect(guestAccessDirty({ draft, catalog, role: fresh })).toBe(true);
+    const closed = makeVisitorRole();
+    expect(guestAccessDirty({ draft, catalog, role: closed })).toBe(false);
+    expect(storedGuestSelection({ catalog, role: closed }).choice).toBe("none");
+    expect(visitorSummary({ role: closed, catalog })).toBe("Right now they only see the sign-in page.");
   });
 });
 
-describe("guest presets", () => {
-  it("includes requirements in a preset", () => {
-    expect([...guestPresetCapabilities({ preset: overview!, catalog: TEST_CATALOG })].toSorted()).toEqual([
-      "catalog.viewSystems",
-      "healthcheck.viewStatus",
+describe("storedGuestSelection", () => {
+  it("recognizes a preset by what it opens, whichever way it was granted", () => {
+    const added = ["incident.view", "statuspage.viewPublished", "dashboards.viewPublished"];
+    for (const extraRules of [[], VISITOR_DEFAULTS]) {
+      const role = makeVisitorRole({ added, extraRules });
+      expect(storedGuestSelection({ catalog, role }).choice).toBe("status-overview");
+    }
+  });
+
+  it("ticks what raw rules open and keeps the rest apart, without changing access", () => {
+    const role = makeVisitorRole({
+      added: ["incident.view", "gone.plugin"],
+      extraRules: ["dashboards.published.read", "old.thing.read", "statuspage.published.read"],
+    });
+    const stored = storedGuestSelection({ catalog, role });
+    expect(stored.choice).toBe("custom");
+    expect([...stored.selected].toSorted()).toEqual([
+      "dashboards.viewPublished",
       "incident.view",
+      "statuspage.viewPublished",
+    ]);
+    expect([...stored.extraRules]).toEqual(["old.thing.read"]);
+    expect(guestAccessDirty({ draft: guestDraft({ selection: stored, catalog }), catalog, role })).toBe(false);
+  });
+
+  it("shows a rule no permission names", () => {
+    const role = makeVisitorRole({ extraRules: ["old.thing.read"] });
+    expect(describeGuestAccess({ catalog, rules: role.accessRules })).toEqual({
+      areas: [],
+      otherRules: ["old.thing.read"],
+    });
+    expect(visitorSummary({ role, catalog })).toBe("Right now they have: 1 more.");
+  });
+});
+
+describe("choosing yourself", () => {
+  it("offers the public dashboards on their own and says what is left out", () => {
+    const stored = storedGuestSelection({ catalog, role: fresh });
+    expect(guestSingleOptions({ catalog, stored, current: { ...stored, choice: "custom" } })).toEqual([
+      {
+        ruleId: "dashboards.published.read",
+        title: "View public dashboards",
+        without: ["View systems"],
+      },
     ]);
   });
 
-  it("applies a preset from nothing, keeping raw rules", () => {
-    expect(
-      guestDraft({
-        choice: degraded!.id,
-        selected: new Set(["ignored"]),
-        catalog: TEST_CATALOG,
-        role: { extraRules: ["a.b.read"] },
-      }),
-    ).toEqual({
-      basePreset: "none",
-      addedCapabilities: ["healthcheck.viewStatus"],
-      removedCapabilities: [],
-      extraRules: ["a.b.read"],
+  it("does not offer or store what a ticked permission already includes", () => {
+    const stored = storedGuestSelection({ catalog, role: fresh });
+    const current = select("custom", {
+      selected: ["dashboards.viewPublished"],
+      extraRules: ["dashboards.published.read"],
     });
+    expect(guestSingleOptions({ catalog, stored, current })).toEqual([]);
+    expect(guestDraft({ selection: current, catalog }).extraRules).toEqual([]);
   });
 
-  it("applying no preset clears the capabilities", () => {
+  it("still offers a held rule after it was unticked", () => {
+    const role = makeVisitorRole({ extraRules: ["old.thing.read"] });
+    const stored = storedGuestSelection({ catalog: TEST_CATALOG, role });
     expect(
-      guestDraft({ choice: "none", selected: new Set(["x"]), catalog: TEST_CATALOG, role: undefined })
-        .addedCapabilities,
-    ).toEqual([]);
-  });
-
-  it("reads the stored choice back and only calls a real difference a change", () => {
-    const role = anonymousWith(["catalog.viewSystems", "healthcheck.viewStatus"]);
-    expect(guestChoiceOf({ catalog: TEST_CATALOG, role })).toBe(degraded!.id);
-    const draftOf = (choice: string, selected: string[] = []) =>
-      guestDraft({ choice, selected: new Set(selected), catalog: TEST_CATALOG, role: undefined });
-    const dirty = (draft: ReturnType<typeof draftOf>) =>
-      guestAccessDirty({ draft, catalog: TEST_CATALOG, role });
-    expect(dirty(draftOf(degraded!.id))).toBe(false);
-    expect(dirty(draftOf("custom", ["healthcheck.viewStatus"]))).toBe(false);
-    expect(dirty(draftOf("none"))).toBe(true);
+      guestSingleOptions({ catalog: TEST_CATALOG, stored, current: select("custom") }),
+    ).toEqual([{ ruleId: "old.thing.read", title: undefined, without: [] }]);
   });
 });
 
-describe("buildGuestAreas", () => {
-  it("lists what guests can open by feature", () => {
-    const areas = buildGuestAreas({
-      catalog: TEST_CATALOG,
-      effectiveIds: ["incident.view", "catalog.viewSystems"],
+describe("visitorSummary", () => {
+  it("names a few permissions and counts the rest", () => {
+    const role = makeVisitorRole({
+      added: ["incident.view", "healthcheck.viewStatus", "statuspage.viewPublished", "dashboards.viewPublished"],
     });
-    expect(areas.map((a) => a.title)).toEqual(["Catalog", "Incidents"]);
-    expect(areas[1]!.capabilities[0]!.title).toBe("View incidents");
-  });
-
-  it("is empty when guests hold nothing", () => {
-    expect(buildGuestAreas({ catalog: TEST_CATALOG, effectiveIds: [] })).toEqual([]);
+    expect(visitorSummary({ role, catalog })).toBe(
+      "Right now they have: View systems, View public dashboards, View health status, View incidents and 1 more.",
+    );
+    expect(visitorSummary({ role, catalog: undefined })).not.toContain("sign-in page");
   });
 });

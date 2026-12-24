@@ -4,12 +4,17 @@ import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
 import { ToastProvider } from "@checkstack/ui";
-import { authAccess } from "@checkstack/auth-common";
+import { authAccess, type RoleDto } from "@checkstack/auth-common";
 import {
   expectDisabled,
   expectPresent,
 } from "./access/test-dom";
-import { TEST_CATALOG, makeRole } from "./access/catalog.fixture";
+import {
+  TEST_CATALOG,
+  VISITOR_CATALOG,
+  VISITOR_DEFAULTS,
+  makeVisitorRole,
+} from "./access/catalog.fixture";
 
 const realFrontendApiModule = { ...realFrontendApi };
 const harness = createGateHarness();
@@ -30,24 +35,26 @@ const screen = () => within(document.body);
 const MANAGE_ROLES = `${authAccess.roles.manage.pluginId}.${authAccess.roles.manage.id}`;
 const READ_ROLES = `${authAccess.roles.read.pluginId}.${authAccess.roles.read.id}`;
 
-function anonymous(effective: string[]) {
-  return makeRole({
-    id: "anonymous",
-    name: "Anonymous",
-    kind: "anonymous",
-    isAssignable: false,
-    capabilities: { added: effective, removed: [], effective },
-  });
-}
-
-function renderTab({ rules, effective }: { rules: string[]; effective: string[] }) {
+function renderTab({
+  rules,
+  effective = [],
+  catalog = TEST_CATALOG,
+  role = makeVisitorRole({ catalog, added: effective }),
+  myRules = ["*"],
+}: {
+  rules: string[];
+  effective?: string[];
+  catalog?: typeof TEST_CATALOG;
+  role?: RoleDto;
+  myRules?: string[];
+}) {
   harness.hold(rules);
   harness.setApi("auth.api", {
     useSession: () => ({ data: { user: { id: "me" } }, isPending: false }),
   });
   harness.setQueryData({
-    "auth.getCapabilities": TEST_CATALOG,
-    "auth.getMyAccessRules": { accessRules: ["*"], isInAnyTeam: false },
+    "auth.getCapabilities": catalog,
+    "auth.getMyAccessRules": { accessRules: myRules, isInAnyTeam: false },
     "auth.previewRoleChange": {
       valid: true,
       issues: [],
@@ -68,7 +75,7 @@ function renderTab({ rules, effective }: { rules: string[]; effective: string[] 
   });
   return render(
     <ToastProvider>
-      <GuestAccessTab roles={[anonymous(effective)]} canReadRoles />
+      <GuestAccessTab roles={[role]} canReadRoles />
     </ToastProvider>,
   );
 }
@@ -123,5 +130,59 @@ describe("GuestAccessTab", () => {
     // Respond and manage are not guest-safe: not offered at all.
     expect(screen().queryByLabelText("Respond to incidents")).toBeNull();
     expect(screen().queryByLabelText("Manage incidents")).toBeNull();
+  });
+
+  describe("with the defaults of a fresh instance", () => {
+    const fresh = {
+      rules: [MANAGE_ROLES],
+      catalog: VISITOR_CATALOG,
+      role: makeVisitorRole({ extraRules: VISITOR_DEFAULTS }),
+    };
+
+    it("says what is open, not that visitors only see the sign-in page", () => {
+      renderTab(fresh);
+      expect(
+        screen().getByRole("radio", { name: /^Published pages only/ }).getAttribute("aria-checked"),
+      ).toBe("true");
+      expectPresent(screen().getByText("View published status pages"));
+      expectPresent(screen().getByText("View public dashboards"));
+      expect(screen().queryByText("View systems")).toBeNull();
+      expect(screen().queryByText(/Status pages you published stay published/)).toBeNull();
+    });
+
+    it("takes all of it away with Nothing, and says so before saving", async () => {
+      renderTab(fresh);
+      expectPresent(
+        screen().getByText(/also closes published status pages, public dashboards and wall screens/),
+      );
+      fireEvent.click(screen().getByRole("radio", { name: /^Nothing/ }));
+      expectPresent(screen().getByText(/only people who are signed in can open them/));
+      expect(screen().queryByText("View published status pages")).toBeNull();
+
+      fireEvent.click(screen().getByRole("button", { name: "Save changes" }));
+      const dialog = within(await screen().findByRole("dialog"));
+      fireEvent.click(dialog.getByRole("button", { name: "Save changes" }));
+      await waitFor(() => expect(harness.calls).toHaveLength(1));
+      expect(harness.calls[0]).toMatchObject({
+        procedure: "updateCustomRole",
+        input: { id: "anonymous", addedCapabilities: [], extraRules: [] },
+      });
+    });
+
+    it("keeps them when choosing yourself, each with its own tick", () => {
+      renderTab(fresh);
+      fireEvent.click(screen().getByRole("radio", { name: /^Choose yourself/ }));
+      expectDisabled(screen().getByRole("button", { name: "No changes" }));
+      expectPresent(screen().getByText('Without "View systems".'));
+    });
+
+    it("does not offer a single rule the administrator does not have", () => {
+      renderTab({
+        ...fresh,
+        role: makeVisitorRole({ added: ["incident.view"] }),
+        myRules: ["incident.view.rule"],
+      });
+      expectPresent(screen().getByText(/you do not have "View public dashboards" yourself/));
+    });
   });
 });
