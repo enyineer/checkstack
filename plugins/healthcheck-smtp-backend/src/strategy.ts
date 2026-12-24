@@ -66,11 +66,9 @@ import {
 // ============================================================================
 
 export const smtpConfigSchema = baseStrategyConfigSchema.extend({
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "mail.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "SMTP server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -107,11 +105,11 @@ export const smtpConfigSchema = baseStrategyConfigSchema.extend({
   username: configString({})
     .max(MAX_IDENTIFIER_CHARS)
     .optional()
-    .describe("Username for the Authentication collector"),
+    .describe("Needed only for the check item that signs in"),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
-    .describe("Password for the Authentication collector"),
+    .describe("The password of this user"),
   allowInsecureAuth: configBoolean({})
     .default(false)
     .describe(
@@ -350,11 +348,13 @@ export class SmtpHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to a mail server over SMTP: banner, STARTTLS or implicit TLS, capabilities and sign-in";
   category = StrategyCategory.EMAIL;
+  connectionIsTheCheck = true;
+  example = "whether the server accepts mail for a recipient";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "smtp",
       label: "SMTP server",
-      description: "Check the banner, TLS and capabilities of a mail server.",
+      description: "Check the banner, TLS and features of a mail server.",
       icon: "Mail",
       collectors: [{ collectorId: "healthcheck-smtp.session" }],
     },

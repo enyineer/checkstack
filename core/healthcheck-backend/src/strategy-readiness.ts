@@ -1,8 +1,6 @@
 import { extractErrorMessage } from "@checkstack/common";
-import type {
-  HealthCheckStrategy,
-  StrategyReadiness,
-} from "@checkstack/healthcheck-backend-api";
+import type { HealthCheckStrategy } from "@checkstack/healthcheck-backend-api";
+import type { SatelliteStrategyReadiness } from "@checkstack/satellite-common";
 
 /**
  * Ask a strategy whether THIS node can run it. A strategy without a readiness
@@ -13,10 +11,10 @@ export async function readStrategyReadiness({
   strategy,
 }: {
   strategy: Pick<HealthCheckStrategy, "readiness">;
-}): Promise<StrategyReadiness> {
+}): Promise<SatelliteStrategyReadiness> {
   try {
     return (await strategy.readiness?.()) ?? { ready: true };
   } catch (error) {
-    return { ready: false, reason: extractErrorMessage(error) };
+    return { ready: false, code: "failed", reason: extractErrorMessage(error) };
   }
 }

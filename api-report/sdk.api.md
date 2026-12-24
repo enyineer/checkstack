@@ -92,7 +92,7 @@ const GitOpsApi: ClientDefinition<{ getProvenance: ContractProcedureBuilderWithI
 
 ### HealthCheckApi
 ```ts
-const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105117 sha1=3c87862c7a7d]
+const HealthCheckApi: ClientDefinition<{ disassociateSystem: ContractProcedureBuilderWithInputOutput<z.ZodObject<{ systemId: z.ZodString; configurationId: z.ZodString; }, z.core.$strip>, z.ZodVoid, ErrorMap, ResolvedProcedureMeta<{ gitops: { kind: string; idParam: string; }; docs: { summary: string; sideEffects: string[]; notes: string[]; idempotent: true; }; ai: { label: string; effect: "destruct ...[len=105506 sha1=d3878ef0d786]
 ```
 
 ### HealthCheckScriptContext
@@ -187,7 +187,7 @@ const QueueApi: ClientDefinition<{ getPlugins: ContractProcedureBuilderWithOutpu
 
 ### SatelliteApi
 ```ts
-const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=7242 sha1=3f06010daa14]
+const SatelliteApi: ClientDefinition<{ listSatellites: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ satellites: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; region: z.ZodString; tags: z.ZodRecord<z.ZodString, z.ZodString>; capabilities: z.ZodDefault<z.ZodArray<z.ZodString>>; strategyReadiness: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodDiscriminatedUni ...[len=8010 sha1=c8ead57301aa]
 ```
 
 ### ScriptPackagesApi

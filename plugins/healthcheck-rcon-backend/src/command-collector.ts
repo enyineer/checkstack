@@ -64,7 +64,7 @@ const commandResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Command time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -112,7 +112,7 @@ export const commandResultContract = defineCollectorResult({
   schema: commandResultSchema,
   assertable: {
     response: { label: "Response", symptom: "returned an unexpected response", kind: "string" },
-    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    executionTimeMs: { label: "Command time", symptom: "ran too long", kind: "duration", unit: "ms" },
   },
 });
 

@@ -927,12 +927,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, warningAnchor, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; warningAnchor?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -958,6 +958,11 @@ function EditorSectionIndex({ sections, issues, active, onJump, }: EditorSection
 ### EditorSectionIndexProps
 ```ts
 interface EditorSectionIndexProps { sections: ReadonlyArray<EditorSectionDef & { anchor: string; }>; issues: Readonly<Record<string, number>>; active?: string; onJump: (anchor: string) => void; }
+```
+
+### EditorSectionJump
+```ts
+function EditorSectionJump({ sections, issues, onJump, }: Omit<EditorSectionIndexProps, "active">): React.ReactElement
 ```
 
 ### EditorSectionProps
@@ -2690,11 +2695,6 @@ interface StatusUpdateTimelineProps<TStatus extends string, T extends StatusUpda
 const StepBadge: React.FC<StepBadgeProps>
 ```
 
-### StepBadgeDescription
-```ts
-interface StepBadgeDescription { status: StatusOrNeutral; parts: string[]; ariaLabel: string; }
-```
-
 ### StepBadgeProps
 ```ts
 interface StepBadgeProps { status: StepRunStatus; durationMs?: number; variableCount?: number; onClick?: () => void; className?: string; }
@@ -3405,11 +3405,6 @@ function deriveServerFieldErrors({ issues, schema, }: { issues: ServerValidation
 function describeFormPart({ schema, values, part, keepExistingSecretFields, }: { schema: JsonSchema; values: Record<string, unknown>; part: FormPart; keepExistingSecretFields?: string[]; }): { fieldCount: number; changed: string[]; hasErrors: boolean; }
 ```
 
-### describeStepBadge
-```ts
-function describeStepBadge({ status, durationMs, variableCount, }: { status: StepRunStatus; durationMs?: number; variableCount?: number; }): StepBadgeDescription
-```
-
 ### detectPreset
 ```ts
 function detectPreset(range: DateRange): DateRangePreset
@@ -3428,6 +3423,11 @@ function displayOrderOf<T extends StepTypeOptionBase>(options: readonly T[]): T[
 ### editorSectionAnchor
 ```ts
 function editorSectionAnchor({ prefix, section, }: { prefix: string; section: string; }): string
+```
+
+### findFieldElement
+```ts
+function findFieldElement({ id }: { id: string; }): HTMLElement | undefined
 ```
 
 ### focusRing

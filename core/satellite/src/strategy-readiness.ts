@@ -49,6 +49,8 @@ export async function collectStrategyReadiness({
             : ({
                 ready: false,
                 reason: verdict.reason.slice(0, MAX_REASON_LENGTH),
+                code: verdict.code,
+                needs: verdict.needs.slice(0, 100),
                 label,
               } as const),
         ] as const;
@@ -58,6 +60,7 @@ export async function collectStrategyReadiness({
           {
             ready: false,
             reason: extractErrorMessage(error).slice(0, MAX_REASON_LENGTH),
+            code: "failed",
             label,
           } as const,
         ] as const;

@@ -61,17 +61,15 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable - see
   // assertNoSecretTemplatableConflict).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "db.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "MySQL server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(3306)
-    .describe("MySQL port"),
+    .describe("Usually 3306."),
   database: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
@@ -80,11 +78,11 @@ export const mysqlConfigSchema = baseStrategyConfigSchema.extend({
   user: configString({ "x-templatable": true })
     .max(MAX_IDENTIFIER_CHARS)
     .describe(
-      "Database user.",
+      "The user the check signs in as. Reading rights are enough.",
     ),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
-    .describe("Database password"),
+    .describe("The password of this user."),
   ssl: configBoolean({}).default(false).describe("Use SSL/TLS connection")
     .meta({ title: "Use SSL/TLS" }),
   sslRejectUnauthorized: configBoolean({})
@@ -320,6 +318,8 @@ export class MysqlHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "MySQL";
   description = "Connect to a MySQL database and run a query";
   category = StrategyCategory.DATABASE;
+  connectionIsTheCheck = true;
+  example = "a query to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

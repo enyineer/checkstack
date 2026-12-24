@@ -33,12 +33,10 @@ const pingConfigSchema = z.object({
   // environments. `.min(1)` still guards the STORED value (a `{{ }}` template is
   // non-empty); the CONCRETE rendered host is re-checked POST-RENDER in
   // `execute` because an empty render must not run as a successful probe.
-  host: configString({ "x-templatable": true })
+  host: configString({ "x-templatable": true, "x-placeholder": "server.example.com" })
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Hostname or IP address to ping.",
-    ),
+    .describe("The name or IP address to ping."),
   count: z
     .number()
     .int()

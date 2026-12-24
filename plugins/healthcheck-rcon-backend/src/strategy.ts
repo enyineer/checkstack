@@ -51,11 +51,9 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "game.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "RCON server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -64,7 +62,7 @@ export const rconConfigSchema = baseStrategyConfigSchema.extend({
     .describe("RCON port (25575 for Minecraft, 27015 for Source)"),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
-    .describe("RCON password"),
+    .describe("The remote console password from the server's settings."),
 });
 
 export type RconConfig = z.infer<typeof rconConfigSchema>;
@@ -257,6 +255,8 @@ export class RconHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to a game server over RCON (Minecraft, CS:GO and others) and run commands";
   category = StrategyCategory.GAMING;
+  connectionIsTheCheck = true;
+  example = "a command to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

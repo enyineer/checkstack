@@ -67,13 +67,14 @@ describe("the push endpoints section", () => {
     await act(async () => create.click());
 
     // The token appears in the one-time reveal, in the URL and the snippets.
-    await waitFor(() => expect(view.container.textContent).toContain(TOKEN));
-    expect(view.container.textContent).toContain(`/api/push/${TOKEN}`);
-    expect(view.getByText(/not shown again/i)).toBeTruthy();
+    await waitFor(() => expect(document.body.textContent).toContain(`/api/push/${TOKEN}`));
+    expect(view.getByRole("dialog", { name: "Copy your ping URL now" })).toBeTruthy();
+    expect(view.getByText("You will not see it again.")).toBeTruthy();
+    expect(view.getByRole("tab", { name: "crontab" })).toBeTruthy();
 
     // Once dismissed it is gone for good: reads never carry it.
-    await act(async () => view.getByRole("button", { name: /i have copied it/i }).click());
-    await waitFor(() => expect(view.container.textContent).not.toContain(TOKEN));
+    await act(async () => view.getByRole("button", { name: /i have saved it/i }).click());
+    await waitFor(() => expect(document.body.textContent).not.toContain(TOKEN));
     expect(view.container.textContent).toContain("shown once");
   });
 

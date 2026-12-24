@@ -93,6 +93,8 @@ class FeedStrategy extends HealthCheckStrategyBase {
   id = "feed";
   label = "Feed";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = true;
+  example = "an entry of the feed";
   transport = defineTransportPlugin({ pluginMetadata: metadata });
   config = new Versioned({
     version: 1,

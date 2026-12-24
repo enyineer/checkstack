@@ -46,12 +46,12 @@ const workloadConfigSchema = z.object({
       },
     })
     .default("Deployment"),
-  namespace: configString({ "x-templatable": true })
+  namespace: configString({ "x-templatable": true, "x-placeholder": "shop" })
     .min(1)
     .max(63)
     .describe("Namespace of the workload.")
     .meta({ title: "Namespace" }),
-  name: configString({ "x-templatable": true })
+  name: configString({ "x-templatable": true, "x-placeholder": "checkout" })
     .min(1)
     .max(253)
     .describe("Name of the workload.")
@@ -174,7 +174,7 @@ export class WorkloadCollector implements CollectorStrategy<
   typeof workloadAggregatedFields
 > {
   id = "workload";
-  label = "Workload readiness";
+  label = "Kubernetes workload";
   instanceNoun = { singular: "workload", plural: "workloads" };
   description = "Check a Deployment, StatefulSet or DaemonSet is rolled out and ready";
 

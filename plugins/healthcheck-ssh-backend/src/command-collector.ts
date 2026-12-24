@@ -84,7 +84,7 @@ const commandResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Command time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -144,7 +144,7 @@ export const commandResultContract = defineCollectorResult({
     exitCode: { label: "Exit code", symptom: "exited with a failure code", kind: "number" },
     stdout: { label: "Standard output", symptom: "printed unexpected output", kind: "string" },
     stderr: { label: "Standard error", symptom: "printed errors", kind: "string" },
-    executionTimeMs: { label: "Execution time", symptom: "ran too long", kind: "duration", unit: "ms" },
+    executionTimeMs: { label: "Command time", symptom: "ran too long", kind: "duration", unit: "ms" },
   },
   defaults: [
     { field: "exitCode", operator: "equals", value: 0, expectedType: "number" },

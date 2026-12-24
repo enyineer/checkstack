@@ -16,6 +16,10 @@ function asEnvMapping(value: unknown): Readonly<Record<string, string>> {
   return Object.fromEntries(entries);
 }
 
+function milliseconds(value: unknown): number | undefined {
+  return typeof value === "number" ? value : undefined;
+}
+
 /**
  * The `healthcheck-browser.steps` field renderer: the check's steps, edited as cards. It
  * reads the sibling `secretEnv` mapping and writes it together with the steps
@@ -60,6 +64,7 @@ export const BrowserStepsField: React.FC<FieldRendererProps<BrowserStep[]>> = ({
       secretNames={secretNames}
       issues={issues}
       device={hostValues.device}
+      limits={{ check: milliseconds(hostValues.timeout), step: milliseconds(hostValues.stepTimeoutMs) }}
       itemId={host?.entryId ?? "item"}
       {...(host?.test ? { test: host.test } : {})}
       {...(host?.unavailableReason ? { unavailableReason: host.unavailableReason } : {})}

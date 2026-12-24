@@ -15,7 +15,7 @@ import {
   useStepList,
 } from "@checkstack/ui";
 import type { FieldRendererProps } from "@checkstack/frontend-api";
-import { useCollectorEditorHost } from "@checkstack/healthcheck-common";
+import { stepTimeNotes, useCollectorEditorHost } from "@checkstack/healthcheck-common";
 import { MAX_FLOW_STEPS, type FlowStep, type RequestStep } from "@checkstack/healthcheck-http-common";
 import { AddStep } from "./AddStep";
 import { SecretsAdvanced } from "./SecretsAdvanced";
@@ -110,7 +110,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
   const runStates = stepRunStates({ steps, trace, running });
   const variableValues = React.useMemo(() => traceVariableValues({ trace }), [trace]);
   const stale = test?.stale ?? false;
-  const outcome = describeFlowOutcome({ values: test?.values });
+  const outcome = describeFlowOutcome({ values: test?.values, trace, steps });
 
   const ownIssues = React.useMemo(() => clientIssues({ steps, secretEnv }), [steps, secretEnv]);
   const issues = React.useMemo(
@@ -132,6 +132,11 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
   const { byStep, flow: flowIssues } = React.useMemo(() => groupIssuesByStep({ issues }), [issues]);
   const showIssues = host?.showAllIssues ?? true;
 
+  const timeNotes = stepTimeNotes({
+    steps: steps.map((step) => ({ name: step.name, timeMs: step.timeout })),
+    totalMs: typeof formValues.timeout === "number" ? formValues.timeout : undefined,
+    whole: "flow",
+  });
   const [resultStepKey, setResultStepKey] = React.useState<string | undefined>();
   const openHere = useOpenStepHere();
 
@@ -199,14 +204,24 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
               )}
               {running ? "Testing..." : "Test flow"}
             </Button>
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status">
-              {runDisabledReason ??
-                (test.error
-                  ? `The test could not run: ${test.error}`
-                  : outcome
-                    ? `${outcome}${stale ? " (out of date: the flow changed since)" : ""}`
-                    : "Runs every step once, without saving.")}
-            </p>
+            <div className="flex min-w-0 flex-1 basis-60 flex-wrap items-center gap-x-2 gap-y-1 text-xs" role="status">
+              {runDisabledReason !== undefined || (!test.error && !outcome) ? (
+                <p className="text-muted-foreground">{runDisabledReason ?? "Runs every step once, without saving."}</p>
+              ) : test.error ? (
+                <>
+                  <StepBadge status="failed" />
+                  <p>{`The test could not run: ${test.error}`}</p>
+                </>
+              ) : (
+                outcome && (
+                  <>
+                    <StepBadge status={outcome.status} />
+                    <p className="min-w-0 break-words">{outcome.text}</p>
+                    {stale && <p className="text-muted-foreground">The flow changed since this test.</p>}
+                  </>
+                )
+              )}
+            </div>
           </Panel>
         )}
 
@@ -220,6 +235,14 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
           </ul>
         )}
 
+        {timeNotes.length > 0 && (
+          <ul className="space-y-1 text-xs text-warning" aria-label="Time limits">
+            {timeNotes.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        )}
+
         <StepList
           list={list}
           disabled={disabled}
@@ -227,7 +250,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
             <Panel padding="lg" className="border-dashed text-sm">
               <p className="font-medium">This flow has no steps yet.</p>
               <p className="mt-1 text-muted-foreground">
-                Add the first request, for example a login, then use what it returns in the next step.
+                Add the first request, for example a sign-in, then use what it returns in the next step.
               </p>
               <div className="mt-3">
                 <AddStep
@@ -296,7 +319,7 @@ const FlowEditor: React.FC<FieldRendererProps<FlowStep[]>> = ({
         }}
         title={resultStep?.name ?? "Step result"}
         description={
-          stale ? "From the last test. The flow changed since." : "From the last test of this flow."
+          stale ? "From the last test. The flow changed since this test." : "From the last test of this flow."
         }
         status={
           resultRun ? (

@@ -37,6 +37,7 @@ import {
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import { httpTransportPlugin, type HttpTransportClient } from "./transport-client";
 import { runFlow } from "./flow-runner";
+import { describeFlowField } from "./flow-labels";
 
 // ============================================================================
 // CONFIGURATION
@@ -56,10 +57,10 @@ const flowConfigSchema = z
       .custom(httpStepsKind, {
         label: "Steps",
         description:
-          "The requests of the flow, in order. A later step reads a value an earlier step extracted as ${{ steps.<step id>.<variable> }}.",
+          "The requests, in order. A later request can use a value that an earlier one saved, for example a sign-in token.",
       })
       .describe(
-        "The requests of the flow, in order. A later step reads a value an earlier step extracted as ${{ steps.<step id>.<variable> }}.",
+        "The requests, in order. A later request can use a value that an earlier one saved, for example a sign-in token.",
       ),
     timeout: z
       .number()
@@ -182,31 +183,6 @@ const flowResultSchema = healthResultSchema({
 
 export type FlowResult = z.infer<typeof flowResultSchema>;
 
-const STEP_FIELD_LABELS: Record<string, string> = {
-  statusCode: "status code",
-  responseTimeMs: "response time",
-  ok: "answered 2xx or 3xx",
-  bodyLength: "body size",
-  skipped: "skipped",
-};
-
-/** Label of a flattened field (`steps.login.statusCode`) for failure messages. */
-function describeStepField({
-  name,
-}: {
-  name: string;
-}): { label: string; unit?: string } | undefined {
-  const match = /^steps\.([a-z0-9_]+)\.(\w+)$/.exec(name);
-  if (!match) return undefined;
-  const [, stepId, metric] = match;
-  const label = STEP_FIELD_LABELS[metric ?? ""];
-  if (!label) return undefined;
-  return {
-    label: `Step "${stepId}" ${label}`,
-    ...(metric === "responseTimeMs" ? { unit: "ms" } : {}),
-  };
-}
-
 const baseContract = defineCollectorResult({
   schema: flowResultSchema,
   assertable: {
@@ -228,34 +204,11 @@ const baseContract = defineCollectorResult({
   defaults: [],
 });
 
-/**
- * Name a compiled path into the responses field for a message, e.g.
- * `$["me"]["json"].name` reads `Step "me" body $.name`, never the compiled path.
- */
-export function describeResponsePath({ jsonPath }: { jsonPath: string }): string {
-  const match = /^\$\["([a-z0-9_]+)"\]\["(json|body|headers)"\](.*)$/.exec(jsonPath);
-  if (!match) return jsonPath;
-  const [, stepId, kind, rest = ""] = match;
-  const header = /^\["([^"]+)"\]$/.exec(rest);
-  if (kind === "headers") {
-    return header ? `Step "${stepId}" header ${header[1]}` : `Step "${stepId}" headers`;
-  }
-  if (rest === "") return `Step "${stepId}" body`;
-  return `Step "${stepId}" body $${rest.startsWith("[") || rest.startsWith(".") ? rest : `.${rest}`}`;
-}
-
 /** The contract, also labeling the flattened `steps.<id>.<metric>` fields. */
 export const flowResultContract: typeof baseContract = {
   ...baseContract,
   describeField: (name) =>
-    baseContract.describeField(name) ??
-    describeStepField({ name }) ??
-    (name === FLOW_RESPONSES_FIELD
-      ? {
-          label: "Step response",
-          describePath: (jsonPath: string) => describeResponsePath({ jsonPath }),
-        }
-      : undefined),
+    baseContract.describeField(name) ?? describeFlowField({ field: name }),
 };
 
 const flowAggregatedFields = {
@@ -315,7 +268,7 @@ export class FlowCollector
     CollectorStrategy<HttpTransportClient, FlowConfig, FlowResult, typeof flowAggregatedFields>
 {
   id = "flow";
-  label = "HTTP flow";
+  label = "Multi-step HTTP request";
   instanceNoun = { singular: "flow", plural: "flows" };
   description =
     "Run several HTTP requests in order, pass values from one to the next, and check each step";
@@ -354,7 +307,8 @@ export class FlowCollector
     result: Record<string, unknown>;
   }): ReadonlyArray<unknown> {
     const steps = flowStepsSchema.safeParse(isRecord(config) ? config.steps : undefined);
-    if (!steps.success) return [];
+    // Steps nobody can read still leave the flow's own word on whether it ran.
+    if (!steps.success) return compileFlowRules({ steps: [] });
     return compileFlowRules({
       steps: steps.data,
       skippedStepIds: steps.data

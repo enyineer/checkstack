@@ -26,6 +26,7 @@ import { maskSecretsDeep } from "@checkstack/secrets-common";
 import { renderTemplatePreview, type TemplateContext } from "@checkstack/template-engine";
 import type { HttpResponse, HttpTransportClient } from "./transport-client";
 import { FlowCookieJar } from "./flow-cookie-jar";
+import { describeFlowField } from "./flow-labels";
 
 /** Redirect hops one step follows (each hop is a separate, guarded request). */
 export const MAX_FLOW_REDIRECTS = 10;
@@ -584,12 +585,13 @@ export async function runFlow({
       const graded = evaluateAssertionSet({
         set: normalizeAssertionSet(compileStepRules({ step })),
         result: { ...flat, [FLOW_RESPONSES_FIELD]: JSON.stringify(responses) },
+        describeField: (field) => describeFlowField({ field, withStep: false }),
       });
       const verdict = graded.verdict;
       if (verdict === "unhealthy") {
         throw new FlowStop(
           "assertion",
-          `Step "${step.id}": ${graded.summary ?? "an assertion failed"}`,
+          graded.summary ?? "a rule failed",
         );
       }
       record.status = verdict === "healthy" ? "passed" : "failed";
@@ -642,11 +644,9 @@ export async function runFlow({
   for (const record of records) {
     if (record.failure !== undefined) record.failure = maskText(record.failure);
   }
-  const rawReason = records.find((record) => record.step.id === failedStep)?.failure;
+  const failed = records.find((record) => record.step.id === failedStep);
   const failureReason =
-    rawReason === undefined || rawReason.startsWith("Step ")
-      ? rawReason
-      : `Step "${failedStep}": ${rawReason}`;
+    failed?.failure === undefined ? undefined : `Step "${failed.step.name}": ${failed.failure}`;
   return {
     success: failedStep === undefined,
     stepsPassed,

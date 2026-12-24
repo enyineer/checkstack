@@ -18,6 +18,8 @@ describe("StrategyRegistry", () => {
     id: "test-strategy-1",
     label: "Test Strategy 1",
     category: "other",
+    connectionIsTheCheck: true,
+    example: "a page",
     description: "A test strategy",
     config: new Versioned({
       version: 1,
@@ -51,6 +53,8 @@ describe("StrategyRegistry", () => {
     id: "test-strategy-2",
     label: "Test Strategy 2",
     category: "other",
+    connectionIsTheCheck: true,
+    example: "a page",
     description: "Another test strategy",
     config: new Versioned({
       version: 1,
@@ -126,6 +130,8 @@ describe("StrategyRegistry", () => {
         id: "conflicting-strategy",
         label: "Conflicting",
         category: "other",
+        connectionIsTheCheck: true,
+        example: "a page",
         description: "Has a field that is both secret and templatable",
         config: new Versioned({
           version: 1,

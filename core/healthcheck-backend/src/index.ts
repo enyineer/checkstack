@@ -287,8 +287,8 @@ export default createBackendPlugin({
         );
         usageMetrics.register({ kind: "gauge",
             id: "configurations_by_strategy",
-            label: "Health checks by strategy",
-            description: "How many health checks use each strategy; third-party strategies are folded into \"other\".",
+            label: "Health checks by check type",
+            description: "How many health checks use each check type; types from third-party plugins are folded into \"other\".",
             unit: "health checks",
             // Strategy ids are `<pluginId>.<strategyId>`; a third-party
             // strategy is reported under `other`.
@@ -437,7 +437,7 @@ export default createBackendPlugin({
         entityPoint.declareNonReactiveState({
           table: "health_check_runs",
           reason: "raw-sample",
-          note: "High-frequency individual check executions. The per-system aggregate is the `health` entity; raw runs stay a numeric_state wake source only.",
+          note: "Individual check runs, many per minute. The value per system is `health`; raw runs stay a numeric_state wake source only.",
         });
 
         healthCheckRegistration.provide({

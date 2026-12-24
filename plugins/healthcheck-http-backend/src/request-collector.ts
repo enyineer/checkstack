@@ -65,16 +65,14 @@ const requestConfigSchema = z.object({
   // covers N environments. The `.url()` validation moves to POST-RENDER (see
   // `execute`) because the stored value `{{ environment.baseUrl }}/healthz` is
   // not itself a valid URL.
-  url: configString({ "x-templatable": true, "x-destination": true })
+  url: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "https://example.com/health" })
     .max(MAX_URL_CHARS)
-    .describe(
-      "Full URL to request.",
-    )
+    .describe("The address to open, starting with https://")
     .meta({ title: "URL" }),
   method: field
     .enum(["GET", "POST", "PUT", "DELETE", "HEAD"], {
       label: "Method",
-      description: "HTTP method",
+      description: "GET reads; HEAD asks only whether it answers.",
       labels: { GET: "GET", POST: "POST", PUT: "PUT", DELETE: "DELETE", HEAD: "HEAD" },
     })
     .default("GET"),
@@ -90,7 +88,7 @@ const requestConfigSchema = z.object({
         // tenant ids). `name` stays literal.
         value: configString({ "x-templatable": true })
           .max(MAX_VALUE_CHARS)
-          .describe("Header value."),
+          .describe("What is sent for this name."),
       }),
     )
     .max(MAX_LIST_ENTRIES)
@@ -102,7 +100,7 @@ const requestConfigSchema = z.object({
   })
     .max(MAX_REQUEST_BODY_CHARS)
     .optional()
-    .describe("Request body."),
+    .describe("What is sent with the request, for example JSON."),
   timeout: z
     .number()
     .int()

@@ -22,7 +22,7 @@ const withoutBrowser = {
   id: "s-no",
   name: "Paris",
   strategyReadiness: {
-    [BROWSER]: { ready: false as const, reason: "Browser unavailable: no browser" },
+    [BROWSER]: { ready: false as const, reason: "No browser is installed here.", code: "missing" as const, needs: "browser" },
   },
 };
 const unknown = { id: "s-old", name: "Old agent", strategyReadiness: {} };
@@ -34,7 +34,7 @@ describe("findUnreadySatellites", () => {
       satellites: [withBrowser, withoutBrowser, unknown],
     });
     expect(found).toEqual([
-      { id: "s-no", name: "Paris", reason: "Browser unavailable: no browser" },
+      { id: "s-no", name: "Paris", reason: "Paris has no browser installed." },
     ]);
   });
 
@@ -55,7 +55,7 @@ describe("findUnreadySatellites", () => {
 });
 
 describe("assertSatellitesCanRun", () => {
-  const base = { strategyId: BROWSER, strategyLabel: "Browser" };
+  const base = { strategyId: BROWSER };
 
   it("rejects with a BAD_REQUEST naming the satellite and the reason", async () => {
     const run = assertSatellitesCanRun({
@@ -65,7 +65,7 @@ describe("assertSatellitesCanRun", () => {
     });
     await expect(run).rejects.toMatchObject({
       code: "BAD_REQUEST",
-      message: expect.stringContaining('"Paris": Browser unavailable: no browser'),
+      message: expect.stringContaining("Paris has no browser installed. Choose another satellite."),
     });
   });
 

@@ -56,10 +56,13 @@ function matchOf(config: { match?: RuleMatchMode; index?: number } | undefined):
 
 export function evaluateCollectorAssertionOutcomes({
   assertions,
+  derivedCount = 0,
   result,
   contract,
 }: {
   assertions: unknown;
+  /** The first this many rules / groups come from the item's own settings and are marked `derived`. */
+  derivedCount?: number;
   result: Record<string, unknown>;
   contract?: Pick<CollectorResultContract, "describeField">;
 }): CollectorAssertionEvaluation {
@@ -72,6 +75,7 @@ export function evaluateCollectorAssertionOutcomes({
 
   // Severity of each rule: its own (top level) or its group's.
   const severityByRule = new Map<string, RuleSeverity>();
+  const derivedIds = new Set(set.slice(0, derivedCount).map((item) => item.id));
   const configById = new Map<string, { match?: RuleMatchMode; index?: number }>();
   for (const { rule, group } of flattenAssertionSet(set)) {
     severityByRule.set(rule.id, group?.severity ?? rule.severity ?? "unhealthy");
@@ -97,13 +101,17 @@ export function evaluateCollectorAssertionOutcomes({
     ...(rule.actualType ? { actualType: rule.actualType } : {}),
     ...(rule.actualPath ? { actualPath: rule.actualPath } : {}),
     severity: severityByRule.get(rule.ruleId) ?? "unhealthy",
+    ...(derivedIds.has(rule.groupId ?? rule.ruleId) ? { derived: true } : {}),
   }));
 
   const record: CollectorVerdictRecord = {
     verdict: evaluation.verdict,
     decidedBy: evaluation.decidedBy,
     ...(evaluation.summary ? { summary: evaluation.summary } : {}),
-    groups: evaluation.groups.map((group) => ({ ...group })),
+    groups: evaluation.groups.map((group) => ({
+      ...group,
+      ...(derivedIds.has(group.groupId) ? { derived: true } : {}),
+    })),
   };
 
   return {

@@ -49,7 +49,7 @@ import {
 // ============================================================================
 
 export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
-  smtpHost: configString({ "x-templatable": true, "x-destination": true })
+  smtpHost: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "smtp.example.com" })
     .max(MAX_HOSTNAME_CHARS)
     .describe("Sending server hostname.")
     .meta({ title: "Sending host" }),
@@ -58,7 +58,7 @@ export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
     .min(1)
     .max(65_535)
     .default(587)
-    .describe("Sending port")
+    .describe("Usually 587 with STARTTLS or 465 with TLS.")
     .meta({ title: "Sending port" }),
   smtpSecurity: field
     .enum(["none", "starttls", "tls"], {
@@ -89,7 +89,7 @@ export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
     .max(MAX_IDENTIFIER_CHARS)
     .describe("Recipient address: the mailbox read below must receive it")
     .meta({ title: "Recipient address" }),
-  imapHost: configString({ "x-templatable": true, "x-destination": true })
+  imapHost: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "imap.example.com" })
     .max(MAX_HOSTNAME_CHARS)
     .describe("Receiving (IMAP) server hostname.")
     .meta({ title: "Receiving (IMAP) host" }),
@@ -98,7 +98,7 @@ export const mailRoundTripConfigSchema = baseStrategyConfigSchema.extend({
     .min(1)
     .max(65_535)
     .default(993)
-    .describe("Receiving (IMAP) port")
+    .describe("Usually 993 with TLS.")
     .meta({ title: "Receiving (IMAP) port" }),
   imapSecurity: field
     .enum(["none", "starttls", "tls"], {
@@ -208,6 +208,8 @@ export class MailRoundTripHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Send a probe mail over SMTP and wait for it to arrive in an IMAP mailbox";
   category = StrategyCategory.EMAIL;
+  connectionIsTheCheck = false;
+  example = "how long a mail takes to arrive";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "mail-roundtrip",

@@ -203,7 +203,7 @@ describe("runTestNow (core)", () => {
     });
     expect(envelope.verdict).toBe("failed");
     expect(envelope.itemErrors).toEqual([
-      { itemId: "entry-1", itemLabel: "HTTP request", message: "queue depth 42" },
+      { itemId: "entry-1", itemLabel: "HTTP request", itemNoun: "requests", message: "queue depth 42" },
     ]);
     // Rules of an item that did not complete are not graded.
     expect(envelope.rules ?? []).toEqual([]);

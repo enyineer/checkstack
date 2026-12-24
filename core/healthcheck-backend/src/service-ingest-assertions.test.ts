@@ -1,6 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import { z } from "zod";
-import { Versioned } from "@checkstack/common";
+import { Versioned, defineCollectorResult } from "@checkstack/common";
 import {
   computeAssertionKey,
   healthResultNumber,
@@ -62,6 +62,13 @@ function buildService({ entries }: { entries: CollectorConfigEntry[] }) {
           }),
         }),
         result: new Versioned({ version: 1, schema: collectorResultSchema }),
+        resultContract: defineCollectorResult({
+          schema: collectorResultSchema,
+          assertable: {
+            statusCode: { label: "statusCode", symptom: "had an unexpected value", kind: "number" },
+            body: { label: "body", symptom: "had an unexpected value", kind: "string" },
+          },
+        }),
       },
     })),
     getCollectors: mock(() => []),

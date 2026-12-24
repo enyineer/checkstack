@@ -46,10 +46,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-D": [
     "core/slo-frontend/src/pages/SloEditorPage.tsx",
   ],
-  "W2-E": [
-    "core/healthcheck-frontend/src/components/RunDetailPanel.tsx",
-    "core/healthcheck-frontend/src/pages/HealthCheckEditorPage.tsx",
-  ],
   "W2-G": [
     "core/logstream-frontend/src/components/CreateStreamDialog.tsx",
     "core/logstream-frontend/src/components/PatternBuilderDialog.tsx",

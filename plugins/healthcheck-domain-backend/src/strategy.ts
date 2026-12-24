@@ -55,7 +55,7 @@ import {
  * registry that is not in the bootstrap (some private TLDs) or for a mirror.
  */
 export const domainConfigSchema = baseStrategyConfigSchema.extend({
-  rdapServerUrl: configString({ "x-destination": true })
+  rdapServerUrl: configString({ "x-destination": true, "x-placeholder": "https://rdap.example.net/" })
     .max(MAX_URL_CHARS)
     .optional()
     .describe(
@@ -174,6 +174,8 @@ export class DomainHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Look up a domain's registration (RDAP) and check how long until it expires";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a domain name";
   // RDAP data is the same from anywhere, and the lookups share the central
   // cache, so there is nothing to gain from running this on a satellite.
   capabilities = { satellite: false, egress: true };

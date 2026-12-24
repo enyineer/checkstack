@@ -175,7 +175,7 @@ const healthCardWidget = defineEmbedWidget({
   id: "health",
   surface: "entity-card",
   label: "Health",
-  description: "The status of the Checkstack system this entity links to.",
+  description: "The status of the Checkstack system this page belongs to.",
   appliesTo: { entityKinds: ["component"] },
   dataSource: {
     procedure: "healthcheck.getBulkSystemHealthStatus",
@@ -206,7 +206,7 @@ const healthSectionWidget = defineEmbedWidget({
   id: "healthSection",
   surface: "entity-section",
   label: "Health",
-  description: "The status of the systems this entity links to, and their checks summary.",
+  description: "The status of the systems this page belongs to, and their checks summary.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: {
     procedure: "healthcheck.getBulkSystemHealthStatus",
@@ -678,7 +678,7 @@ const checkHistoryWidget = defineEmbedWidget({
   id: "checkHistory",
   surface: "entity-section",
   label: "Check history",
-  description: "The recent runs of each check on the systems this entity links to.",
+  description: "The recent runs of each check on the systems this page belongs to.",
   appliesTo: { entityKinds: ["component", "system"] },
   dataSource: { procedure: "healthcheck.getHistory", inputMapping: { systemIds: "systemIds" } },
   layout: {
