@@ -23,7 +23,7 @@ export function loginStatusText({
     case "unavailable": {
       return {
         tone: "warning",
-        text: `Sign in with ${channel} is not available on this instance${login.reason ? ` (${login.reason})` : ""}. People confirm with a code from their ${channel} inbox instead.`,
+        text: `Sign in with ${channel} is not available on this server${login.reason ? ` (${login.reason})` : ""}. People confirm with a code from their ${channel} inbox instead.`,
       };
     }
     case "not-configured": {

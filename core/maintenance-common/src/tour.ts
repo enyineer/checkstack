@@ -58,7 +58,7 @@ export const maintenanceTourContribution = defineTourContribution({
 {
         id: "schedule",
         title: "Schedule a window",
-        text: "Pick the systems and the start and end time. Notifications can be suppressed while the window is running.",
+        text: "Pick the systems and the start and end time. You can turn off notifications while the window is running.",
         anchor: navAnchor(maintenanceRoutes.routes.overview),
         route: maintenanceRoutes.routes.overview,
         action: { label: "Open maintenance", gate: maintenanceContract.createMaintenance, href: resolveRoute(maintenanceRoutes.routes.overview) },

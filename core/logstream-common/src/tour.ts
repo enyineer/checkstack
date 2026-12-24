@@ -24,7 +24,7 @@ export const logstreamTourContribution = defineTourContribution({
       {
         id: "search",
         title: "Search logs",
-        text: "Open Signals and pick Logs. The environment and the time you choose stay when you switch to another tab.",
+        text: "Open Explore, Logs and metrics, and pick Logs. The environment and the time you choose stay when you switch to another tab.",
         anchor: navAnchor(telemetryRoutes.routes.signals),
         route: telemetryRoutes.routes.signals,
       },
