@@ -138,7 +138,7 @@ export const ProviderList = () => {
         header: "Deletion policy",
         priority: "medium",
         card: true,
-        width: "9rem",
+        width: "11.5rem",
         cell: ({ provider }) => (
           <Badge variant={provider.deletionPolicy === "auto" ? "destructive" : "outline"}>
             {deletionPolicyLabel({ policy: provider.deletionPolicy })}

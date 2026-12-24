@@ -15,7 +15,6 @@ import {
   Button,
   DataTable,
   FormGrid,
-  FormGridAction,
   FormRow,
   OptionCard,
   OptionCardGroup,
@@ -201,7 +200,7 @@ export function IdentityMatching({
           />
         ))}
       </OptionCardGroup>
-      <FormGrid className="sm:grid-cols-[1fr_auto_1fr]">
+      <FormGrid>
         <FormRow label="Field of the Backstage user" htmlFor="bs-user-entity-key">
           <Select value={input.backstageKey} onValueChange={(backstageKey) => change({ backstageKey })}>
             <SelectTrigger id="bs-user-entity-key">
@@ -219,11 +218,6 @@ export function IdentityMatching({
             </SelectContent>
           </Select>
         </FormRow>
-        <FormGridAction>
-          <span className="text-center text-muted-foreground" aria-hidden="true">
-            ⇄
-          </span>
-        </FormGridAction>
         <FormRow label="Checkstack sign-in method" htmlFor="bs-checkstack-provider">
           <Select
             value={input.checkstackProvider}
