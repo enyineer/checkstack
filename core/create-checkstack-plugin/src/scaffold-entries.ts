@@ -80,7 +80,7 @@ const REVEAL: Partial<Record<FamilyId, (args: { page: Page }) => Promise<void>>>
     await page.getByRole("option", { name: /No system/ }).click();
     await click(page, "Create dashboard");
     await page.getByRole("button", { name: "Add", exact: true }).click();
-    await page.getByText("Ready-made sections").click();
+    await page.getByText("Ready-made panel", { exact: true }).click();
   },
 };
 

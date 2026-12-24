@@ -366,7 +366,11 @@ async function observeRoute({
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (moved() || (await denied.count()) > 0) return "forbidden";
-    if (await ready.first().isVisible()) return "visible";
+    // The access-denied page carries the page's own title, so `ready` can match
+    // it when it appears between the check above and this one: look again.
+    if (await ready.first().isVisible()) {
+      return moved() || (await denied.count()) > 0 ? "forbidden" : "visible";
+    }
     await page.waitForTimeout(100);
   }
   return "forbidden";
