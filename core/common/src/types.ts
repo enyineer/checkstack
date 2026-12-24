@@ -2,6 +2,7 @@
 // RPC PROCEDURE METADATA
 // =============================================================================
 
+import { declaringPluginId } from "./plugin-arguments";
 import type { PluginMetadata } from "./plugin-metadata";
 import type { Text } from "./text";
 import type { AccessRule, InstanceAccess, ResourceType } from "./access-utils";
@@ -79,7 +80,8 @@ export function defineAiToolRef({
   plugin: Pick<PluginMetadata, "pluginId">;
   id: string;
 }): AiToolRef {
-  return { id: `${plugin.pluginId}.${id}` } as AiToolRef;
+  const pluginId = declaringPluginId({ plugin, what: "defineAiToolRef", args: { id } });
+  return { id: `${pluginId}.${id}` } as AiToolRef;
 }
 
 /**

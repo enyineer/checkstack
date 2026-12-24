@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { doneText } from "@checkstack/common";
 import { usePluginClient } from "@checkstack/frontend-api";
 import {
   Button,
@@ -29,13 +29,13 @@ export const {{pluginNamePascal}}ListPage = () => {
   // Mutations come with the verdict of their procedure (`allowed`), so a button
   // the backend would refuse is never offered. They invalidate this plugin's
   // queries on success (the list refreshes by itself); `toast` reports the
-  // outcome.
+  // outcome, in the words the whole app uses.
   const createItem = client.createItem.useGatedMutation({
-    toast: { ok: "Item created" },
+    toast: { ok: doneText({ thing: "Item", done: "created" }) },
     onSuccess: () => setCreating(false),
   });
   const deleteItem = client.deleteItem.useGatedMutation({
-    toast: { ok: "Item deleted" },
+    toast: { ok: doneText({ thing: "Item", done: "deleted" }) },
   });
 
   // The dialog stays open while the item is being deleted and shows the reason
@@ -70,16 +70,7 @@ export const {{pluginNamePascal}}ListPage = () => {
     ],
     actions: (item) =>
       deleteItem.allowed
-        ? {
-            more: [
-              {
-                icon: Trash2,
-                label: "Delete",
-                tone: "danger",
-                onClick: () => void askToDelete(item),
-              },
-            ],
-          }
+        ? { more: [{ kind: "delete", onClick: () => void askToDelete(item) }] }
         : undefined,
   };
 

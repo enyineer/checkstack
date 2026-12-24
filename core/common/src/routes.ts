@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import { pluginError } from "./plugin-errors";
 import {
   mountViolation,
@@ -220,7 +221,7 @@ export function createRoutes<
   const P extends string,
   const T extends { [K in keyof T]: RouteSpec<Extract<keyof T, string>> },
 >({
-  plugin: { pluginId },
+  plugin,
   routes,
   mount: declaredMount,
 }: {
@@ -232,6 +233,7 @@ export function createRoutes<
 }): PluginRoutes<{
   [K in keyof T]: RouteDefinition<ExtractParams<PathOf<T[K]>>>;
 }> {
+  const pluginId = declaringPluginId({ plugin, what: "createRoutes", args: { routes } });
   const mount: string = declaredMount ?? `/${pluginId}`;
   const violation = mountViolation({ pluginId, mount });
   if (violation !== undefined) {

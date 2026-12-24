@@ -37,6 +37,7 @@ export const {{pluginNameCamel}}ExtensionPoint =
 /**
  * Hooks other plugins can subscribe to. Declared here (not in the backend) so a
  * subscriber depends on this contract package, never on `{{scoped pluginBaseName}}-backend`.
+ * Your backend emits each one: see `createItem` in its `service.ts`.
  */
 export const {{pluginNameCamel}}Hooks = {
   itemCreated: defineHook({
@@ -44,5 +45,8 @@ export const {{pluginNameCamel}}Hooks = {
     id: "item.created",
     description: "An item was created.",
     payload: z.object({ itemId: {{pluginNamePascal}}ItemSchema.shape.id }),
+    // Recorded in the transaction that creates the item, so it is never lost
+    // and never announces an item that was rolled back.
+    outbox: true,
   }),
 } as const;

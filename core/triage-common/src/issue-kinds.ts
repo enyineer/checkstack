@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { pluginMetadata } from "./plugin-metadata";
 import { z } from "zod";
 import type { DeclaringPlugin, StatusKind, Text } from "@checkstack/common";
@@ -80,9 +81,10 @@ export function defineTriageIssueKind({
   /** Id within the plugin; the kind id is `<pluginId>.<id>`. */
   id: string;
 }): TriageIssueKindDefinition {
+  const pluginId = declaringPluginId({ plugin, what: "defineTriageIssueKind", args: { id } });
   const definition: TriageIssueKindDefinition = {
     ...rest,
-    id: `${plugin.pluginId}.${id}`,
+    id: `${pluginId}.${id}`,
   };
   if (!TRIAGE_ISSUE_KIND_ID.test(definition.id)) {
     throw new Error(

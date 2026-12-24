@@ -1,3 +1,4 @@
+import { declaringPluginId } from "@checkstack/common";
 import { z } from "zod";
 import type {
   AccessRule,
@@ -191,7 +192,11 @@ export const MAX_RECOVERY_MS = 24 * 60 * 60_000;
 export function defineProblemKind<TKey extends ProblemKey, TEvidence extends ProblemEvidence>(
   input: ProblemKindInput<TKey, TEvidence>,
 ): ProblemKind<TKey, TEvidence> {
-  const pluginMetadata = input.plugin;
+  const pluginId = declaringPluginId({
+    plugin: input.plugin,
+    what: "defineProblemKind",
+    args: { id: input.id, recovery: input.recovery },
+  });
   if (input.id.length === 0 || input.id.includes(".")) {
     throw new Error(
       `Problem kind id must be non-empty and contain no '.', got ${JSON.stringify(input.id)}`,
@@ -206,8 +211,8 @@ export function defineProblemKind<TKey extends ProblemKey, TEvidence extends Pro
   const environmentIdOf = input.environmentId;
   const dedupeKeyOf = input.dedupeKey;
   return {
-    id: `${pluginMetadata.pluginId}.${input.id}`,
-    ownerPluginId: pluginMetadata.pluginId,
+    id: `${pluginId}.${input.id}`,
+    ownerPluginId: pluginId,
     localId: input.id,
     label: input.label,
     description: input.description,

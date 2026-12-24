@@ -3169,7 +3169,6 @@
         "drizzle-orm": "^0.45.1",
         "eslint": "^9.39.5",
         "eslint-plugin-react-hooks": "^7.1.1",
-        "lucide-react": "^1.91.0",
         "react": "^19.2.0",
         "react-dom": "^19.2.0",
         "react-router": "^8.5.1",

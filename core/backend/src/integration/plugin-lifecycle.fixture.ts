@@ -14,7 +14,7 @@ export interface FeedsPluginOptions {
   packageName?: string;
   pluginId?: string;
   /** Ids this version had before: a rename. */
-  previousPluginIds?: string[];
+  previousPluginIds?: readonly string[];
   /** Take this long to start, so a switch between versions can be observed. */
   startsInMs?: number;
   /** Ship a second migration that adds a column, and code that reads it. */
@@ -28,7 +28,8 @@ export interface FeedsPluginOptions {
 const migration = ({ statements }: { statements: string[] }): string =>
   statements.join("\n--> statement-breakpoint\n");
 
-function source({
+/** The plugin's source; exported so a unit test runs it without a database. */
+export function feedsPluginSource({
   pluginId,
   version,
   previousPluginIds = [],
@@ -72,8 +73,8 @@ const heard = pgTable("heard", {
   id: text("id").notNull(),
   version: text("version").notNull(),
 });
-const itemAdded = defineHook({ id: "${pluginId}.item.added", payload: z.object({ id: z.string() }) });
-const read = defineAccessRule(metadata, { resource: "item", label: "Item", level: "read", description: "Read items." });
+const itemAdded = defineHook({ plugin: metadata, id: "item.added", description: "An item was added.", payload: z.object({ id: z.string() }) });
+const read = defineAccessRule({ plugin: metadata, resource: "item", label: "Item", labelPlural: "Items", level: "read", description: "Read items." });
 
 const contract = {
   listItems: proc({
@@ -123,6 +124,7 @@ class FeedStrategy extends HealthCheckStrategyBase {
 export default createBackendPlugin({
   metadata,
   register(env) {
+    env.registerAccessRules([read]);
     env.registerJob({ id: "poll", intervalSeconds: 3600, run: async () => {} });
     ${withNoteColumn ? "" : 'env.registerJob({ id: "legacy", intervalSeconds: 3600, run: async () => {} });'}
     env.registerInit({
@@ -132,7 +134,7 @@ export default createBackendPlugin({
         await new Promise((resolve) => setTimeout(resolve, ${startsInMs}));
         ${breaks === "init" ? 'throw new Error("init went wrong");' : ""}
         // No plugin offers this point. Awaiting its handle must not hang the start.
-        const absent = await env.getExtensionPoint(createExtensionPoint({ id: "acme-absent.things" }));
+        const absent = await env.getExtensionPoint(createExtensionPoint({ plugin: { pluginId: "acme-absent" }, id: "things" }));
         absent.register({ id: "${pluginId}.thing" });
         env.getExtensionPoint(healthCheckStrategyExtensionPoint).register(new FeedStrategy());
         const os = implementContract(contract);
@@ -205,7 +207,7 @@ export async function packFeedsPlugin({
         checkstack: { type: "backend", pluginId, engines: ">=0.1.0", apiVersion: 1 },
       }),
     );
-    write("index.js", source({ pluginId, version, previousPluginIds, startsInMs, withNoteColumn, breaks }));
+    write("index.js", feedsPluginSource({ pluginId, version, previousPluginIds, startsInMs, withNoteColumn, breaks }));
     if (bundlesOwnCommon) {
       write(
         "node_modules/@checkstack/common/package.json",

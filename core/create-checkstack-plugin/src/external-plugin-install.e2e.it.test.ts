@@ -458,11 +458,11 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
     }
 
     /** Type the package name into the confirmation and press its button. */
-    async function confirmInUi(verb: string): Promise<void> {
+    async function confirmInUi(button: string): Promise<void> {
       const confirmInput = page.getByRole("textbox").last();
       await expect(confirmInput).toBeVisible({ timeout: 30_000 });
       await confirmInput.fill(PRIMARY);
-      await page.getByRole("button", { name: verb, exact: true }).click();
+      await page.getByRole("button", { name: button, exact: true }).click();
     }
 
     interface Answer<T> {
@@ -640,9 +640,10 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
 
     it("upgrades in place with a migration, and keeps the data", async () => {
       await uploadInUi("0.0.2");
-      await expect(page.getByText(`Upgrade ${PRIMARY} from 0.0.1 to 0.0.2`)).toBeVisible({
+      await expect(page.getByRole("heading", { name: `Upgrade ${PRIMARY}?` })).toBeVisible({
         timeout: 30_000,
       });
+      await expect(page.getByText("Version 0.0.2 replaces 0.0.1.")).toBeVisible();
       await confirmInUi("Upgrade plugin");
       await expect(page.getByText(/^Upgraded to/)).toBeVisible({ timeout: 180_000 });
       const migrated = [expect.objectContaining({ name: "kept" })];
@@ -687,7 +688,7 @@ describe.skipIf(!process.env.CHECKSTACK_E2E_INSTALL)(
       if (deleteData) {
         await page.getByRole("checkbox", { name: /Delete the plugin.s database tables/ }).click();
       }
-      await confirmInUi("Uninstall");
+      await confirmInUi("Uninstall plugin");
       await expect(page.getByText(/^Uninstalled \d+ packages?\.?$/)).toBeVisible({ timeout: 60_000 });
       expect((await listItems()).status).toBe(404);
     }

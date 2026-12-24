@@ -1,3 +1,4 @@
+import { declaringPluginId } from "./plugin-arguments";
 import { pluginError } from "./plugin-errors";
 import type { PluginMetadata } from "./plugin-metadata";
 
@@ -51,12 +52,13 @@ export function defineMessages<const T extends Record<string, string>>({
   plugin: Pick<PluginMetadata, "pluginId">;
   messages: T;
 }): { readonly [K in keyof T]: MessageRef } {
+  const pluginId = declaringPluginId({ plugin, what: "defineMessages", args: { messages } });
   const out: Record<string, MessageRef> = {};
   for (const [key, text] of Object.entries(messages)) {
     if (key.includes(".")) {
-      throw pluginError({ code: "CSP310", message: `defineMessages(${plugin.pluginId}): message key "${key}" must not contain a dot` });
+      throw pluginError({ code: "CSP310", message: `defineMessages(${pluginId}): message key "${key}" must not contain a dot` });
     }
-    const ref = { key: `${plugin.pluginId}.${key}`, default: text };
+    const ref = { key: `${pluginId}.${key}`, default: text };
     // Safety net: a ref interpolated into a template string or concatenated
     // renders its English default instead of "[object Object]". Not
     // enumerable, so equality checks and JSON see only `{ key, default }`.
