@@ -429,7 +429,7 @@ function textIssues({
     for (const { field, label } of node.info?.textFields ?? []) {
       const texts = node.raw[field];
       if (!isRecord(texts)) continue;
-      for (const [locale, value] of Object.entries(texts)) {
+      for (const value of Object.values(texts)) {
         if (typeof value !== "string") continue;
         if (hasUnbalancedBraces({ template: value })) {
           issues.push({
@@ -445,7 +445,7 @@ function textIssues({
               severity: "error",
               code: "unknown-variable",
               nodeId: node.id,
-              message: `${nameOf({ id: node.id })}: the ${label} uses "${variableLabel({ name })}", which is not a value calls know. Insert one of the values below the text.`,
+              message: `${nameOf({ id: node.id })}: the ${label} uses "${variableLabel({ name })}", which is not a value calls know. Insert one of the values offered with the text.`,
             });
           }
         }

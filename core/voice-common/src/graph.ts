@@ -1,4 +1,4 @@
-import type { FlowEdge, FlowGraph, FlowNode, NodePosition } from "./call-flow";
+import type { FlowGraph, FlowNode, NodePosition } from "./call-flow";
 import { outputPortsOf, type FlowNodeCatalog } from "./flow-node-type";
 
 /**
