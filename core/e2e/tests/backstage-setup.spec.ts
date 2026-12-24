@@ -193,10 +193,10 @@ async function widerThanScreen(page: Page): Promise<string[]> {
       (el) => el.scrollWidth > el.clientWidth + 1,
     );
     if (scrolls.length === 0) return [];
-    return [...main.querySelectorAll("*")]
+    const wide = [...main.querySelectorAll("*")]
       .filter((el) => el.getBoundingClientRect().right > limit + 1)
-      .map((el) => `${el.tagName} ${(el.textContent ?? "").trim().slice(0, 60)}`)
-      .concat("the page scrolls sideways");
+      .map((el) => `${el.tagName} ${(el.textContent ?? "").trim().slice(0, 60)}`);
+    return ["the page scrolls sideways", ...wide];
   });
 }
 
