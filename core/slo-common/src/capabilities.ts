@@ -18,7 +18,7 @@ export const sloCapabilities = defineCapabilities({
       scopedBy: { type: catalogResourceTypes.system, via: "systemIds" },
     },
     editSlos: {
-      title: "Build SLOs",
+      title: "Manage SLOs",
       description: "Create, change and delete service level objectives.",
       level: "edit",
       rules: [sloAccess.slo.manage],

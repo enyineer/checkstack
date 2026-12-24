@@ -29,7 +29,7 @@ export const logstreamCapabilities = defineCapabilities({
       scopedBy: { type: "catalog.system", via: "systemIds" },
     },
     edit: {
-      title: "Build log streams",
+      title: "Manage log streams",
       description:
         "Create, change and delete log streams, define and hide log patterns, and link streams to systems.",
       level: "edit",

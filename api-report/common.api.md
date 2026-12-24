@@ -292,7 +292,7 @@ const CORRELATION_ID_HEADER: "x-correlation-id"
 
 ### CapabilityDefinition
 ```ts
-interface CapabilityDefinition { readonly id: CapabilityId; readonly pluginId: string; readonly pluginTitle?: string; readonly key: string; readonly title: string; readonly description: string; readonly level: CapabilityLevel; readonly rules: readonly AccessRule[]; readonly ruleIds: readonly string[]; readonly requires: readonly CapabilityId[]; readonly publicSafe: boolean; readonly scopedBy?: CapabilityScope; readonly ref: CapabilityRef; }
+interface CapabilityDefinition { readonly id: CapabilityId; readonly pluginId: string; readonly pluginTitle?: string; readonly group?: string; readonly key: string; readonly title: string; readonly description: string; readonly level: CapabilityLevel; readonly rules: readonly AccessRule[]; readonly ruleIds: readonly string[]; readonly requires: readonly CapabilityId[]; readonly publicSafe: boolean; readonly scopedBy?: CapabilityScope; readonly ref: CapabilityRef; }
 ```
 
 ### CapabilityId
@@ -302,7 +302,7 @@ type CapabilityId = string;
 
 ### CapabilityInput
 ```ts
-interface CapabilityInput<LocalKey extends string = string> { title: Text; description: Text; level: CapabilityLevel; rules: readonly AccessRule[]; requires?: ReadonlyArray<CapabilityRef | NoInfer<LocalKey>>; publicSafe?: boolean; scopedBy?: CapabilityScope; }
+interface CapabilityInput<LocalKey extends string = string> { title: Text; description: Text; level: CapabilityLevel; rules: readonly AccessRule[]; requires?: ReadonlyArray<CapabilityRef | NoInfer<LocalKey>>; publicSafe?: boolean; scopedBy?: CapabilityScope; group?: Text; }
 ```
 
 ### CapabilityIssue
