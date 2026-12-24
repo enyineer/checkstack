@@ -478,6 +478,7 @@ describe("writeContributeRow", () => {
     // What `scripts/how-to-contribute.test.ts` compares with the catalog.
     expect(lines[5]).toContain("`my-gadget.contributor` (`myGadgetExtensionPoint`)");
     expect(lines[5]).toContain("`@checkstack/my-gadget-backend-api`");
+    expect(lines[5]).toContain("/reference/extension-catalog/my-gadget-backend-api/)");
   });
 
   it("does nothing in a repository without the page", () => {

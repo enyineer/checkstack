@@ -2,6 +2,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { APP_DOC_SLUGS, docsPath } from "@checkstack/common/docs-links";
 import {
   copyTemplate,
   prepareTemplateData,
@@ -579,9 +580,11 @@ export function writeContributeRow({
     pluginType: "backend-api",
     description: "",
   });
+  // The generated page of the new package, below the catalog's own page.
+  const guide = `${docsPath({ slug: APP_DOC_SLUGS.extensionCatalog })}${baseName}-backend-api/`;
   const row =
     `| A contribution to ${pluginTitle} | \`${baseName}.contributor\` (\`${pluginNameCamel}ExtensionPoint\`) | backend | ` +
-    `\`@checkstack/${baseName}-backend-api\` | [Extension catalog: ${baseName}](/checkstack/developer-guide/reference/extension-catalog/${baseName}-backend-api/) |`;
+    `\`@checkstack/${baseName}-backend-api\` | [Extension catalog: ${baseName}](${guide}) |`;
   const lines = fs.readFileSync(file, "utf8").split("\n");
   if (lines.includes(row)) return file;
   const section = lines.indexOf(CONTRIBUTE_SECTION);

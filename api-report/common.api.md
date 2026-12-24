@@ -22,7 +22,7 @@ const ANOMALY_SENSITIVITY_MULTIPLIERS: readonly [0.5, 0.7, 1, 1.5, 2, 2.5, 3]
 
 ### APP_DOC_SLUGS
 ```ts
-const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1478 sha1=d16239be2d57]
 ```
 
 ### AUTOMATION_SECRET_MARKER_PREFIX
@@ -3101,7 +3101,7 @@ function zoomOutTimeRange({ range, }: { range: ResolvedTimeRange; }): TimeRange
 
 ### APP_DOC_SLUGS
 ```ts
-const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1404 sha1=2b3344ef16f6]
+const APP_DOC_SLUGS: { readonly userGuideHome: "user-guide"; readonly teamsAndAccess: "user-guide/concepts/teams-and-access"; readonly apiKeys: "user-guide/reference/api-keys"; readonly systemsAndGroups: "user-guide/concepts/systems-and-groups"; readonly environments: "user-guide/concepts/environments"; readonly healthChecks: "user-guide/concepts/health-checks"; readonly slo: "user-guide/concepts/ ...[len=1478 sha1=d16239be2d57]
 ```
 
 ### AppDocSlug
