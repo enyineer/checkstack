@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   TRIAGE_TONE_BUCKETS,
   TRIAGE_TONES_WORST_FIRST,
-  countGroupsByTone,
   countTones,
   groupTone,
   statusTone,
@@ -50,16 +49,16 @@ describe("health buckets", () => {
 
   it("counts each group once by its worst tone", () => {
     expect(
-      countGroupsByTone({
-        groups: [
-          { status: "down", worstSeverity: "critical" },
-          { status: "down", worstSeverity: "error" },
-          { status: "degraded", worstSeverity: "warn" },
-          { status: null, worstSeverity: "info" },
+      countTones({
+        tones: [
+          groupTone({ group: { status: "down", worstSeverity: "critical" } }),
+          groupTone({ group: { status: "down", worstSeverity: "error" } }),
+          groupTone({ group: { status: "degraded", worstSeverity: "warn" } }),
+          groupTone({ group: { status: null, worstSeverity: "info" } }),
         ],
       }),
     ).toEqual({ error: 2, warn: 1, info: 1 });
-    expect(countGroupsByTone({ groups: [] })).toEqual({
+    expect(countTones({ tones: [] })).toEqual({
       error: 0,
       warn: 0,
       info: 0,

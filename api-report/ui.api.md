@@ -2090,11 +2090,6 @@ interface RuleFlip { ruleId: string; label: string; before: string; after: strin
 const SEARCH_TRIGGER_LABEL: "Search..."
 ```
 
-### SHELL_STICKY_TOP_CLASS
-```ts
-const SHELL_STICKY_TOP_CLASS: "top-[var(--shell-top-offset,0px)]"
-```
-
 ### STEP_SELECTED_CLASS
 ```ts
 const STEP_SELECTED_CLASS: "border-primary ring-2 ring-primary/40"

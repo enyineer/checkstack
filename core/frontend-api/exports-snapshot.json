@@ -266,7 +266,6 @@
       "useSlotExtensions": "function",
       "useText": "function",
       "useWallZoomStyle": "function",
-      "wallZoom": "function",
       "wrapInSuspense": "function",
       "writeScopeParams": "function"
     },

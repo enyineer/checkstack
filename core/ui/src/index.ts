@@ -694,7 +694,6 @@ export {
 } from "./tokens/color";
 export * from "./components/FactList";
 export {
-  SHELL_STICKY_TOP_CLASS,
   type ShellScrollDocument,
   type ShellScrollMetrics,
   getShellScrollElement,

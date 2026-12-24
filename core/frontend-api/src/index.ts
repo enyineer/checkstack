@@ -209,7 +209,6 @@ export {
   type KioskMode,
   useKioskMode,
   useWallZoomStyle,
-  wallZoom,
 } from "./kiosk";
 export {
   type NavRevealRequest,

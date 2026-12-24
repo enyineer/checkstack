@@ -24,7 +24,7 @@ export const triageTourContribution = defineTourContribution({
       steps: [
       {
         id: "home",
-        title: "Start on Home",
+        title: "Start here",
         text: "Home has one list of what needs attention, worst first. The sentence above it says how things are. Systems that are up stay out of your way.",
         anchor: navAnchor(IaNodes.home),
       },

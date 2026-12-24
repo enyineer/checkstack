@@ -155,7 +155,6 @@
       "WallViewPayloadSchema": "const",
       "buildCoverageGapHref": "function",
       "countGroups": "function",
-      "countGroupsByTone": "function",
       "countTones": "function",
       "danglingKindReferences": "function",
       "defineTriageIssueKind": "function",

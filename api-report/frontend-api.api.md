@@ -1320,11 +1320,6 @@ function useText(): (text: Text | StoredText) => string
 function useWallZoomStyle(): CSSProperties
 ```
 
-### wallZoom
-```ts
-function wallZoom({ width }: { width: number; }): number
-```
-
 ### wrapInSuspense
 ```ts
 function wrapInSuspense<P extends object>(Component: ComponentType<P>, fallback?: React.ReactNode): React.FC<P>

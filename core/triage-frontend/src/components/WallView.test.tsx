@@ -2,6 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import type { WallSnapshot } from "@checkstack/triage-common";
+import { NO_VALUE } from "@checkstack/ui";
 import { FIXTURE_NOW, minutesAgo } from "../testing/fixtures";
 import { WallView } from "./WallView";
 
@@ -23,7 +24,7 @@ describe("WallView", () => {
       <WallView snapshot={snapshot} lastUpdatedAt={undefined} pausedAt={null} />,
     );
     const values = [...view.container.querySelectorAll("dd")].map((dd) => dd.textContent);
-    expect(values).toEqual(["–", "–", "–"]);
+    expect(values).toEqual([NO_VALUE, NO_VALUE, NO_VALUE]);
   });
 
   it("brings its own clock on a wall link, and none inside the kiosk frame (AI-21)", () => {

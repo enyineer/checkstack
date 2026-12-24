@@ -5,7 +5,7 @@ import {
   type TriageGroup,
   type TriageTone,
 } from "@checkstack/triage-common";
-import type { StatusOrNeutral } from "@checkstack/common";
+import { countLabel, type StatusOrNeutral } from "@checkstack/common";
 import { ageText } from "./group.logic";
 
 /** How many issue chips a row shows before folding the rest into "+N". */
@@ -65,7 +65,7 @@ export function issueChips({
   }
   const all = [...merged].map(([label, { id, count }]) => ({
     id,
-    label: count > 1 ? `${label} (${count} problems)` : label,
+    label: count > 1 ? `${label} (${countLabel({ count, singular: "problem" })})` : label,
   }));
   const downstream = group.downstreamSystemIds.length;
   return {

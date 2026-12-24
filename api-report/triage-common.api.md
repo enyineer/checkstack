@@ -765,11 +765,6 @@ function buildCoverageGapHref({ path, gapId, scope, environmentId, }: { path: st
 function countGroups({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "acknowledgement" | "status">>; }): { unacknowledged: number; total: number; worstStatus: StatusKind | null; }
 ```
 
-### countGroupsByTone
-```ts
-function countGroupsByTone({ groups, }: { groups: ReadonlyArray<Pick<TriageGroup, "status" | "worstSeverity">>; }): TriageToneCounts
-```
-
 ### countTones
 ```ts
 function countTones({ tones, }: { tones: Iterable<TriageTone>; }): TriageToneCounts

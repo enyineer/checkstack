@@ -46,7 +46,7 @@ test.describe("home on a fresh install", () => {
       page.getByText("No dashboards yet", { exact: true }),
     ).toBeVisible();
     await expect(
-      page.getByRole("button", { name: "Add dashboard" }),
+      page.getByRole("button", { name: "Add a dashboard" }),
     ).toHaveCount(0);
 
     // Nothing to watch yet: one card says how to start, in place of a verdict

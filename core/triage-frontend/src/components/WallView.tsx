@@ -4,6 +4,7 @@ import { countLabel } from "@checkstack/common";
 import {
   HeartbeatStrip,
   KpiValue,
+  NO_VALUE,
   Panel,
   StatusGlyph,
   cn,
@@ -151,7 +152,7 @@ export const WallView: React.FC<{
           <div key={cell.status} className="flex flex-col gap-1">
             <dt className="text-sm text-muted-foreground">{cell.label}</dt>
             <dd>
-              <KpiValue size="wall" value={cell.value ?? "–"} status={cell.status} />
+              <KpiValue size="wall" value={cell.value ?? NO_VALUE} status={cell.status} />
             </dd>
           </div>
         ))}
