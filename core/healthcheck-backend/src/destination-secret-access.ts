@@ -8,7 +8,7 @@ import {
 import type { CollectorConfigEntry } from "@checkstack/healthcheck-common";
 import {
   holdsSecretUseRule,
-  SECRET_USE_ACCESS_RULE_ID,
+  secretUseHint,
 } from "@checkstack/secrets-common";
 import type { GetCollectorSchema } from "./config-secrets";
 import { hasGlobalConfigurationManage } from "./secret-reference-access";
@@ -133,10 +133,9 @@ export function formatDestinationSecretDenial({
   const secrets = dedupe(secretFields.map((path) => leafName(path))).join(", ");
   const destinations = dedupe(destinationFields.map((path) => leafName(path))).join(", ");
   return (
-    `Re-enter ${secrets} when changing ${destinations}. A stored secret is ` +
-    `only kept across a destination change for callers with the global ` +
-    `manage permission for health checks or the "${SECRET_USE_ACCESS_RULE_ID}" ` +
-    `permission.`
+    `Re-enter ${secrets} when changing ${destinations}. A stored secret is not ` +
+    `sent to a new address without it. ` +
+    secretUseHint({ orElse: "or to make the change for you" })
   );
 }
 

@@ -467,7 +467,7 @@ Secrets are **not pre-resolved** in the spec. Instead:
 
 This prevents a malicious actor from exfiltrating secrets via display fields or non-secret config fields.
 
-> **Secret rotation**: When a secret is rotated via the admin UI, all entities referencing that secret are automatically flagged for re-reconciliation on the next sync cycle.
+> **Replaced secrets**: When a secret is replaced in the admin UI, all entities referencing that secret are automatically flagged for re-reconciliation on the next sync cycle.
 
 ## ReconcileContext
 

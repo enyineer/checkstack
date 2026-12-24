@@ -29,7 +29,7 @@ Checkstack never connects to your job. A push check has no timer, so its stored 
 A new URL starts in **Waiting for the first ping**: nothing is overdue and no missed run is recorded until the first call arrives, so you can create the URL before the job is scheduled. After the first call every window is watched. To be alerted when the very first call does not arrive, turn on **Alert if no call arrives in the first window**: the clock then starts when the URL is created.
 
 > [!IMPORTANT]
-> The URL contains a secret token and is shown once. Only a hash of the token is stored, so it cannot be shown again. If you lose it, use **Rotate URL** to get a new one; the old URL stops working at once.
+> The URL contains a secret token and is shown once. Only a hash of the token is stored, so it cannot be shown again. If you lose it, use **Replace URL** to get a new one; the old URL stops working at once.
 
 With environments, each environment of the system gets its own URL, so a failure in staging never reads as a failure in production.
 
@@ -177,6 +177,6 @@ Example: alert when a backup is too small or too slow. Add the rules **Data (JSO
 ## Limits and safety
 
 - Calls are rate limited per client IP and per URL. Repeated identical calls within 10 seconds are counted once; a failure is never hidden by a success that came just before it.
-- A wrong, rotated, paused or removed URL answers an identical `404`, so a response never reveals whether a URL exists.
+- A wrong, replaced, paused or removed URL answers an identical `404`, so a response never reveals whether a URL exists.
 - Push URLs are never served on a status page's custom domain.
-- The token is removed from the request logs. Treat the URL like a password and rotate it if it leaks.
+- The token is removed from the request logs. Treat the URL like a password and replace it if it leaks.

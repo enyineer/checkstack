@@ -29,7 +29,7 @@ Metric types matter for what you assert:
 
 ## Who can see and change a stream
 
-A metric stream follows the systems it is linked to. A team with any role on a linked system sees the stream, and changing the stream or its links needs the Editor role on **every** linked system (or the global metric stream manage permission). The system picker only offers systems you can change. A stream linked only to **Private** systems is hidden from everyone without a team role on one of them, and a stream with no linked system uses only the grants given on it directly. Trace streams work the same way. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
+A metric stream follows the systems it is linked to. A team with any role on a linked system sees the stream, and changing the stream or its links needs the Editor role on **every** linked system (or a role that lets you manage all metric streams). The system picker only offers systems you can change. A stream linked only to **Private** systems is hidden from everyone without a team role on one of them, and a stream with no linked system uses only the grants given on it directly. Trace streams work the same way. See [Teams and access](/checkstack/user-guide/concepts/teams-and-access/#attached-things-follow-the-system).
 
 ## Bounded by design
 

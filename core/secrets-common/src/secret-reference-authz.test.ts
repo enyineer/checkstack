@@ -89,7 +89,8 @@ describe("authorizeSecretReferences", () => {
     if (!verdict.allowed) {
       expect(verdict.secretNames).toEqual(["PROD_DB"]);
       expect(verdict.message).toContain('"PROD_DB"');
-      expect(verdict.message).toContain(SECRET_USE_ACCESS_RULE_ID);
+      expect(verdict.message).toContain('Ask an admin for the permission "Use secrets in configuration"');
+      expect(verdict.message).not.toContain(SECRET_USE_ACCESS_RULE_ID);
     }
   });
 

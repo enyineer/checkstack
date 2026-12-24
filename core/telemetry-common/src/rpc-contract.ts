@@ -76,7 +76,7 @@ export const telemetryContract = {
       label: "Create source",
       effect: "mutate",
       description:
-        "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can rotate and reveal it in the UI.",
+        "Create a telemetry source that ingests data into one or more streams. Give a sourceTypeId from {{tool:telemetry.listSourceTypes}}, its config and bindings to stream ids from {{tool:telemetry.listBindableStreams}}. Any webhook secret or push token generated is redacted from the result; the operator can replace it in the UI to see a new one.",
       projectResult: projectCreatedSourceForModel,
     },
     userType: "authenticated",
@@ -212,7 +212,7 @@ export const telemetryContract = {
     },
     ai: {
       exclude:
-        "Returns a newly minted webhook signing secret in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
+        "Returns a newly minted webhook signing secret in plaintext. Credential material must not enter a model context or transcript; replace it in the UI.",
     },
     operationType: "mutation",
     userType: "authenticated",
@@ -244,7 +244,7 @@ export const telemetryContract = {
     },
     ai: {
       exclude:
-        "Returns a newly minted bearer push token in plaintext. Credential material must not enter a model context or transcript; rotate it in the UI.",
+        "Returns a newly minted bearer push token in plaintext. Credential material must not enter a model context or transcript; replace it in the UI.",
     },
     operationType: "mutation",
     userType: "authenticated",

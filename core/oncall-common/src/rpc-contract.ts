@@ -269,7 +269,7 @@ export const oncallContract = {
     instanceAccess: { by: "type" },
     accessNote: {
       summary:
-        "Names only, never values. A secret is listed only when a save would accept it: the caller holds the global schedule manage permission or `secrets.secret-reference.operate`, and the secret is inside their secrets read scope. A team manager without either gets an empty list.",
+        "Names only, never values. A secret is listed only when a save would accept it: the caller may manage every schedule or holds `secrets.secret-reference.operate`, and the secret is inside their secrets read scope. A team manager without either gets an empty list.",
     },
     docs: {
       summary:

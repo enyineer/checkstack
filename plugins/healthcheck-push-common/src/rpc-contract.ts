@@ -25,7 +25,7 @@ export const pushContract = {
     docs: {
       summary: "List the ping endpoints of a push check on one system",
       description:
-        "One entry per environment slice of the assignment. Never returns a token: a token is shown once, when it is created or rotated.",
+        "One entry per environment slice of the assignment. Never returns a token: a token is shown once, when it is created or replaced.",
     },
     ai: { exclude: TOKENS_NOT_FOR_AI },
     operationType: "query",
@@ -40,7 +40,7 @@ export const pushContract = {
     docs: {
       summary: "Create the ping endpoint of one slice of a push check",
       description:
-        "Returns the token ONCE. Only its SHA-256 hash is stored, so it cannot be shown again; rotate to get a new one.",
+        "Returns the token ONCE. Only its SHA-256 hash is stored, so it cannot be shown again; replace it to get a new one.",
       sideEffects: ["Starts the missed-call clock for this slice."],
       idempotent: false,
     },

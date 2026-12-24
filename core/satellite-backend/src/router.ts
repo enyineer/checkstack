@@ -78,7 +78,7 @@ export function createSatelliteRouter(props: {
       if (!result) {
         throw notFound({ what: "Satellite", id: input.id });
       }
-      logger.info(`Satellite token rotated: ${result.satellite.name}`);
+      logger.info(`Satellite token replaced: ${result.satellite.name}`);
       return { satellite: result.satellite, token: result.plaintextToken };
     }),
 

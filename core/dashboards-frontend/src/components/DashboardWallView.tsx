@@ -236,7 +236,11 @@ export const DashboardWallView: React.FC<WallLinkViewProps> = ({
           <WallFreshness
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
-            incomplete={wallHasFailures({ snapshots: payload.snapshots })}
+            missing={
+              wallHasFailures({ snapshots: payload.snapshots })
+                ? "Some panels could not be loaded"
+                : undefined
+            }
           />
         </div>
         <WallClock />

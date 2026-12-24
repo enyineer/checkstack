@@ -13,10 +13,10 @@ Every request to Checkstack carries an identity, which is one of three types:
 - **Application.** An API key for an external machine client. Also carries roles and team memberships. Configured under the Applications tab.
 - **Service.** Plugin-to-plugin internal calls. Trusted implicitly and bypasses role and team checks. You will not see service identity in any UI; it is purely internal.
 
-For everyday access decisions, "real user" and "application" behave identically. The split exists so admin surfaces can treat them separately (humans have a lifecycle, API keys have a rotation story).
+For everyday access decisions, "real user" and "application" behave identically. The split exists so admin surfaces can treat them separately (humans have a lifecycle, API keys are replaced from time to time).
 
 > [!NOTE]
-> See [API keys](/checkstack/user-guide/reference/api-keys/) for the application identity flow and how to issue, rotate, and revoke keys.
+> See [API keys](/checkstack/user-guide/reference/api-keys/) for the application identity flow and how to issue, replace, and revoke keys.
 
 ## Roles
 
@@ -220,7 +220,7 @@ A few patterns that show up often:
 
 Open a team from the list (the address becomes `/settings/access/teams?team=<id>`). The page leads with what the team looks after, in this order:
 
-1. **Systems this team looks after.** Each system with the team's role on it (Viewer, Responder, Editor or Owner). If you may share a system (you are an admin, hold the system manage permission or your own team is its Owner) you can change the role, remove the system, or add another system with a role. Systems you cannot share show the role as a badge. Lowering or removing your own team's last Owner or Editor role asks for confirmation first, because you could not undo it yourself.
+1. **Systems this team looks after.** Each system with the team's role on it (Viewer, Responder, Editor or Owner). If you may share a system (you are an admin, may manage all systems through your role or your own team is its Owner) you can change the role, remove the system, or add another system with a role. Systems you cannot share show the role as a badge. Lowering or removing your own team's last Owner or Editor role asks for confirmation first, because you could not undo it yourself.
 2. **Also covers.** Counts of what the team reaches through those systems: incidents, health checks, SLOs, streams, dashboards, status pages and dependencies. Nothing to configure here; it shows what the roles above already imply.
 3. **Members and managers.** The people and applications on the team, and its managers.
 4. **Channels and Following.** Shown to the team's managers and notification admins: the team's shared notification channels and what the team follows. See [Send a team's alerts to a shared channel](/checkstack/user-guide/guides/team-channels/).

@@ -94,7 +94,7 @@ export const GITOPS_OVERVIEW_SECTIONS: readonly GitOpsOverviewSection[] = [
     title: "Secrets",
     body: [
       "Never write a credential into a manifest. Reference a secret instead with `${{ secrets.NAME }}`, where `NAME` is a secret on Settings > Secrets. Templates are resolved at sync time and only in fields that are marked secret in the schema (the field reference shows a lock). The value never appears in Git, in the UI or in the AI tools.",
-      "Secret templates are rejected in `metadata`. When a referenced secret is rotated or deleted, the objects that use it are re-synced automatically.",
+      "Secret templates are rejected in `metadata`. When a referenced secret is replaced or deleted, the objects that use it are re-synced automatically.",
     ].join("\n\n"),
     sample: {
       language: "yaml",

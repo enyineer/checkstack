@@ -1959,7 +1959,7 @@ export const authContract = {
         "Creates the application with the default Applications role.",
       ],
       notes: [
-        "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to rotate it.",
+        "The full secret is returned once and cannot be read again; use `regenerateApplicationSecret` to replace it.",
       ],
       idempotent: false,
     },
@@ -2075,7 +2075,7 @@ export const authContract = {
     },
     ai: {
       exclude:
-        "Returns a freshly generated application secret in plain text, which would place credential material in the model transcript. Rotate secrets in the admin UI.",
+        "Returns a freshly generated application secret in plain text, which would place credential material in the model transcript. Replace secrets in the admin UI.",
     },
     operationType: "mutation",
     userType: "user",

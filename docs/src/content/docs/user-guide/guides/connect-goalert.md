@@ -54,7 +54,7 @@ A schedule can only alert people when each person on it is a Checkstack user. Ch
 1. By the user an administrator **chose by hand**, which always wins.
 2. By **verified email**: the person's GoAlert email equals the email of exactly one Checkstack user whose address is **verified**. Unverified and placeholder addresses never match, and an address that two users share matches nobody.
 
-Open the schedule and look at **People**. Everyone in the next 30 days is listed, people without a Checkstack user first. Choose a user next to a person, or remove the choice with the cross. The choice counts for every schedule that reads through the same GoAlert connection, so it needs the global on-call manage right.
+Open the schedule and look at **People**. Everyone in the next 30 days is listed, people without a Checkstack user first. Choose a user next to a person, or remove the choice with the cross. The choice counts for every schedule that reads through the same GoAlert connection, so it needs a role that lets you manage all on-call schedules.
 
 Until a person has a Checkstack user they appear by name in the timeline but cannot be alerted. To see why an email did not match, check that the user's email is verified under **Settings > Users**.
 

@@ -89,3 +89,4 @@ export {
   type SecretReferencePrincipal,
   type SecretReferenceAuthorization,
 } from "./secret-reference-authz";
+export { secretUseHint } from "./secret-use-denial";

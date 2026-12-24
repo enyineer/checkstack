@@ -20,6 +20,23 @@ const BANNED = [
   /\bscope (\S+ ){1,3}to (a |the )?team/i,
 ];
 
+const MANAGE_PERMISSION = /manage permission/i;
+/** Demo data and developer tools: nobody reads them in the app. */
+const NOT_FOR_USERS = /^core\/(e2e|screenshots|sdk|test-utils-[a-z]+)\//;
+
+/**
+ * A sentence that says a secret, token or key is rotated: people read "replace".
+ * Two words at most are a search word, a class name has "rotate-", and an
+ * on-call rotation is another thing.
+ */
+function isRotatedSecret(text: string): boolean {
+  return (
+    /\b(rotate|rotated|rotates|rotating)\b(?!-)/i.test(text) &&
+    text.trim().split(/\s+/).length > 2 &&
+    !/on.call|schedule|handoff/i.test(text)
+  );
+}
+
 describe("access wording", () => {
   test("no page speaks of global permissions or kinds of items", async () => {
     const hits: string[] = [];
@@ -46,6 +63,33 @@ describe("access wording", () => {
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  // Refusals, API reference and AI texts of every package, server side included.
+  test("no text asks for a manage permission or says that a secret is rotated", async () => {
+    const hits: string[] = [];
+    let scanned = 0;
+    for await (const file of new Glob("{core,plugins}/*/src/**/*.{ts,tsx}").scan({ cwd: ROOT })) {
+      if (/\.(test|stories)\.|\/generated\//.test(file) || NOT_FOR_USERS.test(file)) continue;
+      const source = await Bun.file(path.join(ROOT, file)).text();
+      if (!/manage permission|rotat/i.test(source)) continue;
+      scanned++;
+      for (const text of stringsIn({ file, source })) {
+        if (MANAGE_PERMISSION.test(text.replaceAll(/\s+/g, " ")) || isRotatedSecret(text)) {
+          hits.push(`${file}: ${text}`);
+        }
+      }
+    }
+    expect(scanned).toBeGreaterThan(10);
+    expect(hits).toEqual([]);
+  });
+
+  test("tells a replaced secret from a rota, a search word and a CSS class", () => {
+    expect(isRotatedSecret("Rotate the token in the UI")).toBe(true);
+    expect(isRotatedSecret("created, rotated or deleted")).toBe(true);
+    expect(isRotatedSecret("rotate token")).toBe(false);
+    expect(isRotatedSecret("size-4 rotate-90 transition")).toBe(false);
+    expect(isRotatedSecret("Weekly rotation of the on-call schedule")).toBe(false);
   });
 
   test("every sign-in method with a form says how people sign in", async () => {

@@ -1,6 +1,6 @@
 ---
 title: "API keys (External applications)"
-description: "Create, rotate, and assign Checkstack API keys for non-human clients like CI pipelines and monitoring tools."
+description: "Create, replace, and assign Checkstack API keys for non-human clients like CI pipelines and monitoring tools."
 ---
 
 External applications provide programmatic access to the Checkstack API for non-human clients like CI/CD pipelines, monitoring tools, and custom integrations. This page covers managing applications in the UI. For the wire format, methods, and examples, see [Public REST API](/checkstack/user-guide/reference/public-rest-api/).
@@ -38,7 +38,7 @@ Example:
 ck_a1b2c3d4-e5f6-7890-abcd-ef1234567890_f8k2mN9xZpW3qR7vL5tY
 ```
 
-## Rotation
+## Replace a key
 
 Use the **Replace secret** button on the Applications table to replace a key. The old secret stops working immediately when the new one is generated, so update consumers before replacing it.
 
@@ -51,7 +51,7 @@ The same Teams page that manages user assignments handles applications - add the
 ## Security best practices
 
 1. **Store secrets securely** - Use environment variables or secret managers.
-2. **Rotate secrets periodically** - Use the **Replace secret** button in the UI.
+2. **Replace secrets periodically** - Use the **Replace secret** button in the UI.
 3. **Apply least privilege** - Assign only the roles/access rules needed.
 4. **Monitor usage** - Check the **Last used** column for inactive applications.
 5. **Delete unused applications** - Expired keys stop working immediately.

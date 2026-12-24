@@ -95,7 +95,7 @@ Encrypted in Postgres, in the per-plugin `plugin_configs` table (and, for some p
 
 For generation, rotation, and the contract guarantees see [Secret encryption](/checkstack/user-guide/reference/secret-encryption/).
 
-## How do I rotate my admin password?
+## How do I change my admin password?
 
 From the UI:
 

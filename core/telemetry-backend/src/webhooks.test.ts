@@ -497,7 +497,7 @@ describe("webhook HMAC signature verification", () => {
       expect(unverifiableCalls.length).toBe(1);
       expect(unverifiableCalls[0]!.sourceId).toBe("src-1");
       expect(unverifiableCalls[0]!.message).toContain(
-        "Rotate the webhook secret",
+        "Replace the webhook secret",
       );
     });
   });

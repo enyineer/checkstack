@@ -41,15 +41,19 @@ export const WallClock: React.FC = () => {
 export const WallFreshness: React.FC<{
   lastUpdatedAt: Date | undefined;
   pausedAt: Date | null;
-  incomplete: boolean;
+  /**
+   * What did not load, as the wall calls it ("Some panels could not be
+   * loaded"). Undefined when everything did.
+   */
+  missing: string | undefined;
   /** Only what is wrong: the frame around the wall already says how fresh it is. */
   problemsOnly?: boolean;
-}> = ({ lastUpdatedAt, pausedAt, incomplete, problemsOnly = false }) => {
+}> = ({ lastUpdatedAt, pausedAt, missing, problemsOnly = false }) => {
   const now = useNow({ intervalMs: 15_000 });
   if (problemsOnly && !pausedAt) {
-    return incomplete ? (
+    return missing ? (
       <p className="text-sm text-status-degraded-text" role="status">
-        Some sources could not be read
+        {missing}
       </p>
     ) : null;
   }
@@ -66,7 +70,7 @@ export const WallFreshness: React.FC<{
         : lastUpdatedAt
           ? `Updated ${formatRelativeTime(lastUpdatedAt, { now })}`
           : "Loading"}
-      {incomplete && " · some sources could not be read"}
+      {missing && ` · ${missing}`}
     </p>
   );
 };
@@ -139,7 +143,7 @@ export const WallView: React.FC<{
           <WallFreshness
             lastUpdatedAt={lastUpdatedAt}
             pausedAt={pausedAt}
-            incomplete={snapshot.incomplete}
+            missing={snapshot.incomplete ? "Some problems may be missing" : undefined}
             problemsOnly={framed}
           />
         </div>

@@ -59,7 +59,7 @@ spec:
     connectionString: "postgres://user:${{ secrets.DB_PASS }}@host/db"
 ```
 
-When a secret is rotated, all entities referencing it are automatically flagged for re-reconciliation on the next sync cycle.
+When a secret is replaced, all entities referencing it are automatically flagged for re-reconciliation on the next sync cycle.
 
 ## Built-in kinds
 

@@ -110,7 +110,7 @@ describe("decideMirrorSecrets", () => {
       mirrorSecretDenial({
         verdict: { allowed: false, reason: "forbidden", secretName: "s" },
       }),
-    ).toContain(SECRET_USE_ACCESS_RULE_ID);
+    ).toContain("Use secrets in configuration");
     expect(
       mirrorSecretDenial({
         verdict: { allowed: false, reason: "unknown-secret", secretName: "s" },

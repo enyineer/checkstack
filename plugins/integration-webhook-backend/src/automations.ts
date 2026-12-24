@@ -40,7 +40,7 @@ const SECRET_VALUE_HELP: FieldHelp = {
   summary:
     "The credential the receiver gave you, or a reference to a stored secret.",
   details:
-    "Type the value as-is, or reference a secret from Settings > Organization > Secrets with ${{ secrets.NAME }} so you can rotate it in one place. A typed value is moved into encrypted storage when you save and is never shown again; a reference is resolved right before the request is sent. Neither appears in run output or dry-run previews. {{ }} templates are not filled in here.",
+    "Type the value as-is, or reference a secret from Settings > Organization > Secrets with ${{ secrets.NAME }} so you can replace it in one place. A typed value is moved into encrypted storage when you save and is never shown again; a reference is resolved right before the request is sent. Neither appears in run output or dry-run previews. {{ }} templates are not filled in here.",
   example: "${{ secrets.WEBHOOK_TOKEN }}",
 };
 

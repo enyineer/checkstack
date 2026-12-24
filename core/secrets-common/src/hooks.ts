@@ -34,6 +34,6 @@ export const secretsChangedHook = defineHook({
   id: "secret.changed",
   legacyIds: ["secrets.changed"],
   version: 1,
-  description: "A secret was created, rotated or deleted (the name only, never the value).",
+  description: "A secret was created, replaced or deleted (the name only, never the value).",
   payload: secretsChangedPayloadSchema,
 });
