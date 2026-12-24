@@ -67,6 +67,11 @@ export async function stubInstallPreview(page: Page): Promise<void> {
     page,
     procedure: "pluginmanager/previewInstall",
     reply: () => ({
+      titles: {
+        "@acme/healthcheck-rabbitmq-backend": "RabbitMQ",
+        "@acme/healthcheck-rabbitmq-frontend": "RabbitMQ",
+      },
+      change: "install",
       primary,
       packages: [primary, { ...base, name: "@acme/healthcheck-rabbitmq-frontend", checkstack: { type: "frontend", pluginId: "healthcheck-rabbitmq" } }],
       compatibilityIssues: [],
@@ -224,9 +229,9 @@ export function assistantToolTurn(): Json[] {
         summary: "Update the health check \"Orders API\"",
         token: "stub-token",
         payload: {},
-        diff: [
-          { path: "intervalSeconds", before: 60, after: 120 },
-          { path: "notes", before: BEFORE_RUNBOOK, after: AFTER_RUNBOOK },
+        changes: [
+          { label: "Runs every", before: "1 minute", after: "2 minutes" },
+          { label: "Notes", before: BEFORE_RUNBOOK, after: AFTER_RUNBOOK, multiline: true },
         ],
         details: [
           { label: "Health check", value: "Orders API" },

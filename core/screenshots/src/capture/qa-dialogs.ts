@@ -154,6 +154,8 @@ export interface DialogSpec {
   steps: readonly Step[];
   /** Shown big (dialog/sheet): also shot in dark. */
   big?: boolean;
+  /** The control exists on a wide screen only (a phone has another one). */
+  desktopOnly?: boolean;
   /** Request stubs, set before the page loads. */
   mock?: (page: Page) => Promise<void>;
 }
@@ -202,7 +204,7 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "dashboards-pin-for-everyone", covers: ["GlobalPinsDialog"], route: "/", state: "Home: pin dashboards for everyone", steps: [press('button:text-is("Your dashboards")'), tap(/for everyone/)], big: true }),
     spec({ key: "home-customize", covers: ["HomeRoute"], route: "/", state: "Home: customize home sections", steps: [tap(/^Customize home/)] }),
     spec({ key: "right-panel-assistant", covers: ["RightPanel"], route: "/", state: "Shell: assistant side panel", steps: [tap(/^Assistant$/)], big: true }),
-    spec({ key: "breadcrumb-more", covers: [], route: `/systems/${ids.liveSystem}`, state: "System in four groups: the breadcrumb's menu with the other groups", steps: [tap(/more:/)] }),
+    spec({ key: "breadcrumb-more", covers: [], route: `/systems/${ids.liveSystem}`, state: "System in four groups: the breadcrumb's menu with the other groups", steps: [tap(/more:/)], desktopOnly: true }),
     spec({ key: "time-range", covers: ["TimeRangeControl"], route: "/signals/logs", state: "Signals: time range popover", steps: [tap(/^Time range/)] }),
     spec({ key: "hc-system-overrides", covers: ["SystemOverridesSheet"], route: `/health-checks/${ids.liveHttp}`, state: "Health check editor: per-system settings sheet", steps: [tap(/^Settings orders-api/)], big: true }),
     spec({ key: "logs-pattern-new", covers: ["PatternBuilderDialog"], route: `/signals/logs/streams/${ids.logStream}`, state: "Log stream: new pattern dialog", steps: [tap(/^Patterns$/), tap(/^New pattern/)], big: true }),
@@ -221,7 +223,7 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "script-packages-version", covers: ["PackageVersionCombobox"], route: "/settings/script-packages", state: "Script packages: version suggestions", steps: [fill('input[placeholder="lodash"]', "lodash"), tap(/^lodash/), press('input[placeholder="4.17.21"]')], mock: stubPackageRegistry }),
     spec({ key: "storage-cleanup", covers: ["StorageOverviewPage"], route: "/settings/storage", state: "Storage: clean up unused files (confirmation)", steps: [tap(/^Clean up unused files/)], big: true }),
     spec({ key: "tip-popover", covers: ["Tip"], route: "/settings/gitops", state: "A tip popover (GitOps)", steps: [tap(/^Show tip:/)] }),
-    spec({ key: "voice-node-sheet", covers: ["NodeSheet"], route: `/settings/voice/builder/${ids.flow}`, state: "Call flow builder: step editor sheet", steps: [async (p) => { const phone = p.getByRole("button", { name: /^Edit Ask for a key/ }); await ((await phone.first().isVisible()) ? phone.first().click() : tapText(/^Ask for a key$/)(p)); await p.waitForTimeout(800); }], big: true }),
+    spec({ key: "voice-node-sheet", covers: ["NodeSheet"], route: `/settings/voice/builder/${ids.flow}`, state: "Call flow builder: step editor sheet", steps: [async (p) => { const phone = p.getByRole("button", { name: /^Edit Ask for a key/ }); await ((await phone.first().isVisible()) ? phone.first().click() : p.locator(".react-flow__node").filter({ hasText: "Ask for a key" }).first().click({ timeout: 9000 })); await p.waitForTimeout(800); }], big: true }),
     spec({ key: "voice-flow-delete", covers: ["CallFlowsSection"], route: "/settings/voice/flows", state: "Voice: delete call flow (confirmation)", steps: [rowMenu("Weekend alert call", /^Delete/)], big: true }),
     spec({ key: "hc-http-add-step", covers: ["AddStep"], route: `/health-checks/${ids.liveSteps}`, state: "Multi-step HTTP check: add step dialog", steps: [press('main button:text-is("Add step")')], big: true }),
     spec({ key: "hc-http-body-insert", covers: ["BodyEditor", "SecretPicker"], route: `/health-checks/${ids.liveSteps}`, state: "Multi-step HTTP check: insert a variable or secret into the body", steps: [tap(/^Log in/), press('button[aria-label="Insert variable"], button:text-is("Insert variable")')] }),
@@ -242,7 +244,7 @@ export function dialogSpecs({ ids }: { ids: Record<string, string | undefined> }
     spec({ key: "chat-link-code", covers: ["ChatAccountsSection"], route: `/settings/notifications/chat-accounts?linkChannel=${ids.system}`, state: "Link a chat account: enter the code", steps: [], big: true, mock: stubChatLink }),
     spec({ key: "chat-link-is-this-you", covers: ["ChatAccountsSection"], route: `/settings/notifications/chat-accounts?linkChannel=${ids.system}&linkClicker=notification-slack.slack:U04ALEXR`, state: "Link a chat account from a team channel: is this you", steps: [], big: true, mock: stubChatLink }),
     spec({ key: "usage-consent", covers: ["ConsentDialog"], route: "/", state: "First sign-in: choose what usage data to share", steps: [], big: true, mock: stubUsageDecision }),
-    spec({ key: "assistant-diff", covers: ["ChangeList", "AssistantConversation"], route: "/assistant", state: "Assistant: the proposed change, expanded", steps: [fill('textarea[aria-label="Message the assistant"]', "Why does Orders API keep failing? Make it alert later."), tap(/^Send message/), tap(/^Expand/)], big: true, mock: (p) => stubAssistantTurn({ page: p, chunks: assistantToolTurn() }) }),
+    spec({ key: "assistant-diff", covers: ["ChangeList", "AssistantConversation"], route: "/assistant", state: "Assistant: the proposed change, expanded", steps: [fill('textarea[aria-label="Message the assistant"]', "Why does Orders API keep failing? Make it alert later."), tap(/^Send message/), tap(/^Open large view/)], big: true, mock: (p) => stubAssistantTurn({ page: p, chunks: assistantToolTurn() }) }),
   ];
   return out;
 }
@@ -253,7 +255,7 @@ export function dialogEntries({ ids }: { ids: Record<string, string | undefined>
     name: `dlg2-${s.key}`,
     route: s.route,
     state: s.state,
-    variants: s.big ? D : M,
+    variants: s.desktopOnly ? ["desktop"] : s.big ? D : M,
     kind: "dialog" as const,
     covers: s.covers.map((k) => COMPONENT_FILES[k]),
     pre: seq(...s.steps),
