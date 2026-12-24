@@ -18,7 +18,7 @@ export const s3StorageAdapter = defineStorageAdapter<S3Config>({
   label: "S3-compatible storage",
   icon: "Cloud",
   description:
-    "Keeps files in an S3 bucket: AWS S3, MinIO, Cloudflare R2 or Google Cloud Storage (interoperability keys). Built for large files and several instances.",
+    "Keeps files in a bucket: AWS S3, MinIO, Cloudflare R2 or Google Cloud Storage (with HMAC keys). Best for large files and several servers.",
   sizeClasses: ["small", "large"],
   capabilities: {
     maxObjectBytes: null,
@@ -27,17 +27,17 @@ export const s3StorageAdapter = defineStorageAdapter<S3Config>({
     defaultFor: [],
   },
   requirements: [
-    "A bucket that already exists, and an access key with read, write, list and delete rights on it",
-    "A network path from every Checkstack instance to the S3 endpoint (set a proxy or a custom certificate authority if your network needs one)",
+    "A bucket that already exists, and an access key that may read, write, list and delete in it",
+    "Every Checkstack server must reach the address of the bucket",
   ],
   pros: [
-    "Every instance sees the same files, nothing to mount",
-    "Large files upload in parts and stream with the memory of one part",
-    "Replication, versioning and backup are the bucket's job",
+    "Every server finds the same files",
+    "Very large files need little memory",
+    "Copies, versions and backups are done by the storage service",
   ],
   cons: [
-    "An extra service and credentials to run and rotate",
-    "Network round trips on every read",
+    "An extra service, with keys to renew",
+    "A bit slower, because every file goes over the network",
   ],
   config: new Versioned({ version: 1, schema: s3ConfigSchema }),
   connect: ({ config }) =>

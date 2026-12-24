@@ -14,13 +14,13 @@ export const storageSettingsPage = defineSettingsPage({
   group: "platform",
   label: "Storage",
   description:
-    "Where features keep their files: S3-compatible storage, a local folder or Postgres.",
+    "Where features keep their files: S3-compatible storage, a local folder or PostgreSQL.",
   icon: "HardDrive",
   routes: { page: "home" },
   subRoutes: [
     {
       path: "/adapter/:adapterId",
-      label: "Adapter setup",
+      label: "Storage option",
       key: "adapter",
     },
   ],
@@ -39,10 +39,10 @@ export const storageSettingsPage = defineSettingsPage({
   sections: [
     {
       id: "adapters",
-      label: "Adapters and usage",
+      label: "Storage options and usage",
       description:
-        "Pick where small and large files are stored, set up an adapter and see what each feature uses.",
-      keywords: ["move", "migrate", "clean up", "gc", "usage", "bytes"],
+        "Choose where new small and large files go, set up a storage option and see what each feature stores.",
+      keywords: ["adapter", "postgres", "move", "migrate", "clean up", "gc", "usage", "bytes"],
       gate: { anyRule: [storageAccess.manage] },
       aiTools: [
         "storage.getOverview",

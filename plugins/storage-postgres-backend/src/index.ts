@@ -23,10 +23,10 @@ export function createPostgresStorageAdapter({
 }): RegisteredStorageAdapter {
   return defineStorageAdapter({
     id: POSTGRES_ADAPTER_ID,
-    label: "Postgres",
+    label: "PostgreSQL",
     icon: "Database",
     description:
-      "Keeps small files in the Checkstack database. Works out of the box; never used for large files.",
+      "Keeps small files in the database of Checkstack. Works without any setup.",
     // Small files only: a large-class namespace can never resolve to this adapter.
     sizeClasses: ["small"],
     capabilities: {
@@ -38,16 +38,16 @@ export function createPostgresStorageAdapter({
       defaultFor: ["small"],
     },
     requirements: [
-      "Nothing: it uses the database Checkstack already runs on",
+      "Nothing: it uses the database that Checkstack already runs on",
     ],
     pros: [
-      "Zero setup and no extra service",
+      "No setup and no extra service",
       "Backed up with the database",
-      "Every instance sees the same files",
+      "Every server finds the same files",
     ],
     cons: [
-      "25 MB per file at most, small files only",
-      "Grows the database and its backups",
+      "Small files only, up to 25 MB each",
+      "The database and its backups get larger",
     ],
     config: new Versioned({ version: 1, schema: z.object({}) }),
     connect: () => createPostgresBackend({ db }),

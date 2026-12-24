@@ -57,7 +57,7 @@ export async function startMove({
       started: false,
       reason:
         selection.message ??
-        `The ${sizeClass} class has no ready adapter to move files onto.`,
+        `There is no working storage for ${sizeClass} files to move to.`,
       state: await deps.moves.get({ sizeClass }),
     };
   }
@@ -69,7 +69,7 @@ export async function startMove({
   if (pending.objects === 0) {
     return {
       started: false,
-      reason: "Every file of this class is already on the chosen adapter.",
+      reason: "Every file is already in the chosen place.",
       state: await deps.moves.get({ sizeClass }),
     };
   }
@@ -82,7 +82,7 @@ export async function startMove({
   if (!claimed) {
     return {
       started: false,
-      reason: "A move of this class is already running.",
+      reason: "A move is already running.",
       state: await deps.moves.get({ sizeClass }),
     };
   }

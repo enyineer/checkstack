@@ -10,19 +10,19 @@ import {
 
 export interface AdapterLibraryProps {
   adapters: readonly AdapterInfo[];
-  /** Adapter ids in use, by class label (for the "in use" badge). */
+  /** Which files each option stores now, by its id (for the "In use" badge). */
   inUse: ReadonlyMap<string, string[]>;
   canChange: boolean;
   onSetup(args: { adapterId: string }): void;
 }
 
 const sharedLabel = {
-  yes: "Shared by all instances",
-  verify: "Shared only on a shared mount (checked)",
-  no: "One instance only",
+  yes: "Works with several servers",
+  verify: "Several servers need a shared folder",
+  no: "One server only",
 } as const;
 
-/** One card per installed adapter: what it needs, its trade-offs and its setup link. */
+/** One card per installed storage option: what it needs, what speaks for and against it, and its setup. */
 export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
   adapters,
   inUse,
@@ -51,27 +51,22 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
               {used.map((label) => (
                 <Badge key={label}>In use: {label}</Badge>
               ))}
-              <Badge variant={adapter.configured ? "outline" : "destructive"}>
-                {adapter.configured ? "Configured" : "Needs setup"}
-              </Badge>
+              {!adapter.configured && <Badge variant="outline">Not set up</Badge>}
             </div>
           </div>
           <p className="text-sm text-muted-foreground">{adapter.description}</p>
           <div className="flex flex-wrap gap-1">
             <Badge variant="outline">
-              {adapter.sizeClasses.length === 2
-                ? "Small and large files"
+              {adapter.sizeClasses.includes("large")
+                ? "Can store large files"
                 : "Small files only"}
             </Badge>
             <Badge variant="outline">
               {sharedLabel[adapter.capabilities.sharedAcrossPods]}
             </Badge>
-            {adapter.capabilities.supportsMultipart && (
-              <Badge variant="outline">Multipart upload</Badge>
-            )}
           </div>
           <section>
-            <Subheading headingLevel={4}>Requirements</Subheading>
+            <Subheading headingLevel={4}>What it needs</Subheading>
             <ul className="list-disc pl-5 text-sm text-muted-foreground">
               {adapter.requirements.map((line) => (
                 <li key={line}>{line}</li>
@@ -80,7 +75,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
           </section>
           <div className="grid gap-3 sm:grid-cols-2">
             <section>
-              <Subheading headingLevel={4}>Pros</Subheading>
+              <Subheading headingLevel={4}>Good</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.pros.map((line) => (
                   <li key={line} className="flex gap-1.5">
@@ -94,7 +89,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
               </ul>
             </section>
             <section>
-              <Subheading headingLevel={4}>Cons</Subheading>
+              <Subheading headingLevel={4}>Keep in mind</Subheading>
               <ul className="space-y-1 text-sm text-muted-foreground">
                 {adapter.cons.map((line) => (
                   <li key={line} className="flex gap-1.5">
@@ -119,7 +114,7 @@ export const AdapterLibrary: React.FC<AdapterLibraryProps> = ({
                   ? adapter.configured
                     ? "Edit settings"
                     : "Set up"
-                  : "View details"}
+                  : "Show details"}
               </Button>
             </div>
           )}

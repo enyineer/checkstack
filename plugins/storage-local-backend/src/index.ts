@@ -17,7 +17,7 @@ export const localStorageAdapter = defineStorageAdapter({
   label: "Local folder",
   icon: "HardDrive",
   description:
-    "Keeps files in a folder on the host: the data volume of a single instance, or a shared network folder for several.",
+    "Keeps files in a folder on the server. With several servers, use a shared network folder.",
   sizeClasses: ["small", "large"],
   capabilities: {
     maxObjectBytes: null,
@@ -28,17 +28,17 @@ export const localStorageAdapter = defineStorageAdapter({
     defaultFor: [],
   },
   requirements: [
-    "A writable folder on the host (a volume mounted into the container)",
-    "With more than one instance: the SAME shared volume on every instance",
+    "A folder Checkstack may write to (in Docker: a volume)",
+    "With several servers: the same shared folder on every server",
   ],
   pros: [
     "No extra service to run",
-    "Fast on local disks, no network round trip",
-    "Streams large files with the memory of one chunk",
+    "Fast, because nothing goes over the network",
+    "Very large files need little memory",
   ],
   cons: [
-    "Several instances see each other's files only on a shared volume (checked and reported)",
-    "No built-in replication or backup: back up the folder yourself",
+    "Several servers find each other's files only in a shared folder (Checkstack checks this)",
+    "You back up the folder yourself",
   ],
   config: new Versioned({ version: 1, schema: localConfigSchema }),
   connect: ({ config }) =>

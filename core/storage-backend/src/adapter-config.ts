@@ -165,7 +165,7 @@ export function createAdapterConfigStore({
     const adapter = registry.get(adapterId);
     if (!adapter) {
       throw new AdapterConfigError({
-        message: `Storage adapter "${adapterId}" is not installed.`,
+        message: `The storage "${adapterId}" is not installed.`,
       });
     }
     return adapter;
@@ -261,8 +261,8 @@ export function createAdapterConfigStore({
           state: "unconfigured",
           message:
             sizeClass === "large"
-              ? "No large-file storage is configured. Choose S3-compatible storage or a local folder."
-              : "No adapter is configured for small files.",
+              ? "Large files have no place to go. Choose S3-compatible storage or a local folder."
+              : "Small files have no place to go.",
         };
       }
       const adapter = registry.get(adapterId);
@@ -272,7 +272,7 @@ export function createAdapterConfigStore({
           adapterId,
           isDefault,
           state: "missing-adapter",
-          message: `The "${adapterId}" adapter is not installed on this instance.`,
+          message: `The storage "${adapterId}" is not installed.`,
         };
       }
       if (!adapter.sizeClasses.includes(sizeClass)) {
@@ -281,7 +281,7 @@ export function createAdapterConfigStore({
           adapterId,
           isDefault,
           state: "unconfigured",
-          message: `${resolveText(adapter.label)} cannot hold ${sizeClass} files.`,
+          message: `${resolveText(adapter.label)} cannot store ${sizeClass} files.`,
         };
       }
       if (!(await isConfigured({ adapterId }))) {

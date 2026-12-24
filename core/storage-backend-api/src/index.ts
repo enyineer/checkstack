@@ -26,6 +26,6 @@ createExtensionPoint<StorageAdapterExtensionPoint>({
     plugin: pluginMetadata,
     id: "adapter",
     contributions: { register: { ids: "qualified" } },
-    description: "Contribute a storage adapter (S3-compatible storage, a local folder, Postgres, ...).",
+    description: "Contribute a storage option (S3-compatible storage, a local folder, PostgreSQL, ...).",
     since: "1.0.0",
   });
