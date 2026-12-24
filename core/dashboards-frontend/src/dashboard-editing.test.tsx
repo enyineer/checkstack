@@ -73,7 +73,7 @@ type View = Awaited<ReturnType<typeof openEditor>>;
 async function removePanel(view: View) {
   fireEvent.click(await view.findByRole("button", { name: "Panel menu" }));
   fireEvent.click(await view.findByRole("menuitem", { name: "Remove" }));
-  await view.findByRole("button", { name: "Discard" });
+  await view.findByRole("button", { name: "Discard changes" });
 }
 
 describe("leaving a dashboard with unsaved changes (late/5)", () => {
@@ -87,7 +87,7 @@ describe("leaving a dashboard with unsaved changes (late/5)", () => {
 
   it("does not ask without changes, nor while the dashboard is deleted", async () => {
     const clean = await openEditor();
-    await clean.findByRole("button", { name: "Done" });
+    await clean.findByRole("button", { name: "Cancel" });
     fireEvent.click(clean.getByText("Leave"));
     expect(await clean.findByText("/elsewhere")).toBeTruthy();
     cleanup();
@@ -109,7 +109,7 @@ describe("leaving a dashboard with unsaved changes (late/5)", () => {
     await removePanel(view);
     fireEvent.click(view.getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(saves).toBe(1));
-    expect(view.getByRole("button", { name: "Discard" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Discard changes" })).toBeTruthy();
     expect(view.getByText("This dashboard is empty")).toBeTruthy();
   });
 });

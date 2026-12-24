@@ -169,7 +169,7 @@ export const embedContract = {
       summary: "Resolve the Checkstack systems a set of host entities is linked to.",
     },
     ai: {
-      label: "Resolve embed entity links",
+      label: "Find the systems linked to a component",
       effect: "read",
       description:
         "Resolve the Checkstack systems one or more host entities are linked to, each with its provenance (linked by annotation, imported, or a suggestion). Suggestions are never applied automatically and are scoped to what the caller may read.",

@@ -51,7 +51,7 @@ Each dashboard stores a default time range and refresh interval in its settings,
 1. Click **New dashboard**, choose the system and a title, and start from **Blank**, the **Service overview** template, or **Import JSON**.
 2. The dashboard opens in edit mode. Open **Add** and pick **Panel** (a chart, stat, table or logs), **Ready-made panel** (such as System health), **Section header** or **Divider**. To change an existing panel, choose **Edit** in its menu.
 3. In the panel editor, add queries, pick a visualization on the right and tune its options: unit, decimals, thresholds, legend, stacking and more. The preview updates live.
-4. Click **Apply**, drag panels by their header and resize them from the corner, then **Save changes**. Checkstack asks before you leave the page with unsaved changes.
+4. Click **Apply**, drag panels by their header and resize them from the corner, then **Save changes** in the bar at the bottom. Checkstack asks before you leave the page with unsaved changes.
 
 > [!NOTE]
 > On a phone, panels stand below each other. You can add, edit and remove them there, but moving and resizing needs a wider screen. Charts keep their height, every other panel is as tall as its content.

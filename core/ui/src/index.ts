@@ -598,11 +598,6 @@ export {
 } from "./components/ResultViewer";
 export { SchemaViewer } from "./components/SchemaViewer/SchemaViewer";
 export { SchemaTree } from "./components/SchemaViewer/SchemaTree";
-export {
-  type UseUnsavedChangesOptions,
-  type UseUnsavedChangesResult,
-  useUnsavedChanges,
-} from "./hooks/useUnsavedChanges";
 export * from "./hooks/useUnsavedChangesGuard";
 export {
   type UseKeptPreviousResult,

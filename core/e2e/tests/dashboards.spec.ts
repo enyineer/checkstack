@@ -1,4 +1,4 @@
-import { test, expect, seedOncePerWorker } from "@checkstack/test-utils-frontend/playwright";
+import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 /**
@@ -7,8 +7,6 @@ import type { APIRequestContext, Page } from "@playwright/test";
  * not lost inside the app (late/5).
  */
 const NAV = 30_000;
-const NS = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
-const TITLE = `Shop overview ${NS}`;
 
 async function orpc<T = Record<string, unknown>>(
   request: APIRequestContext,
@@ -38,61 +36,71 @@ const query = (metric: string, refId = "A") => ({
 });
 
 test.describe("dashboards", () => {
+  let runbook = "";
   let dashboardId = "";
   let token = "";
+  let wallLinkId = "";
 
-  const seedOnce = seedOncePerWorker();
   test.beforeAll(async ({ request }) => {
-    await seedOnce(async () => {
-      const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
-        name: `Shop ${NS}`,
-      });
-      const dashboard = await orpc<{ id: string }>(request, "dashboards", "createDashboard", {
-        systemId: system.id,
-        visibility: "public",
-        title: TITLE,
-        panels: [
-          {
-            id: "text",
-            type: "dashboards.text",
-            title: "Runbook",
-            gridPos: { x: 0, y: 0, w: 12, h: 8 },
-            queries: [],
-            options: { markdown: "Open the runbook first." },
-          },
-          {
-            id: "stat",
-            type: "dashboards.stat",
-            title: "Failed runs",
-            gridPos: { x: 12, y: 0, w: 12, h: 8 },
-            queries: [query("failures")],
-            options: {},
-          },
-          {
-            id: "chart",
-            type: "dashboards.timeseries",
-            title: "Latency",
-            gridPos: { x: 0, y: 8, w: 24, h: 8 },
-            queries: [query("latencyAvg"), query("latencyP95", "B")],
-            options: { unit: "ms" },
-          },
-        ],
-      });
-      dashboardId = dashboard.id;
-      const link = await orpc<{ token: string }>(request, "triage", "createWallLink", {
-        name: `Lobby ${NS}`,
-        view: "dashboards.dashboard",
-        scope: { kind: "dashboard", dashboardId },
-      });
-      token = link.token;
+    const ns = `${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`;
+    runbook = `Runbook ${ns}`;
+    const system = await orpc<{ id: string }>(request, "catalog", "createSystem", {
+      name: `Shop ${ns}`,
     });
+    const dashboard = await orpc<{ id: string }>(request, "dashboards", "createDashboard", {
+      systemId: system.id,
+      visibility: "public",
+      title: `Shop overview ${ns}`,
+      panels: [
+        {
+          id: "text",
+          type: "dashboards.text",
+          title: "Runbook",
+          gridPos: { x: 0, y: 0, w: 12, h: 8 },
+          queries: [],
+          options: { markdown: runbook },
+        },
+        {
+          id: "stat",
+          type: "dashboards.stat",
+          title: "Failed runs",
+          gridPos: { x: 12, y: 0, w: 12, h: 8 },
+          queries: [query("failures")],
+          options: {},
+        },
+        {
+          id: "chart",
+          type: "dashboards.timeseries",
+          title: "Latency",
+          gridPos: { x: 0, y: 8, w: 24, h: 8 },
+          queries: [query("latencyAvg"), query("latencyP95", "B")],
+          options: { unit: "ms" },
+        },
+      ],
+    });
+    dashboardId = dashboard.id;
+    const link = await orpc<{ token: string; wallLink: { id: string } }>(request, "triage", "createWallLink", {
+      name: `Lobby ${ns}`,
+      view: "dashboards.dashboard",
+      scope: { kind: "dashboard", dashboardId },
+    });
+    token = link.token;
+    wallLinkId = link.wallLink.id;
+  });
+
+  // Seeded and removed per test group: what outlives its spec leaks into others.
+  test.afterAll(async ({ request }) => {
+    if (wallLinkId) await orpc(request, "triage", "revokeWallLink", { id: wallLinkId });
+    if (dashboardId) await orpc(request, "dashboards", "deleteDashboard", { id: dashboardId });
+    wallLinkId = "";
+    dashboardId = "";
   });
 
   for (const width of [320, 390]) {
     test(`panels are as tall as their content at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`/dashboards/${dashboardId}`, { timeout: NAV });
-      await expect(page.getByText("Open the runbook first.")).toBeVisible({ timeout: NAV });
+      await expect(page.getByText(runbook)).toBeVisible({ timeout: NAV });
       const heightOf = async (id: string) => {
         const box = await page.locator(`[data-panel-id=${id}]`).boundingBox();
         return box?.height ?? 0;
@@ -111,7 +119,7 @@ test.describe("dashboards", () => {
 
   test("asks before unsaved changes are lost inside the app", async ({ page }) => {
     await page.goto(`/dashboards/${dashboardId}?edit=1`, { timeout: NAV });
-    await expect(page.getByText("Open the runbook first.")).toBeVisible({ timeout: NAV });
+    await expect(page.getByText(runbook)).toBeVisible({ timeout: NAV });
     await page.getByRole("button", { name: "Panel menu" }).first().click();
     await page.getByRole("menuitem", { name: "Duplicate" }).click();
     await page.getByRole("link", { name: "Dashboards", exact: true }).first().click();
@@ -128,14 +136,14 @@ test.describe("dashboards", () => {
     try {
       const page = await context.newPage();
       await page.goto(`/triage/wall#${token}`, { timeout: NAV });
-      await expect(page.getByText("Open the runbook first.")).toBeVisible({ timeout: NAV });
+      await expect(page.getByText(runbook)).toBeVisible({ timeout: NAV });
       const box = await page.locator("[data-panel-id=text]").boundingBox();
       expect(box?.height ?? 0).toBeLessThan(110);
       expect(await overflow({ page })).toBeLessThanOrEqual(1);
 
       // A visitor who may not read the data is told so, never "No data".
       await page.goto(`/dashboards/public/${dashboardId}`, { timeout: NAV });
-      await expect(page.getByText("Open the runbook first.")).toBeVisible({ timeout: NAV });
+      await expect(page.getByText(runbook)).toBeVisible({ timeout: NAV });
       await expect(page.getByText("No access").first()).toBeVisible();
       await expect(page.getByText("No data")).toHaveCount(0);
     } finally {

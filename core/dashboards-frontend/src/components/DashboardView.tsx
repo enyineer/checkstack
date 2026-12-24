@@ -2,12 +2,9 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
-  Check,
   LayoutDashboard,
   Plus,
-  Save,
   Settings2,
-  X,
 } from "lucide-react";
 import {
   readyData,
@@ -27,7 +24,6 @@ import {
   ActionIcon,
   Badge,
   Button,
-  CancelButton,
   useConfirm,
   Dialog,
   DialogContent,
@@ -35,6 +31,8 @@ import {
   EmptyState,
   PageLayout,
   Tooltip,
+  EditorSaveBar,
+  useSaveShortcut,
   useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import { useDataSources, useVisualizations } from "../hooks/registries";
@@ -194,7 +192,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     );
   };
   const save = () => {
-    if (!draft) return;
+    if (!draft || !dirty || saving) return;
     void onSave(draft).then(
       () => {
         guard.markSaved();
@@ -204,6 +202,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       () => {},
     );
   };
+
+  useSaveShortcut({ onSave: save, enabled: editing && editingPanelId === null });
 
   const openViewer = (panelId: string | null) => {
     // Home holds several dashboards (panel ids repeat across them): open the
@@ -354,23 +354,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <span className="hidden sm:inline">Settings</span>
         </Button>
       </Tooltip>
-      <CancelButton
-        size="sm"
-        className="gap-1.5"
-        onClick={() => void stopEditing()}
-      >
-        {dirty ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}
-        {dirty ? "Discard" : "Done"}
-      </CancelButton>
-      <Button
-        size="sm"
-        className="gap-1.5"
-        onClick={save}
-        disabled={!dirty || saving}
-      >
-        <Save className="h-4 w-4" />
-        {saving ? "Saving…" : "Save changes"}
-      </Button>
     </div>
   ) : (
     <div className="flex flex-wrap items-center gap-2">
@@ -539,6 +522,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         />
       )}
 
+      {editing && (
+        <EditorSaveBar
+          mode="edit"
+          summary={["Changes the dashboard for everyone who can open it."]}
+          issues={[]}
+          dirty={dirty}
+          pending={saving}
+          onSave={save}
+          onDiscard={() => setDraft(dashboard)}
+          onCancel={() => void stopEditing()}
+          onJump={() => {}}
+        />
+      )}
     </>
   );
 

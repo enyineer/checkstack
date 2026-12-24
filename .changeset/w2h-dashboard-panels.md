@@ -11,6 +11,7 @@ Dashboards on phones and wall screens show their data without waste and without 
 - A panel that draws only some of its queries names the missing ones in a line below. "No data", "No access" and a failure read differently, and a failure offers "Try again". Visitors of a public dashboard never see the text of a server error.
 - Wall screens merge the points of long series instead of skipping them, so totals, averages and maximums stay exact, and a panel says when series, rows or lines were left out.
 - Values in gauges, bar gauges and number columns are no longer cut.
+- Editing a dashboard uses the same save bar at the bottom as every other editor, with Ctrl or Cmd + S.
 - Leaving a dashboard with unsaved changes asks first, also inside the app, and a failed save keeps the draft.
 - "New dashboard" marks every field it needs, a search without a match offers to clear it, and ready-made panels, pins and queries have clearer names.
 

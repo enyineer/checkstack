@@ -1,4 +1,4 @@
-import { userFacingError } from "@checkstack/common";
+import { loadErrorText, userFacingError } from "@checkstack/common";
 import type { DataFrame } from "@checkstack/dashboards-common";
 import type { GatedRead } from "@checkstack/frontend-api";
 
@@ -126,7 +126,7 @@ export function partialResultNote({
   );
   const parts = [
     ...(errors.length > 0
-      ? [`Could not load ${queryNames(errors.map(({ refId }) => refId))}.`]
+      ? [loadErrorText({ thing: queryNames(errors.map(({ refId }) => refId)) })]
       : []),
     ...(denied.length > 0 ? [`You do not have access to ${queryNames(denied)}.`] : []),
     ...(waiting.length > 0 ? [`No system picked for ${queryNames(waiting)}.`] : []),

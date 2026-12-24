@@ -3230,16 +3230,6 @@ interface UseStepperResult { activeStep: number; isFirst: boolean; isLast: boole
 interface UseUnsavedChangesGuardOptions { dirty: boolean; unfinished?: Pick<ConfirmActionOptions, "name" | "effect">; }
 ```
 
-### UseUnsavedChangesOptions
-```ts
-interface UseUnsavedChangesOptions { isDirty: boolean; blockNavigation?: boolean; }
-```
-
-### UseUnsavedChangesResult
-```ts
-interface UseUnsavedChangesResult { isBlocked: boolean; confirmDiscard: () => void; cancelDiscard: () => void; markSaved: () => void; }
-```
-
 ### UserMenu
 ```ts
 const UserMenu: React.FC<UserMenuProps>
@@ -4148,11 +4138,6 @@ function useTimeZonePreference(): TimeZonePreference
 ### useToast
 ```ts
 const useToast: () => ToastContextValue
-```
-
-### useUnsavedChanges
-```ts
-function useUnsavedChanges({ isDirty, blockNavigation, }: UseUnsavedChangesOptions): UseUnsavedChangesResult
 ```
 
 ### useUnsavedChangesGuard
