@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type { LinkedStreamStatus } from "@checkstack/telemetry-common";
 
 /** Streams in which something stood out in the last 24 hours. */
@@ -23,9 +24,10 @@ export function linkedStreamsSummary({
   streams: readonly { id: string }[];
   conspicuous: ReadonlySet<string> | undefined;
 }): string {
-  if (!conspicuous) return String(streams.length);
+  const count = countLabel({ count: streams.length, singular: "stream" });
+  if (!conspicuous) return count;
   const unusual = streams.filter((stream) => conspicuous.has(stream.id)).length;
   return unusual === 0
-    ? `${streams.length}, nothing unusual in the last 24 hours`
-    : `${streams.length}, ${unusual} unusual in the last 24 hours`;
+    ? `${count}, nothing unusual in the last 24 hours`
+    : `${count}, ${unusual} unusual in the last 24 hours`;
 }

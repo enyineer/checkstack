@@ -12,14 +12,14 @@ describe("linkedStreamsSummary", () => {
       ],
     });
     expect(linkedStreamsSummary({ streams, conspicuous })).toBe(
-      "2, 1 unusual in the last 24 hours",
+      "2 streams, 1 unusual in the last 24 hours",
     );
   });
 
   it("claims nothing while it is unknown", () => {
-    expect(linkedStreamsSummary({ streams, conspicuous: undefined })).toBe("2");
+    expect(linkedStreamsSummary({ streams, conspicuous: undefined })).toBe("2 streams");
     expect(linkedStreamsSummary({ streams, conspicuous: new Set() })).toBe(
-      "2, nothing unusual in the last 24 hours",
+      "2 streams, nothing unusual in the last 24 hours",
     );
   });
 });
