@@ -378,8 +378,8 @@ describe("one system status on every surface", () => {
   });
 
   it("no status-page widget maps raw health onto the public vocabulary", () => {
-    // A widget that reads only the checks (`mapHealthStatus`) ignores open
-    // incidents and maintenances and drifts from the app again.
+    // A widget that reads only the checks ignores open incidents and
+    // maintenances and drifts from the app again.
     const widgetSources = new Bun.Glob("{core,plugins}/*-backend/src/**/*.ts").scanSync({
       cwd: REPO_ROOT,
     });
@@ -390,7 +390,9 @@ describe("one system status on every surface", () => {
       const source = readFileSync(join(REPO_ROOT, file), "utf8");
       if (!source.includes("defineWidgetType(")) continue;
       widgetFiles.push(file);
-      if (/\bmapHealthStatus\(/.test(source)) offenders.push(file);
+      const readsHealth = /\bhealthToStatusKind\(/.test(source);
+      const usesTheRule = /\bresolvePublicSystemStatus\(/.test(source);
+      if (readsHealth && !usesTheRule) offenders.push(file);
     }
     // The health widgets are among the scanned files (the scan is not vacuous).
     expect(widgetFiles).toContain("core/healthcheck-backend/src/status-page/widgets.ts");

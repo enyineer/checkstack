@@ -168,6 +168,14 @@ function makeCtx(args: {
       }
       return { statuses };
     },
+    getBulkRunStats: async ({ systemIds }: { systemIds: string[] }) => ({
+      stats: Object.fromEntries(
+        systemIds.map((id) => [
+          id,
+          { total: { runCount: 10, uptimePct: data.uptimePct?.[id] ?? 100 } },
+        ]),
+      ),
+    }),
     getRunStats: async ({ systemId }: { systemId: string }) => {
       const pct = data.uptimePct?.[systemId] ?? 100;
       return {
@@ -528,6 +536,65 @@ describe("health widgets — the app's one status rule", () => {
       "maintenance",
       "operational",
     ]);
+  });
+});
+
+describe("health widgets - what a visitor may read", () => {
+  const GONE = "3f2c9d1e-gone";
+  const data: MockData = {
+    ...DATA,
+    overrides: {},
+    groups: { g1: ["prod-sys", GONE], g2: ["prod-sys", "stage-sys"] },
+    issues: { "stage-sys": [{ environmentId: null, status: "down" }] },
+  };
+  const configs = {
+    banner: { systemIds: ["prod-sys", GONE] },
+    systemHealth: { items: [{ systemId: "prod-sys" }, { systemId: GONE }] },
+    groupStatus: { groupId: "g1" },
+    uptime: { systemId: GONE, days: 30 },
+  };
+
+  for (const [id, config] of Object.entries(configs)) {
+    test(`${id} never shows the id of a system without a name`, async () => {
+      const widget = widgetsById().get(id)!;
+      const shown = await widget.resolvePublic({ config, ctx: makeCtx({ data }) });
+      expect(JSON.stringify(shown)).not.toContain(GONE);
+      // The subscribe form offers it by id, so it must have a name of its own.
+      const offered = await widget.resolveScopedSystemsDetailed!({
+        config,
+        ctx: makeCtx({ data }),
+      });
+      expect(offered.every((system) => system.name !== system.id)).toBe(true);
+    });
+  }
+
+  test("a group is only down when every member is down", async () => {
+    const widget = widgetsById().get("groupStatus")!;
+    const result = (await widget.resolvePublic({
+      config: { groupId: "g2" },
+      ctx: makeCtx({ data }),
+    })) as { status: string };
+    expect(result.status).toBe("partial_outage");
+  });
+
+  test("the uptime next to a system says how many days it covers", async () => {
+    const widget = widgetsById().get("systemHealth")!;
+    const config = { items: [{ systemId: "prod-sys" }], showUptime: true };
+    expect(await widget.resolvePublic({ config, ctx: makeCtx({ data }) })).toEqual({
+      systems: [{ label: "Prod System", status: "operational", uptimePct: 99 }],
+      uptimeDays: 30,
+    });
+  });
+
+  test("the uptime block carries the status of right now next to its history", async () => {
+    // 50 % today is a red bar; the system itself is up again.
+    const widget = widgetsById().get("uptime")!;
+    const result = (await widget.resolvePublic({
+      config: { systemId: "both-sys", days: 30 },
+      ctx: makeCtx({ data: { ...data, uptimePct: { "both-sys": 50 } } }),
+    })) as { currentStatus: string; bars: Array<{ status: string }> };
+    expect(result.bars.at(-1)?.status).toBe("major_outage");
+    expect(result.currentStatus).toBe("operational");
   });
 });
 

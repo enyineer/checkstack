@@ -47,7 +47,10 @@ function groupBlock(
 }
 
 /** bars are oldest-first; the LAST bar is "today". */
-function uptimeBlock(barStatuses: PublicStatus[]): ResolvedBlock {
+function uptimeBlock(
+  barStatuses: PublicStatus[],
+  currentStatus?: PublicStatus,
+): ResolvedBlock {
   return {
     id: id(),
     type: BUILTIN_WIDGET_IDS.uptime,
@@ -59,6 +62,7 @@ function uptimeBlock(barStatuses: PublicStatus[]): ResolvedBlock {
         uptimePct: 99,
         status,
       })),
+      ...(currentStatus ? { currentStatus } : {}),
     },
   };
 }
@@ -77,7 +81,7 @@ describe("deriveOverallStatus", () => {
       blocks: [
         systemHealthBlock(["operational", "operational"]),
         bannerBlock("operational"),
-        uptimeBlock(["major_outage", "operational"]), // only the latest bar counts
+        uptimeBlock(["operational", "major_outage"], "operational"), // history never counts
       ],
     });
     expect(result.status).toBe("operational");
@@ -153,7 +157,7 @@ describe("deriveOverallStatus", () => {
       ],
     });
     expect(result.status).toBe("maintenance");
-    expect(result.label).toBe("Under maintenance");
+    expect(result.label).toBe("Maintenance");
   });
 
   test("an active outage outranks a maintenance window", () => {
@@ -166,7 +170,7 @@ describe("deriveOverallStatus", () => {
   test("unknown fallback for an empty page", () => {
     const result = deriveOverallStatus({ blocks: [] });
     expect(result.status).toBe("unknown");
-    expect(result.label).toBe("Status unknown");
+    expect(result.label).toBe("Status not available");
   });
 
   test("unknown fallback for a page of only content widgets", () => {
@@ -197,11 +201,25 @@ describe("deriveOverallStatus", () => {
     expect(result.status).toBe("major_outage");
   });
 
-  test("uptime widget uses the most recent bar (current health)", () => {
+  test("an uptime widget counts with the status of right now", () => {
     const result = deriveOverallStatus({
-      blocks: [uptimeBlock(["operational", "operational", "degraded"])],
+      blocks: [uptimeBlock(["operational", "operational"], "degraded")],
     });
     expect(result.status).toBe("degraded");
+  });
+
+  test("a bad day in the uptime history is not an outage any more", () => {
+    // Today's bar stays red after a short outage; the system is back.
+    expect(
+      deriveOverallStatus({
+        blocks: [uptimeBlock(["operational", "major_outage"], "operational")],
+      }).status,
+    ).toBe("operational");
+    expect(
+      deriveOverallStatus({
+        blocks: [uptimeBlock(["operational", "major_outage"]), bannerBlock("operational")],
+      }).status,
+    ).toBe("operational");
   });
 
   test("uptime widget with no bars contributes nothing", () => {

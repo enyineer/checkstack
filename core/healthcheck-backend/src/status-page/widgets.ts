@@ -7,6 +7,7 @@ import {
   SystemHealthDtoSchema,
   GroupStatusDtoSchema,
   UptimeDtoSchema,
+  rollupOverallStatus,
   type PublicStatus,
 } from "@checkstack/status-page-common";
 import {
@@ -26,9 +27,7 @@ import { TriageApi, type ScopedIssueStatus } from "@checkstack/triage-common";
 import { worstStatus, type StatusKind, Versioned } from "@checkstack/common";
 import {
   healthToStatusKind,
-  overallBannerStatus,
   resolvePublicSystemStatus,
-  rollupStatus,
   statusBannerTitle,
 } from "./rollup";
 
@@ -142,6 +141,27 @@ function allGroups(
     const groups = await ctx.rpcClient.forPlugin(CatalogApi).listGroups();
     return groups.map((g) => ({ id: g.id, name: g.name, systemIds: g.systemIds }));
   } });
+}
+
+/**
+ * The systems of `ids` that have a public name. One without a name (deleted
+ * from the catalog) is left out: a visitor never sees an internal id.
+ */
+async function namedSystems({
+  ctx,
+  ids,
+  labelOf,
+}: {
+  ctx: WidgetResolveContext;
+  ids: string[];
+  /** The page author's own name for a system, which wins. */
+  labelOf?: (id: string) => string | undefined;
+}): Promise<Array<{ id: string; name: string }>> {
+  const names = await labelsFor(ctx, ids);
+  return ids.flatMap((id) => {
+    const name = labelOf?.(id) ?? names.get(id);
+    return name === undefined ? [] : [{ id, name }];
+  });
 }
 
 async function labelsFor(
@@ -366,15 +386,13 @@ const banner = defineWidgetType({
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await bannerScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
-    const ids = await bannerScopedIds(config, ctx);
-    const names = await labelsFor(ctx, ids);
-    return ids.map((id) => ({ id, name: names.get(id) ?? id }));
+    return namedSystems({ ctx, ids: await bannerScopedIds(config, ctx) });
   },
   async resolvePublic({ config: c, ctx }) {
     // Omit systems outside the page's published environments before rolling up.
     const ids = await bannerScopedIds(c, ctx);
     const statuses = await systemPublicStatuses(ctx, ids);
-    const status = overallBannerStatus(
+    const status = rollupOverallStatus(
       ids.map((systemId) => publicStatus({ systemId, statuses })),
     );
     return { status, title: c.title ?? statusBannerTitle(status) };
@@ -397,6 +415,14 @@ export function systemHealthPublicLabels({
     if (item.label) labels[item.systemId] = item.label;
   }
   return labels;
+}
+
+/** The page author's name per system of a system-health block. */
+function labelOfItems(
+  items: SystemHealthConfig["items"],
+): (id: string) => string | undefined {
+  const labels = new Map(items.map((item) => [item.systemId, item.label]));
+  return (id) => labels.get(id) || undefined;
 }
 
 const systemHealth = defineWidgetType({
@@ -432,33 +458,33 @@ const systemHealth = defineWidgetType({
   },
   async resolveScopedSystemsDetailed({ config, ctx }) {
     const items = await systemHealthScopedItems(config, ctx);
-    const names = await labelsFor(
+    return namedSystems({
       ctx,
-      items.map((i) => i.systemId),
-    );
-    return items.map((i) => ({
-      id: i.systemId,
-      name: i.label ?? names.get(i.systemId) ?? i.systemId,
-    }));
+      ids: items.map((i) => i.systemId),
+      labelOf: labelOfItems(items),
+    });
   },
   async resolvePublic({ config: c, ctx }) {
     // Drop rows for systems outside the page's published environments.
     const items = await systemHealthScopedItems(c, ctx);
     const ids = items.map((i) => i.systemId);
     const statuses = await systemPublicStatuses(ctx, ids);
-    const names = await labelsFor(ctx, ids);
+    const named = await namedSystems({ ctx, ids, labelOf: labelOfItems(items) });
     const uptime = c.showUptime ? await uptimeMap(ctx, ids) : undefined;
-    const systems = items.map((item) => {
-      const pct = uptime?.get(item.systemId);
+    const systems = named.map(({ id, name }) => {
+      const pct = uptime?.get(id);
       return {
-        label: item.label ?? names.get(item.systemId) ?? item.systemId,
-        status: publicStatus({ systemId: item.systemId, statuses }),
+        label: name,
+        status: publicStatus({ systemId: id, statuses }),
         ...(pct === undefined ? {} : { uptimePct: pct }),
       };
     });
-    return { systems };
+    return { systems, ...(uptime ? { uptimeDays: UPTIME_DAYS } : {}) };
   },
 });
+
+/** The time the uptime next to a system covers. It is sent with the number. */
+const UPTIME_DAYS = 30;
 
 async function uptimeMap(
   ctx: WidgetResolveContext,
@@ -467,7 +493,7 @@ async function uptimeMap(
   const out = new Map<string, number>();
   if (ids.length === 0) return out;
   const end = new Date();
-  const start = new Date(end.getTime() - 30 * 86_400_000);
+  const start = new Date(end.getTime() - UPTIME_DAYS * 86_400_000);
   // ONE bulk call for every system's uptime, instead of an N+1 fan-out of
   // per-system `getRunStats` (each holding a pooled connection). Systems with
   // no runs are omitted from `stats`, so they never enter the map - preserving
@@ -519,9 +545,7 @@ const groupStatus = defineWidgetType({
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await groupStatusScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config, ctx }) {
-    const ids = await groupStatusScopedIds(config, ctx);
-    const names = await labelsFor(ctx, ids);
-    return ids.map((id) => ({ id, name: names.get(id) ?? id }));
+    return namedSystems({ ctx, ids: await groupStatusScopedIds(config, ctx) });
   },
   async resolvePublic({ config: c, ctx }) {
     const groups = await allGroups(ctx);
@@ -529,14 +553,14 @@ const groupStatus = defineWidgetType({
     // Omit group members outside the page's published environments.
     const ids = await groupStatusScopedIds(c, ctx);
     const statuses = await systemPublicStatuses(ctx, ids);
-    const names = await labelsFor(ctx, ids);
-    const systems = ids.map((systemId) => ({
-      label: names.get(systemId) ?? systemId,
-      status: publicStatus({ systemId, statuses }),
+    const systems = (await namedSystems({ ctx, ids })).map(({ id, name }) => ({
+      label: name,
+      status: publicStatus({ systemId: id, statuses }),
     }));
     return {
       label: c.label ?? group?.name ?? "Group",
-      status: rollupStatus(systems.map((s) => s.status)),
+      // The same rule as the page header: down only when every member is down.
+      status: rollupOverallStatus(systems.map((s) => s.status)),
       systems,
       collapseWhenHealthy: c.collapseWhenHealthy,
     };
@@ -570,14 +594,16 @@ const uptime = defineWidgetType({
   resolveScopedSystems: async ({ config, ctx }) =>
     new Set(await uptimeScopedIds(config, ctx)),
   async resolveScopedSystemsDetailed({ config: c, ctx }) {
-    const ids = await uptimeScopedIds(c, ctx);
-    if (ids.length === 0) return [];
-    const names = await labelsFor(ctx, ids);
-    return ids.map((id) => ({ id, name: c.label ?? names.get(id) ?? id }));
+    return namedSystems({
+      ctx,
+      ids: await uptimeScopedIds(c, ctx),
+      labelOf: () => c.label,
+    });
   },
   async resolvePublic({ config: c, ctx }) {
     const names = await labelsFor(ctx, [c.systemId]);
-    const label = c.label ?? names.get(c.systemId) ?? c.systemId;
+    // A deleted system has no name: the block then says what it shows, never the id.
+    const label = c.label ?? names.get(c.systemId) ?? "Uptime";
     // Omit this system's uptime when it is outside the page's published
     // environments: emit the blank empty-state DTO (empty bars) the sibling
     // health widgets use for out-of-scope systems, so the single-system uptime
@@ -602,8 +628,10 @@ const uptime = defineWidgetType({
         : {}),
       maxBuckets: c.days,
     });
+    const statuses = await systemPublicStatuses(ctx, [c.systemId]);
     return {
       label,
+      currentStatus: publicStatus({ systemId: c.systemId, statuses }),
       uptimePct: stats.total.uptimePct,
       bars: stats.buckets.map((b) => ({
         date: b.start,

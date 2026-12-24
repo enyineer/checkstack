@@ -10,7 +10,7 @@ import type { PublicStatus } from "./widget-types";
 const PUBLIC_STATUS_KIND: Readonly<Record<PublicStatus, StatusKind>> = {
   operational: "up",
   degraded: "degraded",
-  partial_outage: "degraded",
+  partial_outage: "down",
   major_outage: "down",
   maintenance: "maintenance",
   unknown: "nodata",
@@ -18,7 +18,9 @@ const PUBLIC_STATUS_KIND: Readonly<Record<PublicStatus, StatusKind>> = {
 
 /**
  * A public status-page state as a Porcelain status kind (maintenance is
- * the gray hatched glyph, never blue).
+ * the gray hatched glyph, never blue). A partial outage shares the color of a
+ * major one, because something is down; the public page draws its own sign for
+ * it (`PublicStatusGlyph`), so the two never look the same.
  */
 export function publicStatusToKind({ status }: { status: PublicStatus }): StatusKind {
   return PUBLIC_STATUS_KIND[status];
