@@ -73,6 +73,7 @@ export function TourHighlight({
     let observer: MutationObserver | undefined;
     let giveUp: ReturnType<typeof setTimeout> | undefined;
     let frame: number | undefined;
+    let lookFrame: number | undefined;
     let revealed = false;
     let reported = false;
 
@@ -82,7 +83,13 @@ export function TourHighlight({
       shell.current.onStatus?.({ status, nonce: showNonce });
     };
     const measure = (): void => {
-      setRect(element ? element.getBoundingClientRect() : undefined);
+      // The sidebar replaces its entries when it renders again: follow the new
+      // one. An element that left the page has an empty box at 0,0, which would
+      // stay on screen as a tiny ring in the corner.
+      if (element && !element.isConnected) {
+        element = findAnchorElement({ anchor, root: document });
+      }
+      setRect(element?.getBoundingClientRect());
     };
     // A drawer slides in: follow the entry until it stops moving (and for a
     // minimum time, as its animation may start late on a busy machine).
@@ -156,10 +163,25 @@ export function TourHighlight({
       // The page may still be rendering (or the drawer opening): watch for
       // the element, but only for a moment (no polling, nothing left running
       // afterwards).
-      observer = new MutationObserver(() => {
+      const look = (): void => {
         if (locate()) observer?.disconnect();
+      };
+      observer = new MutationObserver(() => {
+        look();
+        // An entry can be added first and shown a moment later (an unfolding
+        // group), so look once more after the browser has laid it out.
+        if (element || lookFrame !== undefined) return;
+        lookFrame = requestAnimationFrame(() => {
+          lookFrame = undefined;
+          if (!element) look();
+        });
       });
-      observer.observe(document.body, { childList: true, subtree: true });
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class", "style", "hidden", "open", "data-state", "aria-expanded"],
+      });
       giveUp = setTimeout(() => {
         observer?.disconnect();
         if (!element) {
@@ -182,6 +204,7 @@ export function TourHighlight({
       observer?.disconnect();
       if (giveUp) clearTimeout(giveUp);
       if (frame !== undefined) cancelAnimationFrame(frame);
+      if (lookFrame !== undefined) cancelAnimationFrame(lookFrame);
       document.removeEventListener("click", onClick, true);
       globalThis.removeEventListener("resize", measure);
       globalThis.removeEventListener("scroll", measure, true);

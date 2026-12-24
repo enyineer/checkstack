@@ -80,6 +80,48 @@ describe("TourHighlight", () => {
     expect(ring()).toBeNull();
   });
 
+  it("finds an entry that is added hidden and shown a moment later", async () => {
+    // Regression: an unfolding sidebar group adds its entries before they have
+    // a box. The highlight looked once, too early, and said "another page".
+    await act(async () => {
+      render(
+        <MemoryRouter>
+          <TourHighlight anchor="nav:route:catalog.groups" />
+        </MemoryRouter>,
+      );
+    });
+    let shown = false;
+    await act(async () => {
+      const entry = addAnchor({ anchor: "nav:route:catalog.groups" });
+      entry.getClientRects = () =>
+        (shown ? [new DOMRect(10, 20, 100, 30)] : []) as unknown as DOMRectList;
+      await Promise.resolve();
+      shown = true;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(ring()).not.toBeNull();
+  });
+
+  it("goes away with the element it rings", async () => {
+    // Regression: a removed element has an empty box at 0,0, which stayed on
+    // screen as a tiny ring in the corner.
+    const entry = addAnchor({ anchor: "nav:node:incidents" });
+    await act(async () => {
+      render(
+        <MemoryRouter>
+          <TourHighlight anchor="nav:node:incidents" />
+        </MemoryRouter>,
+      );
+    });
+    expect(ring()).not.toBeNull();
+    await act(async () => {
+      entry.remove();
+      entry.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
+      globalThis.dispatchEvent(new Event("resize"));
+    });
+    expect(ring()).toBeNull();
+  });
+
   it("never blocks the page it rings", async () => {
     addAnchor({ anchor: "nav:node:incidents" });
     await act(async () => {
