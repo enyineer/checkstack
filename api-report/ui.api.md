@@ -80,6 +80,16 @@ interface ActionCardMenuItem { label: string; icon?: PluginIcon; onClick: () => 
 interface ActionCardProps { id: string; title: string; description?: string; category?: string; icon?: PluginIcon; enabled?: boolean; onEnabledChange?: (enabled: boolean) => void; onDelete?: () => void; dragHandleProps?: React.HTMLAttributes<HTMLButtonElement> & { ref?: React.Ref<HTMLButtonElement>; }; reorder?: { onMoveUp?: () => void; onMoveDown?: () => void; label?: string; }; trailing?: React.ReactNode; selected?: boolean; defaultExpanded?: boolean; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; onOpenSheet?: () => void; summary?: string; actions?: ActionCardMenuItem[]; badges?: Array<{ label: string; variant?: BadgeProps["variant"]; className?: string; }>; children?: React.ReactNode; className?: string; errors?: string[]; }
 ```
 
+### ActionIcon
+```ts
+function ActionIcon({ kind, className, }: { kind: ActionKind; className?: string; }): React.ReactElement
+```
+
+### ActionKind
+```ts
+type ActionKind = "edit" | "duplicate" | "open" | "resolve" | "delete" | "remove" | "revoke" | "uninstall";
+```
+
 ### Alert
 ```ts
 const Alert: React.ForwardRefExoticComponent<AlertProps & React.RefAttributes<HTMLDivElement>>
@@ -547,17 +557,12 @@ interface DangerZoneProps { id?: string; title?: string; description: React.Reac
 
 ### DataTable
 ```ts
-function DataTable<TData, TView extends string = string>({ data, columns, noun, getRowId, searchable, searchPlaceholder, view, narrowed, sortable, selection, facets, filters, onFiltersChange, onClearFilters, defaultSort, onRowClick, getRowProps, renderMobileCard, toolbar, filterExtras, emptyState, noResultsHint, surface, fixedLayout, className, }: DataTableProps<TData, TView>): React.ReactElement
-```
-
-### DataTableColumn
-```ts
-interface DataTableColumn<TData> extends DataTableColumnFilter<TData> { id: string; header: React.ReactNode; cell: (row: TData) => React.ReactNode; sortValue?: (row: TData) => SortValue; searchValue?: (row: TData) => string; truncate?: boolean; width?: string; headClassName?: string; cellClassName?: string; priority?: ColumnPriority; }
+function DataTable<TData, TView extends string = string>({ data, columns, noun, getRowId, searchable, view, narrowed, sortable, selection, facets, filters, onFiltersChange, onClearFilters, defaultSort, onRowClick, getRowProps, toolbar, filterExtras, emptyState, noResultsHint, surface, fixedLayout, className, }: DataTableProps<TData, TView>): React.ReactElement
 ```
 
 ### DataTableColumnFilter
 ```ts
-interface DataTableColumnFilter<TData> { filterValue?: (row: TData) => string; filterOptions?: readonly DataTableFacetOption[]; filterKind?: "select" | "pills"; filterLabel?: string; filterAnyLabel?: string; }
+interface DataTableColumnFilter<TData> { filterValue?: (row: TData) => string; filterOptions?: readonly DataTableFacetOption[]; filterKind?: "select" | "pills"; filterLabel?: string; }
 ```
 
 ### DataTableFacet
@@ -567,7 +572,7 @@ interface DataTableFacet<TData> extends DataTableFacetControl { value: (row: TDa
 
 ### DataTableFacetControl
 ```ts
-interface DataTableFacetControl { id: string; label: string; options: readonly DataTableFacetOption[]; disabled?: boolean; disabledReason?: string; anyLabel?: string; kind?: "select" | "pills"; triggerClassName?: string; }
+interface DataTableFacetControl { id: string; label: string; options: readonly DataTableFacetOption[]; disabled?: boolean; disabledReason?: string; kind?: "select" | "pills"; triggerClassName?: string; }
 ```
 
 ### DataTableFacetOption
@@ -577,7 +582,7 @@ interface DataTableFacetOption { value: string; label: string; status?: StatusKi
 
 ### DataTableFilterBar
 ```ts
-function DataTableFilterBar<TView extends string = string>({ view, filters, onFiltersChange, facets, searchable, searchPlaceholder, onClear, className, children, }: { view?: ListView<TView>; filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; searchPlaceholder?: string; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
+function DataTableFilterBar<TView extends string = string>({ view, filters, onFiltersChange, facets, searchable, noun, onClear, className, children, }: { view?: ListView<TView>; filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; noun: ListNoun; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
 ```
 
 ### DataTableFilterState
@@ -592,7 +597,7 @@ interface DataTableFiltersApi { state: DataTableFilterState; debounced: DataTabl
 
 ### DataTableProps
 ```ts
-type DataTableProps<TData, TView extends string = string> = DataTableBaseProps<TData, TView> & ({ columns: ListColumns<TData>; selection?: ListSelection<TData>; renderMobileCard?: never; } | { columns: readonly DataTableColumn<TData>[]; selection?: never; renderMobileCard?: (row: TData) => React.ReactNode; });
+interface DataTableProps<TData, TView extends string = string> { data: TData[]; columns: ListColumns<TData>; noun: ListNoun; getRowId: (row: TData) => string; searchable?: boolean; view?: ListView<TView>; narrowed?: boolean; facets?: ReadonlyArray<DataTableFacet<TData> | DataTableFacetControl>; filters?: DataTableFilterState; onFiltersChange?: (next: DataTableFilterState) => void; onClearFilters?: () => void; sortable?: boolean; selection?: ListSelection<TData>; defaultSort?: { columnId: string; direction: "asc" | "desc"; }; onRowClick?: (row: TData) => void; getRowProps?: (row: TData) => { selected?: boolean; } & React.HTMLAttributes<HTMLTableRowElement>; toolbar?: React.ReactNode; filterExtras?: React.ReactNode; emptyState?: React.ReactNode; noResultsHint?: string; surface?: boolean; fixedLayout?: boolean; className?: string; }
 ```
 
 ### DateFormatters
@@ -922,12 +927,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, pending, results, readOnlyReason, createLabel, saveLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; saveLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -1387,7 +1392,7 @@ interface ListFactColumn<TData> extends DataTableColumnFilter<TData> { id: strin
 
 ### ListNameColumn
 ```ts
-interface ListNameColumn<TData> { id?: string; header?: string; text: (row: TData) => string; to?: (row: TData) => string | undefined; description?: (row: TData) => React.ReactNode; badge?: (row: TData) => React.ReactNode; width?: ColumnWidth; }
+interface ListNameColumn<TData> { id?: string; nameOf?: string; text: (row: TData) => string; to?: (row: TData) => string | undefined; description?: (row: TData) => React.ReactNode; searchValue?: (row: TData) => string | null | undefined; badge?: (row: TData) => React.ReactNode; width?: ColumnWidth; }
 ```
 
 ### ListNoun
@@ -1402,7 +1407,7 @@ interface ListSelection<TData> { selected: ReadonlySet<string>; onSelectedChange
 
 ### ListStatusColumn
 ```ts
-type ListStatusColumn<TData> = DataTableColumnFilter<TData> & { id?: string; header?: string; sortValue?: (row: TData) => SortValue; width?: ColumnWidth; } & ({ value: (row: TData) => { status: StatusOrNeutral; word: string; }; cell?: never; } | { cell: (row: TData) => React.ReactNode; value?: never; });
+type ListStatusColumn<TData> = DataTableColumnFilter<TData> & { id?: string; sortValue?: (row: TData) => SortValue; width?: ColumnWidth; } & ({ value: (row: TData) => { status: StatusOrNeutral; word: string; }; cell?: never; } | { cell: (row: TData) => React.ReactNode; value?: never; });
 ```
 
 ### ListView
@@ -2027,12 +2032,17 @@ function RowActionCluster({ set, name, labeled, }: { set: RowActionSet; name: st
 
 ### RowActionCommand
 ```ts
-interface RowActionCommand extends RowActionBase { onClick: () => void; to?: never; }
+type RowActionCommand = RowActionMenuItem & { to?: never; };
 ```
 
 ### RowActionLink
 ```ts
-interface RowActionLink extends RowActionBase { to: string; onClick?: never; }
+type RowActionLink = RowActionLook & { to: string; onClick?: never; disabledReason?: string; };
+```
+
+### RowActionLook
+```ts
+type RowActionLook = { kind: ActionKind; label?: never; icon?: never; tone?: never; } | { kind?: never; label: string; icon: React.ComponentType<{ className?: string; }>; tone?: Extract<Tone, "neutral" | "danger" | "success">; };
 ```
 
 ### RowActionMenu
@@ -2042,12 +2052,12 @@ function RowActionMenu({ items, label, }: { items: ReadonlyArray<RowActionMenuIt
 
 ### RowActionMenuItem
 ```ts
-interface RowActionMenuItem { label: string; icon?: React.ComponentType<{ className?: string; }>; onClick: () => void; tone?: Extract<Tone, "neutral" | "danger">; disabled?: boolean; disabledReason?: string; }
+type RowActionMenuItem = RowActionLook & { onClick: () => void; disabledReason?: string; };
 ```
 
 ### RowActionProps
 ```ts
-interface RowActionProps { icon: React.ComponentType<{ className?: string; }>; label: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; tone?: Extract<Tone, "neutral" | "danger" | "success">; badge?: React.ReactNode; }
+type RowActionProps = RowActionLook & { name: string; onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; disabled?: boolean; title?: string; badge?: React.ReactNode; };
 ```
 
 ### RowActionSet
@@ -2097,12 +2107,12 @@ const STEP_VARIABLE_NAMESPACE: "steps"
 
 ### SchemaForm
 ```ts
-function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onValueChange, onSubmit, initialValue, onDiscard, submitLabel, serverErrors, keepExistingSecretFields, saveBar, idPrefix, pending, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
+function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onValueChange, onSubmit, initialValue, onDiscard, serverErrors, keepExistingSecretFields, saveBar, idPrefix, pending, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
 ```
 
 ### SchemaFormProps
 ```ts
-interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onValueChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; submitLabel?: string; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; pending?: boolean; formId?: string; card?: boolean; requireChanges?: boolean; className?: string; }
+interface SchemaFormProps<S extends z.ZodObject> extends SharedFieldProps { form: FormDefinition<S>; value: Record<string, unknown>; onValueChange: (value: Record<string, unknown>) => void; onSubmit: (value: z.output<S>) => void | Promise<void>; initialValue?: Record<string, unknown>; onDiscard?: () => void; serverErrors?: FieldErrorMap; keepExistingSecretFields?: string[]; saveBar?: "sticky" | "static" | "none"; idPrefix?: string; pending?: boolean; formId?: string; card?: boolean; requireChanges?: boolean; className?: string; }
 ```
 
 ### SchemaFormSection
@@ -2177,7 +2187,7 @@ const SearchInput: React.ForwardRefExoticComponent<SearchInputProps & React.RefA
 
 ### SearchInputProps
 ```ts
-interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "aria-label"> { value: string; onValueChange: (value: string) => void; ariaLabel: string; controlSize?: ControlSize; onClear?: () => void; className?: string; }
+interface SearchInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "type" | "aria-label" | "placeholder"> { value: string; onValueChange: (value: string) => void; what: string; controlSize?: ControlSize; onClear?: () => void; className?: string; }
 ```
 
 ### SearchShortcutHint
@@ -2392,12 +2402,12 @@ type ServerValidationData = z.infer<typeof serverValidationDataSchema>;
 
 ### SettingsForm
 ```ts
-function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, pending, saveLabel, id, idPrefix, saveBar, autoSave, storedSecretFields, }: SettingsFormProps<S>): React.ReactElement
+function SettingsForm<S extends z.ZodObject>({ settings, value, onSave, pending, id, idPrefix, saveBar, autoSave, storedSecretFields, }: SettingsFormProps<S>): React.ReactElement
 ```
 
 ### SettingsFormProps
 ```ts
-interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; pending?: boolean; saveLabel?: string; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
+interface SettingsFormProps<S extends z.ZodObject = z.ZodObject> { settings: Pick<SettingsStoreDefinition<S>, "schema" | "default">; value: Partial<z.input<S>> | undefined; onSave: (value: z.output<S>) => void | Promise<unknown>; pending?: boolean; autoSave?: boolean; id?: string; idPrefix?: string; saveBar?: "sticky" | "static"; storedSecretFields?: readonly string[]; }
 ```
 
 ### SettingsLink
@@ -2423,6 +2433,16 @@ type SettingsPageLayoutProps = SettingsPageLayoutBaseProps & PageAccess;
 ### SettingsPageWidth
 ```ts
 type SettingsPageWidth = "form" | "table";
+```
+
+### SettingsSaveBar
+```ts
+function SettingsSaveBar({ dirty, pending, onSave, onDiscard, blockedReason, allowUnchanged, children, sticky, className, }: SettingsSaveBarProps): React.ReactElement
+```
+
+### SettingsSaveBarProps
+```ts
+interface SettingsSaveBarProps { dirty: boolean; pending?: boolean; onSave?: () => void; onDiscard?: () => void; blockedReason?: string; allowUnchanged?: boolean; children?: React.ReactNode; sticky?: boolean; className?: string; }
 ```
 
 ### SettingsSection
@@ -2602,7 +2622,7 @@ interface StatTileDelta { text: string; direction: DeltaDirection; tone: DeltaTo
 
 ### StatTileProps
 ```ts
-interface StatTileProps { label: string; value: string; tone?: Tone; delta?: StatTileDelta; sparkline?: { values: ReadonlyArray<number | null>; tone?: Tone; ariaLabel: string; }; footer?: React.ReactNode; hoverTitle?: string; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; children?: React.ReactNode; className?: string; }
+interface StatTileProps { label: string; value: string | number; note?: React.ReactNode; variant?: "card" | "plain"; tone?: Tone; delta?: StatTileDelta; sparkline?: { values: ReadonlyArray<number | null>; tone?: Tone; ariaLabel: string; }; footer?: React.ReactNode; hoverTitle?: string; expanded?: boolean; onExpandedChange?: (expanded: boolean) => void; children?: React.ReactNode; className?: string; }
 ```
 
 ### StateFootprint
@@ -2762,7 +2782,7 @@ interface StepTypePickerProps<T extends StepTypeOption = StepTypeOption> { open:
 
 ### StepTypePickerTab
 ```ts
-interface StepTypePickerTab<T extends StepTypeOption = StepTypeOption> { id: string; label: string; searchPlaceholder: string; emptyText: string; options: readonly T[]; }
+interface StepTypePickerTab<T extends StepTypeOption = StepTypeOption> { id: string; label: string; searchFor: string; emptyText: string; options: readonly T[]; }
 ```
 
 ### StepVariable
