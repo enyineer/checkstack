@@ -4,16 +4,22 @@ import { AuthApi } from "@checkstack/auth-common";
 import { ResourcePicker } from "@checkstack/ui";
 import { grantSearchPage } from "./ResourcePickerCombobox.logic";
 
+export interface PickedResource {
+  id: string;
+  name: string;
+}
+
 export interface ResourcePickerComboboxProps {
   /** Qualified resource type to search within (e.g. "catalog.system"). */
   resourceType: string;
-  /** Called when a resource is picked. The picker clears itself afterwards. */
-  onSelect: (resource: { id: string; name: string }) => void;
+  /** What is picked; nothing happens to it before the caller's own button. */
+  value: PickedResource | undefined;
+  onValueChange: (value: PickedResource | undefined) => void;
   /** Ids already granted - filtered out of results. */
   excludeIds: string[];
   disabled?: boolean;
-  /** What is picked, in the singular: "system". Default "resource". */
-  noun?: string;
+  /** What is picked, in the singular: "system". */
+  noun: string;
   /**
    * Only offer resources the caller may SHARE with other teams (an Owner of the
    * resource, or an administrator). Without it the picker searches every
@@ -28,12 +34,12 @@ export interface ResourcePickerComboboxProps {
  * `searchShareableResources` for a resource Owner). Those endpoints answer
  * "what may this team be granted", which is a different question than the
  * caller-scoped `pickResources` behind every form field, so the search source
- * differs while the control is the same one. Picking a resource calls
- * `onSelect` and leaves the picker empty for the next grant.
+ * differs while the control is the same one.
  */
 export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
   resourceType,
-  onSelect,
+  value,
+  onValueChange,
   excludeIds,
   disabled,
   noun,
@@ -74,10 +80,13 @@ export const ResourcePickerCombobox: React.FC<ResourcePickerComboboxProps> = ({
       <ResourcePicker
         // Remount per type so a search of the previous type never lingers.
         key={resourceType}
-        value={null}
+        value={value?.id ?? null}
         onValueChange={(next) => {
-          if (typeof next !== "string") return;
-          onSelect({ id: next, name: names.current.get(next) ?? next });
+          onValueChange(
+            typeof next === "string"
+              ? { id: next, name: names.current.get(next) ?? next }
+              : undefined,
+          );
         }}
         search={search}
         resolveSelected={resolveSelected}

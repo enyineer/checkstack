@@ -71,7 +71,7 @@ function nounFor({ kind }: { kind?: KindNames }): Noun {
     };
   }
   // No kind declared (or still loading): a neutral noun, never a type id.
-  return { singular: "resource", plural: "resources" };
+  return { singular: "other thing", plural: "other things" };
 }
 
 /**

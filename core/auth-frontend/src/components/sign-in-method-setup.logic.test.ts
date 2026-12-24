@@ -31,26 +31,13 @@ describe("strategyHasSettings / strategyConfigured", () => {
 });
 
 describe("presentStrategyStatus", () => {
-  it("shows Enabled whenever it is on", () => {
-    expect(presentStrategyStatus({ strategy: { ...withSettings, config: undefined, enabled: true } })).toEqual({
-      status: "up",
-      label: "Enabled",
-    });
-  });
-
-  it("shows Not configured for an off method with no stored settings", () => {
-    expect(presentStrategyStatus({ strategy: { ...withSettings, config: undefined, enabled: false } }).label).toBe(
-      "Not configured",
-    );
-  });
-
-  it("shows Disabled for an off method that is configured, or has nothing to configure", () => {
-    expect(presentStrategyStatus({ strategy: { ...withSettings, config: { url: "x" }, enabled: false } }).label).toBe(
-      "Disabled",
-    );
-    expect(presentStrategyStatus({ strategy: { ...noSettings, config: undefined, enabled: false } }).label).toBe(
-      "Disabled",
-    );
+  it.each([
+    [withSettings, undefined, true, "on"],
+    [withSettings, undefined, false, "not-set-up"],
+    [withSettings, { url: "x" }, false, "off"],
+    [noSettings, undefined, false, "off"],
+  ] as const)("is on, off or not set up (%#)", (base, config, enabled, expected) => {
+    expect(presentStrategyStatus({ strategy: { ...base, config, enabled } })).toBe(expected);
   });
 });
 

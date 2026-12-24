@@ -1,12 +1,14 @@
 import { doneText } from "@checkstack/common";
-import React from "react";
+import React, { useState } from "react";
 import {
   Badge,
   Button,
+  CancelButton,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  useConfirm,
 } from "@checkstack/ui";
 import { Crown, UserMinus, Users } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -21,6 +23,7 @@ interface Person {
 
 export interface TeamMembersSectionProps {
   teamId: string;
+  teamName: string;
   members: readonly Person[];
   managers: readonly Person[];
   /** A global teams admin or a manager of THIS team may change membership. */
@@ -34,34 +37,62 @@ export interface TeamMembersSectionProps {
  */
 export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
   teamId,
+  teamName,
   members,
   managers,
   canManageThisTeam,
 }) => {
   const authClient = usePluginClient(AuthApi);
+  const confirm = useConfirm();
+  const [picked, setPicked] = useState<Person>();
 
   const addMember = authClient.addUserToTeam.useMutation({
     toast: { ok: doneText({ thing: "Member", done: "added" }), fail: "Could not add the member" },
+    onSuccess: () => setPicked(undefined),
   });
   const removeMember = authClient.removeUserFromTeam.useMutation({
     toast: { ok: doneText({ thing: "Member", done: "removed" }), fail: "Could not remove the member" },
   });
   const addManager = authClient.addTeamManager.useMutation({
-    toast: { ok: "Member promoted to manager.", fail: "Could not promote to manager" },
+    toast: { ok: "They now manage the team.", fail: "Could not make them a manager" },
   });
   const removeManager = authClient.removeTeamManager.useMutation({
     toast: { ok: doneText({ thing: "Manager role", done: "removed" }), fail: "Could not remove the manager role" },
   });
 
-  const toggleManager = ({
-    userId,
+  const toggleManager = async ({
+    member,
     isManager,
   }: {
-    userId: string;
+    member: Person;
     isManager: boolean;
   }) => {
-    if (isManager) removeManager.mutate({ teamId, userId });
-    else addManager.mutate({ teamId, userId });
+    const confirmed = isManager
+      ? await confirm.confirmAction({
+          action: "remove",
+          type: "manager",
+          name: `${member.name} as manager`,
+          effect: `They stay in ${teamName}, but can no longer add and remove people or rename it.`,
+        })
+      : await confirm.confirmAction({
+          action: "makeTeamManager",
+          name: member.name,
+          effect: `They can then add and remove people in ${teamName} and rename it.`,
+        });
+    if (!confirmed) return;
+    const change = { teamId, userId: member.id };
+    if (isManager) removeManager.mutate(change);
+    else addManager.mutate(change);
+  };
+
+  const removePerson = async (member: Person) => {
+    const confirmed = await confirm.confirmAction({
+      action: "remove",
+      type: "member",
+      name: `${member.name} from ${teamName}`,
+      effect: "They lose the access this team gives them.",
+    });
+    if (confirmed) removeMember.mutate({ teamId, userId: member.id });
   };
 
   return (
@@ -80,16 +111,36 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
         {canManageThisTeam && (
           <div className="space-y-1">
             <UserPickerCombobox
-              onSelect={(user) =>
-                addMember.mutate({ teamId, userId: user.id })
-              }
+              onSelect={setPicked}
               excludeUserIds={members.map((m) => m.id)}
               disabled={addMember.isPending}
             />
             <p className="text-xs text-muted-foreground">
-              Adds a new member to this team. Only users who have signed in at
-              least once can be found; current members are hidden.
+              Finds everyone who has signed in at least once and is not a member
+              yet.
             </p>
+            {picked && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface-inset p-2 text-sm">
+                <span className="min-w-0 truncate">
+                  <span className="font-medium">{picked.name}</span>{" "}
+                  <span className="text-muted-foreground">{picked.email}</span>
+                </span>
+                <span className="flex gap-2">
+                  <CancelButton
+                    size="sm"
+                    disabled={addMember.isPending}
+                    onClick={() => setPicked(undefined)}
+                  />
+                  <Button
+                    size="sm"
+                    disabled={addMember.isPending}
+                    onClick={() => addMember.mutate({ teamId, userId: picked.id })}
+                  >
+                    {addMember.isPending ? "Adding..." : "Add member"}
+                  </Button>
+                </span>
+              </div>
+            )}
           </div>
         )}
 
@@ -125,17 +176,17 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
                           variant="ghost"
                           size="sm"
                           onClick={() =>
-                            toggleManager({ userId: member.id, isManager })
+                            void toggleManager({ member, isManager })
                           }
                           title={
                             isManager
                               ? "Remove manager role"
-                              : "Promote to manager"
+                              : "Make manager"
                           }
                           aria-label={
                             isManager
                               ? `Remove manager role from ${member.name}`
-                              : `Promote ${member.name} to manager`
+                              : `Make ${member.name} a manager`
                           }
                         >
                           <Crown
@@ -148,9 +199,7 @@ export const TeamMembersSection: React.FC<TeamMembersSectionProps> = ({
                         <Button
                           variant="ghost"
                           size="sm"
-                          onClick={() =>
-                            removeMember.mutate({ teamId, userId: member.id })
-                          }
+                          onClick={() => void removePerson(member)}
                           title="Remove from team"
                           aria-label={`Remove ${member.name} from team`}
                         >

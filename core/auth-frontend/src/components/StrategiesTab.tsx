@@ -12,7 +12,7 @@ import {
   Button,
   Card,
   DynamicIcon,
-  StatusBadge,
+  OnOffBadge,
 } from "@checkstack/ui";
 import type { AuthStrategy } from "../api";
 import {
@@ -43,7 +43,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
             <Shield className="h-4 w-4" />
           </AlertIcon>
           <AlertContent>
-            <AlertTitle>No sign-in method is enabled</AlertTitle>
+            <AlertTitle>No sign-in method is on</AlertTitle>
             <AlertDescription>
               Nobody can sign in. Turn on at least one sign-in method.
             </AlertDescription>
@@ -74,7 +74,11 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
                 <span className="text-xs text-muted-foreground">
                   {strategyUserCountLabel({ userCount: strategy.userCount })}
                 </span>
-                <StatusBadge size="sm" status={status.status} label={status.label} />
+                {status === "not-set-up" ? (
+                  <span className="text-xs text-muted-foreground">Not set up</span>
+                ) : (
+                  <OnOffBadge size="sm" on={status === "on"} />
+                )}
                 {canManageStrategies && (
                   <Button asChild variant="secondary" size="sm">
                     <Link
@@ -93,7 +97,7 @@ export const StrategiesTab: React.FC<StrategiesTabProps> = ({
 
       {!canManageStrategies && (
         <p className="text-xs text-muted-foreground">
-          You don't have access to manage sign-in methods.
+          You cannot change the sign-in methods.
         </p>
       )}
     </div>

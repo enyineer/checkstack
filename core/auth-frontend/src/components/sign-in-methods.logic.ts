@@ -137,9 +137,6 @@ export async function refreshAfterFormConnect({
   await refreshPlugin(authPluginMetadata);
 }
 
-export const CONNECT_HINT_TEXT =
-  "Sign in with the method you already use, then connect this one under Settings > Profile > Sign-in methods.";
-
 /**
  * Map the `error` query parameter of the auth error page to what the user
  * sees. better-auth sends codes (`link_request_pending`); strategies that

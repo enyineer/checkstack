@@ -129,6 +129,16 @@ export function buildInheritedLines({
   );
 }
 
+/** One line per system: "Through postgres-primary: Platform (Owner)". */
+export function inheritedSummaries({ lines }: { lines: readonly InheritedLine[] }): string[] {
+  return [...Map.groupBy(lines, (line) => line.parentId).values()].map(
+    (group) =>
+      `Through ${group[0]!.parentName}: ${group
+        .map((line) => `${line.teamName} (${teamRoleLabel({ role: line.role })})`)
+        .join(", ")}`,
+  );
+}
+
 /**
  * Whether the child is private because of its parents: it has at least one
  * parent and every parent carries the privacy marker (the platform rule).

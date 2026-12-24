@@ -4,6 +4,7 @@ import { ShieldExclamationPoint, LogIn } from "lucide-react";
 import {
   AuthApi,
   authRoutes,
+  profileSettingsPage,
   signInPathReturningTo,
 } from "@checkstack/auth-common";
 import { resolveRoute } from "@checkstack/common";
@@ -16,10 +17,31 @@ import {
   CardContent,
   CardFooter,
   QueryErrorState,
+  SettingsLink,
 } from "@checkstack/ui";
 import { authApiRef } from "../api";
 import { notMeOutcomeText } from "./link-by-code.logic";
 import { AuthCardHeader } from "./AuthCardHeader";
+
+type NotMeOutcome = Parameters<typeof notMeOutcomeText>[0]["outcome"];
+
+/** What happened to the request, and where to look when it was approved. */
+const NotMeOutcomeText: React.FC<{ outcome: NotMeOutcome }> = ({ outcome }) => {
+  const { text, checkMethods } = notMeOutcomeText({ outcome });
+  return (
+    <>
+      {text}
+      {checkMethods && (
+        <>
+          {" "}
+          If that was not you, tell an administrator. You see what is connected
+          to your account in{" "}
+          <SettingsLink page={profileSettingsPage} section="sign-in-methods" />.
+        </>
+      )}
+    </>
+  );
+};
 
 /**
  * "This wasn't me": a link code message links here. The owner of the existing
@@ -40,7 +62,7 @@ export const LinkRequestNotMePage: React.FC = () => {
   );
   const request = readyData(requestRead);
   const reportMutation = authClient.reportLinkRequestNotMe.useMutation();
-  const [result, setResult] = useState<string | undefined>();
+  const [result, setResult] = useState<NotMeOutcome | undefined>();
 
   const here = resolveRoute(authRoutes.routes.linkRequestNotMe, { requestId });
 
@@ -78,7 +100,9 @@ export const LinkRequestNotMePage: React.FC = () => {
     if (result) {
       return (
         <Alert tone="success">
-          <AlertDescription>{result}</AlertDescription>
+          <AlertDescription>
+            <NotMeOutcomeText outcome={result} />
+          </AlertDescription>
         </Alert>
       );
     }
@@ -92,12 +116,11 @@ export const LinkRequestNotMePage: React.FC = () => {
         {request.status === "pending" ? (
           <p className="text-muted-foreground">
             Blocking denies the request, makes any code that was sent useless
-            and records the report in the identity audit log for your
-            administrators.
+            and tells your administrators.
           </p>
         ) : (
           <p className="text-muted-foreground">
-            {notMeOutcomeText({ outcome: request.status === "denied" ? "already-denied" : "not-pending" })}
+            <NotMeOutcomeText outcome={request.status === "denied" ? "already-denied" : "not-pending"} />
           </p>
         )}
       </div>
@@ -134,7 +157,7 @@ export const LinkRequestNotMePage: React.FC = () => {
                   { requestId },
                   {
                     onSuccess: ({ outcome }) =>
-                      setResult(notMeOutcomeText({ outcome })),
+                      setResult(outcome),
                   },
                 )
               }

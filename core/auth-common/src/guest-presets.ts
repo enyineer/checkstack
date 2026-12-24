@@ -26,14 +26,14 @@ export const GUEST_ACCESS_PRESETS: readonly GuestAccessPreset[] = [
     id: "published-pages-only",
     title: "Published pages only",
     description:
-      "Guests can open published status pages and wall screens shared by link. They cannot browse systems or anything else.",
+      "Visitors can open published status pages and wall screens they have a link to, nothing else.",
     capabilityIds: ["statuspage.viewPublished", "triage.viewWalls"],
   },
   {
     id: "degraded-systems",
     title: "Degraded systems",
     description:
-      "Guests can see which systems are degraded and why: systems, their health status, dependencies, anomalies and current issues.",
+      "Visitors can see all systems, how they are doing and what is wrong with them.",
     capabilityIds: [
       "catalog.viewSystems",
       "healthcheck.viewStatus",
@@ -46,7 +46,7 @@ export const GUEST_ACCESS_PRESETS: readonly GuestAccessPreset[] = [
     id: "status-overview",
     title: "Status overview",
     description:
-      "Guests get the full status picture: systems, health status, incidents, maintenances, dependencies, SLOs, anomalies and current issues, plus published status pages, public dashboards and wall screens. Private systems are never shown.",
+      "Visitors can also see incidents, maintenances, SLOs, public dashboards, published status pages and wall screens.",
     capabilityIds: [
       "catalog.viewSystems",
       "healthcheck.viewStatus",
@@ -91,20 +91,20 @@ export function validateGuestPresets({
       issues.push({ presetId: preset.id, message: "Needs a title and a description." });
     }
     if (preset.capabilityIds.length === 0) {
-      issues.push({ presetId: preset.id, message: "Contains no capabilities." });
+      issues.push({ presetId: preset.id, message: "Contains no permissions." });
     }
     const { capabilities, unknown } = resolveCapabilityClosure({
       ids: preset.capabilityIds,
       registry,
     });
     for (const id of unknown) {
-      issues.push({ presetId: preset.id, message: `Capability "${id}" does not exist.` });
+      issues.push({ presetId: preset.id, message: `The permission "${id}" does not exist.` });
     }
     for (const capability of capabilities) {
       if (!capability.publicSafe) {
         issues.push({
           presetId: preset.id,
-          message: `Capability "${capability.id}" is not public-safe (a guest preset may only contain public-safe capabilities and their requirements).`,
+          message: `The permission "${capability.id}" is not safe for visitors who are not signed in, and neither may anything it needs be.`,
         });
       }
     }

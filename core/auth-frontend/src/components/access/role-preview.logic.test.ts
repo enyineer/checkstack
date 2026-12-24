@@ -42,10 +42,10 @@ describe("describeAffected", () => {
     ).toBe("Affects every visitor who is not signed in.");
     expect(
       describeAffected({ affected: { users: 0, applications: 0, guests: false }, isNew: false }),
-    ).toBe("Nobody holds this role right now.");
+    ).toBe("Nobody has this role right now.");
     expect(
       describeAffected({ affected: { users: 0, applications: 0, guests: false }, isNew: true }),
-    ).toContain("Nobody holds this role yet");
+    ).toContain("Nobody has this role yet");
   });
 });
 
@@ -66,7 +66,7 @@ describe("describeIssuePath", () => {
       "View systems",
     );
     expect(describeIssuePath({ path: "extraRules.0", draft, catalog: TEST_CATALOG })).toBe("a.b.read");
-    expect(describeIssuePath({ path: "basePreset", draft, catalog: TEST_CATALOG })).toBe("Base preset");
+    expect(describeIssuePath({ path: "basePreset", draft, catalog: TEST_CATALOG })).toBe("Start from");
     expect(describeIssuePath({ path: "extraRules.9", draft, catalog: TEST_CATALOG })).toBeUndefined();
   });
 });
@@ -91,15 +91,14 @@ describe("buildRoleDiffModel", () => {
     });
     expect(model.canSave).toBe(true);
     expect(model.gained.map((g) => g.title)).toEqual(["Catalog", "Incidents"]);
-    expect(model.gained[1]!.capabilities.map((c) => [c.title, c.adminLevel])).toEqual([
-      ["Manage incidents", true],
-      ["Respond to incidents", false],
+    expect(model.gained[1]!.capabilities.map((c) => [c.title, c.level])).toEqual([
+      ["Manage incidents", "admin"],
+      ["Respond to incidents", "operate"],
     ]);
     expect(model.lost[0]!.title).toBe("Health checks");
-    expect(model.adminLevelGained).toEqual(["Manage incidents"]);
     expect(model.affectedText).toBe("Affects 12 users.");
     expect(model.warnings).toHaveLength(1);
-    expect(model.noAccessChange).toBe(false);
+    expect(model.noChangeText).toBeUndefined();
   });
 
   it("blocks saving and lists every issue with its fix", () => {
@@ -143,7 +142,16 @@ describe("buildRoleDiffModel", () => {
       draft: {},
       isNew: false,
     });
-    expect(model.noAccessChange).toBe(true);
+    // No permissions before and after: it can be saved, and says what it is.
+    expect(model.noChangeText).toBe("This role does not allow anything yet.");
+    expect(
+      buildRoleDiffModel({
+        preview: preview({ effectiveCapabilities: ["incident.view"] }),
+        catalog: TEST_CATALOG,
+        draft: {},
+        isNew: false,
+      }).noChangeText,
+    ).toBe("Nobody's access changes. Only the name or the description does.");
     expect(model.gained).toEqual([]);
   });
 });

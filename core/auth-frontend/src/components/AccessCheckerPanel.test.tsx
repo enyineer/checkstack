@@ -59,17 +59,24 @@ describe("AccessCheckerPanel", () => {
 
   it("only offers principals the caller may ask about (roles.read alone: roles and guests)", () => {
     renderPanel();
-    const group = screen().getByRole("radiogroup", { name: "Kind of principal" });
+    const group = screen().getByRole("radiogroup", { name: "Who" });
     const labels = within(group)
       .getAllByRole("radio")
       .map((button) => button.textContent);
-    expect(labels).toEqual(["Role", "Guest"]);
+    expect(labels).toEqual(["Role", "Visitor"]);
   });
 
   it("does not run until the question is complete, and says what is missing", () => {
     renderPanel();
     expectDisabled(screen().getByRole("button", { name: "Check access" }));
-    expectPresent(screen().getByText(/Choose a role\./));
+    expectPresent(screen().getByText("Choose a role and what they want to do."));
+  });
+
+  it("asks in the words of a person, not of the access engine", () => {
+    renderPanel();
+    expectPresent(screen().getByRole("radio", { name: "Do something in general" }));
+    expectPresent(screen().getByRole("radio", { name: "Change a specific item" }));
+    expect(document.body.textContent).not.toMatch(/capabilit|principal|object|resource/i);
   });
 
   it("answers a prefilled question with sources and blockers", async () => {

@@ -2,7 +2,6 @@ import type { CapabilityCatalog, RoleDto } from "@checkstack/auth-common";
 
 /** One feature of a user's effective access. */
 export interface UserAccessGroup {
-  pluginId: string;
   title: string;
   capabilities: {
     id: string;
@@ -73,7 +72,7 @@ export function summarizeUserAccess({
         viaRoles: via.get(capability.id) ?? [],
       }));
     if (capabilities.length > 0) {
-      groups.push({ pluginId: group.pluginId, title: group.title, capabilities });
+      groups.push({ title: group.title, capabilities });
     }
   }
   groups.sort((a, b) => a.title.localeCompare(b.title));

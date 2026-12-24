@@ -76,6 +76,31 @@ export const CONFIRM_ACTIONS = {
     running: "Saving...",
     tone: "neutral",
   },
+  makeTeamManager: {
+    title: ({ name }) => `Make ${name} a team manager?`,
+    button: () => "Make manager",
+    running: "Saving...",
+    tone: "neutral",
+  },
+  changeRole: {
+    title: ({ name }) => `Change the role of ${name}?`,
+    button: () => "Change role",
+    running: "Saving...",
+    tone: "neutral",
+  },
+  /** Everybody but the listed teams stops seeing it. */
+  makePrivate: {
+    title: ({ name }) => `Make ${name} private?`,
+    button: () => "Make private",
+    running: "Saving...",
+    tone: "warning",
+  },
+  endPrivate: {
+    title: ({ name }) => `Show ${name} to everyone?`,
+    button: () => "Show to everyone",
+    running: "Saving...",
+    tone: "warning",
+  },
   alertOnCall: {
     title: ({ name }) => `Alert the people on call for ${name}?`,
     button: () => "Alert the people on call",

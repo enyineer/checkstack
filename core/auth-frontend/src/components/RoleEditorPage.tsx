@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { X } from "lucide-react";
 import {
   NotFound,
   Alert,
@@ -10,13 +9,12 @@ import {
   EditorBody,
   EditorSaveBar,
   EditorSection,
-  FormError,
+  FormRow,
   Input,
-  SearchInput,
-  Label,
+  OptionCard,
+  OptionCardGroup,
   LoadingSpinner,
   QueryErrorState,
-  SegmentedControl,
   Select,
   SelectContent,
   SelectItem,
@@ -28,6 +26,7 @@ import {
   useUnsavedChangesGuard,
   DefinitionName,
   Panel,
+  RowAction,
 } from "@checkstack/ui";
 import {
   accessApiRef,
@@ -37,7 +36,7 @@ import {
   usePluginClient,
   type GatedRead,
 } from "@checkstack/frontend-api";
-import { resolveRoute, editorTitle } from "@checkstack/common";
+import { countLabel, resolveRoute, editorTitle } from "@checkstack/common";
 import {
   authAccess,
   AuthApi,
@@ -49,7 +48,7 @@ import {
 import { authApiRef, type AccessRuleEntry } from "../api";
 import { useAccessRules } from "../hooks/useAccessRules";
 import { useCapabilityCatalog } from "../hooks/useCapabilityCatalog";
-import { catalogToRegistry, plural } from "../lib/capability-registry";
+import { catalogToRegistry } from "../lib/capability-registry";
 import {
   DUPLICATE_ROLE_PARAM,
   duplicateRolePath,
@@ -58,11 +57,7 @@ import {
 import { CapabilityMatrix } from "./access/CapabilityMatrix";
 import { RoleChangeDiffDialog } from "./access/RoleChangeDiffDialog";
 import { useRoleReviewFlow } from "./access/useRoleReviewFlow";
-import {
-  buildCapabilityMatrix,
-  setSectionSelection,
-  toggleCapability,
-} from "./access/capability-matrix.logic";
+import { buildCapabilityMatrix, selectionText } from "./access/capability-matrix.logic";
 import {
   applyBasePreset,
   basePresetIds,
@@ -81,13 +76,6 @@ import {
   ROLE_NAME_FIELD_ID,
   type RoleSectionId,
 } from "./access/role-editor.logic";
-
-const PRESET_OPTIONS = [
-  { value: "none", label: "No starting point" },
-  { value: "viewer", label: "Viewer" },
-  { value: "responder", label: "Responder" },
-  { value: "editor", label: "Editor" },
-] as const;
 
 /**
  * Settings > Teams and access > Roles > New role / Edit role
@@ -207,20 +195,20 @@ function RoleNotEditable({
     <Panel padding="lg" className="flex flex-col items-start gap-3">
       <p className="text-sm text-foreground">
         {guest
-          ? "Guests' access is set in Guest access, where you pick what people see without signing in."
-          : `"${target.role.name}" is a built-in role and cannot be changed. Duplicate it as a custom role to adjust it.`}
+          ? "What visitors who are not signed in can see has a page of its own."
+          : "Built-in roles cannot be changed. Duplicate this one and change the copy."}
       </p>
       <div className="flex flex-wrap gap-2">
         {guest ? (
           <Button asChild size="sm">
             <Link to={resolveRoute(authRoutes.routes.accessSection, { section: "guests" })}>
-              Open guest access
+              Choose what visitors can see
             </Link>
           </Button>
         ) : (
           <Button asChild size="sm">
             <Link to={duplicateRolePath({ roleId: target.role.id })}>
-              Duplicate as custom role
+              Duplicate {target.role.name}
             </Link>
           </Button>
         )}
@@ -247,7 +235,7 @@ export interface RoleEditorProps {
 
 /**
  * The custom role editor: what the role is called, where it starts from, the
- * capability matrix and (rarely) raw access rules. Saving never writes
+ * permissions it gives and (rarely) detailed ones. Saving never writes
  * directly: it opens the diff review (`previewRoleChange`) first, and the
  * page returns to the roles list once the reviewed change is saved.
  */
@@ -267,7 +255,6 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
   const [initialEffective] = useState<ReadonlySet<string>>(() =>
     mode === "edit" && role ? new Set(role.capabilities.effective) : new Set(),
   );
-  const [search, setSearch] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const flow = useRoleReviewFlow({ catalog });
 
@@ -298,13 +285,18 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
         initialEffective,
         held: heldRules,
         readOnly: lockedByOwnRole,
-        search,
       }),
-    [catalog, state.selected, initialEffective, heldRules, lockedByOwnRole, search],
+    [catalog, state.selected, initialEffective, heldRules, lockedByOwnRole],
   );
   const registry = useMemo(() => catalogToRegistry({ catalog }), [catalog]);
-  const counts = roleCapabilityCounts({ state, catalog });
 
+  const startOptions = [
+    { value: "none" as const, title: "From scratch", description: "Nothing is ticked." },
+    ...catalog.presets.flatMap(({ id, title: name, description }) =>
+      // Admin is everything, not a starting point.
+      id === "admin" ? [] : [{ value: id, title: name, description }],
+    ),
+  ];
   const presetBlockedReason = (presetId: RoleEditorState["basePreset"]): string | undefined => {
     if (heldRules === undefined || presetId === "none") return undefined;
     if (state.basePreset === presetId) return undefined;
@@ -314,10 +306,9 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
         !holdsCapability({ held: heldRules, capabilityId, registry }),
     );
     return missing
-      ? "You do not hold everything this preset includes, so you cannot hand it out."
+      ? "It allows more than you may do yourself, so you cannot give it to others."
       : undefined;
   };
-  const basePreset = catalog.presets.find((preset) => preset.id === state.basePreset);
 
   const leave = () => void navigate(rolesListPath());
   const save = () => {
@@ -356,8 +347,8 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       : editorTitle({ kind: "role", mode, name: role?.name });
   const subtitle =
     mode === "clone"
-      ? "A custom copy you can change freely. The original stays as it is."
-      : "A custom role is a named set of capabilities you give to people, teams and applications.";
+      ? "The original stays as it is."
+      : "A role decides what the people who have it can see and change.";
 
   return (
     <SettingsPageLayout
@@ -370,8 +361,8 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
         <Alert tone="info" className="mb-4">
           <AlertContent>
             <AlertDescription>
-              You hold this role yourself, so you cannot change it. This prevents
-              you from raising your own access.
+              You have this role yourself, so you cannot change it. Ask another
+              administrator.
             </AlertDescription>
           </AlertContent>
         </Alert>
@@ -379,28 +370,20 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
       <EditorBody index={editor.indexProps}>
         <EditorSection
           {...editor.sectionProps("basics")}
-          description="How the role appears in role pickers and on people's access."
+          description="People see this when they give somebody a role."
           summary={state.name.trim() || "No name yet"}
         >
-          <div className="grid gap-2">
-            <Label htmlFor={ROLE_NAME_FIELD_ID} required>
-              Name
-            </Label>
+          <FormRow label="Name" htmlFor={ROLE_NAME_FIELD_ID} required error={nameError?.message}>
             <Input
               id={ROLE_NAME_FIELD_ID}
               value={state.name}
               disabled={lockedByOwnRole}
               aria-invalid={nameError !== undefined}
-              aria-describedby={nameError ? "role-name-error" : undefined}
               onChange={(event) => setState((s) => ({ ...s, name: event.target.value }))}
               placeholder="On-call responder"
             />
-            <FormError id="role-name-error" className="text-xs">
-              {nameError?.message}
-            </FormError>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="role-description">Description</Label>
+          </FormRow>
+          <FormRow label="Description" htmlFor="role-description" optional>
             <Input
               id="role-description"
               value={state.description}
@@ -408,115 +391,82 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               onChange={(event) => setState((s) => ({ ...s, description: event.target.value }))}
               placeholder="What is this role for?"
             />
-          </div>
+          </FormRow>
         </EditorSection>
 
         <EditorSection
           {...editor.sectionProps("start")}
-          description="A preset gives the role a starting set of capabilities. Switching keeps anything you added on top."
+          description="Begin with what a built-in role allows. What you added yourself stays when you switch."
           summary={
-            basePreset
-              ? `${basePreset.title}, ${plural({ count: basePreset.capabilityIds.length, word: "capability", pluralWord: "capabilities" })}`
-              : "No starting point, every capability ticked by hand"
+            startOptions.find((option) => option.value === state.basePreset)?.title ?? ""
           }
         >
-          <div className="grid gap-2">
-            <Label>Start from</Label>
-            <SegmentedControl
-              ariaLabel="Base preset"
-              value={state.basePreset}
-              options={PRESET_OPTIONS.map((option) => ({
-                ...option,
-                disabled: lockedByOwnRole || presetBlockedReason(option.value) !== undefined,
-                title: presetBlockedReason(option.value),
-              }))}
-              onValueChange={(next) =>
-                setState((s) => applyBasePreset({ state: s, basePreset: next, catalog }))
-              }
-            />
-            <p className="text-sm text-muted-foreground">
-              {basePreset
-                ? `${basePreset.title}: ${basePreset.description} Includes ${plural({ count: basePreset.capabilityIds.length, word: "capability", pluralWord: "capabilities" })}.`
-                : "No starting point: the role starts empty and you tick each capability below."}
-            </p>
-          </div>
+          <OptionCardGroup
+            ariaLabel="Start from"
+            columns={2}
+            value={state.basePreset}
+            onValueChange={(next) =>
+              setState((s) => applyBasePreset({ state: s, basePreset: next, catalog }))
+            }
+          >
+            {startOptions.map((option) => (
+              <OptionCard
+                key={option.value}
+                value={option.value}
+                title={option.title}
+                description={option.description}
+                descriptionAs="description"
+                disabled={lockedByOwnRole || presetBlockedReason(option.value) !== undefined}
+                disabledReason={presetBlockedReason(option.value)}
+              />
+            ))}
+          </OptionCardGroup>
         </EditorSection>
 
         <EditorSection
           {...editor.sectionProps("capabilities")}
-          description="Tick what this role may do. Anything a capability needs is included for you."
-          summary={`${counts.held} held${counts.adminLevel > 0 ? `, ${counts.adminLevel} admin-level` : ""}`}
+          description="Tick what people with this role can do. What a permission needs is included for you."
+          summary={selectionText(roleCapabilityCounts({ state, catalog }))}
         >
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <p className="text-sm text-muted-foreground" aria-live="polite">
-              {counts.held} held
-              {counts.adminLevel > 0 ? `, ${counts.adminLevel} of them admin-level` : ""}
-            </p>
-            <SearchInput
-              className="w-full sm:w-72"
-              what="capabilities"
-              value={search}
-              onValueChange={setSearch}
-            />
-          </div>
           <CapabilityMatrix
             idPrefix="role-cap"
             sections={sections}
-            onToggle={({ row, on }) =>
-              setState((s) => ({
-                ...s,
-                selected: toggleCapability({ selected: s.selected, row, on }),
-              }))
-            }
-            onToggleSection={({ section, on }) =>
-              setState((s) => ({
-                ...s,
-                selected: setSectionSelection({ selected: s.selected, section, on }),
-              }))
-            }
+            selected={state.selected}
+            onSelectedChange={(selected) => setState((s) => ({ ...s, selected }))}
           />
         </EditorSection>
 
         <EditorSection
           {...editor.sectionProps("advanced")}
-          description="Raw access rules for access no capability covers. They do not pull in what they depend on, so prefer a capability when one exists."
+          description="Single technical permissions for rare cases. They do not include what they need, so prefer the list above."
           summary={
-            state.extraRules.length === 0
-              ? "None"
-              : plural({ count: state.extraRules.length, word: "rule" })
+            state.extraRules.length === 0 ? "None" : countLabel({ count: state.extraRules.length, singular: "permission" })
           }
         >
-          {state.extraRules.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No extra rules.</p>
-          ) : (
+          {state.extraRules.length > 0 && (
             <ul className="flex flex-col gap-1">
               {state.extraRules.map((ruleId) => (
                 <li
                   key={ruleId}
-                  className="flex items-center justify-between gap-2 text-xs"
+                  className="flex items-center justify-between gap-2 text-sm"
                 >
                   <DefinitionName namespace="accessRule" id={ruleId} />
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
+                  <RowAction
+                    kind="remove"
+                    name="this permission"
                     disabled={lockedByOwnRole}
-                    aria-label="Remove rule"
                     onClick={() =>
                       setState((s) => ({
                         ...s,
                         extraRules: s.extraRules.filter((id) => id !== ruleId),
                       }))
                     }
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </Button>
+                  />
                 </li>
               ))}
             </ul>
           )}
-          <div className="grid gap-1">
-            <Label htmlFor="role-extra-rule">Add a rule</Label>
+          <FormRow label="Add a detailed permission" htmlFor="role-extra-rule">
             <Select
               value=""
               disabled={lockedByOwnRole}
@@ -525,7 +475,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
               }
             >
               <SelectTrigger id="role-extra-rule">
-                <SelectValue placeholder="Choose a rule..." />
+                <SelectValue placeholder="Choose a permission" />
               </SelectTrigger>
               <SelectContent>
                 {availableRules.map((rule) => (
@@ -535,18 +485,18 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </FormRow>
         </EditorSection>
 
         <EditorSaveBar
           mode={mode === "edit" ? "edit" : "create"}
           createLabel="Review and create"
           nextStepLabel="Review changes"
-          summary={roleEditorSummary({ mode, state, catalog })}
+          summary={roleEditorSummary({ state, catalog })}
           issues={issues}
           dirty={dirty}
           pending={flow.saving}
-          readOnlyReason={lockedByOwnRole ? "You hold this role, so it is read-only for you." : undefined}
+          readOnlyReason={lockedByOwnRole ? "You have this role yourself. Ask another administrator to change it." : undefined}
           onSave={save}
           onDiscard={() => {
             setState(initial);

@@ -276,6 +276,7 @@ export function EnvironmentsTab(
             }}
           />
           <BulkScopeToTeamAction
+            noun="environment"
             resourceType={catalogResourceTypes.environment}
             resources={selectedVisible.map((id) => ({
               id,
@@ -407,6 +408,7 @@ function environmentActions({
     controls: (
       <RowActionSlotCell widthClass="min-w-[3.75rem]">
         <ScopeToTeamAction
+          noun="environment"
           resourceType={catalogResourceTypes.environment}
           resourceId={environment.id}
           resourceName={environment.name}

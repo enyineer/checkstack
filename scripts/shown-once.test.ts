@@ -18,9 +18,6 @@ import { Glob } from "bun";
 const ROOT = path.resolve(import.meta.dir, "..");
 
 const REMAINING = [
-  // W2-O: people, teams, roles, tokens
-  "core/auth-frontend/src/components/ApplicationsTab.tsx",
-  "core/auth-frontend/src/components/api-tokens/ApiTokensPage.tsx",
   // W2-Q: secrets and satellites
   "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
   "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",

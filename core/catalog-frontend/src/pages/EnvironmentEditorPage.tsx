@@ -353,8 +353,8 @@ const EnvironmentForm: React.FC<{
             <TeamAccessEditor
               resourceType={catalogResourceTypes.environment}
               resourceId={source.id}
-              compact
-              expanded
+              embedded
+              subject="this environment"
             />
           </EditorSection>
         )}

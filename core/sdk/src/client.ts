@@ -727,7 +727,7 @@ export interface CheckstackClient {
     setMcpOAuthSettings: InferClient<typeof AuthApi>["setMcpOAuthSettings"];
     /**
      * Mark a resource public or private.
-     * Side effects: Sets the public marker, so the resource is visible by global permissions or only to teams with a grant. Clears the cached private-object list that the anonymous privacy filter uses.
+     * Side effects: Sets the public marker, so everyone whose role allows it sees the resource, or only the teams that were given access. Clears the cached private-object list that the anonymous privacy filter uses.
      */
     setObjectPublic: InferClient<typeof AuthApi>["setObjectPublic"];
     /**

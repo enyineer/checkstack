@@ -224,7 +224,7 @@ export function validateRoleDraft({
       issues.push({
         code: "unknown-capability",
         path,
-        message: `Capability "${id}" does not exist on this instance.`,
+        message: `There is no permission "${id}" here.`,
         fix: "Pick an id from auth.getCapabilities.",
       });
       continue;
@@ -233,7 +233,7 @@ export function validateRoleDraft({
       issues.push({
         code: "capability-added-and-removed",
         path,
-        message: `Capability "${id}" is both added and removed.`,
+        message: `The permission "${id}" is both added and taken away.`,
         fix: "Remove it from either addedCapabilities or removedCapabilities.",
       });
     }
@@ -241,7 +241,7 @@ export function validateRoleDraft({
       issues.push({
         code: "not-public-safe",
         path,
-        message: `"${capability.title}" (${id}) is not public-safe, so the Anonymous role cannot hold it.`,
+        message: `"${capability.title}" (${id}) is not safe for visitors who are not signed in.`,
         fix: "Only capabilities marked publicSafe in auth.getCapabilities may be granted to guests; or apply a guest preset.",
       });
     }
@@ -251,7 +251,7 @@ export function validateRoleDraft({
       issues.push({
         code: "unknown-capability",
         path: `removedCapabilities.${index}`,
-        message: `Capability "${id}" does not exist on this instance.`,
+        message: `There is no permission "${id}" here.`,
         fix: "Pick an id from auth.getCapabilities.",
       });
     }
@@ -262,7 +262,7 @@ export function validateRoleDraft({
       code: "anonymous-base-preset",
       path: "basePreset",
       message:
-        "The Anonymous role cannot start from a preset: presets contain capabilities that are not public-safe.",
+        "Visitors who are not signed in cannot start from a built-in role: it allows more than they may have.",
       fix: 'Use basePreset "none" and add public-safe capabilities (or apply a guest preset).',
     });
   }
@@ -273,7 +273,7 @@ export function validateRoleDraft({
       issues.push({
         code: "unknown-rule",
         path,
-        message: `Access rule "${ruleId}" does not exist on this instance.`,
+        message: `There is no detailed permission "${ruleId}" here.`,
         fix: "Pick an id from auth.getAccessRules, or grant a capability instead.",
       });
       continue;
@@ -287,7 +287,7 @@ export function validateRoleDraft({
       issues.push({
         code: "inert-public-rule",
         path,
-        message: `Access rule "${ruleId}" cannot be granted to the Anonymous role: no public endpoint uses it, so only signed-in callers could ever exercise it.`,
+        message: `The detailed permission "${ruleId}" does nothing for visitors who are not signed in.`,
         fix: "Remove the rule, or grant a public-safe capability instead.",
       });
     }
@@ -307,7 +307,7 @@ export function validateRoleDraft({
     issues.push({
       code: "removed-but-required",
       path: `removedCapabilities.${index}`,
-      message: `Capability "${forced.capabilityId}" is removed but stays granted because ${forced.requiredBy.join(", ")} require it.`,
+      message: `The permission "${forced.capabilityId}" cannot be taken away, because ${forced.requiredBy.join(", ")} needs it.`,
       fix: `Also remove ${forced.requiredBy.join(", ")}, or keep "${forced.capabilityId}".`,
     });
   }
@@ -319,7 +319,7 @@ export function validateRoleDraft({
         issues.push({
           code: "not-public-safe",
           path: "addedCapabilities",
-          message: `"${capability.title}" (${id}) is required by a granted capability but is not public-safe.`,
+          message: `"${capability.title}" (${id}) is needed by another permission but is not safe for visitors who are not signed in.`,
           fix: "Drop the capability that requires it; guests may only hold public-safe capabilities.",
         });
       }

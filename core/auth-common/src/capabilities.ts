@@ -20,22 +20,22 @@ export const authCapabilities = defineCapabilities({
       rules: [authAccess.users.read],
     },
     manageUsers: {
-      title: "Invite and manage users",
+      title: "Add and manage users",
       description:
-        "Create users, assign their roles, delete them and manage their sessions.",
+        "Create users, give them roles, delete them and sign them out.",
       level: "admin",
       rules: [authAccess.users.manage],
       requires: ["viewUsers", "viewRoles"],
     },
     viewRoles: {
       title: "View roles",
-      description: "See roles and the access each of them grants.",
+      description: "See the roles and what each of them allows.",
       level: "admin",
       rules: [authAccess.roles.read],
     },
     manageRoles: {
       title: "Manage roles",
-      description: "Create, edit and delete roles and choose what they grant.",
+      description: "Create, change and delete roles and choose what they allow.",
       level: "admin",
       rules: [authAccess.roles.manage],
       requires: ["viewRoles"],
@@ -43,14 +43,14 @@ export const authCapabilities = defineCapabilities({
     viewTeams: {
       title: "View teams",
       description:
-        "See every team, its members and which resources each team can access.",
+        "See every team, its members and what each team can access.",
       level: "admin",
       rules: [authAccess.teams.read],
     },
     manageTeams: {
       title: "Manage teams",
       description:
-        "Create and delete teams, manage their members and grant teams access to resources.",
+        "Create and delete teams, choose their members and what each team can access.",
       level: "admin",
       rules: [authAccess.teams.manage],
       requires: ["viewTeams"],
@@ -58,14 +58,14 @@ export const authCapabilities = defineCapabilities({
     manageSignIn: {
       title: "Manage sign-in settings",
       description:
-        "Configure sign-in methods, who may register and the MCP server connection settings.",
+        "Set up how people sign in, who may create an account and which AI tools may connect.",
       level: "admin",
       rules: [authAccess.strategies, authAccess.registration],
     },
     manageApplications: {
-      title: "Manage applications and API keys",
+      title: "Manage applications",
       description:
-        "Create, edit and delete external applications and rotate their secrets.",
+        "Create, change and delete accounts for scripts and other programs, and replace their secrets.",
       level: "admin",
       rules: [authAccess.applications],
       requires: ["viewRoles"],

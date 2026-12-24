@@ -192,7 +192,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2168 sha1=097430285886]
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2858 sha1=de97b931f93c]
 ```
 
 ### CancelButton

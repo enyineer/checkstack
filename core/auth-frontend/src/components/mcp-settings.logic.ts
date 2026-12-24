@@ -1,6 +1,5 @@
 import {
   MCP_TOOLSET_PARAM,
-  type McpOAuthSettings,
   type McpToolset,
 } from "@checkstack/auth-common";
 import { trimTrailingSlashes } from "@checkstack/common";
@@ -34,31 +33,14 @@ export function buildMcpToolsetUrl({
 
 /** Why a client is set up with its toolset, shown under its setup. */
 export const MCP_TOOLSET_NOTES: Record<McpToolset, string> = {
-  full: "Uses the full toolset: this client loads tool definitions only when it needs them, so listing every tool costs no context.",
+  full: "It gets the full list of what Checkstack can do, and reads only the parts it needs.",
   compact:
-    "Uses the compact toolset (?toolset=compact): this client loads every listed tool into the model's context, so only a few core tools are listed and the agent finds the rest on demand. It can still do everything.",
+    "It gets a short list of what Checkstack can do and finds the rest when it needs it. It can still do everything.",
 };
 
 /** The Claude Code CLI one-liner that registers this instance as an MCP server. */
 export function buildClaudeMcpAddCommand({ url }: { url: string }): string {
   return `claude mcp add --transport http checkstack ${url}`;
-}
-
-export type McpServerState =
-  | "disabled"
-  | "enabled"
-  | "enabled-open-registration";
-
-/** Summarize the SAVED settings for the status badge. */
-export function describeMcpServerState({
-  settings,
-}: {
-  settings: McpOAuthSettings;
-}): McpServerState {
-  if (!settings.enabled) return "disabled";
-  return settings.allowDynamicClientRegistration
-    ? "enabled-open-registration"
-    : "enabled";
 }
 
 /** One copyable piece of a client's setup: a shell command or a config file. */
@@ -85,7 +67,7 @@ export interface McpClientSetup {
 export const MCP_SERVER_NAME = "checkstack";
 
 /**
- * Per-client setup for the "Connect an AI agent" card. Each entry follows the
+ * Per-client setup for the "Connect an AI tool" card. Each entry follows the
  * client's own documentation; keep the user guide
  * (`docs/.../user-guide/guides/connect-an-mcp-client.md`) in step when changing
  * one.
@@ -140,7 +122,7 @@ export function buildMcpClientSetups({
         { label: "Sign in", value: `codex mcp login ${MCP_SERVER_NAME}` },
       ],
       signIn:
-        "The login command opens a browser window where you sign in and approve access.",
+        "The sign-in command opens a browser window where you sign in and approve access.",
     },
     {
       id: "vscode",
@@ -175,13 +157,13 @@ export function buildMcpClientSetups({
       label: "Other",
       toolset: "compact",
       intro:
-        "Any client that supports the Streamable HTTP transport and OAuth connects with the endpoint URL. Use the compact endpoint unless the client loads tool definitions on demand, like Claude Code.",
+        "Any AI tool that supports MCP over Streamable HTTP with OAuth can connect with one of these addresses. Use the short one unless the tool looks up what it needs, like Claude Code.",
       snippets: [
-        { label: "Endpoint (compact toolset)", value: url },
-        { label: "Endpoint (full toolset)", value: fullUrl },
+        { label: "Short address", value: url },
+        { label: "Full address", value: fullUrl },
       ],
       signIn:
-        "The client finds the sign-in server from the endpoint and opens a browser window where you sign in and approve access.",
+        "The AI tool opens a browser window where you sign in and approve access.",
     },
   ];
 }

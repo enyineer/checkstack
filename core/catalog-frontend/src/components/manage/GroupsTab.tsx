@@ -358,6 +358,7 @@ export function GroupsTab(props: GroupsTabProps): React.ReactElement {
             }}
           />
           <BulkScopeToTeamAction
+            noun="group"
             resourceType={catalogResourceTypes.group}
             resources={selectedVisible.map((id) => ({
               id,
@@ -519,6 +520,7 @@ function groupActions({
             independent of managing the group itself - so it can appear even for a
             team admin who doesn't own this group. */}
         <ScopeToTeamAction
+          noun="group"
           resourceType={catalogResourceTypes.group}
           resourceId={group.id}
           resourceName={group.name}

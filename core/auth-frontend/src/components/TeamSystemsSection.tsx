@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   Badge,
+  Button,
   Card,
   CardContent,
   CardHeader,
@@ -23,11 +24,15 @@ import {
   type TeamSystemRow,
 } from "../lib/team-page.logic";
 import { roleCan, teamRoleLabel } from "../lib/team-roles.logic";
-import { ResourcePickerCombobox } from "./ResourcePickerCombobox";
+import { removeAccessEffect, roleChangeEffect } from "../lib/access-questions.logic";
+import { ResourcePickerCombobox, type PickedResource } from "./ResourcePickerCombobox";
 import { TeamRolePicker } from "./TeamRolePicker";
 
 export interface TeamSystemsSectionProps {
   teamId: string;
+  teamName: string;
+  /** People in the team, for the questions that say who loses what. */
+  memberCount: number;
   /** The parent type the team looks after (the platform's "system" type). */
   parentType: string;
   /** The systems the team holds a role on, already named and sorted. */
@@ -45,6 +50,8 @@ export interface TeamSystemsSectionProps {
  */
 export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   teamId,
+  teamName,
+  memberCount,
   parentType,
   systems,
   callerInTeam,
@@ -52,6 +59,7 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   const authClient = usePluginClient(AuthApi);
   const accessApi = useApi(accessApiRef);
   const { allowed: isAdmin } = accessApi.useAccess(authAccess.teams.manage);
+  const [picked, setPicked] = useState<PickedResource>();
   const [addRole, setAddRole] = useState<TeamRole>("editor");
   const confirm = useConfirm();
 
@@ -78,31 +86,52 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
   });
   const addSystem = authClient.writeRelation.useMutation({
     toast: { ok: "System added to the team.", fail: "Could not add the system" },
+    onSuccess: () => setPicked(undefined),
   });
 
   const changeRole = async ({ row, role }: { row: TeamSystemRow; role: TeamRole }) => {
-    // Lowering your OWN team below what you hold can strand you: you could no
-    // longer share or change the system. Confirm before applying.
+    // Lowering your OWN team can strand you: you could no longer share or change
+    // the system, nor restore the role. The question says so.
     const lowers =
       (roleCan({ role: row.role, action: "share" }) &&
         !roleCan({ role, action: "share" })) ||
       (roleCan({ role: row.role, action: "manage" }) &&
         !roleCan({ role, action: "manage" }));
-    if (callerInTeam && !isAdmin && lowers) {
-      const confirmed = await confirm.confirmAction({
-        action: "lower",
-        type: "role",
-        name: "your own team's role",
-        effect: `You belong to this team. If you set ${row.name} to ${teamRoleLabel({ role })} you may no longer be able to ${roleCan({ role, action: "manage" }) ? "share it" : "change it"}, and you cannot restore the role yourself. An administrator or another Owner would have to.`,
-      });
-      if (!confirmed) return;
-    }
+    if (role === row.role) return;
+    const confirmed = await confirm.confirmAction({
+      action: "changeRole",
+      name: `${teamName} on ${row.name}`,
+      effect: roleChangeEffect({
+        thing: row.name,
+        role,
+        memberCount,
+        locksMeOut: callerInTeam && !isAdmin && lowers,
+      }),
+    });
+    if (!confirmed) return;
     writeRole.mutate({
       objectType: parentType,
       objectId: row.objectId,
       teamId,
       relation: role,
     });
+  };
+
+  const removeSystem = async (row: TeamSystemRow) => {
+    const confirmed = await confirm.confirmAction({
+      action: "remove",
+      type: "system",
+      name: `${row.name} from ${teamName}`,
+      effect: row.deleted
+        ? "The system no longer exists, so nobody loses anything."
+        : removeAccessEffect({
+            attached: true,
+            memberCount,
+            own: callerInTeam && !isAdmin,
+          }),
+    });
+    if (!confirmed) return;
+    removeRole.mutate({ objectType: parentType, objectId: row.objectId, teamId });
   };
 
   return (
@@ -142,14 +171,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                       </Badge>
                       {isAdmin && (
                         <DeleteIconButton
-                          label="Remove the grant on a deleted system"
-                          onClick={() =>
-                            removeRole.mutate({
-                              objectType: parentType,
-                              objectId: row.objectId,
-                              teamId,
-                            })
-                          }
+                          label="Remove the deleted system from this team"
+                          onClick={() => void removeSystem(row)}
                         />
                       )}
                     </div>
@@ -171,19 +194,13 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
                     <div className="flex items-center gap-2">
                       <TeamRolePicker
                         value={row.role}
-                        onChange={(role) => changeRole({ row, role })}
+                        onChange={(role) => void changeRole({ row, role })}
                         canShare
                         ariaLabel={`Role of this team on ${row.name}`}
                       />
                       <DeleteIconButton
                         label={`Remove ${row.name} from this team`}
-                        onClick={() =>
-                          removeRole.mutate({
-                            objectType: parentType,
-                            objectId: row.objectId,
-                            teamId,
-                          })
-                        }
+                        onClick={() => void removeSystem(row)}
                       />
                     </div>
                   ) : (
@@ -209,14 +226,8 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
               excludeIds={systemIds}
               disabled={addSystem.isPending}
               noun="system"
-              onSelect={(resource) =>
-                addSystem.mutate({
-                  objectType: parentType,
-                  objectId: resource.id,
-                  teamId,
-                  relation: addRole,
-                })
-              }
+              value={picked}
+              onValueChange={setPicked}
             />
             <TeamRolePicker
               value={addRole}
@@ -224,11 +235,25 @@ export const TeamSystemsSection: React.FC<TeamSystemsSectionProps> = ({
               canShare
               ariaLabel="Role for the system you add"
             />
+            <Button
+              type="button"
+              disabled={!picked || addSystem.isPending}
+              onClick={() =>
+                picked &&
+                addSystem.mutate({
+                  objectType: parentType,
+                  objectId: picked.id,
+                  teamId,
+                  relation: addRole,
+                })
+              }
+            >
+              {addSystem.isPending ? "Adding..." : "Add system"}
+            </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            Only systems you can share are listed: you are an Owner of them, or
-            an administrator. The team gets the role you pick on the system and
-            on everything attached to it.
+            You can add systems your own team is Owner of. The role also counts
+            for everything attached to the system.
           </p>
         </div>
       </CardContent>

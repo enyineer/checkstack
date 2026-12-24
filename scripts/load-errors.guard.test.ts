@@ -71,16 +71,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/voice-frontend/src/components/SpeechLibrarySection.tsx",
     "core/voice-frontend/src/pages/CallBuilderPage.tsx",
   ],
-  "W2-O": [
-    "core/api-docs-frontend/src/EndpointDetailPanel.tsx",
-    "core/auth-frontend/src/components/ApplicationsTab.tsx",
-    "core/auth-frontend/src/components/CreateUserDialog.tsx",
-    "core/auth-frontend/src/components/ExplainAccessLink.tsx",
-    "core/auth-frontend/src/components/TeamAccessEditor.tsx",
-    "core/auth-frontend/src/components/TeamResourceGrantsEditor.tsx",
-    "core/auth-frontend/src/components/TeamsTab.tsx",
-    "core/auth-frontend/src/components/access/AccessCheckerPanel.tsx",
-  ],
   "W2-Q": [
     "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
     "core/satellite-frontend/src/components/EditSatelliteDialog.tsx",

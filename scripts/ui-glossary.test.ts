@@ -87,6 +87,16 @@ const EXCEPTIONS: readonly Exception[] = [
     words: ["namespace", "pod", "replica"],
     reason: "The names Kubernetes itself uses; the reader looks for them.",
   },
+  {
+    file: "plugins/auth-saml-backend/src/index.ts",
+    words: ["entity"],
+    reason: "Entity ID is the name of the field in the SAML standard and in every identity provider.",
+  },
+  {
+    file: "plugins/auth-saml-backend/src/test-connection.ts",
+    words: ["entity"],
+    reason: "Entity ID is the name of the field in the SAML standard and in every identity provider.",
+  },
 ];
 
 type Counts = Record<string, number>;

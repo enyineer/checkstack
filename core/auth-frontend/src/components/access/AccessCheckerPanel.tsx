@@ -14,8 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
   SegmentedControl,
-  IdText,
-  FormError,
+  FormRow,
+  QueryErrorState,
   Spinner,
 } from "@checkstack/ui";
 import {
@@ -30,8 +30,9 @@ import {
   type RoleDto,
 } from "@checkstack/auth-common";
 import { authApiRef } from "../../api";
+import { lowerLabel } from "../../lib/grant-label.logic";
 import { useCapabilityCatalog } from "../../hooks/useCapabilityCatalog";
-import { ResourcePickerCombobox } from "../ResourcePickerCombobox";
+import { ResourcePickerCombobox, type PickedResource } from "../ResourcePickerCombobox";
 import { CapabilityPicker } from "./CapabilityPicker";
 import { ExplainResultView } from "./ExplainResultView";
 import {
@@ -60,7 +61,7 @@ interface Choice {
 
 /**
  * Settings > Teams and access > Access checker: pick WHO (a user, application,
- * team, role or a guest) and WHAT (a capability, or an action on an object) and
+ * team, role or a visitor) and WHAT (something in general, or one item) and
  * get the traced answer from `auth.explainAccess`: allowed or denied, every
  * source, every blocker and the cheapest fix. Links can prefill the form with
  * `?principal=user&id=...&capability=...`.
@@ -134,6 +135,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
     ),
   );
 
+  const [picked, setPicked] = useState<PickedResource>();
   const request = buildExplainInput({ form });
   const [submitted, setSubmitted] = useState<
     Extract<ReturnType<typeof buildExplainInput>, { ok: true }>["input"] | undefined
@@ -184,7 +186,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
   if (!canReadRoles) {
     return (
       <p className="text-muted-foreground">
-        You don't have access to the access checker.
+        Your role does not let you use the access checker.
       </p>
     );
   }
@@ -201,7 +203,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
               Who
             </legend>
             <SegmentedControl
-              ariaLabel="Kind of principal"
+              ariaLabel="Who"
               value={form.principalType}
               options={principalOptions}
               onValueChange={(principalType) =>
@@ -212,7 +214,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
               <ChoiceSelect
                 id="checker-principal"
                 label={CHECKER_PRINCIPAL_SHORT_LABELS[form.principalType]}
-                placeholder={`Pick ${CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase()}`}
+                placeholder={`Choose ${CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase()}`}
                 value={form.principalId}
                 choices={principalChoices}
                 onChange={(principalId) => set({ principalId })}
@@ -220,8 +222,8 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
             )}
             {form.principalType === "guest" && (
               <p className="text-xs text-muted-foreground">
-                A guest is a visitor who is not signed in. They can only hold
-                what the Anonymous role grants.
+                What visitors who are not signed in can do is set on the Visitors
+                page.
               </p>
             )}
           </fieldset>
@@ -231,41 +233,43 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
               Wants to
             </legend>
             <SegmentedControl
-              ariaLabel="Kind of target"
+              ariaLabel="What they want to do"
               value={form.targetKind}
               options={[
-                { value: "capability", label: "Hold a capability" },
-                { value: "object", label: "Act on an object" },
+                { value: "capability", label: "Do something in general" },
+                { value: "object", label: "Change a specific item" },
               ]}
               onValueChange={(targetKind) => set({ targetKind })}
             />
             {form.targetKind === "capability" ? (
-              <div className="grid gap-2">
-                <Label htmlFor="checker-capability">Capability</Label>
+              <FormRow label="What they want to do" htmlFor="checker-capability">
                 <CapabilityPicker
                   id="checker-capability"
                   catalog={catalog}
                   value={form.capabilityId || null}
                   onChange={(capabilityId) => set({ capabilityId })}
                 />
-              </div>
+              </FormRow>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 <ChoiceSelect
                   id="checker-object-type"
-                  label="Type of object"
-                  placeholder="Pick a type"
+                  label="Kind of thing"
+                  placeholder="Choose a kind"
                   value={form.objectType}
                   choices={(kinds?.kinds ?? []).map((k) => ({
                     id: k.resourceType,
                     label: k.label,
                   }))}
-                  onChange={(objectType) => set({ objectType, objectId: "" })}
+                  onChange={(objectType) => {
+                    setPicked(undefined);
+                    set({ objectType, objectId: "" });
+                  }}
                 />
                 <ChoiceSelect
                   id="checker-action"
                   label="Action"
-                  placeholder="Pick an action"
+                  placeholder="Choose an action"
                   value={form.action}
                   choices={(
                     Object.keys(CHECKER_ACTION_LABELS) as CheckerAction[]
@@ -276,26 +280,34 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
                   onChange={(action) => set({ action: action as CheckerAction })}
                 />
                 <div className="grid gap-2 sm:col-span-2">
-                  <Label htmlFor="checker-object-id">Object</Label>
+                  <Label htmlFor="checker-object-id">Which one</Label>
                   {canManageTeams && form.objectType !== "" ? (
                     <ResourcePickerCombobox
                       resourceType={form.objectType}
                       excludeIds={[]}
-                      onSelect={(resource) => set({ objectId: resource.id })}
+                      noun={lowerLabel({
+                        label:
+                          kinds?.kinds.find((k) => k.resourceType === form.objectType)
+                            ?.label ?? "thing",
+                      })}
+                      value={
+                        picked ??
+                        (form.objectId === ""
+                          ? undefined
+                          : { id: form.objectId, name: form.objectId })
+                      }
+                      onValueChange={(next) => {
+                        setPicked(next);
+                        set({ objectId: next?.id ?? "" });
+                      }}
                     />
                   ) : (
                     <Input
                       id="checker-object-id"
                       value={form.objectId}
                       onChange={(e) => set({ objectId: e.target.value })}
-                      placeholder="Object id"
+                      placeholder="Its ID, from the address of its page"
                     />
-                  )}
-                  {form.objectId !== "" && (
-                    <p className="text-xs text-muted-foreground">
-                      Checking object{" "}
-                      <IdText value={form.objectId} />.
-                    </p>
                   )}
                 </div>
               </div>
@@ -312,7 +324,7 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
             </Button>
             {!request.ok && (
               <p className="text-xs text-muted-foreground">
-                {request.missing.join(" ")}
+                {request.missing}
               </p>
             )}
           </div>
@@ -326,7 +338,12 @@ export const AccessCheckerPanel: React.FC<AccessCheckerPanelProps> = ({
           </CardHeader>
           <CardContent>
             {result.state === "error" ? (
-              <FormError>Could not work this out: {result.error.message}</FormError>
+              <QueryErrorState
+                compact
+                error={result.error}
+                resource="the answer"
+                onRetry={() => void result.refetch()}
+              />
             ) : result.state === "denied" ? (
               <p className="text-sm text-muted-foreground">
                 You cannot check this access.
@@ -362,7 +379,7 @@ const ChoiceSelect: React.FC<{
       <SelectContent>
         {choices.length === 0 ? (
           <SelectItem value="_none" disabled>
-            Nothing to pick
+            Nothing to choose from
           </SelectItem>
         ) : (
           choices.map((choice) => (

@@ -37,7 +37,7 @@ describe("summarizeUserAccess", () => {
     });
     expect(summary.everything).toBe(false);
     expect(summary.totalCapabilities).toBe(3);
-    const incidents = summary.groups.find((g) => g.pluginId === "incident")!;
+    const incidents = summary.groups.find((g) => g.title === "Incidents")!;
     expect(incidents.capabilities.map((c) => [c.id, c.viaRoles])).toEqual([
       ["incident.view", ["Viewer", "On-call"]],
       ["incident.respond", ["On-call"]],

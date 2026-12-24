@@ -48,11 +48,7 @@ describe("mcpOAuthSettingsSchema", () => {
       ...MCP_WRITE_TOOLS_POLICIES,
     ]);
     const root = toJsonSchema(mcpOAuthSettingsSchema) as { "x-sections"?: Array<{ id: string }> };
-    expect(root["x-sections"]?.map((section) => section.id)).toEqual([
-      "server",
-      "registration",
-      "tokens",
-    ]);
+    expect(root["x-sections"]?.map((section) => section.id)).toEqual(["server"]);
   });
 
   it("rejects an unknown write-tools policy in the update procedure", () => {

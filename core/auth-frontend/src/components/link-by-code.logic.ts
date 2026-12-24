@@ -147,21 +147,24 @@ export function confirmLinkCodeErrorText({
   }
 }
 
-/** Result text of "This wasn't me". */
+/** Result text of "This wasn't me". `checkMethods`: tell the person where to disconnect it. */
 export function notMeOutcomeText({
   outcome,
 }: {
   outcome: "denied" | "already-denied" | "not-pending";
-}): string {
+}): { text: string; checkMethods: boolean } {
   switch (outcome) {
     case "denied": {
-      return "Blocked. The sign-in cannot connect to your account, any code that was sent no longer works, and your administrators can see the report.";
+      return {
+        text: "Blocked. The sign-in cannot connect to your account, any code that was sent no longer works, and your administrators can see the report.",
+        checkMethods: false,
+      };
     }
     case "already-denied": {
-      return "This request was already denied.";
+      return { text: "This request was already denied.", checkMethods: false };
     }
     case "not-pending": {
-      return "This request was already approved. If that was not you, disconnect the sign-in method under Settings > Profile > Sign-in methods and tell an administrator.";
+      return { text: "This request was already approved.", checkMethods: true };
     }
   }
 }

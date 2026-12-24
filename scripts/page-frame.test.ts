@@ -146,9 +146,6 @@ describe("two pages never share a name (DEF-77)", () => {
 describe("where to go is a link, not a text (GH-31)", () => {
   /** Files that still write the way as text, with the batch that changes them. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/auth-frontend/src/components/ConnectAiAgentCard.tsx": "W2-O",
-    "core/auth-frontend/src/components/link-by-code.logic.ts": "W2-O",
-    "core/auth-frontend/src/components/sign-in-methods.logic.ts": "W2-O",
     "core/notification-frontend/src/components/deliveryChannels.logic.ts": "W2-K",
     "core/telemetry-frontend/src/pages/signals/SignalsPage.tsx": "W2-G",
     "core/voice-frontend/src/builder.logic.ts": "W2-N",
@@ -189,10 +186,6 @@ describe("where to go is a link, not a text (GH-31)", () => {
 describe("the create button has one place (X-3)", () => {
   /** Files with a create button elsewhere, with the batch that moves it. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/auth-frontend/src/components/ApplicationsTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/RolesTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/TeamsTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/UsersTab.tsx": "W2-O",
     "core/gitops-frontend/src/components/ProviderList.tsx": "W2-L",
     "core/oncall-frontend/src/pages/PoliciesPage.tsx": "W2-M",
     "core/oncall-frontend/src/pages/SchedulesPage.tsx": "W2-M",

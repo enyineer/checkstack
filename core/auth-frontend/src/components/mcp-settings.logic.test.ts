@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import {
   buildMcpEndpointUrl,
   buildClaudeMcpAddCommand,
-  describeMcpServerState,
   MCP_ENDPOINT_PATH,
   buildMcpClientSetups,
   buildMcpToolsetUrl,
@@ -79,16 +78,6 @@ describe("buildMcpClientSetups", () => {
   });
 });
 
-const saved = {
-  enabled: false,
-  allowDynamicClientRegistration: false,
-  dcrRateLimitMax: 5,
-  dcrRateLimitWindowSeconds: 3600,
-  writeTools: "all" as const,
-  accessTokenTtlSeconds: 3600,
-  refreshTokenTtlSeconds: 30 * 86_400,
-};
-
 describe("buildMcpEndpointUrl", () => {
   test("appends the MCP path to the instance base URL", () => {
     expect(buildMcpEndpointUrl({ baseUrl: "https://checkstack.example.com" })).toBe(
@@ -115,27 +104,6 @@ describe("buildClaudeMcpAddCommand", () => {
     expect(
       buildClaudeMcpAddCommand({ url: "https://x.io/api/ai/mcp" }),
     ).toBe("claude mcp add --transport http checkstack https://x.io/api/ai/mcp");
-  });
-});
-
-describe("describeMcpServerState", () => {
-  test("off when the server is disabled, regardless of DCR", () => {
-    expect(
-      describeMcpServerState({
-        settings: { ...saved, allowDynamicClientRegistration: true },
-      }),
-    ).toBe("disabled");
-  });
-
-  test("distinguishes open DCR from admin-registered clients only", () => {
-    expect(describeMcpServerState({ settings: { ...saved, enabled: true } })).toBe(
-      "enabled",
-    );
-    expect(
-      describeMcpServerState({
-        settings: { ...saved, enabled: true, allowDynamicClientRegistration: true },
-      }),
-    ).toBe("enabled-open-registration");
   });
 });
 

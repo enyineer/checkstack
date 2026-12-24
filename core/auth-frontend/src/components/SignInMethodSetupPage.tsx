@@ -43,7 +43,7 @@ import {
   testResetKey,
 } from "./sign-in-method-setup.logic";
 
-/** Where the page returns to: Settings > Sign-in > Sign-in strategies. */
+/** Where the page returns to: Settings > Sign-in > Sign-in methods. */
 const strategiesPath = () =>
   resolveRoute(authRoutes.routes.signInSection, { section: "strategies" });
 
