@@ -130,7 +130,10 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
     const slug = route.replaceAll(/[^a-z0-9]+/gi, "-").replaceAll(/^-|-$/g, "");
     add({ name: `state-empty-submit-${slug}`, route, state: `${route}: primary action pressed on the empty form (validation)`, variants: ["desktop", "phone"], kind: "state", pre: async (p) => { await p.locator("main").getByRole("button", { name: /^(create|save|add|report|schedule|publish|register|install|review)/i }).last().click({ timeout: 6000 }); await p.waitForTimeout(1000); } });
     add({ name: `state-unsaved-${slug}`, route, state: `${route}: leaving after typing (unsaved-changes prompt)`, variants: ["desktop"], kind: "state", pre: async (p) => {
-      await p.locator("main input[type=text], main input:not([type]), main textarea").first().fill("Unsaved draft text", { timeout: 6000 });
+      // A GitOps provider has no text field before its type is chosen; the text in a search box is no change.
+      if (route.includes("/gitops/")) { await p.locator("main").getByRole("radio").first().click({ timeout: 6000 }); await p.waitForTimeout(600); }
+      const text = p.locator("main input[type=text]:not([role=combobox]), main input:not([type]):not([role=combobox]), main textarea").first();
+      await (route === "/slos/new" ? p.locator("#slo-target").fill("98", { timeout: 6000 }) : text.fill("Unsaved draft text", { timeout: 6000 }));
       await p.waitForTimeout(400);
       await p.locator("a:has-text('Back to app'), a[href='/']").first().click({ timeout: 6000 });
       await p.waitForTimeout(900);
@@ -193,7 +196,7 @@ export function stateEntries({ ids, inventory }: { ids: StateIds; inventory: Inv
   } });
   add({ name: "result-user-created", route: "/settings/access/users", state: "User created", kind: "result", variants: ["desktop"], pre: created({ route: "/settings/access/users", trigger: NEW, values: (id) => [`QA ${id}`, `${id}@acme.dev`, "Checkstack-Demo-2026"], submit: /^(Create|Add|Save|Invite)/i }) });
   add({ name: "result-dashboard-created", route: "/dashboards", state: "Dashboard create dialog filled", kind: "result", variants: ["desktop"], pre: async (p) => { await open(NEW)(p); await fillDialog({ p, values: [uniq()] }); } });
-  add({ name: "result-secrets-backend-test", route: "/settings/secrets/backend/setup", state: "Secrets storage backend: connection test result", kind: "result", variants: ["desktop", "phone"], pre: async (p) => { await p.locator("main").getByRole("radio", { name: /^HashiCorp Vault/ }).click({ timeout: 6000 }); await p.waitForTimeout(600); await p.locator("main").getByRole("button", { name: /test/i }).first().click({ timeout: 6000 }); await p.waitForTimeout(2500); } });
+  add({ name: "result-secrets-backend-test", route: "/settings/secrets/backend/setup", state: "Secrets storage backend: another store chosen, with its settings and the test", kind: "result", variants: ["desktop", "phone"], pre: async (p) => { await p.locator("main").getByRole("radio", { name: /^HashiCorp Vault/ }).click({ timeout: 6000 }); await p.waitForTimeout(600); await p.locator("main").getByRole("textbox", { name: /Vault address/i }).fill("https://vault.acme.invalid", { timeout: 6000 }); await p.locator("main").getByRole("button", { name: /^Run test$/ }).scrollIntoViewIfNeeded({ timeout: 6000 }); await p.waitForTimeout(600); } });
   add({ name: "result-integration-test", route: "/settings/integrations/provider/integration-jira.jira", state: "Integration connection: test result (failure, unreachable host)", kind: "result", variants: ["desktop", "phone"], pre: async (p) => {
     await p.locator("main").getByRole("button", { name: /^More actions/ }).first().click({ timeout: 6000 });
     await p.getByRole("menuitem", { name: /^Test/ }).first().click({ timeout: 6000 });
@@ -243,21 +246,26 @@ export async function captureTour({ runner, area, variant, reset }: { runner: Pi
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.waitForLoadState("networkidle").catch(() => {});
     await page.waitForTimeout(1200);
-    await page.getByRole("button", { name: /^Take the tour$/ }).first().click({ timeout: 10_000 }).catch(() => {});
+    // The card on Home is folded while something needs attention; the account menu always has the tour.
+    await page.getByRole("button", { name: /Alex Rivera/ }).first().click({ timeout: 10_000 });
+    await page.getByRole("menuitem", { name: /Take the tour/ }).click({ timeout: 10_000 });
     await page.waitForTimeout(1200);
+    await page.getByRole("button", { name: /^All chapters/ }).first().click({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(400);
   };
   await open();
-  const labels = await page.locator("section[aria-label] button").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replaceAll(/\s+/g, " ").trim()).filter((t) => t.length > 0));
+  const labels = await page.locator("button[data-chapter-id]").evaluateAll((els) => els.map((e) => (e.textContent ?? "").replaceAll(/\s+/g, " ").trim()).filter((t) => t.length > 0));
   const shoot = async ({ name, state }: { name: string; state: string }): Promise<void> => {
     await runner.capture({ entry: { area, name, route: "/", state, kind: "state", fast: true }, variant, action: async () => {} });
   };
-  let taken = 0;
+  await shoot({ name: "tour-chapters", state: "Tour: all chapters" });
+  let taken = 1;
   for (const [index, label] of labels.entries()) {
     const slug = label.toLowerCase().replaceAll(/[^a-z0-9]+/g, "-").slice(0, 28).replaceAll(/^-|-$/g, "");
     const stem = `tour-chapter-${String(index + 1).padStart(2, "0")}-${slug}`;
     try {
       if (index > 0) await open();
-      await page.locator("section[aria-label] button").nth(index).click({ timeout: 6000 });
+      await page.locator("button[data-chapter-id]").nth(index).click({ timeout: 6000 });
       await page.waitForTimeout(900);
       await shoot({ name: stem, state: `Tour chapter "${label}"` });
       taken++;
