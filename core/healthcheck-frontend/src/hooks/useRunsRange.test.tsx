@@ -136,13 +136,18 @@ describe("useAwaitsAnswer", () => {
 });
 
 describe("the run list", () => {
-  it("asks for the range and environment of the top bar and has no picker of its own", async () => {
+  // The end is sent only for a range in the past: with one that ends "now" a run
+  // that finished a moment later, or by a faster clock, would be missing.
+  it.each([
+    { to: "now", endDate: undefined },
+    { to: "2026-12-16T12:00:00.000Z", endDate: NOW },
+  ])("asks for the range to $to and the environment of the top bar and has no picker of its own", async ({ to, endDate }) => {
     const asked: Array<Record<string, unknown>> = [];
     const start = new Date("2026-12-16T06:00:00Z");
     const view = await renderPlugin({
       ui: (
         <TestGlobalScope
-          scope={{ timeRange: { from: "now-6h", to: "now" }, resolved: { start, end: NOW }, environmentId: "env-1" }}
+          scope={{ timeRange: { from: "now-6h", to }, resolved: { start, end: NOW }, environmentId: "env-1" }}
         >
           <HealthCheckRunsPanel />
         </TestGlobalScope>
@@ -163,7 +168,8 @@ describe("the run list", () => {
       ],
     });
     await waitFor(() => expect(view.getByText("No runs in this time range")).toBeTruthy());
-    expect(asked[0]).toMatchObject({ startDate: start, endDate: NOW, environmentId: "env-1" });
+    expect(asked[0]).toMatchObject({ startDate: start, environmentId: "env-1" });
+    expect(asked[0]!.endDate).toEqual(endDate);
     expect(view.queryByRole("combobox", { name: "Time range" })).toBeNull();
   });
 });

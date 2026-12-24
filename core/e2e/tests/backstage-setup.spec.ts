@@ -349,6 +349,8 @@ test.describe("backstage setup", () => {
     ).toBeVisible({ timeout: NAV });
 
     const main = page.getByRole("main");
+    // Other specs may have added providers: nothing is chosen for the admin then.
+    await chooseProvider(page);
     for (const section of ["Import preview", "Team sync", "Identity matching"]) {
       await expect(main.getByRole("region", { name: section })).toBeVisible({
         timeout: NAV,
@@ -356,7 +358,6 @@ test.describe("backstage setup", () => {
     }
 
     // The picker shows the provider's NAME, with the URL as secondary text.
-    await chooseProvider(page);
     await expect(
       page.getByRole("combobox", { name: "Backstage provider" }).first(),
     ).toContainText(PROVIDER_NAME);

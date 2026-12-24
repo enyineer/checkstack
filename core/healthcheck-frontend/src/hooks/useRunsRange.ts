@@ -12,7 +12,11 @@ const RUNS_DEFAULT_RANGE: TimeRange = { from: "now-7d", to: "now" };
 
 export interface RunsRange {
   startDate: Date;
-  endDate: Date;
+  /**
+   * Absent while the range ends "now": a run that finished after the page was
+   * opened, or on a server whose clock is ahead of the browser's, belongs to it.
+   */
+  endDate?: Date;
   /** The moment the range was last resolved: stable between two refreshes. */
   now: Date;
   /** The range as it was chosen. It stays the same while "now" moves on. */
@@ -71,7 +75,7 @@ export function useRunsRange({ onChange }: { onChange: () => void }): RunsRange 
 
   return {
     startDate: scope.resolved.start,
-    endDate: scope.resolved.end,
+    ...(to === "now" ? {} : { endDate: scope.resolved.end }),
     now: scope.now,
     key,
     extendTo,

@@ -76,7 +76,7 @@ test.describe("browser check editor", () => {
     // A server without a browser says so plainly and does not offer to run it.
     const unavailable = page.getByTestId("browser-unavailable");
     if (await unavailable.isVisible()) {
-      await expect(unavailable).toContainText("The Checkstack server has no browser installed.");
+      await expect(unavailable).toContainText("The check runs once an administrator adds a browser");
       await expect(page.getByRole("button", { name: "Test steps" })).toBeDisabled();
     }
 

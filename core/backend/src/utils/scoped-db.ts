@@ -610,7 +610,7 @@ export function createScopedDb<TSchema extends Record<string, unknown>>(
           // Anything else would reach the database without the search_path.
           throw new Error(
             `[Schema Isolation] db.${prop}() is not supported in schema-scoped ` +
-              `databases because it would run without the schema of the plugin. ` +
+              `databases because it would run outside the schema it belongs to. ` +
               `Current schema: "${schemaName}"`,
           );
         };

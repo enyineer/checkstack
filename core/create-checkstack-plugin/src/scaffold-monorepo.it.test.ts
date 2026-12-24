@@ -27,6 +27,7 @@ const ROOT = findMonorepoRoot({ from: path.dirname(fileURLToPath(import.meta.url
  * to them when it is ready to ship, which no scaffold decides.
  */
 const SHIPPING_DECISIONS: Record<string, string> = {
+  "active-option-names.test.ts": "the queues and caches whose names are tested",
   "notification-channel-contract.test.ts": "the channels whose delivery is tested",
   "speech-engine-plugins.test.ts": "the speech engines built into the image",
   "public-renderer-remotes.test.ts": "the public remotes copied into the image",

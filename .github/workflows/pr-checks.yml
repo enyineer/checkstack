@@ -761,7 +761,7 @@ jobs:
       # the repo `.env`) and check it loads. Uses the local registry above.
       - name: Build the frontend for the plugin install e2e
         if: ${{ !cancelled() }}
-        run: bun run --filter @checkstack/frontend build
+        run: bun run --filter @checkstack/frontend build && bun run build:public-remotes
 
       - name: Run external plugin install e2e
         if: ${{ !cancelled() }}

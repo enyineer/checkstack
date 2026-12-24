@@ -320,7 +320,7 @@ describe.skipIf(!isIntegrationEnabled())(
         });
         expect(error).toMatchObject({ code: "BAD_REQUEST" });
         expect(String((error as { message?: string }).message)).toContain(
-          "missing",
+          "goes to a step that no longer exists",
         );
         const created = await callRouter({
           procedure: router.createCallFlow,
