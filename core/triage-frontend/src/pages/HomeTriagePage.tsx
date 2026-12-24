@@ -204,7 +204,8 @@ const HomeTriageQueue: React.FC = () => {
       <HomeMetaSkeleton />
     );
 
-  const actions = (
+  // A read that failed says nothing about the scopes: no switch, no placeholder.
+  const actions = failing.current && !(data && shownScope) ? undefined : (
     <div className="flex flex-wrap items-center gap-2">
       {data && shownScope ? (
         <SegmentedControl

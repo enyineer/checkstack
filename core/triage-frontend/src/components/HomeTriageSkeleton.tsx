@@ -48,7 +48,7 @@ export const HomeMetaSkeleton: React.FC = () => (
 
 /** The scope switch's frame; neutral until the first answer says which scopes exist. */
 export const HomeScopeSkeleton: React.FC = () => (
-  <Skeleton className="h-8 w-44" />
+  <Skeleton className="h-8 w-44" data-testid="home-scope-loading" />
 );
 
 /** The queue's body while the first answer is pending (verdict + table frame). */

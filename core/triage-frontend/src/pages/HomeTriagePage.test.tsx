@@ -133,6 +133,8 @@ describe("Home triage queue", () => {
     expect(view.queryByRole("group", { name: "Health verdict" })).toBeNull();
     expect(view.queryByText(/systems you can see are up/)).toBeNull();
     expect(view.queryByText("No problems found")).toBeNull();
+    // Nothing is loading any more, so no placeholder stays by the title.
+    expect(view.queryByTestId("home-scope-loading")).toBeNull();
     // An unknown answer does not collapse the lower band.
     expect(view.getByTestId("attention").textContent).toBe("false/false");
     // ... but a failed read IS settled: the lower band must not wait forever.

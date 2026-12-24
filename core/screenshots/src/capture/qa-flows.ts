@@ -162,7 +162,7 @@ export async function flowEntries({
   }
 
   // ---- 7. and 8. ----------------------------------------------------------------------
-  add({ name: "slo-unsaved-changes", route: `/slos/${ids.slo}/edit`, state: "SLO editor: leaving with unsaved changes", variants: D, pre: seq(fill('main input[placeholder="99.9"]', "99.5"), press("main a:has-text('SLOs')")), fixedWindow: true });
+  add({ name: "slo-unsaved-changes", route: `/slos/${ids.slo}/edit`, state: "SLO editor: leaving with unsaved changes", variants: D, pre: seq(fill('main input[placeholder="99.9"]', "99.5"), press("main a[href='/slos'], main a[href^='/slos/']")), fixedWindow: true });
   for (const [part, share] of [["middle", 0.5], ["bottom", 1]] as const) {
     add({ name: `role-editor-${part}`, route: `/settings/access/role/${ids.role}`, state: `Role editor scrolled to the ${part} of the page`, fixedWindow: true, variants: D, pre: scrollShare(share) });
     add({ name: `role-editor-new-${part}`, route: "/settings/access/role/new", state: `New role scrolled to the ${part} of the page`, fixedWindow: true, pre: scrollShare(share) });
