@@ -262,7 +262,10 @@ function PrimaryRowAction({
       </Button>
       {/* A finger has no tooltip, so a card says why in words. */}
       {labeled && disabled && (
-        <span className="min-w-0 text-xs text-muted-foreground">{disabledReason}</span>
+        // On its own line below the buttons: beside them it is a few words wide.
+        <span className="order-last min-w-0 basis-full text-xs text-muted-foreground">
+          {disabledReason}
+        </span>
       )}
     </>
   );
@@ -285,7 +288,7 @@ export function RowActionCluster({
 }): React.ReactElement {
   const more = set.more ?? [];
   return (
-    <RowActions className={labeled ? "justify-start gap-2" : undefined}>
+    <RowActions className={labeled ? "flex-wrap justify-start gap-2" : undefined}>
       {labeled && set.primary && <PrimaryRowAction action={set.primary} name={name} labeled />}
       {set.controls}
       {!labeled && set.primary && (

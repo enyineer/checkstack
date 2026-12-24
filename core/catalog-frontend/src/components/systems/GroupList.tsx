@@ -14,7 +14,7 @@ export const GroupList: React.FC<{ groups: readonly { id: string; name: string }
       {shown.map((group) => (
         <li key={group.id}>
           <Chip>
-            <span className="max-w-32 truncate">{group.name}</span>
+            <span className="block max-w-32 truncate">{group.name}</span>
           </Chip>
         </li>
       ))}
