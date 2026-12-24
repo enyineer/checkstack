@@ -16,10 +16,14 @@ import {
 } from "@checkstack/ui";
 import {
   runFacetIds,
+  RUN_FACET_ID,
+  isSameRange,
   runServerFilterInput,
   runSourceControl,
   runSourceFilterInput,
   runStatusFilterInput,
+  runSubjectControl,
+  runSubjectFilterInput,
   runVerdictControl,
 } from "./runFilters.logic";
 import { resolveRoute } from "@checkstack/common";
@@ -101,9 +105,29 @@ export const HealthCheckRunsPanel: React.FC<{
   const statusFilter = runStatusFilterInput({ filters: filters.state });
   const { verdictFilter } = runServerFilterInput({ filters: filters.state });
   const filtersActive =
-    filters.active || dateRange.startDate.getTime() !== defaultRange.startDate.getTime();
+    filters.active || !isSameRange({ a: dateRange, b: defaultRange });
+  const clearFilters = () => {
+    setDateRange(defaultRange);
+    filters.clear();
+    pagination.setPage(1);
+  };
+  const acrossChecks = configurationId === undefined;
+  // `readyData`: the check filter's options only (no filter for a caller who
+  // cannot list checks).
+  const configurations = readyData(
+    healthCheckClient.getConfigurations.useGatedQuery({}, { enabled: acrossChecks }),
+  )?.configurations;
+  const facets = [
+    runVerdictControl,
+    ...(acrossChecks && configurations && configurations.length > 0
+      ? [runSubjectControl({ id: RUN_FACET_ID.check, label: "Health check", subjects: configurations })]
+      : []),
+    runSubjectControl({ id: RUN_FACET_ID.system, label: "System", subjects: systems ?? [] }),
+    runSourceControl({ satellites }),
+  ];
 
   const runsQuery = healthCheckClient.getDetailedHistory.useGatedQuery({
+    ...runSubjectFilterInput({ filters: filters.state }),
     ...(configurationId ? { configurationId } : {}),
     startDate: dateRange.startDate,
     endDate: dateRange.endDate,
@@ -158,7 +182,7 @@ export const HealthCheckRunsPanel: React.FC<{
             filters.setState(next);
             pagination.setPage(1);
           }}
-          facets={[runVerdictControl, runSourceControl({ satellites })]}
+          facets={facets}
           noun={{ singular: "run", plural: "runs" }}
           searchable={false}
         />
@@ -166,11 +190,7 @@ export const HealthCheckRunsPanel: React.FC<{
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => {
-              setDateRange(getDefaultDateRange());
-              filters.clear();
-              pagination.setPage(1);
-            }}
+            onClick={clearFilters}
           >
             Clear filters
           </Button>
@@ -186,15 +206,10 @@ export const HealthCheckRunsPanel: React.FC<{
         systemsQuery.state === "loading"
       }
       environmentLabels={environmentLabels}
-      subjects={{ systemNames, showCheck: configurationId === undefined }}
+      subjects={{ systemNames, showCheck: acrossChecks }}
       pagination={pagination}
-      emptyMessage={
-        filtersActive
-          ? "No runs match the current filters."
-          : configurationId
-            ? "No runs yet. A check runs on the systems it is assigned to, once per interval."
-            : "No health check runs found."
-      }
+      filtered={filtersActive}
+      onClearFilters={clearFilters}
       onRowSelect={(run) =>
         navigate(
           resolveRoute(healthcheckRoutes.routes.historyRun, {

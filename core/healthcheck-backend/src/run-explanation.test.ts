@@ -12,6 +12,7 @@ import {
   MAX_INSTANCE_LABEL_CHARS,
   resolveInstanceTexts,
   withRunExplanations,
+  type ExplainedCheck,
 } from "./run-explanation";
 
 const configSchema = z.object({ url: z.string(), method: z.enum(["GET", "POST"]) });
@@ -101,6 +102,10 @@ describe("envelopeCollectorsFor", () => {
   });
 });
 
+const checks = (collectors: ExplainedCheck["collectors"]) =>
+  new Map<string, ExplainedCheck>([["c1", { strategyId: "healthcheck-http.http", config: {}, collectors }]]);
+const noStrategies = { getStrategy: () => undefined };
+
 describe("withRunExplanations", () => {
   it("explains each run against its own check's collectors", async () => {
     const [run] = await withRunExplanations({
@@ -136,7 +141,8 @@ describe("withRunExplanations", () => {
           },
         },
       ],
-      collectorsByConfiguration: new Map([["c1", [entry("a", "https://x.test/ok"), entry("b", "https://x.test/health")]]]),
+      checksById: checks([entry("a", "https://x.test/ok"), entry("b", "https://x.test/health")]),
+      strategyRegistry: noStrategies,
       collectorRegistry: registry,
     });
     expect(run?.explanation.headline).toBe("GET https://x.test/health: status code 404, expected 200");
@@ -294,9 +300,8 @@ describe("naming an old pattern run from the CURRENT config", () => {
           },
         },
       ],
-      collectorsByConfiguration: new Map([
-        ["c1", [patternEntry("a", "pat-1"), patternEntry("b", "pat-2")]],
-      ]),
+      checksById: checks([patternEntry("a", "pat-1"), patternEntry("b", "pat-2")]),
+      strategyRegistry: noStrategies,
       collectorRegistry: patternRegistry,
     });
     expect(run?.explanation.items.map((item) => item.label)).toEqual([

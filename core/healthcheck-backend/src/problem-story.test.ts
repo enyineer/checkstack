@@ -239,7 +239,7 @@ describe("buildHealthProblemStory: grouping and headlines", () => {
       run: { status: "unhealthy", metadata: { connected: false, error: "getaddrinfo ENOTFOUND example.com", transport: { stage: "dns" } } },
       collectors: [],
     });
-    expect(resolveStoredText(story.headline)).toBe("Website is failing: getaddrinfo ENOTFOUND example.com");
+    expect(resolveStoredText(story.headline)).toBe("Website is failing: Could not look up example.com: the name does not exist");
     expect(story.findings).toEqual([]);
   });
 

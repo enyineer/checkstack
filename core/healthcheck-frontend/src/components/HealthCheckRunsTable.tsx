@@ -1,7 +1,6 @@
 import React from "react";
 import {
   Pagination,
-  Card,
   DataTable,
   type ListColumns,
   type DataTableFacetControl,
@@ -18,10 +17,10 @@ import { Satellite, Server, Layers } from "lucide-react";
 import { Link } from "react-router";
 import { resolveRoute } from "@checkstack/common";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { healthcheckRoutes } from "@checkstack/healthcheck-common";
-import { decidingRuleText } from "./run-viewer.logic";
+import { healthcheckRoutes, type RunExplanation } from "@checkstack/healthcheck-common";
+import { runOutcome, runReason } from "./run-viewer.logic";
+import { RunsEmptyState } from "./RunsEmptyState";
 import { runSubjectLabels } from "./run-subjects.logic";
-import { runStatusWord, statusToKind } from "./healthcheckDisplay.logic";
 
 /**
  * Stacks the absolute datetime (primary line) over the relative "x ago" string
@@ -106,10 +105,11 @@ export interface HealthCheckRunDetailed {
   status: "healthy" | "unhealthy" | "degraded";
   /**
    * Full run result. Optional: list endpoints (e.g. the drawer's public
-   * history) omit it; the table never reads it, and detail views fetch the
-   * full run via `getRunById`.
+   * history) omit it, and their rows show the status without a reason.
    */
   result?: Record<string, unknown>;
+  /** Why the run ended as it did, from the server; travels with `result`. */
+  explanation?: RunExplanation;
   timestamp: Date;
   /**
    * Environment this run executed for (per-environment fan-out). undefined =
@@ -130,7 +130,8 @@ export interface EnvironmentLabel {
 export interface HealthCheckRunsTableProps {
   runs: HealthCheckRunDetailed[];
   loading: boolean;
-  emptyMessage?: string;
+  /** A filter is set: an empty list then says so, with `onClearFilters`. */
+  filtered?: boolean;
   /**
    * id -> name map for the Environment column, covering EVERY environment in
    * the instance (see `useEnvironmentLabels`) - not just those currently
@@ -186,7 +187,7 @@ export interface HealthCheckRunsTableProps {
 export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   runs,
   loading,
-  emptyMessage = "No health check runs found.",
+  filtered = false,
   environmentLabels,
   subjects,
   onRowSelect,
@@ -209,9 +210,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   });
 
   const showCheck = subjects?.showCheck !== false;
-  const showDecidedBy = runs.some(
-    (run) => run.result !== undefined && decidingRuleText(run),
-  );
+  const showReason = runs.some((run) => runReason(run) !== undefined);
 
   // What a run is called: the check it belongs to, else the system (a page
   // about one check), else, where neither is shown (a drawer about one check
@@ -220,7 +219,8 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
     if (!subjects) {
       return {
         id: "timestamp",
-        nameOf: "Started",
+        nameOf: "Time",
+        width: "11rem",
         text: (run) => formatDateTime(run.timestamp),
       };
     }
@@ -251,13 +251,34 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
   const columns: ListColumns<HealthCheckRunDetailed> = {
     status: {
       id: "status",
-      value: (run) => ({
-        status: statusToKind({ status: run.status }),
-        word: runStatusWord({ status: run.status }),
-      }),
+      value: (run) => {
+        const { status, word } = runOutcome(run);
+        return { status, word };
+      },
     },
     name: nameColumn(),
     facts: [
+      // What failed, where and why, in full: the list answers it without
+      // opening the run. Blank for a passing run.
+      ...(showReason
+        ? [
+            {
+              id: "reason",
+              header: "Reason",
+              priority: "high",
+              card: true,
+              width: "18rem",
+              cell: (run: HealthCheckRunDetailed) => {
+                const text = runReason(run);
+                return text ? (
+                  <span className="line-clamp-3 text-foreground [overflow-wrap:anywhere] md:line-clamp-2" title={text}>
+                    {text}
+                  </span>
+                ) : undefined;
+              },
+            } as const,
+          ]
+        : []),
       ...(subjects && showCheck
         ? [
             {
@@ -265,7 +286,7 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
               header: "System",
               priority: "high",
               card: true,
-              width: "12rem",
+              width: "10rem",
               cell: (run: HealthCheckRunDetailed) => {
                 const { system } = runSubjectLabels({ run, systemNames: subjects.systemNames });
                 return subjects.systemNames.has(run.systemId) ? (
@@ -283,10 +304,19 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
             } as const,
           ]
         : []),
+      ...(subjects
+        ? [
+            timeColumn<HealthCheckRunDetailed>({
+              id: "started",
+              header: "Time",
+              value: (run) => run.timestamp,
+            }),
+          ]
+        : []),
       {
         id: "environment",
         header: "Environment",
-        priority: "medium",
+        priority: "low",
         card: true,
         width: "9rem",
         cell: (run) => (
@@ -309,36 +339,6 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           <RunSourceChip sourceId={run.sourceId} sourceLabel={run.sourceLabel} />
         ),
       },
-      // The rule (or transport error) that decided a non-passing run, when the
-      // list carries results (the manager Runs tab); blank for passing runs.
-      ...(showDecidedBy
-        ? [
-            {
-              id: "decidedBy",
-              header: "Decided by",
-              priority: "low",
-              card: false,
-              width: "14rem",
-              cell: (run: HealthCheckRunDetailed) => {
-                const text = decidingRuleText(run);
-                return text ? (
-                  <span className="line-clamp-2 text-muted-foreground" title={text}>
-                    {text}
-                  </span>
-                ) : undefined;
-              },
-            } as const,
-          ]
-        : []),
-      ...(subjects
-        ? [
-            timeColumn<HealthCheckRunDetailed>({
-              id: "started",
-              header: "Started",
-              value: (run) => run.timestamp,
-            }),
-          ]
-        : []),
     ],
   };
 
@@ -368,15 +368,17 @@ export const HealthCheckRunsTable: React.FC<HealthCheckRunsTableProps> = ({
           // Only surface the empty message once loading settles; during the
           // initial load the table shows just its header (no empty flash).
           loading ? undefined : (
-            <Card className="p-6 text-center text-xs text-muted-foreground">
-              {emptyMessage}
-            </Card>
+            <RunsEmptyState
+              filtered={filtered}
+              {...(onClearFilters ? { onClear: onClearFilters } : {})}
+            />
           )
         }
       />
       {pagination && pagination.totalPages > 1 && (
         <div className="mt-4">
           <Pagination
+            noun={{ singular: "run", plural: "runs" }}
             page={pagination.page}
             totalPages={pagination.totalPages}
             onPageChange={pagination.setPage}

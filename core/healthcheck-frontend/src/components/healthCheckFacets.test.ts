@@ -13,7 +13,7 @@ import {
   healthCheckFacetIds,
   healthCheckSystemControl,
   selectedSystemId,
-  strategyFilterOptions,
+  strategyFilter,
 } from "./healthCheckFacets";
 
 /**
@@ -28,6 +28,12 @@ const strategies = [
   { id: "http", displayName: "HTTP" },
   { id: "tcp", displayName: "TCP" },
 ] as HealthCheckStrategyDto[];
+
+const WEBSITE = {
+  id: "website",
+  label: "Website or API",
+  collectors: [],
+} as unknown as NonNullable<HealthCheckStrategyDto["templates"]>[number];
 
 const systems = [
   { id: "sys-1", name: "Payments" },
@@ -50,7 +56,7 @@ describe("healthCheckFacets", () => {
   test("strategy options come from the registry, labeled for a reader", () => {
     // A row carries an opaque strategy id, so deriving the options from the
     // data would offer "http" / "tcp" rather than their display names.
-    expect(strategyFilterOptions({ strategies })).toEqual([
+    expect(strategyFilter({ strategies }).options).toEqual([
       { value: "http", label: "HTTP" },
       { value: "tcp", label: "TCP" },
     ]);
@@ -58,22 +64,50 @@ describe("healthCheckFacets", () => {
 
   test("a newly installed strategy appears without a second list to update", () => {
     expect(
-      strategyFilterOptions({
+      strategyFilter({
         strategies: [
           ...strategies,
           { id: "grpc", displayName: "gRPC" } as HealthCheckStrategyDto,
         ],
-      }).map((option) => option.value),
+      }).options.map((option) => option.value),
     ).toContain("grpc");
   });
 
   test("strategy options are sorted by name (BC-54)", () => {
-    const labels = strategyFilterOptions({
+    const labels = strategyFilter({
       strategies: ["TCP", "DNS", "gRPC"].map(
         (displayName) => ({ id: displayName, displayName }) as HealthCheckStrategyDto,
       ),
-    }).map((option) => option.label);
+    }).options.map((option) => option.label);
     expect(labels).toEqual(["DNS", "gRPC", "TCP"]);
+  });
+
+  // Several check types carry the label "Website or API": two equal lines.
+  test("types with the same label are told apart by their own name", () => {
+    const { options } = strategyFilter({
+      strategies: [
+        { id: "http", displayName: "HTTP", templates: [WEBSITE] },
+        { id: "elastic", displayName: "Elasticsearch", templates: [WEBSITE] },
+        { id: "tcp", displayName: "TCP" },
+      ],
+    });
+    expect(options.map((option) => option.label)).toEqual([
+      "TCP",
+      "Website or API (Elasticsearch)",
+      "Website or API (HTTP)",
+    ]);
+  });
+
+  test("types that still read the same are one option that matches all of them", () => {
+    const { options, optionOf } = strategyFilter({
+      strategies: [
+        { id: "a.http", displayName: "HTTP" },
+        { id: "b.http", displayName: "HTTP" },
+      ],
+    });
+    expect(options).toEqual([{ value: "a.http", label: "HTTP" }]);
+    expect(optionOf("b.http")).toBe("a.http");
+    expect(optionOf("gone")).toBe("gone");
   });
 
   test("status offers active and paused", () => {

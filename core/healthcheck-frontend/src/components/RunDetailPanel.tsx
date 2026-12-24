@@ -81,6 +81,7 @@ function useRunEnvelope({
         ...(run.explanation ? { explanation: run.explanation } : {}),
       }),
       ...(captures ? { captures } : {}),
+      ...(run.explanation?.target ? { target: run.explanation.target } : {}),
     });
   }, [run, captures, collectors, environmentName]);
 }
@@ -228,11 +229,14 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
             <Button
               variant={compareEnabled ? "secondary" : "ghost"}
               size="sm"
-              aria-pressed={compareEnabled}
               onClick={() => setCompareEnabled(!compareEnabled)}
             >
               <GitCompare className="mr-1 h-3.5 w-3.5" aria-hidden />
-              {compareRunId ? "Compare with marked run" : "Compare with last healthy"}
+              {compareEnabled
+                ? "Hide comparison"
+                : compareRunId
+                  ? "Compare with marked run"
+                  : "Compare with last healthy run"}
             </Button>
           )}
           {prevNext && (

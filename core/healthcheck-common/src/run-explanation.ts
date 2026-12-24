@@ -30,8 +30,39 @@ import {
   type AssertionOutcome,
 } from "./assertion-analytics";
 import { collectorErrorOf } from "./check-item-grade";
+import { TransportRecordSchema, transportCause, transportSentence } from "./transport-words";
 
 // ─── Schemas (served on getRunById / getDetailedHistory) ───────────────────
+
+/**
+ * One result field of ONE check item in words, for a field its result contract
+ * cannot name because it depends on the item's settings: a multi-step request
+ * stores `steps.check_out.statusCode`, and only the settings know that step is
+ * called "Check out".
+ */
+export const ResultFieldWordsSchema = z.object({
+  /** The stored field key. */
+  field: z.string(),
+  /** Set when the words are for one path inside the field. */
+  jsonPath: z.string().optional(),
+  /** What the field is called: "Status code". */
+  label: z.string(),
+  /** The path inside the field as a person would write it: `$.name`. */
+  path: z.string().optional(),
+  unit: z.string().optional(),
+  /** The part of the item it belongs to: "Check out". */
+  part: z.string().optional(),
+  /** The stored value in words, when the stored one names keys. */
+  value: z.string().optional(),
+  /** What to say when a rule on it fails, where "<label> <value>, expected ..." reads badly. */
+  failure: z.object({ part: z.string().optional(), text: z.string() }).optional(),
+  /**
+   * The field only sums up the other ones (did every step pass), so a rule on
+   * it is no failure of its own next to theirs.
+   */
+  sumsUp: z.boolean().optional(),
+});
+export type ResultFieldWords = z.infer<typeof ResultFieldWordsSchema>;
 
 export const RunExplanationItemSchema = z.object({
   /** The collector entry id (the key of the item in the run result). */
@@ -42,6 +73,10 @@ export const RunExplanationItemSchema = z.object({
   label: z.string(),
   /** Why the item could not complete (a transport failure), when it could not. */
   error: z.string().optional(),
+  /** The part of the item that error happened in: "Check out". */
+  errorPart: z.string().optional(),
+  /** The words of its fields that depend on the item's settings (one run only, not in lists). */
+  fields: z.array(ResultFieldWordsSchema).optional(),
 });
 export type RunExplanationItem = z.infer<typeof RunExplanationItemSchema>;
 
@@ -52,6 +87,8 @@ export const RunExplanationRuleSchema = z.object({
   /** The check item (collector entry) the rule reads. */
   itemId: z.string(),
   itemLabel: z.string(),
+  /** Where the rule looks: the part of the item ("Check out"), else the item. */
+  where: z.string(),
   state: z.enum(["pass", "fail", "skipped", "error"]),
   /** True when this rule (or its group) set the run's verdict. */
   deciding: z.boolean(),
@@ -84,6 +121,8 @@ export const RunExplanationSchema = z
   .object({
     /** One plain sentence saying why a non-passing run did not pass. */
     headline: z.string().optional(),
+    /** Where the check connects to ("orders-db:5432"), when its settings say so. */
+    target: z.string().optional(),
     /** Every check item of the run, with its distinguishing name. */
     items: z.array(RunExplanationItemSchema),
     /** Every rule outcome, failing and deciding first. */
@@ -118,6 +157,23 @@ export interface EnvelopeCollectorInfo {
   /** Position of the entry in the check's config, for stable numbering. */
   order?: number;
   contract?: CollectorResultContractDto;
+  /** The words of its fields that depend on the item's settings. */
+  fields?: ReadonlyArray<ResultFieldWords>;
+  /** Its stored error in words, and the part of the item it happened in, when the stored one names keys. */
+  error?: { part?: string; text: string };
+}
+
+/** The words of a field (or of one path inside it) that depend on the item's settings. */
+export function resultFieldWords({
+  fields,
+  field,
+  jsonPath,
+}: {
+  fields: ReadonlyArray<ResultFieldWords> | undefined;
+  field: string;
+  jsonPath?: string;
+}): ResultFieldWords | undefined {
+  return fields?.find((words) => words.field === field && words.jsonPath === jsonPath);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -233,7 +289,29 @@ function sourceFieldOf(field: string): string {
   return field.endsWith(".$") ? field.slice(0, -2) : field;
 }
 
+/**
+ * A result key as a name, for a field no contract labels: `occurrenceCount`
+ * -> "Occurrence count". In a key of several parts the first names the
+ * collection, the rest whose value it is: `steps.check_out.statusCode` ->
+ * "Check out: status code".
+ */
+export function resultFieldName(key: string): string {
+  const segments = key.split(".").filter((segment) => segment.length > 0 && segment !== "$");
+  const named = segments.length > 2 ? segments.slice(1) : segments;
+  const words = named.map((segment) =>
+    segment
+      .replaceAll(/[_-]+/g, " ")
+      .replaceAll(/([a-z\d])([A-Z])/g, "$1 $2")
+      .toLowerCase()
+      .trim(),
+  );
+  const name = words.join(": ");
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : key;
+}
+
 interface RuleWords {
+  /** The item's own words for the field, when its settings name it. */
+  own?: ResultFieldWords;
   sentence: string;
   subject: string;
   clause: string;
@@ -246,17 +324,24 @@ interface RuleWords {
 function ruleWords({
   outcome,
   operator,
-  contract,
+  info,
 }: {
   outcome: AssertionOutcome;
   operator: RuleOperator;
-  contract?: CollectorResultContractDto;
+  info: EnvelopeCollectorInfo | undefined;
 }): RuleWords {
   const field = sourceFieldOf(outcome.field);
-  const declared = contract?.assertable.find((candidate) => candidate.field === field);
-  const input = {
-    label: declared?.label ?? field,
+  const own = resultFieldWords({
+    fields: info?.fields,
+    field,
     ...(outcome.jsonPath ? { jsonPath: outcome.jsonPath } : {}),
+  });
+  const contracted = info?.contract?.assertable.find((candidate) => candidate.field === field);
+  const declared = own ? { label: own.label, unit: own.unit, symptom: contracted?.symptom } : contracted;
+  const jsonPath = own ? own.path : outcome.jsonPath;
+  const input = {
+    label: declared?.label ?? resultFieldName(field),
+    ...(jsonPath ? { jsonPath } : {}),
     operator,
     ...(outcome.value === undefined ? {} : { value: typedValue(outcome) }),
     ...(declared?.unit ? { unit: declared.unit } : {}),
@@ -274,14 +359,17 @@ function ruleWords({
     .replace(/^expected\s*/, "")
     .trim();
   return {
+    ...(own ? { own } : {}),
     sentence: ruleSentence(input),
     subject,
-    clause: ruleFailureClause({
+    clause: own?.failure?.text ?? ruleFailureClause({
       ...input,
       ...(outcome.actual === undefined ? {} : { actual: outcome.actual }),
       ...(outcome.reason ? { reason: outcome.reason } : {}),
     }),
-    fieldLabel: subject.charAt(0).toUpperCase() + subject.slice(1),
+    fieldLabel: own?.part
+      ? `${own.part}: ${subject.charAt(0).toLowerCase()}${subject.slice(1)}`
+      : subject.charAt(0).toUpperCase() + subject.slice(1),
     ...(declared?.symptom ? { symptom: declared.symptom } : {}),
     ...(outcome.actual === undefined
       ? {}
@@ -332,10 +420,13 @@ const STATE_ORDER = { fail: 0, error: 1, pass: 2, skipped: 3 } as const;
 export function explainRun({
   run,
   collectors = [],
+  target,
 }: {
   /** The run's stored `result` (status, message, metadata). */
   run: unknown;
   collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
+  /** Where the check connects to: "orders-db:5432". */
+  target?: string;
 }): RunExplanation {
   const entries = orderedCollectorEntries({ run, collectors });
   const infoById = new Map(collectors.map((info) => [info.entryId, info]));
@@ -346,18 +437,31 @@ export function explainRun({
   // Rules that count against the run (a harmless miss inside a passing
   // "Any of" group does not).
   const problems = new Set<RunExplanationRule>();
+  // Of those, the ones that only sum up the others.
+  const sums = new Set<RunExplanationRule>();
+  /** The first item that could not complete, for the headline. */
+  let failed: { name: string; why: string } | undefined;
 
   for (const [entryId, stored] of entries) {
     const info = infoById.get(entryId);
     const itemLabel = labels.get(entryId) ?? entryId;
     const collectorId =
       info?.collectorId ?? (typeof stored._collectorId === "string" ? stored._collectorId : undefined);
-    const error = collectorErrorOf(stored);
+    const error = collectorErrorOf(stored) === undefined ? undefined : itemError({ info, stored });
+    const failedPart = info?.error?.part;
+    if (error !== undefined) {
+      failed ??= {
+        name: failedPart ? partName({ itemLabel, part: failedPart, entries }) : itemLabel,
+        why: error,
+      };
+    }
     items.push({
       entryId,
       ...(collectorId ? { collectorId } : {}),
       label: itemLabel,
       ...(error ? { error: error.slice(0, 2000) } : {}),
+      ...(error && failedPart ? { errorPart: failedPart } : {}),
+      ...(info?.fields && info.fields.length > 0 ? { fields: [...info.fields] } : {}),
     });
 
     const verdict = CollectorVerdictRecordSchema.safeParse(stored._verdict);
@@ -377,7 +481,9 @@ export function explainRun({
       const operator = RuleOperatorSchema.safeParse(outcome.operator);
       if (!operator.success) continue;
       const state = outcome.state ?? (outcome.passed ? "pass" : "fail");
-      const words = ruleWords({ outcome, operator: operator.data, contract: info?.contract });
+      const words = ruleWords({ outcome, operator: operator.data, info });
+      const part = (state === "fail" ? words.own?.failure?.part : undefined) ?? words.own?.part;
+      const where = part ? partName({ itemLabel, part, entries }) : itemLabel;
       const group = outcome.groupId ? groupById.get(outcome.groupId) : undefined;
 
       // A member of a deciding "None of" group counts against the run when it
@@ -393,14 +499,15 @@ export function explainRun({
 
       const text =
         group?.mode === "none" && state === "pass"
-          ? `${itemLabel}: ${words.sentence}${outcome.actual === undefined ? "" : ` (got ${outcome.actual})`}, but ${group.label ? `“${group.label}”` : "a None of group"} allows none of its rules to hold`
-          : `${itemLabel}: ${ruleStateText({ state, words, message: outcome.message })}`;
+          ? `${where}: ${words.sentence}${outcome.actual === undefined ? "" : ` (got ${outcome.actual})`}, but ${group.label ? `“${group.label}”` : "a None of group"} allows none of its rules to hold`
+          : `${where}: ${ruleStateText({ state, words, message: outcome.message })}`;
 
       const explained: RunExplanationRule = {
         ruleId: outcome.ruleId ?? `${entryId}#${index}`,
         key: outcome.key,
         itemId: entryId,
         itemLabel,
+        where,
         state,
         deciding,
         rule: words.sentence,
@@ -415,6 +522,7 @@ export function explainRun({
       rules.push(explained);
       if (deciding || (offending && (group === undefined || group.state !== "pass"))) {
         problems.add(explained);
+        if (words.own?.sumsUp) sums.add(explained);
         explained.failing = true;
       }
     }
@@ -423,23 +531,81 @@ export function explainRun({
   const ordered = rules.toSorted(
     (a, b) => Number(b.deciding) - Number(a.deciding) || STATE_ORDER[a.state] - STATE_ORDER[b.state],
   );
+  const named = new Set(
+    ordered.filter((rule) => problems.has(rule) && !sums.has(rule)).map((rule) => rule.itemId),
+  );
   const headline = headlineOf({
     run,
-    items,
-    problems: ordered.filter((rule) => problems.has(rule)),
+    failed,
+    target,
+    problems: ordered
+      .filter((rule) => problems.has(rule) && !(sums.has(rule) && named.has(rule.itemId)))
+      .map((rule) => rule.text),
   });
-  return { ...(headline ? { headline } : {}), items, rules: ordered };
+  return {
+    ...(headline ? { headline } : {}),
+    ...(target ? { target } : {}),
+    items,
+    rules: ordered,
+  };
 }
+
+/** Why an item could not complete, with the part of it that failed. */
+export function itemErrorText(item: Pick<RunExplanationItem, "error" | "errorPart">): string {
+  return [item.errorPart, item.error].filter((text) => text).join(": ");
+}
+
+/** The part of an item; with several items also whose part it is. */
+function partName({
+  itemLabel,
+  part,
+  entries,
+}: {
+  itemLabel: string;
+  part: string;
+  entries: ReadonlyArray<unknown>;
+}): string {
+  return entries.length > 1 ? `${itemLabel}, ${part}` : part;
+}
+
+/** Why an item could not complete, in plain words. */
+function itemError({
+  info,
+  stored,
+}: {
+  info: EnvelopeCollectorInfo | undefined;
+  stored: Record<string, unknown>;
+}): string {
+  const raw = info?.error?.text ?? collectorErrorOf(stored);
+  const record = TransportRecordSchema.safeParse(stored._transport);
+  return (
+    transportCause({
+      message: raw,
+      ...(record.success && record.data.code ? { code: record.data.code } : {}),
+    }) ??
+    raw ??
+    ""
+  );
+}
+
+/** Stored run messages that say no more than the status next to them. */
+const MESSAGE_WITHOUT_REASON = /^(?:check failed|failed|unhealthy|degraded)[.:]?$/i;
+
+/** What a failed run says when nothing about it was saved. */
+export const REASON_NOT_SAVED = "This run failed, but the reason was not saved. Run it again to see why.";
 
 function headlineOf({
   run,
-  items,
+  failed,
   problems,
+  target,
 }: {
   run: unknown;
-  items: ReadonlyArray<RunExplanationItem>;
-  /** Rules that count against the run, deciding first. */
-  problems: ReadonlyArray<RunExplanationRule>;
+  /** The first item that could not complete, and why. */
+  failed: { name: string; why: string } | undefined;
+  /** What counts against the run, deciding first. */
+  problems: ReadonlyArray<string>;
+  target: string | undefined;
 }): string | undefined {
   const record = isRecord(run) ? run : {};
   const status = record.status;
@@ -449,22 +615,31 @@ function headlineOf({
   const runError = typeof metadata.error === "string" ? metadata.error : undefined;
 
   // The probe could not complete: the item that failed, or the run's error.
-  const failedItem = items.find((item) => item.error !== undefined);
-  if (failedItem) return clip(`${failedItem.label} could not complete: ${failedItem.error}`);
+  if (failed) return clip(`${failed.name} could not complete${failed.why ? `: ${failed.why}` : ""}`);
   if (isRecord(metadata.transport) || metadata.connected === false) {
-    const why = runError ?? message;
-    return why ? clip(why) : undefined;
+    const transport = TransportRecordSchema.safeParse(metadata.transport);
+    const why = transportSentence({
+      record: transport.success ? transport.data : undefined,
+      message: runError ?? withoutPrefix(message),
+      target,
+    });
+    return why ? clip(why) : REASON_NOT_SAVED;
   }
 
   const first = problems[0];
   if (first) {
     const more = problems.length - 1;
-    return clip(
-      more > 0 ? `${first.text} (and ${more} more failing rule${more === 1 ? "" : "s"})` : first.text,
-    );
+    return clip(more > 0 ? `${first} (and ${more} more failing rule${more === 1 ? "" : "s"})` : first);
   }
-  const why = message ?? runError;
-  return why ? clip(why) : undefined;
+  const why = withoutPrefix(message) ?? runError;
+  return why ? clip(why) : REASON_NOT_SAVED;
+}
+
+/** The stored message without "Check failed:" in front; `undefined` when nothing is left. */
+function withoutPrefix(message: string | undefined): string | undefined {
+  const text = message?.trim();
+  if (!text || MESSAGE_WITHOUT_REASON.test(text)) return undefined;
+  return text.replace(/^check failed:\s*/i, "") || undefined;
 }
 
 function clip(text: string): string {

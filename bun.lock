@@ -3011,6 +3011,7 @@
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
         "@checkstack/healthcheck-backend": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
         "@checkstack/notification-backend": "workspace:*",
         "@checkstack/oncall-backend": "workspace:*",
         "@checkstack/oncall-common": "workspace:*",

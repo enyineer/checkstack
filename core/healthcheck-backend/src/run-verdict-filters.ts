@@ -7,7 +7,7 @@ import { healthCheckRuns } from "./schema";
  * narrowing only the page in hand.
  *
  * They mirror the viewer's pure logic in `@checkstack/healthcheck-frontend`
- * (`run-viewer.logic.ts`: `isTransportFailure`, `failingRules`) exactly:
+ * (`run-viewer.logic.ts`: `isTransportFailure`, `runFailingRules`) exactly:
  *
  * - TRANSPORT FAILURE: a non-healthy run whose `metadata.transport` is an
  *   object, whose `metadata.connected` is `false`, or one of whose collector
@@ -70,4 +70,41 @@ export function failingRuleSql({ ruleKey }: { ruleKey: string }): SQL {
                ) IN ('fail', 'error')
       )
   `;
+}
+
+/**
+ * The newest run that did not pass of each listed check on its system. One
+ * index lookup per pair (`health_check_runs_check_recent_idx`, newest first),
+ * so it does not read the history of a check that has been failing for days.
+ */
+export function latestFailureSql({
+  checks,
+  environmentId,
+}: {
+  checks: ReadonlyArray<{ configurationId: string; systemId: string }>;
+  /** `null`: runs without an environment; `undefined`: every environment. */
+  environmentId?: string | null;
+}): SQL {
+  const pairs = sql.join(
+    checks.map((check) => sql`(${check.systemId}::text, ${check.configurationId}::uuid)`),
+    sql`, `,
+  );
+  const inEnvironment =
+    environmentId === undefined
+      ? sql``
+      : environmentId === null
+        ? sql`AND r.environment_id IS NULL`
+        : sql`AND r.environment_id = ${environmentId}`;
+  return sql`${healthCheckRuns.id} IN (
+    SELECT newest.id
+    FROM (VALUES ${pairs}) AS wanted(system_id, configuration_id)
+    CROSS JOIN LATERAL (
+      SELECT r.id FROM ${healthCheckRuns} AS r
+      WHERE r.system_id = wanted.system_id
+        AND r.configuration_id = wanted.configuration_id
+        AND r.status <> 'healthy' ${inEnvironment}
+      ORDER BY r.timestamp DESC
+      LIMIT 1
+    ) AS newest
+  )`;
 }

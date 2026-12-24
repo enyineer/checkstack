@@ -228,9 +228,8 @@ test.describe("Health checks (empty state)", () => {
       "aria-selected",
       "true",
     );
-    // Empty-state message from HealthCheckRunsTable's default. It now renders in
-    // the DataTable's empty-state Card (not a table cell), so match by text.
-    await expect(page.getByText("No health check runs found.")).toBeVisible();
+    // The empty state every run list shares (RunsEmptyState).
+    await expect(page.getByText("Runs appear once a check is assigned to a system.")).toBeVisible();
   });
 });
 

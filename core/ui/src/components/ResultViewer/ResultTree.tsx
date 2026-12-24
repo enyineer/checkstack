@@ -362,9 +362,12 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                     {described?.label && row.level === 1 ? (
                       <>
                         <span className="font-sans">{described.label}</span>
-                        <span className="ml-1 text-muted-foreground">
-                          ({JSON.stringify(row.key).slice(1, -1)})
-                        </span>
+                        {/* A key of several parts is an address, not a name. */}
+                        {!String(row.key).includes(".") && (
+                          <span className="ml-1 text-muted-foreground">
+                            ({JSON.stringify(row.key).slice(1, -1)})
+                          </span>
+                        )}
                       </>
                     ) : typeof row.key === "number" ? (
                       row.key

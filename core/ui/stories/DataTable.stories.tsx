@@ -416,3 +416,37 @@ export const StandaloneFilterBar: Story = {
     );
   },
 };
+
+const manyTypes: DataTableFacetControl[] = [
+  {
+    id: "type",
+    label: "Type",
+    kind: "search",
+    options: ["DNS record", "PostgreSQL", "TCP port", "Website or API (Elasticsearch)", "Website or API (HTTP)"].map(
+      (label) => ({ value: label, label }),
+    ),
+  },
+  {
+    id: "rule",
+    label: "Rule",
+    options: [],
+    disabled: true,
+    disabledReason: "No rule failed in this time range.",
+  },
+];
+
+/** `kind: "search"` for a long list of options, and a disabled filter that says why. */
+export const SearchableFilter: Story = {
+  render: function SearchableFilterStory() {
+    const [filters, setFilters] = useState<DataTableFilterState>(EMPTY_TABLE_FILTERS);
+    return (
+      <DataTableFilterBar
+        noun={{ singular: "health check", plural: "health checks" }}
+        facets={manyTypes}
+        filters={filters}
+        onFiltersChange={setFilters}
+        onClear={() => setFilters(EMPTY_TABLE_FILTERS)}
+      />
+    );
+  },
+};

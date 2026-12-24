@@ -11,10 +11,14 @@
  */
 import type {
   CollectorRegistry,
+  CollectorResultWords,
+  HealthCheckRegistry,
   RegisteredCollector,
 } from "@checkstack/healthcheck-backend-api";
 import { resolveText } from "@checkstack/common";
 import {
+  AssertionOutcomeSchema,
+  collectorErrorOf,
   explainRun,
   storedCollectorEntries,
   visibleCollectorFields,
@@ -176,6 +180,72 @@ export async function envelopeCollectorsFor({
   return Promise.all([...configuredInfos, ...droppedInfos]);
 }
 
+/** The fields and paths a stored item holds or a rule of it read. */
+function askedFields(stored: Record<string, unknown>): Array<{ field: string; jsonPath?: string }> {
+  const asked = new Map<string, { field: string; jsonPath?: string }>(
+    Object.keys(visibleCollectorFields(stored)).map((field) => [field, { field }]),
+  );
+  for (const outcome of Array.isArray(stored._assertions) ? stored._assertions : []) {
+    const parsed = AssertionOutcomeSchema.safeParse(outcome);
+    if (!parsed.success) continue;
+    const field = parsed.data.field.replace(/\.\$$/, "");
+    const { jsonPath } = parsed.data;
+    asked.set(`${field}|${jsonPath ?? ""}`, { field, ...(jsonPath ? { jsonPath } : {}) });
+  }
+  return [...asked.values()];
+}
+
+/** The collector's own words for one stored item; a hook that throws has none. */
+async function describeCollectorResult({
+  registered,
+  config,
+  stored,
+}: {
+  registered: RegisteredCollector | undefined;
+  config: unknown;
+  stored: Record<string, unknown> | undefined;
+}): Promise<CollectorResultWords> {
+  const describe = registered?.collector.describeResult;
+  if (!registered || !describe || !stored) return {};
+  const { collector } = registered;
+  const parsedConfig =
+    config === undefined
+      ? undefined
+      : await parsedOrUndefined(() => collector.config.parseStoredAssumingV1({ rawData: config }));
+  const error = collectorErrorOf(stored);
+  try {
+    return describe.call(collector, {
+      config: parsedConfig,
+      result: visibleCollectorFields(stored),
+      fields: askedFields(stored),
+      ...(error ? { error } : {}),
+    });
+  } catch {
+    return {};
+  }
+}
+
+/** Where a check connects to ("orders-db:5432"), from its strategy; `undefined` when it cannot say. */
+export async function checkTarget({
+  strategyId,
+  config,
+  strategyRegistry,
+}: {
+  strategyId: string;
+  config: Record<string, unknown>;
+  strategyRegistry: Pick<HealthCheckRegistry, "getStrategy"> | undefined;
+}): Promise<string | undefined> {
+  const strategy = strategyRegistry?.getStrategy(strategyId);
+  if (!strategy?.describeTarget) return undefined;
+  // Parsed for its defaults (a port left out); an unreadable one is asked as stored.
+  const parsed = await parsedOrUndefined(() => strategy.config.parseStoredAssumingV1({ rawData: config }));
+  try {
+    return strategy.describeTarget({ config: (parsed as Record<string, unknown> | undefined) ?? config });
+  } catch {
+    return undefined;
+  }
+}
+
 async function infoFor({
   entryId,
   collectorId,
@@ -200,6 +270,7 @@ async function infoFor({
     result: stored ? visibleCollectorFields(stored) : undefined,
     instanceText,
   });
+  const words = await describeCollectorResult({ registered, config, stored });
   return {
     entryId,
     collectorId,
@@ -215,6 +286,8 @@ async function infoFor({
       : {}),
     ...(order === undefined ? {} : { order }),
     ...(registered ? { contract: registered.collector.resultContract.toDto() } : {}),
+    ...(words.fields && words.fields.length > 0 ? { fields: words.fields } : {}),
+    ...(words.error ? { error: words.error } : {}),
   };
 }
 
@@ -224,15 +297,18 @@ export async function explainStoredRun({
   entries,
   collectorRegistry,
   instanceTextByEntryId,
+  target,
 }: {
   result: unknown;
   entries: ReadonlyArray<CollectorConfigEntry>;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
   /** Precomputed config texts, so a page resolves them once ({@link withRunExplanations}). */
   instanceTextByEntryId?: ReadonlyMap<string, string>;
+  target?: string;
 }): Promise<RunExplanation> {
   return explainRun({
     run: result,
+    ...(target ? { target } : {}),
     collectors: await envelopeCollectorsFor({
       entries,
       result,
@@ -242,9 +318,16 @@ export async function explainStoredRun({
   });
 }
 
+/** The settings of a check that explaining its runs reads. */
+export interface ExplainedCheck {
+  strategyId: string;
+  config: Record<string, unknown>;
+  collectors: ReadonlyArray<CollectorConfigEntry>;
+}
+
 /**
- * Attach `explanation` to each run, reading each run's check collectors from
- * `collectorsByConfiguration` (a check that no longer exists explains with the
+ * Attach `explanation` to each run, reading each run's check from
+ * `checksById` (a check that no longer exists explains with the
  * stored collector ids only).
  *
  * Every check's config texts are resolved in ONE batched lookup for the whole
@@ -255,29 +338,49 @@ export async function withRunExplanations<
   TRun extends { configurationId: string; result: Record<string, unknown> },
 >({
   runs,
-  collectorsByConfiguration,
+  checksById,
   collectorRegistry,
+  strategyRegistry,
+  detail = false,
 }: {
   runs: ReadonlyArray<TRun>;
-  collectorsByConfiguration: ReadonlyMap<string, ReadonlyArray<CollectorConfigEntry>>;
+  /** The current settings of each run's check (absent: the check was deleted). */
+  checksById: ReadonlyMap<string, ExplainedCheck>;
   collectorRegistry: Pick<CollectorRegistry, "getCollector">;
+  strategyRegistry: Pick<HealthCheckRegistry, "getStrategy">;
+  /** One run in full: keeps the words of every field. A list leaves them out. */
+  detail?: boolean;
 }): Promise<Array<TRun & { explanation: RunExplanation }>> {
   const seen = new Set<string>();
-  const allEntries = [...collectorsByConfiguration.values()].flat().filter((entry) => {
+  const allEntries = [...checksById.values()].flatMap((check) => check.collectors).filter((entry) => {
     if (seen.has(entry.id)) return false;
     seen.add(entry.id);
     return true;
   });
   const instanceTextByEntryId = await resolveInstanceTexts({ entries: allEntries, collectorRegistry });
+  const targets = new Map(
+    await Promise.all(
+      [...checksById].map(
+        async ([id, check]) => [id, await checkTarget({ ...check, strategyRegistry })] as const,
+      ),
+    ),
+  );
   return Promise.all(
-    runs.map(async (run) => ({
-      ...run,
-      explanation: await explainStoredRun({
+    runs.map(async (run) => {
+      const target = targets.get(run.configurationId);
+      const explanation = await explainStoredRun({
         result: run.result,
-        entries: collectorsByConfiguration.get(run.configurationId) ?? [],
+        entries: checksById.get(run.configurationId)?.collectors ?? [],
         collectorRegistry,
         instanceTextByEntryId,
-      }),
-    })),
+        ...(target ? { target } : {}),
+      });
+      return {
+        ...run,
+        explanation: detail
+          ? explanation
+          : { ...explanation, items: explanation.items.map(({ fields: _fields, ...item }) => item) },
+      };
+    }),
   );
 }

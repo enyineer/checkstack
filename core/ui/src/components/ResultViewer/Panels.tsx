@@ -10,6 +10,7 @@ import {
   type ResultVerdict,
   RESULT_VERDICT_WORD,
 } from "@checkstack/common";
+import { readableJsonPath } from "@checkstack/common/host";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -20,9 +21,7 @@ import {
   RotateCw,
   XCircle,
 } from "lucide-react";
-import { NoValue } from "../NoValue";
 import { cn, focusRing, touchTargetHeight } from "../../utils";
-import { TableScroller } from "../TableScroller";
 import { Button } from "../Button";
 import { StatusBadge } from "../status/StatusBadge";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
@@ -39,12 +38,13 @@ import {
   type OutcomePresentation,
   verdictSentence,
 } from "./highlights.logic";
-import type { ResultDiff } from "./diff.logic";
+import { comparisonSentence, type ResultDiff } from "./diff.logic";
 import { copyText } from "./SectionViews";
 
 /** A measured duration in the shared compact style ("312ms", "1.4s"). */
 const measuredDuration = (ms: number): string =>
-  formatDuration({ ms, style: "compact", fractional: true });
+  // A clock that shows 0 measured less than it can show, not nothing.
+  formatDuration({ ms: ms === 0 ? 0.5 : ms, style: "compact", fractional: true });
 
 /** The shared status vocabulary: the same glyph + word every list uses. */
 const VERDICT_STATUS: Record<ResultVerdict, "up" | "degraded" | "down"> = {
@@ -495,75 +495,35 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
   );
 }
 
-/** A difference in words: "+12ms", "-1.4s", or "No change" when nothing would show. */
-export function durationChange({ ms }: { ms: number }): string {
-  if (Math.abs(ms) < 1) return "No change";
-  return `${ms > 0 ? "+" : "-"}${measuredDuration(Math.abs(ms))}`;
-}
-
-function changeTone({ ms }: { ms: number }): string {
-  if (durationChange({ ms }) === "No change") return "font-sans text-muted-foreground";
-  return ms > 0 ? "text-status-down-text" : "text-status-up-text";
-}
-
 function shortValue(value: unknown): string {
   const text = typeof value === "string" ? JSON.stringify(value) : JSON.stringify(value) ?? String(value);
   return text.length > 80 ? `${text.slice(0, 79)}…` : text;
 }
 
+const RULE_STATE_THEN: Record<string, string> = {
+  pass: "passed",
+  fail: "failed",
+  error: "could not be checked",
+  skipped: "was skipped",
+};
+
 /** "What changed" against the comparison run. */
 export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLabel: string }) {
-  const timingChanges = diff.timings.filter((timing) => timing.deltaMs !== undefined && timing.deltaMs !== 0);
-  const empty =
-    !diff.verdict &&
-    timingChanges.length === 0 &&
-    diff.headers.length === 0 &&
-    diff.values.length === 0 &&
-    diff.rules.length === 0 &&
-    diff.sections.length === 0;
+  const sentence = comparisonSentence({ diff, compareLabel });
+  const rows =
+    diff.rules.length + diff.sections.length + diff.headers.length + diff.values.length;
   return (
     <section aria-label={`Changes compared to ${compareLabel}`} className="flex flex-col gap-2 text-xs">
       <h3 className="font-medium text-muted-foreground">Compared to {compareLabel}</h3>
-      {empty && <p className="text-muted-foreground">No differences.</p>}
-      {diff.verdict && (
-        <p>
-          Verdict: {RESULT_VERDICT_WORD[diff.verdict.before]} → <strong>{RESULT_VERDICT_WORD[diff.verdict.after]}</strong>
-          {diff.durationDeltaMs !== undefined &&
-            ` (duration: ${durationChange({ ms: diff.durationDeltaMs }).replace("No", "no")})`}
-        </p>
-      )}
-      {timingChanges.length > 0 && (
-        <TableScroller ariaLabel="Timing changes">
-        <table className="w-full text-left">
-          <caption className="sr-only">Timing changes</caption>
-          <thead className="text-muted-foreground">
-            <tr>
-              <th scope="col" className="font-medium">Phase</th>
-              <th scope="col" className="text-right font-medium">Before</th>
-              <th scope="col" className="text-right font-medium">After</th>
-              <th scope="col" className="text-right font-medium">Change</th>
-            </tr>
-          </thead>
-          <tbody className="font-mono">
-            {timingChanges.map((timing) => (
-              <tr key={timing.id} className="border-t border-border">
-                <th scope="row" className="font-sans font-normal">{timing.label}</th>
-                <td className="text-right">{timing.before === undefined ? <NoValue /> : measuredDuration(timing.before)}</td>
-                <td className="text-right">{timing.after === undefined ? <NoValue /> : measuredDuration(timing.after)}</td>
-                <td className={cn("text-right", changeTone({ ms: timing.deltaMs ?? 0 }))}>
-                  {durationChange({ ms: timing.deltaMs ?? 0 })}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        </TableScroller>
-      )}
+      {sentence && <p className="text-sm text-foreground">{sentence}</p>}
+      {!sentence && rows === 0 && <p className="text-muted-foreground">No differences.</p>}
       {diff.rules.length > 0 && (
         <ul className="flex flex-col gap-0.5">
           {diff.rules.map((flip) => (
             <li key={flip.ruleId}>
-              Rule <span className="font-mono">{flip.label}</span>: {flip.before} → <strong>{flip.after}</strong>
+              <span className="text-foreground">{flip.label}</span>:{" "}
+              <strong>{RULE_STATE_THEN[flip.after] ?? flip.after}</strong>, before it{" "}
+              {RULE_STATE_THEN[flip.before] ?? flip.before}
             </li>
           ))}
         </ul>
@@ -572,32 +532,46 @@ export function DiffPanel({ diff, compareLabel }: { diff: ResultDiff; compareLab
         <ul>
           {diff.sections.map((section) => (
             <li key={section.id}>
-              Section {section.label} {section.change}
+              {section.change === "added"
+                ? `${section.label} is only in this run`
+                : `${section.label} is only in ${compareLabel}`}
             </li>
           ))}
         </ul>
       )}
       {diff.headers.length > 0 && (
-        <ul className="flex flex-col gap-0.5 font-mono">
+        <ul className="flex flex-col gap-0.5">
           {diff.headers.map((header) => (
             <li key={`${header.sectionId}:${header.name}`}>
-              <ChangeMark kind={header.change} /> {header.name}
-              {header.change === "changed" && `: ${header.before} → ${header.after}`}
-              {header.change === "added" && `: ${header.after}`}
-              {header.change === "removed" && `: ${header.before}`}
+              <ChangeMark kind={header.change} /> Header {header.name}:{" "}
+              <span className="font-mono [overflow-wrap:anywhere]">
+                {header.change === "changed"
+                  ? `${header.before} → ${header.after}`
+                  : header.change === "added"
+                    ? header.after
+                    : header.before}
+              </span>
             </li>
           ))}
         </ul>
       )}
       {diff.values.length > 0 && (
-        <ul className="flex max-h-64 flex-col gap-0.5 overflow-auto font-mono">
+        <ul className="flex max-h-64 flex-col gap-0.5 overflow-auto">
           {diff.values.map((change) => (
             <li key={`${change.sectionId}:${change.path}`}>
-              <ChangeMark kind={change.change} /> <span className="text-muted-foreground">{change.sectionLabel}</span>{" "}
-              {change.path}
-              {change.change === "changed" && `: ${shortValue(change.before)} → ${shortValue(change.after)}`}
-              {change.change === "added" && `: ${shortValue(change.after)}`}
-              {change.change === "removed" && `: ${shortValue(change.before)}`}
+              <ChangeMark kind={change.change} />{" "}
+              {change.label ?? (
+                <>
+                  {change.sectionLabel}{" "}
+                  <span className="font-mono text-muted-foreground">{readableJsonPath(change.path)}</span>
+                </>
+              )}
+              :{" "}
+              <span className="font-mono [overflow-wrap:anywhere]">
+                {change.change === "changed"
+                  ? `${shortValue(change.before)} → ${shortValue(change.after)}`
+                  : shortValue(change.change === "added" ? change.after : change.before)}
+              </span>
             </li>
           ))}
         </ul>

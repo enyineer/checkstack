@@ -108,6 +108,27 @@ export interface HealthCheckConnectParams<TConfig> {
   signal?: AbortSignal;
 }
 
+/** `host:port`, or the host and port of a `url`; `undefined` for a value that is still a template. */
+function connectionTarget(config: Record<string, unknown>): string | undefined {
+  const text = (key: string): string | undefined => {
+    const value = config[key];
+    const shown = typeof value === "number" ? String(value) : value;
+    return typeof shown === "string" && shown.trim() && !shown.includes("{{") ? shown.trim() : undefined;
+  };
+  const host = text("host");
+  if (host) {
+    const port = text("port");
+    return port ? `${host.includes(":") ? `[${host}]` : host}:${port}` : host;
+  }
+  const url = text("url") ?? text("baseUrl") ?? text("endpoint");
+  if (!url) return undefined;
+  try {
+    return new URL(url).host || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * The aggregation input of `mergeResult`: the aggregate so far and the new run.
  */
@@ -250,6 +271,15 @@ export interface HealthCheckStrategy<
    * with the thing to look at rather than the check's settings. Pure and cheap.
    */
   storyLinks?(params: { config: Record<string, unknown> }): HealthStoryLink[];
+
+  /**
+   * Where a check with this config connects to, for the sentence of a run that
+   * could not complete ("Could not connect to orders-db:5432: connection
+   * refused"). {@link HealthCheckStrategyBase} answers for a config with a
+   * `host` (and `port`) or a `url`, `baseUrl` or `endpoint`; override it when your fields are called
+   * something else. Never include credentials.
+   */
+  describeTarget?(params: { config: Record<string, unknown> }): string | undefined;
 
   /**
    * Starting points the health-check editor offers as "What to check" type
@@ -577,6 +607,11 @@ export abstract class HealthCheckStrategyBase<
     signal,
   }: HealthCheckCreateClientParams): Promise<ConnectedClient<TClient>> {
     return this.connect({ config: this.config.validateStored({ data: config }), signal });
+  }
+
+  /** See {@link HealthCheckStrategy.describeTarget}. */
+  describeTarget({ config }: { config: Record<string, unknown> }): string | undefined {
+    return connectionTarget(config);
   }
 
   /** Establish the connection from a VALIDATED config. */

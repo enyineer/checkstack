@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { CollectorResultContractDto } from "@checkstack/common";
+import { RuleOperatorSchema, type CollectorResultContractDto } from "@checkstack/common";
 import { collectorItemLabels, explainRun, type EnvelopeCollectorInfo } from "./run-explanation";
 import { runToResultEnvelope } from "./run-envelope";
 
@@ -96,10 +96,10 @@ describe("explainRun", () => {
     );
   });
 
-  it("falls back to the field key only when no contract labels it, and never names an item by its collector id", () => {
+  it("words the field key when no contract labels it, and never names an item by its collector id", () => {
     const explanation = explainRun({ run: playerRun });
     expect(explanation.headline).toBe(
-      "Unknown check item #1: occurrenceCount 1, expected less than 1",
+      "Unknown check item #1: occurrence count 1, expected less than 1",
     );
     for (const item of explanation.items) expect(item.label).not.toContain("logstream.");
   });
@@ -116,8 +116,8 @@ describe("explainRun", () => {
       },
       collectors: [{ entryId: "a", label: "HTTP request", instanceLabel: "GET http://localhost:1/x" }],
     });
-    expect(explanation.headline).toBe("GET http://localhost:1/x could not complete: connect ECONNREFUSED");
-    expect(explanation.items[0]?.error).toBe("connect ECONNREFUSED");
+    expect(explanation.headline).toBe("GET http://localhost:1/x could not complete: connection refused");
+    expect(explanation.items[0]?.error).toBe("connection refused");
   });
 
   it("explains a run-level transport failure with its error", () => {
@@ -128,7 +128,7 @@ describe("explainRun", () => {
         metadata: { connected: false, error: "getaddrinfo ENOTFOUND x", transport: { stage: "dns" } },
       },
     });
-    expect(explanation.headline).toBe("getaddrinfo ENOTFOUND x");
+    expect(explanation.headline).toBe("Could not look up x: the name does not exist");
   });
 
   it("has no headline for a passing run", () => {
@@ -238,5 +238,68 @@ describe("runToResultEnvelope with item names", () => {
       captures: { a: { sections: [{ kind: "body", field: "body", text: "{}", byteLength: 2 }] } },
     });
     expect(envelope.sections.map((section) => section.label)).toContain("GET https://a/ · body");
+  });
+});
+
+/** J-8: rule results read "occurrenceCount greaterThanOrEqual 1". */
+describe("a failed rule in words", () => {
+  /** What a reader must never see: a code operator, a camelCase field, a JSON path. */
+  const CODE_WORD = /\b[a-z]+[A-Z]\w*\b|\$[.[]/;
+
+  for (const operator of RuleOperatorSchema.options) {
+    it(`${operator}: no operator, field name or path of the code`, () => {
+      const run = {
+        status: "unhealthy",
+        metadata: {
+          collectors: {
+            a: {
+              _collectorId: "x.y",
+              responseTimeMs: 3,
+              _assertions: [
+                {
+                  key: `k|${operator}`,
+                  ruleId: "r1",
+                  field: "responseTimeMs",
+                  operator,
+                  value: "1",
+                  passed: false,
+                  state: "fail",
+                  actual: "3",
+                },
+              ],
+              _verdict: { verdict: "unhealthy", decidedBy: ["r1"], groups: [] },
+            },
+          },
+        },
+      };
+      const { headline, rules } = explainRun({
+        run,
+        collectors: [{ entryId: "a", collectorId: "x.y", label: "Query", instanceLabel: "Query" }],
+      });
+      expect(headline).toBeDefined();
+      for (const text of [headline ?? "", ...rules.flatMap((rule) => [rule.text, rule.rule, rule.fieldLabel])]) {
+        expect(text).not.toMatch(CODE_WORD);
+      }
+    });
+  }
+});
+
+describe("a test's values", () => {
+  const run = { status: "healthy", metadata: { collectors: { a: { _collectorId: "x.y", failureReason: "slow" } } } };
+  const collectors: EnvelopeCollectorInfo[] = [
+    {
+      entryId: "a",
+      collectorId: "x.y",
+      label: "Flow",
+      fields: [{ field: "failureReason", label: "Why it failed", value: "Too slow" }],
+    },
+  ];
+  const at = "2026-01-01T00:00:00.000Z";
+  const values = (valuesAsReceived: boolean) =>
+    JSON.stringify(runToResultEnvelope({ run, at, location: { label: "Local" }, collectors, valuesAsReceived }));
+
+  it("stay as received, because the editor grades rules on them; a stored run shows words", () => {
+    expect(values(true)).toContain('"slow"');
+    expect(values(false)).toContain('"Too slow"');
   });
 });

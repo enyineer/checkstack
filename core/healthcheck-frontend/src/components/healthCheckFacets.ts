@@ -62,22 +62,43 @@ export interface HealthCheckSystemOption {
 }
 
 /**
- * Strategy options, from the strategy registry - so a newly installed strategy
- * shows up without a second list to maintain. Declared rather than derived
- * because the row carries an opaque id and the reader needs the display name.
- * Sorted by name: the registry order means nothing to the reader.
+ * The type filter's options, from the strategy registry, sorted by name, and
+ * the option each type belongs to. Two types can carry the same label: the
+ * type's own name then tells them apart ("Website or API (HTTP or HTTPS)");
+ * types that still read the same are one option that matches all of them,
+ * because a reader could not choose between two equal lines.
  */
-export function strategyFilterOptions({
+export function strategyFilter({
   strategies,
 }: {
-  strategies: HealthCheckStrategyDto[];
-}): DataTableFacetOption[] {
-  return strategies
-    .map((strategy) => ({
-      value: strategy.id,
-      label: checkTypeLabel({ strategy, collectorIds: [] }) ?? "Unknown check type",
-    }))
-    .toSorted((a, b) => a.label.localeCompare(b.label));
+  strategies: ReadonlyArray<Pick<HealthCheckStrategyDto, "id" | "displayName" | "templates">>;
+}): { options: DataTableFacetOption[]; optionOf: (strategyId: string) => string } {
+  const named = strategies.map((strategy) => ({
+    strategy,
+    label: checkTypeLabel({ strategy, collectorIds: [] }) ?? "Unknown check type",
+  }));
+  const uses = new Map<string, number>();
+  for (const { label } of named) uses.set(label, (uses.get(label) ?? 0) + 1);
+
+  const valueByLabel = new Map<string, string>();
+  const valueById = new Map<string, string>();
+  for (const { strategy, label } of named) {
+    const full =
+      (uses.get(label) ?? 0) > 1 && strategy.displayName !== label
+        ? `${label} (${strategy.displayName})`
+        : label;
+    const shared = valueByLabel.get(full);
+    // The first type of a label stands for every other one that reads the same.
+    const value = shared === undefined ? strategy.id : shared;
+    valueByLabel.set(full, value);
+    valueById.set(strategy.id, value);
+  }
+  return {
+    options: [...valueByLabel]
+      .map(([label, value]) => ({ value, label }))
+      .toSorted((a, b) => a.label.localeCompare(b.label)),
+    optionOf: (strategyId) => valueById.get(strategyId) ?? strategyId,
+  };
 }
 
 /** Active vs paused, derived from `config.paused`. */
@@ -97,7 +118,8 @@ export function healthCheckSystemControl({
 }): DataTableFacetControl {
   return {
     id: HEALTHCHECK_FACET_ID.system,
-    label: "Assigned system",
+    label: "System",
+    kind: "search",
     options: systems.map((system) => ({
       value: system.id,
       label: system.name,

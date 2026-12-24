@@ -3,15 +3,15 @@ import { Link } from "react-router";
 import { ChevronRight, History } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute, loadErrorText } from "@checkstack/common";
-import { runStatusWord } from "./healthcheckDisplay.logic";
 import { catalogRoutes } from "@checkstack/catalog-common";
-import { healthcheckRoutes, healthStatusToKind } from "@checkstack/healthcheck-common";
+import { healthcheckRoutes } from "@checkstack/healthcheck-common";
 import { Button, Card, CardContent, CardHeader, CardTitle, DateTimeText, QueryErrorState, Skeleton, StatusBadge, Subheading, linkClass, cn, useDisclosure } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { EnvironmentPill } from "./EnvironmentPill";
 import { useEnvironmentLabels } from "../hooks/useEnvironmentLabels";
 import { checkStatusRows, checkStatusSummary } from "./check-status.logic";
 import { runSubjectLabels } from "./run-subjects.logic";
+import { runOutcome, runReason, type ViewerRun } from "./run-viewer.logic";
 
 const RECENT_RUNS = 5;
 
@@ -153,7 +153,7 @@ export function CheckStatusPanel({
             />
           ) : runsQuery.data.runs.length === 0 ? (
             <p className="rounded-md border border-dashed border-border bg-card px-3 py-2 text-sm text-muted-foreground">
-              No runs yet.
+              No runs yet. Runs appear once a check is assigned to a system.
             </p>
           ) : (
             <ul className="divide-y divide-border rounded-md border border-border bg-card">
@@ -165,17 +165,13 @@ export function CheckStatusPanel({
                       configId: configurationId,
                       runId: run.id,
                     })}
-                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm hover:bg-surface-inset"
+                    className="block px-3 py-2 text-sm hover:bg-surface-inset"
                   >
-                    <StatusBadge status={healthStatusToKind({ status: run.status })} label={runStatusWord({ status: run.status })} size="sm" />
-                    <span className="max-w-full truncate">{runSubjectLabels({ run, systemNames }).system}</span>
-                    {run.environmentId && environmentNames.get(run.environmentId) && (
-                      <EnvironmentPill label={environmentNames.get(run.environmentId) ?? ""} />
-                    )}
-                    <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                      <DateTimeText value={run.timestamp} />
-                    </span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <RunRow
+                      run={run}
+                      system={runSubjectLabels({ run, systemNames }).system}
+                      environment={run.environmentId ? environmentNames.get(run.environmentId) : undefined}
+                    />
                   </Link>
                 </li>
               ))}
@@ -185,5 +181,38 @@ export function CheckStatusPanel({
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** One of the latest runs: its outcome, where and when, and under it why it failed. */
+export function RunRow({
+  run,
+  system,
+  environment,
+}: {
+  run: Pick<ViewerRun, "status" | "result" | "explanation" | "timestamp">;
+  system: string;
+  environment: string | undefined;
+}): React.ReactElement {
+  const { status, word } = runOutcome(run);
+  const reason = runReason(run);
+  return (
+    <>
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <StatusBadge status={status} label={word} size="sm" />
+        <span className="min-w-0 max-w-full truncate">{system}</span>
+        {environment && <EnvironmentPill label={environment} />}
+        {/* One group: the arrow never wraps away from the time. */}
+        <span className="ml-auto flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+          <DateTimeText value={run.timestamp} />
+          <ChevronRight className="h-4 w-4 shrink-0" aria-hidden />
+        </span>
+      </span>
+      {reason && (
+        <span className="mt-1 line-clamp-2 text-xs text-foreground [overflow-wrap:anywhere]" title={reason}>
+          {reason}
+        </span>
+      )}
+    </>
   );
 }

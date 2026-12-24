@@ -1,10 +1,11 @@
-import { RESULT_VERDICT_WORD } from "@checkstack/common";
+import { RESULT_VERDICT_WORD, SYSTEM_FILTER_PARAM } from "@checkstack/common";
 import { z } from "zod";
 import type { HealthCheckStatus } from "@checkstack/healthcheck-common";
 import {
   parsedFacetValue,
   type DataTableFacetControl,
   type DataTableFilterState,
+  type DateRange,
 } from "@checkstack/ui";
 
 /**
@@ -27,10 +28,12 @@ export const RUN_FACET_ID = {
   status: "status",
   source: "source",
   rule: "rule",
+  check: "check",
+  system: SYSTEM_FILTER_PARAM,
 } as const;
 
 /** Every run-filter id, for `useDataTableFilters`. */
-export const runFacetIds = [RUN_FACET_ID.status, RUN_FACET_ID.source, RUN_FACET_ID.rule];
+export const runFacetIds = Object.values(RUN_FACET_ID);
 
 /**
  * Status values a link can carry. `healthy`, `degraded` and `unhealthy` are
@@ -64,7 +67,7 @@ const RUN_STATUS_BUCKETS: Record<RunStatusFilter, HealthCheckStatus[]> = {
  */
 export const runVerdictControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
-  label: "Verdict",
+  label: "Result",
   kind: "pills",
   options: [
     { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
@@ -80,7 +83,7 @@ export const runVerdictControl: DataTableFacetControl = {
  */
 export const runStatusControl: DataTableFacetControl = {
   id: RUN_FACET_ID.status,
-  label: "Verdict",
+  label: "Result",
   kind: "pills",
   options: [
     { value: "healthy", label: RESULT_VERDICT_WORD.passed, status: "up" },
@@ -137,7 +140,6 @@ export function runSourceControl({
   return {
     id: RUN_FACET_ID.source,
     label: "Location",
-    kind: "pills",
     options: [
       { value: "local", label: "Local" },
       ...satellites.map((satellite) => ({
@@ -146,6 +148,52 @@ export function runSourceControl({
       })),
     ],
   };
+}
+
+/**
+ * The check and the system a run belongs to, for a list across checks. Both
+ * are applied by the server; the lists are long, so they are searchable.
+ */
+export function runSubjectControl({
+  id,
+  label,
+  subjects,
+}: {
+  id: typeof RUN_FACET_ID.check | typeof RUN_FACET_ID.system;
+  label: string;
+  subjects: ReadonlyArray<{ id: string; name: string }>;
+}): DataTableFacetControl {
+  return {
+    id,
+    label,
+    kind: "search",
+    options: subjects
+      .map((subject) => ({ value: subject.id, label: subject.name }))
+      .toSorted((a, b) => a.label.localeCompare(b.label)),
+  };
+}
+
+/** The `configurationId` / `systemId` query inputs for the current selection. */
+export function runSubjectFilterInput({
+  filters,
+}: {
+  filters: DataTableFilterState;
+}): { configurationId?: string; systemId?: string } {
+  const read = (facetId: string) =>
+    parsedFacetValue({ filters, facetId, schema: z.string().min(1).max(200) });
+  const configurationId = read(RUN_FACET_ID.check);
+  const systemId = read(RUN_FACET_ID.system);
+  return { ...(configurationId ? { configurationId } : {}), ...(systemId ? { systemId } : {}) };
+}
+
+/**
+ * Whether the time range is still the one the page opened with. Picking the
+ * same preset again computes it anew a moment later, so equal means "within a
+ * minute".
+ */
+export function isSameRange({ a, b }: { a: DateRange; b: DateRange }): boolean {
+  const near = (x: Date, y: Date) => Math.abs(x.getTime() - y.getTime()) < 60_000;
+  return near(a.startDate, b.startDate) && near(a.endDate, b.endDate);
 }
 
 /** The selected bucket, or `undefined` for "every status". */

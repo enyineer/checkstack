@@ -7,6 +7,7 @@ import {
 import type { PluginMetadata } from "@checkstack/common";
 import { Lightbulb, X } from "lucide-react";
 import { TipsApi, qualifyTipId } from "@checkstack/tips-common";
+import { announceBanner } from "../hooks/shownBanners";
 import { useTipState } from "../hooks/useTipState";
 import { readTipHeightHint, writeTipHeightHint } from "../hooks/tipHeightHints";
 import { TipGateResolver, type TipGate } from "./TipGateResolver";
@@ -100,6 +101,7 @@ const TipBannerBody: React.FC<Omit<TipBannerProps, "gate" | "readOnly">> = ({
   const { isDismissed, isLoading, dismiss, tipId } = useTipState({ plugin, id });
   const rootRef = useRef<HTMLDivElement>(null);
   const shown = !isDismissed && !isLoading;
+  useLayoutEffect(() => (shown ? announceBanner() : undefined), [shown]);
   useLayoutEffect(() => {
     const element = rootRef.current;
     if (!shown || !element) return;

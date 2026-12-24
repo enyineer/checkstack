@@ -1,5 +1,5 @@
 import React, { useState, useCallback, useMemo } from "react";
-import { ExternalLink, Server } from "lucide-react";
+import { ChevronRight, Server } from "lucide-react";
 import { Satellite as SatelliteIcon } from "lucide-react";
 import {
   catalogAccess,
@@ -63,7 +63,9 @@ import {
 import { Link } from "react-router";
 import { HealthCheckLatencyChart } from "./HealthCheckLatencyChart";
 import { HealthCheckSparkline } from "./HealthCheckSparkline";
-import { HealthCheckRunsTable } from "./HealthCheckRunsTable";
+import { HealthCheckRunsTable, type HealthCheckRunDetailed } from "./HealthCheckRunsTable";
+import { runOutcome } from "./run-viewer.logic";
+import { runTitle } from "./run-subjects.logic";
 import { RunDetailPanel } from "./RunDetailPanel";
 import {
   deriveExpectedBand,
@@ -332,7 +334,9 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
   // Pagination for history table
   const pagination = usePagination({ defaultLimit: 10 });
 
-  const historyRead = healthCheckClient.getHistory.useGatedQuery({
+  // Who may open a run also reads in its row why it failed; everybody else
+  // gets the public history, which carries the status alone.
+  const historyInput = {
     systemId,
     configurationId: item.configurationId,
     limit: pagination.limit,
@@ -344,8 +348,15 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
     // the run-history table shows only that env's runs; `null` selects the
     // env-less slice; `undefined` (single-env rollup row) queries all runs.
     environmentId: item.environmentId,
-    sortOrder: "desc",
+    sortOrder: "desc" as const,
+  };
+  const publicHistory = healthCheckClient.getHistory.useGatedQuery(historyInput, {
+    enabled: !canViewDetails,
   });
+  const detailedHistory = healthCheckClient.getDetailedHistory.useGatedQuery(historyInput, {
+    enabled: canViewDetails,
+  });
+  const historyRead = canViewDetails ? detailedHistory : publicHistory;
 
   const historyData = readyData(historyRead);
   const historyLoading = historyRead.state === "loading";
@@ -353,10 +364,19 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
 
   // The runs table keeps the previous page rendered during refetches itself
   // (useKeptPrevious inside HealthCheckRunsTable).
-  const runs = historyData?.runs ?? [];
+  const runs: HealthCheckRunDetailed[] = historyData?.runs ?? [];
 
   // Selected run for the nested detail sheet.
   const [detailRunId, setDetailRunId] = useState<string | undefined>();
+
+  const detailRun = runs.find((run) => run.id === detailRunId);
+  const detailTitle = detailRun
+    ? runTitle({
+        checkName: item.name,
+        verdict: runOutcome(detailRun).verdict,
+        at: formatters.dateTime(detailRun.timestamp),
+      })
+    : item.name;
 
   const chartBuckets = chartContext?.buckets ?? [];
   const healthyPercent = bucketHealthyPercent({ buckets: chartBuckets });
@@ -397,7 +417,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
               >
                 <span className="hidden sm:inline">Open full detail</span>
                 <span className="sm:hidden">Details</span>
-                <ExternalLink className="h-3.5 w-3.5" />
+                <ChevronRight className="h-3.5 w-3.5" aria-hidden />
               </Link>
             )}
           </div>
@@ -621,11 +641,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                 }}
                 facets={[runStatusControl]}
                 loading={historyLoading || environmentLabelsLoading}
-                emptyMessage={
-                  runsStatusFilter === undefined
-                    ? "No runs found."
-                    : `No runs match the ${runsStatusFilter} filter.`
-                }
+                filtered={runsStatusFilter !== undefined || sourceFilter !== undefined}
                 environmentLabels={environmentLabels}
                 pagination={pagination}
                 selectedRunId={detailRunId}
@@ -661,7 +677,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
         <SheetContent size="lg">
           <SheetHeader>
             <div className="flex items-center justify-between gap-4 pr-8">
-              <SheetTitle>Run detail</SheetTitle>
+              <SheetTitle>{detailTitle}</SheetTitle>
               {detailRunId && (
                 <Link
                   to={resolveRoute(healthcheckRoutes.routes.historyRun, {
@@ -672,7 +688,7 @@ export const HealthCheckDrawer: React.FC<HealthCheckDrawerProps> = ({
                   className={cn(linkClass, "flex shrink-0 items-center gap-1 text-sm")}
                 >
                   Open in full history
-                  <ExternalLink className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden />
                 </Link>
               )}
             </div>
