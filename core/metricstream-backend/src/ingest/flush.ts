@@ -475,7 +475,7 @@ export function createMetricFlusher({
         streamId,
         ts: flushAt,
         type: "series_cap",
-        title: `Series cap reached (${config.seriesCap})`,
+        title: `Limit of ${config.seriesCap} series reached`,
         detail: {
           seriesCap: config.seriesCap,
           droppedSeries: outcome.droppedSeries,

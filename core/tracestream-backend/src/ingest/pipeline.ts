@@ -184,7 +184,7 @@ export function createIngestPipeline({
         streamId,
         at,
         type: "rate_limited",
-        title: `Ingest rate limit reached (${config.softRateLimitPerMinute}/min)`,
+        title: `Limit of ${config.softRateLimitPerMinute} steps per minute reached`,
         detail: { limitPerMinute: config.softRateLimitPerMinute, droppedSpans: limit.rejected },
       });
     }
@@ -196,7 +196,7 @@ export function createIngestPipeline({
         streamId,
         at,
         type: "span_bytes_exceeded",
-        title: `Span payloads dropped over ${config.maxSpanBytes} bytes`,
+        title: `Details of steps larger than ${config.maxSpanBytes} bytes were not stored`,
         detail: { maxSpanBytes: config.maxSpanBytes, droppedPayloads: payloadDropped },
       });
     }
@@ -416,7 +416,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "span_cap_exceeded",
-        title: `Span-per-trace cap reached (${config.maxSpansPerTrace})`,
+        title: `Limit of ${config.maxSpansPerTrace} steps per trace reached`,
         detail: { maxSpansPerTrace: config.maxSpansPerTrace, droppedSpans: spanCapDropped },
       });
     }
@@ -425,7 +425,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "service_cap_exceeded",
-        title: `Service cap reached (${config.serviceCap})`,
+        title: `Limit of ${config.serviceCap} services reached`,
         detail: { serviceCap: config.serviceCap, droppedServices },
       });
     }
@@ -434,7 +434,7 @@ export function createIngestPipeline({
         streamId,
         at: flushAt,
         type: "operation_cap_exceeded",
-        title: `Operation cap reached (${config.operationCapPerService}/service)`,
+        title: `Limit of ${config.operationCapPerService} operations per service reached`,
         detail: { operationCapPerService: config.operationCapPerService, droppedOperations },
       });
     }

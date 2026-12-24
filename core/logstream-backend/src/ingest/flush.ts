@@ -385,7 +385,7 @@ export async function detectSpike({
     ts: minuteStart,
     type: "spike",
     severityNumber: SEVERITY_NUMBER_FOR_BAND.error,
-    title: `Error spike: ${errorFatal} error+ lines in one minute`,
+    title: `Error spike: ${errorFatal} error lines in one minute`,
     detail: {
       errorFatalCount: errorFatal,
       threshold: Math.round(threshold),
