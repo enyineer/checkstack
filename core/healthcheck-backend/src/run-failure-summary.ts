@@ -1,11 +1,11 @@
 /**
  * One-line summary of why a health-check run failed, for the system hub's
- * failing list ("Assertion failed: statusCode equals 200", "connect
- * ECONNREFUSED"). Reads the STORED run result, which the executor has already
+ * failing list ("Assertion failed: statusCode equals 200", "connection
+ * refused": the words the runs use too). Reads the STORED run result, which the executor has already
  * masked (secret values replaced), so the summary carries no secret.
  */
 
-import { collectorErrorOf } from "@checkstack/healthcheck-common";
+import { collectorErrorOf, transportCause } from "@checkstack/healthcheck-common";
 
 export const RUN_FAILURE_SUMMARY_MAX = 200;
 
@@ -48,12 +48,12 @@ export function summarizeRunFailure({
   }
   for (const collector of collectors) {
     const error = nonEmptyString(collectorErrorOf(collector));
-    if (error) return truncate(error);
+    if (error) return truncate(transportCause({ message: error }) ?? error);
   }
 
   const message =
     nonEmptyString(result.error) ??
     nonEmptyString(metadata?.error) ??
     nonEmptyString(result.message);
-  return message ? truncate(message) : null;
+  return message ? truncate(transportCause({ message }) ?? message) : null;
 }

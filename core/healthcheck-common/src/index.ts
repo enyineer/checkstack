@@ -154,6 +154,7 @@ export {
   resultFieldName,
   storedCollectorEntries,
 } from "./run-explanation";
+export { transportCause } from "./transport-words";
 export {
   SQL_RESULT_GRID_MAX_ROWS,
   type TlsChainEntry,

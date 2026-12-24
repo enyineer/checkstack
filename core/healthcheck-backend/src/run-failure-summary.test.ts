@@ -32,12 +32,20 @@ describe("summarizeRunFailure", () => {
           },
         },
       }),
-    ).toBe("connect ECONNREFUSED");
+    ).toBe("connection refused");
+  });
+
+  it("says a runtime's own error text in the words of the runs", () => {
+    const error =
+      "ECONNREFUSED: Unable to connect. Is the computer able to access the url?";
+    expect(summarizeRunFailure({ result: { error } })).toBe(
+      "connection refused",
+    );
   });
 
   it("uses the run-level error, then metadata error, then message", () => {
     expect(summarizeRunFailure({ result: { error: "timeout" } })).toBe(
-      "timeout",
+      "no answer in time",
     );
     expect(
       summarizeRunFailure({ result: { metadata: { error: "dns failed" } } }),
