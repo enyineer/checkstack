@@ -1,4 +1,6 @@
 import "@checkstack/test-utils-frontend/setup";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import {
@@ -153,5 +155,14 @@ describe("health status-page contribution", () => {
       "statuspage.systemHealth",
       "statuspage.uptime",
     ]);
+  });
+});
+
+describe("the preview of the builder", () => {
+  it("lays rows out by the width of the block, not of the window (DEF-27)", () => {
+    const source = readFileSync(path.join(import.meta.dir, "HealthWidgets.tsx"), "utf8");
+    const row = source.slice(source.indexOf("const StatusRow"), source.indexOf("const NoSystems"));
+    expect(row).not.toMatch(/[" ](?:sm|md|lg|min-\[)/);
+    expect(row).toContain("@lg:flex-nowrap");
   });
 });

@@ -65,7 +65,7 @@ Visitors need no account and see only what you published. Every system has one s
 | **Maintenance** | Planned work is going on. |
 | **No data** | Nothing has been measured yet. |
 
-A missed SLO never changes a status here: it is your own target, and the system still works. If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
+A missed SLO on its own shows as **Degraded performance**, the same as inside Checkstack, and never as an outage. The page does not mention the SLO. If a visitor subscribes by email, they get a mail with a link to confirm the address, and the page tells them whether the link worked.
 
 ## Who can see and change a page
 

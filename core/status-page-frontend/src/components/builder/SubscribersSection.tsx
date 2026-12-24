@@ -24,7 +24,7 @@ import {
 /**
  * Compact, human-readable summary of a subscriber's scope for the admin list:
  * which categories and how many systems, e.g. "Incidents, Scheduled maintenance
- * · all systems" or "Health & status changes · 2 systems". A NULL categories /
+ * · all systems" or "Status changes · 2 systems". A NULL categories /
  * systemIds means the legacy "everything" scope.
  */
 function describeSubscriberScope({

@@ -34,7 +34,7 @@ export const Section: React.FC<{
     hideTitle={!label && !action}
     action={action}
   >
-    <div className="p-4 sm:p-5">{children}</div>
+    <div className="@container p-4 sm:p-5">{children}</div>
   </SectionCard>
 );
 

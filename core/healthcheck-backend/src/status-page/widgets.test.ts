@@ -24,6 +24,9 @@ import type { StatusKind } from "@checkstack/common";
 /** Per-system per-environment CHECKS status, as getBulkSystemHealthMatrix returns. */
 type MatrixEnvStatus = "healthy" | "degraded" | "unhealthy";
 
+/** The window the last uptime read asked for. */
+let lastRunStats: { startDate: Date; endDate: Date } | undefined;
+
 interface MockData {
   /** environmentId -> member system ids (catalog env->systems mapping). */
   envSystems: Record<string, string[]>;
@@ -176,7 +179,13 @@ function makeCtx(args: {
         ]),
       ),
     }),
-    getRunStats: async ({ systemId }: { systemId: string }) => {
+    getRunStats: async (input: {
+      systemId: string;
+      startDate: Date;
+      endDate: Date;
+    }) => {
+      const { systemId } = input;
+      lastRunStats = input;
       const pct = data.uptimePct?.[systemId] ?? 100;
       return {
         window: { start: "2026-07-01T00:00:00Z", end: "2026-07-02T00:00:00Z" },
@@ -595,6 +604,19 @@ describe("health widgets - what a visitor may read", () => {
     })) as { currentStatus: string; bars: Array<{ status: string }> };
     expect(result.bars.at(-1)?.status).toBe("major_outage");
     expect(result.currentStatus).toBe("operational");
+  });
+});
+
+describe("the days of the uptime block", () => {
+  test("are whole UTC days that end with today", async () => {
+    await widgetsById()
+      .get("uptime")!
+      .resolvePublic({
+        config: { systemId: "prod-sys", days: 7 },
+        ctx: { ...makeCtx({ data: DATA }), now: new Date("2026-12-24T09:39:00Z") },
+      });
+    expect(lastRunStats?.startDate.toISOString()).toBe("2026-12-18T00:00:00.000Z");
+    expect(lastRunStats?.endDate.toISOString()).toBe("2026-12-25T00:00:00.000Z");
   });
 });
 

@@ -15,7 +15,7 @@ import {
   PublicStatusPill,
   Section,
   publicStatusStyle,
-  shortDate,
+  utcDay,
 } from "@checkstack/status-page-frontend/public-kit";
 
 /**
@@ -42,9 +42,10 @@ const percent = (value: number) =>
   formatPercent(value, { alreadyPercent: true, fractionDigits: 2 });
 
 /**
- * One system. Side by side from a tablet on, with fixed columns so numbers and
- * words line up from row to row; on a phone the name has its own line when it
- * needs one. The status is said once, in the pill.
+ * One system. Side by side where the block is wide enough, with fixed columns so
+ * numbers and words line up from row to row; else the name has its own line. It
+ * follows the BLOCK, not the window: the builder draws it in a narrow preview.
+ * The status is said once, in the pill.
  */
 const StatusRow: React.FC<{
   label: string;
@@ -53,16 +54,16 @@ const StatusRow: React.FC<{
   /** Another row of the list has an uptime, so the column stays reserved. */
   uptimeColumn?: boolean;
 }> = ({ label, status, uptimePct, uptimeColumn = false }) => (
-  <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 sm:flex-nowrap">
-    <span className="min-w-0 grow basis-full text-sm font-medium text-foreground [overflow-wrap:anywhere] min-[420px]:basis-0">
+  <li className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0 @lg:flex-nowrap">
+    <span className="min-w-0 grow basis-full text-sm font-medium text-foreground [overflow-wrap:anywhere] @lg:basis-0">
       {label}
     </span>
     {uptimeColumn && (
-      <span className="order-last text-sm tabular-nums text-muted-foreground sm:order-none sm:w-32 sm:shrink-0 sm:text-right">
+      <span className="order-last text-sm tabular-nums text-muted-foreground @lg:order-none @lg:w-32 @lg:shrink-0 @lg:text-right">
         {uptimePct !== undefined && `${percent(uptimePct)} uptime`}
       </span>
     )}
-    <span className="shrink-0 sm:w-48">
+    <span className="shrink-0 @lg:w-48">
       <PublicStatusPill status={status} />
     </span>
   </li>
@@ -153,7 +154,7 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
           <div className="mb-4">
             <StatTile
               variant="plain"
-              label={`Uptime from ${shortDate(first.date)} to ${shortDate(last.date)}`}
+              label={`Uptime from ${utcDay(first.date)} to ${utcDay(last.date)}`}
               value={percent(data.uptimePct)}
             />
           </div>
@@ -161,7 +162,7 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
           <div className="rounded-md bg-surface-inset p-1">
             <div className="flex h-10 items-stretch gap-px sm:gap-[3px]">
               {bars.map((bar, i) => {
-                const text = `${shortDate(bar.date)}: ${percent(bar.uptimePct)} uptime, ${PUBLIC_STATUS_WORD[bar.status].toLowerCase()}`;
+                const text = `${utcDay(bar.date)}: ${percent(bar.uptimePct)} uptime, ${PUBLIC_STATUS_WORD[bar.status].toLowerCase()}`;
                 return (
                   <div
                     key={i}
@@ -175,8 +176,8 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
             </div>
           </div>
           <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
-            <span>{shortDate(first.date)}</span>
-            <span>{shortDate(last.date)}</span>
+            <span>{utcDay(first.date)}</span>
+            <span>{utcDay(last.date)}</span>
           </div>
         </>
       ) : (

@@ -380,7 +380,7 @@ const banner = defineWidgetType({
   })),
   subscriptionCategory: {
     id: "health",
-    label: "Health & status changes",
+    label: "Status changes",
     defaultEnabled: false,
   },
   resolveScopedSystems: async ({ config, ctx }) =>
@@ -448,7 +448,7 @@ const systemHealth = defineWidgetType({
   })),
   subscriptionCategory: {
     id: "health",
-    label: "Health & status changes",
+    label: "Status changes",
     defaultEnabled: false,
   },
   publicSystemLabels: ({ config }) => systemHealthPublicLabels({ config }),
@@ -539,7 +539,7 @@ const groupStatus = defineWidgetType({
   })),
   subscriptionCategory: {
     id: "health",
-    label: "Health & status changes",
+    label: "Status changes",
     defaultEnabled: false,
   },
   resolveScopedSystems: async ({ config, ctx }) =>
@@ -589,7 +589,7 @@ const uptime = defineWidgetType({
   })),
   subscriptionCategory: {
     id: "health",
-    label: "Health & status changes",
+    label: "Status changes",
     defaultEnabled: false,
   },
   resolveScopedSystems: async ({ config, ctx }) =>
@@ -617,7 +617,9 @@ const uptime = defineWidgetType({
     if (visible && !visible.has(c.systemId)) {
       return { label, uptimePct: 0, bars: [] };
     }
-    const end = new Date();
+    // Whole UTC days, today included, so one bar is one day and carries its name.
+    const end = new Date(ctx.now);
+    end.setUTCHours(24, 0, 0, 0);
     const start = new Date(end.getTime() - c.days * 86_400_000);
     const stats = await ctx.rpcClient.forPlugin(HealthCheckApi).getRunStats({
       systemId: c.systemId,

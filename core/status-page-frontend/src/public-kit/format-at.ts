@@ -49,6 +49,17 @@ export const formatAtRange = ({ from, to }: { from: string; to: string }) => {
   return `${startText} to ${time}`;
 };
 
+/**
+ * The name of a UTC day ("Jul 1"), the same for every visitor: the daily bars
+ * are counted per UTC day, so another zone would name the day before or after.
+ */
+export const utcDay = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+
 /** Short month + day in the viewer's display zone (`Jul 1`). */
 export const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, {

@@ -128,8 +128,9 @@ async function expectAllWidgets({ page }: { page: Page }): Promise<void> {
   await expect(page.getByRole("heading", { name: PAGE_TITLE })).toBeVisible({
     timeout: NAV,
   });
-  // banner (healthcheck): the rollup of the three systems (one is down)
-  await expect(page.getByText("Partial outage", { exact: true })).toBeVisible();
+  // banner (healthcheck): the rollup of the three systems (one is down), and the
+  // group, of which one of two members is down
+  await expect(page.getByText("Partial outage", { exact: true })).toHaveCount(2);
   // systemHealth (healthcheck): one row per system, with uptime
   const health = page.locator("section", { hasText: "Systems health" });
   await expect(health.getByText(HEALTHY)).toBeVisible({ timeout: NAV });

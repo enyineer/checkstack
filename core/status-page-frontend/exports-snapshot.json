@@ -47,7 +47,8 @@
       "publicStatusStyle": "function",
       "shortDate": "const",
       "useDocumentTitle": "function",
-      "usePublicMentions": "function"
+      "usePublicMentions": "function",
+      "utcDay": "const"
     }
   },
   "patterns": []

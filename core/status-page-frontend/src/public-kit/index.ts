@@ -22,7 +22,7 @@ export {
   type PublicUpdate,
   type StatusChangePresenter,
 } from "./UpdatesTimeline";
-export { formatAt, formatAtRange, shortDate } from "./format-at";
+export { formatAt, formatAtRange, shortDate, utcDay } from "./format-at";
 export {
   // Kept under its published name: other plugins' detail pages import `BackLink`.
   PublicBackLink as BackLink,

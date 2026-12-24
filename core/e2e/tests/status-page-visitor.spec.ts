@@ -6,8 +6,8 @@ import { seedPublishedStatusPage } from "./support/status-page-seed";
 
 /**
  * What a visitor without an account learns from a public status page:
- *  - a missed SLO is the owner's business, so a system that works stays
- *    "Operational" there,
+ *  - a missed SLO is "Degraded performance", never an outage, and the page does
+ *    not say that there is an SLO,
  *  - a subscription is only confirmed when the server confirmed it, whatever the
  *    link in the mail or the connection does,
  *  - an error never shows a word the server said.
@@ -53,7 +53,7 @@ async function visitor({ browser, baseURL }: { browser: Browser; baseURL: string
 }
 
 test.describe("a public status page as a visitor sees it", () => {
-  test("a missed SLO never makes a working system look bad", async ({ browser, request, baseURL }) => {
+  test("a missed SLO never makes a working system look down", async ({ browser, request, baseURL }) => {
     const system = await call<{ id: string }>(request, "catalog/createSystem", { name: SYSTEM });
     await call(request, "healthcheck/createAndAssign", {
       configuration: {
@@ -114,19 +114,22 @@ test.describe("a public status page as a visitor sees it", () => {
         { timeout: 90_000, intervals: [2000] },
       )
       .toMatch(/slo/i);
-    // Its first check ran, so there is something to be operational about.
+    // Its first check ran and passed: nothing is down right now.
     await expect
       .poll(
         async () =>
           JSON.stringify(await call(request, "statuspage/getPublishedStatusPage", { slug: SLUG })),
         { timeout: 90_000, intervals: [2000] },
       )
-      .toMatch(/"status":"(?!unknown)/);
+      .toContain('"status":"degraded"');
 
     const page = await visitor({ browser, baseURL: String(baseURL) });
     await page.goto(`/statuspage/view/${SLUG}`, { waitUntil: "domcontentloaded" });
-    await expect(page.getByText("All systems operational")).toBeVisible({ timeout: NAV });
-    await expect(page.getByText("Operational", { exact: true })).toBeVisible();
+    // The overall line and the system's own row.
+    await expect(page.getByText("Degraded performance", { exact: true })).toHaveCount(2, {
+      timeout: NAV,
+    });
+    await expect(page.getByText(/outage/i)).toHaveCount(0);
     await expect(page.getByText(/SLO|breach|target|budget/i)).toHaveCount(0);
     await page.context().close();
   });

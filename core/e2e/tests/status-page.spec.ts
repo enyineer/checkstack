@@ -115,7 +115,7 @@ test.describe("Status pages", () => {
       await expect(blockSelect).toContainText("Heading", { timeout: 10_000 });
     }).toPass({ timeout: 60_000 });
 
-    const addBlockButton = page.getByRole("button", { name: "Add" });
+    const addBlockButton = page.getByRole("button", { name: "Add", exact: true });
     await expect(addBlockButton).toBeEnabled();
     await addBlockButton.click();
 

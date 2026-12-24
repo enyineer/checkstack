@@ -12,11 +12,13 @@ function bar({
   onSave = () => {},
   onJump = () => {},
   publish,
+  summary,
 }: {
   dirty?: boolean;
   onSave?: () => void;
   onJump?: (anchor: string) => void;
   publish?: React.ReactNode;
+  summary?: string[];
 } = {}) {
   return (
     <EditorSaveBar
@@ -27,6 +29,7 @@ function bar({
       onSave={onSave}
       onJump={onJump}
       publish={publish}
+      {...(summary ? { summary } : {})}
     />
   );
 }
@@ -65,5 +68,13 @@ describe("EditorSaveBar slots", () => {
   it("draws the page's publish button last", () => {
     const view = render(bar({ publish: <button type="button">Publish</button> }));
     expect(view.getAllByRole("button").at(-1)?.textContent).toBe("Publish");
+  });
+
+  it("gives the summary its own row while the bar has no room next to the publish button", () => {
+    const classOf = (publish?: React.ReactNode) =>
+      render(bar({ summary: ["Saves your draft"], publish }))
+        .getAllByText("Saves your draft").at(-1)?.parentElement?.className;
+    expect(classOf(<button type="button">Publish</button>)).not.toContain("sm:basis-0");
+    expect(classOf()).toContain("sm:basis-0");
   });
 });
