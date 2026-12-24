@@ -1,6 +1,7 @@
 import "@checkstack/test-utils-frontend/setup";
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
+  act,
   cleanup,
   fireEvent,
   guestPersona,
@@ -123,7 +124,14 @@ describe("Public status page", () => {
 describe("subscribing by email", () => {
   const submit = async ({ view, email }: { view: Awaited<ReturnType<typeof open>>; email: string }) => {
     const field = await view.findByLabelText(/^Email/);
-    fireEvent.input(field, { target: { value: email } });
+    // Under Bun, react-dom loads before happy-dom registers, so React sees a
+    // value change on keyup: focus first and finish with a keyup.
+    act(() => {
+      field.focus();
+      fireEvent.focusIn(field);
+    });
+    fireEvent.change(field, { target: { value: email } });
+    fireEvent.keyUp(field);
     fireEvent.click(view.getByRole("button", { name: "Subscribe" }));
   };
 

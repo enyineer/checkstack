@@ -5,7 +5,6 @@ import {
   EditorSaveBar,
   EditorSection,
   Input,
-  Label,
   PageLayout,
   Panel,
   ResourcePicker,
@@ -23,7 +22,7 @@ import {
   useApi,
   usePluginClient,
 } from "@checkstack/frontend-api";
-import { extractErrorMessage, resolveRoute } from "@checkstack/common";
+import { resolveRoute, userFacingErrorText } from "@checkstack/common";
 import {
   StatusPageApi,
   statusPageAccess,
@@ -70,6 +69,8 @@ export const StatusPageCreatePage: React.FC = () => {
   const [draft, setDraft] = useState<StatusPageCreateDraft>(EMPTY_CREATE_DRAFT);
   // The slug follows the title UNTIL the user edits the slug themselves.
   const [slugEdited, setSlugEdited] = useState(false);
+  // Fields say what is wrong from the first attempt on.
+  const [attempted, setAttempted] = useState(false);
   const [results, setResults] = useState<EditorSaveResult[]>([]);
   const patch = (next: Partial<StatusPageCreateDraft>) =>
     setDraft((current) => ({ ...current, ...next }));
@@ -102,6 +103,7 @@ export const StatusPageCreatePage: React.FC = () => {
 
   const save = async () => {
     if (createMutation.isPending) return;
+    setAttempted(true);
     const first = issues[0];
     if (first) {
       editor.jumpTo(first.anchor);
@@ -118,7 +120,7 @@ export const StatusPageCreatePage: React.FC = () => {
           key: "create",
           label: "Create status page",
           ok: false,
-          message: extractErrorMessage(error, "Could not create the status page"),
+          message: userFacingErrorText({ error }),
         },
       ]);
     }
@@ -130,6 +132,9 @@ export const StatusPageCreatePage: React.FC = () => {
       navigate(resolveRoute(statusPageRoutes.routes.list));
     }
   };
+
+  const errorOf = (fieldId: string) =>
+    attempted ? issues.find((issue) => issue.anchor === fieldId)?.message : undefined;
 
   const envCount = draft.publishedEnvironmentIds.length;
 
@@ -149,7 +154,12 @@ export const StatusPageCreatePage: React.FC = () => {
           summary={draft.title ? `${draft.title} at ${publicPath}` : `New page at ${publicPath}`}
         >
           <FormGrid>
-            <FormRow label="Title" htmlFor={CREATE_FIELD_IDS.title}>
+            <FormRow
+              label="Title"
+              htmlFor={CREATE_FIELD_IDS.title}
+              required
+              error={errorOf(CREATE_FIELD_IDS.title)}
+            >
               <Input
                 id={CREATE_FIELD_IDS.title}
                 value={draft.title}
@@ -161,7 +171,13 @@ export const StatusPageCreatePage: React.FC = () => {
                 placeholder="Acme Status"
               />
             </FormRow>
-            <FormRow label="Address" htmlFor={CREATE_FIELD_IDS.slug} hint="Filled in from the title until you change it.">
+            <FormRow
+              label="Address"
+              htmlFor={CREATE_FIELD_IDS.slug}
+              required
+              hint="Filled in from the title until you change it."
+              error={errorOf(CREATE_FIELD_IDS.slug)}
+            >
               <Input
                 id={CREATE_FIELD_IDS.slug}
                 value={draft.slug}
@@ -189,13 +205,11 @@ export const StatusPageCreatePage: React.FC = () => {
           description="Which environments the page reports on. You can change this later in the builder."
           summary={environmentsSummary({ count: envCount })}
         >
-          <div className="space-y-1.5">
-            <Label htmlFor={CREATE_FIELD_IDS.environments}>Visible environments</Label>
-            <p className="text-xs text-muted-foreground">
-              Leave empty to show all environments. When set, the page shows
-              status, incidents, maintenance and uptime only for systems in the
-              selected environments.
-            </p>
+          <FormRow
+            label="Visible environments"
+            htmlFor={CREATE_FIELD_IDS.environments}
+            hint="Leave empty to show all environments. When set, the page shows status, incidents, maintenance and uptime only for systems in the selected environments."
+          >
             <ResourcePicker
               id={CREATE_FIELD_IDS.environments}
               mode="multiple"
@@ -213,7 +227,7 @@ export const StatusPageCreatePage: React.FC = () => {
               search={environmentSource.search}
               resolveSelected={environmentSource.resolveSelected}
             />
-          </div>
+          </FormRow>
         </EditorSection>
 
         <EditorSection

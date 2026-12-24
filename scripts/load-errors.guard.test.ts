@@ -41,9 +41,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
   "W2-H": [
     "core/dashboards-frontend/src/components/CreateDashboardDialog.tsx",
   ],
-  "W2-I": [
-    "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
-  ],
   "W2-K": [
     "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",
     "core/notification-frontend/src/components/team/TeamChannelSetupForm.tsx",
@@ -105,10 +102,6 @@ const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   ],
   "W2-H": [
     "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",
-  ],
-  "W2-I": [
-    "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",
-    "core/status-page-frontend/src/pages/StatusPagesListPage.tsx",
   ],
   "W2-K": [
     "core/integration-frontend/src/pages/ConnectionEditorPage.tsx",

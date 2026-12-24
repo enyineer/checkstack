@@ -332,7 +332,7 @@ export class StatusPageService {
   private async assertSlugFree(slug: string, exceptId?: string): Promise<void> {
     if (await this.isSlugTaken({ slug, exceptId })) {
       throw new ORPCError("CONFLICT", {
-        message: `The slug "${slug}" is already in use.`,
+        message: `The address "${slug}" is already in use.`,
       });
     }
   }

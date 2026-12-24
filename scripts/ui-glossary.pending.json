@@ -106,17 +106,6 @@
       "entity": 2
     }
   },
-  "W2-I": {
-    "core/status-page-backend/src/ai/draft-validation.ts": {
-      "resource": 1
-    },
-    "core/status-page-backend/src/layout-validation.ts": {
-      "object": 1
-    },
-    "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx": {
-      "instance": 1
-    }
-  },
   "W2-K": {
     "core/notification-common/src/capabilities.ts": {
       "strategies": 1
