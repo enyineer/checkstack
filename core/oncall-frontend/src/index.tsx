@@ -101,8 +101,9 @@ export default createFrontendPlugin({
     ext.slot(SystemRailSectionsSlot, {
       id: "system-rail.oncall",
       reads: [oncallContract.whoIsOnCallForSystem],
-      // The link to open alerts and the alert button are enrichments.
-      optionalReads: [oncallContract.listPages],
+      // The link to open alerts and the alert button (whose question names
+      // the system) are enrichments.
+      optionalReads: [oncallContract.listPages, CatalogApi.contract.getSystem],
       load: () =>
         import("./components/OnCallCard").then((m) => ({
           default: m.SystemOnCallRailSection,
@@ -112,7 +113,10 @@ export default createFrontendPlugin({
     // "Alert the people on call" in the problem page header, and on an incident page.
     ext.slot(ProblemActionsSlot, {
       id: "problem-actions.page-oncall",
-      optionalReads: [oncallContract.whoIsOnCallForSystem],
+      optionalReads: [
+        oncallContract.whoIsOnCallForSystem,
+        CatalogApi.contract.getSystem,
+      ],
       load: () =>
         import("./components/PageOnCallSlots").then((m) => ({
           default: m.ProblemPageOnCallAction,
@@ -120,7 +124,10 @@ export default createFrontendPlugin({
     }),
     ext.slot(IncidentActionsSlot, {
       id: "incident-details.page-oncall",
-      optionalReads: [oncallContract.whoIsOnCallForSystem],
+      optionalReads: [
+        oncallContract.whoIsOnCallForSystem,
+        CatalogApi.contract.getSystem,
+      ],
       load: () =>
         import("./components/PageOnCallSlots").then((m) => ({
           default: m.IncidentPageOnCallAction,

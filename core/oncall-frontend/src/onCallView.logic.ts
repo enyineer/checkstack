@@ -1,3 +1,4 @@
+import { countLabel } from "@checkstack/common";
 import type {
   OnCallResult,
   OnCallUser,
@@ -13,7 +14,7 @@ export function nameList({ names }: { names: readonly string[] }): string {
   const unique = [...new Set(names)];
   if (unique.length <= 1) return unique[0] ?? "";
   if (unique.length > 3) {
-    return `${unique.slice(0, 2).join(", ")} and ${unique.length - 2} others`;
+    return `${unique.slice(0, 2).join(", ")} and ${countLabel({ count: unique.length - 2, singular: "other" })}`;
   }
   return `${unique.slice(0, -1).join(", ")} and ${unique.at(-1)}`;
 }
