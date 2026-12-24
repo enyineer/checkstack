@@ -208,7 +208,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
     ? `this run (${formatters.dateTimeSeconds(run.timestamp)})`
     : compareRunId
       ? "the marked run"
-      : "the last passed run";
+      : "the last good run";
 
   return (
     <div className="space-y-4">
@@ -236,7 +236,7 @@ export const RunDetailPanel: React.FC<RunDetailPanelProps> = ({
                 ? "Hide comparison"
                 : compareRunId
                   ? "Compare with marked run"
-                  : "Compare with last passed run"}
+                  : "Compare with last good run"}
             </Button>
           )}
           {prevNext && (

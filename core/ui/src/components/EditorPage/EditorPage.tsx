@@ -98,7 +98,13 @@ export function EditorSection({
       aria-labelledby={`${anchor}-title`}
       className="scroll-mt-20 rounded-lg border border-border bg-card"
     >
-      <header className="flex flex-wrap items-start gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap">
+      <header
+        className={cn(
+          "flex flex-wrap gap-x-3 gap-y-3 px-5 py-4 sm:flex-nowrap",
+          // A title alone stands level with its toggle.
+          (open ? description : summary) ? "items-start" : "items-center",
+        )}
+      >
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {/* Focusable (not tabbable): a jump moves focus here. */}

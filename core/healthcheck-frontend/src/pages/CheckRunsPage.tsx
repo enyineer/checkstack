@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import {
   accessApiRef,
   readyData,
@@ -7,14 +7,13 @@ import {
   usePluginClient,
   wrapInSuspense,
 } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
   healthCheckResourceTypes,
   healthcheckRoutes,
 } from "@checkstack/healthcheck-common";
-import { BackLink, PageLayout } from "@checkstack/ui";
+import { PageLayout } from "@checkstack/ui";
 import { HealthCheckApi } from "../api";
 import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
 
@@ -25,7 +24,6 @@ import { HealthCheckRunsPanel } from "../components/HealthCheckRunsPanel";
  */
 function CheckRunsPageContent() {
   const { configId = "" } = useParams<{ configId: string }>();
-  const navigate = useNavigate();
   const accessApi = useApi(accessApiRef);
   const healthCheckClient = usePluginClient(HealthCheckApi);
   // The same manager capability as the run history pages: a team grant on a
@@ -50,11 +48,6 @@ function CheckRunsPageContent() {
       subtitle="Every run of this health check on every system it runs on, newest first."
       loading={loading}
       allowed={allowed}
-      actions={
-        <BackLink onClick={() => navigate(resolveRoute(healthcheckRoutes.routes.edit, { configId }))}>
-          Back to the health check
-        </BackLink>
-      }
     >
       <HealthCheckRunsPanel configurationId={configId} />
     </PageLayout>
