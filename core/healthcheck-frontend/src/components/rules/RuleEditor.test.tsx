@@ -21,7 +21,7 @@ const render = (props: Partial<Parameters<typeof RuleEditor>[0]> & { value: Asse
 describe("RuleEditor", () => {
   it("explains the empty state and offers the recommended rules", () => {
     const html = render({ value: [], defaults: [{ id: "d", field: "statusCode", operator: "lessThan", value: 400 }] });
-    expect(html).toContain("No rules: a run is healthy as long as the check completes.");
+    expect(html).toContain("No rules: a run passes as long as the check completes.");
     expect(html).toContain("Use the recommended rules");
     expect(html).toContain("Add rule");
     expect(render({ value: [] })).not.toContain("Use the recommended rules");

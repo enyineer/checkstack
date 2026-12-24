@@ -376,7 +376,7 @@ export function RuleEditor({
     return (
       <div className="space-y-2" data-rule-editor={idPrefix}>
         <Panel padding="lg" className="border-dashed text-sm">
-          <p className="text-muted-foreground">No rules: a run is healthy as long as the check completes.</p>
+          <p className="text-muted-foreground">No rules: a run passes as long as the check completes.</p>
           {!readOnly && (
             <div className="mt-3 flex flex-wrap gap-2">
               {defaults && defaults.length > 0 && (

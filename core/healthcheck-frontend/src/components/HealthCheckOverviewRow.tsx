@@ -74,7 +74,7 @@ export interface HealthCheckOverviewItem {
  * successful run. `undefined` timestamp means the row has never succeeded.
  */
 export function formatLastHealthy(date: Date | undefined): string {
-  if (!date) return "Never healthy";
+  if (!date) return "Never passed";
   return `Up until ${formatRelativeTime(date)}`;
 }
 
@@ -154,7 +154,7 @@ export const HealthCheckOverviewRow: React.FC<{
         {/* Phone: the figures that the wide layout shows in columns. */}
         {historyLength > 0 && (
           <span className="text-xs tabular-nums text-muted-foreground sm:hidden">
-            {healthyCount}/{historyLength} healthy
+            {healthyCount}/{historyLength} passed
             {item.lastRunAt
               ? ` · last run ${formatRelativeTime(item.lastRunAt)}`
               : ""}
@@ -175,7 +175,7 @@ export const HealthCheckOverviewRow: React.FC<{
             className="text-xs leading-none text-muted-foreground"
             title={
               item.lastSuccessfulRunAt
-                ? `Last healthy run: ${formatDateTime(item.lastSuccessfulRunAt)}`
+                ? `Last passed run: ${formatDateTime(item.lastSuccessfulRunAt)}`
                 : "No successful run recorded yet"
             }
           >

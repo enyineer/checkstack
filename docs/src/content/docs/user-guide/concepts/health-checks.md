@@ -379,7 +379,7 @@ Every surface that explains a run (the headline, the run list, the rule filter a
 
 A pattern-occurrence run also records the evidence: the pattern itself, the latest line it matched (recognized credentials such as API keys and tokens are redacted, at most 500 characters) and when that line arrived. Runs recorded before this evidence existed still open and are named from the pattern the check currently watches, so an old run reads by its real pattern rather than `Pattern occurrence #2`.
 
-- **Compare with last healthy run** (or **Compare with marked run** for one you marked with `x`) says in one sentence how the two runs differ (result and total time), then lists changed values, headers and rules that flipped. The last healthy run is the one from the same location and environment.
+- **Compare with last passed run** (or **Compare with marked run** for one you marked with `x`) says in one sentence how the two runs differ (result and total time), then lists changed values, headers and rules that flipped. The last healthy run is the one from the same location and environment.
 - **Run again** runs the check once now with its saved configuration and shows the result next to the stored run. Nothing is stored; **Back to stored run** returns to it.
 
 In the health check editor, **Test now** runs the draft once, without saving, and shows the result in the same viewer. Click a value to see the rule it would add (for example "Status code is 503") and add it to its check item's rules.
