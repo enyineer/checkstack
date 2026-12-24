@@ -132,9 +132,11 @@ describe("ApiDocsPage reads", () => {
     act(() => group.click());
     const name = await view.findByText("updateSystemContacts");
     const classes = name.className.split(" ");
-    // `truncate` only from `sm` up; the wrapper takes the whole first line below it.
+    // Below `sm` the button takes the whole first line and the badges wrap under it.
     expect(classes).not.toContain("truncate");
     expect(classes).toContain("sm:truncate");
-    expect(name.closest(".basis-full")).not.toBeNull();
+    const row = name.closest("button");
+    expect(row?.className.split(" ")).toContain("basis-full");
+    expect(row?.parentElement?.className.split(" ")).toContain("flex-wrap");
   });
 });

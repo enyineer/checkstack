@@ -205,7 +205,7 @@ const PAGES: readonly GuardedPage[] = [
         timeout: NAV_TIMEOUT,
       });
     },
-    expectGroup: "Client",
+    expectGroup: "AI tool",
   },
   { name: "home", path: "/", ready: heading },
   { name: "settings", path: "/settings", ready: heading },

@@ -84,11 +84,12 @@ function EndpointRow({
   return (
     <Disclosure
       variant="row"
+      // Beside the badges, the name of a call shrank to a letter on a phone.
+      stackTrailing
       open={open}
       onOpenChange={onToggle}
       label={
-        // On a phone the name has its own line: beside the badges it shrank to a letter.
-        <span className="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-2 sm:basis-0">
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <MethodChip method={endpoint.method} />
           <span className="flex min-w-0 flex-1 flex-col">
             <code

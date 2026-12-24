@@ -792,7 +792,7 @@ const Disclosure: React.FC<DisclosureProps>
 
 ### DisclosureProps
 ```ts
-interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; }
+interface DisclosureProps extends Omit<React.HTMLAttributes<HTMLDivElement>, "title"> { label: React.ReactNode; summary?: React.ReactNode; open?: boolean; defaultOpen?: boolean; onOpenChange?: (open: boolean) => void; disabled?: boolean; keepMounted?: boolean; variant?: "inline" | "row"; trailing?: React.ReactNode; stackTrailing?: boolean; }
 ```
 
 ### DistributionBar
