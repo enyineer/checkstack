@@ -32,7 +32,7 @@ const AuthApi: ClientDefinition<{ listOAuthClients: ContractProcedureBuilderWith
 
 ### AutomationApi
 ```ts
-const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=55369 sha1=cdbd28fcf126]
+const AutomationApi: ClientDefinition<{ getRunRetentionSettings: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodType<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }, z.core.$ZodTypeInternals<{ enabled: boolean; retentionDays: number; }, { enabled: boolean; retentionDays: number; }>>, ErrorMap, ResolvedProcedureMeta<{ userType: "user"; a ...[len=57195 sha1=e2ae63e561ee]
 ```
 
 ### BackstageApi

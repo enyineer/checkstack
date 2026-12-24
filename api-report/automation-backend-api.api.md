@@ -442,7 +442,7 @@ const automationFilterExtensionPoint: ExtensionPoint<AutomationFilterExtensionPo
 
 ### automationHooks
 ```ts
-const automationHooks: { readonly runChanged: Hook<{ runId: string; contextKey: string; }>; }
+const automationHooks: { readonly runChanged: Hook<{ runId: string; contextKey: string | null; systemIds?: string[] | undefined; }>; }
 ```
 
 ### automationOutcomeExtensionPoint

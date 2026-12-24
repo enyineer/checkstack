@@ -3735,6 +3735,11 @@ function resolveEffectiveStatuses<TStatus extends string>(statusChanges: Readonl
 function resolveIntlZone({ preference, }: { preference: TimeZonePreference; }): string | undefined
 ```
 
+### resolveLocalResources
+```ts
+function resolveLocalResources({ items, ids, }: { items: readonly PickableResource[]; ids: readonly string[]; }): SelectedResource[]
+```
+
 ### resolveSystemLabel
 ```ts
 function resolveSystemLabel({ systems, systemId, }: { systems: ReadonlyArray<{ id: string; name: string; }>; systemId: string; }): string
