@@ -65,6 +65,23 @@ async function createServiceAccount({
 }
 
 test.describe("automations", () => {
+  // A started server registers the actions of catalog, health check and
+  // maintenance only after automation is ready, and once left these three out.
+  test("a started server offers the templates whose actions come last", async ({ page }) => {
+    const response = await page.request.post("/api/automation/listAutomationTemplates", {
+      data: { json: {} },
+    });
+    expect(response.status()).toBe(200);
+    const { json }: { json: { items: { id: string }[] } } = await response.json();
+    expect(json.items.map((template) => template.id)).toEqual(
+      expect.arrayContaining([
+        "catalog.record-last-incident-on-systems",
+        "maintenance.extend-maintenance-to-dependent-system",
+        "healthcheck.recheck-after-maintenance-or-incident",
+      ]),
+    );
+  });
+
   test("create page blocks save without a trigger", async ({ page }) => {
     // `/automations/new` is the template picker; the blank editor lives at
     // `/automations/new/blank`. Deep-link straight to the editor under test.

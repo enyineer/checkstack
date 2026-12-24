@@ -14,7 +14,7 @@ import {
 import { ServiceRegistry } from "../core/backend/src/services/service-registry.ts";
 import { coreServices, type AuthService, type AuthUser } from "../core/backend-api/src/index.ts";
 import { hostServices, type HostEventBus } from "../core/backend-api/src/host.ts";
-import { createAuthRouter, type AuthDatabase } from "../core/auth-backend/src/router.ts";
+import { createAuthRouter } from "../core/auth-backend/src/router.ts";
 import { fixtureRegistry } from "../core/auth-backend/src/test-strategies.ts";
 import { pluginMetadata } from "../core/auth-common/src/index.ts";
 import { createMockRpcContext } from "../core/test-utils-backend/src/index.ts";
@@ -24,6 +24,8 @@ type WebApp = Parameters<typeof registerApiRoute>[0];
 const { Hono }: { Hono: new () => WebApp } = await import(
   Bun.resolveSync("hono", path.resolve(import.meta.dir, "../core/backend"))
 );
+
+type AuthDatabase = Parameters<typeof createAuthRouter>[0];
 
 /** Every query fails the way node-postgres fails when no connection gets free. */
 function timedOutDatabase(): { db: AuthDatabase; queries: () => number } {
@@ -74,6 +76,7 @@ function serverFor({ user }: { user: AuthUser | undefined }) {
     async () => {},
     {
       get: async () => undefined,
+      getMany: async () => new Map(),
       getRedacted: async () => undefined,
       set: async () => {},
       delete: async () => {},
