@@ -4147,12 +4147,8 @@ export const createAuthRouter = (
       // These configurations are stored in the auth-backend's scope
       const config = await configService.get({ id: strategy.id, config: strategy.config });
 
-      if (!config) {
-        throw notFound({
-          what: "Configuration",
-          message: `Configuration not found for strategy ${strategy.id}`,
-        });
-      }
+      // Never set up: nobody can sign in with it, whatever the switch says.
+      if (!config) return { config: {}, enabled: false };
 
       // The admin's enable toggle: strategies MUST refuse to mint sessions
       // when disabled. Same resolution as the login page (`getEnabledStrategies`)

@@ -171,7 +171,7 @@ describeItService("ldap", "LDAP sign-in against OpenLDAP (real plugin handler)",
   it("refuses to sign anyone in while the strategy is disabled", async () => {
     state.enabled = false;
     const response = await login({ username: "alice", password: ldap.users.alice.password });
-    expect(errorOf(response)).toContain("not enabled");
+    expect(errorOf(response)).toContain("turned off");
     expect(state.upserts).toHaveLength(0);
   });
 

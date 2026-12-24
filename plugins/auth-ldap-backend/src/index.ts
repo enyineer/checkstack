@@ -881,7 +881,7 @@ export default createBackendPlugin({
             const { config: rawConfig, enabled } =
               await authClient.getOwnStrategyConfig();
             if (!enabled) {
-              return redirectToAuthError({ message: "LDAP authentication is not enabled" });
+              return redirectToAuthError({ message: "Sign-in with LDAP is turned off." });
             }
             const ldapConfig = ldapConfigV6.parse(rawConfig);
 

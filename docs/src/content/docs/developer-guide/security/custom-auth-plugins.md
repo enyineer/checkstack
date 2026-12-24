@@ -127,7 +127,7 @@ These `AuthApi` service procedures are scoped to `auth-*` plugins:
 
 ```ts
 const { config, enabled } = await authClient.getOwnStrategyConfig();
-if (!enabled) return redirectToAuthError({ message: "Strategy is not enabled" });
+if (!enabled) return redirectToAuthError({ message: "Sign-in with Acme is turned off." });
 
 const { allowed } = await authClient.checkLoginThrottle({ subject: username });
 if (!allowed) return redirectToAuthError({ message: "Too many failed sign-in attempts. Please wait a few minutes and try again." });

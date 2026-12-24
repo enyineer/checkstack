@@ -16,12 +16,8 @@ beforeAll(async () => {
     apis: [
       mockApi(AuthApi, {
         getOwnStrategyConfig: async () => ({
-          config: {
-            spEntityId: "checkstack",
-            idpEntityId: "idp",
-            idpSingleSignOnUrl: "https://idp.example/sso",
-            idpCertificate: "MIIB",
-          },
+          // As the core answers for a method nobody has set up.
+          config: {},
           enabled: false,
         }),
       } as never),
@@ -61,6 +57,14 @@ for (const path of ["/saml/login", "/saml/acs"]) {
       `http://localhost:3000/auth/error?error=${SIGN_IN_MESSAGE_CODE}`,
     );
     const cookies = response.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
-    expect(readSignInMessage({ cookies, secure: false })).toBe("SAML authentication is not enabled");
+    expect(readSignInMessage({ cookies, secure: false })).toBe("Sign-in with SAML is turned off.");
   });
 }
+
+it("serves the metadata before anything is set up", async () => {
+  const response = await handlers.get("/saml/metadata")!(
+    new Request("http://localhost:3000/api/auth-saml/saml/metadata"),
+  );
+  expect(response.status).toBe(200);
+  expect(await response.text()).toContain("http://localhost:3000/api/auth-saml/saml/acs");
+});

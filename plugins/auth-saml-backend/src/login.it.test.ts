@@ -368,7 +368,7 @@ describeItService("keycloak", "SAML sign-in against Keycloak (real plugin handle
     if ("rejected" in answer) throw new Error("login rejected");
     state.enabled = false;
     const response = await postToAcs(answer);
-    expect(errorOf(response)).toContain("not enabled");
+    expect(errorOf(response)).toContain("turned off");
     expect(state.upserts).toHaveLength(0);
   });
 });

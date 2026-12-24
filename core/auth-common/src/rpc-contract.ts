@@ -3585,6 +3585,8 @@ export const authContract = {
       /**
        * Whether the calling strategy is enabled (the admin's Authentication
        * Settings toggle). A strategy MUST refuse to mint sessions when false.
+       * Check it before reading `config`: a method nobody has set up yet
+       * answers `enabled: false` with an empty `config`.
        */
       enabled: z.boolean(),
     }),

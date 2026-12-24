@@ -293,6 +293,17 @@ describe("service calls are scoped to the caller's own strategy", () => {
     expect(result.config).toEqual({ enabled: true });
   });
 
+  it("getOwnStrategyConfig reports a method nobody has set up as off", async () => {
+    const router = makeRouter({ registry });
+    expect(
+      await call(
+        router.getOwnStrategyConfig,
+        { strategyId: "auth-acme.two" },
+        { context: service("auth-acme") },
+      ),
+    ).toEqual({ config: {}, enabled: false });
+  });
+
   it("getOwnStrategyConfig never serves another plugin's strategy", async () => {
     const router = makeRouter({
       registry,
