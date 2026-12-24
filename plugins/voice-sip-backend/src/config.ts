@@ -1,5 +1,5 @@
 /**
- * Provider configuration for the direct-SIP voice provider.
+ * Provider configuration for the direct-SIP phone provider.
  *
  * The password is declared with `secret()`: it is stored encrypted, redacted on
  * reads, and may be a `${{ secrets.NAME }}` reference resolved at run time. It
@@ -135,7 +135,7 @@ export const sipConfigSchema = defineForm(
         configNumber({}).int().min(0).max(65_535).default(0),
         {
           label: "Local SIP port",
-          description: "The port Checkstack listens on for call signals. 0 picks any free port.",
+          description: "The port Checkstack listens on for the phone provider. 0 picks any free port.",
           section: "network",
           advanced: true,
         },

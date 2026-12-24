@@ -4,10 +4,12 @@ import {
   type FlowNodeCatalog,
   type FlowNodeTypeInfo,
 } from "./flow-node-type";
+import { flowStepName } from "./step-name";
 import {
   VOICE_VARIABLE_NAMES,
   extractVariables,
   hasUnbalancedBraces,
+  variableLabel,
 } from "./template";
 
 /** Every problem a flow can have, so the editor and a guard test can cover each. */
@@ -36,6 +38,7 @@ export type FlowIssueCode = (typeof FLOW_ISSUE_CODES)[number];
 export interface FlowIssue {
   severity: "error" | "warning";
   code: FlowIssueCode;
+  /** What is wrong and what to do, for a person: it names steps as the editor does and never shows an id or a field path. */
   message: string;
   nodeId?: string;
   port?: string;
@@ -175,11 +178,32 @@ function structureOf({
   };
 }
 
+/** Names the steps of a graph for the messages: the same names the cards and the lists show. */
+function stepNamer({
+  structure,
+  catalog,
+}: {
+  structure: Structure;
+  catalog: FlowNodeCatalog;
+}): (args: { id: string }) => string {
+  const raws = structure.nodes.map((node) => ({
+    ...node.raw,
+    id: node.id,
+    type: node.type,
+  }));
+  return ({ id }) => {
+    const node = raws.find((candidate) => candidate.id === id);
+    return node ? flowStepName({ nodes: raws, node, catalog }) : "Unknown step";
+  };
+}
+
 /** Connection checks: both ends exist, ports are real, outputs lead somewhere, everything is reachable, loops are limited. */
 function structuralIssues({
   structure,
+  nameOf,
 }: {
   structure: Structure;
+  nameOf: (args: { id: string }) => string;
 }): FlowIssue[] {
   const issues: FlowIssue[] = [];
   const { nodes, edges, entryNodeId } = structure;
@@ -190,7 +214,8 @@ function structuralIssues({
         severity: "error",
         code: "unknown-node-type",
         nodeId: node.id,
-        message: `Node "${node.id}" has the type "${node.type}", which is not installed: delete it, or install the plugin that provides it`,
+        message:
+          "The plugin of this step is not installed. Install it, or delete the step.",
       });
     }
     if (ids.has(node.id)) {
@@ -198,7 +223,7 @@ function structuralIssues({
         severity: "error",
         code: "duplicate-node-id",
         nodeId: node.id,
-        message: `Node id "${node.id}" is used twice`,
+        message: `Two steps share one id. Delete ${nameOf({ id: node.id })} and add it again.`,
       });
     }
     ids.add(node.id);
@@ -207,7 +232,8 @@ function structuralIssues({
     issues.push({
       severity: "error",
       code: "missing-entry",
-      message: `The first node "${entryNodeId}" does not exist: choose where the call starts`,
+      message:
+        "The call has no first step. Open the step the call starts with and make it the first step.",
     });
   }
 
@@ -220,7 +246,7 @@ function structuralIssues({
       issues.push({
         severity: "error",
         code: "edge-source-not-found",
-        message: `A connection starts at "${edge.nodeId}", which does not exist`,
+        message: "A connection starts at a step that no longer exists.",
       });
       continue;
     }
@@ -232,7 +258,7 @@ function structuralIssues({
         code: "edge-port-invalid",
         nodeId: source.id,
         port: edge.port,
-        message: `"${source.id}" has no output "${edge.port}"`,
+        message: `A connection of ${nameOf({ id: source.id })} starts at an answer the step no longer has.`,
       });
       continue;
     }
@@ -243,7 +269,7 @@ function structuralIssues({
         code: "duplicate-edge",
         nodeId: source.id,
         port: edge.port,
-        message: `Output "${edge.port}" of "${source.id}" is connected twice`,
+        message: `${outputName({ node: source, port: edge.port })} of ${nameOf({ id: source.id })} has two next steps. Choose one.`,
       });
     }
     connected.add(key);
@@ -253,7 +279,7 @@ function structuralIssues({
         code: "edge-target-not-found",
         nodeId: source.id,
         port: edge.port,
-        message: `Output "${edge.port}" of "${source.id}" leads to "${edge.to}", which does not exist`,
+        message: `${outputName({ node: source, port: edge.port })} of ${nameOf({ id: source.id })} goes to a step that no longer exists. Choose what happens next.`,
       });
     }
   }
@@ -267,7 +293,7 @@ function structuralIssues({
           code: "unconnected-output",
           nodeId: node.id,
           port,
-          message: `"${label}" of "${node.id}" is not connected: choose where it goes, or connect it to a Hang up node`,
+          message: `"${label}" of ${nameOf({ id: node.id })} has no next step. Choose what happens next, for example Hang up.`,
         });
       }
     }
@@ -291,7 +317,7 @@ function structuralIssues({
           severity: "error",
           code: "unreachable-node",
           nodeId: node.id,
-          message: `Node "${node.id}" can never be reached: connect it, or delete it`,
+          message: `The call never gets to ${nameOf({ id: node.id })}. Let another step lead to it, or delete it.`,
         });
       }
     }
@@ -304,7 +330,7 @@ function structuralIssues({
       severity: "error",
       code: "loop-without-limit",
       nodeId: loop[0],
-      message: `These nodes loop forever: ${loop.join(" > ")}. Route the loop through a node that asks the caller (a key or listen node), which has a retry limit`,
+      message: `These steps repeat forever: ${loop.map((id) => nameOf({ id })).join(", then ")}. Put a step between them that asks the caller: it stops after a few tries.`,
     });
   }
 
@@ -317,7 +343,7 @@ function structuralIssues({
       severity: "error",
       code: "no-acknowledge",
       message:
-        "The caller can never acknowledge: reach an acknowledge action from a key or spoken answer",
+        "The caller can never acknowledge. Let a key or a spoken answer lead to an Acknowledge step.",
     });
   }
   return issues;
@@ -328,6 +354,51 @@ export interface FlowConfigIssue {
   nodeId: string;
   path: ReadonlyArray<PropertyKey>;
   message: string;
+}
+
+/** An output in words: `"Press 9"`. */
+function outputName({
+  node,
+  port,
+}: {
+  node: StructuralNode;
+  port: string;
+}): string {
+  return `"${node.ports.find((candidate) => candidate.port === port)?.label ?? "An answer"}"`;
+}
+
+/** The generic sentences of the schema library name no field ("Too small: expected number to be >=1"). */
+const NAMES_NO_FIELD = /^(Too (small|big)|Invalid|Expected|Unrecognized|Required)/;
+
+/** `timeoutSeconds` -> "timeout seconds". */
+function fieldWords({ field }: { field: string }): string {
+  return field
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replaceAll(/[._-]+/g, " ")
+    .toLowerCase();
+}
+
+/** A schema problem as a sentence that names the step, and the field when the problem itself does not. Never the path. */
+function configMessage({
+  step,
+  path,
+  message,
+}: {
+  step: string | undefined;
+  path: ReadonlyArray<PropertyKey>;
+  message: string;
+}): string {
+  const field = path.findLast(
+    (part): part is string => typeof part === "string" && part !== "nodes",
+  );
+  const where = [
+    step,
+    field !== undefined && NAMES_NO_FIELD.test(message)
+      ? fieldWords({ field })
+      : undefined,
+  ].filter((part) => part !== undefined);
+  const sentence = /[.!?]$/.test(message) ? message : `${message}.`;
+  return where.length === 0 ? sentence : `${where.join(", ")}: ${sentence}`;
 }
 
 /** The issue code of a problem in a node's configuration. */
@@ -346,7 +417,13 @@ function codeOfConfigIssue({
 }
 
 /** Variables and braces of every localized text a node type declares. */
-function textIssues({ structure }: { structure: Structure }): FlowIssue[] {
+function textIssues({
+  structure,
+  nameOf,
+}: {
+  structure: Structure;
+  nameOf: (args: { id: string }) => string;
+}): FlowIssue[] {
   const issues: FlowIssue[] = [];
   for (const node of structure.nodes) {
     for (const { field, label } of node.info?.textFields ?? []) {
@@ -359,7 +436,7 @@ function textIssues({ structure }: { structure: Structure }): FlowIssue[] {
             severity: "error",
             code: "unbalanced-braces",
             nodeId: node.id,
-            message: `The ${label} (${locale}) has an unclosed {{ }}`,
+            message: `${nameOf({ id: node.id })}: the ${label} has a value whose braces are not closed. Remove it and insert the value again.`,
           });
         }
         for (const name of extractVariables({ template: value })) {
@@ -368,7 +445,7 @@ function textIssues({ structure }: { structure: Structure }): FlowIssue[] {
               severity: "error",
               code: "unknown-variable",
               nodeId: node.id,
-              message: `The ${label} (${locale}) uses {{${name}}}, which is not a known variable`,
+              message: `${nameOf({ id: node.id })}: the ${label} uses "${variableLabel({ name })}", which is not a value calls know. Insert one of the values below the text.`,
             });
           }
         }
@@ -404,6 +481,9 @@ export function validateCallFlow({
 }): FlowValidation {
   const issues: FlowIssue[] = [];
   const structure = structureOf({ graph, catalog });
+  const nameOf = structure
+    ? stepNamer({ structure, catalog })
+    : () => "Unknown step";
   const parsed = FlowGraphSchema.safeParse(graph);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -415,7 +495,11 @@ export function validateCallFlow({
       issues.push({
         severity: "error",
         code: code === "node-config" ? "schema" : code,
-        message: `${issue.path.join(".")}: ${issue.message}`,
+        message: configMessage({
+          step: nodeId === undefined ? undefined : nameOf({ id: nodeId }),
+          path: issue.path,
+          message: issue.message,
+        }),
         ...(nodeId === undefined ? {} : { nodeId }),
       });
     }
@@ -424,15 +508,19 @@ export function validateCallFlow({
     issues.push({
       severity: "error",
       code: codeOfConfigIssue({ path: issue.path, message: issue.message }),
-      message: `${issue.path.join(".")}: ${issue.message}`,
+      message: configMessage({
+        step: nameOf({ id: issue.nodeId }),
+        path: issue.path,
+        message: issue.message,
+      }),
       nodeId: issue.nodeId,
     });
   }
   // A graph that is not valid yet still has connections worth checking.
   if (structure && structure.nodes.length > 0) {
     issues.push(
-      ...structuralIssues({ structure }),
-      ...textIssues({ structure }),
+      ...structuralIssues({ structure, nameOf }),
+      ...textIssues({ structure, nameOf }),
     );
   }
   return finish({ issues });

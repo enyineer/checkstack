@@ -4,37 +4,44 @@ import { FALLBACK_LOCALE } from "./call-flow";
 export const VOICE_TEMPLATE_VARIABLES = [
   {
     name: "system.name",
+    label: "system name",
     description: "Name of the affected system",
     example: "Checkout API",
   },
   {
     name: "problem.title",
+    label: "problem title",
     description: "Title of the problem",
     example: "High error rate",
   },
   {
     name: "problem.severity",
+    label: "problem severity",
     description: "Severity of the problem",
     example: "critical",
   },
   {
     name: "since",
+    label: "time since the start",
     description: "How long ago the problem started",
     example: "5 minutes ago",
   },
   {
     name: "escalation.level",
-    description: "Escalation level of this call",
+    label: "escalation step",
+    description: "Which step of the escalation policy makes this call",
     example: "1",
   },
   {
     name: "team.name",
+    label: "team name",
     description: "Name of the responsible team",
     example: "Platform",
   },
   {
     name: "instance.name",
-    description: "Name of this Checkstack instance",
+    label: "Checkstack name",
+    description: "What your Checkstack is called",
     example: "Checkstack",
   },
 ] as const;
@@ -67,6 +74,31 @@ export function hasUnbalancedBraces({
 }): boolean {
   const stripped = template.replaceAll(PLACEHOLDER, "");
   return stripped.includes("{{") || stripped.includes("}}");
+}
+
+/**
+ * What a person calls a variable: "problem title", never `problem.title`. A
+ * name nobody declared reads as its words, so a mistyped one is still legible.
+ */
+export function variableLabel({ name }: { name: string }): string {
+  return (
+    VOICE_TEMPLATE_VARIABLES.find((variable) => variable.name === name)
+      ?.label ?? name.replaceAll(/[._-]+/g, " ").trim()
+  );
+}
+
+/**
+ * A call text the way a card, a list or a preview shows it: every variable is
+ * its name in brackets ("[problem title] on [system name]"). The braces are
+ * the syntax of the text field and appear nowhere else.
+ */
+export function readableTemplate({ template }: { template: string }): string {
+  return template
+    .replaceAll(PLACEHOLDER, (_whole, name: string) => {
+      const label = variableLabel({ name: name.trim() });
+      return label === "" ? "" : `[${label}]`;
+    })
+    .replaceAll(/\{\{|\}\}/g, "");
 }
 
 const MAX_VALUE_LENGTH = 200;

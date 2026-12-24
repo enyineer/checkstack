@@ -93,7 +93,7 @@ Enter the number Checkstack should call, in international form (for example \`+4
 
 When you answer you hear what happened and which keys you can press (for example, **1** to acknowledge). Pressing the acknowledge key acknowledges in Checkstack exactly like the Acknowledge button in chat.
 
-> **Note**: Calls only work once an administrator has chosen and configured a voice provider.
+> **Note**: Calls only work once an administrator has chosen and configured a phone provider.
 `.trim();
 
 /**

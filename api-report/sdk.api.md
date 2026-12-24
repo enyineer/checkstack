@@ -252,7 +252,7 @@ const UsageReportingApi: ClientDefinition<{ getStatus: ContractProcedureBuilderW
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29767 sha1=c667a6b482a4]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29804 sha1=2293d32d560f]
 ```
 
 ### createCheckstackClient

@@ -18,7 +18,19 @@
       "path": "../frontend-api"
     },
     {
+      "path": "../integration-common"
+    },
+    {
+      "path": "../notification-common"
+    },
+    {
+      "path": "../outbound-proxy-common"
+    },
+    {
       "path": "../problems-common"
+    },
+    {
+      "path": "../secrets-common"
     },
     {
       "path": "../secrets-frontend"

@@ -7,8 +7,7 @@ import {
   freePosition,
   newFlowNode,
   nodeTitle,
-  FALLBACK_LOCALE,
-  configOf,
+  flowStepName,
   outlineOrder,
   outputPortsOf,
   paletteItemOf,
@@ -91,39 +90,7 @@ export interface NodeOption {
   label: string;
 }
 
-/** How many characters of a card's text a label quotes. */
-const LABEL_EXCERPT_MAX = 30;
-
-/** The first text a node says, in the locale (its first filled-in text field), or "". */
-function nodeTextOf({
-  node,
-  locale,
-  nodeTypes,
-}: {
-  node: FlowNode;
-  locale: string;
-  nodeTypes: FlowNodeTypes;
-}): string {
-  const info = nodeTypes.catalog.get({ type: node.type });
-  const config = configOf({ node });
-  for (const { field } of info?.textFields ?? []) {
-    const texts = config[field];
-    if (typeof texts !== "object" || texts === null) continue;
-    const text =
-      (texts as Record<string, unknown>)[locale] ??
-      (texts as Record<string, unknown>)[FALLBACK_LOCALE];
-    if (typeof text === "string" && text.trim() !== "") return text.trim();
-  }
-  return "";
-}
-
-/**
- * What a person calls a node, the same everywhere (output rows, canvas cards,
- * outline, inspector, edge announcements): its title ("Ask for a key") when no
- * other card shares it; else what it says (`Say "We could not reach you."`,
- * cut to about 30 characters); and a number only when cards still look alike
- * (`Say 2`). Never its id: ids are bookkeeping.
- */
+/** What a person calls a node, the same on every surface: see `flowStepName`. Never its id. */
 export function nodeLabelOf({
   graph,
   id,
@@ -136,23 +103,36 @@ export function nodeLabelOf({
   nodeTypes: FlowNodeTypes;
 }): string {
   const node = graph.nodes.find((candidate) => candidate.id === id);
-  if (!node) return "Unknown step";
-  const titleOf = (candidate: FlowNode) =>
-    nodeTitle({ node: candidate, catalog: nodeTypes.catalog });
-  const title = titleOf(node);
-  const sameTitle = graph.nodes.filter(
-    (candidate) => titleOf(candidate) === title,
+  return node
+    ? flowStepName({
+        nodes: graph.nodes,
+        node,
+        locale,
+        catalog: nodeTypes.catalog,
+      })
+    : "Unknown step";
+}
+
+/** An output in words: "Press 1". */
+export function portLabelOf({
+  graph,
+  nodeId,
+  port,
+  nodeTypes,
+}: {
+  graph: FlowGraph;
+  nodeId: string;
+  port: string;
+  nodeTypes: FlowNodeTypes;
+}): string {
+  const node = graph.nodes.find((candidate) => candidate.id === nodeId);
+  return (
+    (node &&
+      outputPortsOf({ node, catalog: nodeTypes.catalog }).find(
+        (candidate) => candidate.port === port,
+      )?.label) ??
+    "This answer"
   );
-  if (sameTitle.length === 1) return title;
-  const quoted = (candidate: FlowNode) => {
-    const text = nodeTextOf({ node: candidate, locale, nodeTypes });
-    return text === ""
-      ? title
-      : `${title} "${truncate({ text, max: LABEL_EXCERPT_MAX })}"`;
-  };
-  const label = quoted(node);
-  const same = sameTitle.filter((candidate) => quoted(candidate) === label);
-  return same.length > 1 ? `${label} ${same.indexOf(node) + 1}` : label;
 }
 
 /** A connection in words for assistive technology: "Press 1 of Ask for a key to Acknowledge". */
@@ -171,13 +151,7 @@ export function edgeLabelOf({
   locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
-  const node = graph.nodes.find((candidate) => candidate.id === source);
-  const portLabel = node
-    ? outputPortsOf({ node, catalog: nodeTypes.catalog }).find(
-        (candidate) => candidate.port === port,
-      )?.label
-    : undefined;
-  return `${portLabel ?? "Output"} of ${nodeLabelOf({ graph, id: source, locale, nodeTypes })} to ${nodeLabelOf({ graph, id: target, locale, nodeTypes })}`;
+  return `${portLabelOf({ graph, nodeId: source, port, nodeTypes })} of ${nodeLabelOf({ graph, id: source, locale, nodeTypes })} to ${nodeLabelOf({ graph, id: target, locale, nodeTypes })}`;
 }
 
 /** The nodes an output can lead to, labeled so two nodes of one kind are told apart. */
@@ -300,7 +274,10 @@ export function createNode({
 /** What an output that leads back to its own step says. */
 export const SELF_LOOP_LABEL = "Repeats this step";
 
-/** Where an output goes in words: the target node's label or "Not connected". */
+/** What an output that leads nowhere says. */
+export const NO_NEXT_STEP = "No next step";
+
+/** Where an output goes in words: the target node's label or "No next step". */
 export function destinationLabelOf({
   graph,
   nodeId,
@@ -315,7 +292,7 @@ export function destinationLabelOf({
   nodeTypes: FlowNodeTypes;
 }): string {
   const destination = currentChoice({ graph, nodeId, port });
-  if (destination.kind !== "node") return "Not connected";
+  if (destination.kind !== "node") return NO_NEXT_STEP;
   // A loop back to the same step reads as a repeat, not as a second question.
   if (destination.id === nodeId) return SELF_LOOP_LABEL;
   return nodeLabelOf({ graph, id: destination.id, locale, nodeTypes });
@@ -324,7 +301,7 @@ export function destinationLabelOf({
 /** One output row of a node as the editors show it. */
 export interface OutputRow extends FlowPort {
   destination: DestinationChoice;
-  /** Human text for the destination: "acknowledge", "Hang up", "Not connected". */
+  /** Human text for the destination: "Acknowledge", "Hang up", "No next step". */
   destinationLabel: string;
   issue?: FlowIssue;
 }
@@ -477,13 +454,7 @@ export function pendingMessage({
   locale: string;
   nodeTypes: FlowNodeTypes;
 }): string {
-  const node = graph.nodes.find((candidate) => candidate.id === pending.nodeId);
-  const label = node
-    ? outputPortsOf({ node, catalog: nodeTypes.catalog }).find(
-        (port) => port.port === pending.port,
-      )?.label
-    : undefined;
-  return `Choose where "${label ?? pending.port}" of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })} goes: select a node, or add a Hang up node.`;
+  return `Choose what happens after "${portLabelOf({ graph, ...pending, nodeTypes })}" of ${nodeLabelOf({ graph, id: pending.nodeId, locale, nodeTypes })}: select a step, or add a hang up step.`;
 }
 
 // ---------------------------------------------------------------------------

@@ -188,29 +188,6 @@ export function destinationOf({
   )?.to;
 }
 
-/** Change a node's id and every connection that used the old one. */
-export function renameNodeId({
-  graph,
-  from,
-  to,
-}: {
-  graph: FlowGraph;
-  from: string;
-  to: string;
-}): FlowGraph {
-  const rename = (id: string) => (id === from ? to : id);
-  return {
-    nodes: graph.nodes.map((node) =>
-      node.id === from ? { ...node, id: to } : node,
-    ),
-    edges: graph.edges.map((edge): FlowEdge => ({
-      from: { nodeId: rename(edge.from.nodeId), port: edge.from.port },
-      to: rename(edge.to),
-    })),
-    entryNodeId: rename(graph.entryNodeId),
-  };
-}
-
 /** Node ids in flow order: the entry, then breadth-first along the outputs, then unreached nodes. */
 export function outlineOrder({
   graph,

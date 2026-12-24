@@ -3608,7 +3608,7 @@ export interface CheckstackClient {
      */
     getProviderConfig: InferClient<typeof VoiceApi>["getProviderConfig"];
     /**
-     * The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
+     * The speech library: every engine calls can speak and listen with, its requirements, licenses and per-server install state..
      */
     getSpeechLibrary: InferClient<typeof VoiceApi>["getSpeechLibrary"];
     /**
@@ -3633,7 +3633,7 @@ export interface CheckstackClient {
      */
     listPronunciations: InferClient<typeof VoiceApi>["listPronunciations"];
     /**
-     * List the voice providers..
+     * List the phone providers..
      */
     listProviders: InferClient<typeof VoiceApi>["listProviders"];
     /**
@@ -3679,7 +3679,7 @@ export interface CheckstackClient {
      */
     testCall: InferClient<typeof VoiceApi>["testCall"];
     /**
-     * Check a voice provider's saved settings..
+     * Check a phone provider's saved settings..
      */
     testProviderConnection: InferClient<typeof VoiceApi>["testProviderConnection"];
     /**

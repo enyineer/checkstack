@@ -65,6 +65,19 @@ describe("VariableChips", () => {
     expect(inserted).toEqual(["system.name"]);
   });
 
+  it("shows the label of a variable and still inserts its name", () => {
+    const inserted: string[] = [];
+    const { getByRole, container } = render(
+      <VariableChips
+        variables={[{ name: "problem.title", label: "problem title" }]}
+        onInsert={(n) => inserted.push(n)}
+      />,
+    );
+    fireEvent.click(getByRole("button", { name: "problem title" }));
+    expect(inserted).toEqual(["problem.title"]);
+    expect(container.textContent).not.toContain("{{");
+  });
+
   it("does nothing while disabled", () => {
     const inserted: string[] = [];
     const { getByRole } = render(

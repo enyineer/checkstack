@@ -63,11 +63,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/oncall-frontend/src/pages/PolicyEditorPage.tsx",
     "core/oncall-frontend/src/pages/ScheduleEditorPage.tsx",
   ],
-  "W2-N": [
-    "core/voice-frontend/src/components/PronunciationsSection.tsx",
-    "core/voice-frontend/src/components/SpeechLibrarySection.tsx",
-    "core/voice-frontend/src/pages/CallBuilderPage.tsx",
-  ],
   "W2-O": [
     "core/api-docs-frontend/src/EndpointDetailPanel.tsx",
     "core/auth-frontend/src/components/ApplicationsTab.tsx",

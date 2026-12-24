@@ -1240,6 +1240,11 @@
                       "maxItems": 5,
                       "type": "array"
                     },
+                    "quality": {
+                      "maxLength": 40,
+                      "minLength": 1,
+                      "type": "string"
+                    },
                     "recommendedRank": {
                       "maximum": 1000,
                       "minimum": 0,

@@ -181,7 +181,7 @@ describe("FlowNodeCard", () => {
     });
     fireEvent.click(
       view.getByRole("button", {
-        name: /Connect here: send the selected output to Escalate/,
+        name: /Connect here: go to Escalate next/,
       }),
     );
     expect(targets).toEqual(["escalate"]);
@@ -202,7 +202,7 @@ describe("FlowNodeCard", () => {
     );
     expect(
       view.getByRole("button", {
-        name: /Press 9 of Ask for a key: not connected/,
+        name: /Press 9 of Ask for a key: no next step/,
       }).className,
     ).toContain("text-destructive");
     expect(view.getByRole("group", { name: /1 problem/ })).toBeTruthy();
@@ -249,18 +249,18 @@ describe("FlowOutline (phone)", () => {
       "outline-node-hangup",
     ]);
     expect(
-      view.getByLabelText("Press 1 of Ask for a key: where it goes"),
+      view.getByLabelText("Press 1 of Ask for a key: what happens next"),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("No answer of Ask for a key: where it goes"),
+      view.getByLabelText("No answer of Ask for a key: what happens next"),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("No answer of Ask for a key: where it goes")
+      view.getByLabelText("No answer of Ask for a key: what happens next")
         .textContent,
     ).toContain("Hang up");
     // The picker shows where the output goes now.
     expect(
-      view.getByLabelText("Press 1 of Ask for a key: where it goes")
+      view.getByLabelText("Press 1 of Ask for a key: what happens next")
         .textContent,
     ).toContain("Acknowledge");
   });
@@ -293,12 +293,12 @@ describe("FlowOutline (phone)", () => {
       "border-destructive",
     );
     expect(
-      view.getByText(/"Press 9" of "alert" is not connected/),
+      view.getByText(/"Press 9" of Ask for a key has no next step/),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("Press 9 of Ask for a key: where it goes")
+      view.getByLabelText("Press 9 of Ask for a key: what happens next")
         .textContent,
-    ).toContain("Not connected");
+    ).toContain("No next step");
   });
 
   it("needs no drag: nothing on the phone outline is draggable", () => {
@@ -316,7 +316,7 @@ describe("IssueSummary", () => {
         severity: "error" as const,
         code: "unreachable-node" as const,
         nodeId: "x",
-        message: "Node x can never be reached",
+        message: "The call never gets to Say",
       },
       {
         severity: "error" as const,
@@ -331,7 +331,7 @@ describe("IssueSummary", () => {
       />,
     );
     fireEvent.click(
-      view.getByRole("button", { name: "Node x can never be reached" }),
+      view.getByRole("button", { name: "The call never gets to Say" }),
     );
     expect(focused).toEqual(["x"]);
     expect(
@@ -380,7 +380,6 @@ describe("NodeInspector", () => {
     issues: [],
     isEntry: graph.entryNodeId === node.id,
     onChange: () => {},
-    onRename: () => {},
     onSetEntry: () => {},
     onDelete: () => {},
     onChoose: () => {},
@@ -399,48 +398,43 @@ describe("NodeInspector", () => {
     type(prompt, "New prompt");
     expect(changes[0]).toMatchObject({ prompt: { en: "New prompt" } });
     expect(
-      view.getByLabelText("Press 9 of Ask for a key: where it goes"),
+      view.getByLabelText("Press 9 of Ask for a key: what happens next"),
     ).toBeTruthy();
     expect(view.getByText("The call starts here")).toBeTruthy();
     expect(
-      view.queryByRole("button", { name: "Make this the first node" }),
+      view.queryByRole("button", { name: "Make this the first step" }),
     ).toBeNull();
   });
 
-  it("renames, deletes and makes another node the first", () => {
+  it("deletes a step and makes another step the first, from the end of the panel", () => {
     const calls: string[] = [];
     const node = graph.nodes[2]!;
     const view = render(
-      <NodeInspector
-        {...props(node)}
-        onRename={(to) => calls.push(`rename:${to}`)}
-        onDelete={() => calls.push("delete")}
-        onSetEntry={() => calls.push("entry")}
-      />,
+      <FlowNodeTypesContext.Provider value={nodeTypes}>
+        <NodeInspector
+          {...props(node)}
+          onDelete={() => calls.push("delete")}
+          onSetEntry={() => calls.push("entry")}
+        />
+      </FlowNodeTypesContext.Provider>,
     );
-    const name = view.getByLabelText("Step name");
-    type(name, "no thanks");
-    fireEvent.blur(name);
-    fireEvent.click(view.getByRole("button", { name: /^Delete/ }));
+    fireEvent.click(view.getByRole("button", { name: "Delete Escalate" }));
     fireEvent.click(
-      view.getByRole("button", { name: "Make this the first node" }),
+      view.getByRole("button", { name: "Make this the first step" }),
     );
-    expect(calls).toEqual(["rename:no-thanks", "delete", "entry"]);
+    expect(calls).toEqual(["delete", "entry"]);
   });
 
-  it("refuses a node name another node already has", () => {
-    const calls: string[] = [];
-    const view = renderWith(
-      <NodeInspector
-        {...props(graph.nodes[2]!)}
-        onRename={(to) => calls.push(to)}
-      />,
-    );
-    const name = view.getByLabelText("Step name") as HTMLInputElement;
-    type(name, "alert");
-    fireEvent.blur(name);
-    expect(calls).toEqual([]);
-    expect(name.value).toBe("escalate");
+  it("never offers the id of a step, whatever its type (GH-27)", async () => {
+    for (const node of graph.nodes) {
+      const view = renderWith(<NodeInspector {...props(node)} />);
+      expect(view.queryByLabelText(/Step name/)).toBeNull();
+      const values = [...view.container.querySelectorAll("input, textarea")].map(
+        (field) => (field as HTMLInputElement).value,
+      );
+      expect(values).not.toContain(node.id);
+      cleanup();
+    }
   });
 
   it("shows the problems of the node itself, and adds a spoken answer to a listen node", async () => {
@@ -466,7 +460,7 @@ describe("NodeInspector", () => {
                 severity: "error",
                 code: "unreachable-node",
                 nodeId: "hear",
-                message: "Node hear can never be reached",
+                message: "The call never gets to Listen",
               },
             ]}
             onChange={(next) => changes.push(next)}
@@ -489,7 +483,7 @@ describe("NodeInspector", () => {
         }),
       ],
     });
-    expect(view.getByText("Node hear can never be reached")).toBeTruthy();
+    expect(view.getByText("The call never gets to Listen")).toBeTruthy();
     fireEvent.click(view.getByRole("button", { name: "Add spoken answer" }));
     const next = changes[0];
     expect(
@@ -536,6 +530,25 @@ describe("FlowEditor", () => {
           )}
         </pre>
       </>
+    );
+  }
+  function SubmitHarness({
+    initial,
+    submitAttempted,
+  }: {
+    initial: FlowGraph;
+    submitAttempted: boolean;
+  }) {
+    const [graph, setGraph] = React.useState(initial);
+    return (
+      <FlowEditor
+        graph={graph}
+        onChange={setGraph}
+        locale="en"
+        nodeTypes={nodeTypes}
+        issues={validateCallFlow({ graph, catalog }).errors}
+        submitAttempted={submitAttempted}
+      />
     );
   }
   /** React Flow keeps a node hidden until it is measured, which never happens without layout; a hidden element has no accessible name, so find its parts by test id or label. */
@@ -612,17 +625,125 @@ describe("FlowEditor", () => {
     expect(view.getByText("No problems found.")).toBeTruthy();
   });
 
+  it("each tool of the canvas has its own icon and name, and Fit view is there once (GH-83)", async () => {
+    const view = await renderEditor();
+    const icons = ["Tidy up", "Fit view"].map((name) => {
+      const button = view.getByRole("button", { name });
+      expect(button.getAttribute("title")).toBe(name);
+      return button.querySelector("svg")!.innerHTML;
+    });
+    expect(new Set(icons).size).toBe(2);
+    expect(view.getAllByRole("button", { name: /fit view/i })).toHaveLength(1);
+    expect(view.container.querySelector(".react-flow__controls-fitview")).toBeNull();
+  });
+
+  it("shows no template syntax outside the text fields (GH-26)", async () => {
+    const start = flow();
+    const graph: FlowGraph = {
+      ...start,
+      nodes: [
+        ...start.nodes,
+        ...["{{problem.title}} is open.", "{{system.name}} is down."].map(
+          (text, index): FlowNode => ({
+            id: `s${index}`,
+            type: "voice.say",
+            source: "fixed",
+            text: { en: text },
+            position: { x: 900, y: 300 * index },
+          }),
+        ),
+      ],
+    };
+    for (const phone of [false, true]) {
+      const view = await renderEditor({ graph, phone });
+      const fields = new Set(view.container.querySelectorAll("textarea"));
+      for (const field of fields) field.textContent = "";
+      expect(view.container.textContent).toContain("[problem title]");
+      expect(view.container.innerHTML).not.toContain("{{");
+      cleanup();
+    }
+  });
+
+  it("opening and leaving steps changes nothing in the flow (GH-27)", async () => {
+    const seen: FlowGraph[] = [];
+    const view = await renderEditor({ onGraph: (next) => seen.push(next) });
+    for (const name of ["acknowledge", "escalate", "hangup", "alert"])
+      fireEvent.click(view.getByTestId(`flow-node-${name}`));
+    cleanup();
+    const phone = await renderEditor({
+      phone: true,
+      onGraph: (next) => seen.push(next),
+    });
+    for (const name of ["Ask for a key", "Acknowledge", "Escalate"]) {
+      fireEvent.click(phone.getByRole("button", { name: `Edit ${name}` }));
+      const sheet = await phone.findByTestId("node-sheet");
+      for (const field of sheet.querySelectorAll("input, textarea")) {
+        fireEvent.focus(field);
+        fireEvent.blur(field);
+      }
+      fireEvent.click(phone.getByRole("button", { name: "Close" }));
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it("a step that was just added shows its problems only after a change, not at once (GH-28)", async () => {
+    const view = await renderEditor();
+    fireEvent.click(view.getByRole("button", { name: "Add step: Say" }));
+    const inspector = () => view.getByTestId("node-inspector");
+    expect(inspector().querySelectorAll('[role="alert"]')).toHaveLength(0);
+    // The card and the list of problems still count them.
+    expect(view.getByTestId("flow-node-issues-say")).toBeTruthy();
+    type(view.getByLabelText(/^Text/), "Hello");
+    expect(inspector().textContent).toContain("has no next step");
+  });
+
+  it("pressing Create shows the problems of a new step too", async () => {
+    const graph = flow();
+    const ui = (submitAttempted: boolean) => (
+      <FlowNodeTypesContext.Provider value={nodeTypes}>
+        <SubmitHarness initial={graph} submitAttempted={submitAttempted} />
+      </FlowNodeTypesContext.Provider>
+    );
+    const view = render(ui(false));
+    fireEvent.click(view.getByRole("button", { name: "Add step: Pause" }));
+    const alerts = () =>
+      view.getByTestId("node-inspector").querySelectorAll('[role="alert"]');
+    expect(alerts()).toHaveLength(0);
+    view.rerender(ui(true));
+    expect(alerts().length).toBeGreaterThan(0);
+  });
+
+  it("the sheet of a phone never starts on a button, and deleting is its last action (LATE-20)", async () => {
+    const view = await renderEditor({ phone: true });
+    for (const name of ["Ask for a key", "Acknowledge", "Hang up"]) {
+      fireEvent.click(view.getByRole("button", { name: `Edit ${name}` }));
+      const sheet = await view.findByTestId("node-sheet");
+      await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      // A field, or the sheet itself. Never an action.
+      const start = document.activeElement!;
+      expect(sheet.contains(start)).toBe(true);
+      expect(
+        start.tagName !== "BUTTON" || start.getAttribute("role") === "combobox",
+      ).toBe(true);
+      const buttons = [
+        ...sheet.querySelectorAll('[data-testid="node-inspector"] button'),
+      ];
+      expect(buttons.at(-1)?.getAttribute("aria-label")).toBe(`Delete ${name}`);
+      fireEvent.click(view.getByRole("button", { name: "Close" }));
+    }
+  });
+
   it("connects by tap: select an output, then Connect here on the target node", async () => {
     const view = await renderEditor();
     fireEvent.click(port(view, "alert-9"));
     expect(
-      view.getByText(/Choose where "Press 9" of Ask for a key goes/),
+      view.getByText(/Choose what happens after "Press 9" of Ask for a key/),
     ).toBeTruthy();
     fireEvent.click(
-      view.getByLabelText("Connect here: send the selected output to Escalate"),
+      view.getByLabelText("Connect here: go to Escalate next"),
     );
     expect(edgesOf(view)).toContain("alert#9>escalate");
-    expect(view.queryByText(/Choose where/)).toBeNull();
+    expect(view.queryByText(/Choose what happens/)).toBeNull();
   });
 
   it("Tidy up re-arranges the cards and Undo tidy up brings the old layout back", async () => {
@@ -675,10 +796,10 @@ describe("FlowEditor", () => {
     expect(press9().getAttribute("aria-pressed")).toBe("false");
   });
 
-  it("Add hang up node connects the selected output to a new Hang up node", async () => {
+  it("Add a hang up step connects the selected output to a new Hang up node", async () => {
     const view = await renderEditor();
     fireEvent.click(port(view, "alert-9"));
-    fireEvent.click(view.getByRole("button", { name: "Add hang up node" }));
+    fireEvent.click(view.getByRole("button", { name: "Add a hang up step" }));
     expect(edgesOf(view).find((edge) => edge.startsWith("alert#9"))).toBe(
       "alert#9>bye",
     );
@@ -704,7 +825,7 @@ describe("FlowEditor", () => {
     const view = await renderEditor({ graph: broken });
     expect(view.getByTestId("flow-node-issues-alert")).toBeTruthy();
     const list = view.getByRole("list", { name: "Problems in this flow" });
-    expect(list.textContent).toContain('"Press 9" of "alert" is not connected');
+    expect(list.textContent).toContain('"Press 9" of Ask for a key has no next step');
   });
 
   it("deleting the selected node removes its connections", async () => {
@@ -719,7 +840,7 @@ describe("FlowEditor", () => {
     // The output that led there is now unconnected: the problem is listed.
     expect(
       view.getByRole("list", { name: "Problems in this flow" }).textContent,
-    ).toContain("is not connected");
+    ).toContain("has no next step");
   });
 
   it("on a phone shows the outline with no canvas, edits a node in a bottom sheet and has an overview toggle", async () => {
@@ -920,10 +1041,10 @@ describe("a plugin's node type, rendered generically", () => {
     // The inspector names the type and lists where each derived output goes.
     expect(inspector.textContent).toContain("Spoken menu");
     expect(
-      view.getByLabelText("Chose First of Spoken menu: where it goes"),
+      view.getByLabelText("Chose First of Spoken menu: what happens next"),
     ).toBeTruthy();
     expect(
-      view.getByLabelText("Something else of Spoken menu: where it goes"),
+      view.getByLabelText("Something else of Spoken menu: what happens next"),
     ).toBeTruthy();
   });
 
@@ -973,11 +1094,11 @@ describe("a plugin's node type, rendered generically", () => {
     fireEvent.click(view.getByTestId("flow-node-menu"));
     await view.findByTestId("node-inspector");
     expect(
-      view.getByText(/The node type flowtest.menu is not installed/),
+      view.getAllByText(/The plugin of this step is not installed/)[0],
     ).toBeTruthy();
     expect(
       view.getByRole("list", { name: "Problems in this flow" }).textContent,
-    ).toContain("which is not installed");
+    ).toContain("The plugin of this step is not installed");
     expect(view.getByRole("button", { name: /^Delete / })).toBeTruthy();
   });
 
@@ -996,10 +1117,10 @@ describe("a plugin's node type, rendered generically", () => {
     try {
       const view = await mount({ graph: menuGraph() });
       expect(
-        view.getByLabelText("Chose Second of Spoken menu: where it goes"),
+        view.getByLabelText("Chose Second of Spoken menu: what happens next"),
       ).toBeTruthy();
       expect(
-        view.getByLabelText("No answer of Spoken menu: where it goes"),
+        view.getByLabelText("No answer of Spoken menu: what happens next"),
       ).toBeTruthy();
       fireEvent.click(view.getByRole("button", { name: "Edit Spoken menu" }));
       const sheet = await view.findByTestId("node-sheet");

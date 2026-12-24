@@ -15,16 +15,17 @@ export const twilioSpeechEntry: SpeechLibraryEntry = {
     label: "Twilio speech",
     kind: "both",
     setup: "provider-native",
+    quality: "Natural voice",
     summary:
-      "Twilio speaks the prompts and recognizes the answers itself. Usable only with the Twilio voice provider.",
+      "Twilio speaks and understands answers itself. It works only when Twilio places your calls.",
     requirements: { cpuCores: 0, ramMb: 0, diskMb: 0, gpu: "none", arches: [] },
     latency: "Handled by Twilio during the call",
     languages: { kind: "many", tags: [] },
     cost: "Included in Twilio call pricing, speech recognition is billed per use",
     privacy:
-      "Prompt text and caller audio leave your instance and are processed by Twilio.",
-    pros: ["No engine on your side", "Low latency"],
-    cons: ["Only with the Twilio provider", "Audio is processed by Twilio"],
+      "The texts of your calls and the voices of callers are processed by Twilio.",
+    pros: ["Nothing to install", "Answers fast"],
+    cons: ["Only for calls that Twilio places", "Audio leaves your servers"],
     licenses: [
       {
         spdx: "MIT",

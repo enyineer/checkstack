@@ -102,9 +102,9 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
     );
   await page.getByRole("button", { name: "Key 2", exact: true }).click();
   await expect(page.getByTestId("port-ask-2")).toBeVisible();
-  await page.getByRole("button", { name: "Make this the first node" }).click();
+  await page.getByRole("button", { name: "Make this the first step" }).click();
 
-  // The old first node is no longer reachable; the list says so. Delete it.
+  // Nothing leads to the old first step any more; the list says so. Delete it.
   const problems = page.getByRole("list", { name: "Problems in this flow" });
   await expect(problems.getByRole("alert").first()).toBeVisible();
   await selectNode({ page, id: "alert" });
@@ -133,11 +133,11 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
     "true",
   );
   await expect(
-    page.getByText(/Choose where "Press 1" of Ask for a key goes/),
+    page.getByText(/Choose what happens after "Press 1" of Ask for a key/),
   ).toBeVisible();
   await page
     .getByRole("button", {
-      name: "Connect here: send the selected output to Acknowledge",
+      name: "Connect here: go to Acknowledge next",
     })
     .click();
   await expect(page.getByTestId("port-ask-1")).toContainText("Acknowledge");
@@ -162,7 +162,7 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await selectNode({ page, id: "ask" });
   for (const label of ["No answer", "Other key"]) {
     await page
-      .getByRole("combobox", { name: `${label} of Ask for a key: where it goes` })
+      .getByRole("combobox", { name: `${label} of Ask for a key: what happens next` })
       .click();
     await page.getByRole("option", { name: "Repeat this step" }).click();
   }
@@ -176,19 +176,14 @@ test("builds a branching flow on the canvas: tap to connect, drag to connect, a 
   await shot({ page, name: "flow-editor-desktop-branching" });
 
   await page.getByRole("button", { name: "Create call flow" }).click();
-  await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
-  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
-  await page.getByRole("tab", { name: "Call flows" }).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible({
+  // Back on the list of call flows, not on another section of the settings.
+  await expect(page).toHaveURL(/\/settings\/voice\/flows$/, { timeout: NAV });
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible({
     timeout: NAV,
   });
 
   // The saved flow opens again with its graph: the question, both decisions, its connections.
-  await page
-    .getByText(name, { exact: true })
-    .locator("xpath=ancestor::li")
-    .getByRole("link", { name: "Edit" })
-    .click();
+  await page.getByRole("link", { name, exact: true }).click();
   await expect(page.getByTestId("flow-node-ask")).toBeVisible({ timeout: NAV });
   await expect(page.getByTestId("flow-node-acknowledge")).toBeVisible();
   await expect(page.getByTestId("flow-node-escalate")).toBeVisible();
@@ -212,16 +207,16 @@ test("desktop: the inspector shows the node's settings, and a problem is pinned 
 
   // Take key 9 away from its destination: the output turns red and the summary says why.
   await page
-    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: what happens next" })
     .click();
-  await page.getByRole("option", { name: "Not connected" }).click();
+  await page.getByRole("option", { name: "No next step" }).click();
   await expect(page.getByTestId("flow-node-issues-alert")).toBeVisible();
   await expect(
     page.getByRole("list", { name: "Problems in this flow" }),
-  ).toContainText('"Press 9" of "alert" is not connected');
+  ).toContainText('"Press 9" of Ask for a key has no next step');
   await page
     .getByRole("list", { name: "Problems in this flow" })
-    .getByRole("button", { name: /"Press 9" of "alert" is not connected/ })
+    .getByRole("button", { name: /"Press 9" of Ask for a key has no next step/ })
     .click();
   await shot({ page, name: "flow-editor-desktop-validation" });
 });
@@ -251,16 +246,16 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
 
   // Send key 9 to "escalate" with its picker instead of repeating the question.
   await page
-    .getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" })
+    .getByRole("combobox", { name: "Press 9 of Ask for a key: what happens next" })
     .click();
   await page.getByRole("option", { name: /^Escalate/ }).click();
   await expect(
-    page.getByRole("combobox", { name: "Press 9 of Ask for a key: where it goes" }),
+    page.getByRole("combobox", { name: "Press 9 of Ask for a key: what happens next" }),
   ).toContainText("Escalate");
 
   // "New node..." from an output creates the node and connects it.
   await page
-    .getByRole("combobox", { name: "No answer of Ask for a key: where it goes" })
+    .getByRole("combobox", { name: "No answer of Ask for a key: what happens next" })
     .click();
   await page.getByRole("option", { name: "New: Say" }).click();
   const sheet = page.getByTestId("node-sheet");
@@ -279,16 +274,16 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
     .getByTestId("outline-node-hangup")
     .getByRole("button", { name: /Edit/ })
     .click();
-  await sheet.getByRole("button", { name: "Delete" }).click();
+  await sheet.getByRole("button", { name: "Delete Hang up" }).click();
   await expect(page.getByTestId("outline-node-hangup")).toHaveCount(0);
   // The new node is the last one in the flow: its own output must go somewhere.
   await expect(
     page.getByRole("list", { name: "Problems in this flow" }),
-  ).toContainText('"Then" of "say" is not connected');
+  ).toContainText('"Then" of Say has no next step');
   await page
-    .getByRole("combobox", { name: "Then of Say: where it goes" })
+    .getByRole("combobox", { name: "Then of Say: what happens next" })
     .click();
-  await page.getByRole("option", { name: "Add a hang up step here" }).click();
+  await page.getByRole("option", { name: "Add a hang up step" }).click();
   // The new Hang up card opens in the sheet; close it to see the whole flow.
   await expect(sheet).toBeVisible();
   await sheet.getByRole("button", { name: "Close" }).click();
@@ -304,10 +299,9 @@ test("phone: an outline with a picker per output, a bottom sheet, an overview, a
   await page.getByRole("radio", { name: "Outline" }).click();
 
   await page.getByRole("button", { name: "Create call flow" }).click();
-  await expect(page).toHaveURL(/\/settings\/voice$/, { timeout: NAV });
-  // The flows are listed on the "Call flows" tab (Voice calls opens on Assistant).
-  await page.getByRole("tab", { name: "Call flows" }).click();
-  await expect(page.getByText(name, { exact: true })).toBeVisible({
+  // Back on the list of call flows, not on another section of the settings.
+  await expect(page).toHaveURL(/\/settings\/voice\/flows$/, { timeout: NAV });
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible({
     timeout: NAV,
   });
 });

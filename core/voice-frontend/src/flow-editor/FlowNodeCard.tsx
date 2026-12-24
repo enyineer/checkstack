@@ -16,7 +16,7 @@ import {
 import { Badge, Button, DynamicIcon, RowButton, cn, usePerformance } from "@checkstack/ui";
 import { useFocusedEdge } from "./EdgeFocusContext";
 import { useFlowEditor } from "./FlowEditorContext";
-import { destinationLabelOf, nodeLabelOf } from "./flow-editor.logic";
+import { destinationLabelOf, NO_NEXT_STEP, nodeLabelOf } from "./flow-editor.logic";
 import { nodeIconName, nodeSummary, useFlowNodeTypes } from "./node-types";
 
 export type FlowCanvasNodeType = Node<{ nodeId: string }, "flow">;
@@ -76,7 +76,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
         aria-label={`Input of ${label}`}
         style={{ top: NODE_INPUT_OFFSET }}
         className={cn(
-          "!h-3.5 !w-3.5 !rounded-[3px] !border-2",
+          "!h-3 !w-3 !border-2",
           inputFocused
             ? "!border-link !bg-link"
             : "!border-foreground !bg-card",
@@ -121,7 +121,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
             variant="secondary"
             size="sm"
             className="nodrag nopan w-full"
-            aria-label={`Connect here: send the selected output to ${label}`}
+            aria-label={`Connect here: go to ${label} next`}
             onClick={(event) => {
               event.stopPropagation();
               onTapNode({ nodeId: node.id });
@@ -134,7 +134,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
       {ports.length > 0 && (
         <ul
           className="border-t border-border"
-          aria-label={`Outputs of ${label}`}
+          aria-label={`What happens after ${label}`}
         >
           {ports.map((port) => {
             const issue = nodeIssues.find(
@@ -151,7 +151,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
               locale,
               nodeTypes,
             });
-            const rowLabel = `${port.label} of ${label}: ${goesTo === "Not connected" ? "not connected" : `goes to ${goesTo}`}`;
+            const rowLabel = `${port.label} of ${label}: ${goesTo === NO_NEXT_STEP ? "no next step" : `goes to ${goesTo}`}`;
             return (
               <li
                 key={port.port}
@@ -175,7 +175,7 @@ export const FlowNodeCard = React.memo(function FlowNodeCard({
                 ) : (
                   <RowButton
                     aria-pressed={isPending}
-                    aria-label={`${rowLabel}. Select to choose where it goes.`}
+                    aria-label={`${rowLabel}. Select to choose what happens next.`}
                     data-testid={`port-${node.id}-${port.port}`}
                     onClick={(event) => {
                       event.stopPropagation();

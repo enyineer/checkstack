@@ -93,7 +93,9 @@ describe("validateCallFlow", () => {
         edges: base().edges.filter((edge) => edge.from.port !== "no-answer"),
       },
     }).errors.find((candidate) => candidate.code === "unconnected-output");
-    expect(issue?.message).toContain("Hang up node");
+    expect(issue?.message).toBe(
+      '"No answer" of Ask for a key has no next step. Choose what happens next, for example Hang up.',
+    );
   });
 
   it("flags an edge to a node that does not exist, from an unknown node and from a port the node lacks", () => {
@@ -202,7 +204,7 @@ describe("validateCallFlow", () => {
       (candidate) => candidate.code === "loop-without-limit",
     );
     expect(issue).toBeDefined();
-    expect(issue?.message).toContain("a > b");
+    expect(issue?.message).toContain('Say "Again.", then Say "And again."');
   });
 
   it("accepts a loop through a say node when it also passes the asking node", () => {

@@ -3257,7 +3257,7 @@ interface ValueChange { sectionId: string; sectionLabel: string; path: string; c
 
 ### VariableChip
 ```ts
-interface VariableChip { name: string; description?: string; }
+interface VariableChip { name: string; label?: string; description?: string; }
 ```
 
 ### VariableChips

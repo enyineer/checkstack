@@ -143,7 +143,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 - `voice.callConversation` (`@checkstack/voice-backend-api`): Contribute the assistant that writes assistant-composed call texts and understands spoken replies.
 - `voice.flowNodeType` (`@checkstack/voice-backend-api`): Contribute a node type that call flows can use: its configuration, ports, compile and run behavior.
-- `voice.provider` (`@checkstack/voice-backend-api`): Contribute a voice provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
+- `voice.provider` (`@checkstack/voice-backend-api`): Contribute a phone provider (SIP, Twilio, ...) that places phone calls and reports what happens on them.
 - `voice.speechLibrary` (`@checkstack/voice-backend-api`): Contribute a text-to-speech or speech-to-text engine to the speech library.
 - `voice.speechToText` (`@checkstack/voice-backend-api`): Contribute a speech-to-text engine that turns a caller's spoken answer into text.
 - `voice.ttsEngine` (`@checkstack/voice-backend-api`): Contribute a text-to-speech engine that turns call prompts into telephony audio.

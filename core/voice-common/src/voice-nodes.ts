@@ -197,7 +197,7 @@ export const IntentSchema = z.object({
     .max(40)
     .regex(
       /^[a-z0-9][a-z0-9-]*$/,
-      "An intent id is lowercase letters, digits and hyphens",
+      "The id of an answer is lowercase letters, digits and hyphens",
     ),
   label: z.string().trim().min(1).max(60),
   /** Phrases per locale, comma-free ("yes", "acknowledge", "I'm on it"). */
@@ -237,7 +237,7 @@ export const ListenConfigSchema = z.object({
       (intents) =>
         new Set(intents.map((intent) => intent.id)).size === intents.length,
       {
-        message: "An intent id can only be used once",
+        message: "Two answers share one id. Remove one of them and add it again",
       },
     ),
   maxRetries: z.number().int().min(0).max(MAX_RETRIES),
@@ -505,7 +505,7 @@ export const VOICE_NODE_STATIC = {
         key: "escalate",
         label: "Escalate",
         description:
-          "Send the page on to the next escalation level right away. Ends the call.",
+          "Send the on-call alert to the next escalation step right away. Ends the call.",
         idBase: "escalate",
         icon: "ArrowUpRight",
         config: {
@@ -520,7 +520,7 @@ export const VOICE_NODE_STATIC = {
         key: "decline",
         label: "Decline",
         description:
-          "The caller cannot take it. Only recorded: the level's timer decides when the page moves on. Ends the call.",
+          "The caller cannot take it. This is only recorded: the on-call alert moves on when the time of its escalation step is over. Ends the call.",
         idBase: "decline",
         icon: "CircleX",
         config: {

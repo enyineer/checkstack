@@ -23,7 +23,7 @@ import type { APIRequestContext } from "@playwright/test";
  * system with no current problem the next time anyone reads Home.
  *
  * Data-isolated: namespaced system, no global assertions. It does change the
- * active voice provider (nothing else in the suite places calls).
+ * active phone provider (nothing else in the suite places calls).
  */
 test.describe.configure({ mode: "serial" });
 

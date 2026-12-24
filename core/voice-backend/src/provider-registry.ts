@@ -2,7 +2,7 @@ import { createOwnedRegistry } from "@checkstack/backend-api";
 import type { VoiceProvider } from "@checkstack/voice-backend-api";
 
 /**
- * The registered voice providers. Registration is buffered by the extension
+ * The registered phone providers. Registration is buffered by the extension
  * point. Every provider is served under its QUALIFIED id (`<pluginId>.<id>`):
  * the objects `get` and `list` return carry that id, so nothing downstream ever
  * sees (or stores) a local id.
@@ -28,7 +28,7 @@ export function createProviderRegistry(): ProviderRegistry {
     validate: ({ definition, owner }) => {
       if (!LOCAL_ID_PATTERN.test(definition.id)) {
         throw new Error(
-          `Voice provider id "${definition.id}" of plugin '${owner.pluginId}' must be lowercase letters, digits and hyphens (max 32).`,
+          `Phone provider id "${definition.id}" of plugin '${owner.pluginId}' must be lowercase letters, digits and hyphens (max 32).`,
         );
       }
     },

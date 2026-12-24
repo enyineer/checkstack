@@ -127,9 +127,8 @@ function IntentsEditor({
       <div>
         <Subheading>Spoken answers</Subheading>
         <p className="mt-1 text-sm text-muted-foreground">
-          Each answer is an output of this node. The phrases are matched first,
-          and they also help the speech recognition hear them. Keys keep working
-          as a fallback.
+          Each answer has its own next step. Write the words callers may say.
+          They can also press a key instead.
         </p>
       </div>
       <ul className="space-y-3">
@@ -355,7 +354,7 @@ function AskingFields<
         value={node.prompt}
         locale={locale}
         onChange={(prompt) => onChange({ ...node, prompt })}
-        hint='Say what the keys do, for example "Press 1 to acknowledge, press 2 to decline."'
+        hint='Say what the keys do, for example "Press 1 to acknowledge, press 2 to escalate."'
       />
       <FormGrid columns={3}>
         <FormRow label="Wait" htmlFor={`${idPrefix}-timeout`}>
@@ -417,6 +416,27 @@ function ListenForm({
 }: FlowNodeEditorProps<FlowNode & ListenConfig>): React.ReactElement {
   return (
     <>
+      <AskingFields
+        listens
+        node={node}
+        idPrefix={idPrefix}
+        locale={locale}
+        onChange={onChange}
+      />
+      <IntentsEditor
+        idPrefix={idPrefix}
+        intents={node.intents}
+        locale={locale}
+        onChange={(intents) => onChange({ ...node, intents })}
+      />
+      <div className="space-y-2">
+        <Subheading>Keys</Subheading>
+        <KeyPicker
+          keys={node.keys}
+          min={0}
+          onChange={(keys) => onChange({ ...node, keys })}
+        />
+      </div>
       <ListenAssistantControls
         idPrefix={idPrefix}
         mode={node.mode}
@@ -455,34 +475,13 @@ function ListenForm({
         )}
 
       </FormGrid>
-      <AskingFields
-        listens
-        node={node}
-        idPrefix={idPrefix}
-        locale={locale}
-        onChange={onChange}
-      />
-      <div className="space-y-2">
-        <Subheading>Keys (fallback)</Subheading>
-        <KeyPicker
-          keys={node.keys}
-          min={0}
-          onChange={(keys) => onChange({ ...node, keys })}
-        />
-      </div>
-      <IntentsEditor
-        idPrefix={idPrefix}
-        intents={node.intents}
-        locale={locale}
-        onChange={(intents) => onChange({ ...node, intents })}
-      />
     </>
   );
 }
 
 const ACTION_SUMMARIES: Record<ActionConfig["action"], string> = {
-  acknowledge: "Takes the page and ends the call",
-  escalate: "Sends the page to the next level and ends the call",
+  acknowledge: "Acknowledges the on-call alert and ends the call",
+  escalate: "Sends the on-call alert to the next escalation step and ends the call",
   decline: "Records the decline and ends the call",
 };
 

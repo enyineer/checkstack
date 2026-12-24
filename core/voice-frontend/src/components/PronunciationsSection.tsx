@@ -1,6 +1,6 @@
 import React from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage, doneText, CHANGES_SAVED } from "@checkstack/common";
+import { CHANGES_SAVED, doneText, userFacingErrorText } from "@checkstack/common";
 import {
   PRONUNCIATION_KINDS,
   PronunciationInputSchema,
@@ -39,12 +39,15 @@ import {
 
 const fail = (error: unknown) => ({
   ok: false as const,
-  message: extractErrorMessage(error),
+  message: userFacingErrorText({
+    error,
+    fallback: "The pronunciation could not be saved.",
+  }),
 });
 
 export const KIND_LABEL: Record<PronunciationInput["kind"], string> = {
   respelling: "Sounds like (plain spelling)",
-  ipa: "Phonetic (IPA)",
+  ipa: "Phonetic spelling (for experts)",
 };
 
 const KIND_HELP: Record<
@@ -57,7 +60,7 @@ const KIND_HELP: Record<
   },
   ipa: {
     placeholder: "kˌubɚnˈɛtiz",
-    help: "IPA phonemes, with ˈ for the main stress. Unknown symbols are skipped.",
+    help: "Uses the symbols of the International Phonetic Alphabet, with ˈ before the stressed part. Unknown symbols are skipped.",
   },
 };
 
@@ -335,7 +338,7 @@ export function PronunciationsSection(): React.ReactElement {
   if (list.state === "denied")
     return (
       <p className="text-sm text-muted-foreground">
-        You may not manage the speech providers.
+        You may not manage the pronunciations.
       </p>
     );
   if (list.state !== "ready") return <LoadingSpinner />;
@@ -343,7 +346,7 @@ export function PronunciationsSection(): React.ReactElement {
     return (
       <QueryErrorState
         error={library.error}
-        resource="the speech library"
+        resource="the voices"
         onRetry={() => void library.refetch()}
       />
     );
@@ -389,7 +392,11 @@ export function PronunciationsSection(): React.ReactElement {
             result: await preview.mutateAsync({ text }),
           };
         } catch (error) {
-          return { ok: false as const, message: extractErrorMessage(error) };
+          return { ok: false as const, message: userFacingErrorText({
+              error,
+              fallback: "The voice could not be played.",
+            }),
+          };
         }
       }}
     />

@@ -872,7 +872,7 @@ type SpeechLibraryEntryMeta = z.infer<typeof SpeechLibraryEntryMetaSchema>;
 
 ### SpeechLibraryEntryMetaSchema
 ```ts
-const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOptional<z.ZodNumber>; ramMb ...[len=1351 sha1=e680cbfebbd8]
+const SpeechLibraryEntryMetaSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCor ...[len=1388 sha1=a1359f4ed246]
 ```
 
 ### SpeechLibraryEntryStatus
@@ -882,7 +882,7 @@ type SpeechLibraryEntryStatus = z.infer<typeof SpeechLibraryEntryStatusSchema>;
 
 ### SpeechLibraryEntryStatusSchema
 ```ts
-const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommendedCpuCores: z.ZodOption ...[len=3885 sha1=4fb3c6651e91]
+const SpeechLibraryEntryStatusSchema: z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObject<{ cpuCores: z.ZodNum ...[len=3922 sha1=31e80b0a3367]
 ```
 
 ### SpeechLibraryFile
@@ -907,7 +907,7 @@ const SpeechLibraryPodSchema: z.ZodObject<{ label: z.ZodString; thisServer: z.Zo
 
 ### SpeechLibrarySchema
 ```ts
-const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; requirements: z.ZodObject<{ cpuCores: z.ZodNumber; recommend ...[len=4460 sha1=5b31e101cbcb]
+const SpeechLibrarySchema: z.ZodObject<{ entries: z.ZodArray<z.ZodObject<{ meta: z.ZodObject<{ id: z.ZodString; name: z.ZodString; kind: z.ZodEnum<{ both: "both"; tts: "tts"; stt: "stt"; }>; setup: z.ZodEnum<{ cloud: "cloud"; install: "install"; "self-hosted": "self-hosted"; "provider-native": "provider-native"; }>; summary: z.ZodString; quality: z.ZodOptional<z.ZodString>; requirements: z.ZodObje ...[len=4497 sha1=adaabd0f1098]
 ```
 
 ### SpeechLibraryVariant
@@ -1017,7 +1017,7 @@ const VOICE_NODE_PORTS: { readonly say: PortDeclaration[]; readonly pause: PortD
 
 ### VOICE_NODE_STATIC
 ```ts
-const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=4460 sha1=35c36ea3cf29]
+const VOICE_NODE_STATIC: { readonly say: { readonly label: "Say"; readonly description: "Speak a text."; readonly icon: "Volume2"; readonly category: "speak"; readonly order: 10; readonly asksCaller: false; readonly textFields: readonly [{ readonly field: "text"; readonly label: "text"; }, { readonly field: "instruction"; readonly label: "instruction"; }, { readonly field: "fallback"; readonly lab ...[len=4496 sha1=b08792810a2f]
 ```
 
 ### VOICE_NODE_TYPES
@@ -1027,7 +1027,7 @@ const VOICE_NODE_TYPES: { readonly say: "voice.say"; readonly keypress: "voice.k
 
 ### VOICE_TEMPLATE_VARIABLES
 ```ts
-const VOICE_TEMPLATE_VARIABLES: readonly [{ readonly name: "system.name"; readonly description: "Name of the affected system"; readonly example: "Checkout API"; }, { readonly name: "problem.title"; readonly description: "Title of the problem"; readonly example: "High error rate"; }, { readonly name: "problem.severity"; readonly description: "Severity of the problem"; readonly example: "critical"; }, { readonly name: "since"; readonly description: "How long ago the problem started"; readonly example: "5 minutes ago"; }, { readonly name: "escalation.level"; readonly description: "Escalation level of this call"; readonly example: "1"; }, { readonly name: "team.name"; readonly description: "Name of the responsible team"; readonly example: "Platform"; }, { readonly name: "instance.name"; readonly description: "Name of this Checkstack instance"; readonly example: "Checkstack"; }]
+const VOICE_TEMPLATE_VARIABLES: readonly [{ readonly name: "system.name"; readonly label: "system name"; readonly description: "Name of the affected system"; readonly example: "Checkout API"; }, { readonly name: "problem.title"; readonly label: "problem title"; readonly description: "Title of the problem"; readonly example: "High error rate"; }, { readonly name: "problem.severity"; readonly label: "problem severity"; readonly description: "Severity of the problem"; readonly example: "critical"; }, { readonly name: "since"; readonly label: "time since the start"; readonly description: "How long ago the problem started"; readonly example: "5 minutes ago"; }, { readonly name: "escalation.level"; readonly label: "escalation step"; readonly description: "Which step of the escalation policy makes this call"; readonly example: "1"; }, { readonly name: "team.name"; readonly label: "team name"; readonly description: "Name of the responsible team"; readonly example: "Platform"; }, { readonly name: "instance.name"; readonly label: "Checkstack name"; readonly description: "What your Checkstack is called"; readonly example: "Checkstack"; }]
 ```
 
 ### ValidateFlowInputSchema
@@ -1042,7 +1042,7 @@ interface VariantLanguages { id: string; label: string; languages: SpeechLanguag
 
 ### VoiceApi
 ```ts
-const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29767 sha1=c667a6b482a4]
+const VoiceApi: ClientDefinition<{ listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "ki ...[len=29804 sha1=2293d32d560f]
 ```
 
 ### VoiceContract
@@ -1180,14 +1180,14 @@ function filterEntriesByLanguage<T extends { meta: { languages: SpeechLanguages;
 function filterVoicesByLanguage<V extends { language?: string | null; selected?: boolean; }>({ voices, language, }: { voices: readonly V[]; language: string | undefined; }): V[]
 ```
 
-### formatBytes
+### flowNodeText
 ```ts
-function formatBytes({ bytes }: { bytes: number; }): string | undefined
+function flowNodeText({ node, locale, catalog, }: { node: Readonly<Record<string, unknown>> & { type: string; }; locale: string; catalog: FlowNodeCatalog; }): string
 ```
 
-### formatMegabytes
+### flowStepName
 ```ts
-function formatMegabytes({ mb }: { mb: number; }): string
+function flowStepName({ nodes, node, locale, catalog, }: { nodes: readonly NamedNode[]; node: NamedNode; locale?: string; catalog: FlowNodeCatalog; }): string
 ```
 
 ### freePosition
@@ -1280,14 +1280,14 @@ function paletteItemsOf({ catalog, }: { catalog: FlowNodeCatalog; }): PaletteIte
 const pluginMetadata: { pluginId: string; title: string; }
 ```
 
+### readableTemplate
+```ts
+function readableTemplate({ template }: { template: string; }): string
+```
+
 ### removeNode
 ```ts
 function removeNode({ graph, id, }: { graph: FlowGraph; id: string; }): FlowGraph
-```
-
-### renameNodeId
-```ts
-function renameNodeId({ graph, from, to, }: { graph: FlowGraph; from: string; to: string; }): FlowGraph
 ```
 
 ### renderTemplate
@@ -1305,14 +1305,14 @@ function replaceNode({ graph, node, catalog, }: { graph: FlowGraph; node: FlowNo
 function resolveLocalized({ text, locale, }: { text: Record<string, string> | undefined; locale: string; }): string
 ```
 
-### sizeText
-```ts
-function sizeText({ bytes }: { bytes: number; }): string
-```
-
 ### validateCallFlow
 ```ts
 function validateCallFlow({ graph, catalog, configIssues, }: { graph: unknown; catalog: FlowNodeCatalog; configIssues?: readonly FlowConfigIssue[]; }): FlowValidation
+```
+
+### variableLabel
+```ts
+function variableLabel({ name }: { name: string; }): string
 ```
 
 ### variantOf
@@ -1347,7 +1347,7 @@ const voiceCapabilities: Record<"view" | "manage" | "provider" | "testCall", Cap
 
 ### voiceContract
 ```ts
-const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=29754 sha1=49b3028f6e17]
+const voiceContract: { listCallFlows: ContractProcedureBuilderWithInputOutput<z.ZodOptional<z.ZodObject<{}, z.core.$strip>>, z.ZodObject<{ flows: z.ZodArray<z.ZodObject<{ id: z.ZodString; name: z.ZodString; scope: z.ZodDiscriminatedUnion<[z.ZodObject<{ kind: z.ZodLiteral<"global">; }, z.core.$strip>, z.ZodObject<{ kind: z.ZodLiteral<"team">; teamId: z.ZodString; }, z.core.$strip>], "kind">; isDefa ...[len=29791 sha1=8d99b631c05d]
 ```
 
 ### voiceProviderManageRule
@@ -1362,11 +1362,11 @@ const voiceResourceTypes: { callFlow: ResourceType; }
 
 ### voiceRoutes
 ```ts
-const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11208 sha1=c79a56fdae7a]
+const voiceRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "tw ...[len=11266 sha1=16c66739c18c]
 ```
 
 ### voiceSettingsPage
 ```ts
-const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11182 sha1=ee9b3af0d0a2]
+const voiceSettingsPage: { readonly pluginId: string; readonly id: "voice"; readonly group: "organization"; readonly label: "Voice calls"; readonly description: "What phone calls say, what each key press does, and the provider that places them."; readonly icon: "PhoneCall"; readonly routes: { readonly page: "home"; }; readonly keywords: readonly ["call", "phone", "sip", "twilio", "dtmf", "press 1" ...[len=11240 sha1=fb78044c04e1]
 ```
 

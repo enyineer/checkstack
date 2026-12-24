@@ -2,6 +2,7 @@ import "@checkstack/test-utils-frontend/setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import type { AssistantSettings, ScriptLine } from "@checkstack/voice-common";
+import { adminPersona, renderPlugin } from "@checkstack/test-utils-frontend";
 import { AssistantPreviewView } from "./AssistantPreview";
 import { ListenAssistantControlsView } from "./ListenAssistantControls";
 import { AssistantView } from "./AssistantSection";
@@ -22,7 +23,7 @@ describe("LocalizedTextField", () => {
         onChange={(next) => changes.push(next)}
       />,
     );
-    fireEvent.click(getByRole("button", { name: "{{system.name}}" }));
+    fireEvent.click(getByRole("button", { name: "system name" }));
     expect(changes[0]).toEqual({ en: "On {{system.name}}" });
   });
 
@@ -202,23 +203,31 @@ describe("ListenAssistantControlsView", () => {
     expect(modes).toEqual(["assistant"]);
   });
 
-  it("warns that spoken answers are off and callers use keys", () => {
-    const { getByText } = render(
-      <ListenAssistantControlsView
-        idPrefix="t"
-        mode="assistant"
-        onModeChange={() => {}}
-        speech={{
-          recognition: {
-            available: false,
-            reason: "The speech model is not installed.",
-          },
-          assistant: { available: false },
-        }}
-      />,
-    );
+  it("warns that spoken answers are off, with a link to each page that changes it", async () => {
+    const { getByText, getByRole } = await renderPlugin({
+      ui: (
+        <ListenAssistantControlsView
+          idPrefix="t"
+          mode="assistant"
+          onModeChange={() => {}}
+          speech={{
+            recognition: {
+              available: false,
+              reason: "The speech model is not installed.",
+            },
+            assistant: { available: false },
+          }}
+        />
+      ),
+      as: adminPersona(),
+    });
     expect(getByText("Spoken answers are not enabled yet")).toBeTruthy();
     expect(getByText("No AI connection")).toBeTruthy();
+    const href = (name: string) =>
+      getByRole("link", { name }).getAttribute("href");
+    expect(href("Voices")).toBe("/settings/voice/speech");
+    expect(href("Integrations")).toBe("/settings/integrations");
+    expect(href("Assistant")).toBe("/settings/voice/assistant");
   });
 });
 

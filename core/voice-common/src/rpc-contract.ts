@@ -203,12 +203,12 @@ export const voiceContract = {
     userType: "authenticated",
     access: [voiceAccess.callFlow.operate],
     instanceAccess: { by: "type" },
-    docs: { summary: "List the voice providers." },
+    docs: { summary: "List the phone providers." },
     ai: {
-      label: "List voice providers",
+      label: "List phone providers",
       effect: "read",
       description:
-        "List the available voice providers and which one places calls.",
+        "List the available phone providers and which one places calls.",
     },
   })
     .input(z.object({}).optional())
@@ -225,7 +225,7 @@ export const voiceContract = {
     ai: {
       label: "Get provider config",
       effect: "read",
-      description: "Get the settings of a voice provider without its secrets.",
+      description: "Get the settings of a phone provider without its secrets.",
     },
   })
     .input(z.object({ providerId: z.string().min(1).max(64) }))
@@ -243,7 +243,7 @@ export const voiceContract = {
     ai: {
       label: "Set provider config",
       effect: "mutate",
-      description: "Save the settings of a voice provider.",
+      description: "Save the settings of a phone provider.",
     },
   })
     .input(
@@ -268,7 +268,7 @@ export const voiceContract = {
       label: "Set active provider",
       effect: "mutate",
       description:
-        "Choose which voice provider places calls. A SIP provider needs a text-to-speech engine installed or connected first.",
+        "Choose which phone provider places calls. A SIP provider needs a text-to-speech engine installed or connected first.",
     },
   })
     .input(z.object({ providerId: z.string().min(1).max(64) }))
@@ -279,15 +279,15 @@ export const voiceContract = {
     access: [voiceAccess.provider],
     instanceAccess: { by: "global" },
     docs: {
-      summary: "Check a voice provider's saved settings.",
+      summary: "Check a phone provider's saved settings.",
       description:
         "Runs the provider's own connection check with its saved settings (a SIP trunk is probed, Twilio's credentials are verified). Places no call unless a number is given. The result is a pass or fail with one sentence, never a server error.",
     },
     ai: {
-      label: "Test voice provider connection",
+      label: "Test phone provider connection",
       effect: "read",
       description:
-        "Check that a voice provider's saved settings work. Persists nothing.",
+        "Check that a phone provider's saved settings work. Persists nothing.",
     },
     operationType: "mutation",
   })
@@ -305,7 +305,7 @@ export const voiceContract = {
     instanceAccess: { by: "global" },
     docs: {
       summary:
-        "The speech provider library: every engine calls can speak and listen with, its requirements, licenses and per-server install state.",
+        "The speech library: every engine calls can speak and listen with, its requirements, licenses and per-server install state.",
     },
     ai: {
       label: "Get speech library",

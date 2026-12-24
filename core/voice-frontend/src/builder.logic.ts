@@ -1,8 +1,10 @@
-import { requiredMessage } from "@checkstack/common";
+import { requiredMessage, type SettingsPageDescriptor } from "@checkstack/common";
+import { integrationSettingsPage } from "@checkstack/integration-common";
 import {
   autoLayout,
   defaultCallFlowGraph,
   describeSince,
+  voiceSettingsPage,
   type FlowGraph,
   type FlowIssue,
   type FlowNodeCatalog,
@@ -116,7 +118,7 @@ export interface PreviewProblem {
 /**
  * The call variables a real call would carry for this problem (the same names
  * `buildCallVariables` produces from a notification), plus its summary. A
- * problem severity `error` is `critical` on a call: that is how a page reads.
+ * problem severity `error` is `critical` on a call: that is how an on-call alert reads.
  */
 export function variablesFromProblem({
   problem,
@@ -144,6 +146,12 @@ export interface SpeechNotice {
   tone: "warning" | "info";
   title: string;
   text: string;
+  /** What to do about it: each step ends with a link to the page it names. */
+  steps: ReadonlyArray<{
+    text: string;
+    page: SettingsPageDescriptor;
+    section?: string;
+  }>;
 }
 
 /**
@@ -169,14 +177,28 @@ export function speechNotices({
     notices.push({
       tone: "warning",
       title: "Spoken answers are not enabled yet",
-      text: `${speech.recognition.reason ?? "Speech recognition is not ready."} Until an administrator enables it in the voice call settings, callers answer this step with the keys below.`,
+      text: `${speech.recognition.reason ?? "Speech recognition is not ready."} Until then, callers answer this step with the keys.`,
+      steps: [
+        { text: "Set it up under", page: voiceSettingsPage, section: "speech" },
+      ],
     });
   }
   if (mode === "assistant" && !speech.assistant.available) {
     notices.push({
       tone: "info",
       title: "No AI connection",
-      text: "Without an AI connection only the phrases below are matched. Add an OpenAI-compatible connection under Integrations, then choose it under Settings > Voice calls > Assistant.",
+      text: "Without one, calls understand only the phrases of the spoken answers.",
+      steps: [
+        {
+          text: "Add an AI connection under",
+          page: integrationSettingsPage,
+        },
+        {
+          text: "then choose it under",
+          page: voiceSettingsPage,
+          section: "assistant",
+        },
+      ],
     });
   }
   return notices;

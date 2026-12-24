@@ -1,6 +1,7 @@
 import React from "react";
 import {
   FALLBACK_LOCALE,
+  readableTemplate,
   VOICE_TEMPLATE_VARIABLES,
 } from "@checkstack/voice-common";
 import { FormError, Label, Textarea, VariableChips } from "@checkstack/ui";
@@ -8,7 +9,7 @@ import { insertVariable, setLocalizedText } from "../builder.logic";
 
 /**
  * One text of a call (a prompt, a confirmation) in the language being edited,
- * with chips that insert `{{variables}}` at the caret. The value is the whole
+ * with chips ("problem title") that insert a variable at the caret. The value is the whole
  * locale map; only the active locale changes.
  */
 export function LocalizedTextField({
@@ -70,7 +71,7 @@ export function LocalizedTextField({
         rows={rows}
         value={text}
         placeholder={
-          placeholder ?? (fallback ? `English: ${fallback}` : undefined)
+          placeholder ?? (fallback ? `English: ${readableTemplate({ template: fallback })}` : undefined)
         }
         onChange={(event) =>
           onChange(

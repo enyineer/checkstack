@@ -73,8 +73,8 @@ describe("the OpenAI-compatible library entries", () => {
     );
   });
 
-  it("say honestly what leaves the instance", () => {
-    expect(openAiEntry.meta.privacy).toMatch(/leave your instance/);
-    expect(selfHostedEntry.meta.privacy).toMatch(/server you configure/);
+  it("say honestly what leaves your servers", () => {
+    expect(openAiEntry.meta.privacy).toMatch(/go to OpenAI/);
+    expect(selfHostedEntry.meta.privacy).toMatch(/server you enter/);
   });
 });
