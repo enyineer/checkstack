@@ -1,11 +1,15 @@
-import { resolveText } from "@checkstack/common";
+import { resolveText, toJsonSchema } from "@checkstack/common";
 import {
   findResourceIdPlaceholders,
   type StatusPage,
   type StatusPageProposeInput,
 } from "@checkstack/status-page-common";
-import type { AiFieldDiff } from "@checkstack/ai-common";
-import { computeFieldDiff } from "@checkstack/ai-common";
+import {
+  computeFieldDiff,
+  diffConfig,
+  type AiFieldDiff,
+  type JsonSchemaNode,
+} from "@checkstack/ai-common";
 import { validateLayoutConfigs } from "../layout-validation";
 import type { WidgetTypeRegistry } from "../widget-registry";
 
@@ -99,74 +103,129 @@ export function draftLayoutWarnings({
   return warnings;
 }
 
-/** Fields of a page an update can change, besides the layout. */
-const SETTING_FIELDS = [
-  "title",
-  "slug",
-  "visibility",
-  "theme",
-  "emailSubscriptionsEnabled",
-  "emailSubscribersHourlyQuota",
-  "emailVerificationRequired",
-  "publishedEnvironmentIds",
-] as const;
+/** Fields of a page an update can change, besides the layout, in screen words. */
+const SETTING_LABELS = {
+  title: "Title",
+  slug: "Address",
+  visibility: "Who can see it",
+  theme: "Theme",
+  emailSubscriptionsEnabled: "Email subscriptions",
+  emailSubscribersHourlyQuota: "New email subscribers per hour",
+  emailVerificationRequired: "Confirm email addresses",
+  publishedEnvironmentIds: "Environments",
+} as const;
 
-/** A readable summary of a block for a diff row and a summary line. */
-function blockSummary(block: {
-  type: string;
-  label?: string;
-  config?: unknown;
-}): Record<string, unknown> {
-  return {
-    type: block.type,
-    ...(block.label ? { label: block.label } : {}),
-    config: block.config ?? {},
-  };
+const SETTING_FIELDS = Object.keys(SETTING_LABELS) as Array<keyof typeof SETTING_LABELS>;
+
+/** What a person calls a block: its own label, else the name of its widget. */
+export function blockName({
+  block,
+  registry,
+}: {
+  block: { type: string; label?: string };
+  registry: Pick<WidgetTypeRegistry, "get">;
+}): string {
+  if (block.label) return block.label;
+  const widget = registry.get(block.type);
+  return widget ? resolveText(widget.label) : block.type;
 }
+
+/** A whole block that came or went: its settings, or the fact alone. */
+const whole = (block: { type: string; config?: unknown }): unknown =>
+  Object.keys(block.config ?? {}).length > 0 ? block.config : "No settings";
+
+const order = (blocks: ReadonlyArray<{ id: string }>) => blocks.map((b) => b.id).join("\u0000");
 
 /** What an update changes in the draft layout, block by block (keyed by block id). */
 export function diffDraftLayout({
   before,
   after,
+  registry,
 }: {
   before: StatusPage["draftLayout"];
   after: readonly DraftBlock[];
+  registry: Pick<WidgetTypeRegistry, "get">;
 }): { added: string[]; removed: string[]; changed: string[]; reordered: boolean; diff: AiFieldDiff[] } {
   const old = new Map(before.map((block) => [block.id, block]));
   const next = new Set(after.map((block) => block.id));
   const diff: AiFieldDiff[] = [];
   const added: string[] = [];
   const changed: string[] = [];
+  const nameOf = (block: { type: string; label?: string }) => blockName({ block, registry });
+  const schemaOf = (type: string): JsonSchemaNode | undefined => {
+    const widget = registry.get(type);
+    return widget
+      ? (toJsonSchema(widget.config.schema, { io: "input" }) as JsonSchemaNode)
+      : undefined;
+  };
   for (const block of after) {
     const previous = old.get(block.id);
+    const schema = schemaOf(block.type);
     if (!previous) {
       added.push(block.id);
-      diff.push({ path: `draftLayout.${block.id}`, before: undefined, after: blockSummary(block) });
+      diff.push({
+        path: `draftLayout.${block.id}`,
+        label: `Block ${nameOf(block)}`,
+        before: undefined,
+        after: whole(block),
+        ...(schema ? { schema } : {}),
+      });
       continue;
     }
-    const rows = computeFieldDiff({
-      before: blockSummary(previous),
-      after: blockSummary(block),
-    });
+    const rows: AiFieldDiff[] = [];
+    if (previous.type !== block.type) {
+      rows.push({
+        path: `draftLayout.${block.id}.type`,
+        label: `Block ${nameOf(previous)} > Kind`,
+        before: nameOf({ type: previous.type }),
+        after: nameOf({ type: block.type }),
+      });
+    }
+    if ((previous.label ?? "") !== (block.label ?? "")) {
+      rows.push({
+        path: `draftLayout.${block.id}.label`,
+        label: `Block ${nameOf(previous)} > Label`,
+        before: previous.label,
+        after: block.label,
+      });
+    }
+    rows.push(
+      ...diffConfig({
+        before: previous.config ?? {},
+        after: block.config ?? {},
+        schema,
+        path: `draftLayout.${block.id}.config`,
+        label: `Block ${nameOf(block)}`,
+      }),
+    );
     if (rows.length > 0) {
       changed.push(block.id);
-      for (const row of rows) {
-        diff.push({ ...row, path: `draftLayout.${block.id}.${row.path}` });
-      }
+      diff.push(...rows);
     }
   }
-  const removed = before.filter((block) => !next.has(block.id)).map((block) => block.id);
-  for (const id of removed) {
-    const block = old.get(id);
-    diff.push({ path: `draftLayout.${id}`, before: block ? blockSummary(block) : id, after: undefined });
+  const removedBlocks = before.filter((block) => !next.has(block.id));
+  for (const block of removedBlocks) {
+    const schema = schemaOf(block.type);
+    diff.push({
+      path: `draftLayout.${block.id}`,
+      label: `Block ${nameOf(block)}`,
+      before: whole(block),
+      after: undefined,
+      ...(schema ? { schema } : {}),
+    });
   }
-  const keptBefore = before.map((b) => b.id).filter((id) => next.has(id));
-  const keptAfter = after.map((b) => b.id).filter((id) => old.has(id));
-  const reordered = keptBefore.join("\u0000") !== keptAfter.join("\u0000");
+  const keptBefore = before.filter((b) => next.has(b.id));
+  const keptAfter = after.filter((b) => old.has(b.id));
+  const reordered = order(keptBefore) !== order(keptAfter);
   if (reordered) {
-    diff.push({ path: "draftLayout.order", before: keptBefore, after: keptAfter });
+    diff.push({
+      path: "draftLayout.order",
+      label: "Order of the blocks",
+      before: keptBefore.map((block) => nameOf(block)),
+      after: keptAfter.map((block) => nameOf(block)),
+    });
   }
-  return { added, removed, changed, reordered, diff };
+  return { added, removed: removedBlocks.map((block) => block.id), changed, reordered, diff };
 }
 
 /** Before -> after of the page settings an update touches (fields left out keep their value). */
@@ -186,7 +245,12 @@ export function diffPageSettings({
       field === "publishedEnvironmentIds" && Array.isArray(raw) && raw.length === 0
         ? null
         : raw;
-    diff.push(...computeFieldDiff({ before: { [field]: current[field] }, after: { [field]: after } }));
+    diff.push(
+      ...computeFieldDiff({
+        before: { [field]: current[field] },
+        after: { [field]: after },
+      }).map((entry) => ({ ...entry, label: SETTING_LABELS[field] })),
+    );
   }
   return diff;
 }

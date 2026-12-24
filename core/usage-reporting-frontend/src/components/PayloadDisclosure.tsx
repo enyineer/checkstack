@@ -18,7 +18,7 @@ export function PayloadDisclosure({
   return (
     <Disclosure
       label="See exactly what would be sent"
-      summary={level === undefined ? "(pick a level first)" : undefined}
+      summary={level === undefined ? "(choose what to share first)" : undefined}
       open={open && level !== undefined}
       onOpenChange={(next) => {
         if (level !== undefined) setOpen(next);

@@ -268,6 +268,7 @@ export function createAiRouter({
       const rows = await conversations.listConversations({
         userId: principal.id,
         limit: input?.limit ?? DEFAULT_CONVERSATION_LIST_LIMIT,
+        archived: input?.archived ?? false,
       });
       return { conversations: rows.map((r) => toConversationDto(r)) };
     }),
@@ -356,17 +357,31 @@ export function createAiRouter({
       },
     ),
 
-    archiveConversation: os.archiveConversation.handler(
+    deleteConversation: os.deleteConversation.handler(
       async ({ context, input }) => {
         const principal = context.user;
         if (!principal || principal.type !== "user") {
           throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
         }
-        const archived = await conversations.archiveConversation({
+        const deleted = await conversations.deleteConversation({
           id: input.id,
           userId: principal.id,
         });
-        return { archived };
+        return { deleted };
+      },
+    ),
+
+    restoreConversation: os.restoreConversation.handler(
+      async ({ context, input }) => {
+        const principal = context.user;
+        if (!principal || principal.type !== "user") {
+          throw new ORPCError("UNAUTHORIZED", { message: "Not authenticated" });
+        }
+        const restored = await conversations.restoreConversation({
+          id: input.id,
+          userId: principal.id,
+        });
+        return { restored };
       },
     ),
 

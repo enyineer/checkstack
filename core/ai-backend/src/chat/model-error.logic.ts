@@ -1,5 +1,6 @@
 import { APICallError } from "ai";
 import { extractErrorMessage } from "@checkstack/common";
+import { z } from "zod";
 
 /**
  * Turn an error thrown by the model provider (or the agent loop) into a
@@ -31,6 +32,37 @@ function truncate({ value }: { value: string }): string {
     : value;
 }
 
+const errorDetailSchema = z.object({
+  message: z.string().min(1),
+  code: z.union([z.string(), z.number()]).nullish(),
+});
+
+/** The common error bodies of model servers: `{ error: { message, code } }`. */
+const errorBodySchema = z.union([
+  z.object({ error: errorDetailSchema }).transform(({ error }) => error),
+  z.object({ error: z.string().min(1) }).transform(({ error }) => ({
+    message: error,
+    code: undefined,
+  })),
+  errorDetailSchema,
+]);
+
+/** The sentence inside a JSON error body, else the body as it is. */
+function readableBody({ body }: { body: string }): string {
+  let json: unknown;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    return body;
+  }
+  const parsed = errorBodySchema.safeParse(json);
+  if (!parsed.success) return body;
+  const { message, code } = parsed.data;
+  return code === undefined || code === null || message.includes(String(code))
+    ? message
+    : `${message} (${code})`;
+}
+
 export function formatModelError({
   error,
 }: {
@@ -40,10 +72,10 @@ export function formatModelError({
     const status = error.statusCode ?? "unknown";
     const body =
       typeof error.responseBody === "string" && error.responseBody.length > 0
-        ? truncate({ value: error.responseBody })
+        ? truncate({ value: readableBody({ body: error.responseBody }) })
         : error.message;
     return {
-      userMessage: `The AI provider rejected the request (HTTP ${status}). ${body}`,
+      userMessage: `The AI connection answered with an error (HTTP ${status}): ${body}`,
       logDetail: {
         kind: "APICallError",
         statusCode: error.statusCode,

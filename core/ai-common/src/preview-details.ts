@@ -1,4 +1,10 @@
-import type { AiPreviewDetail } from "./tool";
+import {
+  DURATION_UNIT_MS,
+  formatDuration,
+  type DurationStorageUnit,
+} from "@checkstack/common";
+import { computeFieldDiff } from "./field-diff";
+import type { AiChangeRow, AiFieldDiff, AiPreviewDetail } from "./tool";
 
 /**
  * Human-readable rows for a confirm / applied card, derived from a proposal's
@@ -24,6 +30,8 @@ export interface JsonSchemaNode {
   "x-enum-labels"?: Record<string, { label?: unknown } | string>;
   "x-secret"?: boolean;
   "x-resource"?: { type?: string; multiple?: boolean };
+  /** `{ storedAs: "s" }` (field.duration): the number is a duration. */
+  "x-duration"?: boolean | { storedAs?: string };
   [key: string]: unknown;
 }
 
@@ -32,6 +40,15 @@ const HIDDEN_KEYS = new Set(["yaml"]);
 
 /** Longest single value shown inline before it is treated as a block. */
 const INLINE_MAX = 120;
+
+/** Words that are written in capitals. */
+const ACRONYMS = new Set(["api", "dns", "http", "https", "id", "ip", "sla", "slo", "tls", "url"]);
+
+/** Containers of an update input that say nothing to a reader. */
+const SILENT_CONTAINERS = new Set(["body", "config", "data", "definition"]);
+
+/** What a value reads as when it is a secret. */
+const HIDDEN_SECRET = "(secret, hidden)";
 
 /**
  * "intervalSeconds" -> "Interval seconds", "assignToSystemId" -> "Assign to
@@ -49,7 +66,9 @@ export function humanizeKey({ key }: { key: string }): string {
     words.pop();
   }
   if (words.length === 0) return key;
-  const text = words.map((word) => (word === "id" ? "ID" : word)).join(" ");
+  const text = words
+    .map((word) => (ACRONYMS.has(word) ? word.toUpperCase() : word))
+    .join(" ");
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
@@ -100,6 +119,25 @@ function isSecretNode(node: JsonSchemaNode | undefined): boolean {
   );
 }
 
+function isDurationUnit(value: string): value is DurationStorageUnit {
+  return value in DURATION_UNIT_MS;
+}
+
+/** A stored duration in words ("2 minutes"), when the schema says it is one. */
+function durationText({
+  value,
+  node,
+}: {
+  value: number;
+  node: JsonSchemaNode | undefined;
+}): string | undefined {
+  const hint = node?.["x-duration"];
+  if (typeof hint !== "object" || !hint.storedAs || !isDurationUnit(hint.storedAs)) {
+    return undefined;
+  }
+  return formatDuration({ ms: value * DURATION_UNIT_MS[hint.storedAs] });
+}
+
 function isEmpty(value: unknown): boolean {
   return (
     value === undefined ||
@@ -119,7 +157,7 @@ function scalarText({
   node: JsonSchemaNode | undefined;
   names: ReadonlyMap<string, string> | undefined;
 }): string {
-  if (isSecretNode(node)) return "(secret, hidden)";
+  if (isSecretNode(node)) return HIDDEN_SECRET;
   if (typeof value === "boolean") return value ? "Yes" : "No";
   if (value instanceof Date) return value.toISOString();
   if (typeof value === "string") {
@@ -128,7 +166,10 @@ function scalarText({
     if (typeof enumLabel === "string" && enumLabel.length > 0) return enumLabel;
     return names?.get(value) ?? value;
   }
-  if (typeof value === "number" || typeof value === "bigint") {
+  if (typeof value === "number") {
+    return durationText({ value, node }) ?? String(value);
+  }
+  if (typeof value === "bigint") {
     return String(value);
   }
   return JSON.stringify(value) ?? String(value);
@@ -277,5 +318,215 @@ export function collectResourceIds({
     }
   };
   visit(value, schema);
+  return out;
+}
+
+type PathSegment = { key: string } | { index: number };
+
+/** `collectors[0].config.url` -> its keys and indexes. */
+function parsePath({ path }: { path: string }): PathSegment[] {
+  return [...path.matchAll(/\[(\d+)\]|([^.[\]]+)/g)].map((match) =>
+    match[1] === undefined ? { key: match[2] ?? "" } : { index: Number(match[1]) },
+  );
+}
+
+interface SchemaStep {
+  segment: PathSegment;
+  node: JsonSchemaNode;
+}
+
+/** Walk the schema along the path; undefined when it does not describe it. */
+function schemaSteps({
+  segments,
+  root,
+}: {
+  segments: readonly PathSegment[];
+  root: JsonSchemaNode | undefined;
+}): SchemaStep[] | undefined {
+  const steps: SchemaStep[] = [];
+  let node = root;
+  for (const segment of segments) {
+    let child: JsonSchemaNode | undefined;
+    if ("key" in segment) {
+      child = propertyNode({ node, key: segment.key });
+    } else {
+      const list = unwrap(node);
+      child = list?.items && {
+        "x-resource": list["x-resource"],
+        ...(isSecretNode(node) ? { "x-secret": true } : {}),
+        ...list.items,
+      };
+    }
+    if (!child) return undefined;
+    steps.push({ segment, node: child });
+    node = child;
+  }
+  return steps;
+}
+
+/**
+ * The schema along a diff path. A diff names the fields of the OBJECT, while a
+ * tool's input may wrap them (`{ id, body: { intervalSeconds } }`) or leave out
+ * the outer name (`objective.target` is sent as `target`), so those are tried too.
+ */
+function locate({
+  segments,
+  schema,
+}: {
+  segments: readonly PathSegment[];
+  schema: JsonSchemaNode | undefined;
+}): SchemaStep[] | undefined {
+  if (!schema) return undefined;
+  const roots = [schema, ...Object.values(schema.properties ?? {})];
+  for (const root of roots) {
+    const steps = schemaSteps({ segments, root });
+    if (steps) return steps;
+  }
+  return segments.length > 1
+    ? schemaSteps({ segments: segments.slice(1), root: schema })
+    : undefined;
+}
+
+/** "Triggers 2 > Behavior" for `definition.triggers[1].behavior`. */
+function pathLabel({
+  segments,
+  steps,
+}: {
+  segments: readonly PathSegment[];
+  steps: readonly SchemaStep[] | undefined;
+}): string {
+  const parts: string[] = [];
+  const known = steps?.map((step) => step.node) ?? [];
+  const skipped = segments.length - known.length;
+  for (const [position, segment] of segments.entries()) {
+    if ("index" in segment) {
+      const last = parts.pop();
+      if (last !== undefined) parts.push(`${last} ${segment.index + 1}`);
+      continue;
+    }
+    const isLeaf = position === segments.length - 1;
+    if (!isLeaf && SILENT_CONTAINERS.has(segment.key)) continue;
+    const node = steps ? known[position - skipped] : undefined;
+    parts.push(
+      node?.title ?? unwrap(node)?.items?.title ?? humanizeKey({ key: segment.key }),
+    );
+  }
+  return parts.join(" > ") || "Value";
+}
+
+function sideText({
+  value,
+  node,
+  names,
+}: {
+  value: unknown;
+  node: JsonSchemaNode | undefined;
+  names: ReadonlyMap<string, string> | undefined;
+}): string | undefined {
+  if (isEmpty(value)) return undefined;
+  if (isSecretNode(node)) return HIDDEN_SECRET;
+  const rows: AiPreviewDetail[] = [];
+  walk({ value, node, label: "", names, rows });
+  if (rows.length === 0) return undefined;
+  return rows
+    .map((row) => (row.label ? `${row.label}: ${row.value}` : row.value))
+    .join("\n");
+}
+
+/**
+ * The changes of an update in plain words: labels and values as the UI form
+ * shows them (schema titles, durations with their unit, names for ids, no
+ * secrets). A `label` a tool set on the diff wins. Pure and total.
+ */
+export function buildChangeRows({
+  diff,
+  schema,
+  names,
+}: {
+  diff: readonly AiFieldDiff[];
+  schema?: JsonSchemaNode;
+  names?: ReadonlyMap<string, string>;
+}): AiChangeRow[] {
+  const rows = diff.map((entry): AiChangeRow => {
+    const segments = parsePath({ path: entry.path });
+    const steps = locate({ segments, schema });
+    const node = entry.schema ?? steps?.at(-1)?.node;
+    const before = sideText({ value: entry.before, node, names });
+    const after = sideText({ value: entry.after, node, names });
+    const long = [before, after].some(
+      (text) => text !== undefined && (text.includes("\n") || text.length > INLINE_MAX),
+    );
+    return {
+      label:
+        entry.label ??
+        (entry.path === "(root)" ? "Value" : pathLabel({ segments, steps })),
+      ...(before === undefined ? {} : { before }),
+      ...(after === undefined ? {} : { after }),
+      ...(long ? { multiline: true } : {}),
+    };
+  });
+  // Two sources of a diff can report the same change; a reader sees it once.
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    const key = JSON.stringify([row.label, row.before, row.after]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/**
+ * The changes inside a config bag that has its own JSON Schema (a check item, a
+ * widget), labelled from that schema: "HTTP request > Timeout".
+ */
+export function diffConfig({
+  before,
+  after,
+  schema,
+  path,
+  label,
+}: {
+  before: unknown;
+  after: unknown;
+  schema: JsonSchemaNode | undefined;
+  /** Where the config sits in the changed object. */
+  path: string;
+  /** What a person calls the owner of the config. */
+  label?: string;
+}): AiFieldDiff[] {
+  return computeFieldDiff({ before, after }).map((entry) => {
+    const segments = parsePath({ path: entry.path });
+    const steps = locate({ segments, schema });
+    const field = entry.path === "(root)" ? "" : pathLabel({ segments, steps });
+    const node = entry.path === "(root)" ? schema : steps?.at(-1)?.node;
+    return {
+      path: entry.path === "(root)" ? path : `${path}.${entry.path}`,
+      label: [label, field].filter(Boolean).join(" > ") || "Settings",
+      before: entry.before,
+      after: entry.after,
+      ...(node ? { schema: node } : {}),
+    };
+  });
+}
+
+/** The resource ids both sides of a diff name, for {@link buildChangeRows}. */
+export function collectDiffResourceIds({
+  diff,
+  schema,
+}: {
+  diff: readonly AiFieldDiff[];
+  schema: JsonSchemaNode | undefined;
+}): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const entry of diff) {
+    const node =
+      entry.schema ??
+      locate({ segments: parsePath({ path: entry.path }), schema })?.at(-1)?.node;
+    for (const value of [entry.before, entry.after]) {
+      for (const [type, ids] of collectResourceIds({ value, schema: node })) {
+        out.set(type, new Set([...(out.get(type) ?? []), ...ids]));
+      }
+    }
+  }
   return out;
 }

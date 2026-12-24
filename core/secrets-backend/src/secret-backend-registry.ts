@@ -64,7 +64,7 @@ export function createSecretBackendRegistry(): SecretBackendRegistry {
       if (definition.connection) {
         topLevelSecretFields({
           schema: definition.connection.form.schema,
-          label: `Plugin '${owner.pluginId}': secret backend "${id}"`,
+          label: `Plugin '${owner.pluginId}': connection of "${id}"`,
         });
       }
       if (problems.length > 0) {

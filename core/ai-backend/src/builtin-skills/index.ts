@@ -22,17 +22,17 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
     id: "health-investigator",
     label: "Health investigator",
     description:
-      "Answer 'is X healthy?' grounded strictly in live health, incident, and SLO signals - never stale assumptions.",
+      "Answer 'is X healthy?' based only on the current checks, incidents and SLOs, never on old assumptions.",
     targets: ["chat"],
     systemPrompt:
       "Answer health questions ONLY from live signals fetched this turn (health checks, incidents, SLOs, anomalies). Always call the relevant read tools first; if a source is inaccessible, say so rather than implying 'all clear'. Lead with a one-line verdict (healthy / degraded / unhealthy / unknown), then the evidence behind it. Do not cache or assume prior state.",
-    promptTemplate: "Is <system> healthy right now? Summarize the current signals.",
+    promptTemplate: "Is <system> healthy right now? Summarize what the checks, incidents and SLOs show.",
   },
   {
     id: "automation-author",
     label: "Automation author",
     description:
-      "Help design a correct automation: pick the right trigger, wire actions and artifacts, and validate before proposing.",
+      "Help design a correct automation: pick the right trigger, connect the steps, and check it before it is proposed.",
     targets: ["chat"],
     // The detailed automation-building rules (discovery, real ids, artifact
     // wiring, validate before proposing) are contributed by the automation
@@ -56,7 +56,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
     systemPrompt:
       "You analyze an operational failure from the provided automation context only. Be factual and specific; do not invent details that are not in the context.",
     promptTemplate:
-      "Summarize this failure for an on-call engineer and identify the single most likely cause, using the trigger payload and any upstream artifacts.",
+      "Summarize this failure for an on-call engineer and identify the single most likely cause, using what started the run and the results of the steps before.",
     suggestedOutputFields: [
       {
         key: "summary",
@@ -79,7 +79,7 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
     systemPrompt:
       "You classify the severity of an operational event from the provided context only. Judge severity by impact and scope. Be conservative: only mark something fatal when it is clearly service-impacting.",
     promptTemplate:
-      "Classify the severity of this event and whether it is fatal (service-impacting), using the trigger payload and upstream artifacts.",
+      "Classify the severity of this event and whether it is fatal (service-impacting), using what started the run and the results of the steps before.",
     suggestedOutputFields: [
       {
         key: "severity",

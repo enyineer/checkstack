@@ -17,12 +17,6 @@ import { Glob } from "bun";
 
 const ROOT = path.resolve(import.meta.dir, "..");
 
-const REMAINING = [
-  // W2-Q: secrets and satellites
-  "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
-  "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
-];
-
 /** "never shown again" under an input (it is stored, not revealed) is fine. */
 const OWN_WORDING =
   /\bshownOnce\b|\bbe shown (?:again|once)\b|\bonly be shown once\b|\bonly time the \w+ is shown\b|\bnot see (?:it|this) again\b/;
@@ -30,13 +24,24 @@ const OWN_WORDING =
 const flat = ({ text }: { text: string }) => text.replaceAll(/\s+/g, " ");
 
 describe("shown-once values use ShownOnceDialog", () => {
-  it("finds no page with its own shown-once warning beyond the remaining ones", () => {
+  it("finds no page with its own shown-once warning", () => {
     const offenders = [
       ...new Glob("{core,plugins}/*/src/**/*.tsx").scanSync({ cwd: ROOT }),
     ]
       .filter((file) => !file.startsWith("core/ui/") && !/\.(test|stories)\.tsx$/.test(file))
       .filter((file) => OWN_WORDING.test(flat({ text: readFileSync(path.join(ROOT, file), "utf8") })));
-    expect(offenders.toSorted()).toEqual(REMAINING.toSorted());
+    expect(offenders).toEqual([]);
+  });
+
+  it("finds no text to copy with a placeholder to fill in (GH-2)", () => {
+    // A pasted "<your-core-url>" is a redirect to the shell. Fill the value in,
+    // or ask for it in a field next to the command.
+    const offenders = [
+      ...new Glob("{core,plugins}/*-frontend/src/**/*.{ts,tsx}").scanSync({ cwd: ROOT }),
+    ]
+      .filter((file) => !/\.test\.tsx?$/.test(file))
+      .filter((file) => /<your-[\w-]+>/i.test(readFileSync(path.join(ROOT, file), "utf8")));
+    expect(offenders).toEqual([]);
   });
 
   it("recognizes the pattern", () => {

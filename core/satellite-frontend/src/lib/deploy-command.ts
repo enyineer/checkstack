@@ -4,6 +4,7 @@ export type SatelliteImageVariant = "standard" | "browser";
 /** Image repository and tag convention used by the generated commands. */
 const SATELLITE_IMAGE_REPOSITORY = "ghcr.io/enyineer/checkstack-satellite";
 const SATELLITE_IMAGE_TAG = "latest";
+const CONTAINER_NAME = "checkstack-satellite";
 
 /** The full image reference for a variant, for example `ghcr.io/enyineer/checkstack-satellite-browser:latest`. */
 export function satelliteImage({
@@ -18,39 +19,79 @@ export function satelliteImage({
   return `${repository}:${SATELLITE_IMAGE_TAG}`;
 }
 
+/** `text` as one shell word: in single quotes nothing is expanded or redirected. */
+function shellQuote({ text }: { text: string }): string {
+  return `'${text.replaceAll("'", String.raw`'\''`)}'`;
+}
+
+function parseUrl({ url }: { url: string }): URL | undefined {
+  const text = url.trim();
+  return URL.canParse(text) ? new URL(text) : undefined;
+}
+
+/** An address as the satellite needs it: no spaces around it, no slash at the end. */
+export function normalizeCoreUrl({ url }: { url: string }): string {
+  const text = url.trim();
+  return text.endsWith("/") ? text.slice(0, -1) : text;
+}
+
+/** Why the satellite cannot use this address, or `undefined` when it can. */
+export function coreUrlProblem({ url }: { url: string }): string | undefined {
+  const parsed = parseUrl({ url });
+  return parsed && /^https?:$/.test(parsed.protocol)
+    ? undefined
+    : "Enter an address that starts with https:// or http://.";
+}
+
+/** Whether the address means "this machine", so another machine cannot use it. */
+export function isLoopbackUrl({ url }: { url: string }): boolean {
+  const host = parseUrl({ url })?.hostname ?? "";
+  return host === "localhost" || host.endsWith(".localhost") || host === "[::1]" || host.startsWith("127.");
+}
+
 /**
- * The ready-to-run deploy command shown after a satellite is created.
+ * The command that starts a satellite, ready to paste: every value is filled
+ * in and quoted, and there are no `#` comments (an interactive zsh, the default
+ * on a Mac, runs them as commands).
  *
- * A satellite executes script checks in a FAIL-CLOSED sandbox, so its
- * container needs the same two relaxations as the core (`--security-opt`);
- * without them script checks are refused. The tuned seccomp profile is read by
- * the Docker daemon from a host file at start, so it is extracted from the
- * image first (works offline / air-gapped: it ships inside the image).
+ * A satellite runs script checks only inside a closed sandbox, so its container
+ * needs the same two `--security-opt` settings as the core; without them script
+ * checks are refused. The Docker daemon reads the seccomp profile from a file on
+ * the host, so the first line writes it out of the image, which works offline.
+ *
+ * `replacesContainer` is for a replaced token: the container with the old token
+ * still holds the name, so it is removed first.
  */
 export function buildSatelliteDeployCommand({
   variant,
+  coreUrl,
   clientId,
   token,
+  replacesContainer = false,
 }: {
   variant: SatelliteImageVariant;
+  /** Where the satellite reaches Checkstack. */
+  coreUrl: string;
   clientId: string;
   token: string;
+  replacesContainer?: boolean;
 }): string {
   const image = satelliteImage({ variant });
+  const env = {
+    CHECKSTACK_CORE_URL: normalizeCoreUrl({ url: coreUrl }),
+    CHECKSTACK_SATELLITE_CLIENT_ID: clientId,
+    CHECKSTACK_SATELLITE_TOKEN: token,
+  };
   return [
-    "# 1. Extract the sandbox seccomp profile from the image (one-time, works offline):",
     `docker run --rm ${image} \\`,
     "  print-seccomp > checkstack-userns.json",
-    "",
-    "# 2. Start the satellite:",
+    ...(replacesContainer ? [`docker rm -fv ${CONTAINER_NAME}`] : []),
     "docker run -d \\",
-    "  --name checkstack-satellite \\",
+    `  --name ${CONTAINER_NAME} \\`,
     "  --restart unless-stopped \\",
     "  --security-opt seccomp=checkstack-userns.json \\",
     "  --security-opt systempaths=unconfined \\",
-    "  -e CHECKSTACK_CORE_URL=<your-core-url> \\",
-    `  -e CHECKSTACK_SATELLITE_CLIENT_ID=${clientId} \\`,
-    `  -e CHECKSTACK_SATELLITE_TOKEN=${token} \\`,
+    ...Object.entries(env).map(([name, value]) => `  -e ${name}=${shellQuote({ text: value })} \\`),
     `  ${image}`,
   ].join("\n");
 }
@@ -65,12 +106,12 @@ export const SATELLITE_IMAGE_CHOICES: ReadonlyArray<{
     value: "standard",
     label: "Standard",
     description:
-      "Runs every check type except Browser checks. Smallest image; pick this unless you need Browser checks from this location.",
+      "Runs every check type except Browser checks. It is the smaller download.",
   },
   {
     value: "browser",
     label: "With browser",
     description:
-      "Adds Chromium so this satellite can run Browser checks from its network. A much larger image.",
+      "Adds a browser (Chromium), so this satellite can run Browser checks too. It is a much larger download.",
   },
 ];

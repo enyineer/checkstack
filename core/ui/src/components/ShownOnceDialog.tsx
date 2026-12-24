@@ -25,8 +25,11 @@ export interface ShownOnceDialogProps {
   hint?: React.ReactNode;
   /** Values that belong to it and are not secret: a client id, a name. */
   details?: ReadonlyArray<{ label: string; value: string }>;
-  /** A ready-made command or config that holds the value. Copying it counts as copying the value. */
-  command?: { label: string; code: string };
+  /**
+   * A ready-made command or config that holds the value. Copying it counts as
+   * copying the value. `note` stands under it: why it looks the way it does.
+   */
+  command?: { label: string; code: string; note?: React.ReactNode };
   /**
    * Anything else, between the values and the command: a choice that changes the
    * command, or tabs of snippets. Pass a function to get `markCopied`, for a
@@ -104,8 +107,11 @@ export function ShownOnceDialog({
                 ariaLabel={command.label}
                 copyNoun={command.label}
                 maxHeight="none"
+                // A long token would run under the copy button; a soft wrap copies as one line.
+                wrap
                 onCopied={markCopied}
               />
+              {command.note}
             </div>
           ) : undefined}
         </div>

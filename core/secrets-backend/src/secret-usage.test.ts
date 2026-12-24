@@ -122,7 +122,7 @@ describe("decideSecretDeletion", () => {
       force: false,
     });
     expect(result.allowed).toBe(false);
-    expect(!result.allowed && result.message).toContain("2 item(s) you cannot see");
+    expect(!result.allowed && result.message).toContain("2 items you cannot see");
   });
 
   it("blocks when a source could not be checked", () => {

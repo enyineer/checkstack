@@ -1,3 +1,4 @@
+import type { JsonSchemaNode } from "./preview-details";
 import { z } from "zod";
 import { pluginIconSchema, type PluginIcon, type Text } from "@checkstack/common";
 
@@ -31,8 +32,19 @@ export type AiTransport = z.infer<typeof AiTransportSchema>;
  */
 export interface AiFieldDiff {
   path: string;
+  /**
+   * What a person calls this field ("Block Intro > Text"). Set it when `path`
+   * contains an id or an internal name; otherwise the label comes from the
+   * input schema, else from the path.
+   */
+  label?: string;
   before: unknown;
   after: unknown;
+  /**
+   * JSON Schema of the value, for a field the tool's input schema leaves open
+   * (a check item's or a widget's own config). `diffConfig` sets it.
+   */
+  schema?: JsonSchemaNode;
 }
 
 /**
@@ -59,6 +71,20 @@ export interface AiProposalPreview<TPayload = unknown> {
    * derives them from the payload and the input schema (`buildPreviewDetails`).
    */
   details?: AiPreviewDetail[];
+}
+
+/**
+ * One change of a confirm / applied card in plain words ("Runs every",
+ * "1 minute", "2 minutes"), built from an {@link AiFieldDiff} by
+ * `buildChangeRows`. A missing side means the field was empty before / is
+ * empty after.
+ */
+export interface AiChangeRow {
+  label: string;
+  before?: string;
+  after?: string;
+  /** Long or multi-line text (a script, a body): shown line by line. */
+  multiline?: boolean;
 }
 
 /** One readable row of a proposal preview. */

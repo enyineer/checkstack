@@ -14,7 +14,7 @@ import { setDarkAndSettle, setLight } from "./support/theme";
  * Settings > Platform > Outbound network: trusted certificates (a private key
  * is refused, a certificate is checked and trusted, the TLS test validates only
  * while it is trusted), mirror rules (save, per-rule test against a local
- * mirror), the download URL test, the upstream fallback switch, the offline
+ * mirror), the download URL test, the mirror fallback switch, the offline
  * bundle empty state, and the page on a phone.
  *
  * The backend reaches the stubs below over localhost. The spec restores what it
@@ -81,8 +81,8 @@ test("the page has its sections", async ({ page }) => {
     "Proxy",
     "Trusted certificates",
     "Mirrors",
-    "Upstream fallback",
-    "Test a download URL",
+    "When a mirror fails",
+    "Test a connection",
     "Offline bundle",
   ]) {
     await expect(
@@ -115,10 +115,10 @@ test("a certificate is checked, trusted, makes the TLS test validate, and can be
   await openPage(page);
 
   // Without the certificate the TLS test does not validate.
-  await page.getByLabel("Host").fill("127.0.0.1");
+  await page.getByLabel("Server", { exact: true }).fill("127.0.0.1");
   await page.getByLabel("Port").fill(String(tlsServer.port));
-  await page.getByRole("button", { name: "Test TLS" }).click();
-  await expect(page.getByText("The chain does not validate")).toBeVisible({
+  await page.getByRole("button", { name: "Test certificate" }).click();
+  await expect(page.getByText("The certificate is not trusted")).toBeVisible({
     timeout: NAV,
   });
   await expect(page.getByText("E2E Corporate Root CA").first()).toBeVisible();
@@ -145,10 +145,10 @@ test("a certificate is checked, trusted, makes the TLS test validate, and can be
   await darkShot({ page, name: "outbound-network-certificate-trusted-dark" });
 
   // Now the same host validates (no restart).
-  await page.getByRole("button", { name: "Test TLS" }).click();
+  await page.getByRole("button", { name: "Test certificate" }).click();
   await expect(
     page.getByText(
-      "The chain validates with the current trusted certificates.",
+      "The certificate is trusted.",
     ),
   ).toBeVisible({
     timeout: NAV,
@@ -173,10 +173,10 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
   await page.getByRole("button", { name: "Add rule" }).click();
   await page.getByLabel("Name").first().fill("E2E mirror");
   await page
-    .getByLabel("When the URL starts with")
+    .getByLabel("When the address starts with")
     .fill("http://upstream.e2e.invalid");
   await page
-    .getByLabel("Use this mirror prefix instead")
+    .getByLabel("Use this address instead")
     .fill(`${mirrorBase}/m`);
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByText("Changes saved.")).toBeVisible({
@@ -184,7 +184,7 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
   });
 
   await page
-    .getByLabel("Sample URL to test")
+    .getByLabel("Address to test")
     .fill("http://upstream.e2e.invalid/pkg/file.bin");
   await page.getByRole("button", { name: "Test this rule" }).click();
   await expect(page.getByTestId("probe-verdict").first()).toContainText(
@@ -200,12 +200,12 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
 
   // The download URL test shows the effective chain: mirror first, then the original.
   await page
-    .getByLabel("Download URL", { exact: true })
+    .getByLabel("Download address", { exact: true })
     .fill("http://upstream.e2e.invalid/pkg/file.bin");
-  await page.getByRole("button", { name: "Test URL" }).click();
+  await page.getByRole("button", { name: "Test download" }).click();
   await expect(page.getByText("Try 2")).toBeVisible({ timeout: NAV });
   await expect(page.getByText("Mirror: E2E mirror").first()).toBeVisible();
-  await expect(page.getByText("Original URL").first()).toBeVisible();
+  await expect(page.getByText("Original address").first()).toBeVisible();
   await shot({ page, name: "outbound-network-download-chain" });
 
   // Restore: remove the rule.
@@ -217,33 +217,35 @@ test("a mirror rule saves, tests against the mirror, and shows in the download U
   });
 });
 
-test("the upstream fallback switch saves and the offline bundle lists the pinned downloads", async ({
+test("the mirror fallback switch saves and the offline bundle lists the pinned downloads", async ({
   page,
 }) => {
   await openPage(page);
   const toggle = page.getByRole("switch", {
-    name: "Allow direct upstream fallback",
+    name: "Use the original address when a mirror fails",
   });
   await expect(toggle).toBeChecked();
   await toggle.click();
   await expect(
-    page.getByText("The original URL is never contacted"),
+    page.getByText("the original address of a mirrored file is never contacted"),
   ).toBeVisible({ timeout: NAV });
   await shot({ page, name: "outbound-network-fallback-off" });
   await toggle.click();
   await expect(
-    page.getByText("the platform tries the original URL next"),
+    page.getByText("Checkstack then tries the original address"),
   ).toBeVisible({
     timeout: NAV,
   });
-  // The voice speech library pins its engine downloads: each is listed with
-  // its checksum (behind the entry's "Source and checksum" disclosure), and
-  // the export buttons are enabled.
+  // The speech files are grouped by what they belong to. Each file says in
+  // words what it is, with its address and checksum behind "Details".
   const bundle = page.getByRole("region", { name: "Offline bundle" });
-  await bundle.getByText("Source and checksum").first().click();
-  await expect(bundle.getByText(/sha256 [0-9a-f]{64}/).first()).toBeVisible();
+  await expect(bundle.getByText(/^\d+ files, .* MB, Apache-2.0$/).first()).toBeVisible();
+  await bundle.getByRole("button", { name: /^Kokoro/ }).click();
+  await expect(bundle.getByText(/^Voice Heart \(female\), American English/)).toBeVisible();
+  await bundle.getByRole("button", { name: "Details" }).first().click();
+  await expect(bundle.getByText(/^[0-9a-f]{64}$/).first()).toBeVisible();
   await expect(
-    bundle.getByRole("button", { name: "Manifest (JSON)" }),
+    bundle.getByRole("button", { name: "File list (JSON)" }),
   ).toBeEnabled();
 });
 

@@ -23,7 +23,6 @@ import { Tip } from "@checkstack/tips-frontend";
 import type { SatelliteWithStatus } from "@checkstack/satellite-common";
 import {
   Button,
-  LoadingSpinner,
   EmptyState,
   DataTable,
   type ListColumns,
@@ -31,7 +30,6 @@ import {
   SettingsPageLayout,
   formatRelativeTime,
   QueryBoundary,
-  NoValue,
 } from "@checkstack/ui";
 import { Plus, Satellite, MapPin, KeyRound } from "lucide-react";
 import { SatelliteStatusBadge } from "../components/SatelliteStatusBadge";
@@ -40,7 +38,10 @@ import { StrategyReadinessList } from "../components/StrategyReadinessList";
 import { FleetSummaryStrip } from "../components/FleetSummaryStrip";
 import { CreateSatelliteDialog } from "../components/CreateSatelliteDialog";
 import { EditSatelliteDialog } from "../components/EditSatelliteDialog";
-import { RotateSatelliteTokenDialog } from "../components/RotateSatelliteTokenDialog";
+import {
+  SatelliteTokenDialog,
+  type SatelliteCredentials,
+} from "../components/SatelliteTokenDialog";
 import {
   GIT_MANAGED_REASON,
   useProvenanceLocks,
@@ -56,7 +57,7 @@ const SatelliteListPageContent: React.FC = () => {
   const satelliteClient = usePluginClient(SatelliteApi);
   const accessApi = useApi(accessApiRef);
 
-  // The page is a READ surface (list + status); create / edit / reset token /
+  // The page is a READ surface (list + status); create / edit / replace token /
   // delete are manage actions. The read verdict gates the page, the manage
   // verdict (derived from the create procedure) gates the controls.
   const { allowed: canRead, loading: accessLoading } = accessApi.useAccess(
@@ -71,9 +72,8 @@ const SatelliteListPageContent: React.FC = () => {
     SatelliteWithStatus | undefined
   >();
   const confirm = useConfirm();
-  const [rotateTarget, setRotateTarget] = useState<
-    SatelliteWithStatus | undefined
-  >();
+  // The token that replaces an old one, until the dialog that shows it closes.
+  const [newToken, setNewToken] = useState<SatelliteCredentials | undefined>();
 
   const { getLock } = useProvenanceLocks();
 
@@ -97,6 +97,25 @@ const SatelliteListPageContent: React.FC = () => {
       loses: "It is taken out of every health check that runs on it.",
     });
     if (confirmed) deleteMutation.mutate({ id: satellite.id });
+  };
+
+  // Its failure shows in the question, the new token in its own dialog.
+  const replaceTokenMutation = satelliteClient.rotateSatelliteToken.useMutation();
+  const handleReplaceToken = async (satellite: SatelliteWithStatus) => {
+    let issued: SatelliteCredentials | undefined;
+    const replaced = await confirm.confirmAction({
+      action: "replace",
+      type: "token",
+      name: `the token of ${satellite.name}`,
+      effect: "The old token stops working at once. The satellite stays offline until it runs with the new one.",
+      run: async () => {
+        const { token } = await replaceTokenMutation.mutateAsync({ id: satellite.id });
+        issued = { clientId: satellite.id, token };
+      },
+    });
+    if (!replaced) return;
+    setNewToken(issued);
+    void refetch();
   };
 
   const satelliteList = useMemo(() => satellites?.satellites ?? [], [satellites]);
@@ -159,15 +178,15 @@ const SatelliteListPageContent: React.FC = () => {
         width: "8rem",
         sortValue: (sat) => sat.version ?? "",
         searchValue: (sat) => sat.version ?? "",
-        cell: (sat) => (
-          <span className="font-mono tabular-nums text-muted-foreground">
-            {sat.version ?? <NoValue />}
-          </span>
-        ),
+        // Unknown until it connected once: a phone card then leaves the line out.
+        cell: (sat) =>
+          sat.version === undefined ? undefined : (
+            <span className="font-mono tabular-nums text-muted-foreground">{sat.version}</span>
+          ),
       },
       {
         id: "capabilities",
-        header: "Capabilities",
+        header: "Extra features",
         priority: "low",
         card: true,
         width: "16rem",
@@ -175,7 +194,7 @@ const SatelliteListPageContent: React.FC = () => {
         cell: (sat) => (
           <div className="space-y-2">
             <CapabilityBadges capabilities={sat.capabilities} />
-            <StrategyReadinessList strategyReadiness={sat.strategyReadiness} />
+            <StrategyReadinessList satellite={sat} />
           </div>
         ),
       },
@@ -202,9 +221,9 @@ const SatelliteListPageContent: React.FC = () => {
         },
         more: [
           {
-            label: "Rotate token",
+            label: "Replace token",
             icon: KeyRound,
-            onClick: () => setRotateTarget(sat),
+            onClick: () => void handleReplaceToken(sat),
           },
           {
             kind: "delete",
@@ -225,7 +244,7 @@ const SatelliteListPageContent: React.FC = () => {
       id="create"
       gate={{ procedure: SatelliteApi.contract.createSatellite }}
       title="Run checks from anywhere"
-      description="A satellite is a small Checkstack agent you deploy somewhere this server can't reach directly, such as another region, a customer site or an air-gapped network. Once registered, you can pin specific health checks to it."
+      description="A satellite is a small Checkstack program you start where this server cannot reach, such as another region or a customer site. Then choose which health checks run there."
       side="bottom"
       align="end"
     >
@@ -258,16 +277,14 @@ const SatelliteListPageContent: React.FC = () => {
           <QueryBoundary
             query={satellitesQuery}
             resource="satellites"
-            loading={<div className="p-12 flex justify-center">
-              <LoadingSpinner />
-            </div>}
+            kind="table"
             empty={<EmptyState
               icon={<Satellite className="size-10" />}
               title="Run checks from another network"
-              description="A satellite is a small Checkstack agent you install where this server cannot reach, such as another region or a customer site. It runs checks there and reports back."
+              description="A satellite is a small Checkstack program you start where this server cannot reach, such as another region or a customer site. It runs checks there and reports back."
               steps={[
-                "Create a satellite to get a setup key.",
-                "Start the satellite on the other machine with that key.",
+                "Create a satellite. You get its token and a ready-made command.",
+                "Run the command on the other machine.",
                 "Choose which health checks run there.",
               ]}
               actions={canManage ? createAction : undefined}
@@ -298,11 +315,9 @@ const SatelliteListPageContent: React.FC = () => {
         onUpdated={() => void refetch()}
       />
 
-      <RotateSatelliteTokenDialog
-        satellite={rotateTarget}
-        onClose={() => setRotateTarget(undefined)}
-        onRotated={() => void refetch()}
-      />
+      {newToken && (
+        <SatelliteTokenDialog {...newToken} replaced onClose={() => setNewToken(undefined)} />
+      )}
     </SettingsPageLayout>
   );
 };

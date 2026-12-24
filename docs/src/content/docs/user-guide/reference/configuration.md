@@ -87,7 +87,7 @@ These variables tune how health-check strategies run. They apply to the core bac
 
 ## Usage reports
 
-These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page shows it as set by the environment.
+These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page says "Set by your server administrator.".
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|

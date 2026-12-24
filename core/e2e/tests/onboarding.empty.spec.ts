@@ -277,17 +277,17 @@ test.describe("Satellites (empty state)", () => {
     await expect(page.getByText("Run checks from another network")).toBeVisible();
     await expect(
       page.getByText(
-        /A satellite is a small Checkstack agent you install where this server cannot reach/,
+        /A satellite is a small Checkstack program you start where this server cannot reach/,
       ),
     ).toBeVisible();
 
     // The numbered onboarding steps render as a list.
     await expect(
-      page.getByText("Create a satellite to get a setup key."),
+      page.getByText("Create a satellite. You get its token and a ready-made command."),
     ).toBeVisible();
     await expect(
       page.getByText(
-        "Start the satellite on the other machine with that key.",
+        "Run the command on the other machine.",
       ),
     ).toBeVisible();
     await expect(

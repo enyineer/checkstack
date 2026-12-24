@@ -190,7 +190,7 @@ export const Disclosure: React.FC<DisclosureProps> = ({
         {...triggerProps}
         disabled={disabled}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-sm disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium text-foreground",
+          "inline-flex items-center gap-1.5 rounded-sm text-left disabled:cursor-not-allowed disabled:opacity-50 text-sm font-medium text-foreground",
           focusRing,
           touchTarget,
         )}

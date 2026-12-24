@@ -18,6 +18,8 @@ const ChatTurnBodySchema = z.object({
   skillId: z.string().optional(),
   /** What the operator is looking at (sent by the Assistant panel). */
   pageContext: ChatPageContextSchema.optional(),
+  /** "Try again" after a failure: the same question, stored only once. */
+  retry: z.boolean().optional(),
 });
 
 /**
@@ -124,6 +126,7 @@ export function createChatRequestHandler({
         timeZone: body.timeZone,
         skillId: body.skillId,
         pageContext: body.pageContext,
+        retry: body.retry,
       });
       return track(turn);
     } catch (error) {

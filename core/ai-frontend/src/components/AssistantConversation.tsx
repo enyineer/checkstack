@@ -1,47 +1,31 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
+import { MessagesSquare, Plus, Send, Sparkles } from "lucide-react";
 import {
-  Card,
-  CardContent,
   Button,
-  Badge,
-  Textarea,
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem,
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
+  Card,
+  EmptyState,
+  IconButton,
   LoadingSpinner,
   QueryErrorState,
-  EmptyState,
-  MarkdownBlock,
-  useConfirm,
-  Alert,
-  AlertIcon,
-  AlertContent,
-  AlertTitle,
-  AlertDescription,
-  usePerformance,
-  useInitOnceForKey,
-  Spinner,
-  CopyButton,
-  IconButton,
-  DeleteIconButton,
-  OptionCard,
-  OptionCardGroup,
-  Panel,
+  Sheet,
+  SheetBody,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  Textarea,
   cn,
+  useConfirm,
+  useInitOnceForKey,
+  usePerformance,
 } from "@checkstack/ui";
-import { Link, useNavigate } from "react-router";
-import { resolveRoute, loadErrorText } from "@checkstack/common";
-import { integrationRoutes } from "@checkstack/integration-common";
-import { inAppQueryLink } from "../in-app-link";
+import { doneText, loadErrorText, resolveRoute } from "@checkstack/common";
+import { integrationAccess, integrationRoutes } from "@checkstack/integration-common";
 import {
+  accessApiRef,
+  isObjectMissing,
   readyData,
+  useApi,
   usePluginClient,
   usePluginQueryInvalidation,
 } from "@checkstack/frontend-api";
@@ -52,29 +36,18 @@ import {
   type AiPermissionMode,
   type ChatPageContext,
 } from "@checkstack/ai-common";
-import {
-  Sparkles,
-  Send,
-  Plus,
-  AlertCircle,
-  RefreshCw,
-  X,
-  Check,
-  Wrench,
-} from "lucide-react";
 import { useChatTurn } from "../lib/use-chat-turn";
-import { ConfirmCardView } from "./ConfirmCardView";
-import { AppliedCardView } from "./AppliedCardView";
-import { QuestionCardView } from "./QuestionCardView";
 import { buildModelOptions } from "../lib/model-options.logic";
 import { decideNewChatAction } from "../lib/new-chat.logic";
-import {
-  PERMISSION_MODE_OPTIONS,
-  deriveModeToggleValue,
-  buildModeUpdate,
-} from "../lib/mode-toggle.logic";
-import type { ChatMessage, AssistantPart } from "../lib/chat-state";
-import { collectToolNames, toolLabel } from "../lib/tool-title";
+import { deriveModeToggleValue, buildModeUpdate } from "../lib/mode-toggle.logic";
+import type { ChatMessage } from "../lib/chat-state";
+import { chatTitle } from "../lib/chat-title.logic";
+import { collectToolNames } from "../lib/tool-title";
+import { ChatErrorNotice, ChatPausedNotice } from "./ChatNotice";
+import { ChatList, type ChatListEntry } from "./ChatList";
+import { ChatMessageRow } from "./ChatMessageRow";
+import { ChatSettings } from "./ChatSettings";
+import { SkillInUse, SkillPicker } from "./SkillPicker";
 
 /**
  * Seed prompts for the chat empty state. They double as orientation: the first
@@ -94,7 +67,7 @@ const CHAT_EXAMPLE_PROMPTS = [
   "Explain SLOs and how they relate to health checks",
   "How do I add a system to the catalog?",
   "Summarize the open incidents",
-  "Draft an automation that pages on-call when the API health check fails",
+  "Draft an automation that alerts the person on call when the API health check fails",
 ] as const;
 
 /** Seed prompts in the panel, where the current page is the subject. */
@@ -104,201 +77,11 @@ const PANEL_EXAMPLE_PROMPTS = [
   "What changed recently?",
 ] as const;
 
-/**
- * A single tool-call status line, rendered at the point in the turn where the
- * model invoked the tool: a running spinner, a done check, or an error. The spin
- * is disabled on low-power devices (see performance rule) - it falls back to a
- * static wrench so the line is still legible without an infinite animation.
- */
-function ToolStatusLine({
-  part,
-  label,
-  isLowPower,
-}: {
-  part: Extract<AssistantPart, { kind: "tool" }>;
-  /** The plugin-supplied tool title (or a neutral label), never the tool id. */
-  label: string;
-  isLowPower: boolean;
-}) {
-  const isError = part.status === "error";
-  return (
-    <Badge
-      variant={isError ? "destructive" : "outline"}
-      className={cn(
-        "max-w-full gap-1.5 px-2 py-0.5 font-normal",
-        !isError && "text-muted-foreground",
-      )}
-    >
-      {part.status === "running" ? (
-        isLowPower ? (
-          <Wrench className="h-3 w-3 shrink-0" />
-        ) : (
-          <Spinner className="h-3 w-3 shrink-0" />
-        )
-      ) : isError ? (
-        <AlertCircle className="h-3 w-3 shrink-0" />
-      ) : (
-        <Check className="h-3 w-3 shrink-0 text-status-up-text" />
-      )}
-      {/* Raw tool id kept in the tooltip for operators who want it. */}
-      <span className="font-medium" title={part.toolName}>
-        {label}
-      </span>
-      {part.status === "running" ? <span>...</span> : null}
-      {isError && part.errorText ? (
-        <span className="min-w-0 truncate" title={part.errorText}>
-          - {part.errorText}
-        </span>
-      ) : null}
-    </Badge>
-  );
-}
-
-/** One rendered message row: user bubble, or the assistant's ordered parts. */
-function MessageRow({
-  message,
-  toolTitles,
-  onDecision,
-  onAnswer,
-  busy,
-  compact,
-}: {
-  message: ChatMessage;
-  /** Tool name -> plugin-supplied title; `undefined` while it loads. */
-  toolTitles: Readonly<Record<string, string>> | undefined;
-  onDecision: (decision: {
-    token: string;
-    decision: "apply" | "decline";
-  }) => void;
-  /** Send the operator's answer to an `askOperator` question card. */
-  onAnswer: (value: string) => void;
-  /** A turn is streaming, so question-card chips are disabled. */
-  busy: boolean;
-  /** Narrow panel: bubbles may use more of the width. */
-  compact: boolean;
-}) {
-  const { isLowPower } = usePerformance();
-  const navigate = useNavigate();
-  const maxWidth = compact ? "max-w-[92%]" : "max-w-[80%]";
-  // Query-only links the assistant gives out (`?panel=tour&chapter=...` from the
-  // welcome tour) open a panel beside the current page: follow them in the app
-  // instead of reloading it.
-  const followInAppLink = (event: React.MouseEvent<HTMLElement>): void => {
-    const href = inAppQueryLink({ target: event.target });
-    if (!href) return;
-    event.preventDefault();
-    void navigate(href);
-  };
-  if (message.role === "user") {
-    return (
-      <div className="flex justify-end">
-        <Panel
-          surface="inset"
-          padding="none"
-          className={cn(maxWidth, "whitespace-pre-wrap px-3 py-2 text-sm")}
-        >
-          {message.text}
-        </Panel>
-      </div>
-    );
-  }
-
-  // Show a trailing "Thinking..." while the turn is still streaming and we are
-  // waiting on the model's next output: before any part arrives, and in the gap
-  // AFTER a tool call completes (or a card is proposed) while the model decides
-  // what to do next. Not while text is streaming (the text is the progress) or
-  // while a tool is still running (its own spinner shows that).
-  const lastPart = message.parts.at(-1);
-  const thinking =
-    message.streaming &&
-    (!lastPart ||
-      lastPart.kind === "confirm" ||
-      lastPart.kind === "applied" ||
-      (lastPart.kind === "tool" && lastPart.status !== "running"));
-  // A server-driven progress heartbeat: the step number climbs with each agent
-  // round, so a slow-but-progressing turn reads as "Working... (step 3)".
-  const stepCount = message.stepCount ?? 0;
-  const thinkingLabel =
-    stepCount > 0 ? `Working... (step ${stepCount})` : "Thinking...";
-
-  return (
-    <div className="flex justify-start gap-2">
-      <div className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded border border-border bg-surface text-link">
-        <Sparkles className="h-3.5 w-3.5" />
-      </div>
-      {/* clickable-ok: delegated handler for in-app links inside the rendered markdown; the links are the controls */}
-      <Panel
-        padding="none"
-        onClick={followInAppLink}
-        className={cn(maxWidth, "min-w-0 space-y-2 px-3 py-2 text-sm")}
-      >
-        {message.parts.map((part, index) => {
-          if (part.kind === "text") {
-            return part.text ? (
-              <MarkdownBlock key={`text-${index}`} size="sm">
-                {part.text}
-              </MarkdownBlock>
-            ) : null;
-          }
-          if (part.kind === "confirm") {
-            return (
-              <ConfirmCardView
-                key={part.toolCallId || index}
-                card={part.card}
-                toolTitle={toolLabel({
-                  toolName: part.card.toolName,
-                  titles: toolTitles,
-                })}
-                onDecision={onDecision}
-              />
-            );
-          }
-          if (part.kind === "applied") {
-            return (
-              <AppliedCardView
-                key={part.toolCallId || index}
-                card={part.card}
-                toolTitle={toolLabel({
-                  toolName: part.card.toolName,
-                  titles: toolTitles,
-                })}
-              />
-            );
-          }
-          if (part.kind === "question") {
-            return (
-              <QuestionCardView
-                key={part.toolCallId || index}
-                card={part.card}
-                onAnswer={onAnswer}
-                disabled={busy}
-              />
-            );
-          }
-          return (
-            <ToolStatusLine
-              key={part.toolCallId || index}
-              part={part}
-              label={toolLabel({ toolName: part.toolName, titles: toolTitles })}
-              isLowPower={isLowPower}
-            />
-          );
-        })}
-        {thinking ? (
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            {isLowPower ? null : <Spinner className="h-3 w-3 shrink-0" />}
-            <span>{thinkingLabel}</span>
-          </div>
-        ) : null}
-      </Panel>
-    </div>
-  );
-}
-
 export interface AssistantConversationProps {
   /**
    * `page`: the full view (conversation list beside the chat). `panel`: the
-   * narrow right-hand panel (conversation list collapses into a header select).
+   * narrow right-hand panel. There, and on every screen below 1024 px, the list
+   * opens as a sheet from the header, so the chat itself has the screen.
    */
   variant: "page" | "panel";
   /** Conversation to open first (from `?conversation=` or the panel's memory). */
@@ -333,8 +116,13 @@ export function AssistantConversation({
   const compact = variant === "panel";
   const ai = usePluginClient(AiApi);
   const refreshPlugin = usePluginQueryInvalidation();
+  const accessApi = useApi(accessApiRef);
+  const { allowed: canAddConnection } = accessApi.useAccess(integrationAccess.manage);
   const integrationsQuery = ai.listChatIntegrations.useGatedQuery();
   const conversationsQuery = ai.listConversations.useGatedQuery();
+  // Before 1.0 "Delete" only archived a chat. Those chats are still here; the
+  // list offers them as long as there are any.
+  const archivedQuery = ai.listConversations.useGatedQuery({ archived: true });
 
   const [conversationId, setConversationId] = useState<string | undefined>();
   const [connectionId, setConnectionId] = useState<string | undefined>();
@@ -351,7 +139,6 @@ export function AssistantConversation({
     appliedPrefillRef.current = prefill.id;
     setInput(prefill.text);
   }, [prefill]);
-  // Transient "Copied" feedback for the error banner's copy button.
   const bottomRef = useRef<HTMLDivElement>(null);
 
   // Report the open conversation to the host (URL / panel memory) when it
@@ -381,7 +168,9 @@ export function AssistantConversation({
     interrupted,
     send,
     sendDecision,
-    clearError,
+    retry,
+    canRetry,
+    detach,
   } = useChatTurn();
 
   // Tool titles are owned by the plugins that define the tools: resolve every
@@ -396,7 +185,7 @@ export function AssistantConversation({
   )?.titles;
 
   // The chat body renders the integrations read's loading / error / denied
-  // states before "The assistant needs an AI provider"; this feeds the pickers.
+  // states before "The assistant needs an AI connection"; this feeds the pickers.
   const integrationsData = readyData(integrationsQuery);
   const integrations = useMemo(
     () => integrationsData?.integrations ?? [],
@@ -428,17 +217,25 @@ export function AssistantConversation({
 
   const createConversation = ai.createConversation.useMutation();
   const updateConversation = ai.updateConversation.useMutation();
-  const archiveConversation = ai.archiveConversation.useMutation();
+  const deleteConversation = ai.deleteConversation.useMutation({
+    toast: { ok: doneText({ thing: "Chat", done: "deleted" }), fail: "Could not delete the chat" },
+  });
+  const restoreConversation = ai.restoreConversation.useMutation({
+    toast: { ok: "The chat is back in your list.", fail: "Could not restore the chat" },
+  });
   const confirm = useConfirm();
+  // The stored chat to show. `opening` counts how often one was opened: going
+  // back to a chat shows it from the store again, a background refetch does not.
   const [loadId, setLoadId] = useState<string | undefined>(
     initialConversationId,
   );
-  const loadedConversation = readyData(
-    ai.getConversation.useGatedQuery(
-      { id: loadId ?? "" },
-      { enabled: Boolean(loadId), gcTime: 0 },
-    ),
+  const [opening, setOpening] = useState(0);
+  const loadedRead = ai.getConversation.useGatedQuery(
+    { id: loadId ?? "" },
+    { enabled: Boolean(loadId), gcTime: 0 },
   );
+  const loadedConversation = loadId ? readyData(loadedRead) : undefined;
+  const [listOpen, setListOpen] = useState(false);
 
   // Default the picker to the first integration + its defaultModel.
   // eslint-disable-next-line checkstack/no-state-seed-in-effect -- one-time default selection guarded by `!connectionId`, not editable form state; nothing to clobber once the user (or the load seed) picks a connection.
@@ -473,25 +270,16 @@ export function AssistantConversation({
     () => conversationsData?.conversations ?? [],
     [conversationsData],
   );
+  const archivedChats = readyData(archivedQuery)?.conversations ?? [];
   // The chat list is history, not a verdict; a failed load says so instead of
   // looking like "no chats yet".
-  const conversationsError =
-    conversationsQuery.state === "error" ? (
-      <p className="px-2 py-1 text-xs text-muted-foreground">
-        {loadErrorText({ thing: "your chats" })}{" "}
-        <Button
-          variant="link"
-          size="sm"
-          className="h-auto px-0 text-xs"
-          onClick={() => void conversationsQuery.refetch()}
-        >
-          Retry
-        </Button>
-      </p>
-    ) : null;
+  const chatsFailed = conversationsQuery.state === "error" || archivedQuery.state === "error";
 
   const startNewConversation = async () => {
-    clearError();
+    setListOpen(false);
+    detach();
+    // Nothing stored is open any more, so the previous chat can be opened again.
+    setLoadId(undefined);
     // Dedupe: if the open conversation is already an empty untitled draft,
     // reuse it instead of spawning another "Untitled chat" row.
     const current = conversations.find((c) => c.id === conversationId);
@@ -514,24 +302,28 @@ export function AssistantConversation({
   };
 
   const openConversation = (id: string) => {
-    clearError();
+    setListOpen(false);
+    if (id === conversationId) return;
+    detach();
+    setMessages([]);
+    setConversationId(undefined);
     setLoadId(id);
+    setOpening((count) => count + 1);
   };
 
-  // Soft-delete (archive) the confirmed conversation: the row + transcript are
-  // retained server-side, the chat just disappears from the list. If the
-  // archived chat was the open one, clear the view back to the empty state.
-  // Delete = soft archive: the row is retained server-side for abuse
-  // introspection but disappears from the list. Labeled "Delete".
-  const requestDelete = async (target: { id: string; title: string | null }) => {
+  // The chat and its messages are gone for good; the record of what the
+  // assistant changed stays with the things it changed.
+  const requestDelete = async (chat: ChatListEntry) => {
     const confirmed = await confirm.confirmDelete({
       type: "chat",
-      name: target.title ?? "Untitled chat",
-      loses: "It disappears from your list.",
+      name: chatTitle({ title: chat.title }),
+      loses: "All its messages are deleted with it.",
     });
     if (!confirmed) return;
-    await archiveConversation.mutateAsync({ id: target.id });
-    if (target.id === conversationId) {
+    // The toast says why it failed; the chat stays open then.
+    const deleted = await deleteConversation.mutateAsync({ id: chat.id }).catch(() => {});
+    if (deleted && (chat.id === conversationId || chat.id === loadId)) {
+      detach();
       setConversationId(undefined);
       setLoadId(undefined);
       setMessages([]);
@@ -545,7 +337,7 @@ export function AssistantConversation({
   // tool-step parts (those live only in client state).
   useInitOnceForKey({
     value: loadedConversation,
-    key: loadedConversation?.conversation.id,
+    key: loadedConversation ? `${opening}:${loadedConversation.conversation.id}` : undefined,
     onInit: (result) => {
       setConversationId(result.conversation.id);
       if (result.conversation.model) setModel(result.conversation.model);
@@ -595,6 +387,7 @@ export function AssistantConversation({
       });
       convId = conv.id;
       setConversationId(conv.id);
+      setLoadId(undefined);
     }
     const text = input;
     setInput("");
@@ -663,84 +456,35 @@ export function AssistantConversation({
     [selectedIntegration],
   );
 
-  const triggerClass = compact ? "h-8 min-w-0 flex-1 text-xs" : undefined;
-  const settingsRow = (
-    <div
-      className={cn(
-        "flex items-center gap-2 border-b border-border p-2",
-        compact && "flex-wrap",
-      )}
-    >
-      <Select value={connectionId} onValueChange={setConnectionId}>
-        <SelectTrigger
-          className={triggerClass ?? "w-48"}
-          aria-label="AI connection"
-        >
-          <SelectValue placeholder="AI connection" />
-        </SelectTrigger>
-        <SelectContent>
-          {integrations.map((i) => (
-            <SelectItem key={i.connectionId} value={i.connectionId}>
-              {i.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <Select value={model} onValueChange={setModel}>
-        <SelectTrigger className={triggerClass ?? "w-48"} aria-label="Model">
-          <SelectValue placeholder="Model" />
-        </SelectTrigger>
-        <SelectContent>
-          {modelOptions.map((m) => (
-            <SelectItem key={m} value={m}>
-              {m}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <span className="text-xs text-muted-foreground">Changes:</span>
-      {/* Approve surfaces a confirm card for changes; Auto applies
-          non-destructive changes immediately. Destructive actions always
-          require confirmation regardless of this setting. */}
-      <Select
-        value={permissionMode}
-        onValueChange={(v) =>
-          onModeChange(deriveModeToggleValue({ conversationMode: v }))
-        }
-      >
-        <SelectTrigger
-          className={triggerClass ?? "w-36"}
-          aria-label="How changes are applied"
-          title="Ask before changes: confirm each change. Apply changes automatically: apply non-destructive changes immediately. Deleting always needs confirmation."
-        >
-          <SelectValue placeholder="Mode" />
-        </SelectTrigger>
-        <SelectContent>
-          {PERMISSION_MODE_OPTIONS.map((o) => (
-            <SelectItem key={o.value} value={o.value}>
-              {o.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-
+  const chatIsGone = loadId !== undefined && isObjectMissing(loadedRead);
   const examplePrompts = compact ? PANEL_EXAMPLE_PROMPTS : CHAT_EXAMPLE_PROMPTS;
 
   const chat = (
     <>
-      {integrations.length > 0 || integrationsQuery.state !== "ready"
-        ? settingsRow
-        : undefined}
-      <div className="flex-1 space-y-3 overflow-y-auto p-3">
+      {integrations.length > 0 ? (
+        <ChatSettings
+          compact={compact}
+          connections={integrations.map((entry) => ({
+            value: entry.connectionId,
+            label: entry.name,
+          }))}
+          connectionId={connectionId}
+          onConnectionChange={setConnectionId}
+          models={modelOptions}
+          model={model}
+          onModelChange={setModel}
+          permissionMode={permissionMode}
+          onPermissionModeChange={onModeChange}
+        />
+      ) : null}
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
         {integrationsQuery.state === "loading" ? (
           <LoadingSpinner />
         ) : integrationsQuery.state === "error" ? (
           <QueryErrorState
             error={integrationsQuery.error}
             onRetry={() => void integrationsQuery.refetch()}
-            resource="AI integrations"
+            resource="the AI connections"
           />
         ) : integrationsQuery.state === "denied" ? (
           <EmptyState
@@ -751,20 +495,45 @@ export function AssistantConversation({
         ) : integrations.length === 0 ? (
           <EmptyState
             icon={<Sparkles className="h-8 w-8" />}
-            title="The assistant needs an AI provider"
-            description="Connect an AI provider such as OpenAI, Azure or a model running on your own server, and the assistant is ready to use."
+            title="The assistant needs an AI connection"
+            description={
+              canAddConnection
+                ? "Connect an AI service such as OpenAI or Azure, or a model on your own server. Then the assistant is ready to use."
+                : "Ask an administrator to connect an AI service. Then the assistant is ready to use."
+            }
             actions={
-              <Button asChild size="sm">
-                <Link
-                  to={resolveRoute(integrationRoutes.routes.connections, {
-                    providerId: `ai.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}`,
-                  })}
-                >
-                  Connect an AI provider
-                </Link>
+              canAddConnection ? (
+                <Button asChild>
+                  <Link
+                    to={resolveRoute(integrationRoutes.routes.connections, {
+                      providerId: `ai.${OPENAI_COMPATIBLE_PROVIDER_LOCAL_ID}`,
+                    })}
+                  >
+                    Add an AI connection
+                  </Link>
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : chatIsGone ? (
+          <EmptyState
+            icon={<MessagesSquare className="h-8 w-8" />}
+            title="This chat no longer exists"
+            description="It was deleted. Start a new one, or open another chat."
+            actions={
+              <Button variant="secondary" onClick={() => void startNewConversation()}>
+                New chat
               </Button>
             }
           />
+        ) : loadId && loadedRead.state === "error" ? (
+          <QueryErrorState
+            error={loadedRead.error}
+            onRetry={() => void loadedRead.refetch()}
+            resource="the chat"
+          />
+        ) : loadId && loadedRead.state === "loading" ? (
+          <LoadingSpinner />
         ) : messages.length === 0 ? (
           <EmptyState
             icon={<Sparkles className="h-8 w-8" />}
@@ -772,7 +541,7 @@ export function AssistantConversation({
             description={
               compact
                 ? "Ask about this page or have the assistant do a task for you. Pick a prompt to start; you can edit it before sending."
-                : "Ask how Checkstack works or have it do a task for you. Pick a prompt to get started - you can edit it before sending."
+                : "Ask how Checkstack works or have it do a task for you. Pick a prompt to start; you can edit it before sending."
             }
             actions={
               <div className="flex flex-wrap justify-center gap-2">
@@ -792,7 +561,7 @@ export function AssistantConversation({
           />
         ) : (
           messages.map((m) => (
-            <MessageRow
+            <ChatMessageRow
               key={m.id}
               message={m}
               toolTitles={toolTitles}
@@ -803,111 +572,26 @@ export function AssistantConversation({
             />
           ))
         )}
+        {error ? (
+          <ChatErrorNotice
+            error={error}
+            canRetry={canRetry}
+            onRetry={() => void retry().then(refreshAfterTurn)}
+          />
+        ) : interrupted ? (
+          <ChatPausedNotice onResume={() => onAnswer(RESUME_PROMPT)} />
+        ) : null}
         <div ref={bottomRef} />
       </div>
 
-      {/* The server ended the turn on purpose because it is restarting (a
-          rolling deploy). Not a failure: the answer so far is kept and the
-          operator's message is saved, so offer to resume on the new server. */}
-      {interrupted && !error ? (
-        <div className="border-t border-border p-2">
-          <Alert tone="info">
-            <AlertIcon>
-              <RefreshCw className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent className="min-w-0 flex-1">
-              <AlertTitle>The server restarted</AlertTitle>
-              <AlertDescription>
-                The answer was paused. Your message is saved.
-              </AlertDescription>
-            </AlertContent>
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="h-7 px-2"
-                disabled={streaming}
-                onClick={() => onAnswer(RESUME_PROMPT)}
-              >
-                Resume
-              </Button>
-              <IconButton
-                label="Dismiss"
-                icon={<X />}
-                size="sm"
-                onClick={clearError}
-              />
-            </div>
-          </Alert>
-        </div>
-      ) : null}
-
-      {/* Persistent error banner: a failed turn is never persisted server-side,
-          so the in-bubble error would be wiped by the post-turn transcript
-          refetch. This banner reads the durable hook `error` state instead. */}
-      {error ? (
-        <div className="border-t border-border p-2">
-          <Alert tone="danger">
-            <AlertIcon>
-              <AlertCircle className="h-4 w-4" />
-            </AlertIcon>
-            <AlertContent className="min-w-0 flex-1">
-              <AlertTitle>The assistant could not respond</AlertTitle>
-              <AlertDescription>
-                <span className="block truncate" title={error}>
-                  {error}
-                </span>
-              </AlertDescription>
-            </AlertContent>
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              {/* Copies the FULL error text (the provider's HTTP body); the banner only shows a one-line digest. */}
-              <CopyButton
-                value={error}
-                noun="error"
-                text="Copy"
-                variant="ghost"
-                className="h-7 gap-1 px-2 text-destructive hover:text-destructive"
-              />
-              <IconButton
-                label="Dismiss error"
-                icon={<X />}
-                size="sm"
-                onClick={clearError}
-              />
-            </div>
-          </Alert>
-        </div>
-      ) : null}
-
       <div className="space-y-2 border-t border-border p-2">
         {composerAccessory}
-        {/* Active-skill banner: names the skill and how it changes the
-            assistant's behavior, so the system-prompt framing is never
-            hidden. Clearable. */}
-        {activeSkill && (
-          <div className="flex items-start gap-2 rounded-md border border-border bg-surface-inset p-2 text-sm">
-            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-link" />
-            <div className="min-w-0 flex-1">
-              <div className="font-medium">Skill active: {activeSkill.name}</div>
-              <div className="text-muted-foreground">
-                {activeSkill.description}
-              </div>
-            </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-6 w-6 p-0"
-              title="Turn off this skill"
-              aria-label="Turn off this skill"
-              onClick={() => setSkillId(undefined)}
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
+        {activeSkill ? (
+          <SkillInUse skill={activeSkill} onStop={() => setSkillId(undefined)} />
+        ) : null}
         <div className="flex gap-2">
           <Textarea
-            className="flex-1 resize-none"
+            className="min-w-0 flex-1 resize-none"
             rows={2}
             placeholder="Message the assistant..."
             aria-label="Message the assistant"
@@ -937,14 +621,8 @@ export function AssistantConversation({
             {chatSkills.length > 0 && (
               <Button
                 variant="secondary"
-                className={activeSkill ? "border-link text-link" : ""}
                 onClick={() => setSkillBrowserOpen(true)}
-                title={
-                  activeSkill
-                    ? `Skill active: ${activeSkill.name} - change or turn off`
-                    : "Browse skills (reusable prompts) and apply one"
-                }
-                aria-label="Browse skills"
+                aria-label="Choose a skill"
               >
                 <Sparkles className="mr-1.5 h-4 w-4" />
                 Skills
@@ -954,7 +632,7 @@ export function AssistantConversation({
         </div>
         {browserTimeZone ? (
           <p className="text-xs text-muted-foreground">
-            Times you mention are read in your timezone ({browserTimeZone}).
+            Times you write mean {browserTimeZone} time.
           </p>
         ) : null}
         {skillsQuery.state === "error" ? (
@@ -966,164 +644,84 @@ export function AssistantConversation({
     </>
   );
 
-  const conversationHeader = compact ? (
-    // Panel: the conversation list collapses into a header select.
-    <div className="flex items-center gap-1 border-b border-border p-2">
-      <Select
-        value={conversationId ?? null}
-        onValueChange={(id) => id && openConversation(id)}
-      >
-        <SelectTrigger
-          className="min-w-0 flex-1 text-xs"
-          aria-label="Conversation"
-        >
-          <SelectValue placeholder="New conversation" />
-        </SelectTrigger>
-        <SelectContent>
-          {conversations.map((c) => (
-            <SelectItem key={c.id} value={c.id}>
-              {c.title ?? "Untitled chat"}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+  const chatList = (
+    <ChatList
+      chats={conversations}
+      archivedChats={archivedChats}
+      loadError={chatsFailed ? loadErrorText({ thing: "your chats" }) : undefined}
+      onReload={() => {
+        void conversationsQuery.refetch();
+        void archivedQuery.refetch();
+      }}
+      activeId={conversationId}
+      onOpen={openConversation}
+      onNew={() => void startNewConversation()}
+      onDelete={(chat) => void requestDelete(chat)}
+      onRestore={(chat) => restoreConversation.mutate({ id: chat.id })}
+    />
+  );
+  const openChat = conversations.find((entry) => entry.id === (conversationId ?? loadId));
+
+  // The panel, and the page below 1024 px: one line with the open chat, which
+  // opens the list, so the chat itself starts at the top of the screen.
+  const header = (
+    <div className={cn("flex items-center gap-1 border-b border-border p-2", !compact && "lg:hidden")}>
       <Button
-        size="icon"
-        variant="ghost"
-        className="h-8 w-8"
-        onClick={() => void startNewConversation()}
-        title="New chat"
-        aria-label="New chat"
+        variant="secondary"
+        className="min-w-0 flex-1 justify-start"
+        aria-haspopup="dialog"
+        onClick={() => setListOpen(true)}
       >
-        <Plus className="h-4 w-4" />
+        <MessagesSquare className="mr-2 h-4 w-4 shrink-0" aria-hidden />
+        <span className="truncate">
+          <span className="sr-only">Your chats. Open now: </span>
+          {openChat ? chatTitle({ title: openChat.title }) : "New chat"}
+        </span>
       </Button>
-      {conversationId ? (
-        <DeleteIconButton
-          label="Delete this chat"
-          onClick={() => {
-            const current = conversations.find((c) => c.id === conversationId);
-            void requestDelete({
-              id: conversationId,
-              title: current?.title ?? null,
-            });
-          }}
-        />
-      ) : null}
+      <IconButton
+        label="Start a new chat"
+        icon={<Plus />}
+        onClick={() => void startNewConversation()}
+      />
     </div>
-  ) : null;
+  );
 
   return (
     <>
       {compact ? (
         <div className="flex min-h-0 flex-1 flex-col bg-surface">
-          {conversationHeader}
-          {conversationsError}
+          {header}
           {chat}
         </div>
       ) : (
         // `flex-1 min-h-0` fills the fillHeight content area, so only the
-        // message list scrolls - the page itself never does.
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-[260px_1fr]">
-          <Card className="flex flex-col overflow-hidden">
-            <CardContent className="flex flex-col gap-2 overflow-y-auto p-2">
-              <Button
-                size="sm"
-                variant="secondary"
-                className="w-full justify-start"
-                onClick={() => void startNewConversation()}
-              >
-                <Plus className="mr-2 h-4 w-4" />
-                New chat
-              </Button>
-              {conversationsError}
-              {conversations.map((c) => {
-                const active = c.id === conversationId;
-                return (
-                  <div
-                    key={c.id}
-                    className={cn(
-                      "group relative flex items-center gap-1 rounded px-2.5 py-2 hover:bg-surface-inset",
-                      active && "bg-surface-inset font-medium",
-                    )}
-                  >
-                    {active ? (
-                      <span
-                        className="absolute inset-y-1 left-0 w-0.5 bg-link"
-                        aria-hidden
-                      />
-                    ) : null}
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => openConversation(c.id)}
-                      aria-current={active ? "true" : undefined}
-                      className="h-auto min-w-0 flex-1 justify-start truncate px-0 py-0 text-left text-sm font-[inherit] hover:bg-transparent"
-                    >
-                      <span className="truncate">{c.title ?? "Untitled chat"}</span>
-                    </Button>
-                    <DeleteIconButton
-                      label={`Delete chat ${c.title ?? "Untitled chat"}`}
-                      size="sm"
-                      onClick={() =>
-                        void requestDelete({ id: c.id, title: c.title })
-                      }
-                      className="opacity-0 focus:opacity-100 group-hover:opacity-100"
-                    />
-                  </div>
-                );
-              })}
-            </CardContent>
+        // message list scrolls - the page itself never does. The row may shrink
+        // below its content, or the message box would leave a phone screen.
+        <div className="grid min-h-0 flex-1 grid-cols-1 grid-rows-[minmax(0,1fr)] gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <Card className="hidden min-h-0 flex-col overflow-hidden p-2 lg:flex">{chatList}</Card>
+          <Card className="flex min-h-0 flex-col overflow-hidden">
+            {header}
+            {chat}
           </Card>
-          <Card className="flex flex-col overflow-hidden">{chat}</Card>
         </div>
       )}
 
-      {/* Skill catalog: browse every available chat skill WITH its
-          description before choosing. */}
-      <Dialog open={skillBrowserOpen} onOpenChange={setSkillBrowserOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Apply a skill</DialogTitle>
-            <DialogDescription>
-              A skill shapes how the assistant responds for this conversation.
-              Pick one to apply its guidance; you can turn it off any time.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="max-h-[60dvh] space-y-2 overflow-y-auto">
-            {activeSkill && (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full justify-start"
-                onClick={() => applySkill()}
-              >
-                <X className="mr-2 h-4 w-4" />
-                Turn off the active skill
-              </Button>
-            )}
-            <OptionCardGroup
-              ariaLabel="Chat skills"
-              value={skillId ?? null}
-              onValueChange={(next) => applySkill(next)}
-            >
-              {chatSkills.map((skill) => (
-                <OptionCard
-                  key={skill.id}
-                  value={skill.id}
-                  icon={<Sparkles className="text-link" />}
-                  title={skill.name}
-                  description={skill.description}
-                  badge={
-                    skill.id === skillId ? (
-                      <Badge variant="secondary">Active</Badge>
-                    ) : undefined
-                  }
-                />
-              ))}
-            </OptionCardGroup>
-          </div>
-        </DialogContent>
-      </Dialog>
+      <Sheet open={listOpen} onOpenChange={setListOpen}>
+        <SheetContent>
+          <SheetHeader>
+            <SheetTitle>Your chats</SheetTitle>
+          </SheetHeader>
+          <SheetBody className="flex min-h-0 flex-1 flex-col">{chatList}</SheetBody>
+        </SheetContent>
+      </Sheet>
+
+      <SkillPicker
+        open={skillBrowserOpen}
+        onOpenChange={setSkillBrowserOpen}
+        skills={chatSkills}
+        skillId={skillId}
+        onChoose={applySkill}
+      />
     </>
   );
 }

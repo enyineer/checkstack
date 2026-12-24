@@ -26,7 +26,7 @@ Settings has four sections, chosen by audience:
 |------|---------|----------|
 | `settings.personal` | Personal | You (profile, API tokens, notifications, appearance, developer tools) |
 | `settings.organization` | Organization | Managers (teams and access, sign-in, announcements, notification routing, secrets, integrations, GitOps, telemetry, wall links) |
-| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, findability) |
+| `settings.platform` | Platform | Admins (queue and cache, plugins, satellites, script packages, search and navigation statistics) |
 | `settings` | Installation | Everyone (about this installation, with the updates and usage reports tabs for admins) |
 
 Each settings page is also described by a settings descriptor that drives the settings navigation, search and agent tools; see [Settings descriptors](/checkstack/developer-guide/frontend/settings/).

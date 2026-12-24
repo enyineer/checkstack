@@ -31,7 +31,7 @@ On a page with several sections, the sections appear as tabs at the top; each ta
 | Sign-in | `/settings/sign-in` | Sign-in methods and registration |
 | AI tools | `/settings/ai-tools` | Whether tools like Claude Code may connect, the most they may change, and the connected clients |
 | Announcements | `/settings/announcements` | Banners shown to every signed-in user. **New announcement** (`/settings/announcements/new`) and each row's edit action (`/settings/announcements/<id>/edit`) open the announcement editor: the message and severity, where it shows and for whom, the schedule, and a live preview of the banner and the Home card |
-| Secrets | `/settings/secrets` | Every secret with its owner, last rotation and where it is used, filter chips with counts, and a one-line storage status that links to the storage backend setup page |
+| Secrets | `/settings/secrets` | Every secret with its owning team, when its value was last replaced and what uses it, filters with counts, and a line that says where secrets are kept and links to the page that changes it |
 | Integrations | `/settings/integrations` | Accounts Checkstack uses to talk to other tools, for example Jira |
 | GitOps | `/settings/gitops` | Git providers and the sync status of GitOps-managed objects |
 | Notification routing | `/settings/notification-routing` | Organization delivery channels, retention and deliveries |
@@ -53,14 +53,14 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Satellites | `/settings/satellites` | Remote agents that run health checks from other networks |
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and **Script safety**: what scripts may reach, see and use on the servers |
 | Storage | `/settings/storage` | Where Checkstack keeps files: the place for small and for large files (PostgreSQL, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
-| Findability | `/settings/findability` | Opt-in, aggregate findability telemetry and its report (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)) |
+| Search and navigation statistics | `/settings/findability` | Which searches find nothing and which pages are hard to reach. Off by default (see [Search and navigation statistics](/checkstack/user-guide/reference/findability-telemetry/)) |
 | Health check settings | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Stay quiet when a system improves but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
 
 ## Installation
 
 | Page | Address | What it shows |
 | --- | --- | --- |
-| About this installation | `/settings/about` | The release and core versions and every loaded plugin, for everyone. Administrators also see the **Updates** tab (`/settings/about/updates`, whether Checkstack looks for a newer release) and the **Usage reports** tab (`/settings/about/usage-reports`, what anonymous usage data is shared, with a preview of the next report; see [Usage reporting](/checkstack/user-guide/reference/usage-reporting/)) |
+| About this installation | `/settings/about` | The release, the number of plugins and the plugins you installed, for everyone. Administrators also see the **Updates** tab (`/settings/about/updates`, whether Checkstack looks for a newer release) and the **Usage reports** tab (`/settings/about/usage-reports`, what anonymous usage data is shared, with a preview of the next report; see [Usage reports](/checkstack/user-guide/reference/usage-reporting/)) |
 
 Open it from the settings navigation or from **About this installation** in the account menu.
 

@@ -139,11 +139,13 @@
         "@checkstack/tips-common": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",
         "@checkstack/test-utils-frontend": "workspace:*",
         "@checkstack/tsconfig": "workspace:*",
+        "@storybook/react": "^10.5.9",
         "@types/react": "^19.0.0",
         "typescript": "^5.0.0",
       },
@@ -2699,6 +2701,7 @@
         "@checkstack/tips-frontend": "workspace:*",
         "@checkstack/ui": "workspace:*",
         "lucide-react": "^1.91.0",
+        "zod": "^4.2.1",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

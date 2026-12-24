@@ -26,7 +26,7 @@ export const outboundProxySettingsPage = defineSettingsPage({
   group: "platform",
   label: "Outbound network",
   description:
-    "How this instance reaches the internet: proxy, trusted certificates, download mirrors and upstream fallback.",
+    "How Checkstack reaches the internet: proxy, trusted certificates and download mirrors.",
   icon: "Network",
   routes: { page: "settings" },
   keywords: [
@@ -66,7 +66,7 @@ export const outboundProxySettingsPage = defineSettingsPage({
       id: "certificates",
       label: "Trusted certificates",
       description:
-        "Extra root certificates trusted for outbound TLS, for example a corporate TLS-intercepting proxy.",
+        "Certificates Checkstack trusts in addition to the usual public ones, such as the one of your company.",
       keywords: ["certificate", "CA", "TLS", "SSL", "root", "intercept", "NODE_EXTRA_CA_CERTS", "PEM"],
       gate,
       fields: [{ id: "trustedCertificates", label: "Trusted certificates" }],
@@ -77,7 +77,7 @@ export const outboundProxySettingsPage = defineSettingsPage({
       id: "mirrors",
       label: "Mirrors",
       description:
-        "Send downloads for a URL prefix to your own mirror, such as Artifactory or Nexus.",
+        "Get downloads from your own mirror, such as Artifactory or Nexus.",
       keywords: ["mirror", "artifactory", "nexus", "huggingface", "github releases", "air-gapped", "offline"],
       gate,
       fields: [{ id: "mirrorRules", label: "Mirror rules" }],
@@ -86,20 +86,20 @@ export const outboundProxySettingsPage = defineSettingsPage({
     },
     {
       id: "fallback",
-      label: "Upstream fallback",
+      label: "When a mirror fails",
       description:
-        "Whether a download may fall back to the original URL when its mirror fails.",
+        "Whether a download uses the original address when its mirror fails.",
       keywords: ["fallback", "upstream", "direct"],
       gate,
-      fields: [{ id: "allowDirectFallback", label: "Allow direct upstream fallback" }],
+      fields: [{ id: "allowDirectFallback", label: "Use the original address when a mirror fails" }],
       aiTools,
       order: 4,
     },
     {
       id: "test",
-      label: "Test a download URL",
+      label: "Test a connection",
       description:
-        "See which URLs a download would try, and probe them through the proxy and trusted certificates.",
+        "Check whether a download works, and whether a server's certificate is trusted.",
       keywords: ["test", "probe", "HEAD", "chain", "TLS"],
       gate,
       fields: [],
@@ -109,7 +109,7 @@ export const outboundProxySettingsPage = defineSettingsPage({
       id: "offline",
       label: "Offline bundle",
       description:
-        "Export the files features download, with their checksums, to seed a mirror for an air-gapped install.",
+        "Export the list of files Checkstack downloads, for a server without internet access.",
       keywords: ["offline", "air-gapped", "manifest", "bundle", "export", "sha256"],
       gate,
       fields: [],

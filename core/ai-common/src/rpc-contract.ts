@@ -237,12 +237,12 @@ export const aiContract = {
    */
   listChatIntegrations: proc({
     docs: {
-      summary: "List the AI provider connections a chat user can pick from",
+      summary: "List the AI connections a chat user can pick from",
       description: "Returns only non-secret model metadata (provider and model names) for the chat model picker. Gated by the chat use rule, not by integration management.",
     },
     ai: {
       exclude:
-        "Lists the AI provider connections for the chat UI model picker. An agent already runs on a configured connection and has nothing to choose.",
+        "Lists the AI connections for the chat UI model picker. An agent already runs on a configured connection and has nothing to choose.",
     },
     operationType: "query",
     userType: "authenticated",
@@ -275,6 +275,12 @@ export const aiContract = {
             .max(200)
             .default(DEFAULT_CONVERSATION_LIST_LIMIT)
             .describe("Maximum number of conversations, most recently updated first."),
+          archived: z
+            .boolean()
+            .default(false)
+            .describe(
+              "List the conversations a version before 1.0 archived on delete, instead of the normal ones.",
+            ),
         })
         .optional(),
     )
@@ -358,30 +364,46 @@ export const aiContract = {
     )
     .output(AiConversationSchema),
 
-  /**
-   * SOFT-DELETE a conversation: the user-facing "Delete" action ARCHIVES the
-   * chat (stamps `archivedAt`) so the row + transcript are retained for later
-   * abuse introspection while disappearing from the sidebar. Owner-scoped
-   * server-side, gated identically to the other conversation mutations.
-   */
-  archiveConversation: proc({
+  /** Delete a conversation and its messages. Owner-scoped server-side. */
+  deleteConversation: proc({
     docs: {
-      summary: "Archive a conversation so it leaves the sidebar list",
+      summary: "Delete one of the caller's conversations with all its messages",
       sideEffects: [
-        "Marks the conversation archived; the transcript is kept.",
+        "Removes the conversation and its messages. This cannot be undone.",
+        "The audit entries of changes made from the conversation stay.",
       ],
       idempotent: true,
     },
     ai: {
       exclude:
-        "Chat UI state: archives an operator conversation from the sidebar. Not something an agent does on the operator's behalf.",
+        "Chat UI state: deletes one of the operator's own chats. Not something an agent does on the operator's behalf.",
     },
     operationType: "mutation",
     userType: "authenticated",
     access: [aiAccess.chatUse],
   })
     .input(z.object({ id: ResourceIdSchema }))
-    .output(z.object({ archived: z.boolean() })),
+    .output(z.object({ deleted: z.boolean() })),
+
+  /** Put a chat that an earlier version only archived back in the list. */
+  restoreConversation: proc({
+    docs: {
+      summary: "Put an archived conversation back in the list",
+      notes: [
+        "Only versions before 1.0 archived a conversation when it was deleted. List those with `listConversations({ archived: true })`.",
+      ],
+      idempotent: true,
+    },
+    ai: {
+      exclude:
+        "Chat UI state: restores one of the operator's own chats. Not something an agent does on the operator's behalf.",
+    },
+    operationType: "mutation",
+    userType: "authenticated",
+    access: [aiAccess.chatUse],
+  })
+    .input(z.object({ id: ResourceIdSchema }))
+    .output(z.object({ restored: z.boolean() })),
 
   /**
    * List the saved memories the caller may see: their own `user` memories plus

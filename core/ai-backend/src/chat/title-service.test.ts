@@ -46,7 +46,8 @@ function storeStub() {
     listMessages: notImplemented,
     setSummary: notImplemented,
     setActivatedTools: notImplemented,
-    archiveConversation: notImplemented,
+    deleteConversation: notImplemented,
+    restoreConversation: notImplemented,
   };
   return { conversations, updates };
 }

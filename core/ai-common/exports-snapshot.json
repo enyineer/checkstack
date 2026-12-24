@@ -5,6 +5,7 @@
     ".": {
       "AI_MODEL_FAMILIES": "const",
       "AiApi": "const",
+      "AiChangeRow": "interface",
       "AiChatIntegration": "type",
       "AiChatIntegrationSchema": "const",
       "AiConversation": "type",
@@ -107,10 +108,13 @@
       "aiRoutes": "const",
       "aiTourContribution": "const",
       "applyCapabilitySizeGate": "function",
+      "buildChangeRows": "function",
       "buildPreviewDetails": "function",
       "clampPageContext": "function",
+      "collectDiffResourceIds": "function",
       "collectResourceIds": "function",
       "computeFieldDiff": "function",
+      "diffConfig": "function",
       "pluginMetadata": "const",
       "summarizeConfigSchema": "function"
     }

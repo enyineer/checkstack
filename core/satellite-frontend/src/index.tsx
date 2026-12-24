@@ -8,7 +8,7 @@ import { satelliteStoryLinkResolver } from "./story-links";
 
 export default createFrontendPlugin({
   metadata: pluginMetadata,
-  // `satellite.manage` opens the page (create, edit, reset token, delete).
+  // `satellite.manage` opens the page (create, edit, replace token, delete).
   // Read access stays on the `listSatellites` / `getSatellite` procedures
   // other surfaces use.
   settings: {

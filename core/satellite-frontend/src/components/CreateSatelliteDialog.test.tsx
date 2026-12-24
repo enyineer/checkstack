@@ -108,8 +108,23 @@ describe("CreateSatelliteDialog", () => {
     typeInto(field("sat-region"), "eu-west-1");
     submitFormOf(field("sat-region"));
     const command = () => document.querySelector("pre")?.textContent ?? "";
+    expect(await view.findByRole("heading", { name: "Copy your satellite token now" })).toBeTruthy();
+    // No command until the address is one: a broken command is never offered.
+    typeInto(field("satellite-core-url"), "checkstack.example.com");
+    expect(document.querySelector("pre")).toBeNull();
+    expect(view.getByText(/Enter an address that starts with https/)).toBeTruthy();
+    // Another network may reach Checkstack at another address, so it can be changed.
+    typeInto(field("satellite-core-url"), "https://checkstack.example.com/");
     await waitFor(() => expect(command()).toContain("checkstack-satellite:latest"));
     expect(command()).not.toContain("checkstack-satellite-browser");
+
+    // Everything is filled in: the address, the client ID and the token.
+    expect(command()).toContain("CHECKSTACK_SATELLITE_TOKEN='secret-token'");
+    expect(command()).toContain("CHECKSTACK_SATELLITE_CLIENT_ID='11111111-1111-4111-8111-111111111111'");
+    expect(command()).toContain("CHECKSTACK_CORE_URL='https://checkstack.example.com'");
+    expect(command()).not.toMatch(/<[^>]*>/);
+    // A new satellite has no old container to remove.
+    expect(command()).not.toContain("docker rm");
 
     act(() => view.getByRole("radio", { name: "With browser" }).click());
     await waitFor(() => expect(command()).toContain("checkstack-satellite-browser:latest"));

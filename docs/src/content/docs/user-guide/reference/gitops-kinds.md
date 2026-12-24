@@ -135,7 +135,7 @@ spec:
 
 ### `kind: Satellite` (satellite)
 
-Metadata-only declaration of remote execution nodes. The bcrypt token is **never** expressed in YAML - the reconciler discards the random token issued at creation. Operators retrieve a working token via the **Rotate token** action on the satellite's row in **Settings > Platform > Satellites**. Runtime tags use the envelope's `metadata.labels` (`Record<string, string>`), so there is no duplicate `tags` field on the spec.
+Metadata-only declaration of remote execution nodes. The bcrypt token is **never** expressed in YAML - the reconciler discards the random token issued at creation. Operators retrieve a working token with **Replace token** in the satellite's **...** menu in **Settings > Platform > Satellites**. Runtime tags use the envelope's `metadata.labels` (`Record<string, string>`), so there is no duplicate `tags` field on the spec.
 
 ```yaml
 apiVersion: checkstack.io/v1

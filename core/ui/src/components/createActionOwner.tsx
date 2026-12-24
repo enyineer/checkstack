@@ -14,7 +14,8 @@ export const CreateActionOwnerContext = createRegisteredContext<{ claim: () => (
 /**
  * The state behind a create-action scope: `visible` is false while an
  * {@link EmptyState} with `ownsCreateAction` is mounted under `value`'s
- * provider. Internal: `PageLayout` uses it for its header `createAction`.
+ * provider. `PageLayout` uses it for its header `createAction`. Tabs hand their
+ * button to it with `usePageCreateAction`.
  */
 export function useCreateActionScope(): {
   visible: boolean;

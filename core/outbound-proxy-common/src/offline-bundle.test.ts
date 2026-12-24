@@ -16,7 +16,9 @@ const artifact = (over: Partial<OfflineArtifact> = {}): OfflineArtifact => ({
   sha256: sha,
   size: 1234,
   license: "MIT",
+  title: "Whisper small",
   owner: "voice",
+  ownerLabel: "Speech library",
   filename: "ggml-small.bin",
   effectiveUrl:
     "https://nexus.corp.example/hf/ggml/resolve/main/ggml-small.bin",
@@ -24,14 +26,18 @@ const artifact = (over: Partial<OfflineArtifact> = {}): OfflineArtifact => ({
 });
 
 describe("PinnedArtifactSchema", () => {
-  it("requires a lower-case sha256, a size and a license", () => {
+  it("requires a title, a lower-case sha256, a size and a license", () => {
     const base = {
       id: "a",
       url: "https://x.example/a",
+      title: "Speech model",
       sha256: sha,
       size: 1,
       license: "MIT",
     };
+    expect(
+      PinnedArtifactSchema.safeParse({ ...base, title: undefined }).success,
+    ).toBe(false);
     expect(PinnedArtifactSchema.safeParse(base).success).toBe(true);
     expect(
       PinnedArtifactSchema.safeParse({ ...base, sha256: "A".repeat(64) })

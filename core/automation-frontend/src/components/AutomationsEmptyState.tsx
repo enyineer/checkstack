@@ -83,7 +83,7 @@ export const AutomationsEmptyState: React.FC<AutomationsEmptyStateProps> = ({
             onClick={() => openAssistant({ prompt: ASSISTANT_EXAMPLE_PROMPT })}
           >
             <Sparkles className="mr-1 h-4 w-4" />
-            Describe it to the assistant
+            Ask the assistant
           </Button>
           <Button asChild size="sm" variant="ghost">
             <Link to={resolveRoute(automationRoutes.routes.createBlank)}>

@@ -29,6 +29,17 @@ describe("connectorSectionDefs", () => {
     expect(defs.map((def) => def.id)).toEqual(["type", "before", "connection", "access"]);
   });
 
+  it("names the first section after what is chosen, when the page says so", () => {
+    const defs = connectorSectionDefs({
+      mode: "create",
+      typeTitle: "Where to keep secrets",
+      schemaSections: [],
+      hasTest: false,
+      hasStatus: false,
+    });
+    expect(defs).toEqual([{ id: "type", title: "Where to keep secrets" }]);
+  });
+
   it("has no Type section when editing, and only the optional ones that are asked for", () => {
     expect(
       connectorSectionDefs({ mode: "edit", schemaSections, hasTest: false, hasStatus: false }).map((def) => def.id),

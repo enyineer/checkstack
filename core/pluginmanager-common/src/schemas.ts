@@ -23,6 +23,7 @@ export const compatibilityIssueSchema = z.object({
   code: z.string(),
   dependency: z.string(),
   declared: z.string(),
+  /** What is there instead: a version, or the package that already uses the name. */
   actual: z.string().optional(),
   message: z.string(),
 });
@@ -41,7 +42,13 @@ export const installChangeSchema = z.enum([
 ]);
 export type InstallChange = z.infer<typeof installChangeSchema>;
 
+/** Display names by package name, for every package a preview mentions. */
+const packageTitlesSchema = z
+  .record(z.string(), z.string())
+  .describe("The display name of every package named here. Show this to people, not the package name.");
+
 export const installPreviewSchema = z.object({
+  titles: packageTitlesSchema,
   /** `install` for a new plugin, otherwise what happens to the installed one. */
   change: installChangeSchema,
   /** The version installed now, when the plugin is installed. */
@@ -61,6 +68,7 @@ export type InstallPreview = z.infer<typeof installPreviewSchema>;
 
 export const uninstallPreviewSchema = z.object({
   pluginName: z.string(),
+  titles: packageTitlesSchema,
   /** All sibling packages that share this plugin's bundleId. */
   siblings: z.array(z.string()),
   /** Other plugins (NOT in this bundle) that depend on this plugin. */

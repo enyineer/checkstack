@@ -54,17 +54,12 @@ import { VoiceApi } from "@checkstack/voice-common";
  * value is the contract's inferred client (`InferClient`).
  */
 export interface CheckstackClient {
-  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "archiveConversation" | "createConversation" | "createSkill" | "deleteMemory" | "deleteSkill" | "getConversation" | "getToolTitles" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
+  ai: Omit<InferClient<typeof AiApi>, "applyTool" | "createConversation" | "createSkill" | "deleteConversation" | "deleteMemory" | "deleteSkill" | "getConversation" | "getToolTitles" | "listChatIntegrations" | "listConversations" | "listMemories" | "listSkills" | "listTools" | "proposeTool" | "restoreConversation" | "setMemoryAlwaysInject" | "updateConversation" | "updateSkill"> & {
     /**
      * Commit a previously proposed AI tool call by its proposal token.
      * Side effects: Runs the proposed tool, with all of its own side effects. Consumes the token atomically.
      */
     applyTool: InferClient<typeof AiApi>["applyTool"];
-    /**
-     * Archive a conversation so it leaves the sidebar list.
-     * Side effects: Marks the conversation archived; the transcript is kept.
-     */
-    archiveConversation: InferClient<typeof AiApi>["archiveConversation"];
     /**
      * Start a new chat conversation for the caller.
      * Side effects: Creates a conversation owned by the caller.
@@ -75,6 +70,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     createSkill: InferClient<typeof AiApi>["createSkill"];
+    /**
+     * Delete one of the caller's conversations with all its messages.
+     * Side effects: Removes the conversation and its messages. This cannot be undone. The audit entries of changes made from the conversation stay.
+     */
+    deleteConversation: InferClient<typeof AiApi>["deleteConversation"];
     /**
      * Delete a saved AI memory by id.
      * Side effects: Removes the memory so it is no longer recalled or injected into prompts.
@@ -94,7 +94,7 @@ export interface CheckstackClient {
      */
     getToolTitles: InferClient<typeof AiApi>["getToolTitles"];
     /**
-     * List the AI provider connections a chat user can pick from.
+     * List the AI connections a chat user can pick from.
      */
     listChatIntegrations: InferClient<typeof AiApi>["listChatIntegrations"];
     /**
@@ -118,6 +118,11 @@ export interface CheckstackClient {
      * Side effects: Writes data.
      */
     proposeTool: InferClient<typeof AiApi>["proposeTool"];
+    /**
+     * Put an archived conversation back in the list.
+     * Side effects: Writes data.
+     */
+    restoreConversation: InferClient<typeof AiApi>["restoreConversation"];
     /**
      * Change whether a saved memory is always injected into the system prompt (an always-apply preference such as tone or formatting) or only recalled on demand.
      * Side effects: Writes data.
@@ -2102,20 +2107,20 @@ export interface CheckstackClient {
   };
   navigation: Omit<InferClient<typeof NavigationApi>, "clearFindabilityData" | "getFindabilityReport" | "getFindabilitySettings" | "getFindabilityStatus" | "getPreferences" | "listRecent" | "listStarred" | "recordFindability" | "recordVisit" | "reorderStarred" | "setFindabilitySettings" | "setPreferences" | "star" | "unstar"> & {
     /**
-     * Delete every stored findability telemetry counter.
+     * Delete every stored count of the search and navigation statistics.
      * Side effects: Removes or irreversibly changes stored data.
      */
     clearFindabilityData: InferClient<typeof NavigationApi>["clearFindabilityData"];
     /**
-     * Read the findability telemetry report: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led and….
+     * Read the search and navigation statistics: which pages are dead ends (not found, quick back-outs, empty states), which pages are slowest to reach from app start or Home, where palette searches led….
      */
     getFindabilityReport: InferClient<typeof NavigationApi>["getFindabilityReport"];
     /**
-     * Get the findability telemetry settings: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
+     * Get the settings of the search and navigation statistics: whether the app collects aggregate navigation counters (off by default), whether normalized search terms are kept, and the retention in days.
      */
     getFindabilitySettings: InferClient<typeof NavigationApi>["getFindabilitySettings"];
     /**
-     * Tell the app shell whether to collect findability counters.
+     * Tell the app shell whether to count searches and page visits.
      */
     getFindabilityStatus: InferClient<typeof NavigationApi>["getFindabilityStatus"];
     /**
@@ -2131,8 +2136,8 @@ export interface CheckstackClient {
      */
     listStarred: InferClient<typeof NavigationApi>["listStarred"];
     /**
-     * Record a batch of findability counters from the app shell.
-     * Side effects: Adds the batched counters while findability telemetry is on.
+     * Record a batch of search and navigation counts from the app shell.
+     * Side effects: Adds the counts while the search and navigation statistics are on.
      */
     recordFindability: InferClient<typeof NavigationApi>["recordFindability"];
     /**
@@ -2146,7 +2151,7 @@ export interface CheckstackClient {
      */
     reorderStarred: InferClient<typeof NavigationApi>["reorderStarred"];
     /**
-     * Turn findability telemetry (aggregate, on-instance usage counters for search, dead ends and time to reach pages) on or off, choose whether normalized search terms are kept, and set the retention in….
+     * Turn the search and navigation statistics (counts of searches, dead ends and time to reach pages, kept in this Checkstack only) on or off, choose whether normalized search terms are kept, and set….
      * Side effects: Writes data.
      */
     setFindabilitySettings: InferClient<typeof NavigationApi>["setFindabilitySettings"];
@@ -2713,7 +2718,7 @@ export interface CheckstackClient {
      */
     inspectCertificates: InferClient<typeof OutboundProxyApi>["inspectCertificates"];
     /**
-     * List the pinned artifacts features download (URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
+     * List the files features download (title, group, URL, SHA-256, size, license) and the URL the platform requests for each with the current mirror rules.
      */
     listOfflineArtifacts: InferClient<typeof OutboundProxyApi>["listOfflineArtifacts"];
     /**
@@ -2887,7 +2892,7 @@ export interface CheckstackClient {
      */
     getSatelliteStrategyReadiness: InferClient<typeof SatelliteApi>["getSatelliteStrategyReadiness"];
     /**
-     * List the satellite agent capabilities that plugins describe (id, label, explainer).
+     * List the extra features a satellite can have, as plugins describe them (id, label, explainer).
      */
     listCapabilityDescriptions: InferClient<typeof SatelliteApi>["listCapabilityDescriptions"];
     /**
@@ -3020,7 +3025,7 @@ export interface CheckstackClient {
      */
     listSecretNames: InferClient<typeof SecretsApi>["listSecretNames"];
     /**
-     * List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown).
+     * List secrets as metadata only: name, description, backend, whether a value is stored, and how often its value should be replaced, with the status (none, ok, due, overdue, unknown).
      */
     listSecrets: InferClient<typeof SecretsApi>["listSecrets"];
     /**

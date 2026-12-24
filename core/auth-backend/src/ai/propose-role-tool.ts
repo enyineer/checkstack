@@ -90,16 +90,26 @@ export function createProposeRoleTool(): RegisteredAiTool<ProposeRoleInput, { id
       });
       if (!preview.valid) throw draftError({ preview });
 
+      // Named as on the Roles page; without the catalog the id is still true.
+      const catalog = await client.getCapabilities().catch(() => {});
+      const titles = new Map(
+        (catalog?.groups ?? []).flatMap((group) =>
+          group.capabilities.map((entry) => [entry.id, `${group.title} > ${entry.title}`] as const),
+        ),
+      );
+      const labelOf = (id: string) => titles.get(id) ?? id;
       const diff: AiFieldDiff[] = [
         ...preview.diff.gainedCapabilities.map((id) => ({
           path: `capabilities.${id}`,
-          before: undefined,
-          after: "granted",
+          label: labelOf(id),
+          before: "Not allowed",
+          after: "Allowed",
         })),
         ...preview.diff.lostCapabilities.map((id) => ({
           path: `capabilities.${id}`,
-          before: "granted",
-          after: undefined,
+          label: labelOf(id),
+          before: "Allowed",
+          after: "Not allowed",
         })),
       ];
       const warningText =

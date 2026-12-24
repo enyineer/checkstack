@@ -54,7 +54,7 @@ export const usageReportingPlugin = createFrontendPlugin({
       component: ClientErrorRecorder,
       reads: [usageReportingContract.getStatus],
     }),
-    // "Usage reporting: <level>" on the About page.
+    // "Usage reports: <level>" on the About page.
     ext.slot(AboutSectionsSlot, {
       id: "about.status",
       metadata: { order: 90 },

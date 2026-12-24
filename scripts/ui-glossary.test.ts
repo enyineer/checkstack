@@ -28,6 +28,11 @@ const EXCEPTIONS: readonly Exception[] = [
     reason: "Errors for the author of a plugin at start; they name the parts of the plugin API.",
   },
   {
+    file: "plugins/secrets-backend-vault/src/vault-config-form.ts",
+    words: ["namespace"],
+    reason: "Vault Enterprise calls it that in its own pages; another word would not be found there.",
+  },
+  {
     file: "core/backend-api/src/script-sandbox/wrapper.ts",
     words: ["namespace", "confinement"],
     reason: "Linux namespaces and what they confine, in the report for the person who sets up the server.",

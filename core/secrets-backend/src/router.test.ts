@@ -290,7 +290,7 @@ describe("testBackend - active backend check", () => {
   it("names a connectivity-free backend by its label, never its plugin-defined id", async () => {
     const { router } = routerWith({});
     const result = await call(router.testBackend, {}, { context: context() });
-    expect(result).toMatchObject({ ok: true, message: "External store requires no connectivity." });
+    expect(result).toMatchObject({ ok: true, message: "External store is ready. It needs no connection." });
     expect(result.message).not.toContain(VAULT_ID);
   });
 

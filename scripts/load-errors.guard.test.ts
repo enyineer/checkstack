@@ -31,43 +31,9 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/navigation-frontend/src/components/StarToggle.tsx",
     "core/navigation-frontend/src/components/StarredRecentBand.tsx",
   ],
-  "W2-Q": [
-    "core/satellite-frontend/src/components/CreateSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/EditSatelliteDialog.tsx",
-    "core/satellite-frontend/src/components/RotateSatelliteTokenDialog.tsx",
-    "core/secrets-frontend/src/components/SecretCreate.tsx",
-    "core/secrets-frontend/src/pages/SecretDetailPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-S": [
-    "core/about-frontend/src/AboutPage.tsx",
-    "core/pluginmanager-frontend/src/components/SourceForm.tsx",
-    "core/pluginmanager-frontend/src/pages/InstallPluginPage.tsx",
-  ],
-  "W2-T": [
-    "core/ai-frontend/src/components/ConfirmCardView.tsx",
-    "core/ai-frontend/src/pages/SkillsPage.tsx",
-  ],
 };
 
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
-  "W1-F": [
-    "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
-  ],
-  "W2-Q": [
-    "core/satellite-frontend/src/pages/SatelliteListPage.tsx",
-    "core/secrets-frontend/src/pages/BackendSetupPage.tsx",
-    "core/secrets-frontend/src/pages/SecretsSettingsPage.tsx",
-  ],
-  "W2-S": [
-    "core/outbound-proxy-frontend/src/pages/OutboundProxySettingsPage.tsx",
-    "core/pluginmanager-frontend/src/pages/InstalledPluginsPage.tsx",
-    "core/pluginmanager-frontend/src/pages/PluginEventsPage.tsx",
-    "core/usage-reporting-frontend/src/pages/UsageReportingPage.tsx",
-  ],
-  "W2-T": [
-    "core/ai-frontend/src/pages/SkillsPage.tsx",
-  ],
 };
 
 /**

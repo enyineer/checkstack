@@ -22,13 +22,13 @@ describe("AutomationsEmptyState", () => {
     expect(
       getByRole("link", { name: /Start from a template/ }).getAttribute("href"),
     ).toBe("/automations/templates");
-    expect(getByRole("button", { name: /Describe it to the assistant/ })).toBeTruthy();
+    expect(getByRole("button", { name: /Ask the assistant/ })).toBeTruthy();
     expect(getByRole("link", { name: /Start blank/ })).toBeTruthy();
   });
 
   it("opens the assistant pre-filled with the example prompt", () => {
     const { getByRole } = renderIt({ systemFilter: false, canCreate: true });
-    fireEvent.click(getByRole("button", { name: /Describe it to the assistant/ }));
+    fireEvent.click(getByRole("button", { name: /Ask the assistant/ }));
     const pending = getPendingAssistantRequest();
     expect(pending?.text).toContain("critical incident");
     if (pending) clearAssistantRequest({ id: pending.id });

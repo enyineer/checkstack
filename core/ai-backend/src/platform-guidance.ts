@@ -33,14 +33,14 @@ export const SECRETS_GUIDANCE: AiGuidanceSection = {
     "telemetry sources and GitOps reference as ${{ secrets.NAME }}. You never " +
     "see or return a secret value; tools return names and metadata only. " +
     "List them with {{tool:secrets.listSecrets}} (it includes each secret's " +
-    "rotation status: none, ok, due, overdue or unknown). Before changing or " +
+    "status: none, ok, due for a new value, overdue or unknown). Before changing or " +
     "deleting a secret, call {{tool:secrets.getSecretUsage}} to see what uses " +
     "it; hidden counts are references in things this person cannot see, so " +
     "never call a secret unused while any count remains. Create a new secret " +
     "with {{tool:secrets.createSecret}} (pass teamId to give a team ownership) " +
-    "and replace a value with {{tool:secrets.setSecret}}, which also records " +
-    "the rotation. Set or clear a rotation interval with " +
-    "{{tool:secrets.updateSecretPolicy}}; when a value was rotated outside " +
+    "and replace a value with {{tool:secrets.setSecret}}, which also " +
+    "counts its age from now. Set or clear how often it should be replaced with " +
+    "{{tool:secrets.updateSecretPolicy}}; when a value was replaced outside " +
     "Checkstack (for example directly in Vault), record it with " +
     "{{tool:secrets.markSecretRotated}}. {{tool:secrets.deleteSecret}} refuses " +
     "a secret that is still referenced; only pass force when the person has " +
@@ -55,7 +55,7 @@ export const SECRETS_GUIDANCE: AiGuidanceSection = {
 
 export const USAGE_REPORTING_GUIDANCE: AiGuidanceSection = {
   id: "usage-reporting.usage-reporting",
-  label: "Usage reporting",
+  label: "Usage reports",
   body:
     "Usage reporting is opt-in, anonymous product usage data this instance " +
     "can send to the Checkstack maintainers (it is not the OpenTelemetry " +

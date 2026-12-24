@@ -72,7 +72,7 @@ describe("Settings > Secrets", () => {
     expect(view.getAllByRole("button", { name: "New secret" })).toHaveLength(1);
   });
 
-  it("shows a failed rotate or policy save inside its dialog, not as a toast", async () => {
+  it("shows a failed new value or schedule inside its dialog, not as a toast", async () => {
     const secret: SecretListItem = {
       id: "s1",
       name: "jira_token",
@@ -99,7 +99,7 @@ describe("Settings > Secrets", () => {
           }),
           getBackendConfig: failing,
           setSecret: async () => {
-            throw new Error("The secrets backend is read-only");
+            throw new Error("You manage values in the external store.");
           },
           updateSecretPolicy: async () => {
             throw new Error("Secret jira_token not found");
@@ -129,24 +129,24 @@ describe("Settings > Secrets", () => {
       });
     };
 
-    await clickFirst("Rotate jira_token");
+    await clickFirst("Replace value jira_token");
     typeInto("rotate-value", "next-value");
-    act(() => view.getByRole("button", { name: "Rotate" }).click());
-    expect(await view.findByText("The secrets backend is read-only")).toBeTruthy();
-    expect(view.getAllByText("The secrets backend is read-only")).toHaveLength(1);
-    expect(view.queryByText(/Failed to rotate/)).toBeNull();
+    act(() => view.getByRole("button", { name: "Replace value" }).click());
+    expect(await view.findByText("You manage values in the external store.")).toBeTruthy();
+    expect(view.getAllByText("You manage values in the external store.")).toHaveLength(1);
+    expect(view.queryByText(/Could not replace/)).toBeNull();
 
     // Closing clears the error, so the next open starts clean.
     act(() => view.getByRole("button", { name: "Cancel" }).click());
-    await clickFirst("Rotate jira_token");
-    expect(view.queryByText("The secrets backend is read-only")).toBeNull();
+    await clickFirst("Replace value jira_token");
+    expect(view.queryByText("You manage values in the external store.")).toBeNull();
     act(() => view.getByRole("button", { name: "Cancel" }).click());
 
-    await chooseFromMenu("Rotation policy");
+    await chooseFromMenu("Replacement schedule");
     typeInto("policy-days", "90");
     act(() => view.getByRole("button", { name: "Save changes" }).click());
     expect(await view.findByText("Secret jira_token not found")).toBeTruthy();
     expect(view.getAllByText("Secret jira_token not found")).toHaveLength(1);
-    expect(view.queryByText(/Failed to save policy/)).toBeNull();
+    expect(view.queryByText(/Could not save the schedule/)).toBeNull();
   });
 });

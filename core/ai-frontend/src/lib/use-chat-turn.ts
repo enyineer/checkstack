@@ -1,15 +1,18 @@
 import { useCallback, useRef, useState } from "react";
 import { useApi, fetchApiRef } from "@checkstack/frontend-api";
 import { pluginMetadata, type ChatPageContext } from "@checkstack/ai-common";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import {
   appendUserMessage,
   startAssistantMessage,
   applyStreamEvent,
   finishAssistantMessage,
+  canRetryTurn,
+  dropFailedAnswer,
   type ChatMessage,
 } from "./chat-state";
 import { readChatStream } from "./stream-parser";
+import { chatResponseError } from "./chat-error.logic";
 
 /**
  * Generate a client-side message id. `crypto.randomUUID` needs a secure
@@ -56,7 +59,11 @@ export function useChatTurn({
   // True when the server ended the last turn on purpose because it is
   // restarting (not a failure): the UI offers to resume the answer.
   const [interrupted, setInterrupted] = useState(false);
-  const aborter = useRef<AbortController | undefined>(undefined);
+  // The turn whose events the screen shows. Another chat may be opened while an
+  // answer is still coming in: the server finishes and stores it, but its events
+  // no longer belong on the screen.
+  const currentTurn = useRef(0);
+  const lastBody = useRef<Record<string, unknown> | undefined>(undefined);
 
   // Shared streaming driver: POST `body` to /chat, start a fresh assistant
   // message (optionally appending a user message first), and fold the SSE
@@ -70,6 +77,10 @@ export function useChatTurn({
       body: Record<string, unknown>;
       userText?: string;
     }) => {
+      currentTurn.current += 1;
+      const turn = currentTurn.current;
+      const isCurrent = () => currentTurn.current === turn;
+      lastBody.current = body;
       setError(undefined);
       setInterrupted(false);
       setStreaming(true);
@@ -80,8 +91,6 @@ export function useChatTurn({
             : appendUserMessage({ messages: prev, id: newId(), text: userText });
         return startAssistantMessage({ messages: base, id: newId() });
       });
-      const controller = new AbortController();
-      aborter.current = controller;
       try {
         const response = await fetchApi
           .forPlugin(pluginMetadata.pluginId)
@@ -91,13 +100,12 @@ export function useChatTurn({
             // Stamp the operator's timezone on every turn (user message AND
             // confirm-card decision) so the model resolves bare times correctly.
             body: JSON.stringify({ timeZone: browserTimeZone(), ...body }),
-            signal: controller.signal,
           });
         if (!response.ok || !response.body) {
-          const detail = await response.text().catch(() => "");
-          throw new Error(detail || `Chat failed (${response.status})`);
+          throw await chatResponseError({ response });
         }
         for await (const event of readChatStream(response.body)) {
+          if (!isCurrent()) continue;
           // An in-stream error (the server's onError surfaced a provider/stream
           // failure, e.g. a 400 `invalid_prompt`) arrives as a normal stream
           // event, NOT a thrown exception, so the catch below never runs. Lift
@@ -109,15 +117,20 @@ export function useChatTurn({
           setMessages((prev) => applyStreamEvent({ messages: prev, event }));
         }
       } catch (error_) {
-        const message = extractErrorMessage(error_, "Chat turn failed");
+        if (!isCurrent()) return;
+        const message = userFacingErrorText({
+          error: error_,
+          fallback: "The assistant did not answer. Try again in a moment.",
+        });
         setError(message);
         setMessages((prev) =>
           applyStreamEvent({ messages: prev, event: { type: "error", message } }),
         );
       } finally {
-        setMessages((prev) => finishAssistantMessage({ messages: prev }));
-        setStreaming(false);
-        aborter.current = undefined;
+        if (isCurrent()) {
+          setMessages((prev) => finishAssistantMessage({ messages: prev }));
+          setStreaming(false);
+        }
       }
     },
     [fetchApi],
@@ -182,11 +195,21 @@ export function useChatTurn({
     [runStream],
   );
 
-  const stop = useCallback(() => {
-    aborter.current?.abort();
-  }, []);
+  // Ask the same question again after a failure. The question is stored and on
+  // the screen already, so neither the server nor the chat gets it twice.
+  const retry = useCallback(async () => {
+    const body = lastBody.current;
+    if (!body) return;
+    setMessages((prev) => dropFailedAnswer({ messages: prev }));
+    await runStream({ body: { ...body, retry: true } });
+  }, [runStream]);
 
-  const clearError = useCallback(() => {
+  // Leave the current chat: a turn that is still running no longer reaches the
+  // screen, and the next chat starts without its error.
+  const detach = useCallback(() => {
+    currentTurn.current += 1;
+    lastBody.current = undefined;
+    setStreaming(false);
     setError(undefined);
     setInterrupted(false);
   }, []);
@@ -199,7 +222,8 @@ export function useChatTurn({
     interrupted,
     send,
     sendDecision,
-    stop,
-    clearError,
+    retry,
+    canRetry: canRetryTurn({ messages }),
+    detach,
   };
 }

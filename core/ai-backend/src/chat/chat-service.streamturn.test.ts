@@ -175,7 +175,8 @@ function makeService(
     updateConversation: async () => undefined,
     createConversation: async () => ({}) as never,
     listConversations: async () => [],
-    archiveConversation: async () => false,
+    deleteConversation: async () => false,
+    restoreConversation: async () => false,
   };
   // db.insert(...).values(...) is awaited by recordSpend; capture the values.
   const db = {
@@ -235,6 +236,38 @@ afterEach(() => {
 // ai-backend suite that runs after this file.
 afterAll(() => {
   mock.module("ai", () => ({ ...realAi }));
+});
+
+describe("streamTurn: Try again", () => {
+  // The double's stored transcript ends with the user message "hi".
+  const turn = {
+    principal,
+    conversationId: "conv-1",
+    connectionId: "ai.openai-compatible.c1",
+    forwardHeaders: {},
+    userText: "hi",
+  };
+  const userRows = (appended: Array<{ role: string }>) =>
+    appended.filter((row) => row.role === "user");
+
+  test("does not store the question a second time", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn({ ...turn, retry: true });
+    expect(userRows(appended)).toHaveLength(0);
+    expect(streamTextCalls).toHaveLength(1);
+  });
+
+  test("stores it when the failed turn never got that far", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn({ ...turn, userText: "another question", retry: true });
+    expect(userRows(appended)).toHaveLength(1);
+  });
+
+  test("a normal message is always stored, even when it repeats the last one", async () => {
+    const { service, appended } = makeService(verdict("ON_TOPIC"));
+    await service.streamTurn(turn);
+    expect(userRows(appended)).toHaveLength(1);
+  });
 });
 
 describe("streamTurn topical pre-classifier", () => {

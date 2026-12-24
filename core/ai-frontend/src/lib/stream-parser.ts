@@ -8,20 +8,10 @@
  * repo root WITHOUT happy-dom). React components consume these events; they are
  * never tested via render.
  */
-
-/** One changed field in a before -> after diff (mirrors ai-common AiFieldDiff). */
-export interface FieldDiff {
-  path: string;
-  before: unknown;
-  after: unknown;
-}
-
-/** One readable row of a proposal preview (mirrors ai-common AiPreviewDetail). */
-export interface PreviewDetail {
-  label: string;
-  value: string;
-  multiline?: boolean;
-}
+import type {
+  AiChangeRow as ChangeRow,
+  AiPreviewDetail as PreviewDetail,
+} from "@checkstack/ai-common";
 
 /** A confirm card emitted when a mutate/destructive tool was proposed. */
 export interface ConfirmCard {
@@ -30,8 +20,8 @@ export interface ConfirmCard {
   summary: string;
   token: string;
   payload: unknown;
-  /** Optional before -> after diff for an update proposal. */
-  diff?: FieldDiff[];
+  /** What an update changes, in words: one row per field. */
+  changes?: ChangeRow[];
   /** Readable rows of what apply will do (shown instead of the raw payload). */
   details?: PreviewDetail[];
   expiresAt: string;
@@ -45,8 +35,8 @@ export interface ConfirmCard {
 export interface AppliedCard {
   toolName: string;
   summary: string;
-  /** Optional before -> after diff for an auto-applied update. */
-  diff?: FieldDiff[];
+  /** What an auto-applied update changed, in words: one row per field. */
+  changes?: ChangeRow[];
   /** Readable rows of what was applied (shown instead of the raw result). */
   details?: PreviewDetail[];
   /** The applied result (e.g. the created/updated object), for display. */
@@ -102,16 +92,20 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-/** Narrow a parsed JSON value into a FieldDiff[] if it has the shape. */
-function asFieldDiff(value: unknown): FieldDiff[] | undefined {
+/** Narrow a parsed JSON value into change rows if it has the shape. */
+function asChangeRows(value: unknown): ChangeRow[] | undefined {
   if (!Array.isArray(value)) return undefined;
-  const diffs: FieldDiff[] = [];
+  const rows: ChangeRow[] = [];
   for (const entry of value) {
-    if (isRecord(entry) && typeof entry.path === "string") {
-      diffs.push({ path: entry.path, before: entry.before, after: entry.after });
-    }
+    if (!isRecord(entry) || typeof entry.label !== "string") continue;
+    rows.push({
+      label: entry.label,
+      ...(typeof entry.before === "string" ? { before: entry.before } : {}),
+      ...(typeof entry.after === "string" ? { after: entry.after } : {}),
+      ...(entry.multiline === true ? { multiline: true } : {}),
+    });
   }
-  return diffs.length > 0 ? diffs : undefined;
+  return rows.length > 0 ? rows : undefined;
 }
 
 function asPreviewDetails(value: unknown): PreviewDetail[] | undefined {
@@ -153,7 +147,7 @@ export function asConfirmCard(value: unknown): ConfirmCard | undefined {
     summary,
     token,
     payload,
-    diff: asFieldDiff(value.diff),
+    changes: asChangeRows(value.changes),
     details: asPreviewDetails(value.details),
     expiresAt,
   };
@@ -171,7 +165,7 @@ export function asAppliedCard(value: unknown): AppliedCard | undefined {
     toolName,
     summary,
     result,
-    diff: asFieldDiff(value.diff),
+    changes: asChangeRows(value.changes),
     details: asPreviewDetails(value.details),
   };
 }
@@ -270,7 +264,7 @@ export function chunkToEvent(chunk: unknown): ChatStreamEvent | undefined {
       type: "tool-error",
       toolCallId: asToolCallId(chunk),
       toolName: typeof chunk.toolName === "string" ? chunk.toolName : undefined,
-      message: asErrorText(chunk, "Invalid tool input"),
+      message: asErrorText(chunk, "The assistant asked for this in a way that does not work."),
     };
   }
   // Tool result chunks: a confirm card, otherwise a plain read result.
@@ -304,7 +298,7 @@ export function chunkToEvent(chunk: unknown): ChatStreamEvent | undefined {
     return {
       type: "tool-error",
       toolCallId: asToolCallId(chunk),
-      message: asErrorText(chunk, "Tool failed"),
+      message: asErrorText(chunk, "This step failed without saying why."),
     };
   }
   if (type === "error") {
@@ -313,7 +307,7 @@ export function chunkToEvent(chunk: unknown): ChatStreamEvent | undefined {
         ? chunk.errorText
         : typeof chunk.error === "string"
           ? chunk.error
-          : "Stream error";
+          : "The answer stopped without saying why.";
     return { type: "error", message };
   }
   return undefined;

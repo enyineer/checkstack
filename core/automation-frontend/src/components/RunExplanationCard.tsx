@@ -64,7 +64,7 @@ export const RunExplanationCard: React.FC<{
             }
           >
             <Sparkles className="mr-1 h-4 w-4" />
-            Explain with the assistant
+            Ask the assistant
           </Button>
         </div>
       </CardHeader>

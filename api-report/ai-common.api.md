@@ -12,7 +12,12 @@ const AI_MODEL_FAMILIES: readonly ["anthropic", "openai", "generic"]
 
 ### AiApi
 ```ts
-const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=12604 sha1=6f388279a4dd]
+const AiApi: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; ...[len=13012 sha1=3d1baab8d4d9]
+```
+
+### AiChangeRow
+```ts
+interface AiChangeRow { label: string; before?: string; after?: string; multiline?: boolean; }
 ```
 
 ### AiChatIntegration
@@ -37,7 +42,7 @@ const AiConversationSchema: z.ZodObject<{ id: z.ZodString; title: z.ZodNullable<
 
 ### AiFieldDiff
 ```ts
-interface AiFieldDiff { path: string; before: unknown; after: unknown; }
+interface AiFieldDiff { path: string; label?: string; before: unknown; after: unknown; schema?: JsonSchemaNode; }
 ```
 
 ### AiMemorySchema
@@ -352,7 +357,7 @@ const GetScriptContextOutputSchema: z.ZodObject<{ context: z.ZodString; language
 
 ### JsonSchemaNode
 ```ts
-interface JsonSchemaNode { type?: string | string[]; title?: string; properties?: Record<string, JsonSchemaNode>; items?: JsonSchemaNode; anyOf?: JsonSchemaNode[]; oneOf?: JsonSchemaNode[]; allOf?: JsonSchemaNode[]; additionalProperties?: boolean | JsonSchemaNode; "x-enum-labels"?: Record<string, { label?: unknown; } | string>; "x-secret"?: boolean; "x-resource"?: { type?: string; multiple?: boolean; }; [key: string]: unknown; }
+interface JsonSchemaNode { type?: string | string[]; title?: string; properties?: Record<string, JsonSchemaNode>; items?: JsonSchemaNode; anyOf?: JsonSchemaNode[]; oneOf?: JsonSchemaNode[]; allOf?: JsonSchemaNode[]; additionalProperties?: boolean | JsonSchemaNode; "x-enum-labels"?: Record<string, { label?: unknown; } | string>; "x-secret"?: boolean; "x-resource"?: { type?: string; multiple?: boolean; }; "x-duration"?: boolean | { storedAs?: string; }; [key: string]: unknown; }
 ```
 
 ### ListCapabilitiesOutput
@@ -497,12 +502,12 @@ const aiCapabilities: Record<"useAssistant" | "manageMemory" | "manageSkills" | 
 
 ### aiClientDefinition
 ```ts
-const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=12617 sha1=728846ef03b6]
+const aiClientDefinition: ClientDefinition<{ listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z. ...[len=13025 sha1=650058afa4e8]
 ```
 
 ### aiContract
 ```ts
-const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12591 sha1=90209f47ff98]
+const aiContract: { listTools: ContractProcedureBuilderWithOutput<Schema<unknown, unknown>, z.ZodObject<{ tools: z.ZodArray<z.ZodObject<{ name: z.ZodString; description: z.ZodString; effect: z.ZodEnum<{ read: "read"; mutate: "mutate"; destructive: "destructive"; }>; inputSchema: z.ZodRecord<z.ZodString, z.ZodUnknown>; outputSchema: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnknown>>; requiredAcc ...[len=12999 sha1=9b563440884e]
 ```
 
 ### aiMemoryTools
@@ -512,7 +517,7 @@ const aiMemoryTools: { deleteMemory: AiToolRef; }
 
 ### aiRoutes
 ```ts
-const aiRoutes: PluginRoutes<{ readonly chat: RouteDefinition<never>; } & { readonly memories: RouteDefinition<never>; readonly skills: RouteDefinition<never>; }>
+const aiRoutes: PluginRoutes<{ readonly chat: RouteDefinition<never>; } & { readonly memories: RouteDefinition<never>; readonly skills: RouteDefinition<never>; readonly createSkill: RouteDefinition<never>; readonly editSkill: RouteDefinition<"skillId">; }>
 ```
 
 ### aiTourContribution
@@ -525,6 +530,11 @@ const aiTourContribution: TourContribution
 function applyCapabilitySizeGate({ entries, entryCap, }: { entries: RawCapabilityEntry[]; entryCap?: number; }): { entries: CapabilityEntry[]; truncated: boolean; }
 ```
 
+### buildChangeRows
+```ts
+function buildChangeRows({ diff, schema, names, }: { diff: readonly AiFieldDiff[]; schema?: JsonSchemaNode; names?: ReadonlyMap<string, string>; }): AiChangeRow[]
+```
+
 ### buildPreviewDetails
 ```ts
 function buildPreviewDetails({ value, schema, names, }: { value: unknown; schema?: JsonSchemaNode; names?: ReadonlyMap<string, string>; }): AiPreviewDetail[]
@@ -535,6 +545,11 @@ function buildPreviewDetails({ value, schema, names, }: { value: unknown; schema
 function clampPageContext(input: PageContextInput): ChatPageContext | undefined
 ```
 
+### collectDiffResourceIds
+```ts
+function collectDiffResourceIds({ diff, schema, }: { diff: readonly AiFieldDiff[]; schema: JsonSchemaNode | undefined; }): Map<string, Set<string>>
+```
+
 ### collectResourceIds
 ```ts
 function collectResourceIds({ value, schema, }: { value: unknown; schema: JsonSchemaNode | undefined; }): Map<string, Set<string>>
@@ -543,6 +558,11 @@ function collectResourceIds({ value, schema, }: { value: unknown; schema: JsonSc
 ### computeFieldDiff
 ```ts
 function computeFieldDiff({ before, after, }: { before: unknown; after: unknown; }): AiFieldDiff[]
+```
+
+### diffConfig
+```ts
+function diffConfig({ before, after, schema, path, label, }: { before: unknown; after: unknown; schema: JsonSchemaNode | undefined; path: string; label?: string; }): AiFieldDiff[]
 ```
 
 ### pluginMetadata

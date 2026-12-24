@@ -15,12 +15,10 @@ import {
   DialogCancel,
 } from "@checkstack/ui";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
-import type { SecretReference } from "@checkstack/secrets-common";
-import { ReferenceLink } from "./ReferenceLink";
-import { hiddenUsageLabel, parseRotateEveryDays } from "./secrets.logic";
+import { parseRotateEveryDays } from "./secrets.logic";
 import { deriveAddSecretErrors, hasAddSecretErrors } from "./secret-dialogs.logic";
 
-/** Create a secret: name, value, description, rotation policy, owning team. */
+/** Create a secret: name, value, description, replacement schedule, owning team. */
 export function AddSecretDialog({
   open,
   onOpenChange,
@@ -65,7 +63,7 @@ export function AddSecretDialog({
   const errors = deriveAddSecretErrors({ name, value, rotateText });
   const nameError = submitAttempted ? errors.name : undefined;
   const valueError = submitAttempted ? errors.value : undefined;
-  // A malformed rotation period shows as you type: it is optional, so it
+  // A malformed number of days shows as you type: it is optional, so it
   // only ever complains about what you entered.
   const rotateError = errors.rotateEveryDays;
 
@@ -129,7 +127,7 @@ export function AddSecretDialog({
             label="Description"
             htmlFor="secret-description"
             optional
-            hint="What the secret is for, so others know before they rotate it."
+            hint="What the secret is for, so others know before they replace it."
           >
             <Input
               id="secret-description"
@@ -139,10 +137,10 @@ export function AddSecretDialog({
             />
           </FormRow>
           <FormRow
-            label="Rotate every (days)"
+            label="Replace every (days)"
             htmlFor="field-rotate-every-days"
             optional
-            hint="The secret shows as overdue when it goes this many days without a rotation."
+            hint="The secret shows as overdue when its value gets older than this."
             error={rotateError}
           >
             <Input
@@ -179,8 +177,8 @@ export function AddSecretDialog({
   );
 }
 
-/** Rotate a secret's value. Names what the rotation affects first. */
-export function RotateSecretDialog({
+/** Replace a secret's value. Says first what the new value affects. */
+export function ReplaceValueDialog({
   name,
   usedByCount,
   saving,
@@ -191,7 +189,7 @@ export function RotateSecretDialog({
   name: string | null;
   usedByCount: number;
   saving: boolean;
-  /** Why the last rotate failed (server error), shown above the buttons. */
+  /** Why the last try failed (server error), shown above the buttons. */
   error: string | null;
   onClose: () => void;
   onSubmit: (value: string) => void;
@@ -214,11 +212,11 @@ export function RotateSecretDialog({
     >
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Rotate {name ?? ""}</DialogTitle>
+          <DialogTitle>Replace the value of {name ?? ""}</DialogTitle>
           <DialogDescription>
-            The previous value is overwritten and cannot be recovered.
+            The old value is gone for good.
             {usedByCount > 0 &&
-              ` ${usedByCount} ${usedByCount === 1 ? "item uses" : "items use"} this secret and will pick up the new value on their next run.`}
+              ` ${usedByCount} ${usedByCount === 1 ? "item uses" : "items use"} this secret and ${usedByCount === 1 ? "gets" : "get"} the new value the next time it is needed.`}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -251,7 +249,7 @@ export function RotateSecretDialog({
           <DialogFooter>
             <DialogCancel onClick={onClose} disabled={saving}>Cancel</DialogCancel>
             <Button type="submit" disabled={saving}>
-              {saving ? "Rotating..." : "Rotate"}
+              {saving ? "Replacing..." : "Replace value"}
             </Button>
           </DialogFooter>
         </form>
@@ -260,8 +258,8 @@ export function RotateSecretDialog({
   );
 }
 
-/** Edit the rotation policy (empty = no policy). */
-export function RotationPolicyDialog({
+/** Edit how often the value should be replaced (empty = no schedule). */
+export function ReplacementScheduleDialog({
   name,
   current,
   saving,
@@ -293,10 +291,10 @@ export function RotationPolicyDialog({
       {/* Top-anchored: the range error appears while you type. */}
       <DialogContent size="md" anchor="top">
         <DialogHeader>
-          <DialogTitle>Rotation policy for {name ?? ""}</DialogTitle>
+          <DialogTitle>Replacement schedule for {name ?? ""}</DialogTitle>
           <DialogDescription>
-            How often this secret should be rotated. Leave empty for no
-            policy.
+            Checkstack marks the secret as due when it is time for a new value.
+            Leave this empty for no schedule.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -308,7 +306,7 @@ export function RotationPolicyDialog({
           }}
         >
           <FormRow
-            label="Rotate every (days)"
+            label="Replace every (days)"
             htmlFor="policy-days"
             hint="A whole number between 1 and 3650."
             error={parsed.ok ? undefined : parsed.message}
@@ -330,84 +328,6 @@ export function RotationPolicyDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * Delete a secret. Lists what still references it; when anything does, the
- * only way through is an explicit "Delete anyway" (force).
- */
-export function DeleteSecretDialog({
-  name,
-  references,
-  hidden,
-  conflictMessage,
-  deleting,
-  onClose,
-  onDelete,
-}: {
-  name: string | null;
-  references: SecretReference[];
-  hidden: number;
-  /** Server refusal (CONFLICT) to show, when the plain delete was refused. */
-  conflictMessage: string | null;
-  deleting: boolean;
-  onClose: () => void;
-  onDelete: (force: boolean) => void;
-}): React.ReactElement {
-  const inUse = references.length > 0 || hidden > 0 || conflictMessage !== null;
-  const hiddenLabel = hiddenUsageLabel({ hidden });
-
-  return (
-    <Dialog
-      open={name !== null}
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-    >
-      <DialogContent size="md">
-        <DialogHeader>
-          <DialogTitle>{`Delete ${name ?? "this secret"}?`}</DialogTitle>
-          <DialogDescription>
-            {inUse
-              ? "It is still in use, and everything below fails without it. This cannot be undone."
-              : "Nothing uses it. This cannot be undone."}
-          </DialogDescription>
-        </DialogHeader>
-        {references.length > 0 && (
-          <ul className="max-h-56 space-y-1 overflow-auto rounded-md border border-border bg-inset p-2 text-sm">
-            {references.map((reference) => (
-              <li
-                key={`${reference.objectType}:${reference.objectId}:${reference.fieldPath ?? ""}`}
-                className="flex items-center justify-between gap-2"
-              >
-                <span className="truncate">
-                  <ReferenceLink reference={reference} />
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {reference.kindLabel}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {hiddenLabel && (
-          <p className="text-sm text-muted-foreground">Also {hiddenLabel}.</p>
-        )}
-        {conflictMessage && <FormError>{conflictMessage}</FormError>}
-        <DialogFooter>
-          <DialogCancel onClick={onClose} disabled={deleting}>Cancel</DialogCancel>
-          <Button
-            type="button"
-            variant="destructive"
-            disabled={deleting}
-            onClick={() => onDelete(inUse)}
-          >
-            {inUse ? "Delete anyway" : "Delete secret"}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

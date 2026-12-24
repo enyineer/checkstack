@@ -8,6 +8,7 @@ import {
   AlertDescription,
   Badge,
   Button,
+  Disclosure,
   QueryBoundary,
   SettingsForm,
   SettingsPageLayout,
@@ -48,8 +49,8 @@ export function UpdatesSettingsPage(): React.ReactElement {
             <UpdateCheckSection status={data} />
             <LastUpgradeSection />
             <p className="text-sm text-muted-foreground">
-              Calls this instance makes to the public internet, including this
-              update check and usage reports, go through the proxy and trusted certificates configured in{" "}
+              The update check and usage reports reach the internet with the
+              proxy and trusted certificates set in{" "}
               <Link
                 to={resolveRoute(outboundProxyRoutes.routes.settings)}
                 className={linkClass}
@@ -140,9 +141,15 @@ function UpdateCheckSection({
         {forcedOff && (
           <Alert tone="info">
             <AlertDescription>
-              The update check is turned off by the server configuration
-              (CHECKSTACK_UPDATE_CHECK=off) and cannot be changed here. Remove the
-              variable to configure it in this page.
+              Your server administrator turned the update check off. You cannot
+              change this here.
+              <Disclosure label="How to change this" className="mt-1">
+                <p className="mt-1">
+                  The server is started with the environment variable
+                  CHECKSTACK_UPDATE_CHECK=off. Remove it and restart the server
+                  to turn the check on here.
+                </p>
+              </Disclosure>
             </AlertDescription>
           </Alert>
         )}

@@ -1,7 +1,7 @@
 import { extractErrorMessage } from "@checkstack/common";
 import type { AuthUser, EventBus, RpcClient } from "@checkstack/backend-api";
-import type { AiFieldDiff, AiPreviewDetail } from "@checkstack/ai-common";
-import { previewDetailsFor } from "./preview-details";
+import type { AiChangeRow, AiPreviewDetail } from "@checkstack/ai-common";
+import { changeRowsFor, previewDetailsFor } from "./preview-details";
 import type { AiToolResolver } from "../resolver";
 import type { RegisteredAiTool } from "@checkstack/ai-backend-api";
 import type { AiToolRegistry } from "../tool-registry";
@@ -43,8 +43,8 @@ export interface ProposeResult {
   summary: string;
   /** The validated, ready-to-apply payload (for the chat confirm card). */
   payload: unknown;
-  /** Optional before -> after diff for an update (shown on the card). */
-  diff?: AiFieldDiff[];
+  /** What an update changes, in plain words (shown on the card). */
+  changes?: AiChangeRow[];
   /** Readable rows of what the proposal does (shown on the card instead of raw JSON). */
   details: AiPreviewDetail[];
   /** Audit row id (== the rowId inside the token). */
@@ -253,7 +253,7 @@ export function createProposeApplyService({
         token: formatProposalToken({ rowId: row.id, nonce }),
         summary: preview.summary,
         payload: preview.payload,
-        diff: preview.diff,
+        changes: await changeRowsFor({ preview, input: tool.input, rpcClient }),
         details: await previewDetailsFor({
           preview,
           input: tool.input,

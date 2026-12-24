@@ -85,7 +85,7 @@ describe("ConfirmCardView", () => {
     const { getByText, queryByText, getByRole } = render(<ConfirmCardView card={createCard} toolTitle="Create system" />);
     expect(getByText("Create system Payments API")).toBeTruthy();
     expect(getByText("Create system")).toBeTruthy();
-    expect(getByText("mutate")).toBeTruthy();
+    expect(getByText("Changes data")).toBeTruthy();
     expect(getByText("Preview")).toBeTruthy();
     // Readable rows derived from the payload, not a JSON tree.
     expect(getByText("Owner > Team")).toBeTruthy();
@@ -144,7 +144,7 @@ describe("ConfirmCardView", () => {
     expect(getByRole("button", { name: /Apply/ })).toBeTruthy();
   });
 
-  it("shows the before -> after diff for an update instead of the payload", () => {
+  it("shows what an update changes, old and new, instead of the payload", () => {
     const { getByText, queryByText } = render(
       <ConfirmCardView
         toolTitle="Create system"
@@ -152,11 +152,18 @@ describe("ConfirmCardView", () => {
           ...createCard,
           effect: "destructive",
           summary: "Rename system",
-          diff: [{ path: "name", before: "Payments", after: "Payments API" }],
+          changes: [
+            { label: "Runs every", before: "1 minute", after: "2 minutes" },
+            { label: "Description", after: "Takes money" },
+          ],
         }}
       />,
     );
-    expect(getByText("destructive")).toBeTruthy();
+    expect(getByText("Deletes data")).toBeTruthy();
+    expect(getByText("Runs every")).toBeTruthy();
+    expect(getByText("1 minute")).toBeTruthy();
+    expect(getByText("2 minutes")).toBeTruthy();
+    expect(getByText("Not set")).toBeTruthy();
     expect(queryByText(/"tags"|tags:/)).toBeNull();
   });
 });
@@ -177,11 +184,11 @@ describe("AppliedCardView", () => {
     expect(queryByRole("button", { name: /Apply/ })).toBeNull();
   });
 
-  it("shows the diff for an auto-applied update", () => {
+  it("shows what an auto-applied update changed", () => {
     const { getByText } = render(
       <AppliedCardView
         toolTitle="Update system"
-        card={{ ...appliedCard, diff: [{ path: "name", before: "Old", after: "New" }] }}
+        card={{ ...appliedCard, changes: [{ label: "Name", before: "Old", after: "New" }] }}
       />,
     );
     expect(getByText("Changes")).toBeTruthy();

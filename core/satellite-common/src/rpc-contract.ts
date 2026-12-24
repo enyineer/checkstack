@@ -41,10 +41,10 @@ export const satelliteContract = {
    */
   listCapabilityDescriptions: proc({
     ai: {
-      label: "List capability descriptions",
+      label: "List extra features of satellites",
       effect: "read",
       description:
-        "List the satellite agent capabilities that plugins describe (id, label, explainer).",
+        "List the extra features a satellite can have, as plugins describe them (id, label, explainer).",
     },
     userType: "authenticated",
     access: [satelliteAccess.satellite.read],
@@ -84,7 +84,7 @@ export const satelliteContract = {
       label: "Create satellite",
       effect: "mutate",
       description:
-        "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator rotates and copies it in the UI. Find existing satellites with {{tool:satellite.listSatellites}}.",
+        "Create a satellite, a remote location that runs health checks. The connection token is redacted from the result; the operator replaces it in the UI and copies the new one. Find existing satellites with {{tool:satellite.listSatellites}}.",
       projectResult: projectCreatedSatelliteForModel,
     },
     emits: emitsSignal({

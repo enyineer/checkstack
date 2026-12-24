@@ -22,7 +22,7 @@ general-to-specific dependency direction:
 | `@checkstack/satellite-backend` | Core-side: the management RPC router, the `SatelliteService` (persistence, token issuance/verification), the WebSocket handler, the config relay, the heartbeat monitor, and the reactive `satellite-connection` entity. |
 | `@checkstack/satellite-backend-api` | The contract other plugins' backends import: `satelliteCapabilityExtensionPoint`, `satelliteCheckBridgeExtensionPoint` and the handler, registry and bridge types. No implementation. |
 | `@checkstack/satellite` | The agent runtime: the `SatelliteClient` (connect/auth/heartbeat/reconnect), the scheduler, result buffering, the strategy loader, and the sandbox-policy cache. Runs in the remote satellite process. |
-| `@checkstack/satellite-frontend` | The admin UI: list, create, and token-rotation surfaces. |
+| `@checkstack/satellite-frontend` | The admin UI: list, create, and replace-token surfaces. |
 
 The transport is a single WebSocket route. `satellite-backend` registers its
 handler under the scoped WS registry with pluginId `satellite`, which is

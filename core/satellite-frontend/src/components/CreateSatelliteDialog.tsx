@@ -12,34 +12,19 @@ import {
   FormError,
   FormRow,
   Input,
-  Label,
-  SegmentedControl,
   DialogCancel,
-  linkClass,
-  Alert,
-  CodeBlock,
-  CopyableValue,
 } from "@checkstack/ui";
-import { APP_DOC_SLUGS, docsPath, extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import {
   deriveSatelliteFormErrors,
   hasSatelliteFormErrors,
 } from "./offline-threshold.logic";
-import {
-  buildSatelliteDeployCommand,
-  SATELLITE_IMAGE_CHOICES,
-  type SatelliteImageVariant,
-} from "../lib/deploy-command";
+import { SatelliteTokenDialog, type SatelliteCredentials } from "./SatelliteTokenDialog";
 
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
-}
-
-interface CreatedCredentials {
-  clientId: string;
-  token: string;
 }
 
 export const CreateSatelliteDialog: React.FC<Props> = ({
@@ -52,12 +37,10 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   const [name, setName] = useState("");
   const [region, setRegion] = useState("");
   const [credentials, setCredentials] = useState<
-    CreatedCredentials | undefined
+    SatelliteCredentials | undefined
   >();
   // Inline errors after the first submit; a failed create is shown in the form.
   const [submitAttempted, setSubmitAttempted] = useState(false);
-  const [imageVariant, setImageVariant] =
-    useState<SatelliteImageVariant>("standard");
 
   const createMutation = satelliteClient.createSatellite.useMutation({
     // The dialog shows the new token, so no toast on top of it.
@@ -74,7 +57,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
   const nameError = submitAttempted ? errors.name : undefined;
   const regionError = submitAttempted ? errors.region : undefined;
   const saveError = createMutation.error
-    ? extractErrorMessage(createMutation.error, "Could not create the satellite.")
+    ? userFacingErrorText({ error: createMutation.error, fallback: "Could not create the satellite." })
     : undefined;
 
   const handleSubmit = (event?: React.FormEvent) => {
@@ -93,110 +76,13 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
     setName("");
     setRegion("");
     setCredentials(undefined);
-    setImageVariant("standard");
     setSubmitAttempted(false);
     createMutation.reset();
     onOpenChange(false);
   };
 
-  // After creation, show credentials + a ready-to-run deploy command.
   if (credentials) {
-    const deployCommand = buildSatelliteDeployCommand({
-      variant: imageVariant,
-      clientId: credentials.clientId,
-      token: credentials.token,
-    });
-    const imageChoice = SATELLITE_IMAGE_CHOICES.find(
-      (choice) => choice.value === imageVariant,
-    );
-    return (
-      <Dialog open={open} onOpenChange={handleClose}>
-        {/* Wide: the deploy command is long and must stay readable. */}
-        <DialogContent size="lg">
-          <DialogHeader>
-            <DialogTitle>Satellite created</DialogTitle>
-            <DialogDescription>
-              Save these credentials securely. The token will not be shown again.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-4">
-            <Alert tone="warning">
-              Copy and save both values now. The token cannot be retrieved
-              after closing this dialog.
-            </Alert>
-
-            <div className="grid gap-2">
-              <Label>Client ID</Label>
-              <CopyableValue value={credentials.clientId} noun="client ID" />
-            </div>
-
-            <div className="grid gap-2">
-              <Label>Token</Label>
-              <CopyableValue value={credentials.token} noun="token" />
-            </div>
-
-            <div className="grid min-w-0 gap-2 mt-2">
-              <div className="grid min-w-0 gap-2">
-                <Label id="sat-image-label">Image</Label>
-                <SegmentedControl
-                  className="justify-self-start"
-                  ariaLabel="Satellite image"
-                  size="sm"
-                  value={imageVariant}
-                  options={SATELLITE_IMAGE_CHOICES.map(({ value, label }) => ({
-                    value,
-                    label,
-                  }))}
-                  onValueChange={setImageVariant}
-                />
-                <p
-                  className="text-xs text-muted-foreground"
-                  data-testid="sat-image-description"
-                >
-                  {imageChoice?.description}{" "}
-                  <a
-                    href={docsPath({ slug: APP_DOC_SLUGS.satelliteImages })}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={linkClass}
-                  >
-                    Which image do I need?
-                  </a>
-                </p>
-              </div>
-              <Label id="sat-deploy-command-label">Deploy command</Label>
-              <CodeBlock
-                code={deployCommand}
-                ariaLabel="Deploy command"
-                copyNoun="deploy command"
-                maxHeight="none"
-              />
-              <Alert tone="warning">
-                  The two <code>--security-opt</code> flags are required: a
-                  satellite runs script-based health checks in a fail-closed
-                  sandbox and will refuse to execute them without these
-                  relaxations. If you cannot ship the profile file, use{" "}
-                  <code>--security-opt seccomp=unconfined</code> instead.{" "}
-                  <a
-                    href={docsPath({ slug: APP_DOC_SLUGS.scriptSandbox })}
-                    target="_blank"
-                    rel="noreferrer"
-                    className={linkClass}
-                  >
-                    Learn more
-                  </a>
-                  .
-              </Alert>
-            </div>
-          </div>
-
-          <DialogFooter>
-            <Button onClick={handleClose}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    );
+    return <SatelliteTokenDialog {...credentials} onClose={handleClose} />;
   }
 
   // Creation form
@@ -207,8 +93,8 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
         <DialogHeader>
           <DialogTitle>New satellite</DialogTitle>
           <DialogDescription>
-            Register a satellite to run health checks from a remote location.
-            You get its credentials and a deploy command next.
+            A satellite runs health checks from another network. Next you get a
+            command that starts it.
           </DialogDescription>
         </DialogHeader>
 
@@ -229,7 +115,7 @@ export const CreateSatelliteDialog: React.FC<Props> = ({
               label="Region"
               htmlFor="sat-region"
               required
-              hint="Where the satellite runs, e.g. eu-west-1, us-east-2 or datacenter-fra."
+              hint="Where the satellite runs, for example eu-west-1 or datacenter-fra."
               error={regionError}
             >
               <Input

@@ -5,7 +5,7 @@ import type { PinnedArtifactInput } from "@checkstack/outbound-proxy-common";
 
 /**
  * What a feature contributes: a named source of the pinned artifacts it
- * downloads (URL, SHA-256, size, license). `list` runs on demand (the offline
+ * downloads (title, URL, SHA-256, size, license). `list` runs on demand (the offline
  * bundle export), so it may read the feature's own catalog. The id qualifies as
  * `<pluginId>.<id>`: a feature with several catalogs registers one provider per
  * catalog.
@@ -32,7 +32,8 @@ export interface PinnedArtifactExtensionPoint {
  * bundle (manifest + download script) for an air-gapped install.
  *
  * ```ts
- * const modelCatalog: PinnedArtifactInput[] = []; // the files your feature downloads
+ * // The files your feature downloads. `title` says in words what a file is.
+ * const modelCatalog: PinnedArtifactInput[] = [];
  *
  * env.getExtensionPoint(pinnedArtifactExtensionPoint).register({
  *   id: "speech-models",

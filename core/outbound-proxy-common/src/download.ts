@@ -71,7 +71,7 @@ export function downloadErrorHint({
       return "The server refused access (403). Check the mirror credentials and that the account may read this path.";
     }
     case "not-found": {
-      return "The file is not there (404). On a mirror, upload the artifact to the exact path shown for this URL (see the offline bundle export).";
+      return "The file is not there (404). On a mirror, upload the file to the exact path shown for this URL (see the offline bundle export).";
     }
     case "checksum-mismatch": {
       return "The downloaded bytes do not match the pinned SHA-256. The file was discarded. A mirror may serve a different or modified file.";

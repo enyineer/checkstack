@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { withScopedTransaction } from "@checkstack/backend-api";
 import type { AiPermissionMode } from "@checkstack/ai-common";
@@ -33,10 +33,14 @@ export interface AiConversationStore {
     permissionMode?: AiPermissionMode;
   }): Promise<AiConversationRow>;
 
-  /** List a user's conversations, most-recently-updated first. */
+  /**
+   * List a user's conversations, most-recently-updated first. `archived` lists
+   * the chats a 0.x "Delete" only hid, instead of the normal ones.
+   */
   listConversations(args: {
     userId: string;
     limit: number;
+    archived?: boolean;
   }): Promise<AiConversationRow[]>;
 
   /** Fetch one conversation IF it belongs to the user, else undefined. */
@@ -105,13 +109,17 @@ export interface AiConversationStore {
   }): Promise<void>;
 
   /**
-   * SOFT-DELETE (archive) a conversation IF it belongs to the user: stamps
-   * `archivedAt = now` so the row + its messages are RETAINED (later abuse
-   * introspection) but the chat disappears from `listConversations`. This is the
-   * user-facing "Delete" action. Returns true when an owned, not-yet-archived row
-   * was stamped, false otherwise (wrong owner / already archived / missing).
+   * Delete a conversation IF it belongs to the user: the row is removed and its
+   * messages go with it (FK cascade). The audit rows of the tools it ran stay
+   * (their `conversation_id` becomes null). Returns whether a row was removed.
    */
-  archiveConversation(args: { id: string; userId: string }): Promise<boolean>;
+  deleteConversation(args: { id: string; userId: string }): Promise<boolean>;
+
+  /**
+   * Put a chat that a 0.x "Delete" only archived back in the list. Returns
+   * whether an owned, archived row was restored.
+   */
+  restoreConversation(args: { id: string; userId: string }): Promise<boolean>;
 }
 
 export function createAiConversationStore({
@@ -135,16 +143,16 @@ export function createAiConversationStore({
       return row;
     },
 
-    async listConversations({ userId, limit }) {
-      // Archived (soft-deleted) conversations are retained in the table but
-      // excluded from the sidebar list.
+    async listConversations({ userId, limit, archived = false }) {
       return db
         .select()
         .from(schema.aiConversations)
         .where(
           and(
             eq(schema.aiConversations.userId, userId),
-            isNull(schema.aiConversations.archivedAt),
+            archived
+              ? isNotNull(schema.aiConversations.archivedAt)
+              : isNull(schema.aiConversations.archivedAt),
           ),
         )
         .orderBy(desc(schema.aiConversations.updatedAt))
@@ -259,21 +267,32 @@ export function createAiConversationStore({
         );
     },
 
-    async archiveConversation({ id, userId }) {
-      // Owner-scoped soft delete: only stamp a row that is owned AND not already
-      // archived, so a repeat archive is a no-op (returns false).
-      const archived = await db
-        .update(schema.aiConversations)
-        .set({ archivedAt: new Date() })
+    async deleteConversation({ id, userId }) {
+      const removed = await db
+        .delete(schema.aiConversations)
         .where(
           and(
             eq(schema.aiConversations.id, id),
             eq(schema.aiConversations.userId, userId),
-            isNull(schema.aiConversations.archivedAt),
           ),
         )
         .returning({ id: schema.aiConversations.id });
-      return archived.length > 0;
+      return removed.length > 0;
+    },
+
+    async restoreConversation({ id, userId }) {
+      const restored = await db
+        .update(schema.aiConversations)
+        .set({ archivedAt: null })
+        .where(
+          and(
+            eq(schema.aiConversations.id, id),
+            eq(schema.aiConversations.userId, userId),
+            isNotNull(schema.aiConversations.archivedAt),
+          ),
+        )
+        .returning({ id: schema.aiConversations.id });
+      return restored.length > 0;
     },
   };
 }

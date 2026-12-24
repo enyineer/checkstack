@@ -1249,8 +1249,12 @@ const MoreActions: React.FC<{
             </DropdownMenuItem>
           )}
           {onAskAssistant && (
-            <DropdownMenuItem onClick={onAskAssistant} icon={<Sparkles className="h-4 w-4" />}>
-              {isNew ? "Ask the assistant to build this" : "Ask the assistant to change this"}
+            <DropdownMenuItem
+              onClick={onAskAssistant}
+              icon={<Sparkles className="h-4 w-4" />}
+              description={isNew ? "It builds the automation with you." : "It changes the automation with you."}
+            >
+              Ask the assistant
             </DropdownMenuItem>
           )}
         </MenuList>

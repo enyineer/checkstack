@@ -72,7 +72,7 @@ buildDecisionNote({ decision, toolName, summary }); // the ephemeral, server-der
 
 ## The Assistant panel sends the current page
 
-The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab. The panel stays open while the user navigates, until they close it.
+The assistant has two views of the same conversations. The **Assistant panel** is a right-hand panel the top bar's Assistant toggle (or `Ctrl+J` / `Cmd+J`) opens beside any page; it is the `ai-frontend` filler of the shell's `ShellRightPanelSlot`. The **full view** at `/assistant` adds the conversation list beside the chat; below 1024 px, and in the panel, the list opens from the header instead. "Open full view" in the panel continues the open conversation there (`/assistant?conversation=<id>`), and the panel remembers its conversation for the browser tab. The panel stays open while the user navigates, until they close it.
 
 Both views render the same `AssistantConversation` component. The panel adds one thing: every user turn carries a `pageContext`, built from the shell's `usePageContext()`, so "is anything wrong here?" works without naming the system. A chip above the composer names the page ("Asking about checkout-api"), and the user can turn the page off for the rest of the session.
 
@@ -117,18 +117,19 @@ ai.listConversations();    // the user's conversations, newest first
 ai.createConversation({ integrationId, model });
 ai.getConversation({ id }); // conversation + full transcript
 ai.updateConversation({ id, title, model });
-ai.archiveConversation({ id }); // soft delete: the user-facing "Delete" action
+ai.deleteConversation({ id }); // the chat and its messages are gone
+ai.restoreConversation({ id }); // only for chats a 0.x "Delete" archived
 ```
 
-## Deleting a chat is a soft archive
+## Deleting a chat
 
-The user-facing "Delete" action in the sidebar does NOT remove the row. It calls `archiveConversation`, which stamps an `archived_at` timestamp on the `ai_conversations` row. `listConversations` filters `archived_at IS NULL`, so an archived chat disappears from the sidebar, but the conversation and its messages are RETAINED in Postgres for later abuse introspection. The archive is owner-scoped, so a user can only archive their own chats, and a repeat archive of an already-archived row is a no-op.
+"Delete" removes the conversation row, and its messages go with it (a foreign key cascade). The question in the UI says so first, because it cannot be undone. The audit entries of the tools the chat ran stay in `ai_tool_calls`; their `conversation_id` becomes null. A delete is owner-scoped, so a user can only delete their own chats.
 
-The frontend confirms the action through a modal (labeled "Delete"), then archives, lets the owning plugin's query invalidation refresh the list, and clears the view back to the empty state if the archived chat was the open one. There is no hard-delete procedure, so nothing a user or API client calls ever hard-deletes a transcript.
+Versions before 1.0 only archived a chat: "Delete" stamped `archived_at`, and the chat and its messages stayed in the database. The upgrade keeps these rows. As long as a user has any, the chat list offers them, and each one can be restored or deleted for good:
 
 ```ts
-archiveConversation({ id, userId }); // stamps archived_at = now, owner-scoped
-// listConversations filters archived_at IS NULL
+ai.listConversations({ archived: true }); // the chats a 0.x "Delete" archived
+ai.restoreConversation({ id }); // back in the normal list
 ```
 
 ## Starting a new chat

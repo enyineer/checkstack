@@ -12,6 +12,11 @@ type Preview = {
 
 const fakeClient = ({ preview, calls }: { preview: Preview; calls: unknown[] }) => ({
   forPlugin: () => ({
+    getCapabilities: async () => ({
+      groups: [
+        { title: "Incidents", capabilities: [{ id: "incident.respond", title: "Respond" }] },
+      ],
+    }),
     previewRoleChange: async (input: unknown) => {
       calls.push({ preview: input });
       return preview;
@@ -74,7 +79,12 @@ describe("auth.proposeRole", () => {
     expect(result?.summary).toContain("gains 1 capability");
     expect(result?.summary).toContain("Careful.");
     expect(result?.diff).toEqual([
-      { path: "capabilities.incident.respond", before: undefined, after: "granted" },
+      {
+        path: "capabilities.incident.respond",
+        label: "Incidents > Respond",
+        before: "Not allowed",
+        after: "Allowed",
+      },
     ]);
   });
 

@@ -40,7 +40,7 @@ export const secretsContract = {
       label: "List secrets",
       effect: "read",
       description:
-        "List secrets as metadata only: name, description, backend, whether a value is stored, and the rotation policy and status (none, ok, due, overdue, unknown). Never returns values.",
+        "List secrets as metadata only: name, description, backend, whether a value is stored, and how often its value should be replaced, with the status (none, ok, due, overdue, unknown). Never returns values.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -73,7 +73,7 @@ export const secretsContract = {
       label: "Get secret usage",
       effect: "read",
       description:
-        "List where secrets are used: health checks, automations, integrations, telemetry sources and GitOps entities that reference each secret name with ${{ secrets.NAME }}. Check this before rotating or deleting a secret. Omit secretNames for every secret. References in objects you cannot see are only counted in hiddenCounts.",
+        "List where secrets are used: health checks, automations, integrations, telemetry sources and GitOps entities that reference each secret name with ${{ secrets.NAME }}. Check this before replacing or deleting a secret. Omit secretNames for every secret. References in objects you cannot see are only counted in hiddenCounts.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.read],
@@ -115,7 +115,7 @@ export const secretsContract = {
       label: "Create secret",
       effect: "mutate",
       description:
-        "Create a new secret, optionally owned by a team (teamId) and with a rotation policy (rotateEveryDays). Fails if the name exists; rotate an existing secret with {{tool:secrets.setSecret}}. The value is stored encrypted and is never returned by any tool.",
+        "Create a new secret, optionally owned by a team (teamId) and with how often its value should be replaced (rotateEveryDays). Fails if the name exists; replace the value of an existing secret with {{tool:secrets.setSecret}}. The value is stored encrypted and is never returned by any tool.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -132,7 +132,7 @@ export const secretsContract = {
         description: z.string().max(500).optional().describe("What the secret is for."),
         rotateEveryDays: rotateEveryDaysSchema
           .optional()
-          .describe("Rotation policy in days; null or omitted for none."),
+          .describe("How often the value should be replaced, in days; null or omitted for no schedule."),
         teamId: ResourceIdSchema
           .optional()
           .describe("Id of the team that owns the secret."),
@@ -162,10 +162,10 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      label: "Set secret",
+      label: "Replace secret value",
       effect: "mutate",
       description:
-        "Rotate a secret's value (or, with global secret management, create it if the name does not exist). Check {{tool:secrets.getSecretUsage}} first to know what the rotation affects. The value is stored encrypted and is never returned by any tool.",
+        "Replace a secret's value (or, with global secret management, create it if the name does not exist). Check {{tool:secrets.getSecretUsage}} first to know what the new value affects. The value is stored encrypted and is never returned by any tool.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -173,7 +173,7 @@ export const secretsContract = {
   })
     .input(
       z.object({
-        name: secretNameSchema.describe("Name of the secret to create or rotate."),
+        name: secretNameSchema.describe("Name of the secret to create or replace."),
         value: z
           .string()
           .min(1)
@@ -199,10 +199,10 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      label: "Update secret policy",
+      label: "Set replacement schedule",
       effect: "mutate",
       description:
-        "Set or clear a secret's rotation policy (rotateEveryDays, null to clear). Never touches the value. Find names with {{tool:secrets.listSecrets}}.",
+        "Set or clear how often a secret's value should be replaced (rotateEveryDays, null to clear). Never touches the value. Find names with {{tool:secrets.listSecrets}}.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -213,7 +213,7 @@ export const secretsContract = {
       z.object({
         name: secretNameSchema.describe("Name of the secret."),
         rotateEveryDays: rotateEveryDaysSchema.describe(
-          "Rotation policy in days; null clears the policy.",
+          "How often the value should be replaced, in days; null for no schedule.",
         ),
       }),
     )
@@ -239,10 +239,10 @@ export const secretsContract = {
       idempotent: false,
     },
     ai: {
-      label: "Mark secret rotated",
+      label: "Mark secret as replaced",
       effect: "mutate",
       description:
-        "Record that a secret was rotated outside Checkstack (for example directly in an external secret store), resetting its rotation clock. Use only after the value was actually changed in the external store.",
+        "Record that the value of a secret was replaced outside Checkstack (for example directly in an external secret store), so its age counts from now. Use only after the value was actually changed in the external store.",
     },
     userType: "authenticated",
     access: [secretsAccess.secret.manage],
@@ -299,7 +299,7 @@ export const secretsContract = {
    */
   getBackendConfig: proc({
     ai: {
-      label: "Get backend config",
+      label: "See where secrets are kept",
       effect: "read",
       description:
         "Get which secrets backend is active, every available backend with the JSON Schema of its connection config, whether secrets are writable, the stored connection values (managers only, never credentials) and the result of the last connectivity check.",
@@ -330,12 +330,12 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      label: "Set backend config",
+      label: "Change where secrets are kept",
       effect: "mutate",
       description:
         "Select the active secrets backend and set its connection config. Read the backends, their config schema and the current setup with {{tool:secrets.getBackendConfig}} first, and check a draft with {{tool:secrets.testBackend}}. Credentials are write-only.",
       preview: {
-        summary: "Use the {input.activeBackend} secrets backend.",
+        summary: "Keep secrets in {input.activeBackend}.",
       },
     },
     userType: "authenticated",
@@ -363,7 +363,7 @@ export const secretsContract = {
       idempotent: true,
     },
     ai: {
-      label: "Test backend",
+      label: "Test the store for secrets",
       effect: "read",
       description:
         "Check connectivity and authentication for a secrets backend (the active one by default). Returns status only and records it as the last check. Pass a draft `config` to validate and test it before saving with {{tool:secrets.setBackendConfig}}.",

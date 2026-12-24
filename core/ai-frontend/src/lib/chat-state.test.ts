@@ -4,6 +4,9 @@ import {
   startAssistantMessage,
   applyStreamEvent,
   finishAssistantMessage,
+  hasContent,
+  canRetryTurn,
+  dropFailedAnswer,
   type AssistantPart,
   type ChatMessage,
 } from "./chat-state";
@@ -189,7 +192,7 @@ describe("chat-state reducer (DOM-free)", () => {
           toolName: "healthcheck.update",
           summary: "Updated X",
           result: { id: "hc1" },
-          diff: [{ path: "intervalSeconds", before: 60, after: 30 }],
+          changes: [{ label: "Runs every", before: "1 minute", after: "30 seconds" }],
         },
       },
     });
@@ -197,7 +200,7 @@ describe("chat-state reducer (DOM-free)", () => {
     const part = partsOf(msgs)[0];
     expect(part.kind).toBe("applied");
     if (part.kind === "applied") {
-      expect(part.card.diff).toHaveLength(1);
+      expect(part.card.changes).toHaveLength(1);
     }
   });
 
@@ -222,12 +225,33 @@ describe("chat-state reducer (DOM-free)", () => {
     expect(msgs[0].streaming).toBe(false);
   });
 
-  test("an error event appends an error text part and stops streaming", () => {
+  test("an error event stops streaming and leaves the text to the one error message", () => {
     let msgs = startAssistantMessage({ messages: [], id: "a1" });
     msgs = applyStreamEvent({ messages: msgs, event: { type: "error", message: "boom" } });
-    const part = partsOf(msgs)[0];
-    expect(part).toEqual({ kind: "text", text: "Error: boom" });
+    expect(partsOf(msgs)).toEqual([]);
     expect(msgs[0].streaming).toBe(false);
+    // Nothing arrived, so there is no empty bubble either.
+    expect(hasContent({ message: msgs[0] })).toBe(false);
+  });
+
+  test("trying again keeps the question and drops the failed answer", () => {
+    let msgs = appendUserMessage({ messages: [], id: "u1", text: "hi" });
+    msgs = startAssistantMessage({ messages: msgs, id: "a1" });
+    expect(canRetryTurn({ messages: msgs })).toBe(true);
+    expect(dropFailedAnswer({ messages: msgs }).map((m) => m.id)).toEqual(["u1"]);
+    expect(dropFailedAnswer({ messages: msgs.slice(0, 1) }).map((m) => m.id)).toEqual(["u1"]);
+  });
+
+  test("an answer that already changed something is not sent again", () => {
+    const msgs = applyStreamEvent({
+      messages: startAssistantMessage({ messages: [], id: "a1" }),
+      event: {
+        type: "applied-card",
+        toolCallId: "c1",
+        card: { toolName: "catalog.createSystem", summary: "Created", result: {} },
+      },
+    });
+    expect(canRetryTurn({ messages: msgs })).toBe(false);
   });
 
   test("events never mutate a trailing user message", () => {

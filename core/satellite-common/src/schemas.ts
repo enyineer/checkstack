@@ -74,7 +74,7 @@ export function readinessText({
 export const SatelliteStrategyReadinessMapSchema = z
   .record(z.string().max(200), SatelliteStrategyReadinessSchema)
   .refine((map) => Object.keys(map).length <= 500, {
-    message: "At most 500 strategies can report a readiness",
+    message: "A satellite can report at most 500 check types",
   });
 
 export type SatelliteStrategyReadinessMap = z.infer<

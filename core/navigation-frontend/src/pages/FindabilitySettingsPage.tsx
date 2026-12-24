@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { APP_DOC_SLUGS, docsPath, CHANGES_SAVED } from "@checkstack/common";
+import { APP_DOC_SLUGS, docsPath, CHANGES_SAVED, doneText } from "@checkstack/common";
 import {
   NavigationApi,
   findabilitySettings,
@@ -10,13 +10,13 @@ import {
   Button,
   useConfirm,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   SegmentedControl,
   SettingsForm,
   SettingsPageLayout,
   SettingsSection,
   linkClass,
+  formatNumber,
   StatTile,
   Subheading,
   Table,
@@ -35,12 +35,12 @@ import {
 } from "../findability-report.logic";
 
 /**
- * Settings > Platform > Findability: the admin opt-in for on-instance
- * findability telemetry (default off) and its aggregate report.
+ * Settings > Platform > Search and navigation statistics: the opt-in (default
+ * off) and what was counted.
  */
 export function FindabilitySettingsPage(): React.ReactElement {
   return (
-    <SettingsPageLayout width="table" title="Findability">
+    <SettingsPageLayout width="table" title="Search and navigation statistics">
       <div className="space-y-6">
         <CollectionSection />
         <ReportSection />
@@ -58,32 +58,31 @@ function CollectionSection(): React.ReactElement {
     toast: { ok: CHANGES_SAVED, fail: "Could not save the settings" },
   });
   const clear = client.clearFindabilityData.useMutation({
-    toast: { ok: (result) => `Deleted ${result.deletedRows} counter row(s).`, fail: "Could not delete the data" },
+    toast: { ok: doneText({ thing: "Statistics", done: "deleted" }), fail: "Could not delete the statistics" },
   });
   const confirm = useConfirm();
   const requestClear = async () => {
     const confirmed = await confirm.confirmDelete({
-      type: "data",
-      name: "the collected data",
+      type: "statistics",
+      name: "all statistics",
       loses: "Every count starts again at zero. The settings stay as they are.",
     });
     if (confirmed) clear.mutate({});
   };
 
-
   return (
     <SettingsSection
       id="collection"
-      title="Collection"
+      title="What is counted"
       description={
         <>
-          Aggregate counters only: no user, no session, no raw URL. Everything
-          stays on this instance.{" "}
+          Only counts are stored: not who searched, and no full addresses.
+          Nothing leaves this server.{" "}
           <a
             className={linkClass}
             href={docsPath({ slug: APP_DOC_SLUGS.findabilityTelemetry })}
           >
-            What is collected
+            What exactly is counted
           </a>
         </>
       }
@@ -94,14 +93,14 @@ function CollectionSection(): React.ReactElement {
           onClick={() => void requestClear()}
           disabled={clear.isPending}
         >
-          Delete collected data
+          Delete statistics
         </Button>
       }
     >
       <QueryBoundary
         query={settings}
-        resource="the collection settings"
-        loading={<LoadingSpinner />}
+        resource="the settings"
+        kind="form"
       >
         {(current) => (
           <SettingsForm
@@ -131,18 +130,18 @@ function ReportSection(): React.ReactElement {
     <SettingsSection
       id="report"
       title="Report"
-      description="Aggregate counts for the selected window."
+      description="What people looked for and where they got stuck."
       actions={
         <SegmentedControl
           options={WINDOW_OPTIONS}
           value={reportWindow}
           onValueChange={setReportWindow}
-          ariaLabel="Report window"
+          ariaLabel="Time range"
           size="sm"
         />
       }
     >
-      <QueryBoundary query={report} resource="the report" loading={<LoadingSpinner />}>
+      <QueryBoundary query={report} resource="the report" kind="table">
         {(data) => <ReportBody report={data} />}
       </QueryBoundary>
     </SettingsSection>
@@ -170,8 +169,8 @@ function ReportBody({
         title="No data yet"
         description={
           report.enabled
-            ? "Counters arrive in batches about once a minute while people use the app."
-            : "Collection is off. Turn it on above to start counting."
+            ? "The first counts show up a few minutes after people use Checkstack."
+            : "Counting is off. Turn it on above to start."
         }
       />
     );
@@ -179,17 +178,23 @@ function ReportBody({
 
   return (
     <div className="space-y-6 text-sm">
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3">
         <Total label="Page views" value={totals.pageViews} />
-        <Total label="Searches that navigated" value={totals.searchNavigations} />
-        <Total label="Searches abandoned" value={totals.searchesAbandoned} />
-        <Total label="Searches without results" value={totals.searchesWithoutResults} />
-        <Total label="Dead ends" value={totals.deadEnds} />
+        <Total label="Pages left at once" value={totals.deadEnds} />
+      </div>
+
+      <div className="space-y-2">
+        <Subheading>Searches</Subheading>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <Total label="Led to a page" value={totals.searchNavigations} />
+          <Total label="Given up" value={totals.searchesAbandoned} />
+          <Total label="Found nothing" value={totals.searchesWithoutResults} />
+        </div>
       </div>
 
       <ReportTable
-        title="Top dead ends"
-        headers={["Page", "Not found", "Quick back", "Empty state exits", "Views"]}
+        title="Pages people leave at once"
+        headers={["Page", "Not found", "Went back", "Nothing on it", "Views"]}
         rows={report.deadEnds.map((row) => [
           row.pathPattern === "" ? label(row.routeId) : `${row.pathPattern} (not found)`,
           row.notFound,
@@ -199,8 +204,8 @@ function ReportBody({
         ])}
       />
       <ReportTable
-        title="Slowest to reach"
-        headers={["Page", "From home", "Samples", "From app start", "Samples"]}
+        title="Pages that take long to reach"
+        headers={["Page", "From Home", "Times", "From opening Checkstack", "Times"]}
         rows={report.slowestToReach.map((row) => [
           label(row.routeId),
           formatReachTime(row.avgMsFromHome),
@@ -210,15 +215,15 @@ function ReportBody({
         ])}
       />
       <ReportTable
-        title="Where searches led"
+        title="Pages people search for"
         headers={["Page", "Searches"]}
         rows={report.searchDestinations.map((row) => [label(row.routeId), row.count])}
       />
       <ReportTable
-        title="Searches that led nowhere"
-        headers={["Search term", "Without results", "Abandoned"]}
+        title="Searches that lead nowhere"
+        headers={["Search words", "Found nothing", "Given up"]}
         rows={report.searchesLedNowhere.map((row) => [
-          row.term === "" ? "(terms not kept)" : row.term,
+          row.term === "" ? "Not kept" : row.term,
           row.withoutResults,
           row.abandoned,
         ])}
@@ -234,7 +239,7 @@ function Total({
   label: string;
   value: number;
 }): React.ReactElement {
-  return <StatTile label={label} value={String(value)} />;
+  return <StatTile label={label} value={formatNumber(value)} />;
 }
 
 function ReportTable({
@@ -250,7 +255,7 @@ function ReportTable({
     <div className="space-y-2">
       <Subheading>{title}</Subheading>
       {rows.length === 0 ? (
-        <p className="text-muted-foreground">Nothing recorded.</p>
+        <p className="text-muted-foreground">Nothing counted yet.</p>
       ) : (
         <Table>
           <TableHeader>

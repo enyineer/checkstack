@@ -14,6 +14,10 @@ import {
 
 const ext = extensionScope({ plugin: pluginMetadata });
 
+/** One editor page for creating and editing a skill. */
+const loadSkillEditor = () =>
+  import("./pages/SkillEditorPage").then((m) => ({ default: m.SkillEditorPage }));
+
 export default createFrontendPlugin({
   metadata: pluginMetadata,
   routes: [
@@ -38,6 +42,16 @@ export default createFrontendPlugin({
           default: m.SkillsPage,
         })),
       gate: { anyRule: [aiAccess.skillRead] },
+    },
+    {
+      route: aiRoutes.routes.createSkill,
+      load: loadSkillEditor,
+      gate: { procedure: AiApi.contract.createSkill },
+    },
+    {
+      route: aiRoutes.routes.editSkill,
+      load: loadSkillEditor,
+      gate: { procedure: AiApi.contract.updateSkill },
     },
   ],
   extensions: [

@@ -201,7 +201,7 @@ test.describe("dependency map", () => {
       .first()
       .click({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: SOURCE_SYSTEM })).toBeVisible({ timeout: 30_000 });
-    // The assistant's button is there only when an AI provider is set up.
+    // The assistant's button is there only when there is an AI connection.
     const tops: number[] = [];
     for (const name of [/^Follow/, "Ask the assistant", /^More actions/]) {
       const button = page.getByRole("main").getByRole("button", { name }).first();

@@ -12,9 +12,9 @@ export const navigationCapabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
     manageFindability: {
-      title: "Manage findability numbers",
+      title: "Manage search and navigation statistics",
       description:
-        "Choose whether Checkstack counts how people find pages. Read the report and delete the numbers.",
+        "Turn the statistics on or off, read them and delete them.",
       level: "admin",
       group: "Platform",
       rules: [navigationAccess.findability],

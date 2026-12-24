@@ -15,7 +15,7 @@ import type { SecretBackendRegistry } from "./secret-backend-registry";
 export function secretFieldKeys({ form }: { form: FormDefinition }): string[] {
   return topLevelSecretFields({
     schema: form.schema,
-    label: "Secret backend config form",
+    label: "Settings of the store for secrets",
   });
 }
 

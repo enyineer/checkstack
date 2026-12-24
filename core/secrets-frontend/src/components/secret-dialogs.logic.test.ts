@@ -15,7 +15,7 @@ describe("deriveAddSecretErrors", () => {
     expect(errors.name).toContain("Start with a letter");
   });
 
-  it("rejects an out-of-range rotation period", () => {
+  it("rejects an out-of-range number of days", () => {
     const errors = deriveAddSecretErrors({ name: "jira_token", value: "x", rotateText: "0" });
     expect(errors.rotateEveryDays).toContain("between 1 and 3650");
   });

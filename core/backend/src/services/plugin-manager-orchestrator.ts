@@ -7,9 +7,14 @@ import {
   pluginErrorCodeOf,
   type PluginSource,
 } from "@checkstack/common";
-import { corePluginMetadata, hasBackendPart } from "@checkstack/common/host";
+import {
+  corePluginMetadata,
+  hasBackendPart,
+  isFirstPartyPackage,
+} from "@checkstack/common/host";
 import {
   installPreviewSchema,
+  pluginTitle,
   uninstallPreviewSchema,
   type InstallChange,
   type InstallPreview,
@@ -23,6 +28,7 @@ import { rootLogger } from "../logger";
 import type { PluginManager } from "../plugin-manager";
 import {
   findIdOwner,
+  isBuiltinPluginId,
   takenIdError,
 } from "../plugin-manager/plugin-identity";
 import { uninstallDataTargets } from "../plugin-manager/plugin-teardown";
@@ -144,13 +150,23 @@ function findIssues({
     installedPackageNames: others.map((row) => row.name),
   });
   const siblings = manifests.map((manifest) => manifest.name);
-  const taken = ({ name, message }: { name: string; message: string }) =>
+  const taken = ({
+    name,
+    message,
+    owner,
+  }: {
+    name: string;
+    message: string;
+    /** The installed package that has the id; absent for a built-in plugin. */
+    owner?: string;
+  }) =>
     issues.push({
       pluginName: name,
       kind: "plugin-id-taken",
       code: "CSP106",
       dependency: name,
       declared: name,
+      ...(owner === undefined ? {} : { actual: owner }),
       message,
     });
   for (const { name, checkstack } of manifests) {
@@ -173,7 +189,11 @@ function findIssues({
         .map((row) => ({ packageName: row.name, pluginId: pluginIdOf(row) })),
     });
     if (owner) {
-      taken({ name, message: takenIdError({ packageName: name, owner }).message });
+      taken({
+        name,
+        message: takenIdError({ packageName: name, owner }).message,
+        owner: owner.packageName,
+      });
     }
   }
   return issues;
@@ -197,15 +217,58 @@ export function installChangeOf({
 const versionOf = (rows: readonly PluginRow[]): string | undefined =>
   (rows.find((row) => row.isPrimary) ?? rows[0])?.version;
 
+/**
+ * The display name of every package in `names`, for the people who read a
+ * preview. A package gets the title of a loaded plugin only when that plugin is
+ * its own: one that claims somebody else's id is named after its package.
+ */
+export function titlesOf({
+  names,
+  rows,
+  incoming = [],
+  pluginManager,
+}: {
+  names: readonly string[];
+  /** The packages that are here now. */
+  rows: readonly PluginRow[];
+  /** The packages about to be installed. */
+  incoming?: ReadonlyArray<{ name: string; pluginId: string | undefined }>;
+  pluginManager: Pick<PluginManager, "getPluginTitles">;
+}): Record<string, string> {
+  // A plugin without a title is reported under its id, which is not a name.
+  const titles = Object.fromEntries(
+    [...pluginManager.getPluginTitles()].filter(([id, title]) => id !== title),
+  );
+  const titleOf = (name: string): string => {
+    const row = rows.find((candidate) => candidate.name === name);
+    const pluginId = row
+      ? pluginIdOf(row)
+      : incoming.find((candidate) => candidate.name === name)?.pluginId;
+    const isImpostor =
+      row?.isUninstallable !== false &&
+      pluginId !== undefined &&
+      isBuiltinPluginId({ pluginId });
+    if (isImpostor) return pluginTitle({ packageName: name, titles: {} });
+    return pluginTitle({
+      packageName: name,
+      declaredPluginId: pluginId,
+      titles: row || isFirstPartyPackage({ name }) ? titles : {},
+    });
+  };
+  return Object.fromEntries(names.map((name) => [name, titleOf(name)]));
+}
+
 export async function previewInstallOriginator({
   source,
   registry,
+  pluginManager,
   db,
   workspaceRoot,
   runtimeDir,
 }: {
   source: PluginSource;
   registry: ServiceRegistry;
+  pluginManager: Pick<PluginManager, "getPluginTitles">;
   db: Db;
   workspaceRoot: string;
   runtimeDir: string;
@@ -221,7 +284,30 @@ export async function previewInstallOriginator({
     names: new Set(packages.map((pkg) => pkg.packageJson.name)),
   });
   const installedVersion = versionOf(replaced);
+  const compatibilityIssues = findIssues({
+    packages,
+    rows,
+    replaced,
+    workspaceRoot,
+    runtimeDir,
+  });
   return installPreviewSchema.parse({
+    titles: titlesOf({
+      names: [
+        ...packages.map((pkg) => pkg.packageJson.name),
+        ...compatibilityIssues.flatMap(({ kind, dependency, actual }) => {
+          if (kind === "plugin-id-taken") return actual ? [actual] : [];
+          if (kind === "remote-name-collision") return actual?.split(", ") ?? [];
+          return kind === "missing-dependency" ? [dependency] : [];
+        }),
+      ],
+      rows,
+      incoming: packages.map(({ packageJson: { name, checkstack } }) => ({
+        name,
+        pluginId: checkstack.pluginId,
+      })),
+      pluginManager,
+    }),
     change: installChangeOf({
       installed: installedVersion,
       incoming: primary.packageJson.version,
@@ -229,13 +315,7 @@ export async function previewInstallOriginator({
     installedVersion,
     primary: primary.packageJson,
     packages: packages.map((pkg) => pkg.packageJson),
-    compatibilityIssues: findIssues({
-      packages,
-      rows,
-      replaced,
-      workspaceRoot,
-      runtimeDir,
-    }),
+    compatibilityIssues,
     totalSizeBytes: packages.reduce((sum, pkg) => sum + pkg.tarball.byteLength, 0),
     hasInstallScripts: packages.some(
       (pkg) => pkg.packageJson.checkstack.allowInstallScripts === true,
@@ -706,9 +786,11 @@ function dataTargets({
 
 export async function previewUninstallOriginator({
   pluginName,
+  pluginManager,
   db,
 }: {
   pluginName: string;
+  pluginManager: Pick<PluginManager, "getPluginTitles">;
   db: Db;
 }): Promise<UninstallPreview> {
   const { target, rows, installed } = await uninstallScope({ pluginName, db });
@@ -721,16 +803,23 @@ export async function previewUninstallOriginator({
           .where(inArray(pluginConfigs.pluginId, configOwners))
       : [];
   const siblings = rows.map((row) => row.name);
+  // Everything a cascading uninstall would take with it, directly or not.
+  const dependents = withDependents({ rows, installed })
+    .map((row) => row.name)
+    .filter((name) => !siblings.includes(name));
   return uninstallPreviewSchema.parse({
     pluginName: target.name,
+    titles: titlesOf({
+      names: [
+        ...siblings,
+        ...dependents,
+        ...schemasKept.flatMap(({ ownedBy }) => (ownedBy ? [ownedBy] : [])),
+      ],
+      rows: installed,
+      pluginManager,
+    }),
     siblings,
-    dependents: installed
-      .filter(
-        (row) =>
-          !siblings.includes(row.name) &&
-          Object.keys(dependenciesOf(row)).some((name) => siblings.includes(name)),
-      )
-      .map((row) => row.name),
+    dependents,
     schemasToDrop,
     schemasKept,
     pluginConfigCount: Number(configs?.count ?? 0),

@@ -8,7 +8,9 @@ import {
   userPersona,
   waitFor,
 } from "@checkstack/test-utils-frontend";
-import { AiApi, aiAccess } from "@checkstack/ai-common";
+import { AiApi, aiAccess, type AiSkill } from "@checkstack/ai-common";
+import { Navigate, Route, Routes, useLocation } from "react-router";
+import { SkillEditorPage } from "./SkillEditorPage";
 import { SkillsPage } from "./SkillsPage";
 
 afterEach(() => cleanup());
@@ -21,10 +23,10 @@ const MANAGER = userPersona({
  * Type into a controlled input with plain DOM events (this package has no
  * direct testing-library dependency). Bun + React quirk: finish with a keyup.
  */
-function typeInto(el: HTMLInputElement, value: string): void {
+function typeInto(el: HTMLInputElement | HTMLTextAreaElement, value: string): void {
   act(() => {
     el.focus();
-    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+    const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")?.set;
     setter?.call(el, value);
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -32,8 +34,8 @@ function typeInto(el: HTMLInputElement, value: string): void {
   });
 }
 
-const field = (id: string): HTMLInputElement => {
-  const el = document.querySelector<HTMLInputElement>(`#${id}`);
+const field = (id: string): HTMLInputElement | HTMLTextAreaElement => {
+  const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`#${id}`);
   if (!el) throw new Error(`missing #${id}`);
   return el;
 };
@@ -44,52 +46,109 @@ function click(el: HTMLElement): void {
   });
 }
 
-/** Submit the form the way Enter in a field does. */
-function submitFormOf(el: HTMLElement): void {
-  const form = el.closest("form");
-  if (!form) throw new Error("the field is not inside a form");
-  act(() => {
-    form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
-  });
-}
+const LIST = "/automations/assistant/skills";
+const Landing = () => <p data-testid="landed">{useLocation().pathname}</p>;
+const at = (entry: string) => (
+  <Routes>
+    <Route path="/" element={<Navigate to={entry} replace />} />
+    <Route path={`${LIST}/new`} element={<SkillEditorPage />} />
+    <Route path={`${LIST}/:skillId/edit`} element={<SkillEditorPage />} />
+    <Route path="*" element={<Landing />} />
+  </Routes>
+);
 
-describe("SkillsPage skill dialog", () => {
-  it("opens New skill in a dialog and explains what is missing inline", async () => {
+const skill: AiSkill = {
+  id: "s1",
+  name: "Commander",
+  description: "Leads the incident",
+  targets: ["chat"],
+  systemPrompt: "Be calm",
+  promptTemplate: "Summarize",
+  source: "user",
+};
+const builtin: AiSkill = { ...skill, id: "ai.builtin", name: "Triage", source: "builtin" };
+
+describe("SkillsPage", () => {
+  it("links to the editor page and says where a skill is offered", async () => {
     const view = await renderPlugin({
       ui: <SkillsPage />,
       as: MANAGER,
-      apis: [mockApi(AiApi, { listSkills: async () => ({ skills: [] }) })],
+      apis: [mockApi(AiApi, { listSkills: async () => ({ skills: [skill] }) })],
     });
-    click(await view.findByRole("button", { name: "New skill" }));
-    expect(await view.findByRole("dialog")).toBeTruthy();
-    expect(view.getByRole("heading", { name: "New skill" })).toBeTruthy();
+    const link = await view.findByRole("link", { name: "New skill" });
+    expect(link.getAttribute("href")).toBe(`${LIST}/new`);
+    click(await view.findByRole("group", { name: "Open Commander" }));
+    expect((await view.findByRole("link", { name: "Edit" })).getAttribute("href")).toBe(
+      `${LIST}/s1/edit`,
+    );
+  });
+});
+
+describe("the skill editor", () => {
+  it("names what is missing and does not save", async () => {
+    const view = await renderPlugin({
+      ui: at(`${LIST}/new`),
+      as: MANAGER,
+      apis: [mockApi(AiApi, {})],
+    });
+    expect(await view.findByRole("heading", { name: "New skill" })).toBeTruthy();
+    expect(view.getByText(/The text this skill puts in the message box/)).toBeTruthy();
     click(view.getByRole("button", { name: "Create skill" }));
-    await waitFor(() => expect(view.getByText("Enter a name.")).toBeTruthy());
-    expect(view.getByText("Describe what this skill is for.")).toBeTruthy();
+    await waitFor(() => expect(view.getAllByText("Enter a name.").length).toBeGreaterThan(0));
     expect(view.calls.filter((call) => call.procedure === "createSkill")).toEqual([]);
   });
 
-  it("shows a failed create inside the dialog and keeps it open", async () => {
+  it("keeps the text and says why a save failed", async () => {
     const view = await renderPlugin({
-      ui: <SkillsPage />,
+      ui: at(`${LIST}/new`),
       as: MANAGER,
       apis: [
         mockApi(AiApi, {
-          listSkills: async () => ({ skills: [] }),
           createSkill: async () => {
             throw new Error("A skill with this name already exists");
           },
         }),
       ],
     });
-    click(await view.findByRole("button", { name: "New skill" }));
-    await view.findByRole("dialog");
+    await view.findByRole("heading", { name: "New skill" });
     typeInto(field("skill-name"), "Incident commander");
     typeInto(field("skill-description"), "Runs the incident");
-    submitFormOf(field("skill-description"));
+    click(view.getByRole("button", { name: "Create skill" }));
     await waitFor(() =>
-      expect(view.getByText("A skill with this name already exists")).toBeTruthy(),
+      expect(view.getByText(/A skill with this name already exists/)).toBeTruthy(),
     );
-    expect(view.getByRole("dialog")).toBeTruthy();
+    expect(field("skill-name").value).toBe("Incident commander");
+  });
+
+  it("saves an emptied text as empty and goes back to the list", async () => {
+    const view = await renderPlugin({
+      ui: at(`${LIST}/s1/edit`),
+      as: MANAGER,
+      apis: [
+        mockApi(AiApi, {
+          listSkills: async () => ({ skills: [skill, builtin] }),
+          updateSkill: async () => skill,
+        }),
+      ],
+    });
+    await waitFor(() => expect(field("skill-instructions").value).toBe("Be calm"));
+    typeInto(field("skill-instructions"), "");
+    click(view.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(view.getByTestId("landed").textContent).toBe(LIST));
+    expect(view.calls.find((call) => call.procedure === "updateSkill")?.input).toMatchObject({
+      id: "s1",
+      systemPrompt: "",
+      promptTemplate: "Summarize",
+    });
+  });
+
+  it("a built-in skill has no editor", async () => {
+    const view = await renderPlugin({
+      ui: at(`${LIST}/ai.builtin/edit`),
+      as: MANAGER,
+      apis: [mockApi(AiApi, { listSkills: async () => ({ skills: [builtin] }) })],
+    });
+    await waitFor(() => expect(view.getByText(/skill/i)).toBeTruthy());
+    expect(document.querySelector("#skill-name")).toBeNull();
   });
 });

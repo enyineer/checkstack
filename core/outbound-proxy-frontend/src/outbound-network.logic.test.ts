@@ -1,9 +1,12 @@
 import { describe, expect, it } from "bun:test";
-import type { CertificateInfo } from "@checkstack/outbound-proxy-common";
+import type { CertificateInfo, OfflineArtifact } from "@checkstack/outbound-proxy-common";
 import {
   MIRROR_PRESETS,
   certificatesNeedingAttention,
-  formatFileSize,
+  offlineFileText,
+  offlineGroups,
+  offlineGroupSummary,
+  platformLabel,
   mirrorRuleIssues,
   newMirrorRule,
   sameRules,
@@ -38,8 +41,8 @@ describe("mirrorRuleIssues", () => {
   it("asks for both prefixes and refuses a query string", () => {
     const blank = newMirrorRule();
     expect(mirrorRuleIssues({ rule: blank })).toEqual({
-      match: "Enter the URL prefix to match.",
-      replaceWith: "Enter the mirror URL prefix.",
+      match: "Enter the start of the original address.",
+      replaceWith: "Enter the address of your mirror.",
     });
     expect(
       mirrorRuleIssues({
@@ -116,7 +119,9 @@ describe("certificate presentation", () => {
       text: "Expires in 12 days",
       tone: "warning",
     });
-    expect(validityLabel({ info: info({}) }).tone).toBe("ok");
+    expect(
+      validityLabel({ info: info({ notAfter: "2036-12-19T12:00:00.000Z" }) }),
+    ).toEqual({ text: "Valid until Dec 19, 2036", tone: "ok" });
   });
 
   it("counts what needs attention", () => {
@@ -141,10 +146,40 @@ describe("certificate presentation", () => {
   });
 });
 
-describe("formatFileSize", () => {
-  it("never shows a small file as 0 MB", () => {
-    expect(formatFileSize({ bytes: 412 * 1024 })).toBe("412 KB");
-    expect(formatFileSize({ bytes: 300 })).toBe("300 B");
-    expect(formatFileSize({ bytes: 18.2 * 1024 * 1024 })).toBe("18.2 MB");
+describe("offline bundle", () => {
+  const file = (over: Partial<OfflineArtifact>): OfflineArtifact => ({
+    id: "a",
+    owner: "voice",
+    ownerLabel: "Speech library",
+    title: "Speech model",
+    group: "Kokoro",
+    url: "https://h.example/a.bin",
+    effectiveUrl: "https://h.example/a.bin",
+    filename: "a.bin",
+    sha256: "0".repeat(64),
+    size: 1024 * 1024,
+    license: "Apache-2.0",
+    ...over,
+  });
+
+  it("groups files by what they belong to, with count, size and licenses", () => {
+    const groups = offlineGroups({
+      artifacts: [
+        file({}),
+        file({ id: "b", title: "Voice Heart" }),
+        file({ id: "c", group: undefined, license: "MIT" }),
+      ],
+    });
+    expect(groups.map((g) => g.title)).toEqual(["Kokoro", "Speech library"]);
+    expect(offlineGroupSummary({ files: groups[0]!.files })).toBe(
+      "2 files, 2 MB, Apache-2.0",
+    );
+  });
+
+  it("writes the platform in words", () => {
+    expect(platformLabel({ platform: "linux-x64" })).toBe("Linux, Intel/AMD");
+    expect(platformLabel({ platform: "linux-arm64" })).toBe("Linux, ARM");
+    expect(platformLabel({ platform: "freebsd-riscv" })).toBe("freebsd, riscv");
+    expect(offlineFileText({ artifact: file({}) })).toBe("1 MB, Apache-2.0");
   });
 });

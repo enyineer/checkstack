@@ -23,7 +23,7 @@ import {
 export const usageReportingContract = {
   getStatus: proc({
     ai: {
-      label: "Get usage reporting status",
+      label: "Get usage reports status",
       effect: "read",
       description:
         "Get the usage reporting status: the level this instance reports at (off, basic, usage or errors), whether the environment fixes it, whether an admin still needs to decide, and when and how the last anonymous usage report was sent. Usage reporting is opt-in, anonymous product usage data; it is not the OpenTelemetry telemetry feature.",

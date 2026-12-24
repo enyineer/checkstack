@@ -13,7 +13,7 @@ export const pluginManagerSettingsPage = defineSettingsPage({
   id: "plugins",
   group: "platform",
   label: "Plugins",
-  description: "Plugins running on this instance, and installing new ones.",
+  description: "Plugins you installed and plugins that are part of Checkstack.",
   icon: "Puzzle",
   routes: { page: "installed", legacy: ["/pluginmanager"] },
   keywords: ["plugin manager", "extensions", "install", "uninstall", "npm"],
@@ -22,7 +22,7 @@ export const pluginManagerSettingsPage = defineSettingsPage({
     {
       id: "installed",
       label: "Installed plugins",
-      description: "Built-in and runtime-installed plugins with their versions.",
+      description: "Every plugin with its version. Uninstall the ones you added.",
       keywords: ["version", "uninstall"],
       gate: { anyRule: [pluginManagerAccess.manage] },
       aiTools: [

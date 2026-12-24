@@ -13,6 +13,7 @@ import { ToolValidationError, type RegisteredAiTool } from "@checkstack/ai-backe
 import { deriveTeamGate } from "@checkstack/ai-backend";
 import type { WidgetTypeRegistry } from "../widget-registry";
 import {
+  blockName,
   diffDraftLayout,
   diffPageSettings,
   draftLayoutWarnings,
@@ -130,7 +131,7 @@ export async function previewStatusPageDraft({
 
   if (!current) {
     const widgets = layout.length > 0
-      ? ` with ${plural({ count: layout.length, word: "block" })} (${layout.map((b) => b.type).join(", ")})`
+      ? ` with ${plural({ count: layout.length, word: "block" })} (${layout.map((block) => blockName({ block, registry })).join(", ")})`
       : "";
     return {
       summary: `Create status page "${input.title}" at /status/${input.slug}${widgets}, unpublished.${warningText}`,
@@ -140,10 +141,10 @@ export async function previewStatusPageDraft({
 
   const settingsDiff = diffPageSettings({ current, input });
   const layoutChange = input.draftLayout
-    ? diffDraftLayout({ before: current.draftLayout, after: input.draftLayout })
+    ? diffDraftLayout({ before: current.draftLayout, after: input.draftLayout, registry })
     : undefined;
   const parts = [
-    ...settingsDiff.map((row) => `set ${row.path}`),
+    ...new Set(settingsDiff.map((row) => `set "${row.label ?? row.path}"`)),
     layoutChange && layoutChange.added.length > 0 &&
       `add ${plural({ count: layoutChange.added.length, word: "block" })}`,
     layoutChange && layoutChange.removed.length > 0 &&

@@ -186,7 +186,7 @@ describe("satellite test-run routing", () => {
       answer: (message) => ({
         type: "test_result",
         correlationId: message.correlationId,
-        error: "Strategy http not found in satellite",
+        error: "This satellite does not know the check type \"http\".",
       }),
     });
     await expect(
