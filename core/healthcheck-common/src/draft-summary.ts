@@ -113,7 +113,7 @@ export function describeThresholds({
   const about = (runs: number) =>
     intervalSeconds > 0 ? `, about ${formatDuration({ ms: runs * intervalSeconds * 1000 })}` : "";
   if (effective.mode === "window") {
-    return `Degraded at ${effective.degraded.minFailureCount} and Unhealthy at ${effective.unhealthy.minFailureCount} failed runs out of the last ${effective.windowSize}`;
+    return `Degraded at ${effective.degraded.minFailureCount} and Down at ${effective.unhealthy.minFailureCount} failed runs out of the last ${effective.windowSize}`;
   }
   const d = effective.degraded.minFailureCount;
   const u = effective.unhealthy.minFailureCount;
@@ -163,7 +163,7 @@ export function checkKind(strategyLabel: string): string {
     words[0] = first.toLowerCase();
   }
   const base = words.join(" ") || "health";
-  const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
+  const article = /^([aeiou]|(http|ssh|sql|smtp|rcon|rdap|ldap|mqtt|ftp|html|snmp)\b)/i.test(base) ? "an" : "a";
   return `${article} ${base} check`;
 }
 
@@ -231,7 +231,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     const described = describeAssertionSet({ set, assertable: info?.assertable ?? [] });
     const label = info?.label ?? entry.collectorId;
     if (described.unhealthy.length > 0) {
-      lines.push(`${label}: a run is Unhealthy unless ${described.unhealthy.join(", and ")}.`);
+      lines.push(`${label}: a run fails unless ${described.unhealthy.join(", and ")}.`);
     }
     if (described.degraded.length > 0) {
       lines.push(`${label}: a run is Degraded unless ${described.degraded.join(", and ")}.`);
@@ -239,7 +239,7 @@ export function describeHealthCheckDraft(input: DescribeDraftInput): string[] {
     ruleCount += described.unhealthy.length + described.degraded.length;
   }
   if (ruleCount === 0) {
-    lines.push("A run is healthy as long as the probe completes (no rules).");
+    lines.push("A run passes as long as the probe completes (no rules).");
   }
 
   lines.push(

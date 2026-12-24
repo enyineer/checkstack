@@ -244,7 +244,7 @@ export function healthcheckProposeDetails({
     }
   }
   for (const line of draftLines) {
-    const rule = /^(.+?): (a run is (?:Unhealthy|Degraded) unless .+)$/.exec(line);
+    const rule = /^(.+?): (a run (?:fails|is Degraded) unless .+)$/.exec(line);
     if (rule) rows.push({ label: `${rule[1]} > Rule`, value: rule[2] });
   }
   rows.push({

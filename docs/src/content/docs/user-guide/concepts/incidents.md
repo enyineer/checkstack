@@ -77,11 +77,11 @@ answers health probes but returns wrong data; a physical device is unreachable
 by any collector. For these, an incident can **override the health status of its
 affected systems**.
 
-When you open or edit an incident, set **Override system health** to one of:
+When you open or edit an incident, set **System health while open** to one of:
 
-- **No override** (the default): the incident does not touch derived health.
+- **As measured** (the default): the incident does not touch derived health.
 - **Degraded**: force the affected systems to `degraded`.
-- **Unhealthy**: force the affected systems to `unhealthy`.
+- **Down**: force the affected systems to `unhealthy`.
 
 The override is a deliberate choice you make; it is **not** derived from the
 incident's severity. While the incident is active, the chosen status is folded
@@ -103,7 +103,7 @@ no health checks at all still honors the override, so this is the way to give a
 manually-monitored component a real status on your status page.
 
 Where a system reads worse because of an incident, the health badge explains why
-on hover (for example, "Unhealthy - forced by incident: License server
+on hover (for example, "Down - forced by incident: License server
 revoked"), so the override is never a mystery.
 
 ## Who is notified

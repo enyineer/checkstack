@@ -65,7 +65,7 @@ export const SystemMaintenanceBadge: React.FC<Props> = ({
     <StatusBadge
       status="maintenance"
       size="sm"
-      label="Under maintenance"
+      label="Maintenance"
       className={systemBadgeOrderClass({ status: "maintenance" })}
     />
   );

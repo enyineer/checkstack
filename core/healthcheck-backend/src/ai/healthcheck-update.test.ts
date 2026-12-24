@@ -204,7 +204,7 @@ describe("healthcheck.update defaults and rule changes", () => {
     expect(String(rules?.after)).toContain("204");
     expect(String(rules?.after)).toContain("Status code");
     // The summary is the editor's review summary of the merged draft.
-    expect(preview.summary).toContain("a run is Unhealthy unless");
+    expect(preview.summary).toContain("a run fails unless");
   });
 
   test("unchanged rules add no rule line", async () => {

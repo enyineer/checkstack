@@ -177,7 +177,7 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
             windows: Object.values(maintenance.data.maintenances).flat(),
             now: mountedAt,
           })
-        : [],
+        : { rows: [], total: 0 },
     [maintenance, mountedAt],
   );
 
@@ -198,16 +198,17 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
   const anythingToSay =
     (sloView?.total ?? 0) > 0 ||
     recurringTotal > 0 ||
-    nextWindows.length > 0 ||
+    nextWindows.total > 0 ||
     showCreate ||
     parts.some((read) => read.state === "error");
   if (!parts.some((read) => speaks(read)) || !anythingToSay) return null;
 
   const summary = reliabilitySummary({
+    missed: sloView?.missed ?? 0,
     atRisk: sloView?.atRisk ?? 0,
     sloTotal: sloView?.total ?? 0,
     recurring: recurringTotal,
-    maintenance: nextWindows.length,
+    maintenance: nextWindows.total,
   });
 
   return (
@@ -277,10 +278,10 @@ export const HomeReliabilitySection: React.FC<HomeSectionContext> = ({
       {maintenance.state === "error" && (
         <SectionCardError error={maintenance.error} resource="the maintenance" onRetry={() => void maintenance.refetch()} />
       )}
-      {nextWindows.length > 0 && (
+      {nextWindows.total > 0 && (
         <SectionCardBlock heading="Next maintenance">
           <SectionCardList>
-            {nextWindows.map((window) => (
+            {nextWindows.rows.map((window) => (
               <SectionCardRow
                 key={window.id}
                 to={resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId: window.id })}

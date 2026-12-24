@@ -22,6 +22,7 @@ describe("checkKind", () => {
     expect(checkKind("Script")).toBe("a script check");
     expect(checkKind("Ping")).toBe("a ping check");
     expect(checkKind("TLS certificate")).toBe("a TLS certificate check");
+    expect(checkKind("LDAP directory")).toBe("an LDAP directory check");
     expect(checkKind("MySQL")).toBe("a MySQL check");
     expect(checkKind("gRPC")).toBe("a gRPC check");
     expect(checkKind("Redis")).toBe("a Redis check");

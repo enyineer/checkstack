@@ -36,7 +36,7 @@ describe("deriveMaintenanceSignals", () => {
       source: MAINTENANCE_SIGNAL_SOURCE,
       tone: "info",
       status: "maintenance",
-      label: "Under maintenance",
+      label: "Maintenance",
       detail: "Database upgrade",
       href: "/maintenance/m1",
       accessRule: expect.objectContaining({ id: "maintenance.read" }),

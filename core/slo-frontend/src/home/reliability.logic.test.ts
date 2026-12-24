@@ -51,7 +51,7 @@ describe("burnDirection", () => {
 
 describe("rankHomeSlos", () => {
   it("sorts by remaining budget, least first, no data last", () => {
-    const { rows, atRisk } = rankHomeSlos({
+    const { rows, missed, atRisk } = rankHomeSlos({
       objectives: [
         slo({ id: "ok", remaining: 80 }),
         slo({ id: "none", remaining: 100, availability: null, burn: null }),
@@ -61,7 +61,8 @@ describe("rankHomeSlos", () => {
       systemNames: names,
     });
     expect(rows.map((row) => row.objectiveId)).toEqual(["bad", "low", "ok", "none"]);
-    expect(atRisk).toBe(2);
+    expect(missed).toBe(1);
+    expect(atRisk).toBe(1);
     expect(rows[1].systemName).toBe("api");
     expect(rows[0].targetText).toBe("99.9% over 28 days");
   });
@@ -124,8 +125,14 @@ describe("nextMaintenance", () => {
       windows: [window("late", 600), window("soon", 120), window("soon", 120), window("mid", 300)],
       now,
     });
-    expect(result.map((item) => item.id)).toEqual(["soon", "mid"]);
-    expect(result[0].whenText).toBe("in 2 h");
+    expect(result.rows.map((item) => item.id)).toEqual(["soon", "mid"]);
+    expect(result.rows[0].whenText).toBe("in 2 h");
+    expect(result.total).toBe(3);
+  });
+
+  it("rounds like the task list above it: 1 h 50 min ahead is in 2 h", () => {
+    const { rows } = nextMaintenance({ windows: [window("soon", 110)], now });
+    expect(rows[0].whenText).toBe("in 2 h");
   });
 
   it("skips finished, cancelled and completed windows and marks a running one", () => {
@@ -138,7 +145,7 @@ describe("nextMaintenance", () => {
       ],
       now,
     });
-    expect(result).toEqual([
+    expect(result.rows).toEqual([
       { id: "running", title: "Window running", active: true, whenText: "now" },
     ]);
   });
@@ -146,16 +153,21 @@ describe("nextMaintenance", () => {
 
 describe("reliabilitySummary", () => {
   it("joins the non-zero parts", () => {
-    expect(reliabilitySummary({ atRisk: 1, sloTotal: 4, recurring: 2, maintenance: 0 })).toBe(
+    expect(reliabilitySummary({ missed: 0, atRisk: 1, sloTotal: 4, recurring: 2, maintenance: 0 })).toBe(
       "1 SLO at risk · 2 recurring",
     );
-    expect(reliabilitySummary({ atRisk: 3, sloTotal: 4, recurring: 0, maintenance: 1 })).toBe(
-      "3 SLOs at risk · 1 upcoming maintenance",
+    expect(reliabilitySummary({ missed: 0, atRisk: 3, sloTotal: 4, recurring: 0, maintenance: 1 })).toBe(
+      "3 SLOs at risk · 1 maintenance window",
     );
   });
+  it("says missed for a missed SLO, never at risk", () => {
+    expect(
+      reliabilitySummary({ missed: 2, atRisk: 1, sloTotal: 4, recurring: 0, maintenance: 2 }),
+    ).toBe("2 SLOs missed · 1 SLO at risk · 2 maintenance windows");
+  });
   it("says on target when SLOs exist and nothing is wrong, empty when nothing at all", () => {
-    expect(reliabilitySummary({ atRisk: 0, sloTotal: 4, recurring: 0, maintenance: 0 })).toBe("4 SLOs on target");
-    expect(reliabilitySummary({ atRisk: 0, sloTotal: 0, recurring: 0, maintenance: 0 })).toBe("");
+    expect(reliabilitySummary({ missed: 0, atRisk: 0, sloTotal: 4, recurring: 0, maintenance: 0 })).toBe("4 SLOs on target");
+    expect(reliabilitySummary({ missed: 0, atRisk: 0, sloTotal: 0, recurring: 0, maintenance: 0 })).toBe("");
   });
 });
 

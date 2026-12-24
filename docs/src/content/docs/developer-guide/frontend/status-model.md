@@ -177,7 +177,7 @@ import { HeartbeatStrip, SloScale } from "@checkstack/ui";
 - Show a status as glyph plus word wherever a word fits; a glyph alone needs a `label`.
 - Take the word from `STATUS_WORD` in `@checkstack/common` (Up, Degraded, Down, Maintenance, No data, Paused), also in counts ("21 up") and filter labels. That is the word for a STATE (a system, a check right now).
 - Name ONE RUN (an event) with `RESULT_VERDICT_WORD` (Passed, Degraded, Failed, Could not complete, Rule error), on every page that lists or opens runs. In the health-check frontend, `checkStatusWord` and `runStatusWord` map a stored `healthy` / `degraded` / `unhealthy` onto the right one.
-- `scripts/status-glossary.test.ts` fails on a hand-written "Healthy" / "Unhealthy" word in any frontend, `*-common` package or `@checkstack/ui`.
+- `scripts/status-glossary.test.ts` fails on a hand-written "Healthy" / "Unhealthy" word in any frontend, `*-common` package, `healthcheck-backend` or `@checkstack/ui`.
 - Never let an incident improve a system: a check folds into an incident only when the incident is at least as bad, and every surface combines the triage verdict with the measured check health through `resolveSystemStatus`.
 - Give hue to at most one dimension per row (usually urgency); state lifecycle in neutral words.
 - Never tint a background or draw a colored left stripe to signal status.

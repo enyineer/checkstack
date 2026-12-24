@@ -480,7 +480,7 @@ Each check item has its own rules, edited in the health check editor's **Rules**
 
 - **A rule** reads as a sentence: a field, a condition and a value, for example `Response time is less than 500 ms`. The conditions offered fit the field (numbers can be compared, text can contain or match a pattern, lists can include a value).
 - **A group** combines rules: **All of these**, **Any of these** (at least one) or **None of these**. Groups hold rules only (one level), and can have a name. Inside **None of these**, a rule that holds is shown as **Matches (counts against)** and one that does not as **Does not match**, since a match is what fails the group.
-- **Severity**: a failing rule makes the run **Unhealthy** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
+- **Severity**: a failing rule makes the run **Failed** by default. Under a rule's **More** you can make it **Degraded** instead; a "Degraded" chip then shows on the row. A group has one severity for all its rules.
 - **Optional**: under **More**, an optional rule is skipped when its field is missing from the result. Otherwise a missing field fails the rule.
 - **Rules from before 1.0** keep comparing the way they did when you wrote them: a missing or `null` field counts as empty, and a list is compared as a whole. Under **More**, such a rule says so and offers **Use the current comparison**. Changing its field, path or condition does the same.
 - **Compare as**: under **More**, compare the value as text, a number or true / false. The default, **Any**, treats `200` and `"200"` as equal.

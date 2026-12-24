@@ -111,7 +111,7 @@ describe("deriveHealthcheckTriageDrafts", () => {
         ]),
       },
     });
-    expect(draft.detail).toBe("Unhealthy from Frankfurt (1 of 2 locations)");
+    expect(draft.detail).toBe("Down from Frankfurt (1 of 2 locations)");
   });
 
   it("does not report an incident-only override", () => {

@@ -1,4 +1,4 @@
-import { countLabel, resolveRoute } from "@checkstack/common";
+import { countLabel, resolveRoute, STATUS_WORD } from "@checkstack/common";
 import { catalogResourceTypes } from "@checkstack/catalog-common";
 import {
   healthCheckAccess,
@@ -134,7 +134,7 @@ export function deriveHealthcheckTriageDrafts({
           ...base,
           dedupeKey: `${check.configurationId}:`,
           severity: checkSeverity,
-          detail: check.status === "unhealthy" ? "Unhealthy" : "Degraded",
+          detail: check.status === "unhealthy" ? STATUS_WORD.down : STATUS_WORD.degraded,
         });
         continue;
       }
@@ -156,7 +156,7 @@ export function deriveHealthcheckTriageDrafts({
         const totalInEnv = check.slices.filter(
           (s) => (s.environmentId ?? ENV_LESS) === envKey,
         ).length;
-        const verdict = severity === "error" ? "Unhealthy" : "Degraded";
+        const verdict = severity === "error" ? STATUS_WORD.down : STATUS_WORD.degraded;
         const detail =
           totalInEnv > 1
             ? `${verdict} from ${slices.map((s) => locationOf(s)).join(", ")} (${slices.length} of ${countLabel({ count: totalInEnv, singular: "location" })})`
