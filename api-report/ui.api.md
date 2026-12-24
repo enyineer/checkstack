@@ -582,7 +582,7 @@ interface DataTableFacetOption { value: string; label: string; status?: StatusKi
 
 ### DataTableFilterBar
 ```ts
-function DataTableFilterBar<TView extends string = string>({ view, filters, onFiltersChange, facets, searchable, noun, onClear, className, children, }: { view?: ListView<TView>; filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; noun: ListNoun; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
+function DataTableFilterBar<TView extends string = string>({ view, filters, onFiltersChange, facets, searchable, noun, count, onClear, className, children, }: { view?: ListView<TView>; filters: DataTableFilterState; onFiltersChange: (next: DataTableFilterState) => void; facets: ReadonlyArray<DataTableFacetControl>; searchable?: boolean; noun: ListNoun; count?: { shown: number; total: number; noun?: ListNoun; }; onClear?: () => void; className?: string; children?: React.ReactNode; }): React.ReactElement
 ```
 
 ### DataTableFilterState

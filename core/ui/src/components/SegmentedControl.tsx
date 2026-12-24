@@ -109,6 +109,13 @@ function isSegmentSelected<TValue extends string>({
 const FIT_HYSTERESIS_PX = 4;
 
 /**
+ * `scrollWidth` and `clientWidth` are whole numbers, each rounded on its own: a
+ * group exactly as wide as its words can read one pixel too wide. Taking that
+ * for an overflow would switch to the dropdown and straight back, forever.
+ */
+const ROUNDING_PX = 1;
+
+/**
  * Whether the segment row fits in the width available to it. A control that
  * already fits keeps fitting until the content is actually wider than its
  * container; one that fell back to a dropdown only returns once the content
@@ -126,7 +133,7 @@ export function segmentedFits({
   wasFitting?: boolean;
 }): boolean {
   return wasFitting
-    ? contentWidth <= containerWidth
+    ? contentWidth <= containerWidth + ROUNDING_PX
     : contentWidth + hysteresis <= containerWidth;
 }
 

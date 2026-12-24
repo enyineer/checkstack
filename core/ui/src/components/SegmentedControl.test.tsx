@@ -88,7 +88,9 @@ describe("SegmentedControl", () => {
 describe("segmentedFits", () => {
   it("fits while the content is no wider than the container", () => {
     expect(segmentedFits({ contentWidth: 300, containerWidth: 300 })).toBe(true);
-    expect(segmentedFits({ contentWidth: 301, containerWidth: 300 })).toBe(false);
+    // One pixel is rounding: the two widths are rounded on their own.
+    expect(segmentedFits({ contentWidth: 301, containerWidth: 300 })).toBe(true);
+    expect(segmentedFits({ contentWidth: 302, containerWidth: 300 })).toBe(false);
   });
 
   it("needs the hysteresis to spare before returning to segments", () => {
