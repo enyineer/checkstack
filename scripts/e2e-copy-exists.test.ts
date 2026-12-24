@@ -139,11 +139,24 @@ function isSpecOrFixtureSource(file: string): boolean {
   );
 }
 
+/**
+ * Files of the repository, new ones included. Git-ignored files (docs copied
+ * from another repository, build output) exist on one machine and not on
+ * another, so a text found only there would pass locally and fail in CI.
+ */
+const REPOSITORY_FILES: ReadonlySet<string> = (() => {
+  const listed = Bun.spawnSync(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], {
+    cwd: ROOT,
+  });
+  if (listed.exitCode !== 0) throw new Error(`git ls-files failed: ${listed.stderr.toString()}`);
+  return new Set(listed.stdout.toString().split("\0").filter(Boolean));
+})();
+
 async function filesOf({ globs }: { globs: readonly string[] }): Promise<string[]> {
   const files: string[] = [];
   for (const pattern of globs) {
     for await (const file of new Glob(pattern).scan({ cwd: ROOT })) {
-      files.push(file);
+      if (REPOSITORY_FILES.has(file)) files.push(file);
     }
   }
   return files;
