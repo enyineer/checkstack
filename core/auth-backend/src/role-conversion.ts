@@ -248,7 +248,7 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
         droppedInertRules,
       });
       report.push(
-        `Role "anonymous": ${countLabel({ count: cover.capabilityIds.length, singular: "capability", plural: "capabilities" })}, ${countLabel({ count: extraRules.length, singular: "extra rule" })}` +
+        `Role "anonymous": ${countLabel({ count: cover.capabilityIds.length, singular: "permission" })}, ${countLabel({ count: extraRules.length, singular: "extra rule" })}` +
           (droppedInertRules.length > 0
             ? `, dropped ${droppedInertRules.length} inert rules no public endpoint uses (${droppedInertRules.join(", ")})`
             : "") +
@@ -267,7 +267,7 @@ export function planRoleConversion(input: RoleConversionInput): RoleConversionPl
       droppedInertRules: [],
     });
     report.push(
-      `Role "${role.id}": ${countLabel({ count: cover.capabilityIds.length, singular: "capability", plural: "capabilities" })}, ${countLabel({ count: cover.leftoverRules.length, singular: "extra rule" })}.`,
+      `Role "${role.id}": ${countLabel({ count: cover.capabilityIds.length, singular: "permission" })}, ${countLabel({ count: cover.leftoverRules.length, singular: "extra rule" })}.`,
     );
   }
 

@@ -34,6 +34,7 @@ import {
   apiTokensSettingsPage,
   profileSettingsPage,
   signInSettingsPage,
+  aiToolsSettingsPage,
   mcpOAuthSettings,
   registrationSettings,
 } from "@checkstack/auth-common";
@@ -1208,6 +1209,7 @@ export default createBackendPlugin({
               apiTokensSettingsPage,
               accessSettingsPage,
               signInSettingsPage,
+              aiToolsSettingsPage,
             ],
             // Sign-in methods are found by their own names (read lazily:
             // every strategy plugin has registered by the first lookup).
@@ -1217,7 +1219,7 @@ export default createBackendPlugin({
             {
               id: "users",
               label: "Manage users",
-              subtitle: "View and manage platform users",
+              subtitle: "See everybody with an account and change their roles",
               icon: "Users",
               shortcuts: ["meta+shift+u", "ctrl+shift+u"],
               route: resolveRoute(authRoutes.routes.accessSection, { section: "users" }),
@@ -1226,7 +1228,7 @@ export default createBackendPlugin({
             {
               id: "createUser",
               label: "Create user",
-              subtitle: "Create a new user account",
+              subtitle: "Add an account for somebody",
               icon: "UserPlus",
               route:
                 resolveRoute(authRoutes.routes.accessSection, { section: "users" }) +
@@ -1236,23 +1238,23 @@ export default createBackendPlugin({
             {
               id: "roles",
               label: "Manage roles",
-              subtitle: "Manage roles and access rules",
+              subtitle: "Choose what people with a role can see and change",
               icon: "Shield",
               route: resolveRoute(authRoutes.routes.accessSection, { section: "roles" }),
               gate: { anyRule: [authAccess.roles.read] },
             },
             {
-              id: "mcpServer",
-              label: "MCP server settings",
-              subtitle: "Enable the MCP server and client registration",
+              id: "aiTools",
+              label: "AI tool settings",
+              subtitle: "Let Claude and other AI tools connect (MCP)",
               icon: "Bot",
-              route: resolveRoute(authRoutes.routes.signInSection, { section: "mcp" }),
+              route: resolveRoute(authRoutes.routes.aiTools),
               gate: { anyRule: [authAccess.strategies] },
             },
             {
               id: "applications",
               label: "Manage applications",
-              subtitle: "Manage external API applications",
+              subtitle: "Accounts for scripts and other programs",
               icon: "Key",
               route:
                 resolveRoute(authRoutes.routes.accessSection, {

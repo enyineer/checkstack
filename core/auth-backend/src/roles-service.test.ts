@@ -53,7 +53,7 @@ const repository = (roles: RoleRecord[]): RoleRepository => ({
 describe("buildCapabilityCatalog", () => {
   it("groups the registry by plugin and lists presets and guest presets", () => {
     const catalog = buildCapabilityCatalog({ registry });
-    expect(catalog.groups.map((group) => group.pluginId)).toEqual(["blog"]);
+    expect(catalog.groups.map((group) => group.title)).toEqual(["Test blog"]);
     expect(catalog.groups[0].capabilities).toHaveLength(5);
     expect(catalog.presets.map((preset) => preset.id)).toContain("viewer");
     expect(catalog.guestPresets.length).toBeGreaterThan(0);
@@ -64,6 +64,24 @@ describe("buildCapabilityCatalog", () => {
       registry: registry.map((c) => ({ ...c, pluginTitle: "Blog posts" })),
     });
     expect(catalog.groups[0].title).toBe("Blog posts");
+  });
+
+  it("lists capabilities of several plugins under the group they name", () => {
+    const define = (pluginId: string) =>
+      Object.values(
+        defineCapabilities({
+          plugin: testPluginMetadata({ pluginId }),
+          capabilities: {
+            manage: { title: "Manage it", description: "d", level: "admin", rules: [manage], group: "Platform" },
+          },
+        }),
+      );
+    const catalog = buildCapabilityCatalog({
+      registry: [...registry, ...define("queue"), ...define("cache")],
+    });
+    const platform = catalog.groups.find((group) => group.title === "Platform");
+    expect(platform?.capabilities.map((capability) => capability.id)).toEqual(["queue.manage", "cache.manage"]);
+    expect(catalog.groups).toHaveLength(2);
   });
 });
 
@@ -111,7 +129,8 @@ describe("previewRoleChange", () => {
     expect(result.diff.gainedCapabilities).toContain("blog.admin");
     expect(result.diff.adminLevelGained).toEqual(["blog.admin"]);
     expect(result.affected).toEqual({ users: 3, applications: 1, guests: false });
-    expect(result.warnings.length).toBeGreaterThan(0);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toMatch(/^This role can change settings for everyone: Test blog\.$/);
   });
 
   it("rejects presets and unknown roles", async () => {
