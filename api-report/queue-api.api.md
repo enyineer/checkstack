@@ -185,6 +185,11 @@ function isUnrecoverableJobError(error: unknown): error is UnrecoverableJobError
 function nextCronRun({ cronPattern, after, }: { cronPattern: string; after?: Date; }): Date
 ```
 
+### parseCron
+```ts
+function parseCron({ cronPattern, after, timezone, }: { cronPattern: string; after?: Date; timezone?: string; }): { next: () => Date; }
+```
+
 ### reconcileRecurringJobs
 ```ts
 function reconcileRecurringJobs<T>({ queue, desired, ownsJobId, }: { queue: Queue<T>; desired: ReadonlyArray<RecurringJobSpec<T>>; ownsJobId: (jobId: string) => boolean; }): Promise<ReconcileRecurringJobsResult>
