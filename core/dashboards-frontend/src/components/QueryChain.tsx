@@ -10,7 +10,7 @@ import type { RegisteredDataSource } from "../hooks/registries";
 
 /**
  * One query's result: its gate-fused read. A panel renders `denied` as "no
- * access", `error` as the error badge and only a READY read as data (or "no
+ * access", `error` as an error and only a READY read as data (or "no
  * data"), so a failed or refused query never shows as an empty chart.
  */
 export interface QueryResultEntry {
@@ -141,7 +141,7 @@ export const QueryChain: React.FC<ChainProps> = (props) => {
           ...results,
           needsInputEntry({
             refId: query.refId,
-            message: "Pick a system to see data.",
+            message: "Pick a system to see data",
           }),
         ]}
       />

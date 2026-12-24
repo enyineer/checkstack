@@ -9,7 +9,7 @@ import {
   type DataFrame,
   type VisualizationProps,
 } from "@checkstack/dashboards-common";
-import { Panel, StatusBadge } from "@checkstack/ui";
+import { cn, Panel, StatusBadge } from "@checkstack/ui";
 import { StatusOptionsSchema, parseOptions } from "../lib/viz-options";
 import { statusLabel } from "./status-label.logic";
 import { PanelMessage } from "../components/option-fields";
@@ -54,7 +54,7 @@ export function toStatusItems({ frames }: { frames: DataFrame[] }): StatusItem[]
     }
   }
   for (const s of collectSeries({ frames })) {
-    const last = reduceSeries({ points: s.points, reducer: "last" });
+    const last = reduceSeries({ series: s, reducer: "last" });
     items.push({
       key: s.id,
       label: s.name,
@@ -66,7 +66,7 @@ export function toStatusItems({ frames }: { frames: DataFrame[] }): StatusItem[]
 }
 
 /** Health tiles (grid) or rows (list), worst first. */
-export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, width }) => {
+export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, width, height }) => {
   const options = parseOptions({ schema: StatusOptionsSchema, options: raw });
   const items = useMemo(() => {
     const all = toStatusItems({ frames }).toSorted((a, b) => SEVERITY[a.status] - SEVERITY[b.status]);
@@ -89,13 +89,13 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
 
   if (options.layout === "list") {
     return (
-      <div className="h-full w-full overflow-auto">
+      <div className="h-full min-h-0 w-full overflow-auto">
         {items.map((item) => (
           <div
             key={item.key}
             className="flex items-center gap-2 border-b border-border/50 px-1 py-1.5 last:border-0"
           >
-            <span className="min-w-0 flex-1 truncate text-sm">{item.label}</span>
+            <span className="min-w-0 flex-1 truncate text-sm" title={item.label}>{item.label}</span>
             <StatusBadge status={dashboardStatusToKind({ status: item.status })} label={item.statusLabel} size="sm" />
           </div>
         ))}
@@ -104,9 +104,14 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
   }
 
   const minTile = width < 300 ? 110 : 140;
+  // Few checks in a large panel: write large, it is read from across the room.
+  const columns = Math.max(1, Math.floor((width + 8) / (minTile + 8)));
+  const large =
+    width / Math.min(columns, items.length) >= 170 &&
+    height / Math.ceil(items.length / columns) >= 110;
   return (
     <div
-      className="grid h-full w-full auto-rows-fr gap-2 overflow-auto"
+      className="grid h-full min-h-0 w-full auto-rows-fr gap-2 overflow-auto"
       style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${minTile}px, 1fr))` }}
     >
       {items.map((item) => (
@@ -115,10 +120,13 @@ export const StatusViz: React.FC<VisualizationProps> = ({ frames, options: raw, 
           key={item.key}
           className="flex min-h-14 flex-col justify-between px-3 py-2"
         >
-          <span className="truncate text-sm font-medium text-foreground" title={item.label}>
+          <span
+            className={cn("truncate font-medium text-foreground", large ? "text-lg" : "text-sm")}
+            title={item.label}
+          >
             {item.label}
           </span>
-          <StatusBadge status={dashboardStatusToKind({ status: item.status })} label={item.statusLabel} size="sm" />
+          <StatusBadge status={dashboardStatusToKind({ status: item.status })} label={item.statusLabel} size={large ? "md" : "sm"} />
         </Panel>
       ))}
     </div>

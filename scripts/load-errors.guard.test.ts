@@ -39,9 +39,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
     "core/telemetry-frontend/src/components/TestConnectionButton.tsx",
     "core/tracestream-frontend/src/components/CreateStreamDialog.tsx",
   ],
-  "W2-H": [
-    "core/dashboards-frontend/src/components/CreateDashboardDialog.tsx",
-  ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageCreatePage.tsx",
   ],
@@ -99,9 +96,6 @@ const REMAINING_RAW_TEXT: FilesByBatch = {
 const REMAINING_PAGE_SPINNERS: FilesByBatch = {
   "W1-F": [
     "core/navigation-frontend/src/pages/FindabilitySettingsPage.tsx",
-  ],
-  "W2-H": [
-    "core/embed-frontend/src/pages/EmbedsSettingsPage.tsx",
   ],
   "W2-I": [
     "core/status-page-frontend/src/pages/StatusPageBuilderPage.tsx",

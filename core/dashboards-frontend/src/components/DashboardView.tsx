@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { useIsFetching } from "@tanstack/react-query";
 import {
+  Check,
   LayoutDashboard,
   Plus,
   Save,
@@ -34,7 +35,7 @@ import {
   EmptyState,
   PageLayout,
   Tooltip,
-  useUnsavedChanges,
+  useUnsavedChangesGuard,
 } from "@checkstack/ui";
 import { useDataSources, useVisualizations } from "../hooks/registries";
 import { useDashboardWidgets } from "../hooks/widgets";
@@ -81,6 +82,8 @@ export interface DashboardViewProps {
   onSave: (draft: Dashboard) => Promise<void>;
   /** Present when the caller may delete it; called after confirmation. */
   onDelete?: () => void;
+  /** The deletion runs: there is nothing left to save when the page changes. */
+  deleting?: boolean;
   /** Extra toolbar actions (e.g. the Home pin menu). */
   extraActions?: React.ReactNode;
 }
@@ -94,6 +97,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   saving,
   onSave,
   onDelete,
+  deleting = false,
   extraActions,
 }) => {
   const [params, setParams] = useSearchParams();
@@ -120,7 +124,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     label: variant === "page" ? current.title : undefined,
   });
   const dirty = editing && draft !== dashboard;
-  useUnsavedChanges({ isDirty: dirty });
+  const guard = useUnsavedChangesGuard({ dirty: dirty && !deleting });
 
   // A global dashboard's queries each pick a system: offer the readable ones.
   const catalogClient = usePluginClient(CatalogApi);
@@ -155,9 +159,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     });
     if (confirmed) onDelete?.();
   };
-  const requestDiscard = async () => {
-    const confirmed = await confirm.confirmDiscard();
-    if (confirmed) exitEditing();
+  const stopEditing = async () => {
+    if (await guard.confirmDiscard()) exitEditing();
   };
 
   const viewPanelId = pinned ? undefined : readUrlState({ params }).viewPanel;
@@ -192,7 +195,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
   const save = () => {
     if (!draft) return;
-    void onSave(draft).then(() => exitEditing());
+    void onSave(draft).then(
+      () => {
+        guard.markSaved();
+        exitEditing();
+      },
+      // The save says itself what went wrong; the draft stays open.
+      () => {},
+    );
   };
 
   const openViewer = (panelId: string | null) => {
@@ -322,7 +332,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     </div>
   );
   const editActions = editing ? (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <AddMenu
         disabled={full}
         onAddPanel={handleAddPanel}
@@ -347,9 +357,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       <CancelButton
         size="sm"
         className="gap-1.5"
-        onClick={() => (dirty ? void requestDiscard() : exitEditing())}
+        onClick={() => void stopEditing()}
       >
-        <X className="h-4 w-4" />
+        {dirty ? <X className="h-4 w-4" /> : <Check className="h-4 w-4" />}
         {dirty ? "Discard" : "Done"}
       </CancelButton>
       <Button
@@ -363,7 +373,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </Button>
     </div>
   ) : (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {extraActions}
       {canEdit && (
         <Button
@@ -403,7 +413,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           title="This dashboard is empty"
           description={
             canEdit
-              ? "Add a panel to chart health checks, metrics, logs, traces and more, or a widget from the start page."
+              ? "Add a panel to chart health checks, metrics, logs, traces and more."
               : "Nobody has added panels yet."
           }
           actions={

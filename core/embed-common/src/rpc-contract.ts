@@ -101,7 +101,7 @@ export const embedContract = {
     // surfaces is filtered per viewer in the handler.
     instanceAccess: { by: "type" },
     docs: {
-      summary: "List the widgets a host surface shows for an entity.",
+      summary: "List the widgets a host page shows for a component.",
     },
     ai: {
       label: "List embed widgets",

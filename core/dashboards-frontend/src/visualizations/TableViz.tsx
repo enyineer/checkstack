@@ -94,13 +94,13 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   const compact = density === "compact";
 
   if (table.rows.length === 0) {
-    return <PanelMessage icon={<Table2 className="h-6 w-6" />} title="No rows" />;
+    return <PanelMessage icon={<Table2 className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
 
   if (density === "stacked") {
     const [titleColumn, ...otherColumns] = table.columns;
     return (
-      <div className="flex h-full w-full flex-col">
+      <div className="flex h-full min-h-0 w-full flex-col">
         <div
           // The rows hold no control, so the scroller itself takes the focus.
           tabIndex={0}
@@ -148,7 +148,7 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   }
 
   return (
-    <div className="flex h-full w-full flex-col">
+    <div className="flex h-full min-h-0 w-full flex-col">
       <div className="min-h-0 w-full flex-1 overflow-auto">
         {/* bare: the panel body is this table's own scrollport (no second scroller). */}
         <Table bare density={compact ? "compact" : "default"} className={compact ? "text-xs" : "text-sm"}>
@@ -204,9 +204,11 @@ export const TableViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
                 {table.columns.map((c) => (
                   <UiTableCell
                     key={c.key}
+                    title={c.type === "string" ? String(row[c.key] ?? "") : undefined}
                     className={cn(
-                      "truncate",
-                      compact ? "max-w-32 px-1.5" : "max-w-xs px-2",
+                      c.type === "string" ? "truncate" : "whitespace-nowrap",
+                      compact ? "px-1.5" : "px-2",
+                      c.type === "string" && (compact ? "max-w-32" : "max-w-xs"),
                       c.type === "number" && "text-right tabular-nums",
                     )}
                   >

@@ -12,12 +12,15 @@ export interface CreateDashboardErrors {
  */
 export function deriveCreateDashboardErrors({
   systemId,
+  allowGlobal,
   effectiveTitle,
   importing,
   importText,
   importOk,
 }: {
   systemId: string;
+  /** The caller may create a dashboard without a system. */
+  allowGlobal: boolean;
   effectiveTitle: string;
   /** "Import JSON" is the chosen start. */
   importing: boolean;
@@ -33,7 +36,12 @@ export function deriveCreateDashboardErrors({
         : "Fix the pasted JSON first.";
   }
   return {
-    system: systemId === "" ? "Choose a system, or a global dashboard." : undefined,
+    system:
+      systemId === ""
+        ? allowGlobal
+          ? "Choose a system, or a global dashboard."
+          : "Choose a system."
+        : undefined,
     title: effectiveTitle === "" ? requiredMessage({ field: "title" }) : undefined,
     import: importError,
   };

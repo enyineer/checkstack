@@ -1,6 +1,6 @@
 import { resolveText } from "@checkstack/common";
 import { type ResolvedTimeRange } from "@checkstack/common";
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -11,13 +11,12 @@ import {
 } from "lucide-react";
 import {
   Button,
+  CancelButton,
   Dialog,
   DeleteIconButton,
-  EmptyHint,
   FieldGroup,
   FormError,
   FormRow,
-  IconButton,
   OptionCard,
   OptionCardGroup,
   Panel as UiPanel,
@@ -34,6 +33,7 @@ import {
   Textarea,
   cn,
   formatDateTime,
+  useConfirm,
 } from "@checkstack/ui";
 import { DASHBOARD_MAX_QUERIES_PER_PANEL, type Panel, type PanelQuery } from "@checkstack/dashboards-common";
 import type {
@@ -134,6 +134,8 @@ export const QueryRow: React.FC<{
   onChange: (query: PanelQuery) => void;
   /** Omit to hide the remove button (a single-query surface). */
   onRemove?: () => void;
+  /** The panel's only query: its letter and "Hide" would tell nothing apart. */
+  only: boolean;
 }> = ({
   query,
   systemId: dashboardSystemId,
@@ -141,6 +143,7 @@ export const QueryRow: React.FC<{
   dataSources,
   onChange,
   onRemove,
+  only,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
   const dataSource = dataSources.get(query.dataSourceId);
@@ -148,10 +151,17 @@ export const QueryRow: React.FC<{
   // A query on a global dashboard names its own system.
   const systemId = query.systemId ?? dashboardSystemId ?? "";
   const picksSystem = dashboardSystemId === null;
+  // Without a system there is nothing to fill in yet; the chart asks for one.
+  const open = (only || !collapsed) && !(picksSystem && systemId === "");
   return (
     <UiPanel padding="none">
-      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
-        <Button
+      <div
+        className={cn(
+          "flex flex-wrap items-center gap-2 px-3 py-2",
+          open && "border-b border-border",
+        )}
+      >
+        {!only && <Button
           variant="ghost"
           size="sm"
           onClick={() => setCollapsed((c) => !c)}
@@ -166,7 +176,7 @@ export const QueryRow: React.FC<{
             <ChevronDown className="h-4 w-4" />
           )}
           {query.refId}
-        </Button>
+        </Button>}
         <DataSourceSelect
           value={query.dataSourceId}
           dataSources={dataSources}
@@ -195,30 +205,39 @@ export const QueryRow: React.FC<{
             }}
           />
         )}
-        {collapsed && dataSource && (
+        {!only && collapsed && dataSource && (
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
             {dataSource.metadata.describeQuery(query.query)}
           </span>
         )}
         <div className="ml-auto flex items-center gap-1">
-          <IconButton
-            label={query.hidden ? "Show query" : "Hide query"}
-            icon={query.hidden ? <EyeOff /> : <Eye />}
-            onClick={() => onChange({ ...query, hidden: !query.hidden })}
-          />
+          {(!only || query.hidden) && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="gap-1.5"
+              aria-label={`${query.hidden ? "Show" : "Hide"} query ${query.refId}`}
+              onClick={() => onChange({ ...query, hidden: !query.hidden })}
+            >
+              {query.hidden ? (
+                <Eye className="h-4 w-4" aria-hidden />
+              ) : (
+                <EyeOff className="h-4 w-4" aria-hidden />
+              )}
+              {query.hidden ? "Show" : "Hide"}
+            </Button>
+          )}
           {onRemove && (
             <DeleteIconButton label="Remove query" onClick={onRemove} />
           )}
         </div>
       </div>
-      {!collapsed && (
+      {open && (
         <div
           id={`query-body-${query.refId}`}
           className={cn("space-y-3 p-3", query.hidden && "opacity-60")}
         >
-          {picksSystem && systemId === "" ? (
-            <EmptyHint>Pick the system this query reads from.</EmptyHint>
-          ) : Editor ? (
+          {Editor ? (
             <Suspense fallback={<Skeleton className="h-20 w-full" />}>
               <Editor
                 systemId={systemId}
@@ -280,6 +299,7 @@ const PanelEditorBody: React.FC<
   Omit<PanelEditorProps, "panel" | "onClose"> & {
     initial: Panel;
     onClose: () => void;
+    onDirtyChange: (dirty: boolean) => void;
   }
 > = ({
   initial,
@@ -290,8 +310,11 @@ const PanelEditorBody: React.FC<
   visualizations,
   onApply,
   onClose,
+  onDirtyChange,
 }) => {
   const [draft, setDraft] = useState<Panel>(initial);
+  const dirty = draft !== initial;
+  useEffect(() => onDirtyChange(dirty), [onDirtyChange, dirty]);
   const visualization = visualizations.get(draft.type);
   const OptionsEditor = visualization?.metadata.OptionsEditor;
   const acceptsQueries = visualization?.metadata.acceptsQueries ?? true;
@@ -344,18 +367,20 @@ const PanelEditorBody: React.FC<
           {initial.title ? `Edit panel: ${initial.title}` : "Edit panel"}
         </DialogTitle>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            Discard
-          </Button>
+          <CancelButton size="sm" onClick={onClose}>
+            Cancel
+          </CancelButton>
           <Button size="sm" onClick={() => onApply(draft)}>
             Apply
           </Button>
         </div>
       </div>
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[1fr_22rem]">
+      {/* A narrow screen scrolls once, as one column; two boxes scroll beside
+          each other only where both have the room. */}
+      <div className="min-h-0 flex-1 overflow-y-auto lg:grid lg:grid-cols-[1fr_22rem] lg:overflow-hidden">
         {/* Left: live preview + queries */}
-        <div className="flex min-h-0 flex-col gap-4 overflow-y-auto bg-surface-inset p-4">
+        <div className="flex min-h-0 flex-col gap-4 bg-surface-inset p-4 lg:overflow-y-auto">
           <div className="h-[38dvh] min-h-[220px] shrink-0">
             <DashboardPanel
               panel={draft}
@@ -387,6 +412,7 @@ const PanelEditorBody: React.FC<
                   {draft.queries.map((query, index) => (
                     <QueryRow
                       key={query.refId}
+                      only={draft.queries.length === 1}
                       query={query}
                       systemId={systemId}
                       systems={systems}
@@ -418,14 +444,14 @@ const PanelEditorBody: React.FC<
             </div>
           ) : (
             <p className="text-sm text-muted-foreground">
-              This visualization has no queries - configure it in the options on
-              the right.
+              This panel needs no query. Its title and options are all there is
+              to set.
             </p>
           )}
         </div>
 
         {/* Right: panel + visualization options */}
-        <div className="min-h-0 space-y-5 overflow-y-auto border-t border-border bg-card p-4 lg:border-l lg:border-t-0">
+        <div className="min-h-0 space-y-5 border-t border-border bg-card p-4 lg:overflow-y-auto lg:border-l lg:border-t-0">
           <FieldGroup title="Panel">
             <FormRow size="sm" label="Title">
               <Input
@@ -442,7 +468,7 @@ const PanelEditorBody: React.FC<
               hint={
                 chromeless
                   ? "Shown with the title on the dashboard."
-                  : "Shown as a tooltip in the panel header."
+                  : "Shown when you point at the info icon in the panel header."
               }
             >
               <Textarea
@@ -485,8 +511,18 @@ export const PanelEditor: React.FC<PanelEditorProps> = ({
   panel,
   onClose,
   ...rest
-}) => (
-  <Dialog open={panel !== null} onOpenChange={(open) => !open && onClose()}>
+}) => {
+  const confirm = useConfirm();
+  const dirty = useRef(false);
+  const onDirtyChange = useCallback((next: boolean) => {
+    dirty.current = next;
+  }, []);
+  const requestClose = async () => {
+    if (dirty.current && !(await confirm.confirmDiscard())) return;
+    onClose();
+  };
+  return (
+  <Dialog open={panel !== null} onOpenChange={(open) => !open && void requestClose()}>
     <DialogContent
       size="full"
       hideCloseButton
@@ -497,10 +533,12 @@ export const PanelEditor: React.FC<PanelEditorProps> = ({
         <PanelEditorBody
           key={panel.id}
           initial={panel}
-          onClose={onClose}
+          onClose={() => void requestClose()}
+          onDirtyChange={onDirtyChange}
           {...rest}
         />
       )}
     </DialogContent>
   </Dialog>
-);
+  );
+};

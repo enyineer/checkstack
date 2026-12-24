@@ -11,6 +11,7 @@ import { DashboardsApi } from "@checkstack/dashboards-common";
 import {
   Button,
   EmptyState,
+  NoResultsState,
   PageLayout,
   QueryBoundary,
   SearchInput,
@@ -135,9 +136,10 @@ export const DashboardsListPage: React.FC = () => {
                 className="max-w-sm"
               />
               {groups.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  No dashboards match “{search}”.
-                </p>
+                <NoResultsState
+                  resource="dashboards"
+                  onClear={() => setSearch("")}
+                />
               ) : (
                 groups.map((group) => (
                   <section

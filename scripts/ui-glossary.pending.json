@@ -75,23 +75,6 @@
       "baseline": 1
     }
   },
-  "W2-H": {
-    "core/dashboards-frontend/src/pages/ExploreQueryPage.tsx": {
-      "instance": 1
-    },
-    "core/embed-common/src/capabilities.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/rpc-contract.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/settings.ts": {
-      "entity": 1
-    },
-    "core/embed-common/src/widget-surface-settings.ts": {
-      "entity": 2
-    }
-  },
   "W2-I": {
     "core/status-page-backend/src/ai/draft-validation.ts": {
       "resource": 1

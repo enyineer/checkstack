@@ -5,6 +5,7 @@ import {
   WALL_MAX_SERIES_PER_FRAME,
   WALL_MAX_TABLE_ROWS,
   WALL_MAX_TEXT_CHARS,
+  mergePoints,
   type DataFrame,
   type Panel,
   type TimeSeries,
@@ -24,26 +25,41 @@ function clip(text: string): string {
     : text;
 }
 
-/** Evenly thin `points` to at most `max`, always keeping the first and last. */
-export function thinPoints<T>({
-  points,
-  max,
+/**
+ * The series a wall frame keeps. The "Other" series stands for many, so it is
+ * never the one that is cut.
+ */
+function keptSeries({ series }: { series: readonly TimeSeries[] }): TimeSeries[] {
+  if (series.length <= WALL_MAX_SERIES_PER_FRAME) return [...series];
+  const other = series.filter((s) => s.otherCount !== undefined);
+  const own = series.filter((s) => s.otherCount === undefined);
+  return [...own.slice(0, Math.max(0, WALL_MAX_SERIES_PER_FRAME - other.length)), ...other];
+}
+
+/** The frame's own notice, plus the sentence for what the wall cut. */
+function withCut({
+  notice,
+  kept,
+  total,
+  things,
 }: {
-  points: readonly T[];
-  max: number;
-}): T[] {
-  if (points.length <= max) return [...points];
-  if (max <= 1) return points.slice(-1);
-  const out: T[] = [];
-  const step = (points.length - 1) / (max - 1);
-  for (let i = 0; i < max; i++) out.push(points[Math.round(i * step)]);
-  return out;
+  notice: string | undefined;
+  kept: number;
+  total: number;
+  things: string;
+}): { notice?: string } {
+  const parts = [
+    ...(notice === undefined ? [] : [notice]),
+    ...(kept < total ? [`This screen shows ${kept} of ${total} ${things}.`] : []),
+  ];
+  return parts.length === 0 ? {} : { notice: parts.join(" ") };
 }
 
 /**
  * Bound a reader's frames to the wall limits: series, points per series,
- * table rows, log entries and the length of every text. Returns whether
- * anything was cut, so the panel can say so. A reader may return more than the
+ * table rows, log entries and the length of every text. What is cut is said in
+ * the frame's notice, which the panel shows under its content; merged points are
+ * not a cut (totals stay exact, see `mergePoints`). A reader may return more than the
  * wall serves; this is the one place that enforces the cap.
  */
 export function boundFrames({ frames }: { frames: readonly DataFrame[] }): {
@@ -53,17 +69,22 @@ export function boundFrames({ frames }: { frames: readonly DataFrame[] }): {
   let truncated = false;
   const bounded = frames.map((frame): DataFrame => {
     if (frame.kind === "timeseries") {
-      const kept = frame.series.slice(0, WALL_MAX_SERIES_PER_FRAME);
+      const kept = keptSeries({ series: frame.series });
       if (kept.length < frame.series.length) truncated = true;
       return {
         kind: "timeseries",
-        series: kept.map((s): TimeSeries => {
-          const points = thinPoints({
-            points: s.points,
-            max: WALL_MAX_POINTS_PER_SERIES,
-          });
-          if (points.length < s.points.length) truncated = true;
-          return { ...s, name: clip(s.name), points };
+        series: kept.map(
+          (s): TimeSeries =>
+            mergePoints({
+              series: { ...s, name: clip(s.name) },
+              max: WALL_MAX_POINTS_PER_SERIES,
+            }),
+        ),
+        ...withCut({
+          notice: frame.notice,
+          kept: kept.length,
+          total: frame.series.length,
+          things: "series",
         }),
       };
     }
@@ -81,6 +102,12 @@ export function boundFrames({ frames }: { frames: readonly DataFrame[] }): {
             ]),
           ),
         ),
+        ...withCut({
+          notice: frame.notice,
+          kept: rows.length,
+          total: frame.rows.length,
+          things: "rows",
+        }),
       };
     }
     const entries = frame.entries.slice(0, WALL_MAX_LOG_ENTRIES);
@@ -92,7 +119,14 @@ export function boundFrames({ frames }: { frames: readonly DataFrame[] }): {
         message: clip(e.message),
         // Attributes can carry anything an application logged: never served.
         attributes: undefined,
+        omittedAttributes: undefined,
       })),
+      ...withCut({
+        notice: frame.notice,
+        kept: entries.length,
+        total: frame.entries.length,
+        things: "lines",
+      }),
     };
   });
   return { frames: bounded, truncated };

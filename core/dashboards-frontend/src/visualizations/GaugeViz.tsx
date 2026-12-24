@@ -15,10 +15,8 @@ import {
 import { GaugeOptionsSchema, parseOptions } from "../lib/viz-options";
 import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
-import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
-
-/** The most gauges one panel shows; the note under them counts the rest. */
-const MAX_GAUGES = 8;
+import { PanelNote } from "../components/PanelNote";
+import { GAUGE_ASPECT, MAX_GAUGES, PANEL_NOTE_PX, gaugeGrid } from "../lib/content-height";
 
 const SWEEP = 240; // degrees
 const START = 150; // degrees, measured clockwise from +x (SVG space)
@@ -45,6 +43,20 @@ function arcPath({
   const b = polar({ cx, cy, r, deg: START + to * SWEEP });
   const large = (to - from) * SWEEP > 180 ? 1 : 0;
   return `M ${a.x} ${a.y} A ${r} ${r} 0 ${large} 1 ${b.x} ${b.y}`;
+}
+
+/** Large, but never wider than the inside of the arc: a cut value is wrong. */
+export function gaugeFontSize({
+  size,
+  stroke,
+  chars,
+}: {
+  size: number;
+  stroke: number;
+  chars: number;
+}): number {
+  const inside = size - 4 * stroke;
+  return Math.max(9, Math.min(Math.max(12, size * 0.17), inside / (Math.max(1, chars) * 0.62)));
 }
 
 const SingleGauge: React.FC<{
@@ -104,7 +116,7 @@ const SingleGauge: React.FC<{
           textAnchor="middle"
           dominantBaseline="central"
           className="fill-foreground font-semibold tabular-nums"
-          style={{ fontSize: Math.max(12, size * 0.17) }}
+          style={{ fontSize: gaugeFontSize({ size, stroke, chars: text.length }) }}
         >
           {text}
         </text>
@@ -121,25 +133,24 @@ export const GaugeViz: React.FC<VisualizationProps> = ({ frames, options: raw, w
   const options = parseOptions({ schema: GaugeOptionsSchema, options: raw });
   const series = useMemo(() => collectSeries({ frames }), [frames]);
   if (series.length === 0) {
-    return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" />;
+    return <PanelMessage icon={<Gauge className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
   const names = seriesDisplayNames({ series });
   const shown = series.slice(0, MAX_GAUGES);
   const note = panelNote({ frames, drawn: shown.length });
   const room = height - (note === undefined ? 0 : PANEL_NOTE_PX);
-  const perRow = Math.max(1, Math.min(shown.length, Math.floor(width / 120)));
-  const rows = Math.ceil(shown.length / perRow);
+  const { columns, rows } = gaugeGrid({ count: shown.length, width });
   const labelSpace = shown.length > 1 ? 18 : 0;
   const size = Math.max(
     60,
-    Math.min(width / perRow - 8, ((room / rows - labelSpace) * 2) / 1.6, 320),
+    Math.min(width / columns - 8, (room / rows - labelSpace) / GAUGE_ASPECT, 320),
   );
 
   return (
     <div className="flex h-full w-full flex-col">
       <div className="flex min-h-0 w-full flex-1 flex-wrap items-center justify-center gap-x-2">
         {shown.map((s) => {
-          const value = reduceSeries({ points: s.points, reducer: options.reducer });
+          const value = reduceSeries({ series: s, reducer: options.reducer });
           const unit = options.unit === "none" ? s.unit : options.unit;
           return (
             <SingleGauge

@@ -17,12 +17,8 @@ import {
 import { StatOptionsSchema, parseOptions } from "../lib/viz-options";
 import { seriesDisplayNames, panelNote } from "../lib/series-names";
 import { PanelMessage } from "../components/option-fields";
-import { PANEL_NOTE_PX, PanelNote } from "../components/PanelNote";
-
-/** The most values one panel shows; the note under them counts the rest. */
-const MAX_STATS = 12;
-/** `gap-1` between the tiles. */
-const TILE_GAP_PX = 4;
+import { PanelNote } from "../components/PanelNote";
+import { MAX_STATS, PANEL_NOTE_PX, STAT_GAP_PX, statGrid } from "../lib/content-height";
 
 /** The sparkline's tone for a stored threshold color. */
 const SPARKLINE_TONE: Record<ThresholdColor, Tone> = {
@@ -63,17 +59,16 @@ export const StatViz: React.FC<VisualizationProps> = ({
   const series = useMemo(() => collectSeries({ frames }), [frames]);
 
   if (series.length === 0) {
-    return <PanelMessage icon={<Hash className="h-6 w-6" />} title="No data" />;
+    return <PanelMessage icon={<Hash className="h-6 w-6" />} title="No data" description="Nothing was recorded in this time range." />;
   }
 
   const names = seriesDisplayNames({ series });
   const shown = series.slice(0, MAX_STATS);
   const note = panelNote({ frames, drawn: shown.length });
   const gridHeight = height - (note === undefined ? 0 : PANEL_NOTE_PX);
-  const columns = Math.min(shown.length, Math.max(1, Math.floor(width / 140)));
-  const rowsCount = Math.ceil(shown.length / columns);
-  const cellW = (width - (columns - 1) * TILE_GAP_PX) / columns;
-  const cellH = (gridHeight - (rowsCount - 1) * TILE_GAP_PX) / rowsCount;
+  const { columns, rows: rowsCount } = statGrid({ count: shown.length, width });
+  const cellW = (width - (columns - 1) * STAT_GAP_PX) / columns;
+  const cellH = (gridHeight - (rowsCount - 1) * STAT_GAP_PX) / rowsCount;
 
   return (
     <div className="flex h-full w-full flex-col">
@@ -86,7 +81,7 @@ export const StatViz: React.FC<VisualizationProps> = ({
       >
         {shown.map((s) => {
           const value = reduceSeries({
-            points: s.points,
+            series: s,
             reducer: options.reducer,
           });
           const unit = options.unit === "none" ? s.unit : options.unit;

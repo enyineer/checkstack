@@ -94,8 +94,8 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
     <div className="h-40">
       <PanelMessage
         icon={<PackageX className="h-6 w-6" />}
-        title="Widget not installed"
-        description="The plugin that provided this widget is not installed."
+        title="Panel not installed"
+        description="The plugin that provides this panel is not installed."
       />
     </div>
   );
@@ -135,13 +135,13 @@ export const WidgetPanel: React.FC<WidgetPanelProps> = ({
         <GripVertical className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" />
         <Icon className="h-3.5 w-3.5 shrink-0 text-primary" />
         <Subheading className="flex-1">
-          <span className="block truncate">{widget?.title ?? panel.title ?? "Widget"}</span>
+          <span className="block truncate">{widget?.title ?? panel.title ?? "Ready-made panel"}</span>
         </Subheading>
         <Badge
           variant="secondary"
           className="hidden px-1.5 py-0 text-xs @[16rem]:inline-flex"
         >
-          Widget
+          Ready-made
         </Badge>
         {onHeightModeChange && (
           <Tooltip
