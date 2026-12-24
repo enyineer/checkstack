@@ -194,8 +194,15 @@ for (const size of SIZES) {
       await expect(before).toBeVisible();
       await expect(after).toBeVisible();
       if (phone) {
-        const [top, bottom] = [await before.boundingBox(), await after.boundingBox()];
-        expect(bottom!.y).toBeGreaterThan(top!.y);
+        // Both at one moment: the chat may still be scrolling to the end.
+        const { top, bottom } = await page
+          .getByRole("listitem")
+          .filter({ hasText: "Runs every" })
+          .evaluate((row) => ({
+            top: row.querySelector("del")!.getBoundingClientRect().top,
+            bottom: row.querySelector("ins")!.getBoundingClientRect().top,
+          }));
+        expect(bottom).toBeGreaterThan(top);
       }
       await expect(page.getByRole("button", { name: "Apply" })).toBeVisible();
       await shoot({ page, name: `assistant-change-${size.name}` });

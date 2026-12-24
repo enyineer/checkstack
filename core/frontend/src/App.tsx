@@ -528,8 +528,10 @@ function AppChrome({ current }: { current: CurrentRoute }) {
                     whole page. Below lg the chain is unbounded (the document
                     scrolls); a page that marks itself `data-fill-height`
                     gets a definite height here (viewport minus the sticky
-                    top bar) so its inner panes scroll instead. */}
-                <div className="flex flex-1 lg:min-h-0 flex-col px-[var(--page-gutter)] pt-4 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))]">
+                    top bar) so its inner panes scroll instead. `flex-none`
+                    goes with it: the basis of `flex-1` wins over the height
+                    and, without a height above it, is the content's. */}
+                <div className="flex flex-1 lg:min-h-0 flex-col px-[var(--page-gutter)] pt-4 md:pt-5 w-full max-w-7xl mx-auto max-lg:[&:has([data-fill-height])]:h-[calc(100dvh-var(--shell-top-offset))] max-lg:[&:has([data-fill-height])]:flex-none">
                   <ShellBreadcrumbs />
                   {current.isSettings ? (
                     <SettingsShellHost>
