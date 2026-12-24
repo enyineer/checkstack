@@ -249,10 +249,10 @@ export async function flowEntries({
   for (const m of found.maintenances) {
     add({ name: `public-maintenance-${slug(m.status ?? "")}`, route: `/statuspage/view/acme/maintenance/${m.id}`, state: `Public status page: ${m.status} maintenance`, who: "anon", kind: "public", variants: D });
   }
-  const email = (value: string) => fill('input[aria-label="Email address"]', value);
+  const email = (value: string) => fill('#subscribe-email', value);
   const subscribe = press('button:text-is("Subscribe")');
   add({ name: "public-subscribe-invalid-email", route: page, state: "Subscribe form: an address that is not one", who: "anon", kind: "public", pre: seq(email("alex.example"), subscribe) });
-  add({ name: "public-subscribe-nothing-chosen", route: page, state: "Subscribe form: no kind of update chosen", who: "anon", kind: "public", pre: seq(email("alex@example.com"), uncheckAll) });
+  add({ name: "public-subscribe-nothing-chosen", route: page, state: "Subscribe form: no kind of update chosen", who: "anon", kind: "public", pre: seq(email("alex@example.com"), uncheckAll, subscribe) });
   add({ name: "public-subscribe-sent", route: page, state: "Subscribe form: sent", who: "anon", kind: "public", variants: D, pre: seq(email("visitor@example.com"), subscribe) });
   const links = { who: "anon" as const, kind: "public" as const, setup: () => resetSubscriberLinks({ databaseUrl, slug: SUBSCRIBE_PAGE_SLUG }) };
   for (const [action, tokens] of [["verify", [["valid", LINK_TOKENS.verify], ["used", LINK_TOKENS.used], ["unknown", LINK_TOKENS.unknown]]], ["unsubscribe", [["valid", LINK_TOKENS.unsubscribe], ["used", LINK_TOKENS.used], ["unknown", LINK_TOKENS.unknown]]]] as const) {
