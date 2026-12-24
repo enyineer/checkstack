@@ -108,6 +108,7 @@ Every frontend slot, grouped by plugin. Each plugin heading links to the page wi
 
 ### [telemetry](/checkstack/developer-guide/reference/extension-catalog/telemetry/)
 
+- `telemetry.create-stream` (`@checkstack/telemetry-common`): The "New log stream" dialog, for a page that needs a stream but does not own one (the source editor).
 - `telemetry.signals-explorer.tab` (`@checkstack/telemetry-common`): One tab of the Signals explorer.
 - `telemetry.stream-system-links` (`@checkstack/telemetry-common`): The "Linked systems" section of a stream's Settings tab (log, metric and trace streams).
 

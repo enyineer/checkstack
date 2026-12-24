@@ -17,7 +17,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
-| **Explore** | Dashboards, Signals | `/dashboards`, `/signals` |
+| **Explore** | Dashboards, Logs and metrics | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
@@ -121,7 +121,7 @@ Every dashboard you can view, grouped by system with global dashboards first (`/
 
 ### Logs and metrics
 
-Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/).
+Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/).
 
 ## Automations
 
