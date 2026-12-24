@@ -30,7 +30,8 @@ export async function ensureDialogData({ client, databaseUrl }: { client: Checks
   };
   const user = async (email: string): Promise<string> => {
     const [found] = await rows(`select id from plugin_auth."user" where email = $1`, [email]);
-    return String(found?.id);
+    if (found === undefined) throw new Error(`The seed has no user ${email}.`);
+    return String(found.id);
   };
   try {
     const alex = await user("alex@acme.dev");

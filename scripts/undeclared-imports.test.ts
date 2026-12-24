@@ -127,6 +127,18 @@ describe("findUnusedWorkspaceDependencies", () => {
     expect(unused.map((entry) => entry.packageName)).toEqual(["@checkstack/phantom-dev"]);
   });
 
+  it("counts a source read by a path into the package's folder as use", () => {
+    const unused = findUnusedWorkspaceDependencies({
+      manifest: { ...manifest, devDependencies: {} },
+      files: [
+        ...files,
+        { path: "core/self/src/seed/a.ts", source: 'import { y } from "../../../phantom/src/y.ts";' },
+      ],
+      referenceText: "",
+    });
+    expect(unused).toEqual([]);
+  });
+
   it("counts a mention in a tsconfig, tool config or package script as use", () => {
     const unused = findUnusedWorkspaceDependencies({
       manifest: { ...manifest, scripts: { gen: "bun run @checkstack/phantom-dev/gen" } },

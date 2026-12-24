@@ -1,4 +1,5 @@
 import { builtinModules } from "node:module";
+import path from "node:path";
 import ts from "typescript";
 
 /**
@@ -118,8 +119,8 @@ export interface UnusedWorkspaceDependency {
  * hides the real dependency direction, and (for a frontend or platform
  * package) can pull a more specific package into the wrong layer.
  *
- * A dependency counts as used when a source file imports it, or when it is
- * named by a non-source reference: a package.json script, a tsconfig, or a
+ * A dependency counts as used when a source file imports it (by name, or
+ * by a path into its folder), or when it is named by a non-source reference: a package.json script, a tsconfig, or a
  * tool config file. A package that ships a CLI `bin` is a toolchain dependency
  * and is exempt, as is a devDependency that mirrors a peerDependency. `referenceText` is the concatenated text of those.
  */
@@ -140,6 +141,13 @@ export function findUnusedWorkspaceDependencies({
     for (const specifier of importSpecifiersOf({ source: file.source })) {
       const packageName = packageNameOf({ specifier });
       if (packageName !== undefined) imported.add(packageName);
+      // A source read by path ("../../../foo-backend/src/x.ts") needs the
+      // dependency too: the typecheck reference is generated from it.
+      if (specifier.startsWith("../")) {
+        const target = path.posix.join(path.posix.dirname(file.path), specifier);
+        const folder = /^(?:core|plugins)\/([^/]+)\//.exec(target)?.[1];
+        if (folder !== undefined) imported.add(`@checkstack/${folder}`);
+      }
     }
   }
   const scripts = Object.values(manifest.scripts ?? {}).join("\n");
