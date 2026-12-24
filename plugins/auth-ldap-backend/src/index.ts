@@ -69,7 +69,7 @@ const _ldapConfigV1 = z.object({
     .describe("LDAP search filter, {0} will be replaced with username"),
   usernameAttribute: configString({})
     .default("uid")
-    .describe("LDAP attribute to match against login username"),
+    .describe("The LDAP attribute that holds the username people sign in with."),
   attributeMapping: z
     .object({
       email: configString({})
@@ -134,7 +134,7 @@ const _ldapConfigV2 = z.object({
     .describe("LDAP search filter, {0} will be replaced with username"),
   usernameAttribute: configString({})
     .default("uid")
-    .describe("LDAP attribute to match against login username"),
+    .describe("The LDAP attribute that holds the username people sign in with."),
   attributeMapping: z
     .object({
       email: configString({})
@@ -207,7 +207,7 @@ const ldapConfigV3 = z.object({
   usernameAttribute: configString({})
     .max(128)
     .default("uid")
-    .describe("LDAP attribute to match against login username"),
+    .describe("The LDAP attribute that holds the username people sign in with."),
   attributeMapping: z
     .object({
       email: configString({})
@@ -331,7 +331,7 @@ const LDAP_FORM_SECTIONS = [
       {
         id: "users",
         title: "User lookup",
-        description: "Where users live, how a login name is found, and what happens on login.",
+        description: "Where people are in the directory, how a username is found, and what happens when somebody signs in.",
       },
       {
         id: "groups",
@@ -378,7 +378,7 @@ const ldapConfigV5 = defineForm(
     }),
     usernameAttribute: field.ui(ldapV4Shape.usernameAttribute, {
       label: "Username attribute",
-      description: "LDAP attribute to match against login username",
+      description: "The LDAP attribute that holds the username people sign in with.",
       placeholder: "uid",
       section: "users",
     }),
@@ -388,13 +388,13 @@ const ldapConfigV5 = defineForm(
       section: "users",
     }),
     autoCreateUsers: field.ui(ldapV4Shape.autoCreateUsers, {
-      label: "Create users on first login",
-      description: "Automatically create users on first login",
+      label: "Create users when they first sign in",
+      description: "Somebody from the directory gets an account here when they sign in for the first time.",
       section: "users",
     }),
     autoUpdateUsers: field.ui(ldapV4Shape.autoUpdateUsers, {
-      label: "Update users on every login",
-      description: "Update user attributes on each login",
+      label: "Update users whenever they sign in",
+      description: "Takes over the name and email from the directory whenever somebody signs in.",
       section: "users",
     }),
     groupMapping: field.ui(ldapV4Shape.groupMapping, {
@@ -526,7 +526,7 @@ const ldapStrategy: AuthStrategy<LdapConfig> = {
   id: "ldap",
   kind: "external",
   label: "LDAP",
-  description: "Authenticate using LDAP directory",
+  description: "People sign in with their company directory account.",
   icon: "Network",
   category: "directory",
   order: 30,

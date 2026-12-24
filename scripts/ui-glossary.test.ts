@@ -34,8 +34,8 @@ const EXCEPTIONS: readonly Exception[] = [
   },
   {
     file: "core/backend-api/src/script-sandbox/wrapper.ts",
-    words: ["namespace"],
-    reason: "Linux namespaces, in the report for the person who sets up the sandbox.",
+    words: ["namespace", "confinement"],
+    reason: "Linux namespaces and what they confine, in the report for the person who sets up the server.",
   },
   {
     file: "core/common/src/capabilities.ts",
@@ -53,6 +53,16 @@ const EXCEPTIONS: readonly Exception[] = [
     reason: "Errors for the author of a plugin about the zod schema of a result.",
   },
   {
+    file: "plugins/backstage-common/src/import-provider.ts",
+    words: ["namespace"],
+    reason: "The namespace of a Backstage component: the name of the field in Backstage, which the admin copies.",
+  },
+  {
+    file: "plugins/backstage-frontend/src/components/ImportPreview.tsx",
+    words: ["namespace"],
+    reason: "The provider's Namespaces field, named as on its form and in Backstage.",
+  },
+  {
     file: "core/ui/src/components/SchemaViewer/SchemaTree.tsx",
     words: ["object"],
     reason: "The type name in a JSON schema, which this component shows.",
@@ -66,6 +76,11 @@ const EXCEPTIONS: readonly Exception[] = [
     file: "core/ui/src/components/CodeEditor/scriptContext.ts",
     words: ["login"],
     reason: "The login shell of a Unix user ($SHELL), in the help of the script editor.",
+  },
+  {
+    file: "core/telemetry-frontend/src/lib/push-snippets.logic.ts",
+    words: ["collector"],
+    reason: "OpenTelemetry Collector is the name of a product.",
   },
   {
     file: "docs/src/content/docs/user-guide/guides/ship-logs.md",
@@ -91,6 +106,16 @@ const EXCEPTIONS: readonly Exception[] = [
     file: "plugins/healthcheck-kubernetes-backend/src/workload-collector.ts",
     words: ["namespace", "pod", "replica"],
     reason: "The names Kubernetes itself uses; the reader looks for them.",
+  },
+  {
+    file: "plugins/auth-saml-backend/src/index.ts",
+    words: ["entity"],
+    reason: "Entity ID is the name of the field in the SAML standard and in every identity provider.",
+  },
+  {
+    file: "plugins/auth-saml-backend/src/test-connection.ts",
+    words: ["entity"],
+    reason: "Entity ID is the name of the field in the SAML standard and in every identity provider.",
   },
 ];
 

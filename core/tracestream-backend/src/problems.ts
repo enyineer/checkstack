@@ -57,7 +57,7 @@ export function traceSpikeProblemReport({
     severity: "warning",
     title: `Error spike in trace stream ${stream.name}`,
     summary:
-      `Trace stream **${stream.name}** recorded ${errorSpanCount} error spans in one minute ` +
+      `Trace stream **${stream.name}** recorded ${errorSpanCount} failed steps in one minute ` +
       `(usual bar: ${threshold}).`,
     evidence: { streamName: stream.name, ...detail.data },
     story: traceSpikeProblemStory({

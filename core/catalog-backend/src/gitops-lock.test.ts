@@ -149,7 +149,7 @@ describe("catalog GitOps lock", () => {
           });
           expect(error?.code).toBe("FORBIDDEN");
           expect(error?.message).toBe(
-            `${kind} is managed by GitOps and cannot be modified manually.`,
+            `${kind} is managed in Git. Change it in the repository.`,
           );
           expect(lock.isLocked).toHaveBeenCalledWith({
             kind,
@@ -167,7 +167,7 @@ describe("catalog GitOps lock", () => {
           });
           // Anything but the lock refusal: here the handler ran far enough to
           // hit the failing database.
-          expect(error?.message ?? "").not.toContain("managed by GitOps");
+          expect(error?.message ?? "").not.toContain("managed in Git");
           expect(lock.isLocked).toHaveBeenCalledWith({
             kind,
             entityId: entry.entityId,

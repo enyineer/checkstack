@@ -278,7 +278,7 @@ describe("explainRuleHeld and explainCapability", () => {
       ruleId: "anything.at.all",
     });
     expect(out.allowed).toBe(true);
-    expect(out.sources[0]!.detail).toContain("every permission");
+    expect(out.sources[0]!.detail).toContain("allows everything");
   });
 
   it("a higher level grants the lower one", () => {
@@ -583,7 +583,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
     const out = explain(guest);
     expect(out.allowed).toBe(false);
     const text = textOf(out);
-    expect(out.missing?.cheapestFix).toContain("Guest access");
+    expect(out.missing?.cheapestFix).toContain("Settings > Visitors");
     expect(out.missing?.cheapestFix).toContain("View incidents");
     expect(out.missing?.cheapestFix).toContain("Status overview");
     expect(text).not.toContain("custom role");
@@ -591,7 +591,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
     expect(text).not.toContain("Assign");
     expect(text).not.toContain("No role of");
     expect(text).not.toContain(RULE);
-    expect(out.summary).toContain("Guest access does not include");
+    expect(out.summary).toContain("is not turned on for visitors");
   });
 
   it("keeps rule ids in the Advanced detail only", () => {
@@ -608,8 +608,8 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
       ...context,
       capability: { ...context.capability!, publicSafe: false },
     });
-    expect(out.missing?.options[0]!.label).toBe("Not available to guests");
-    expect(out.missing?.cheapestFix).toContain("not guest-safe");
+    expect(out.missing?.options[0]!.label).toBe("Not possible for visitors");
+    expect(out.missing?.cheapestFix).toContain("Only people who are signed in");
   });
 
   it("a guest on a private object is told it can never reach it", () => {
@@ -632,7 +632,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
       (o) => o.label === "Give a role that includes it",
     );
     expect(roleOption?.detail).toContain("Alice");
-    expect(roleOption?.detail).toContain("Viewer preset");
+    expect(roleOption?.detail).toContain("Viewer role");
     expect(textOf(out)).not.toContain(RULE);
     expect(out.summary).toContain("has no role that includes");
   });
@@ -640,7 +640,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
   it("an application reads like a user, never like a guest", () => {
     const out = explain(principal({ type: "application", label: "Application ci" }));
     expect(textOf(out)).toContain("Application ci");
-    expect(textOf(out)).not.toContain("Guest access");
+    expect(textOf(out)).not.toMatch(/visitor|guest/i);
   });
 
   it("a role is told to add the capability to itself", () => {
@@ -679,7 +679,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
       guestPresets: ["Status overview"],
     });
     expect(out.allowed).toBe(false);
-    expect(out.missing?.cheapestFix).toContain("Guest access");
+    expect(out.missing?.cheapestFix).toContain("Settings > Visitors");
     expect(out.missing?.cheapestFix).toContain("Status overview");
     expect(textOf(out)).not.toContain(RULE);
     expect(out.blockers[0]!.advanced).toContain(RULE);
@@ -696,7 +696,7 @@ describe("advice wording per principal kind (no raw rule ids, no impossible advi
         publicSafe: false,
       } as unknown as CapabilityDefinition,
     });
-    expect(out.missing?.cheapestFix).toContain("Responder preset");
+    expect(out.missing?.cheapestFix).toContain("Responder role");
     expect(out.missing?.cheapestFix).not.toContain("incident.incident.operate");
   });
 });

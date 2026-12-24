@@ -38,8 +38,8 @@ export const gitopsSettingsPage = defineSettingsPage({
       id: "status",
       label: "Sync status",
       description:
-        "Which objects are managed by GitOps and orphans waiting for a decision.",
-      keywords: ["provenance", "orphans", "managed by git"],
+        "What Checkstack created from Git, and what waits for your decision because its file is gone.",
+      keywords: ["provenance", "orphans", "managed in git", "removed files"],
       gate: { anyRule: [gitopsAccess.provider.manage] },
       aiTools: [
         "gitops.listProvenance",
@@ -70,7 +70,7 @@ export const gitopsSettingsPage = defineSettingsPage({
 });
 
 /**
- * Settings > Personal > Developer tools > Kind registry, contributed to the
+ * Settings > Personal > Developer tools > GitOps file reference, contributed to the
  * api-docs plugin's `developer` page. Owns its route
  * (`gitopsRoutes.routes.kinds`); its body is the frontend's section `load`.
  */
@@ -79,10 +79,10 @@ export const gitopsKindRegistrySection = defineSettingsSection({
   pluginId: pluginMetadata.pluginId,
   section: {
     id: "kind-registry",
-    label: "Kind registry",
+    label: "GitOps file reference",
     description:
-      "Every kind GitOps understands: what it is, a full example, every field, and a validator for your YAML.",
-    keywords: ["kinds", "schema", "yaml", "apiVersion"],
+      "How to write files for GitOps: every kind with an example and all its fields, and a check for your YAML.",
+    keywords: ["kinds", "kind registry", "schema", "yaml", "apiVersion", "manifest"],
     gate: { anyRule: [gitopsAccess.kinds.read] },
     route: {
       key: "kinds",

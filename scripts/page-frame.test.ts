@@ -145,10 +145,6 @@ describe("two pages never share a name (DEF-77)", () => {
 describe("where to go is a link, not a text (GH-31)", () => {
   /** Files that still write the way as text, with the batch that changes them. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/auth-frontend/src/components/ConnectAiAgentCard.tsx": "W2-O",
-    "core/auth-frontend/src/components/link-by-code.logic.ts": "W2-O",
-    "core/auth-frontend/src/components/sign-in-methods.logic.ts": "W2-O",
-    "core/telemetry-frontend/src/pages/signals/SignalsPage.tsx": "W2-G",
   };
   const ALLOWED: Readonly<Record<string, string>> = {
     "core/triage-frontend/src/pages/PublicWallPage.tsx":
@@ -184,11 +180,6 @@ describe("where to go is a link, not a text (GH-31)", () => {
 describe("the create button has one place (X-3)", () => {
   /** Files with a create button elsewhere, with the batch that moves it. */
   const REMAINING: Readonly<Record<string, string>> = {
-    "core/auth-frontend/src/components/ApplicationsTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/RolesTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/TeamsTab.tsx": "W2-O",
-    "core/auth-frontend/src/components/UsersTab.tsx": "W2-O",
-    "core/gitops-frontend/src/components/ProviderList.tsx": "W2-L",
   };
   /** Buttons that create a part of what is on the screen, not the page's object. */
   const ALLOWED: Readonly<Record<string, string>> = {
@@ -198,6 +189,8 @@ describe("the create button has one place (X-3)", () => {
       "One card of the system page; the page's own action is the system's.",
     "core/notification-frontend/src/components/team/TeamChannelsSection.tsx":
       "One card of a team's page, beside its members and grants.",
+    "core/telemetry-frontend/src/components/CreateStreamButton.tsx":
+      "Creates the missing stream from an empty state or the stream picker of a source.",
     "core/telemetry-frontend/src/components/StreamSourcesSection.tsx":
       "One card of a stream's page; the stream is the page's object.",
     "core/secrets-frontend/src/components/SecretCreate.tsx":

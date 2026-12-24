@@ -9,11 +9,11 @@ Checkstack can act as a Model Context Protocol (MCP) server, so an AI client suc
 
 You need an account that can manage authentication strategies (`auth.strategies.manage`, part of the admin role).
 
-1. Open **Settings > Organization > Sign-in** and select the **MCP server** tab (`/settings/sign-in/mcp`).
-2. Turn on **Enable MCP server**.
-3. Turn on **Allow dynamic client registration** if your clients should register themselves (Claude Code and Claude Desktop do). Leave **Registrations per IP** and **Rate-limit window** at their defaults unless many people register from one address.
-4. Choose **Maximum write tools (ceiling)**: **None** keeps every connection read-only, **Non-destructive** also allows creating and updating, and **All** (the default) also allows deleting and revoking. This is the most any client may change; the user picks the level for each connection when they approve it. Each client still asks you to approve a change.
-5. Click **Save**. The status badge switches to **Enabled** and the **Connect a client** card shows your endpoint, for example `https://checkstack.example.com/api/ai/mcp`, and the compact endpoint for clients that load every tool up front (see [Keep the client's context small](#keep-the-clients-context-small)).
+1. Open **Settings > Organization > AI tools** (`/settings/ai-tools`).
+2. Turn on **Let AI tools connect**.
+3. Turn on **Let AI tools register themselves** if your clients should do that (Claude Code and Claude Desktop do). Leave **Registrations per address** and **Counting window** under **Advanced** as they are unless many people register from one address.
+4. Choose **Most an AI tool may change**: **Nothing** keeps every connection read-only, **Create and change** also allows creating and updating, and **Everything, also delete** (the default) also allows deleting and revoking. This is the most any client may change; the user picks the level for each connection when they approve it. Each client still asks you to approve a change.
+5. Click **Save changes**. The **Connect an AI tool** section then shows your address, for example `https://checkstack.example.com/api/ai/mcp`, and the short address for clients that load every tool up front (see [Keep the client's context small](#keep-the-clients-context-small)).
 
 Saving applies to every replica of a multi-pod deployment, no restart needed.
 
@@ -22,7 +22,7 @@ Saving applies to every replica of a multi-pod deployment, no restart needed.
 
 ## Connect your agent
 
-You do not need to be an admin to connect your own agent. Once the server is enabled, open your **Profile** in Checkstack (**Settings > Personal > Profile**) and find the **Connect an AI agent** section. It shows your instance's endpoint and the exact setup for each client below, ready to copy. The examples here use `https://checkstack.example.com/api/ai/mcp`; replace it with your endpoint.
+You do not need to be an admin to connect your own agent. Once the server is enabled, open your **Profile** in Checkstack (**Settings > Personal > Profile**) and find the **Connect an AI tool** section. It shows your instance's endpoint and the exact setup for each client below, ready to copy. The examples here use `https://checkstack.example.com/api/ai/mcp`; replace it with your endpoint.
 
 Every client signs in the same way. When it first connects, it opens a browser window:
 
@@ -97,14 +97,14 @@ https://checkstack.example.com/api/ai/mcp?toolset=compact
 
 The compact toolset lists only a few core tools. The agent finds the rest with `ai_findTools` and calls them through `ai_callTool` (reads) or `ai_callWriteTool` (changes), so it can still do everything, with the same access and approvals. Your client asks you to approve `ai_callWriteTool` calls like any other change.
 
-Claude Code loads tool definitions only when it needs them, so it works best with the plain endpoint. Use the compact toolset for Claude on the web and desktop, opencode, Codex, VS Code, and any other client whose context fills up as soon as you connect Checkstack. The **Connect an AI agent** section on your Profile already gives each client the right URL, and the **MCP server** settings tab shows both endpoints.
+Claude Code loads tool definitions only when it needs them, so it works best with the plain endpoint. Use the compact toolset for Claude on the web and desktop, opencode, Codex, VS Code, and any other client whose context fills up as soon as you connect Checkstack. The **Connect an AI tool** section on your Profile already gives each client the right URL, and **Settings > Organization > AI tools** shows both addresses.
 
 ## What the client can access
 
 - Access is the intersection of the granted scopes and your own access rules, re-checked on every call. If an admin removes one of your roles, the client loses that access immediately.
-- Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The write level you pick on the consent screen caps what the connection can change (read-only, non-destructive, or all), and the admin **Maximum write tools (ceiling)** caps that again: the connection gets the lower of the two. A token that only has the read scope never sees tools that change data.
+- Reads run as soon as the client asks. Changes run when you approve them in your client, and are recorded in the AI audit log as coming from MCP. The write level you pick on the consent screen caps what the connection can change (read-only, non-destructive, or all), and the admin setting **Most an AI tool may change** caps that again: the connection gets the lower of the two. A token that only has the read scope never sees tools that change data.
 - The client also offers your AI skills as prompts and the documentation as resources.
-- Turning **Enable MCP server** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
+- Turning **Let AI tools connect** off cuts off every connected client at once (their tokens stop working) and stops new sign-ins. Turning it back on restores clients whose tokens have not expired.
 
 ## Token lifetimes
 
@@ -112,12 +112,12 @@ A client holds a short-lived access token and a refresh token. By default the ac
 
 A client that requested `offline_access` keeps its refresh token after you sign out of the browser you approved it in. Without `offline_access`, the client's tokens end with that browser session.
 
-To change the lifetimes, set **Access token lifetime (minutes)** (5 to 1440) and **Refresh token lifetime (days)** (up to 365) on the **MCP server** tab and click **Save**. New lifetimes apply to tokens issued after saving.
+To change the lifetimes, set **Access lifetime** (5 minutes to 24 hours) and **Stay-connected lifetime** (1 hour to 365 days) under **Advanced** on the **AI tools** page and click **Save changes**. New lifetimes apply to tokens issued after saving.
 
 ## Disconnect a client
 
-- **Yourself:** open your **Profile**, find the client under **Sessions and connected apps**, and click **Revoke**. Its access and refresh tokens stop working immediately.
-- **For everyone (admins):** delete the client in the **Connected clients** table on the **MCP server** tab.
+- **Yourself:** open your **Profile**, find the client under **Sessions and connected apps**, and click **Disconnect**. Its access and refresh tokens stop working immediately.
+- **For everyone (admins):** delete the client in the **Connected clients** table on the **AI tools** page.
 
 See [Manage sessions and connected apps](/checkstack/user-guide/guides/manage-sessions-and-connected-apps/) for details.
 

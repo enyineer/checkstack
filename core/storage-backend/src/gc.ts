@@ -163,21 +163,21 @@ export async function runNamespaceGc({
   if (!definition) {
     return empty({
       namespace,
-      reason: "The namespace is not registered on this instance.",
+      reason: "The feature that stored these files is not installed, so nothing was deleted.",
     });
   }
   if (!definition.listReferenced) {
     return empty({
       namespace,
       reason:
-        "The feature did not say what it references, so nothing is deleted.",
+        "This feature does not say which files it still uses, so nothing was deleted.",
     });
   }
   const lock = await deps.advisoryLock.tryAcquire(`storage.gc:${namespace}`);
   if (!lock) {
     return empty({
       namespace,
-      reason: "A clean-up of this namespace is already running.",
+      reason: "A clean-up is already running.",
     });
   }
   try {
@@ -192,7 +192,7 @@ export async function runNamespaceGc({
         }),
       });
     } catch (error) {
-      const reason = `Could not read what the feature references (${extractErrorMessage(error)}); nothing was deleted.`;
+      const reason = `Could not find out which files are still in use, so nothing was deleted: ${extractErrorMessage(error)}`;
       deps.logger.error(`Storage clean-up of ${namespace}: ${reason}`);
       return empty({ namespace, reason });
     }

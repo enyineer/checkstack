@@ -32,9 +32,9 @@ describe("formatBaselinePercent", () => {
 describe("describeSamplingPolicy", () => {
   it("describes the default policy: errors kept, slow kept, baseline sampled", () => {
     const lines = describeSamplingPolicy(base);
-    expect(lines[0]).toContain("error span is kept");
+    expect(lines[0]).toBe("Every trace with an error is kept.");
     expect(lines.some((l) => l.includes("slower than 1 s are kept"))).toBe(true);
-    expect(lines.some((l) => l.includes("1% of the remaining"))).toBe(true);
+    expect(lines.some((l) => l.includes("1% of the other traces"))).toBe(true);
   });
 
   it("reflects disabled error retention and disabled slow rule", () => {
@@ -44,9 +44,9 @@ describe("describeSamplingPolicy", () => {
       slowTraceThresholdMs: null,
       baselineSampleRate: 0,
     });
-    expect(lines[0]).toContain("not specially retained");
+    expect(lines[0]).toBe("A trace with an error is treated like any other.");
     expect(lines.some((l) => l.includes("slower than"))).toBe(false);
-    expect(lines.some((l) => l.includes("None of the remaining"))).toBe(true);
+    expect(lines.some((l) => l.includes("No other trace"))).toBe(true);
   });
 
   it("mentions the hourly ceiling when set", () => {
@@ -54,7 +54,7 @@ describe("describeSamplingPolicy", () => {
       ...base,
       maxRetainedTracesPerHour: 5000,
     });
-    expect(lines.some((l) => l.includes("5,000 traces are retained per hour"))).toBe(
+    expect(lines.some((l) => l.includes("5,000 traces are kept in full per hour"))).toBe(
       true,
     );
   });

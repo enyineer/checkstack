@@ -84,15 +84,17 @@ function EndpointRow({
   return (
     <Disclosure
       variant="row"
+      // Beside the badges, the name of a call shrank to a letter on a phone.
+      stackTrailing
       open={open}
       onOpenChange={onToggle}
       label={
-        <>
+        <span className="flex min-w-0 flex-1 items-center gap-2">
           <MethodChip method={endpoint.method} />
           <span className="flex min-w-0 flex-1 flex-col">
             <code
               className={cn(
-                "truncate font-mono text-sm font-medium",
+                "font-mono text-sm font-medium [overflow-wrap:anywhere] sm:truncate",
                 endpoint.deprecated && "line-through decoration-1",
               )}
             >
@@ -102,7 +104,7 @@ function EndpointRow({
               {endpoint.summary}
             </span>
           </span>
-        </>
+        </span>
       }
       trailing={
         <>

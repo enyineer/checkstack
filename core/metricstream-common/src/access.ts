@@ -19,11 +19,11 @@ export const metricstreamResource = defineResource({
   labelPlural: "Metric streams",
   levels: {
     read: {
-      description: "Read metric streams, metrics, series, buckets and events",
+      description: "See metric streams with their metrics and events",
     },
     manage: {
       description:
-        "Manage metric streams, their system links and caps/retention settings",
+        "Create, change and delete metric streams, with their linked systems and limits",
     },
   },
 });

@@ -61,10 +61,10 @@ describe("ExplainAccessLink", () => {
       />,
     );
     fireEvent.click(screen().getByRole("button", { name: /Why can't I\?/ }));
-    expectPresent(screen().getByText("Denied"));
+    expectPresent(screen().getByText("Not allowed"));
     expectPresent(screen().getByText("You cannot respond to incidents."));
     expectPresent(screen().getByText("No role grants it."));
     expectPresent(screen().getByText("Ask an admin to give you Responder."));
-    expectPresent(screen().getByText('Hold the capability "Respond to incidents"'));
+    expectPresent(screen().getByText("Respond to incidents"));
   });
 });

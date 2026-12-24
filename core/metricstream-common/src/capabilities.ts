@@ -20,7 +20,7 @@ export const metricstreamCapabilities = defineCapabilities({
       scopedBy: { type: "catalog.system", via: "systemIds" },
     },
     edit: {
-      title: "Build metric streams",
+      title: "Manage metric streams",
       description:
         "Create, change and delete metric streams and their limits, and link streams to systems.",
       level: "edit",

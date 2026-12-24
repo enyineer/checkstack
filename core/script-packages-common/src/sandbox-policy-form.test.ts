@@ -87,3 +87,46 @@ describe("parseSandboxAllowList", () => {
     expect(parseSandboxAllowList(undefined)).toEqual([]);
   });
 });
+
+/** Every text a reader sees on the form: section titles, labels, help and choices. */
+function textsOf(node: unknown, key = ""): string[] {
+  if (typeof node === "string") {
+    return /^(title|label|description|x-label|x-description|placeholder)$/.test(key) ? [node] : [];
+  }
+  if (Array.isArray(node)) return node.flatMap((entry) => textsOf(entry, key));
+  if (node === null || typeof node !== "object") return [];
+  return Object.entries(node).flatMap(([name, value]) => textsOf(value, name));
+}
+
+describe("script safety speaks the language of its reader", () => {
+  const JARGON =
+    /\b(sandbox\w*|egress|confine\w*|caps?|capped|privileges?|allow-?list|deny|scratch|degrade|inherit|filesystem|cidr|layer|enforced?|process(es)?)\b/i;
+
+  const texts = [
+    ...textsOf(sandboxPolicyForm.toJsonSchema()),
+    ...textsOf(toJsonSchema(sandboxPolicySchema)),
+  ];
+
+  it("finds the texts it reads", () => {
+    expect(texts).toContain("Do not run the script");
+    expect(texts).toContain("Network access");
+    expect(texts).toContain("Its own temporary folder and the installed packages");
+    expect(texts).toContain("A user with fewer rights");
+    expect(texts).toContain("Leave a field empty for no limit.");
+    expect(JARGON.test("Resource caps")).toBe(true);
+  });
+
+  it("uses no word of a Linux administrator", () => {
+    expect(texts.filter((text) => JARGON.test(text))).toEqual([]);
+  });
+
+  it("keeps the stored values: only the words changed", () => {
+    const { properties } = sandboxPolicyForm.toJsonSchema() as {
+      properties: Record<string, { enum?: string[] }>;
+    };
+    expect(properties.onUnavailable?.enum).toEqual(["degrade", "fail"]);
+    expect(properties.networkMode?.enum).toEqual(["unrestricted", "deny", "allowlist"]);
+    expect(properties.filesystemMode?.enum).toEqual(["off", "scratch-only", "scratch-plus-ro"]);
+    expect(properties.privilegeMode?.enum).toEqual(["inherit", "drop-to-uid"]);
+  });
+});

@@ -37,7 +37,7 @@ export function createPostgresBackend({
         throw new StorageObjectTooLargeError({
           size,
           maxObjectBytes,
-          adapterName: "Postgres",
+          adapterName: "PostgreSQL",
         });
       }
       const accumulator = new Sha256Accumulator({ sha256, size });

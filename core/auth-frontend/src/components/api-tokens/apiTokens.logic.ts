@@ -9,21 +9,21 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** A token this close to its expiry is flagged "expires soon". */
 export const EXPIRES_SOON_DAYS = 7;
 
-/** PURE: the status chip of a token at `now`. */
+/** PURE: what needs attention about a token at `now`; nothing for one that simply works. */
 export function tokenStatusDisplay({
   token,
   now,
 }: {
   token: Pick<PersonalAccessToken, "status" | "expiresAt">;
   now: Date;
-}): { status: StatusOrNeutral; label: string } {
+}): { status: StatusOrNeutral; label: string } | undefined {
   if (token.status === "revoked") return { status: "neutral", label: "Revoked" };
   if (token.status === "expired") return { status: "down", label: "Expired" };
   const remainingDays = (token.expiresAt.getTime() - now.getTime()) / DAY_MS;
   if (remainingDays <= EXPIRES_SOON_DAYS) {
     return { status: "degraded", label: "Expires soon" };
   }
-  return { status: "up", label: "Active" };
+  return undefined;
 }
 
 /** PURE: active tokens first, then by newest. */
@@ -50,7 +50,7 @@ export const EXPIRY_CHOICES: readonly number[] = [
 /** PURE: validate the create form; returns an error message or undefined. */
 export function validateTokenName(name: string): string | undefined {
   const trimmed = name.trim();
-  if (trimmed === "") return "Enter a name, e.g. the script that uses it.";
+  if (trimmed === "") return "Enter a name.";
   if (trimmed.length > 100) return "Use at most 100 characters.";
   return undefined;
 }

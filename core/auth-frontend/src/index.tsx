@@ -44,6 +44,7 @@ import {
   pluginMetadata,
   profileSettingsPage,
   signInSettingsPage,
+  aiToolsSettingsPage,
 } from "@checkstack/auth-common";
 import { BUILTIN_FIELD_KINDS, PUBLIC_GATE, resolveRoute } from "@checkstack/common";
 import { ResourceField } from "./components/ResourceField";
@@ -277,7 +278,7 @@ export const authPlugin = createFrontendPlugin({
   displayNames: [
     {
       namespace: "resourceType",
-      noun: "resource type",
+      noun: "type",
       resolve: async ({ ids, client }) => {
         const { kinds } = await client(AuthContractApi).getResourceKinds.call({});
         const wanted = new Set(ids);
@@ -290,7 +291,7 @@ export const authPlugin = createFrontendPlugin({
     },
     {
       namespace: "accessRule",
-      noun: "access rule",
+      noun: "permission",
       resolve: async ({ ids, client }) => {
         const rules = await client(AuthContractApi).getAccessRules.call({});
         const wanted = new Set(ids);
@@ -407,6 +408,14 @@ export const authPlugin = createFrontendPlugin({
               default: m.RoleEditorPage,
             })),
         },
+      },
+      {
+        descriptor: aiToolsSettingsPage,
+        sectionLayout: "stack",
+        load: () =>
+          import("./components/AiToolsSettingsPage").then((m) => ({
+            default: m.AiToolsSettingsPage,
+          })),
       },
       {
         descriptor: signInSettingsPage,

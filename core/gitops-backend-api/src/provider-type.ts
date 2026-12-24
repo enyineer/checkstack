@@ -7,14 +7,24 @@ import type {
 } from "@checkstack/common";
 import type { Scraper, ScraperOptions } from "./scraper";
 
+/** An object a provider already manages, as a preview compares it. */
+export interface GitOpsManagedEntity {
+  /** `metadata.name` of its manifest. */
+  name: string;
+  /** `metadata.title` of its manifest, when it had one: the name people know. */
+  title?: string;
+  /** Whether the last sync applied exactly this manifest, so a sync would skip it. */
+  isUnchanged: (args: { content: string }) => boolean;
+}
+
 /**
  * The input of a provider type's `preview`: the same resolved runtime config a
- * sync run gets, plus the entity names this provider already manages, so the
- * type can compute a create / update / orphan plan without writing anything.
+ * sync run gets, plus the objects this provider already manages, so the type
+ * can compute a create / update / orphan plan without writing anything.
  */
 export interface GitOpsProviderPreviewArgs extends ScraperOptions {
-  /** Entity names (folded) this provider already owns, from its provenance. */
-  managedEntityNames: readonly string[];
+  /** The objects this provider already manages. */
+  managedEntities: readonly GitOpsManagedEntity[];
 }
 
 /**

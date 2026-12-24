@@ -40,7 +40,7 @@ import {
   resolveAndValidateHost,
   DEFAULT_EGRESS_DENY_CIDRS,
 } from "@checkstack/backend-api";
-import { type Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import {
   SCRAPE_TARGET_URL_SCHEMES,
   capScrapeSeries,
@@ -160,7 +160,7 @@ export async function executePrometheusPull({
       ...(lookupFn === undefined ? {} : { lookupFn }),
     });
   } catch (error) {
-    throw new ScrapeError(`scrape target rejected: ${String(error)}`);
+    throw new ScrapeError(`scrape target rejected: ${extractErrorMessage(error)}`);
   }
 
   // Bearer is a secret field: fetched JIT (never rides the pushed config).
@@ -207,7 +207,7 @@ export async function executePrometheusPull({
     if (controller.signal.aborted) {
       throw new ScrapeError("scrape aborted before completion");
     }
-    throw new ScrapeError(`scrape request failed: ${String(error)}`);
+    throw new ScrapeError(`scrape request failed: ${extractErrorMessage(error)}`);
   } finally {
     // The timer bounds the connect/fetch; the body read below is bounded by the
     // size cap, so clear the timer once the response resolves (matches core).

@@ -28,7 +28,7 @@ export const WithDisabledAndTooltip: Story = {
         kind="edit"
         name="Checkout API"
         disabled
-        title="Managed by GitOps"
+        title="Managed in Git. Change it in the repository."
         onClick={() => {}}
       />
       <RowAction kind="delete" name="Checkout API" onClick={() => {}} />

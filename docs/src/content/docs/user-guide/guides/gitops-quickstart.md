@@ -3,7 +3,7 @@ title: "GitOps quickstart"
 description: "Connect Checkstack to a Git repository, push a YAML descriptor for a system, and watch the reconciler create it from the file."
 ---
 
-GitOps lets you manage Checkstack resources as YAML files in a Git repository. Push a file, the reconciler picks it up on the next sync cycle, and the corresponding entity (system, health check, satellite, SLO, ...) appears or updates in Checkstack. Delete the file, the reconciler removes the entity (or orphans it, depending on policy).
+GitOps lets you manage Checkstack resources as YAML files in a Git repository. Push a file, the reconciler picks it up on the next sync cycle, and the corresponding entity (system, health check, satellite, SLO, ...) appears or updates in Checkstack. Delete the file, the reconciler removes the entity (or keeps it until you decide, depending on the deletion policy).
 
 This walkthrough connects Checkstack to a repo, adds a `kind: System` YAML descriptor, and confirms the reconciler created the system. For the full kind reference (every built-in kind, every extension, every field), see [GitOps kind reference](/checkstack/user-guide/reference/gitops-kinds/).
 
@@ -109,7 +109,7 @@ After the sync, the log shows a new entry for `payments-api`:
 - **Provenance** - the file path and commit SHA the entity was reconciled from.
 - **Status** - `applied` if the reconcile succeeded.
 
-Open **Systems** (`/systems`). The `Payments API` system appears in the list, with a small GitOps badge next to its name indicating it is managed declaratively.
+Open **Systems** (`/systems`). The `Payments API` system appears in the list, with a small Git icon next to its name. It says **Managed in Git** and links to the file.
 
 ## 8. Try an update
 
@@ -156,7 +156,7 @@ Secrets are only resolved in fields the registering plugin marks as secret in it
 To remove a GitOps-managed entity:
 
 - **With deletion policy `auto`** - delete the YAML file from the repo. The next sync removes the entity. Like a delete in the UI, it also removes the team access granted on it.
-- **With deletion policy `orphan`** (the default) - delete the YAML file. The entity stays in Checkstack but loses its GitOps badge; you can edit or delete it through the UI from then on.
+- **With deletion policy `orphan`** (the default) - delete the YAML file. The item stays in Checkstack and is listed as **No longer in Git** on the **Sync status** tab. Choose **Keep in Checkstack** to edit it in the app from then on, or **Delete**.
 
 ## See also
 

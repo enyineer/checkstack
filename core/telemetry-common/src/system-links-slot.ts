@@ -12,24 +12,20 @@ export interface StreamSystemLinksSuggestions {
 
 /**
  * Context of {@link StreamSystemLinksSlot}: everything the "Linked systems"
- * settings section of a stream needs. The stream plugin owns the data and the
- * gated mutation; the filler owns the system picker and the draft/dirty/save
- * shell. Pass a memoized object: ExtensionSlot bails out on shallow equality.
+ * settings section of a stream needs. Telemetry owns the draft, which the
+ * page's one save bar saves; the filler owns the system picker. Pass a memoized object: ExtensionSlot bails out on shallow equality.
  */
 export interface StreamSystemLinksSlotContext {
-  /**
-   * Seed-once discriminator (the stream id). The filler seeds its draft from
-   * `savedSystemIds` once per key. Load the links query with `gcTime: 0` so a
-   * stale-while-revalidate entry cannot race the one-shot seed.
-   */
-  streamKey: string;
-  /** The stream's saved linked system ids, `undefined` while loading. */
+  streamId: string;
+  /** The stored system ids, `undefined` while loading. For the access notes. */
   savedSystemIds: string[] | undefined;
-  /** Persist the new full link set (the plugin's gated `setSystemLinks`). */
-  onSave: (systemIds: string[]) => void;
-  /** True while the plugin's save mutation is in flight. */
-  saving: boolean;
-  /** The mutation's `allowed` verdict; false renders the section read-only. */
+  /** The system ids on screen, not saved yet. */
+  systemIds: string[];
+  /** The new full set, whenever the reader adds or removes a system. */
+  onSystemIdsChange: (systemIds: string[]) => void;
+  /** Nothing can be changed now: loading, saving, or not allowed. */
+  disabled: boolean;
+  /** The caller may change the links; `false` also says who can. */
   canManage: boolean;
   /** Observed service names feeding the suggestion chips. */
   suggestions?: StreamSystemLinksSuggestions;
@@ -56,10 +52,11 @@ export interface StreamSystemLinksSlotContext {
  * <ExtensionSlot
  *   slot={StreamSystemLinksSlot}
  *   context={{
- *     streamKey: id,
+ *     streamId: id,
  *     savedSystemIds: [systemId],
- *     onSave: () => {},
- *     saving: false,
+ *     systemIds: [systemId],
+ *     onSystemIdsChange: () => {},
+ *     disabled: false,
  *     canManage: true,
  *     description: "Systems whose pages show this stream.",
  *   }}

@@ -10,5 +10,5 @@ New in `@checkstack/ui`: `OnOffBadge` (On or Off, never green), `NoValue` (a wor
 BREAKING CHANGES:
 - `formatCompactAgo` and `formatCompactSpan` are gone from `@checkstack/ui`. Use `formatRelativeTime`, with `{ style: "long" }` in a sentence, or `formatDuration` for a length of time.
 - `formatRelativeTime` takes `{ style, now }` as its options.
-- `InstanceScopeBanner` takes `{ scope, subject }`. The `recommendation` text is gone.
+- `InstanceScopeBanner` is gone. Say in the text of the page that the numbers come from one server.
 - The compact style of `formatDuration` writes "1 min 30 s", not "1m 30s".

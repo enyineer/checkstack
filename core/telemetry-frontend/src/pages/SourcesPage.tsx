@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router";
-import { STATUS_WORD, type LucideIconName, doneText } from "@checkstack/common";
+import { type LucideIconName, doneText } from "@checkstack/common";
 import {
   accessApiRef,
   emptyStateTitle,
@@ -14,7 +14,6 @@ import {
   DataTable,
   Button,
   Toggle,
-  StatusBadge,
   useConfirm,
   DynamicIcon,
   Skeleton,
@@ -22,30 +21,25 @@ import {
   type ListColumns,
   QueryBoundary,
 } from "@checkstack/ui";
-import {
-  Cable,
-  Plus,
-  KeyRound,
-} from "lucide-react";
+import { Cable, Plus } from "lucide-react";
 import {
   TelemetryApi,
   telemetryAccess,
   telemetryResourceTypes,
-  type SourceTypeDescriptor,
   type TelemetrySource,
 } from "@checkstack/telemetry-common";
 import { indexSourceTypes } from "../lib/sources-section.logic";
-import { isPushType, isWebhookType } from "../lib/source-form.logic";
 import { deriveSourceHealth } from "../lib/source-health.logic";
 import { SourceBindingsSummary } from "../components/SourceBindingsSummary";
 import { sourceCreateHref, sourceEditHref } from "../lib/source-editor.logic";
-import { RotateSecretDialog } from "../components/RotateSecretDialog";
+import { SourceStatus } from "../components/SourceStatus";
+import { useReplaceSourceSecret } from "../components/useReplaceSourceSecret";
 
 /**
  * Global Sources page: every telemetry source instance the caller may read,
  * across all streams and signals, in one table. "New source" opens the source
- * editor page with no preset binding, so the multi-signal binding editor drives
- * routing; a row's edit action opens that source in the editor. Per-row management (enable, edit, rotate, delete) is gated on the
+ * editor page with no preset binding, so the multi-signal binding editor decides
+ * where its data goes; a row's edit action opens that source in the editor. Per-row management (on/off, edit, delete) is gated on the
  * caller's manage grant for that instance.
  *
  * Read filtering, per-row manage verdicts and query invalidation all mirror the
@@ -56,10 +50,7 @@ export function SourcesPage() {
   const accessApi = useApi(accessApiRef);
 
   const navigate = useNavigate();
-  const [rotateState, setRotateState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
+  const { replaceActions, dialog: secretDialog } = useReplaceSourceSecret();
   const confirm = useConfirm();
 
   const sourcesRead = client.listSources.useGatedQuery({});
@@ -117,24 +108,7 @@ export function SourcesPage() {
     status: {
       id: "health",
       sortValue: (s) => s.consecutiveFailures,
-      cell: (s) => {
-        const health = deriveSourceHealth(s);
-        return health.failing ? (
-          <span title={health.lastError ?? undefined}>
-            <StatusBadge
-              status="down"
-              size="sm"
-              label={`Failing${
-                health.consecutiveFailures > 1
-                  ? ` (${health.consecutiveFailures})`
-                  : ""
-              }`}
-            />
-          </span>
-        ) : (
-          <StatusBadge status="up" size="sm" label={STATUS_WORD.up} />
-        );
-      },
+      cell: (s) => <SourceStatus source={s} />,
     },
     facts: [
       {
@@ -166,8 +140,8 @@ export function SourcesPage() {
         },
       },
       {
-        id: "routing",
-        header: "Routing",
+        id: "streams",
+        header: "Sends to",
         priority: "high",
         card: true,
         width: "14rem",
@@ -180,7 +154,7 @@ export function SourcesPage() {
       },
       {
         id: "status",
-        header: "Enabled",
+        header: "On/Off",
         priority: "medium",
         card: false,
         width: "7rem",
@@ -188,7 +162,7 @@ export function SourcesPage() {
         cell: (s) =>
           canAccess(s.id) ? (
             <Toggle
-              ariaLabel={`Enable ${s.name}`}
+              ariaLabel={`Receive data from ${s.name}`}
               checked={s.enabled}
               disabled={toggleMutation.isPending}
               onCheckedChange={(checked) =>
@@ -196,10 +170,7 @@ export function SourcesPage() {
               }
             />
           ) : (
-            <StatusBadge
-              status={s.enabled ? "up" : "paused"}
-              label={s.enabled ? "On" : "Off"}
-            />
+            <span className="text-sm text-muted-foreground">{s.enabled ? "On" : "Off"}</span>
           ),
       },
       timeColumn<TelemetrySource>({
@@ -211,23 +182,17 @@ export function SourcesPage() {
     ],
     actions: (s) => {
       const descriptor = typeIndex.get(s.sourceTypeId);
-      if (!canAccess(s.id) || !descriptor) return;
-      const rotatable = isWebhookType(descriptor) || isPushType(descriptor);
+      const manageable = canAccess(s.id);
       return {
-        primary: { kind: "edit", to: sourceEditHref({ sourceId: s.id }) },
+        // Without its plugin a source has no form, but it can still be deleted.
+        ...(manageable && descriptor
+          ? { primary: { kind: "edit" as const, to: sourceEditHref({ sourceId: s.id }) } }
+          : {}),
         more: [
-          ...(rotatable
-            ? [
-                {
-                  label: isPushType(descriptor)
-                    ? "Show or replace token"
-                    : "Rotate webhook secret",
-                  icon: KeyRound,
-                  onClick: () => setRotateState({ source: s, descriptor }),
-                },
-              ]
+          ...(descriptor ? replaceActions({ source: s, descriptor }) : []),
+          ...(manageable
+            ? [{ kind: "delete" as const, onClick: () => void requestDelete(s) }]
             : []),
-          { kind: "delete" as const, onClick: () => void requestDelete(s) },
         ],
       };
     },
@@ -267,9 +232,9 @@ export function SourcesPage() {
           steps={
             sourceTypes.length === 0
               ? [
-                  "Install a plugin that contributes a telemetry source type.",
-                  "Create a source and point it at your system.",
-                  "Route each signal it emits into a stream you manage.",
+                  "Install a plugin that brings a type of source.",
+                  "Create a source and connect it to your tool.",
+                  "Pick the streams that keep its data.",
                 ]
               : undefined
           }
@@ -290,14 +255,7 @@ export function SourcesPage() {
         )}
       </QueryBoundary>
 
-      {rotateState && (
-        <RotateSecretDialog
-          source={rotateState.source}
-          descriptor={rotateState.descriptor}
-          open={rotateState !== null}
-          onOpenChange={(open) => !open && setRotateState(null)}
-        />
-      )}
+      {secretDialog}
     </SettingsPageLayout>
   );
 }

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import type { StatusOrNeutral } from "@checkstack/common";
 import {
@@ -37,6 +38,11 @@ export interface StreamImportantEventsTimelineProps<
   getVisual: (event: E) => StreamEventVisual;
   /** The status kind drawn as the row's trailing glyph. */
   getKind: (event: E) => StatusOrNeutral;
+  /**
+   * What exactly happened, under the title: the text of a new log pattern, the
+   * service with the errors. Leave it out when the title says it all.
+   */
+  getDetail?: (event: E) => ReactNode;
   /** Empty-state copy naming this stream kind's event types. */
   emptyDescription: string;
   /** Makes rows clickable (e.g. a deep link into Explore). */
@@ -52,6 +58,7 @@ export function StreamImportantEventsTimeline<E extends StreamTimelineEvent>({
   events,
   getVisual,
   getKind,
+  getDetail,
   emptyDescription,
   onEventClick,
 }: StreamImportantEventsTimelineProps<E>) {
@@ -76,6 +83,7 @@ export function StreamImportantEventsTimeline<E extends StreamTimelineEvent>({
       }}
       renderItem={(event) => {
         const { label } = getVisual(event);
+        const detail = getDetail?.(event);
         const clickable = !!onEventClick;
         return (
           <Panel
@@ -104,6 +112,11 @@ export function StreamImportantEventsTimeline<E extends StreamTimelineEvent>({
                 <span className="sr-only">{label}</span>
               </span>
             </div>
+            {detail && (
+              <div className="mt-0.5 line-clamp-2 break-words font-mono text-xs text-muted-foreground">
+                {detail}
+              </div>
+            )}
             <DateTimeText
               value={event.ts}
               mode="datetime"

@@ -16,7 +16,7 @@ export const scriptPackageProblemMessages = defineMessages({
     symptom: "Known security advisory",
     symptomResolved: "Advisory no longer found",
     itemAdvisory: "Advisory in {package}",
-    context: "Installed in the script sandbox",
+    context: "Installed for scripts",
     factSeverity: "Severity",
     factInstalledVersion: "Installed version",
     factAffectedVersions: "Affected versions",

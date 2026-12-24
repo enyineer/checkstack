@@ -13,7 +13,7 @@ import { listOf, listRow } from "./support/lists";
  * the remaining high-value admin flows on Settings > Teams and access and
  * Settings > Sign-in:
  *  - section tabs Teams / Users / Roles / Applications (Teams and access) and
- *    Sign-in strategies / Registration / MCP server (Sign-in)
+ *    Sign-in methods / Registration (Sign-in)
  *  - the Applications section: create -> one-time secret dialog -> list -> delete
  *  - the Registration section's controls
  *  - the Teams section (create / edit / delete).
@@ -32,7 +32,7 @@ import { listOf, listRow } from "./support/lists";
  *
  * Routes exercised:
  *   /settings/access/<section>   - teams, users, roles, applications
- *   /settings/sign-in/<section>  - strategies, registration, MCP server
+ *   /settings/sign-in/<section>  - methods, registration
  */
 test.describe.configure({ mode: "serial" });
 
@@ -74,12 +74,12 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       ).toBeVisible();
     }
 
-    // Sign-in strategies, registration and the MCP server are their own page.
+    // Sign-in methods and registration are their own page.
     await page.goto("/settings/sign-in", { timeout: NAV_TIMEOUT });
     await expect(
       page.getByRole("heading", { name: "Sign-in", level: 1 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    for (const name of ["Sign-in strategies", "Registration", "MCP server"]) {
+    for (const name of ["Sign-in methods", "Registration"]) {
       await expect(
         page.getByRole("tab", { name, exact: true }),
       ).toBeVisible();
@@ -140,21 +140,16 @@ test.describe("auth admin: settings tabs, applications & teams", () => {
       .click();
 
     // On success the create dialog closes and the one-time SECRET dialog opens,
-    // titled with the application name and warning that the secret is shown
-    // once. We dismiss it via "Done".
+    // which says that the secret is shown once.
     const secretDialog = page.getByRole("dialog");
     await expect(
       secretDialog.getByRole("heading", {
-        name: `Application secret: ${APP_NAME}`,
+        name: "Copy your secret now",
       }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
-    // The warning copy uses an em-dash in the source; match the leading,
-    // dash-free fragment so the assertion doesn't depend on that glyph.
-    await expect(
-      secretDialog.getByText("Copy this secret now", { exact: false }),
-    ).toBeVisible();
+    await expect(secretDialog.getByText("You will not see it again.")).toBeVisible();
 
-    await secretDialog.getByRole("button", { name: "Done" }).click();
+    await secretDialog.getByRole("button", { name: "I have saved it" }).click();
 
     // No dialog remains; the modal aria-hides the page behind it, so the table
     // is only reachable by role once every dialog is gone.

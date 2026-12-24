@@ -20,7 +20,7 @@ const descriptor = (
 });
 
 describe("SourceTypeCatalog", () => {
-  it("renders a card per type with its modes and signals", () => {
+  it("renders a card per type that says who does the work", () => {
     const { container } = render(
       <SourceTypeCatalog
         sourceTypes={[
@@ -40,7 +40,11 @@ describe("SourceTypeCatalog", () => {
     const text = container.textContent ?? "";
     expect(text).toContain("Poller");
     expect(text).toContain("Hook");
-    expect(text).toContain("pull");
+    expect(text).toContain("Checkstack fetches it");
+    expect(text).toContain("You send it");
+    // The words of the plugin API stay out of it, and nothing is cut.
+    expect(text).not.toMatch(/pull|push|webhook|listener|derive/i);
+    expect(container.querySelector("[class*=line-clamp]")).toBeNull();
     // Several signals: the cards sit under signal headings instead of badges.
     expect(text).toContain("Metrics");
   });

@@ -133,7 +133,7 @@ const operationLatencyResultSchema = healthResultSchema({
   }).describe("Slowest single span over the window (0 when no spans matched)."),
   spanCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Spans",
+    "x-chart-label": "Steps",
     "x-chart-priority": 40,
     "x-anomaly-enabled": false,
   }).describe(
@@ -141,7 +141,7 @@ const operationLatencyResultSchema = healthResultSchema({
   ),
   errorCount: healthResultNumber({
     "x-chart-type": "counter",
-    "x-chart-label": "Error spans",
+    "x-chart-label": "Failed steps",
     "x-chart-priority": 15,
     "x-chart-good-direction": "down",
     "x-anomaly-enabled": true,
@@ -223,8 +223,8 @@ export const operationLatencyResultContract = defineCollectorResult({
     p95Ms: { label: "Latency (p95)", symptom: "had high p95 latency", kind: "duration", unit: "ms" },
     avgMs: { label: "Average latency", symptom: "had high average latency", kind: "duration", unit: "ms" },
     maxMs: { label: "Maximum latency", symptom: "had high peak latency", kind: "duration", unit: "ms" },
-    spanCount: { label: "Spans", symptom: "had an unexpected number of spans", kind: "number" },
-    errorCount: { label: "Error spans", symptom: "logged errors", kind: "number" },
+    spanCount: { label: "Steps", symptom: "had an unexpected number of steps", kind: "number" },
+    errorCount: { label: "Failed steps", symptom: "logged errors", kind: "number" },
     errorRate: { label: "Error rate", symptom: "had a high error rate", kind: "percent" },
   },
 });

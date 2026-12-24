@@ -25,7 +25,7 @@ export const dependencyCapabilities = defineCapabilities({
       scopedBy: { type: catalogResourceTypes.system, via: "systemId" },
     },
     editDependencies: {
-      title: "Edit dependencies",
+      title: "Manage dependencies",
       description: "Create, change and delete dependencies between systems.",
       level: "edit",
       rules: [dependencyAccess.dependency.manage],

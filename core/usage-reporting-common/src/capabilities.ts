@@ -10,9 +10,9 @@ export const usageReportingCapabilities = defineCapabilities({
   plugin: pluginMetadata,
   capabilities: {
     manage: {
-      title: "Manage usage reporting",
+      title: "Manage usage reports",
       description:
-        "Choose what anonymous usage data this instance reports and preview what would be sent.",
+        "Choose what anonymous usage data Checkstack sends, and see it before it is sent.",
       level: "admin",
       rules: [usageReportingAccess.settings],
     },

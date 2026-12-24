@@ -1,4 +1,5 @@
 import type { KindDescription } from "@checkstack/gitops-common";
+import { kindLabel } from "../components/gitopsDisplay.logic";
 
 export interface KindGroup {
   /** Plugin title, or "Other" for kinds without one. */
@@ -20,6 +21,7 @@ export function kindMatches({
   if (needle === "") return true;
   const haystack = [
     kind.kind,
+    kindLabel({ kind: kind.kind }),
     kind.plugin?.title ?? "",
     kind.docs?.summary ?? "",
     ...kind.extensions.map((extension) => extension.namespace),

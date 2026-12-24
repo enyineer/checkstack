@@ -18,12 +18,6 @@ import { Glob } from "bun";
 const ROOT = path.resolve(import.meta.dir, "..");
 
 const REMAINING = [
-  // W2-O: people, teams, roles, tokens
-  "core/auth-frontend/src/components/ApplicationsTab.tsx",
-  "core/auth-frontend/src/components/api-tokens/ApiTokensPage.tsx",
-  // W2-G: logs, metrics and traces
-  "core/telemetry-frontend/src/components/PushSecretPanel.tsx",
-  "core/telemetry-frontend/src/components/WebhookSecretPanel.tsx",
 ];
 
 /** "never shown again" under an input (it is stored, not revealed) is fine. */

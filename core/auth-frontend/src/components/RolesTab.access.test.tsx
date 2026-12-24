@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { createGateHarness } from "@checkstack/test-utils-frontend";
 import * as realFrontendApi from "@checkstack/frontend-api";
-import { ConfirmProvider, ToastProvider } from "@checkstack/ui";
+import { ConfirmProvider, PageLayout, ToastProvider } from "@checkstack/ui";
 import { authAccess } from "@checkstack/auth-common";
 import {
   expectAttribute,
@@ -89,7 +89,9 @@ function renderTab(rules: string[]) {
             <Route
               path="/settings/access/roles"
               element={
-                <RolesTab roles={roles} userRoleIds={["admin"]} canReadRoles />
+                <PageLayout title="Roles">
+                  <RolesTab roles={roles} userRoleIds={["admin"]} canReadRoles />
+                </PageLayout>
               }
             />
             <Route path="*" element={<Landed />} />
@@ -107,17 +109,18 @@ describe("RolesTab", () => {
     renderTab([READ_ROLES, MANAGE_ROLES]);
     expectPresent(screen().getByText("Built-in roles"));
     expect(screen().getAllByText("Built-in")).toHaveLength(2);
-    expectPresent(screen().getByText("Custom roles"));
+    expectPresent(screen().getByText("Your own roles"));
     expect(screen().getAllByText("On-call").length).toBeGreaterThan(0);
-    expectPresent(screen().getByText("Guests"));
+    expectPresent(screen().getByText("Visitors who are not signed in"));
     expectAttribute(
-      screen().getByRole("link", { name: "Manage guest access" }),
+      screen().getByRole("link", { name: "Choose what they can see" }),
       "href",
       "/settings/access/guests",
     );
     // Presets are read-only: no edit action on them, only duplicate.
     expect(screen().queryByLabelText("Edit Viewer")).toBeNull();
-    expect(screen().getAllByText("Duplicate as custom")).toHaveLength(2);
+    expect(screen().getAllByRole("button", { name: /^Duplicate/ })).toHaveLength(2);
+    expectPresent(screen().getByText(/Built-in roles cannot be changed/));
     expectPresent(screen().getByText("Your role"));
   });
 
@@ -146,7 +149,7 @@ describe("RolesTab", () => {
     for (const name of [/^Duplicate/, /^Delete/]) {
       expectDisabled(screen().getByRole("menuitem", { name }));
     }
-    for (const button of screen().getAllByRole("button", { name: /Duplicate as custom/ })) {
+    for (const button of screen().getAllByRole("button", { name: /^Duplicate/ })) {
       expectDisabled(button);
     }
   });
@@ -159,7 +162,7 @@ describe("RolesTab", () => {
     cleanup();
     renderTab([READ_ROLES, MANAGE_ROLES]);
     fireEvent.click(
-      screen().getAllByRole("button", { name: /Duplicate as custom/ })[0]!,
+      screen().getAllByRole("button", { name: /^Duplicate/ })[0]!,
     );
     expectPresent(
       await screen().findByTestId("at:/settings/access/role/new?from=viewer"),

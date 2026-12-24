@@ -72,7 +72,7 @@ describe("probeAdapter", () => {
       podId: "pod-a",
     });
     expect(result.ok).toBe(true);
-    expect(result.message).toContain("verified");
+    expect(result.message).toContain("compared");
     expect(typeof result.durationMs).toBe("number");
     expect(result.details).toBeUndefined();
     expect(result.steps.map((step) => step.name)).toEqual([
@@ -94,7 +94,7 @@ describe("probeAdapter", () => {
     });
     expect(result).toMatchObject({
       ok: false,
-      message: "The write step failed: AccessDenied",
+      message: "Could not write a file: AccessDenied",
       details: "write: AccessDenied",
     });
     expect(typeof result.durationMs).toBe("number");
@@ -126,7 +126,7 @@ describe("probeAdapter", () => {
       podId: "pod-a",
     });
     expect(result.message).toBe(
-      'The connect step failed: Could not resolve host "s3.example.com".',
+      'Could not connect: Could not resolve host "s3.example.com".',
     );
     expect(result.steps[0]?.message).toBe('Could not resolve host "s3.example.com".');
     expect(result.details).toBe("connect: getaddrinfo ENOTFOUND s3.example.com");

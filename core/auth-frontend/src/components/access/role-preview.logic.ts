@@ -1,20 +1,23 @@
+import type { CapabilityLevel } from "@checkstack/common";
 import type {
   CapabilityCatalog,
   PreviewRoleChangeOutput,
 } from "@checkstack/auth-common";
 import { catalogEntryIndex, plural } from "../../lib/capability-registry";
 
+/** A role without any permission can be saved, but says what that means. */
+export const NOTHING_ALLOWED = "This role does not allow anything yet.";
+
 /** One capability row in the diff dialog. */
 export interface DiffCapability {
   id: string;
   title: string;
   description: string;
-  adminLevel: boolean;
+  level: CapabilityLevel | undefined;
 }
 
 /** A feature's gained or lost capabilities. */
 export interface DiffGroup {
-  pluginId: string;
   title: string;
   capabilities: DiffCapability[];
 }
@@ -36,13 +39,11 @@ export interface RoleDiffModel {
   lost: DiffGroup[];
   gainedRules: string[];
   lostRules: string[];
-  /** Admin-level capabilities the change grants, by title. */
-  adminLevelGained: string[];
   affectedText: string;
   warnings: string[];
   issues: DiffIssue[];
-  /** True when access is identical before and after. */
-  noAccessChange: boolean;
+  /** What to say instead of a list when access is the same before and after. */
+  noChangeText: string | undefined;
 }
 
 function groupCapabilities({
@@ -54,12 +55,10 @@ function groupCapabilities({
 }): DiffGroup[] {
   const index = catalogEntryIndex({ catalog });
   const groups = new Map<string, DiffGroup>();
+  const groupOf = new Map<string, string>();
   for (const group of catalog.groups) {
-    groups.set(group.pluginId, {
-      pluginId: group.pluginId,
-      title: group.title,
-      capabilities: [],
-    });
+    groups.set(group.title, { title: group.title, capabilities: [] });
+    for (const capability of group.capabilities) groupOf.set(capability.id, group.title);
   }
   const orphans: DiffCapability[] = [];
   for (const id of ids) {
@@ -68,9 +67,9 @@ function groupCapabilities({
       id,
       title: entry?.title ?? id,
       description: entry?.description ?? "",
-      adminLevel: entry?.level === "admin",
+      level: entry?.level,
     };
-    const group = entry ? groups.get(entry.pluginId) : undefined;
+    const group = groups.get(groupOf.get(id) ?? "");
     if (group) group.capabilities.push(row);
     else orphans.push(row);
   }
@@ -84,7 +83,7 @@ function groupCapabilities({
     }))
     .toSorted((a, b) => a.title.localeCompare(b.title));
   if (orphans.length > 0) {
-    result.push({ pluginId: "other", title: "Other", capabilities: orphans });
+    result.push({ title: "Other", capabilities: orphans });
   }
   return result;
 }
@@ -97,14 +96,14 @@ export function describeAffected({
   affected: PreviewRoleChangeOutput["affected"];
   isNew: boolean;
 }): string {
-  if (isNew) return "Nobody holds this role yet. Assign it to people afterwards.";
+  if (isNew) return "Nobody has this role yet. Give it to people when it is saved.";
   const parts: string[] = [];
   if (affected.users > 0) parts.push(plural({ count: affected.users, word: "user" }));
   if (affected.applications > 0) {
     parts.push(plural({ count: affected.applications, word: "application" }));
   }
   if (affected.guests) parts.push("every visitor who is not signed in");
-  if (parts.length === 0) return "Nobody holds this role right now.";
+  if (parts.length === 0) return "Nobody has this role right now.";
   return `Affects ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`}.`;
 }
 
@@ -130,7 +129,7 @@ export function describeIssuePath({
     if (value === undefined) return undefined;
     return match[1] === "extraRules" ? value : (index.get(value)?.title ?? value);
   }
-  if (path === "basePreset") return "Base preset";
+  if (path === "basePreset") return "Start from";
   return undefined;
 }
 
@@ -154,7 +153,6 @@ export function buildRoleDiffModel({
   };
   isNew: boolean;
 }): RoleDiffModel {
-  const index = catalogEntryIndex({ catalog });
   const gained = groupCapabilities({ ids: preview.diff.gainedCapabilities, catalog });
   const lost = groupCapabilities({ ids: preview.diff.lostCapabilities, catalog });
   const noAccessChange =
@@ -169,9 +167,6 @@ export function buildRoleDiffModel({
     lost,
     gainedRules: preview.diff.gainedRules,
     lostRules: preview.diff.lostRules,
-    adminLevelGained: preview.diff.adminLevelGained.map(
-      (id) => index.get(id)?.title ?? id,
-    ),
     affectedText: describeAffected({ affected: preview.affected, isNew }),
     warnings: preview.warnings,
     issues: preview.issues.map((issue) => ({
@@ -179,6 +174,10 @@ export function buildRoleDiffModel({
       message: issue.message,
       fix: issue.fix,
     })),
-    noAccessChange,
+    noChangeText: noAccessChange
+      ? preview.effectiveCapabilities.length === 0 && !draft.extraRules?.length
+        ? NOTHING_ALLOWED
+        : "Nobody's access changes. Only the name or the description does."
+      : undefined,
   };
 }

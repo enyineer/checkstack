@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { accessApiRef, readyData, useApi, useBreadcrumbLabel, usePluginClient } from "@checkstack/frontend-api";
 import { resolveRoute, doneText, CHANGES_SAVED, editorTitle } from "@checkstack/common";
 import { GitOpsApi, gitopsContract, gitopsRoutes, providerDisplayName, type ProviderTypeInfo } from "@checkstack/gitops-common";
@@ -10,8 +10,8 @@ import {
   EditorSaveBar,
   EditorSection,
   type FieldErrorMap,
+  type FieldProblem,
   FormError,
-  LoadingSpinner,
   PageLayout,
   QueryErrorState,
   applySchemaDefaults,
@@ -19,6 +19,7 @@ import {
   schemaSectionSummary,
   splitSchemaSections,
   useEditorSections,
+  useAjvReady,
   useSaveShortcut,
   useUnsavedChangesGuard,
   OptionCard,
@@ -37,6 +38,7 @@ import {
   providerKeptSecrets,
   providerSaveErrors,
   providerSaveSummary,
+  withReportedProblems,
   type EditableProvider,
 } from "../components/providerEditor.logic";
 
@@ -93,8 +95,8 @@ export const ProviderEditorPage: React.FC = () => {
     gate.loading || types === undefined || (mode === "edit" && providers === undefined && providersRead.state !== "denied");
   if (loading || types === undefined) {
     return (
-      <PageLayout title={title} loading allowed={gate.allowed}>
-        <LoadingSpinner />
+      <PageLayout title={title} loading loadingKind="form" allowed={gate.allowed}>
+        {null}
       </PageLayout>
     );
   }
@@ -120,7 +122,15 @@ const ProviderEditorForm: React.FC<{
   const navigate = useNavigate();
   const client = usePluginClient(GitOpsApi);
 
-  const [typeId, setTypeId] = useState<string | undefined>(() => provider?.type ?? types[0]?.id);
+  // The person chooses where the files are; nothing is chosen for them, unless
+  // the link they followed names a type (`?type=`).
+  const [search] = useSearchParams();
+  const wanted = search.get("type");
+  const [typeId, setTypeId] = useState<string | undefined>(
+    () => provider?.type ?? types.find((type) => type.id === wanted)?.id,
+  );
+  // The issues below come from the form validator, which loads on its own.
+  useAjvReady();
   // The draft starts from the stored provider (or empty) with the type's
   // defaults filled in, so an untouched page is not dirty.
   const [initial, setInitial] = useState<Record<string, unknown>>(() => {
@@ -146,11 +156,16 @@ const ProviderEditorForm: React.FC<{
     ],
     [formSections],
   );
-  const issues = providerEditorIssues({
-    typeId: activeType?.id,
+  const [reported, setReported] = useState<Record<string, readonly FieldProblem[]>>({});
+  const issues = withReportedProblems({
+    issues: providerEditorIssues({
+      typeId: activeType?.id,
+      sections: formSections,
+      value: config,
+      keepExistingSecretFields,
+    }),
     sections: formSections,
-    value: config,
-    keepExistingSecretFields,
+    reported,
   });
   const editor = useEditorSections<string>({ prefix: PROVIDER_EDITOR_PREFIX, sections: sectionDefs, issues });
 
@@ -216,6 +231,7 @@ const ProviderEditorForm: React.FC<{
     // A different host has different fields: start its form fresh.
     const fresh = nextSchema ? applySchemaDefaults({ schema: nextSchema, value: {} }).value : {};
     setTypeId(next);
+    setReported({});
     setConfig(fresh);
     setInitial(fresh);
     setFieldErrors({});
@@ -229,7 +245,7 @@ const ProviderEditorForm: React.FC<{
   const title = editorTitle({ kind: "provider", mode, name: provider && providerDisplayName(provider).name });
   const subtitle =
     mode === "create"
-      ? "Connect a repository that Checkstack syncs GitOps files from."
+      ? "Choose where your files or components are, and Checkstack keeps what they describe up to date."
       : "Change where this provider reads from, how it signs in and how often it syncs.";
 
   return (
@@ -239,7 +255,7 @@ const ProviderEditorForm: React.FC<{
           {...editor.sectionProps(PROVIDER_SOURCE_SECTION)}
           description={
             mode === "create"
-              ? "Where your GitOps files live. Each host has its own settings below."
+              ? "Where Checkstack reads from. Each type has its own settings below."
               : "The host this provider reads from. It cannot change; add a new provider for another host."
           }
           summary={activeType?.label ?? "Not chosen yet"}
@@ -264,7 +280,7 @@ const ProviderEditorForm: React.FC<{
             </OptionCardGroup>
           </div>
           {types.length === 0 && (
-            <p className="text-sm text-muted-foreground">No provider types are installed on this instance.</p>
+            <p className="text-sm text-muted-foreground">No provider types are installed.</p>
           )}
         </EditorSection>
 
@@ -287,6 +303,9 @@ const ProviderEditorForm: React.FC<{
                 setInitial(fill);
               }}
               fieldErrors={fieldErrors}
+              onProblemsChange={(problems) =>
+                setReported((current) => ({ ...current, [section.id]: problems }))
+              }
               keepExistingSecretFields={keepExistingSecretFields}
               idPrefix={PROVIDER_FIELD_PREFIX}
             />

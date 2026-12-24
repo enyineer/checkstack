@@ -59,7 +59,7 @@ For the strategy-by-strategy walkthrough (credential, GitHub OAuth, SAML, LDAP, 
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|
-| `LOG_LEVEL` | no | `info` | Winston log level. One of `error`, `warn`, `info`, `debug`. Setting `debug` is verbose but useful when diagnosing plugin install or queue lag issues. |
+| `LOG_LEVEL` | no | `info` | Winston log level. One of `error`, `warn`, `info`, `debug`. Setting `debug` is verbose but useful when diagnosing plugin installs or late jobs. |
 | `DEBUG` | no | unset | Only honored by the satellite agent. Any non-empty value enables `[satellite:debug]` lines on stdout. |
 
 ## Plugin development
@@ -87,7 +87,7 @@ These variables tune how health-check strategies run. They apply to the core bac
 
 ## Usage reports
 
-These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page shows it as set by the environment.
+These variables control the opt-in, anonymous [usage reporting](/checkstack/user-guide/reference/usage-reporting/). When one fixes the level, administrators are not asked and the settings page says "Set by your server administrator.".
 
 | Variable | Required | Default | What it does |
 |----------|----------|---------|--------------|

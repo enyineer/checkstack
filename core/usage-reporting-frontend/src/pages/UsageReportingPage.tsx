@@ -6,7 +6,7 @@ import {
   AlertDescription,
   Badge,
   SettingsSaveBar,
-  LoadingSpinner,
+  Disclosure,
   SettingsPageLayout,
   SettingsSection,
   useToast,
@@ -43,12 +43,8 @@ export function UsageReportingPage(): React.ReactElement {
     <SettingsPageLayout title="About this installation">
       <QueryBoundary
         query={status}
-        resource="usage reporting"
-        loading={
-          <div className="flex justify-center py-8">
-            <LoadingSpinner />
-          </div>
-        }
+        resource="the usage report settings"
+        kind="form"
       >
         {(data) => (
         <div className="space-y-6">
@@ -92,7 +88,7 @@ function LevelSection({
     const saved = await withToast(
       toast,
       setLevel.mutateAsync({ level: selected }),
-      { ok: CHANGES_SAVED, fail: "Could not save the usage reporting settings" },
+      { ok: CHANGES_SAVED, fail: "Could not save the settings" },
     );
     if (saved.ok) setPicked(undefined);
   };
@@ -100,8 +96,8 @@ function LevelSection({
   return (
     <SettingsSection
       id="level"
-      title="Level"
-      description="Nothing is sent unless you choose a level. It is never sold or shared, and it is anonymous."
+      title="What to share"
+      description="Nothing is sent unless you choose something here. The data is anonymous and never sold."
     >
       <div className="space-y-4" id="field-level">
         <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -109,22 +105,24 @@ function LevelSection({
           <Badge variant="outline">{describeLevel({ level: status.level })}</Badge>
           <span className="text-muted-foreground">
             {fixedByEnvironment
-              ? "set by your server administrator"
+              ? "Set by your server administrator."
               : status.needsDecision
-                ? "not decided yet"
-                : "set by an administrator"}
+                ? "Nobody has decided yet."
+                : "Set by an administrator."}
           </span>
         </div>
 
         {fixedByEnvironment ? (
           <Alert tone="info">
             <AlertDescription>
-              Your server administrator set this level, so it cannot be changed
-              here.
-              <span className="mt-1 block text-xs text-muted-foreground">
-                It comes from the CHECKSTACK_USAGE_REPORTING or DO_NOT_TRACK
-                setting of the server. Remove that setting to choose here.
-              </span>
+              You cannot change this here.
+              <Disclosure label="How to change this" className="mt-1">
+                <p className="mt-1">
+                  The server is started with the environment variable
+                  CHECKSTACK_USAGE_REPORTING or DO_NOT_TRACK. Remove it and
+                  restart the server to choose here.
+                </p>
+              </Disclosure>
             </AlertDescription>
           </Alert>
         ) : (
@@ -160,14 +158,14 @@ function NextReportSection({
     <SettingsSection
       id="next-report"
       title="Next report"
-      description="What would be sent now at the current level. One report is sent per day for the whole cluster."
+      description="What would be sent now. One report is sent per day."
     >
       {status.level === "off" ? (
         <p className="text-sm text-muted-foreground">
-          Reporting is off, so nothing is collected or sent.
+          Usage reports are off, so nothing is collected or sent.
           {status.source === "environment"
             ? ""
-            : " Pick a level above to preview what it would send."}
+            : " Choose above what to share to see what would be sent."}
         </p>
       ) : (
         <ReportPreview level={undefined} />
@@ -189,7 +187,7 @@ function LastReportSection(): React.ReactElement {
       <QueryBoundary
         query={last}
         resource="the last report"
-        loading={<LoadingSpinner />}
+        kind="detail"
       >
         {(data) =>
           data.sentAt === null ? (

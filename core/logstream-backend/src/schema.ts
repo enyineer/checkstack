@@ -304,7 +304,8 @@ export const logStreamActivity = pgTable("log_stream_activity", {
   streamId: text("stream_id").primaryKey(),
   lastReceivedAt: timestamp("last_received_at", { withTimezone: true }),
   lastFlushAt: timestamp("last_flush_at", { withTimezone: true }),
-  approxRatePerMinute: bigint("approx_rate_per_minute", { mode: "number" })
+  /** Fractions matter: see `rateAfterFlushSql`. */
+  approxRatePerMinute: doublePrecision("approx_rate_per_minute")
     .notNull()
     .default(0),
   silenceEventAt: timestamp("silence_event_at", { withTimezone: true }),

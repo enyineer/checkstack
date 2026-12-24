@@ -31,8 +31,12 @@ export const CapabilityCatalogEntrySchema = z.object({
 });
 
 export const CapabilityGroupSchema = z.object({
-  pluginId: z.string(),
-  title: z.string().describe("Feature name, e.g. `Script packages`."),
+  pluginId: z
+    .string()
+    .describe("Plugin of the first capability. A group can hold several plugins: read `pluginId` of each capability."),
+  title: z
+    .string()
+    .describe("Heading, unique in the catalog, e.g. `Script packages`. Capabilities of several plugins can share one."),
   capabilities: z.array(CapabilityCatalogEntrySchema),
 });
 

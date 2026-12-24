@@ -1,10 +1,12 @@
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { ExtensionSlot } from "@checkstack/frontend-api";
-import { QueryErrorState } from "@checkstack/ui";
+import { QueryErrorState, useEditorForm } from "@checkstack/ui";
 import {
   StreamSystemLinksSlot,
   type StreamSystemLinksSlotContext,
 } from "@checkstack/telemetry-common";
+import { useStreamSettingsPart } from "./StreamSettingsPage";
+import { sameSystems } from "./linkedSystems.logic";
 
 /** The slice of a gated links query the section reads. */
 export interface StreamLinksQuery {
@@ -22,8 +24,8 @@ export interface StreamLinkedSystemsProps {
   links: StreamLinksQuery;
   /** The saved system ids once the links query is ready. */
   savedSystemIds: string[] | undefined;
-  onSave: (systemIds: string[]) => void;
-  saving: boolean;
+  /** Save the new full set (the gated `setSystemLinks`); throws when it fails. */
+  onSave: (systemIds: string[]) => Promise<unknown>;
   canManage: boolean;
   /** The caller holds the global stream manage rule (may link any readable system). */
   allowAnyReadable: boolean;
@@ -36,12 +38,12 @@ export interface StreamLinkedSystemsProps {
 
 /**
  * The "Linked systems" settings section shared by the log, metric and trace
- * streams. The catalog fills `StreamSystemLinksSlot` with the card (draft,
- * dirty and save-button chrome); this component owns the common read-state
- * handling and slot context, while each stream plugin wires its own RPCs.
+ * streams. The catalog fills `StreamSystemLinksSlot` with the picker; this
+ * component owns the draft, which the page's one save bar saves, while each
+ * stream plugin wires its own RPCs.
  *
- * A failed links read must not seed an empty draft (saving it would unlink
- * every system), and a denied one hides the section.
+ * Nothing is saved before the links were read (an empty draft would unlink
+ * every system), and a denied read hides the section.
  */
 export function StreamLinkedSystems({
   streamId,
@@ -49,20 +51,40 @@ export function StreamLinkedSystems({
   links,
   savedSystemIds,
   onSave,
-  saving,
   canManage,
   allowAnyReadable,
   serviceNames,
   serviceNamesLoading,
   description,
 }: StreamLinkedSystemsProps) {
+  // Load the links with `gcTime: 0`, so a stale entry cannot seed the draft.
+  const editor = useEditorForm<string[], string[]>({
+    data: savedSystemIds,
+    key: () => streamId,
+    toForm: (ids) => ids,
+    initial: [],
+    isEqual: (a, b) => sameSystems({ a, b }),
+  });
+  const { form: systemIds, setForm } = editor;
+  const onSystemIdsChange = useCallback((next: string[]) => setForm(next), [setForm]);
+  const { pending } = useStreamSettingsPart({
+    id: "systems",
+    dirty: editor.isSeeded && editor.dirty,
+    // Nothing to save while the links are not shown (denied or failed).
+    canSave: canManage && links.state === "ready",
+    save: () => editor.submit(onSave),
+    reset: editor.reset,
+  });
+  const disabled = !canManage || pending || !editor.isSeeded;
+
   const context = useMemo<StreamSystemLinksSlotContext>(
     () => ({
       accessResourceType,
-      streamKey: streamId,
+      streamId,
       savedSystemIds,
-      onSave,
-      saving,
+      systemIds,
+      onSystemIdsChange,
+      disabled,
       canManage,
       allowAnyReadable,
       suggestions: { serviceNames, loading: serviceNamesLoading },
@@ -72,8 +94,9 @@ export function StreamLinkedSystems({
       accessResourceType,
       streamId,
       savedSystemIds,
-      onSave,
-      saving,
+      systemIds,
+      onSystemIdsChange,
+      disabled,
       canManage,
       allowAnyReadable,
       serviceNames,

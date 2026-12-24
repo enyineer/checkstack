@@ -1,7 +1,8 @@
 import { countLabel } from "@checkstack/common";
-import { currentRatePerMinute } from "@checkstack/telemetry-common";
+import { currentRatePerMinute, STREAM_FACT_LABELS } from "@checkstack/telemetry-common";
+import { AddSourceHint } from "@checkstack/telemetry-frontend";
 import { useMemo, useState } from "react";
-import { readyData, usePluginClient } from "@checkstack/frontend-api";
+import { readyData, useGlobalScope, usePluginClient } from "@checkstack/frontend-api";
 import {
   Card,
   CardContent,
@@ -12,13 +13,11 @@ import {
   StatTile,
   StackedTimeline,
   StatusBadge,
-  DateRangeFilter,
   EmptyState,
   QueryBoundary,
   Skeleton,
   formatNumber,
   formatRelativeTime,
-  type DateRange,
 } from "@checkstack/ui";
 import {
   logSeverityToKind,
@@ -38,11 +37,6 @@ import { PatternTemplate } from "../PatternTemplate";
 import { ImportantEventsTimeline } from "../ImportantEventsTimeline";
 import { SeverityBandPills } from "../SeverityBandPills";
 
-function last24h(): DateRange {
-  const endDate = new Date();
-  return { startDate: new Date(endDate.getTime() - 24 * 60 * 60 * 1000), endDate };
-}
-
 export interface OverviewTabProps {
   streamId: string;
   onExploreEvent: (event: ImportantEvent) => void;
@@ -50,8 +44,8 @@ export interface OverviewTabProps {
 }
 
 /**
- * Overview tab: headline stat tiles, a severity stacked timeline over a chosen
- * range, the important-events feed and the busiest patterns. All reads come
+ * Overview tab: headline stat tiles, a severity stacked timeline over the
+ * range of the top bar, the important-events feed and the busiest patterns. All reads come
  * from existing contract procs; same-plugin signals auto-invalidate them.
  */
 export function OverviewTab({
@@ -60,15 +54,15 @@ export function OverviewTab({
   onExplorePattern,
 }: OverviewTabProps) {
   const client = usePluginClient(LogstreamApi);
-  const [range, setRange] = useState<DateRange>(last24h);
+  const { start, end } = useGlobalScope().resolved;
 
   const overview = client.getStreamOverview.useGatedQuery({ streamId });
 
-  const buckets = client.getSeverityBuckets.useGatedQuery({
-    streamId,
-    from: range.startDate,
-    to: range.endDate,
-  });
+  // Keep the last chart while the range moves on: it must not flash.
+  const buckets = client.getSeverityBuckets.useGatedQuery(
+    { streamId, from: start, to: end },
+    { keepPrevious: true },
+  );
 
   const events = client.listImportantEvents.useGatedQuery({ streamId });
 
@@ -102,6 +96,7 @@ export function OverviewTab({
   // zero tiles or "No ..."), a denied one renders nothing.
   return (
     <div className="space-y-6">
+      <AddSourceHint signal="logs" streamId={streamId} />
       <QueryBoundary
         query={overview}
         resource="the stream overview"
@@ -116,12 +111,7 @@ export function OverviewTab({
         {(data) => <OverviewTiles overview={data} />}
       </QueryBoundary>
 
-      <ChartCard
-        title="Severity over time"
-        actions={
-          <DateRangeFilter value={range} onValueChange={setRange} />
-        }
-      >
+      <ChartCard title="Severity over time">
         <QueryBoundary
           query={buckets}
           resource="log volume"
@@ -129,8 +119,8 @@ export function OverviewTab({
           isEmpty={() => stacked.length === 0}
           empty={
             <EmptyState
-              title="No log volume in this range"
-              description="Ship logs to this stream, or widen the time range."
+              title="No logs in this time range"
+              description="Choose a longer time range at the top, or check that a source sends to this stream."
               footprint="chart"
             />
           }
@@ -193,8 +183,8 @@ export function OverviewTab({
                   }
                   description={
                     patternBands.length > 0
-                      ? "No pattern's worst severity falls in the selected bands. Clear the filter to see all patterns."
-                      : "Patterns appear once logs start flowing."
+                      ? "No pattern has this severity. Clear the filter to see all patterns."
+                      : "Patterns appear once the first logs arrive."
                   }
                 />
               }
@@ -242,7 +232,9 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
       <StatTile
-        label="Lines per minute"
+        // Five tiles in two columns: the first takes a row, so none is left alone.
+        className="col-span-2 lg:col-span-1"
+        label={STREAM_FACT_LABELS.linesPerMinute}
         value={formatNumber(
           currentRatePerMinute({
             rate: overview.activity?.approxRatePerMinute,
@@ -251,7 +243,7 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
         )}
       />
       <StatTile
-        label="Last received"
+        label={STREAM_FACT_LABELS.lastReceived}
         value={
           overview.activity?.lastReceivedAt
             ? formatRelativeTime(overview.activity.lastReceivedAt)
@@ -269,8 +261,8 @@ function OverviewTiles({ overview }: { overview: StreamOverview }) {
         tone={(totals?.warn ?? 0) > 0 ? "warning" : "neutral"}
       />
       <StatTile
-        label="Lost on the way"
-        hoverTitle="Log lines lost while a satellite was disconnected from Checkstack."
+        label={STREAM_FACT_LABELS.notReceived}
+        hoverTitle="Lines that were sent but never arrived, for example while a satellite had no connection."
         value={formatNumber(droppedInTransit)}
         tone={droppedInTransit > 0 ? "warning" : "neutral"}
       />

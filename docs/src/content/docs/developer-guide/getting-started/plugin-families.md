@@ -117,7 +117,7 @@ A family is one entry in the registry plus a template directory. There is no oth
   },
   modeledOn: "plugins/cache-memory-backend",
   example: "A backend that keeps entries in a Map with a per-entry TTL.",
-  seeIt: { path: "/settings/queue-and-cache/cache", where: "open the Cache plugin list" },
+  seeIt: { path: "/settings/queue-and-cache/cache", where: "open the Cache type list" },
   dependencies: { backend: { host: ["@checkstack/cache-api"] } },
 }
 ```

@@ -46,7 +46,7 @@ describe("buildExplainInput", () => {
     const request = buildExplainInput({ form: EMPTY_CHECKER_FORM });
     expect(request).toEqual({
       ok: false,
-      missing: ["Choose a user.", "Choose a capability."],
+      missing: "Choose a user and what they want to do.",
     });
   });
 
@@ -100,7 +100,7 @@ describe("buildExplainInput", () => {
     });
     expect(request).toEqual({
       ok: false,
-      missing: ["Choose a type of object.", "Choose the object."],
+      missing: "Choose a kind of thing.",
     });
   });
 });
@@ -166,7 +166,7 @@ describe("buildCheckerResultModel", () => {
 describe("describeTarget and prefill", () => {
   it("describes each target kind", () => {
     expect(describeTarget({ target: { capabilityId: "incident.respond" }, capabilityTitle: "Respond to incidents" })).toBe(
-      'Hold the capability "Respond to incidents"',
+      "Respond to incidents",
     );
     expect(describeTarget({ target: { procedure: "incident.resolveIncident" } })).toBe(
       "Call incident.resolveIncident",
@@ -179,10 +179,10 @@ describe("describeTarget and prefill", () => {
       }),
     ).toBe("Change Checkout (System)");
     // Never an id: neutral words when the names are not known.
-    expect(describeTarget({ target: { capabilityId: "incident.respond" } })).toBe("Hold this capability");
+    expect(describeTarget({ target: { capabilityId: "incident.respond" } })).toBe("This permission");
     expect(
       describeTarget({ target: { objectType: "catalog.system", objectId: "s1", action: "read" } }),
-    ).toBe("See this resource");
+    ).toBe("See this");
   });
 
   it("reads a prefill from the URL and ignores junk", () => {

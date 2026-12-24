@@ -172,31 +172,54 @@ describe("Auth Router", () => {
     expect(chain.limit).toHaveBeenCalledWith(5);
   });
 
-  it("deleteUser prevents deleting users with admin role", async () => {
+  it("deleteUser refuses the last administrator", async () => {
     const context = createMockRpcContext({ user: mockUser });
-
-    // Mock user has admin role
+    // Holds the Admin role; nobody else does.
     mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ roleId: ADMIN_ROLE_ID }])),
+      from: mock(() => createChain([{ userId: "admin-user-id" }])),
+    }));
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([])),
     }));
 
     await expect(
       call(router.deleteUser, { id: "admin-user-id" }, { context }),
-    ).rejects.toThrow("admin role");
+    ).rejects.toThrow("last administrator");
+  });
+
+  it("deleteUser refuses your own account", async () => {
+    const context = createMockRpcContext({ user: mockUser });
+    await expect(
+      call(router.deleteUser, { id: "test-user" }, { context }),
+    ).rejects.toThrow("your own account");
+  });
+
+  it("deleteUser: only an administrator may delete an administrator", async () => {
+    const context = createMockRpcContext({
+      user: {
+        type: "user",
+        id: "delegate",
+        accessRules: [authAccess.users.manage.qualifiedId],
+        roles: ["delegates"],
+      },
+    });
+    mockDb.select.mockImplementationOnce(() => ({
+      from: mock(() => createChain([{ roleId: ADMIN_ROLE_ID }])),
+    }));
+    await expect(
+      call(router.deleteUser, { id: "an-admin" }, { context }),
+    ).rejects.toThrow("Admin role");
   });
 
   it("deleteUser cascades to delete related records", async () => {
     const context = createMockRpcContext({ user: mockUser });
     const userId = "user-to-delete";
 
-    // Mock user has no admin role
-    mockDb.select.mockImplementationOnce(() => ({
-      from: mock(() => createChain([{ roleId: DEFAULT_ROLE_ID }])),
-    }));
-
     // Track which tables had delete called on them
     const deletedTables: unknown[] = [];
     const mockTx: unknown = {
+      execute: mock(() => Promise.resolve([])),
+      select: mock(() => ({ from: mock(() => createChain([])) })),
       delete: mock((table: unknown) => {
         deletedTables.push(table); // Track table
         return {
@@ -272,7 +295,7 @@ describe("Auth Router", () => {
         { userId: "test-user", roles: ["admin"] },
         { context },
       ),
-    ).rejects.toThrow("Cannot update your own roles");
+    ).rejects.toThrow("cannot change your own roles");
   });
 
   it("getStrategies returns available strategies", async () => {
@@ -1835,7 +1858,8 @@ describe("Auth Router", () => {
 
     it("updateUserRoles refuses to demote the last administrator", async () => {
       const context = createMockRpcContext({ user: mockUser });
-      selectOnce([{ userId: "other-user" }]); // the only user holding admin
+      selectOnce([{ userId: "other-user" }]); // holds admin
+      selectOnce([]); // nobody else does
 
       await expect(
         call(router.updateUserRoles, { userId: "other-user", roles: [DEFAULT_ROLE_ID] }, { context }),
@@ -1844,7 +1868,8 @@ describe("Auth Router", () => {
 
     it("updateUserRoles may demote an administrator while another remains", async () => {
       const context = createMockRpcContext({ user: mockUser });
-      selectOnce([{ userId: "other-user" }, { userId: "second-admin" }]);
+      selectOnce([{ userId: "other-user" }]);
+      selectOnce([{ userId: "second-admin" }]);
 
       await call(
         router.updateUserRoles,
@@ -1925,7 +1950,7 @@ describe("Auth Router", () => {
           { userId: "an-admin", roles: [DEFAULT_ROLE_ID] },
           { context },
         ),
-      ).rejects.toThrow("admin role");
+      ).rejects.toThrow("Admin role");
     });
 
     it("updateUserRoles: a * admin is unaffected", async () => {

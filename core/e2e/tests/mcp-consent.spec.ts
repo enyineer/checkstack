@@ -34,12 +34,12 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-test.describe("MCP server admin setting", () => {
-  test("shows the write-tools ceiling and captures it", async ({ page }) => {
+test.describe("AI tools settings", () => {
+  test("the old address opens AI tools with the limit", async ({ page }) => {
     await page.goto("/settings/sign-in/mcp", { waitUntil: "domcontentloaded" });
 
-    // The MCP server card and the ceiling field render for an admin.
-    await expect(page.getByText("MCP server", { exact: false }).first()).toBeVisible({
+    await expect(page).toHaveURL(/\/settings\/ai-tools/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { name: "AI tools", level: 1 })).toBeVisible({
       timeout: 30_000,
     });
     await expect(

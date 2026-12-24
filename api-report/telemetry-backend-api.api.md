@@ -165,6 +165,11 @@ function createStreamBindAuthorizer({ resolveStream, resolveStreams, listStreams
 function defineTelemetrySourceType<Config>(def: TelemetrySourceTypeDefinition<Config>): TelemetrySourceTypeDefinition<Config>
 ```
 
+### rateAfterFlushSql
+```ts
+function rateAfterFlushSql({ rate, lastFlushAt, flushAt, received, }: { rate: AnyColumn; lastFlushAt: AnyColumn; flushAt: SQL; received: SQL; }): SQL
+```
+
 ### telemetryDeriveTapExtensionPoint
 ```ts
 const telemetryDeriveTapExtensionPoint: ExtensionPoint<TelemetryDeriveTapExtensionPoint>

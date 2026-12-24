@@ -24,7 +24,7 @@ describe("queueLagEvidence", () => {
       evidence: {"pending": 1500, "lagSeverity": "none", "warningThreshold": 500, "criticalThreshold": 1000},
     });
     expect(empty).toBe(false);
-    expect(text).toContain("Below warning");
+    expect(text).toContain("Fine again");
   });
 
   it("renders nothing for evidence that no longer matches the kind", () => {

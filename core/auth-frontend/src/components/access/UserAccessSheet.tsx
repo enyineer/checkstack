@@ -45,8 +45,7 @@ export interface UserAccessSheetProps {
 
 /**
  * "What can this person do?": the user's roles, their teams with the team's
- * role on each system, the capabilities they hold grouped by feature (and
- * which role gives each), and an Explain box that asks `auth.explainAccess`
+ * role on each system, what the roles allow by area (and which role gives it), and an Explain box that asks `auth.explainAccess`
  * about one capability.
  */
 export const UserAccessSheet: React.FC<UserAccessSheetProps> = ({
@@ -99,8 +98,7 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
           <Subheading className="mb-2">Roles</Subheading>
           {user.roles.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No roles. This person can only use what guests can, plus access
-              their teams give them.
+              No roles. This person can only do what their teams allow.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
@@ -115,22 +113,22 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
 
         {canReadTeams && <UserTeamsSection userId={user.id} />}
 
-        <section aria-label="Capabilities">
+        <section aria-label="What the roles allow">
           <Subheading className="mb-2">What the roles allow</Subheading>
           {canReadRoles ? summary ? summary.groups.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No capabilities from roles.
+              Nothing.
             </p>
           ) : (
             <>
               <p className="mb-3 text-xs text-muted-foreground">
                 {summary.everything
-                  ? "Everything: the Admin role holds every capability."
-                  : `${countLabel({ count: summary.totalCapabilities, singular: "capability", plural: "capabilities" })} across ${countLabel({ count: summary.groups.length, singular: "feature" })}.`}
+                  ? "Everything: this person is an administrator."
+                  : `${countLabel({ count: summary.totalCapabilities, singular: "permission" })} in ${countLabel({ count: summary.groups.length, singular: "area" })}.`}
               </p>
               <ul className="flex flex-col gap-3">
                 {summary.groups.map((group) => (
-                  <Panel as="li" key={group.pluginId}>
+                  <Panel as="li" key={group.title}>
                     <p className="text-sm font-semibold text-foreground">
                       {group.title}
                     </p>
@@ -154,22 +152,26 @@ const UserAccessBody: React.FC<Omit<UserAccessSheetProps, "user" | "onClose"> & 
               </ul>
             </>
           ) : catalogRead.state === "error" ? (
-            <FormError>{loadErrorText({ thing: "the capabilities" })}</FormError>
+            <QueryErrorState
+              compact
+              error={catalogRead.error}
+              resource="what the roles allow"
+              onRetry={() => void catalogRead.refetch()}
+            />
           ) : (
             <Spinner label="Loading..." />
           ) : (
             <p className="text-sm text-muted-foreground">
-              You need permission to read roles to see capabilities.
+              Your role does not let you see this.
             </p>
           )}
         </section>
 
         {canReadRoles && catalog && (
-          <section aria-label="Explain">
-            <Subheading className="mb-2">Explain</Subheading>
+          <section aria-label="Why?">
+            <Subheading className="mb-2">Why?</Subheading>
             <p className="mb-2 text-xs text-muted-foreground">
-              Pick a capability to see why this person has it or does not, and
-              the cheapest way to change that.
+              Choose a permission to see why this person has it or not.
             </p>
             <CapabilityPicker
               catalog={catalog}
@@ -319,7 +321,7 @@ const UserTeamRow: React.FC<{
         </FormError>
       ) : relationsRead.state === "ready" ? groups.length === 0 ? (
         <p className="mt-1 text-xs text-muted-foreground">
-          The team has no role on any resource yet.
+          The team does not look after anything yet.
         </p>
       ) : (
         <div className="mt-1 flex flex-col gap-1">
@@ -354,7 +356,7 @@ const GrantGroupRows: React.FC<{
   );
   const kinds = readyData(authClient.getResourceKinds.useGatedQuery({}));
   const kind = kinds?.kinds.find((k) => k.resourceType === resourceType);
-  const typeLabel = kind?.label ?? "Resource";
+  const typeLabel = kind?.label ?? "Thing";
   const names = data?.names ?? {};
   const missing = new Set(data?.missing);
   return (

@@ -27,7 +27,7 @@
  */
 
 import type { InstanceRuntime } from "@checkstack/backend-api";
-import type { Logger } from "@checkstack/common";
+import { extractErrorMessage, type Logger } from "@checkstack/common";
 import type { EventBus, HookUnsubscribe } from "@checkstack/backend-api";
 import type { SourceBinding } from "@checkstack/telemetry-common";
 import { createBoundSink } from "./bound-sink";
@@ -143,7 +143,7 @@ export function createListenerManager({
       await store.markFailure({
         sourceId: row.id,
         at: now(),
-        error: truncateError(`listener start failed: ${String(error)}`),
+        error: truncateError(`listener start failed: ${extractErrorMessage(error)}`),
       });
       logger.warn(
         `telemetry: listener start failed for ${row.id}: ${String(error)}`,

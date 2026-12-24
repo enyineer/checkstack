@@ -197,7 +197,7 @@ const findabilitySettings: SettingsDefinition<ZodObject<{ enabled: ZodBoolean; r
 
 ### findabilitySettingsPage
 ```ts
-const findabilitySettingsPage: { readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "navigation"]; readonly ord ...[len=3039 sha1=fa68f9e25ede]
+const findabilitySettingsPage: { readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["findability", "telemetry", "usage", "analytics", "dead ends", "navigation" ...[len=3054 sha1=3d208cc59db7]
 ```
 
 ### navTargetKey
@@ -227,7 +227,7 @@ const navigationMessages: { readonly findability: MessageRef; readonly findabili
 
 ### navigationRoutes
 ```ts
-const navigationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["telemetry", "usage", "analytics", "dead ends", "nav ...[len=3064 sha1=ab684208a31c]
+const navigationRoutes: PluginRoutes<SettingsRouteMap<{ readonly pluginId: string; readonly id: "findability"; readonly group: "platform"; readonly label: MessageRef; readonly description: MessageRef; readonly icon: "Compass"; readonly routes: { readonly page: "findability"; readonly section: "findabilitySection"; }; readonly keywords: readonly ["findability", "telemetry", "usage", "analytics", "d ...[len=3079 sha1=868789350657]
 ```
 
 ### normalizeSearchTerm

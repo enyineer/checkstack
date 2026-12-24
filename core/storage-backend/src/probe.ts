@@ -15,6 +15,16 @@ const PROBE_BYTES = 4 * 1024;
 
 type StepName = ProbeStep["name"];
 
+/** What did not work, in the words of the person who runs the test. */
+const FAILED_STEP: Record<StepName, string> = {
+  connect: "Could not connect",
+  write: "Could not write a file",
+  read: "Could not read the file back",
+  verify: "The file came back changed",
+  delete: "Could not delete the file",
+  visibility: "Could not leave a mark for the other servers",
+};
+
 async function timed<T>({
   name,
   steps,
@@ -122,7 +132,7 @@ async function probeConnected({
       const result = await backend.get(location);
       if (!result)
         throw new Error(
-          "The probe object was written but cannot be read back.",
+          "The test file was written but cannot be read back.",
         );
       return streamToBytes({
         stream: result.stream,
@@ -136,7 +146,7 @@ async function probeConnected({
       steps,
       run: async () => {
         if (sha256Hex({ bytes: read }) !== sha256) {
-          throw new Error("The bytes read back differ from the bytes written.");
+          throw new Error("The file that was read back differs from the one that was written.");
         }
       },
     });
@@ -154,7 +164,7 @@ async function probeConnected({
         const seen = await markers.list();
         if (!seen.some((marker) => marker.podId === podId)) {
           throw new Error(
-            "This instance's marker was written but cannot be listed.",
+            "The mark of this server was written but cannot be found again.",
           );
         }
       },
@@ -176,7 +186,7 @@ function summarize({ steps: raw }: { steps: ProbeStep[] }): ProbeResult {
   return failed
     ? {
         ok: false,
-        message: `The ${failed.name} step failed${reason ? `: ${reason}` : "."}`,
+        message: `${FAILED_STEP[failed.name]}${reason ? `: ${reason}` : "."}`,
         ...(failed.message
           ? { details: `${failed.name}: ${failed.message}` }
           : {}),
@@ -184,7 +194,7 @@ function summarize({ steps: raw }: { steps: ProbeStep[] }): ProbeResult {
       }
     : {
         ok: true,
-        message: "Wrote, read back, verified and deleted a probe object.",
+        message: "Wrote, read back, compared and deleted a test file.",
         steps,
       };
 }

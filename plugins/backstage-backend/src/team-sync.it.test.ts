@@ -107,17 +107,21 @@ describe.skipIf(!isIntegrationEnabled())("team sync (real Postgres)", () => {
         }),
       ),
     );
-    await Promise.all(
+    const applied = await Promise.allSettled(
       pods.map(({ store, lock }, index) =>
         applyTeamSync({
-          plan: plans[index]!,
+          previewId: plans[index]!.previewId,
           store,
           auth,
+          catalog,
           lock,
           providerId: "prov-concurrent",
+          loadOptions: async () => ({ createTeamPerGroup: true }),
         }),
       ),
     );
+    // One wins, the others learn that their preview is out of date.
+    expect(applied.filter((result) => result.status === "fulfilled")).toHaveLength(1);
     expect([...teams.values()].toSorted()).toEqual(["Payments", "Platform", "Storefront"]);
     const rows = await pods[0]!.store.listManaged("prov-concurrent");
     expect(rows).toHaveLength(3);
@@ -131,9 +135,11 @@ describe.skipIf(!isIntegrationEnabled())("team sync (real Postgres)", () => {
       options: { createTeamPerGroup: true },
     });
     const result = await applyTeamSync({
-      plan: again,
+      previewId: again.previewId,
       store: pods[1]!.store,
       auth,
+      catalog,
+      loadOptions: async () => ({ createTeamPerGroup: true }),
       lock: pods[1]!.lock,
       providerId: "prov-concurrent",
     });

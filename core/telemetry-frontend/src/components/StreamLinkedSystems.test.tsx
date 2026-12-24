@@ -1,7 +1,8 @@
 import "@checkstack/test-utils-frontend/setup";
 import { describe, it, expect, mock } from "bun:test";
 import { fireEvent } from "@testing-library/react";
-import { render } from "@checkstack/test-utils-frontend";
+import { StreamSettingsPage } from "./StreamSettingsPage";
+import { renderPlugin } from "@checkstack/test-utils-frontend";
 import {
   StreamLinkedSystems,
   type StreamLinkedSystemsProps,
@@ -12,8 +13,7 @@ const base = (over: Partial<StreamLinkedSystemsProps>): StreamLinkedSystemsProps
   accessResourceType: "logstream.stream",
   links: { state: "ready", refetch: () => {} },
   savedSystemIds: [],
-  onSave: () => {},
-  saving: false,
+  onSave: async () => {},
   canManage: true,
   allowAnyReadable: true,
   serviceNames: [],
@@ -23,20 +23,28 @@ const base = (over: Partial<StreamLinkedSystemsProps>): StreamLinkedSystemsProps
 });
 
 describe("StreamLinkedSystems", () => {
-  it("renders nothing when the links read is denied", () => {
-    const { container } = render(
-      <StreamLinkedSystems {...base({ links: { state: "denied", refetch: () => {} } })} />,
-    );
+  it("renders nothing when the links read is denied", async () => {
+    const { container } = await renderPlugin({
+      ui: (
+      <StreamSettingsPage>
+        <StreamLinkedSystems {...base({ links: { state: "denied", refetch: () => {} } })} />
+      </StreamSettingsPage>
+      ),
+    });
     expect(container.textContent).toBe("");
   });
 
-  it("shows a retryable error instead of seeding an empty draft when the read failed", () => {
+  it("shows a retryable error instead of seeding an empty draft when the read failed", async () => {
     const refetch = mock(() => {});
-    const { getByRole } = render(
-      <StreamLinkedSystems
+    const { getByRole } = await renderPlugin({
+      ui: (
+      <StreamSettingsPage>
+        <StreamLinkedSystems
         {...base({ links: { state: "error", error: new Error("boom"), refetch } })}
-      />,
-    );
+      />
+      </StreamSettingsPage>
+      ),
+    });
     fireEvent.click(getByRole("button", { name: /try again/i }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });

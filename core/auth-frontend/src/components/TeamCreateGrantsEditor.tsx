@@ -1,47 +1,47 @@
-import { loadErrorText } from "@checkstack/common";
 import React, { useState } from "react";
+import { CHANGES_SAVED, userFacingErrorText } from "@checkstack/common";
 import {
-  Toggle,
-  Label,
   FormError,
+  QueryErrorState,
+  SettingsSaveBar,
   Spinner,
+  Subheading,
+  Toggle,
+  useToast,
 } from "@checkstack/ui";
-import { PlusSquare, AlertCircle } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
 import { AuthApi } from "@checkstack/auth-common";
 import { useKindGroups } from "./kind-groups";
+import { createGrantChanges } from "./create-grants.logic";
 
 export interface TeamCreateGrantsEditorProps {
-  /** The team whose create-capability grants are being managed. */
   teamId: string;
-  /** Whether the current user may change grants (server enforces too). */
+  /** Whether the current user may change this (the server enforces it too). */
   canManage: boolean;
 }
 
 /**
- * Per-team editor for create-capability grants: which resource types this
- * team's members may create (and thereby own). Teams without a grant for a type
- * cannot create it, so creation stays admin-only by default. This is where an
- * admin opts a team into "you may create automations / health checks / ..."
- * while reading the resulting objects is unchanged (whoever could already read
- * that resource type still can).
+ * What the members of a team may create, and then own as a team. A team that
+ * may not create a kind leaves it to people whose role allows it. Nothing
+ * changes before "Save changes".
  *
- * Note: incidents and maintenances are NOT listed here: they follow the team's
- * role on a system (a Responder or higher may open incidents and maintenances
- * for it), so they are granted by giving the team a role on the system, in the
- * "Systems this team looks after" section, not by a per-type toggle.
+ * Incidents and maintenances are not listed: they follow the team's role on a
+ * system, in the "Systems this team looks after" section.
  */
 export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
   teamId,
   canManage,
 }) => {
   const authClient = usePluginClient(AuthApi);
-  // Resource type whose toggle currently has an in-flight mutation, so we can
-  // disable just that row and prevent flip-flop double-clicks.
-  const [pendingType, setPendingType] = useState<string | null>(null);
+  const toast = useToast();
+  // `undefined` while nothing was changed: the page then shows what is stored.
+  const [draft, setDraft] = useState<ReadonlySet<string>>();
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string>();
 
   const kindsRead = authClient.getResourceKinds.useGatedQuery({});
   const grantsRead = authClient.listTeamCreateGrants.useGatedQuery({ teamId });
+  const setGrant = authClient.setCreateGrant.useMutation();
 
   const createCapable = React.useMemo(
     () => (kindsRead.state === "ready" ? kindsRead.data.kinds.filter((k) => k.createCapable) : []),
@@ -49,104 +49,99 @@ export const TeamCreateGrantsEditor: React.FC<TeamCreateGrantsEditorProps> = ({
   );
   const kindGroups = useKindGroups({ kinds: createCapable });
 
-  const onSettled = () => setPendingType(null);
-  const setGrantMutation = authClient.setCreateGrant.useMutation({
-    toast: { fail: "Could not update the grants" },
-    onSettled,
-  });
-
-
-  const header = (
-    <Label className="flex items-center gap-1.5">
-      <PlusSquare className="h-3.5 w-3.5" />
-      Resource creation
-    </Label>
-  );
-
-  // A caller who may not read the creation rights sees no section at all.
+  // A caller who may not read this sees no section at all.
   if (kindsRead.state === "denied" || grantsRead.state === "denied") return null;
 
-  if (kindsRead.state === "error" || grantsRead.state === "error") {
+  const header = (
+    <Subheading headingLevel={4}>What members may create</Subheading>
+  );
+  const failed = [kindsRead, grantsRead].find((read) => read.state === "error");
+  if (failed) {
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <FormError className="flex items-center gap-2">
-          <AlertCircle className="h-4 w-4" /> {loadErrorText({ thing: "the creation rights" })}
-        </FormError>
+        <QueryErrorState
+          compact
+          error={failed.state === "error" ? failed.error : undefined}
+          resource="what members may create"
+          onRetry={() => void failed.refetch()}
+        />
       </div>
     );
   }
-
   if (kindsRead.state !== "ready" || grantsRead.state !== "ready") {
     return (
       <div className="space-y-2 border-t pt-4">
         {header}
-        <Spinner label="Loading creation rights..." />
+        <Spinner label="Loading..." />
       </div>
     );
   }
 
-  const grantedTypes = new Set(grantsRead.data.resourceTypes);
+  const stored = grantsRead.data.resourceTypes;
+  const allowed = draft ?? new Set(stored);
+  const changes = createGrantChanges({ stored, allowed });
 
-  const toggle = (resourceType: string, granted: boolean) => {
-    setPendingType(resourceType);
-    setGrantMutation.mutate({
-      objectType: resourceType,
-      teamId,
-      allowed: !granted,
-    });
+  const save = async () => {
+    setSaving(true);
+    setSaveError(undefined);
+    try {
+      for (const change of changes) {
+        await setGrant.mutateAsync({ ...change, teamId });
+      }
+      await grantsRead.refetch();
+      setDraft(undefined);
+      toast.success(CHANGES_SAVED);
+    } catch (error) {
+      setSaveError(userFacingErrorText({ error: error, fallback: "Could not save the changes." }));
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="space-y-2 border-t pt-4">
+    <div className="space-y-3 border-t pt-4">
       {header}
       <p className="text-xs text-muted-foreground">
-        Members of this team may create the selected resource types. New objects
-        are managed by the team; the grant controls who can change them, not who
-        can read them, so whoever can already read that resource type still can.
-        Incidents and maintenances follow the team&apos;s role on a system, not
-        this list.
+        What a member creates belongs to the team. Incidents and maintenances
+        follow the team&apos;s systems instead.
+        {canManage ? "" : " Only an administrator can change this."}
       </p>
-      {!canManage && (
-        <p className="flex items-start gap-1.5 text-xs text-muted-foreground italic">
-          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          Only a platform admin can change creation rights. As a team manager you
-          can see them here, but not edit them.
-        </p>
-      )}
-      {createCapable.length === 0 ? (
-        <p className="text-sm text-muted-foreground italic">
-          No resource types currently support team-based creation.
-        </p>
-      ) : (
-        <div className="space-y-3">
-          {kindGroups.map((group) => (
-            <div key={group.ownerId} className="space-y-1.5" role="group" aria-label={group.name}>
-              {/* A group holding one type would only repeat that type's own name. */}
-              {group.kinds.length > 1 && (
-                <p className="text-xs font-medium text-muted-foreground">{group.name}</p>
-              )}
-              {group.kinds.map((kind) => {
-                const granted = grantedTypes.has(kind.resourceType);
-                const rowPending = pendingType === kind.resourceType;
-                return (
-                  <div
-                    key={kind.resourceType}
-                    className="flex items-center justify-between gap-2 text-sm"
-                  >
-                    <span className="min-w-0">{kind.label}</span>
-                    <Toggle
-                      checked={granted}
-                      disabled={!canManage || rowPending}
-                      onCheckedChange={() => toggle(kind.resourceType, granted)}
-                      ariaLabel={`Allow ${kind.label} creation`}
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-        </div>
+      <div className="space-y-3">
+        {kindGroups.map((group) => (
+          <div key={group.ownerId} className="space-y-1.5" role="group" aria-label={group.name}>
+            <p className="text-xs font-medium text-muted-foreground">{group.name}</p>
+            {group.kinds.map((kind) => (
+              <div
+                key={kind.resourceType}
+                className="flex items-center justify-between gap-2 text-sm"
+              >
+                <span className="min-w-0">{kind.labelPlural}</span>
+                <Toggle
+                  checked={allowed.has(kind.resourceType)}
+                  disabled={!canManage || saving}
+                  onCheckedChange={(on) => {
+                    const next = new Set(allowed);
+                    if (on) next.add(kind.resourceType);
+                    else next.delete(kind.resourceType);
+                    setDraft(next);
+                  }}
+                  ariaLabel={`Members may create ${kind.labelPlural}`}
+                />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <FormError>{saveError}</FormError>
+      {canManage && (
+        <SettingsSaveBar
+          sticky={false}
+          dirty={changes.length > 0}
+          pending={saving}
+          onSave={() => void save()}
+          onDiscard={() => setDraft(undefined)}
+        />
       )}
     </div>
   );

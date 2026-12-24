@@ -1,7 +1,6 @@
 import "@checkstack/test-dom-setup";
 import { describe, expect, it } from "bun:test";
 import { render } from "@testing-library/react";
-import { InstanceScopeBanner } from "./InstanceScopeBanner";
 import { NoValue } from "./NoValue";
 import { OnOffBadge } from "./OnOffBadge";
 
@@ -25,19 +24,5 @@ describe("NoValue", () => {
     const { container } = render(<NoValue />);
     expect(container.querySelector("[aria-hidden]")?.textContent).toBe("-");
     expect(container.querySelector(".sr-only")?.textContent).toBe("None");
-  });
-});
-
-describe("InstanceScopeBanner", () => {
-  it("speaks about one server, and only when that is known", () => {
-    const { container, rerender } = render(
-      <InstanceScopeBanner scope={undefined} subject="queue" />,
-    );
-    expect(container.textContent).toBe("");
-    rerender(<InstanceScopeBanner scope="cluster" subject="queue" />);
-    expect(container.textContent).toBe("");
-    rerender(<InstanceScopeBanner scope="instance" subject="queue" />);
-    expect(container.textContent).toContain("These numbers are from one server");
-    expect(container.textContent).toContain("so all of them share one queue");
   });
 });

@@ -292,7 +292,7 @@ describe("isSentenceCase", () => {
     ["SLOs", true],
     ["API and developer tools", true],
     ["GitOps", true],
-    ["Kind registry", true],
+    ["GitOps file reference", true],
     ["Script Packages", false],
     ["Assistant memory", true],
     ["Notifications (MCP)", true],

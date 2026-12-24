@@ -6,7 +6,7 @@ import { PluginProblems } from "./PluginProblems";
 
 /**
  * What is behind a plugin's name: why it does not run, and its package names
- * and versions behind a "Details" disclosure so the list reads as names, never
+ * and versions behind a "Packages" disclosure so the list reads as names, never
  * as npm packages.
  */
 export const PluginDetails: React.FC<{ feature: PluginFeature<InstalledPlugin> }> = ({
@@ -14,11 +14,11 @@ export const PluginDetails: React.FC<{ feature: PluginFeature<InstalledPlugin> }
 }) => (
   <div className="min-w-0">
     <PluginProblems feature={feature} />
-    <Disclosure label="Details" className="text-xs text-muted-foreground">
+    <Disclosure label="Packages" className="text-xs text-muted-foreground">
       <ul className="mt-1 space-y-0.5">
         {packageDetailLines(feature).map((line) => (
           <li key={line.name} className="[overflow-wrap:anywhere]">
-            {line.kind} package {line.name}, v{line.version || "?"}
+            {line.text}
           </li>
         ))}
       </ul>

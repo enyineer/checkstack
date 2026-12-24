@@ -29,10 +29,10 @@ export function importantEventVisual(
 ): ImportantEventVisual {
   switch (type) {
     case "series_cap": {
-      return { icon: Layers, status: "degraded", label: "Series cap reached" };
+      return { icon: Layers, status: "degraded", label: "Series limit reached" };
     }
     case "scrape_failing": {
-      return { icon: ServerCrash, status: "down", label: "Scrape failing" };
+      return { icon: ServerCrash, status: "down", label: "Source not working" };
     }
     case "silence": {
       return { icon: VolumeX, status: "degraded", label: "Stream silent" };

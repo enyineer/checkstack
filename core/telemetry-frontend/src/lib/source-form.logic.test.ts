@@ -118,9 +118,9 @@ describe("validateSourceEditor", () => {
       }),
     ).toEqual({
       name: "Enter a name.",
-      config: "Fix the highlighted configuration fields.",
-      intervalSeconds: "The poll interval must be at least 30 seconds.",
-      bindings: "Route at least one signal to a stream.",
+      config: "Fix the marked fields.",
+      intervalSeconds: "Choose 30 seconds or more.",
+      bindings: "Choose at least one stream.",
     });
   });
 

@@ -6,7 +6,7 @@ description: "What opt-in anonymous usage reporting sends to the Checkstack main
 Usage reporting is an opt-in feature that sends anonymous product usage data to the Checkstack maintainers once a day, so they can see which features matter and where the product breaks. Nothing is sent until a platform administrator chooses a level. It is anonymous, it is never sold or shared, and no feature depends on it.
 
 > [!NOTE]
-> Usage reporting is not the OpenTelemetry telemetry feature (telemetry sources and streams), and it is not [findability telemetry](/checkstack/user-guide/reference/findability-telemetry/), which never leaves your instance.
+> Usage reporting is not the OpenTelemetry telemetry feature (telemetry sources and streams), and it is not the [search and navigation statistics](/checkstack/user-guide/reference/findability-telemetry/), which never leave your server.
 
 ## The promise
 
@@ -120,7 +120,7 @@ Browsers contribute page views and client errors. They batch counts in memory an
 
 The first time a platform administrator signs in after installing, Checkstack shows a dialog titled "Help shape what Checkstack builds next". It explains the promise, shows the levels and the exact payload for the chosen level, and offers two equally weighted answers: **Don't share** and **Share usage data** (which needs a level to be picked). Nothing is pre-selected. The choice is required: the dialog has no "Decide later" and no close button, and pressing Escape or clicking outside does nothing, so it stays until an administrator picks an answer. Nothing is sent until then.
 
-The dialog is only shown to administrators with the usage reporting manage rule, never in kiosk mode, and never when an environment variable fixes the level. It appears again when:
+The dialog is only shown to administrators who may manage usage reports, never in kiosk mode, and never when an environment variable fixes the level. It appears again when:
 
 - no decision has been made yet;
 - you opted in (any level except `off`) and a release added a new category of data. Reports keep following your previous choice until you answer;
@@ -130,7 +130,7 @@ The dialog is only shown to administrators with the usage reporting manage rule,
 
 Open **Settings > About this installation** and pick the **Usage reports** tab (`/settings/about/usage-reports`). You need the `usage-reporting.settings.manage` access rule; administrators hold it. The tab has three cards:
 
-- **Level** shows the current level, who set it (an administrator or the environment) and lets you pick `off`, `basic`, `usage` or `errors`.
+- **What to share** shows the current level, who set it (an administrator or the server administrator) and lets you pick `off`, `basic`, `usage` or `errors`.
 - **Next report** shows exactly what a report would contain right now at the level you pick, without changing anything or sending it. It covers the current day so far, so you can see a level's payload before opting in.
 - **Last report** shows the last report that was sent or attempted, when, and its status (`Delivered`, `Failed: timed out`, `Failed: server answered 503`, or `Not sent`).
 
@@ -138,7 +138,7 @@ Every signed-in user can see the current level on the About page. An agent can r
 
 ## Environment overrides
 
-An environment variable pre-answers the choice. The administrator is not asked, and the settings page shows the level as set by the environment and read-only.
+An environment variable pre-answers the choice. The administrator is not asked, and the settings page says "Set by your server administrator." and names the variables under **How to change this**.
 
 ```env
 # Fix the level for every pod (off, basic, usage or errors).

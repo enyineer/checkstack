@@ -326,7 +326,7 @@ export const authContract = {
   // is allowed - which an admin can change.
   getMyAccessRules: proc({
     ai: {
-      label: "List my access rules",
+      label: "List my permissions",
       effect: "read",
       description:
         "List the access rule ids the current caller holds, plus whether they belong to any team. Use this to check what the caller is allowed to do before attempting a change.",
@@ -520,7 +520,7 @@ export const authContract = {
   /** The caller's own personal access tokens (metadata only, never secrets). */
   listPersonalAccessTokens: proc({
     ai: {
-      label: "List personal access tokens",
+      label: "List API tokens",
       effect: "read",
       description:
         "List the signed-in user's own personal access tokens (API tokens): name, prefix, expiry, last use and whether each is active, expired or revoked. Never returns token secrets.",
@@ -537,7 +537,7 @@ export const authContract = {
   /** Revoke one of the caller's own personal access tokens. */
   revokePersonalAccessToken: proc({
     ai: {
-      label: "Revoke personal access token",
+      label: "Revoke API token",
       effect: "destructive",
       description:
         "Revoke one of the signed-in user's own personal access tokens (API tokens) by id from {{tool:auth.listPersonalAccessTokens}}. Anything using the token stops working immediately. Cannot be undone.",
@@ -633,7 +633,7 @@ export const authContract = {
   // team's grants by name instead of raw ids. Read-level (anyone viewing teams).
   resolveResourceNames: proc({
     ai: {
-      label: "Resolve resource names",
+      label: "Look up names",
       effect: "read",
       description:
         "Resolve resource ids of one type (for example grant targets from {{tool:auth.listSubjectRelations}}) to their display names.",
@@ -677,7 +677,7 @@ export const authContract = {
   // team access to a resource is an admin action.
   searchResources: proc({
     ai: {
-      label: "Search resources",
+      label: "Find something by name",
       effect: "read",
       description:
         "Search resources of a type by name to find the id for a team grant. Get valid resource types from {{tool:auth.getResourceKinds}}.",
@@ -706,7 +706,7 @@ export const authContract = {
   // selection (kept visible, flagged when no longer accessible).
   pickResources: proc({
     ai: {
-      label: "Pick resources",
+      label: "Find something to choose",
       effect: "read",
       description:
         "Search the resources of one type that the current user may pick in a form (systems, health checks, streams, ...), by name, a page at a time. Use it to find the id a config field expects. `action: \"manage\"` lists only resources the user may change, `action: \"operate\"` those the user may respond to. Get valid resource types from {{tool:auth.getResourceKinds}}.",
@@ -775,7 +775,7 @@ export const authContract = {
   // a team Owner. An admin (`auth.teams.manage`) gets every match.
   searchShareableResources: proc({
     ai: {
-      label: "Search shareable resources",
+      label: "Find what you can share",
       effect: "read",
       description:
         "Search resources of a type by name, limited to the ones the caller may share with other teams (an Owner of the resource, or an administrator). Use it to find the id for {{tool:auth.writeRelation}}. Get valid resource types from {{tool:auth.getResourceKinds}}.",
@@ -812,7 +812,8 @@ export const authContract = {
         "Emits the user-deleted hook so other plugins clean up their per-user data (notification preferences, theme, and so on).",
       ],
       notes: [
-        "Users holding the Admin role cannot be deleted (FORBIDDEN); remove the role first.",
+        "The last administrator cannot be deleted (FORBIDDEN); make another person an administrator first.",
+        "You cannot delete your own account here, and only an administrator can delete an administrator (FORBIDDEN).",
       ],
       idempotent: true,
     },
@@ -842,7 +843,7 @@ export const authContract = {
       ],
       notes: [
         "The password must satisfy the platform password policy.",
-        "Requires the credential sign-in strategy to be enabled in Authentication settings (BAD_REQUEST otherwise).",
+        "Signing in with an email and a password must be turned on under Settings, Sign-in (BAD_REQUEST otherwise).",
       ],
       errors: [
         { code: "CONFLICT", when: "A user with this email already exists." },
@@ -975,7 +976,7 @@ export const authContract = {
 
   getCapabilities: proc({
     ai: {
-      label: "List capabilities",
+      label: "List permissions",
       effect: "read",
       description:
         "List every capability on this instance, grouped by feature, with its level (view, operate, edit, admin), what it requires, whether guests may hold it, and the access rules it grants. Also returns the presets (Viewer, Responder, Editor, Admin) with their computed capability ids and the guest presets (for example Status overview). Use the ids to design a role with {{tool:auth.previewRoleChange}} and the role proposal tool.",
@@ -1019,7 +1020,7 @@ export const authContract = {
 
   getAccessRules: proc({
     ai: {
-      label: "List access rules",
+      label: "List detailed permissions",
       effect: "read",
       description:
         "List every access rule that can be granted to a role, with descriptions. Use the ids when creating or updating a role.",
@@ -1474,7 +1475,7 @@ export const authContract = {
 
   getStrategies: proc({
     ai: {
-      label: "List sign-in strategies",
+      label: "List sign-in methods",
       effect: "read",
       description:
         "List the authentication strategies (credential login, OAuth, LDAP, SAML and so on) with their enabled state, config schema and redacted config. Secret values are never returned.",
@@ -1499,7 +1500,7 @@ export const authContract = {
       idempotent: true,
     },
     ai: {
-      label: "Update sign-in strategy",
+      label: "Update sign-in method",
       effect: "mutate",
       description:
         "Enable or disable an authentication strategy and optionally replace its configuration. Read the current state and schema with {{tool:auth.getStrategies}} first. Disabling is refused when no administrator would still have a connected, enabled sign-in method afterwards.",
@@ -1538,7 +1539,7 @@ export const authContract = {
       idempotent: true,
     },
     ai: {
-      label: "Test sign-in strategy",
+      label: "Test sign-in method",
       effect: "read",
       description:
         "Check a draft configuration of a sign-in strategy (LDAP bind and user search, SAML metadata, GitHub credential format) without saving anything. Read the schema with {{tool:auth.getStrategies}} first; strategies with testable true can be tested. Pass no config to test the stored one.",
@@ -2480,7 +2481,7 @@ export const authContract = {
   // this"). Replaces getResourceTeamAccess + getResourceAccessSettings.
   listObjectRelations: proc({
     ai: {
-      label: "List object relations",
+      label: "List who can manage something",
       effect: "read",
       description:
         "List which teams hold viewer, editor or owner access on one resource and whether it is public. Resource types come from {{tool:auth.getResourceKinds}}; the object id comes from the owning plugin's list tool.",
@@ -2519,7 +2520,7 @@ export const authContract = {
   // indicator per row without an N+1. Every requested id gets an entry back.
   listObjectRelationsBulk: proc({
     ai: {
-      label: "List object relations in bulk",
+      label: "List who can manage several things",
       effect: "read",
       description:
         "Like {{tool:auth.listObjectRelations}} but for many resources of one type in a single call. Use this to show owners across a list.",
@@ -2659,7 +2660,7 @@ export const authContract = {
     docs: {
       summary: "Mark a resource public or private",
       sideEffects: [
-        "Sets the public marker, so the resource is visible by global permissions or only to teams with a grant.",
+        "Sets the public marker, so everyone whose role allows it sees the resource, or only the teams that were given access.",
         "Clears the cached private-object list that the anonymous privacy filter uses.",
       ],
       notes: [
@@ -2668,10 +2669,10 @@ export const authContract = {
       idempotent: true,
     },
     ai: {
-      label: "Set object public access",
+      label: "Change who can see something",
       effect: "mutate",
       description:
-        "Mark a resource as public (visible by global permissions) or private (visible only to teams with a grant). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
+        "Mark a resource as public (everyone whose role allows it can see it) or private (only the teams that were given access can). Check the current state with {{tool:auth.listObjectRelations}}; requires manage rights on the resource.",
     },
     userType: "authenticated",
     access: [authAccess.teams.manage],
@@ -2690,7 +2691,7 @@ export const authContract = {
           .describe("Id of the resource, from the owning plugin's list tool."),
         isPublic: z
           .boolean()
-          .describe("true makes the resource visible by global permissions; false limits it to teams with a grant."),
+          .describe("true lets everyone whose role allows it see the resource; false limits it to the teams that were given access."),
       }),
     )
     .output(z.void()),
@@ -2701,7 +2702,7 @@ export const authContract = {
   // accepted - no frontend/backend drift. access: [] - handler computes it.
   canManageObjectAccess: proc({
     ai: {
-      label: "Check object access management",
+      label: "Check who may change access",
       effect: "read",
       description:
         "Check whether the caller may change the team access of a resource, that is whether {{tool:auth.writeRelation}} would be accepted.",
@@ -2817,7 +2818,7 @@ export const authContract = {
   // registered contracts). Drives the teams admin UI for create-capability.
   getResourceKinds: proc({
     ai: {
-      label: "List resource kinds",
+      label: "List what teams can own",
       effect: "read",
       description:
         "List the resource types that can be granted to teams, with labels and whether teams can hold a create capability for them.",
@@ -3085,7 +3086,7 @@ export const authContract = {
   // action for system Y they cannot touch. Empty input or no teams => empty.
   listMyAccessibleResources: proc({
     ai: {
-      label: "List my accessible resources",
+      label: "List what you can access",
       effect: "read",
       description:
         "Given a resource type, ids and an action (read, operate, manage or share), return which of those ids the caller can access through a team role, directly or inherited from the systems they are attached to.",

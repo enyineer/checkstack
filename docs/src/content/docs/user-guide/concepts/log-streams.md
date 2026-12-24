@@ -7,7 +7,7 @@ A log stream is a push endpoint that accepts high-volume application or infrastr
 
 Log streams are for volume that would overwhelm a per-line pipeline: hundreds to thousands of lines per second. Nothing is evaluated per line. Ingestion is cheap and batched, and health is a periodic read of pre-aggregated counters. See [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) for the shipper setup, and [Health checks](/checkstack/user-guide/concepts/health-checks/) for the assertion and status model that log streams plug into.
 
-To search lines across several streams at once, or to jump from a log line to its trace, use the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Signals**. The stream's own page under **Settings > Organization** is where you configure it.
+To search lines across several streams at once, or to jump from a log line to its trace, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs and metrics**. Open a stream there to see its own page, and change it on that page's **Settings** tab.
 
 ## What a stream captures
 
@@ -29,7 +29,7 @@ Severity rules apply to lines as they arrive; they do not rewrite history.
 
 ## Environment
 
-A stream can belong to one environment, chosen in the **Environment** field when you create it or later in its settings. Choose **All environments** (the default) for a stream that is not tied to one. When you select an environment in the top bar, the [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/) shows the streams of that environment plus the streams with no environment, and the stream counts on the Explore landing card follow the same rule. Metric and trace streams have the same field. The stream management lists under Settings always show every stream you can manage: each has an **Environment** column and an **Environment** filter that starts on all environments (it does not follow the top bar). Pick **No environment** in the filter to find streams that apply everywhere. You can only choose an environment that exists in the catalog; if an environment is deleted, the streams that used it are switched back to **All environments** automatically.
+A stream can belong to one environment, chosen in the **Environment** field when you create it or later in its settings. Choose **All environments** (the default) for a stream that is not tied to one. When you select an environment in the top bar, [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) shows the streams of that environment plus the streams with no environment, and the stream counts on the Explore landing card follow the same rule. Metric and trace streams have the same field. The stream management lists under Settings always show every stream you can manage: each has an **Environment** column and an **Environment** filter that starts on all environments (it does not follow the top bar). Pick **No environment** in the filter to find streams that apply everywhere. You can only choose an environment that exists in the catalog; if an environment is deleted, the streams that used it are switched back to **All environments** automatically.
 
 ## Tiered storage
 
@@ -39,9 +39,9 @@ A stream keeps data at two fidelities so it can carry full volume without unboun
 
 **Raw lines are a capped, investigable sample.** Storing every raw line at thousands per second is neither cheap nor useful, so Checkstack keeps a representative subset in the log explorer:
 
-- Lines matching a [hidden pattern](#hiding-noisy-patterns) are never stored raw (their counts still land in every aggregate).
+- Lines of a pattern you [stopped storing](#stop-storing-noisy-patterns) are never stored raw (their counts still land in every aggregate).
 - `warn` and above are always kept. These are the lines you investigate.
-- `info`, `debug`, and `trace` keep the first few lines per pattern each minute (for shape coverage) plus a small random sample of the rest, governed by the stream's sample rate.
+- `info`, `debug`, and `trace` keep the first few lines per pattern each minute (for shape coverage) plus a small random sample of the rest, set by **Info and debug lines to keep** in the stream's settings. It is a percentage: 5 keeps 5% of them.
 - A hard per-minute cap bounds raw rows per stream; sampled overflow is dropped and counted. `warn` and above is never dropped.
 
 Because aggregates are complete and raw lines are sampled, a chart or assertion may show 5,000 `info` lines in a minute while the explorer holds only a fraction of them. That is by design: assert on the aggregates, use raw lines to investigate.
@@ -55,7 +55,7 @@ User 4821 logged in from 10.0.0.4   ->  User <*> logged in from <*>
 User 9330 logged in from 10.2.7.1   ->  User <*> logged in from <*>
 ```
 
-Both lines map to the template `User <*> logged in from <*>`. Patterns let you see the shape of your logs (a handful of templates instead of millions of lines), count occurrences of a specific message, and notice when a brand-new kind of line appears. Each pattern records its template, a sample line, first and last seen times, an approximate total count, and the worst severity seen for it.
+Both lines belong to the pattern `User <*> logged in from <*>`. Patterns let you see the shape of your logs (a handful of patterns instead of millions of lines), count occurrences of a specific message, and notice when a brand-new kind of line appears. Each pattern records its text, a sample line, first and last seen times, an approximate total count, and the worst severity seen for it.
 
 ### How lines are grouped
 
@@ -68,7 +68,7 @@ Patterns are mined with a fixed-depth Drain tree (depth 4). Knowing its rules he
 - **Generated ids are masked**, including ones attached to a prefix: `party:cmx8strqu01nlnm01462pr2ph` becomes `party:<*>`. A long token counts as a generated id when digits and letters alternate in it at least twice (`cmx8strqu01...`), so names like `sha256WithRSAEncryption` stay literal.
 - **Multi-line bodies are mined on their first line.** Stack traces and multi-line object dumps (for example Node's `console.error(obj)`) vary in length from line to line, which used to split one error into many patterns. By default only the first non-blank line is mined; the full body is still stored and shown. A body whose first line is only an opening bracket (pretty-printed JSON) is mined in full. You can switch a stream to mine the full body in the **Pattern mining** section of the stream's settings (**Settings > Organization > Log streams**).
 
-When a pattern generalizes (a fixed token becomes `<*>`), it keeps its identity: its counts, its mute or hidden state, severity overrides and the health checks that reference it carry over to the more general template.
+When a pattern generalizes (a fixed token becomes `<*>`), it keeps its identity: its counts, whether it is muted or not stored, severity overrides and the health checks that reference it carry over to the more general template.
 
 ```text
 tRPC BAD_REQUEST partyRouter.getHistory   ->  tRPC BAD_REQUEST partyRouter.getHistory
@@ -96,25 +96,24 @@ While you build, a live preview counts how many recent lines the pattern would m
 
 User patterns behave like mined ones everywhere (counters, charts, the explorer, health checks) with one difference: they are yours. They never age out, they match with precedence, and they can be deleted from the Patterns tab - unless a health check still references them, in which case the delete is refused and tells you which checks to update first.
 
-### Hiding noisy patterns
+### Stop storing noisy patterns
 
-Some patterns are pure noise - an access-log template that masks to almost all
-wildcards, a chatty framework heartbeat. You can **hide** such a pattern (mined
-or user-authored) from the Patterns tab. Hiding does two things:
+Some patterns are pure noise - an access-log line that masks to almost all
+wildcards, a chatty framework heartbeat. Open the "..." menu of such a pattern
+on the **Patterns** tab and choose **Stop storing**. This does two things:
 
-- The pattern disappears from the default listings: the overview's Top
-  patterns card, the explorer's pattern picker, and the Patterns tab's default
-  view.
+- The pattern disappears from the overview's Top patterns card, the pattern
+  picker of the search, and the default view of the Patterns tab.
 - Its matched lines are **no longer stored as raw log lines**, so they stop
   consuming raw storage and the explorer's per-minute raw budget.
 
-Hiding never falsifies your numbers: every aggregate keeps counting the
+Your numbers stay right: every aggregate keeps counting the
 pattern's lines - stream volume, severity totals, the pattern's own occurrence
 counters, and any health check or chart pinned to it keep working unchanged.
 
-To unhide, open the Patterns tab and use **Show hidden**; unhiding resumes raw
-line storage from that moment on (lines matched while hidden are gone - only
-their counts remain).
+To store its lines again, show the patterns that are not stored on the Patterns
+tab and choose **Store again**. New lines are kept from that moment on. Lines
+that arrived in between are gone; only their counts remain.
 
 ### Muting patterns
 
@@ -153,26 +152,26 @@ immediately.
 > that checks reference, Checkstack names those checks in a warning so you can
 > pause or adjust them if you want them quiet too.
 
-#### Mute or hide?
+#### Mute or stop storing?
 
-| | Mute | Hide |
+| | Mute | Stop storing |
 |---|---|---|
 | Raw lines stored | Yes | No |
 | Counted in volume, charts and pattern counters | Yes | Yes |
 | Counted in error metrics, error rate, anomaly detection | No | Yes |
 | Triggers the error fast-path and spike events | No | Yes |
-| Listed in the Patterns tab and pickers | Yes, with a **Muted** badge | Only with **Show hidden** |
+| Listed in the Patterns tab and pickers | Yes, with a **Muted** badge | Only when you show the ones not stored |
 | Can expire on its own | Yes | No |
 
 Use **mute** for known errors you want to keep investigating but not be paged
-for. Use **hide** for noise you want neither to store nor to see, while still
+for. Use **Stop storing** for noise you want neither to keep nor to see, while still
 counting it toward every metric.
 
 You can mute and unmute patterns from the Patterns tab, through the API
 (`setPatternMuted`), or by asking the AI assistant (the `logstream.setPatternMuted`
 tool, which always asks for approval unless the conversation runs in auto
 mode). Log patterns are not GitOps-managed, so there is no YAML for mutes.
-Muting needs the same permission as hiding: **manage** on the stream.
+Muting needs the same permission as **Stop storing**: **manage** on the stream.
 
 ### Patterns your checks depend on are safe
 
@@ -191,9 +190,9 @@ Clicking an event deep-links into the explorer, pre-filtered to the relevant pat
 
 ## Source tokens
 
-A shipper authenticates to a stream with a **source token**, minted when you add a **push source** on the stream's **Sources** tab. Tokens start with the `ckls_` prefix and are shown in full only once, when the source is created (or when you rotate it). Checkstack stores only a hash and a short display prefix, so a token cannot be recovered later; if you lose it, rotate the source's token and update your shipper.
+A shipper authenticates to a stream with a **source token**, minted when you add a **push source** on the stream's **Sources** tab. Tokens start with the `ckls_` prefix and are shown in full only once, when the source is created (or when you replace it). Checkstack stores only a hash and a short display prefix, so a token cannot be recovered later; if you lose it, choose **Replace token** in the source's "..." menu and update your shipper. The old token stops working at once.
 
-A source token authorizes ingest to exactly the streams the source is bound to and nothing else. It is not an application API key and carries no read access. Rotating the token or disabling/deleting the source stops it authenticating within about a minute. Anyone who can manage a stream can add a push source and rotate its token, so treat source-token management as sensitive.
+A source token authorizes ingest to exactly the streams the source is bound to and nothing else. It is not an application API key and carries no read access. Replacing the token, turning the source off or deleting it stops the old token within about a minute. Anyone who can manage a stream can add a push source; replacing the token of an existing one needs the administrator's permission to manage source tokens.
 
 ## Who can see and change a stream
 
@@ -208,7 +207,7 @@ The **Window metrics** collector exposes, over a window of complete minutes, num
 - `errorCount` greater than or equal to `5` over the window.
 - `errorRatePerMinute` greater than `2`.
 
-The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen` (plus the evidence for a failed run: the `pattern`, its latest matching line with credentials redacted, and when it last matched), so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, use the bell icon on the stream's **Patterns** tab or in the Signals **Logs** tab; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
+The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen` (plus the evidence for a failed run: the `pattern`, its latest matching line with credentials redacted, and when it last matched), so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, choose **Alert when it appears** on the stream's **Patterns** tab or in the **Logs** tab of **Explore > Logs and metrics**; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
 
 ### Alert on a message that has not happened yet
 
@@ -271,4 +270,4 @@ Each stream has its own retention policy, editable in its settings. The defaults
 
 Minute buckets are folded into hourly buckets before they expire, so long-range charts survive even after the minute detail is gone. Raw lines age out on their own shorter schedule, and patterns are forgotten only once all of their aggregates have also aged out.
 
-In Signals, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The tab count on **Logs** is the number of log streams you can read, in red with the number that logged errors in the last 24 hours.
+In **Explore > Logs and metrics**, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The number on the **Logs** tab counts the lines of the selected time range, or only the errors when there are any, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs).

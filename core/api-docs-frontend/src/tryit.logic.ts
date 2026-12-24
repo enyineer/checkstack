@@ -44,7 +44,7 @@ export interface TryItPlan {
   blockedReason?: string;
   /** A write: the person must confirm before it is sent. */
   requiresConfirmation: boolean;
-  confirmation?: { action: "send" | "sendDestructive"; effect: string };
+  confirmation?: { action: "send" | "sendDestructive"; effect: string; /** Markdown. */ details: string };
   /** Same-origin request carrying the signed-in session; no secret is involved. */
   request?: { url: string; init: RequestInit };
 }
@@ -105,11 +105,10 @@ export function planTryIt({
     requiresConfirmation: true,
     confirmation: {
       action: destructive ? "sendDestructive" : "send",
-      effect: [
-        `This really calls ${endpoint.id} on this instance as you, with your access.`,
-        destructive ? "It removes or irreversibly changes data." : "It changes data.",
-        ...(effects.length > 0 ? [`Side effects: ${effects.join(" ")}`] : []),
-      ].join(" "),
+      effect: destructive
+        ? "This really runs on this server, as you. It removes or irreversibly changes data."
+        : "This really runs on this server, as you. It changes data.",
+      details: [`Calls \`${endpoint.id}\`.`, ...effects].join(" "),
     },
     request,
   };

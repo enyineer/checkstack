@@ -1,6 +1,9 @@
 import { countLabel, type ConnectionTestResult } from "@checkstack/common";
+import { formatBytes } from "@checkstack/ui";
 import type {
   AdapterInfo,
+  ClassSelection,
+  GcSummary,
   MoveState,
   PodVisibility,
   ProbeResult,
@@ -17,6 +20,73 @@ export function sizeClassLabel({
   return sizeClass === "small" ? "Small files" : "Large files";
 }
 
+/** The sentence next to every choice of a storage option: what happens to files already stored. */
+export const NEW_FILES_ONLY =
+  "Your choice applies to new files. Files that are already stored stay where they are and stay readable, until you move them.";
+
+/** The readable name of a storage option; a page never shows its id. */
+export function storageOptionName({
+  adapters,
+  id,
+}: {
+  adapters: readonly AdapterInfo[];
+  id: string;
+}): string {
+  return (
+    adapters.find((adapter) => adapter.id === id)?.displayName ??
+    "A storage option that is not installed"
+  );
+}
+
+/**
+ * What stops files of this size from being stored: a title, and only the next
+ * step as text. `undefined` when everything is ready.
+ */
+export function placeNotice({
+  selection,
+  adapters,
+}: {
+  selection: ClassSelection;
+  adapters: readonly AdapterInfo[];
+}): { title: string; nextStep: string } | undefined {
+  if (selection.state === "ready") return undefined;
+  const files = sizeClassLabel({ sizeClass: selection.sizeClass });
+  if (selection.state === "missing-adapter") {
+    return {
+      title: `The storage of ${files.toLowerCase()} is not installed`,
+      nextStep:
+        "Install its plugin again, or choose another option for new files. The files stored there cannot be read until it is back.",
+    };
+  }
+  const chosen = adapters.find((adapter) => adapter.id === selection.adapterId);
+  if (chosen) {
+    return {
+      title: `${files} have no place to go`,
+      nextStep: chosen.sizeClasses.includes(selection.sizeClass)
+        ? `Set up ${chosen.displayName}, or choose another option.`
+        : `${chosen.displayName} cannot store them. Choose another option.`,
+    };
+  }
+  const names = adaptersForClass({ adapters, sizeClass: selection.sizeClass })
+    .selectable.map((adapter) => adapter.displayName);
+  return {
+    title: `${files} have no place to go`,
+    nextStep:
+      names.length === 0
+        ? "Install a plugin that can store them."
+        : `Choose ${names.join(" or ")} below.`,
+  };
+}
+
+/** Shared folders worth a word: with one server there is nobody to share with. */
+export function sharedFolders({
+  visibility,
+}: {
+  visibility: readonly PodVisibility[];
+}): PodVisibility[] {
+  return visibility.filter((entry) => entry.pods.length > 1);
+}
+
 /** One line on what the class holds. */
 export function sizeClassHint({
   sizeClass,
@@ -28,7 +98,7 @@ export function sizeClassHint({
     : "Tens of megabytes to gigabytes, such as speech models and engine files.";
 }
 
-/** Why an adapter cannot hold a class (shown instead of offering it). */
+/** Why an option cannot store files of this size (shown instead of offering it). */
 export function exclusionReason({
   adapter,
   sizeClass,
@@ -39,13 +109,12 @@ export function exclusionReason({
   if (adapter.sizeClasses.includes(sizeClass)) return undefined;
   const cap = adapter.capabilities.maxObjectBytes;
   if (sizeClass === "large" && cap !== null) {
-    return `${adapter.displayName} holds small files only (${Math.round(cap / (1024 * 1024))} MB per file).`;
+    return `${adapter.displayName} stores small files only (up to ${Math.round(cap / (1024 * 1024))} MB each).`;
   }
-  const tier = sizeClass;
-  return `${adapter.displayName} cannot hold the ${tier} class of files.`;
+  return `${adapter.displayName} cannot store ${sizeClassLabel({ sizeClass }).toLowerCase()}.`;
 }
 
-/** The adapters a class may use, and the ones it may not with the reason. */
+/** The options this size of files may use, and the ones it may not with the reason. */
 export function adaptersForClass({
   adapters,
   sizeClass,
@@ -104,6 +173,20 @@ export function storedObjects({
     .reduce((sum, namespace) => sum + namespace.objects, 0);
 }
 
+/** How many files sit on one storage option, whatever their size. */
+export function filesStoredOn({
+  overview,
+  adapterId,
+}: {
+  overview: StorageOverview;
+  adapterId: string;
+}): number {
+  return overview.namespaces
+    .flatMap((namespace) => namespace.byAdapter)
+    .filter((usage) => usage.adapterId === adapterId)
+    .reduce((sum, usage) => sum + usage.objects, 0);
+}
+
 /** Move progress as a whole percent (0 to 100). */
 export function moveProgressPercent({ move }: { move: MoveState }): number {
   if (move.status === "completed") return 100;
@@ -121,27 +204,19 @@ export function anyMoveRunning({
 }
 
 export interface VisibilitySummary {
-  tone: "ok" | "warning" | "info";
+  tone: "ok" | "warning";
   headline: string;
-  /** Instances that cannot see a running peer, with who they miss. */
+  /** Servers that cannot see another running one, with who they miss. */
   blind: { podId: string; thisPod: boolean; missing: string[] }[];
 }
 
-/** What to say about a shared folder's visibility across instances. */
+/** What to say about a shared folder's visibility across servers. */
 export function visibilitySummary({
   visibility,
 }: {
   visibility: PodVisibility;
 }): VisibilitySummary {
   const count = visibility.pods.length;
-  if (count === 0) {
-    return {
-      tone: "info",
-      headline:
-        "No instance has reported yet. This takes up to 30 seconds after the folder is chosen.",
-      blind: [],
-    };
-  }
   const blind = visibility.pods
     .filter((pod) => pod.missingPodIds.length > 0)
     .map((pod) => ({
@@ -152,18 +227,32 @@ export function visibilitySummary({
   if (blind.length === 0) {
     return {
       tone: "ok",
-      headline:
-        count === 1
-          ? "Single instance: it reads and writes the folder."
-          : `All ${countLabel({ count, singular: "instance" })} see the same folder.`,
+      headline: `All ${countLabel({ count, singular: "server" })} see the same folder.`,
       blind: [],
     };
   }
   return {
     tone: "warning",
-    headline: `${blind.length} of ${countLabel({ count, singular: "instance" })} cannot see the files of the others.`,
+    headline: `${blind.length} of ${countLabel({ count, singular: "server" })} cannot see the files of the others.`,
     blind,
   };
+}
+
+/** What a clean-up did, in one or two sentences. */
+export function cleanUpResult({ results }: { results: readonly GcSummary[] }): string {
+  const sum = (key: "deleted" | "bytesReclaimed" | "keptWithinGrace") =>
+    results.reduce((total, entry) => total + entry[key], 0);
+  const skipped = results.find((entry) => !entry.ran);
+  const deleted = sum("deleted");
+  if (deleted === 0 && skipped) return skipped.reason ?? "Nothing was deleted.";
+  const kept = sum("keptWithinGrace");
+  const result =
+    deleted === 0
+      ? "There was nothing to clean up."
+      : `${countLabel({ count: deleted, singular: "unused file" })} deleted (${formatBytes(sum("bytesReclaimed"))}).`;
+  return kept === 0
+    ? result
+    : `${result} ${countLabel({ count: kept, singular: "unused file" })} ${kept === 1 ? "is" : "are"} too new and ${kept === 1 ? "stays" : "stay"} for now.`;
 }
 
 /** How the connection test names its steps. */
@@ -177,19 +266,19 @@ export function probeStepLabel({
       return "Connect";
     }
     case "write": {
-      return "Write a probe file";
+      return "Write a test file";
     }
     case "read": {
       return "Read it back";
     }
     case "verify": {
-      return "Compare the bytes";
+      return "Compare the content";
     }
     case "delete": {
-      return "Delete the probe file";
+      return "Delete the test file";
     }
     case "visibility": {
-      return "Instance marker";
+      return "Leave a mark for the other servers";
     }
   }
 }
@@ -243,7 +332,7 @@ export function secretFieldKeys({
     .map(([key]) => key);
 }
 
-/** Whether the adapter has any settings to fill in (Postgres has none). */
+/** Whether the adapter has any settings to fill in (PostgreSQL has none). */
 export function hasSettings({
   schema,
 }: {
@@ -284,4 +373,26 @@ export function settingsDirty({
       return true;
   }
   return false;
+}
+
+/**
+ * Whether saving could point the option at another place while files are stored
+ * in the current one. A new password or key alone never does.
+ */
+export function movesStoredFiles({
+  schema,
+  initial,
+  value,
+  storedFiles,
+}: {
+  schema: Record<string, unknown>;
+  initial: Record<string, unknown>;
+  value: Record<string, unknown>;
+  storedFiles: number;
+}): boolean {
+  if (storedFiles === 0) return false;
+  const secrets = new Set(secretFieldKeys({ schema }));
+  const plain = (config: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(config).filter(([key]) => !secrets.has(key)));
+  return settingsDirty({ initial: plain(initial), value: plain(value) });
 }

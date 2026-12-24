@@ -111,6 +111,7 @@ export {
   type SignalsOpenAsQuery,
   type SignalsTabCount,
   type SignalsTabCountArgs,
+  type SignalsTabNoun,
   applySignalsFiltersPatch,
   buildSignalsHref,
   buildSignalsStreamScope,
@@ -132,3 +133,11 @@ export * from "./problems";
 export * from "./stream-settings-form";
 export * from "./system-links-slot";
 export * from "./problem-story-links";
+export * from "./create-stream-slot";
+
+// The words for log, metric and trace streams, shared by the three plugins.
+export {
+  emptyStreamsText,
+  STREAM_FACT_LABELS,
+  STREAM_KIND_WORDS,
+} from "./stream-kinds";

@@ -22,8 +22,16 @@ export const PinnedArtifactSchema = z.object({
   size: z.number().int().positive(),
   /** SPDX identifier or a short license text. */
   license: z.string().min(1).max(200),
-  /** Human title shown in the UI. */
-  title: z.string().max(200).optional(),
+  /**
+   * What the file is, in words people know ("Whisper small, English only"),
+   * never a file name. Unique per `group` and `platform`.
+   */
+  title: z.string().min(1).max(200),
+  /**
+   * What the file belongs to when a provider lists files of several things
+   * ("Kokoro"): the page shows one row per group. The provider's `label` when absent.
+   */
+  group: z.string().min(1).max(200).optional(),
   /** The platform the file is for (`linux-x64`); absent when it is portable. */
   platform: z.string().max(64).optional(),
   /** Set when the download is an archive the consumer unpacks. */
@@ -44,13 +52,15 @@ export const PinnedArtifactSchema = z.object({
 export type PinnedArtifact = z.infer<typeof PinnedArtifactSchema>;
 
 /**
- * What a feature's provider returns: a {@link PinnedArtifact} whose `title` may
- * be a translatable {@link Text}. The platform resolves it to a string for the
- * listing and the export, so a mirror or UI only ever sees the resolved title.
+ * What a feature's provider returns: a {@link PinnedArtifact} whose `title` and
+ * `group` may be a translatable {@link Text}. The platform resolves them for the
+ * listing and the export, so a mirror or UI only ever sees the resolved text.
  */
-export type PinnedArtifactInput = Omit<PinnedArtifact, "title"> & {
-  /** Human title shown in the UI. */
-  title?: Text;
+export type PinnedArtifactInput = Omit<PinnedArtifact, "title" | "group"> & {
+  /** What the file is, in words people know, never a file name. */
+  title: Text;
+  /** What the file belongs to ("Kokoro"). The provider's `label` when absent. */
+  group?: Text;
 };
 
 /** An artifact as listed for export: who owns it and where a mirror serves it. */
@@ -58,7 +68,7 @@ export const OfflineArtifactSchema = PinnedArtifactSchema.extend({
   /** The feature (plugin id) that declared it. */
   owner: z.string(),
   /** The name people know the owning feature by ("Speech library"). */
-  ownerLabel: z.string().optional(),
+  ownerLabel: z.string(),
   /** The file name to save it under. */
   filename: z.string(),
   /** The URL the platform requests first (the mirror URL, or the original). */

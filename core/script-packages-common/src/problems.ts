@@ -24,7 +24,7 @@ export const scriptPackageVulnerabilityProblem = defineProblemKind({
   id: "vulnerability",
   label: "Script package vulnerability",
   description:
-    "The vulnerability audit found a security advisory in an installed script package.",
+    "The daily security check found a known security problem in an installed script package.",
   icon: "ShieldExclamationPoint",
   key: new Versioned({ version: 1, schema: z.object({ packageName: z.string(), advisoryId: z.string() }) }),
   evidence: new Versioned({ version: 1, schema: z.object({

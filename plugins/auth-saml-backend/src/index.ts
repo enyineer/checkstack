@@ -66,7 +66,7 @@ const _samlConfigV1 = z.object({
     .describe("IdP metadata XML content (used if URL is not provided)"),
   idpEntityId: configString({})
     .optional()
-    .describe("IdP Entity ID (extracted from metadata if not provided)"),
+    .describe("The name your identity provider uses for itself. Leave it empty to read it from the metadata."),
   idpSingleSignOnUrl: configString({})
     .url()
     .optional()
@@ -78,7 +78,7 @@ const _samlConfigV1 = z.object({
   // Service Provider configuration
   spEntityId: configString({})
     .default("checkstack")
-    .describe("Service Provider Entity ID (your application identifier)"),
+    .describe("The name Checkstack uses for itself at your identity provider."),
   spPrivateKey: secret()
     .optional()
     .describe("SP private key for signing requests (PEM format)"),
@@ -143,7 +143,7 @@ const samlConfigV2 = z.object({
   idpEntityId: configString({})
     .max(1024)
     .optional()
-    .describe("IdP Entity ID (extracted from metadata if not provided)"),
+    .describe("The name your identity provider uses for itself. Leave it empty to read it from the metadata."),
   idpSingleSignOnUrl: configString({})
     .url()
     .max(2048)
@@ -159,7 +159,7 @@ const samlConfigV2 = z.object({
     .min(1)
     .max(1024)
     .default("checkstack")
-    .describe("Service Provider Entity ID (your application identifier)"),
+    .describe("The name Checkstack uses for itself at your identity provider."),
   spPrivateKey: secret()
     .max(65_536)
     .optional()
@@ -290,7 +290,7 @@ const samlConfigV4 = defineForm(
     }),
     idpEntityId: field.ui(samlV3Shape.idpEntityId, {
       label: "IdP entity ID",
-      description: "IdP Entity ID (extracted from metadata if not provided)",
+      description: "The name your identity provider uses for itself. Leave it empty to read it from the metadata.",
       section: "idp",
       advanced: true,
     }),
@@ -309,7 +309,7 @@ const samlConfigV4 = defineForm(
     }),
     spEntityId: field.ui(samlV3Shape.spEntityId, {
       label: "Service provider entity ID",
-      description: "Service Provider Entity ID (your application identifier)",
+      description: "The name Checkstack uses for itself at your identity provider.",
       help: { summary: "Enter the same value as the audience or entity ID of this app in your identity provider." },
       section: "sp",
     }),
@@ -436,7 +436,7 @@ const samlStrategy: AuthStrategy<SamlConfig> = {
   id: "saml",
   kind: "external",
   label: "SAML SSO",
-  description: "Enterprise single sign-on via SAML 2.0",
+  description: "People sign in with their company account (SAML).",
   icon: "Building",
   category: "enterprise",
   order: 20,

@@ -73,7 +73,7 @@ async function createServiceAccount(page: Page, name: string): Promise<void> {
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Create application", exact: true }).click();
   // The one-time secret is shown in a follow-up dialog; dismiss it.
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "I have saved it" }).click();
   // The name appears in several cells/aria-labels of the row; assert the first.
   await expect(page.getByText(name).first()).toBeVisible({ timeout: NAV });
 }
@@ -127,10 +127,13 @@ test("a team with automation-create rights gets the full create flow incl. servi
     // Grant the team the automation CREATE capability (a per-type switch,
     // label humanized from the access-rule resource "automation").
     const createSwitch = page.getByRole("switch", {
-      name: "Allow Automation creation",
+      name: "Members may create Automations",
     });
     await expect(createSwitch).toBeVisible({ timeout: NAV });
     await createSwitch.click();
+    await page.getByRole("button", { name: "Save changes" }).click();
+    // Nothing left to save: the change is stored.
+    await expect(page.getByRole("button", { name: "Save changes" })).toBeHidden({ timeout: NAV });
     await expect(createSwitch).toBeChecked({ timeout: NAV });
 
     // --- MEMBER: the full create flow is now available ---------------------

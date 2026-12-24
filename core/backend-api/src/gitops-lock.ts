@@ -57,7 +57,7 @@ export async function assertNotGitOpsLocked({
   if (!object) return;
   if (await lock.isLocked(object)) {
     throw new ORPCError("FORBIDDEN", {
-      message: `${object.kind} is managed by GitOps and cannot be modified manually.`,
+      message: `${object.kind} is managed in Git. Change it in the repository.`,
     });
   }
 }

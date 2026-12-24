@@ -1,3 +1,4 @@
+import { z } from "zod";
 import React, { useState } from "react";
 import {
   Tabs,
@@ -7,15 +8,21 @@ import {
   DynamicForm,
   FormError,
   QueryErrorState,
-  Spinner,
+  LoadingSkeleton,
 } from "@checkstack/ui";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { extractErrorMessage, type PluginSource } from "@checkstack/common";
+import { userFacingErrorText, type PluginSource } from "@checkstack/common";
 import {
   PluginManagerApi,
   type InstallSource,
 } from "@checkstack/pluginmanager-common";
 import { buildInstallSource } from "./installSource.logic";
+
+/** What the upload address answers: the stored file, or why it was refused. */
+const pluginUploadAnswerSchema = z.object({
+  artifactId: z.string().optional(),
+  error: z.string().optional(),
+});
 
 interface Props {
   onSubmit: (source: PluginSource) => void;
@@ -38,14 +45,14 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
   const active = sources.find((s) => s.id === selected) ?? sources[0];
 
   if (read.state === "loading" || read.state === "idle") {
-    return <Spinner label="Loading sources..." />;
+    return <LoadingSkeleton kind="form" />;
   }
   if (read.state === "error") {
     return (
       <QueryErrorState
         compact
         error={read.error}
-        resource="the install sources"
+        resource="the places to install from"
         onRetry={() => void read.refetch()}
       />
     );
@@ -53,7 +60,7 @@ export const SourceForm: React.FC<Props> = ({ onSubmit, isLoading }) => {
   if (!active) {
     return (
       <p className="text-sm text-muted-foreground">
-        This instance has no plugin install sources registered.
+        There is no place to install plugins from. Ask your server administrator.
       </p>
     );
   }
@@ -125,7 +132,7 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <Label htmlFor="source-upload-file">Tarball (.tgz)</Label>
+        <Label htmlFor="source-upload-file">Plugin file (.tgz)</Label>
         <Input
           id="source-upload-file"
           type="file"
@@ -133,7 +140,8 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
           onChange={(e) => setFile(e.target.files?.[0])}
         />
         <p className="text-xs text-muted-foreground">
-          Pack with <code>bunx @checkstack/scripts plugin-pack</code>.
+          If you wrote the plugin yourself, pack it with{" "}
+          <code>bunx @checkstack/scripts plugin-pack</code>.
         </p>
       </div>
       <FormError>{error}</FormError>
@@ -150,8 +158,15 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
               method: "POST",
               body: fd,
             });
-            if (!resp.ok) throw new Error(await resp.text());
-            const { artifactId } = (await resp.json()) as { artifactId: string };
+            // A proxy in front of Checkstack may answer with something else.
+            const answer = pluginUploadAnswerSchema.safeParse(
+              await resp.json().catch(() => {}),
+            ).data;
+            const artifactId = answer?.artifactId;
+            if (!resp.ok || artifactId === undefined) {
+              setError(answer?.error ?? "Could not upload the file. Try again.");
+              return;
+            }
             onSubmit(
               buildInstallSource({
                 id: source.id,
@@ -159,7 +174,7 @@ const UploadSourceForm: React.FC<Props & { source: InstallSource }> = ({
               }),
             );
           } catch (error_) {
-            setError(extractErrorMessage(error_));
+            setError(userFacingErrorText({ error: error_ }));
           } finally {
             setUploading(false);
           }

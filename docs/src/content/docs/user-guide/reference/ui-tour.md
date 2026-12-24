@@ -17,11 +17,11 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
-| **Explore** | Dashboards, Signals | `/dashboards`, `/signals` |
+| **Explore** | Dashboards, Logs and metrics | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
-| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Health checks, Findability, Usage reporting | `/settings/...` |
+| **Settings: Platform** | Queue and cache, Plugins, Satellites, Script packages, Health checks, Search and navigation statistics | `/settings/...` |
 
 **Monitors**, **Explore** and **Settings** also have a landing page (`/monitors`, `/explore`, `/settings`) that lists their pages with a count where one helps, such as how many checks are failing.
 
@@ -121,7 +121,7 @@ Every dashboard you can view, grouped by system with global dashboards first (`/
 
 ### Logs and metrics
 
-Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Signals explorer](/checkstack/user-guide/concepts/signals-explorer/).
+Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/).
 
 ## Automations
 
@@ -174,7 +174,7 @@ Settings collects everything you configure rather than operate, in three groups 
 
 ### GitOps
 
-**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **Kind registry** (`/settings/developer/kind-registry`, under **Developer tools**) lists every YAML kind a plugin has registered. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
+**Settings > Organization > GitOps** (`/settings/gitops`) lists registered GitOps providers (Git repos, file-system mounts, etc.) and the sync status of GitOps-managed objects. Each provider is the source of truth for a set of YAML manifests; changes there are reconciled into Checkstack on every sync. The **GitOps file reference** (`/settings/developer/kind-registry`, under **Developer tools**) shows how to write each kind of file. See [GitOps kinds](/checkstack/user-guide/reference/gitops-kinds/) for the YAML schema reference.
 
 ### Queue and cache
 
@@ -192,16 +192,11 @@ Settings collects everything you configure rather than operate, in three groups 
 
 **Settings > Platform > Health check settings** (`/settings/health-checks`): the defaults every health check uses unless it sets its own. You change the notification defaults here; the built-in status thresholds (Degraded after 2 failed runs in a row, Down after 5) and run history retention (every run for 7 days, hourly summaries for 30 days, daily summaries for 365 days) are shown read-only, and a check sets its own in the check editor. Admins only.
 
-The **Usage reports** tab of **Settings > About this installation** (`/settings/about/usage-reports`): choose what anonymous usage data this installation shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reporting](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Findability** (`/settings/findability`) is the opt-in, aggregate counter of how people find pages; it stays on this instance (see [Findability telemetry](/checkstack/user-guide/reference/findability-telemetry/)).
+The **Usage reports** tab of **Settings > About this installation** (`/settings/about/usage-reports`): choose what anonymous usage data this installation shares (`off`, `basic`, `usage` or `errors`) and preview exactly what the next report would contain. See [Usage reports](/checkstack/user-guide/reference/usage-reporting/). **Settings > Platform > Search and navigation statistics** (`/settings/findability`) counts which searches find nothing and which pages are hard to reach. It is off by default and nothing leaves your server (see [Search and navigation statistics](/checkstack/user-guide/reference/findability-telemetry/)).
 
 ### About
 
-**About** (`/settings/about`, also **About this installation** in the account menu) shows two version numbers and every loaded plugin with its version. Use this when filing bugs - it is the fastest way to confirm what is actually running.
-
-The two numbers are different on purpose:
-
-- **Checkstack Release** is the number to quote in a bug report. It matches the GitHub release tag, the Docker image tag, and the release announcement, and it advances on every release.
-- **Checkstack Core** is the `@checkstack/backend` package's own version. It only advances when that package changes, so it is normally lower than the release version. A mismatch between the two is expected, not a fault.
+**About** (`/settings/about`, also **About this installation** in the account menu) shows the Checkstack release, how many plugins are part of it, and the plugins you installed with their versions. Quote the release in a bug report: it matches the GitHub release tag and the Docker image tag. Every plugin with its packages is listed on **Settings > Platform > Plugins**.
 
 ## Where to go next
 

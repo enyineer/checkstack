@@ -2,7 +2,9 @@ import { describe, expect, it } from "bun:test";
 import {
   buildGuestAreas,
   guestPresetCapabilities,
-  guestPresetDraft,
+  guestAccessDirty,
+  guestChoiceOf,
+  guestDraft,
   matchGuestPreset,
 } from "./guest-access.logic";
 import { TEST_CATALOG, makeRole } from "./catalog.fixture";
@@ -71,7 +73,12 @@ describe("guest presets", () => {
 
   it("applies a preset from nothing, keeping raw rules", () => {
     expect(
-      guestPresetDraft({ preset: degraded, role: { extraRules: ["a.b.read"] } }),
+      guestDraft({
+        choice: degraded!.id,
+        selected: new Set(["ignored"]),
+        catalog: TEST_CATALOG,
+        role: { extraRules: ["a.b.read"] },
+      }),
     ).toEqual({
       basePreset: "none",
       addedCapabilities: ["healthcheck.viewStatus"],
@@ -81,7 +88,22 @@ describe("guest presets", () => {
   });
 
   it("applying no preset clears the capabilities", () => {
-    expect(guestPresetDraft({ preset: undefined, role: undefined }).addedCapabilities).toEqual([]);
+    expect(
+      guestDraft({ choice: "none", selected: new Set(["x"]), catalog: TEST_CATALOG, role: undefined })
+        .addedCapabilities,
+    ).toEqual([]);
+  });
+
+  it("reads the stored choice back and only calls a real difference a change", () => {
+    const role = anonymousWith(["catalog.viewSystems", "healthcheck.viewStatus"]);
+    expect(guestChoiceOf({ catalog: TEST_CATALOG, role })).toBe(degraded!.id);
+    const draftOf = (choice: string, selected: string[] = []) =>
+      guestDraft({ choice, selected: new Set(selected), catalog: TEST_CATALOG, role: undefined });
+    const dirty = (draft: ReturnType<typeof draftOf>) =>
+      guestAccessDirty({ draft, catalog: TEST_CATALOG, role });
+    expect(dirty(draftOf(degraded!.id))).toBe(false);
+    expect(dirty(draftOf("custom", ["healthcheck.viewStatus"]))).toBe(false);
+    expect(dirty(draftOf("none"))).toBe(true);
   });
 });
 

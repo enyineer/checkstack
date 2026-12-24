@@ -96,7 +96,6 @@ describe.skipIf(!isIntegrationEnabled())(
         signalService: createMockSignalService(),
         configResolver,
         logger: createMockLogger(),
-        flushIntervalMs: 500,
         now: () => clock,
       });
 

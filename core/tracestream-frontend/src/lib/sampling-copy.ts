@@ -14,8 +14,8 @@ import { countLabel } from "@checkstack/common";
 export function describeSamplingPolicy(config: TraceSamplingConfig): string[] {
   const lines: string[] = [
     config.keepErrorTraces
-      ? "Every trace with at least one error span is kept."
-      : "Error traces are not specially retained.",
+      ? "Every trace with an error is kept."
+      : "A trace with an error is treated like any other.",
   ];
 
   if (config.slowTraceThresholdMs !== null) {
@@ -27,13 +27,13 @@ export function describeSamplingPolicy(config: TraceSamplingConfig): string[] {
   const percent = formatBaselinePercent(config.baselineSampleRate);
   lines.push(
     config.baselineSampleRate <= 0
-      ? "None of the remaining traces are kept as a baseline."
-      : `${percent} of the remaining traces are kept as a baseline sample.`,
+      ? "No other trace is kept in full."
+      : `${percent} of the other traces are kept.`,
   );
 
   if (config.maxRetainedTracesPerHour !== null) {
     lines.push(
-      `At most ${countLabel({ count: config.maxRetainedTracesPerHour, singular: "trace" })} are retained per hour; the rest keep a summary only.`,
+      `At most ${countLabel({ count: config.maxRetainedTracesPerHour, singular: "trace" })} are kept in full per hour; of the others, only the summary is kept.`,
     );
   }
 

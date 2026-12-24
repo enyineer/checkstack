@@ -61,12 +61,11 @@ import {
   GitBranch,
 } from "lucide-react";
 import {
+  GIT_MANAGED_LABEL,
+  GIT_MANAGED_REASON,
   useProvenanceLock,
   useProvenanceLocks,
 } from "@checkstack/gitops-frontend";
-
-/** Why a dependency of a system in Git cannot be changed here. */
-const MANAGED_IN_GIT_TITLE = "Managed in Git. Change it in the repository.";
 
 type Props = { systemId: string; systemName: string };
 
@@ -268,7 +267,7 @@ export const DependencyEditor: React.FC<Props> = ({ systemId, systemName }) => {
           disabled={sourceLocked}
           title={
             sourceLocked
-              ? MANAGED_IN_GIT_TITLE
+              ? GIT_MANAGED_REASON
               : undefined
           }
         >
@@ -570,7 +569,7 @@ function DependencyRow({
   }
 
   const blockedReason = isLocked
-    ? MANAGED_IN_GIT_TITLE
+    ? GIT_MANAGED_REASON
     : isReadOnly
       ? "You need the Editor role on both systems of this dependency to change it"
       : undefined;
@@ -636,10 +635,10 @@ function ManagedInGit() {
   return (
     <span
       className="inline-flex shrink-0 items-center gap-1 text-xs font-normal text-muted-foreground"
-      title={MANAGED_IN_GIT_TITLE}
+      title={GIT_MANAGED_REASON}
     >
       <GitBranch className="size-3" aria-hidden />
-      Managed in Git
+      {GIT_MANAGED_LABEL}
     </span>
   );
 }

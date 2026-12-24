@@ -147,7 +147,6 @@ describe.skipIf(!isLoadTestEnabled())(
         signalService,
         configResolver,
         logger,
-        flushIntervalMs: 500,
       });
       flushLoop = createFlushLoop({
         intervalMs: 500,

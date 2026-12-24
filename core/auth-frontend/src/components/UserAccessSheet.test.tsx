@@ -82,7 +82,7 @@ describe("UserAccessSheet", () => {
     expectPresent(screen().getByText("Payments"));
     expectPresent(screen().getByText("Checkout"));
     expectPresent(screen().getByText("Responder"));
-    expectPresent(screen().getByRole("region", { name: "Explain" }));
+    expectPresent(screen().getByRole("region", { name: "Why?" }));
   });
 
   it("says Not in any team when the user belongs to no team, instead of an empty heading", () => {
@@ -185,7 +185,7 @@ describe("UserAccessSheet", () => {
       />,
     );
     expect(screen().queryByRole("region", { name: "Teams" })).toBeNull();
-    expect(screen().queryByRole("region", { name: "Explain" })).toBeNull();
-    expectPresent(screen().getByText(/permission to read roles/));
+    expect(screen().queryByRole("region", { name: "Why?" })).toBeNull();
+    expectPresent(screen().getByText("Your role does not let you see this."));
   });
 });

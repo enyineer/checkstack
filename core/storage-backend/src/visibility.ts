@@ -73,7 +73,6 @@ export function evaluateVisibility({
     })
     .toSorted((a, b) => a.podId.localeCompare(b.podId));
   const allVisible = pods.every((pod) => pod.missingPodIds.length === 0);
-  const blind = pods.filter((pod) => pod.missingPodIds.length > 0);
   return {
     adapterId,
     sizeClasses,
@@ -83,9 +82,7 @@ export function evaluateVisibility({
       ? {}
       : {
           warning:
-            `${blind.length} of ${pods.length} running instance(s) cannot see the files of the others through this folder. ` +
-            "Mount the same shared folder on every instance (it must allow writes from several servers), or use S3-compatible storage; " +
-            "otherwise an object written by one instance is missing for the rest.",
+            "Mount the same shared folder on every server, or use S3-compatible storage. Until then, a file stored by one server is missing on the others.",
         }),
   };
 }

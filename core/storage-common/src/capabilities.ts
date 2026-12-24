@@ -14,14 +14,14 @@ export const storageCapabilities = defineCapabilities({
     view: {
       title: "View storage",
       description:
-        "See which storage adapters hold files, how much each feature uses and whether every instance can reach them (never a credential).",
+        "See where files are stored, how much each feature stores and whether every server can reach the files. Passwords and keys are never shown.",
       level: "view",
       rules: [storageAccess.read],
     },
     manage: {
       title: "Manage storage",
       description:
-        "Choose where files are stored, change adapter settings and credentials, test the connection, move files between adapters and clean up unused files.",
+        "Choose where files are stored, change the settings and keys, test the connection, move files and clean up unused files.",
       level: "admin",
       rules: [storageAccess.manage],
       requires: ["view"],

@@ -90,8 +90,8 @@ describe("Metric streams list page", () => {
         }),
       ],
     });
-    expect(await view.findByText("Could not load the streams.")).toBeTruthy();
-    expect(view.queryByText("Turn your metrics into health")).toBeNull();
+    expect(await view.findByText("Could not load the metric streams.")).toBeTruthy();
+    expect(view.queryByText("No metric streams yet")).toBeNull();
   });
 
   it("shows the onboarding empty state for a ready empty list", async () => {
@@ -104,6 +104,6 @@ describe("Metric streams list page", () => {
         }),
       ],
     });
-    expect(await view.findByText("Turn your metrics into health")).toBeTruthy();
+    expect(await view.findByText("No metric streams yet")).toBeTruthy();
   });
 });

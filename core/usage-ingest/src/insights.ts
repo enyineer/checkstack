@@ -196,7 +196,7 @@ export function aggregateInsights({
     { name: "checkstack_usage_page_installations", help: `Installations that opened a route ${activity}.`, samples: routes.installations() },
     { name: "checkstack_usage_navigation", help: `Navigations by source ${activity}.`, samples: navSource.samples() },
     { name: "checkstack_usage_ia_events", help: `Legacy redirects and not-found pages ${activity}.`, samples: iaEvents.samples() },
-    { name: "checkstack_usage_dropped_keys", help: `Counter or error keys instances had to drop ${activity}.`, samples: dropped.samples() },
+    { name: "checkstack_usage_dropped_keys", help: `Counter or error keys servers had to drop ${activity}.`, samples: dropped.samples() },
     { name: "checkstack_usage_error_count", help: `Error occurrences per fingerprint ${activity}.`, samples: errors.total.samples() },
     { name: "checkstack_usage_error_installations", help: `Installations that hit an error fingerprint ${activity}.`, samples: errors.installations() },
   ];

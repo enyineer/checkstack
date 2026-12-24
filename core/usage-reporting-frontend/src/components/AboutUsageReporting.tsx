@@ -13,7 +13,7 @@ import { useUsageReportingStatus } from "../hooks";
 import { describeLevel } from "../logic/status-text";
 
 /**
- * The About page line: "Usage reporting: Off | Basic | Usage | Errors". It is
+ * The About page line: "Usage reports: Off | Basic | Usage | Errors". It is
  * a link to the settings page for those who hold the manage rule; other
  * signed-in users see the plain status. Signed-out visitors see
  * nothing (the status needs a session).
@@ -35,7 +35,7 @@ export function AboutUsageReporting(): React.ReactElement | null {
           aria-hidden="true"
         />
         <span className="text-foreground">
-          Usage reporting:{" "}
+          Usage reports:{" "}
           <strong>{describeLevel({ level })}</strong>
           {status.source === "environment" && (
             <span className="text-muted-foreground"> (set by your server administrator)</span>

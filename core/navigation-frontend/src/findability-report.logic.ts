@@ -9,9 +9,8 @@ export interface LabelledRoute {
 }
 
 /**
- * Human label for a route id in the report: its IA
- * label, else the raw id (a route of a plugin that is no longer installed).
- * Pure.
+ * Name of a page in the report: its label in the menu. A page whose plugin is
+ * gone says so; an id is never shown. Pure.
  */
 export function routeLabel({
   routeId,
@@ -21,11 +20,11 @@ export function routeLabel({
   routes: readonly LabelledRoute[];
 }): string {
   if (routeId === HOME_ROUTE_ID) return "Home";
-  if (routeId === "") return "No matching page";
+  if (routeId === "") return "Unknown page";
   const route = routes.find((candidate) => candidate.id === routeId);
-  if (!route) return routeId;
+  if (!route) return "Removed page";
   if (route.ia && "label" in route.ia && route.ia.label) return resolveText(route.ia.label);
-  return routeId;
+  return "Page without a name";
 }
 
 /** Compact duration for the report ("850 ms", "12 s", "3.5 min"). Pure. */

@@ -17,6 +17,7 @@ export const triageCapabilities = defineCapabilities({
       description:
         "See the current problems on Home and on system pages, see your own tasks, and hide a system for a while.",
       level: "view",
+      group: "Problems",
       rules: [triageAccess.issues],
       publicSafe: true,
     },
@@ -25,6 +26,7 @@ export const triageCapabilities = defineCapabilities({
       description:
         "Say that you are handling a system, so others see that somebody is on it.",
       level: "operate",
+      group: "Problems",
       rules: [triageAccess.acknowledge],
       requires: ["viewIssues"],
     },
@@ -32,6 +34,7 @@ export const triageCapabilities = defineCapabilities({
       title: "View wall screens",
       description: "Open wall screens that were shared by link, without signing in.",
       level: "view",
+      group: "Problems",
       rules: [triageAccess.wallView],
       publicSafe: true,
     },
@@ -40,6 +43,7 @@ export const triageCapabilities = defineCapabilities({
       description:
         "Create and revoke wall links, which show systems to anyone holding the link.",
       level: "admin",
+      group: "Problems",
       rules: [triageAccess.wallLinks],
       requires: ["viewIssues"],
     },

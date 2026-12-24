@@ -78,7 +78,7 @@ describe.skipIf(!isIntegrationEnabled())(
       expect(await service.resolveStreamScope({})).toHaveLength(3);
     });
 
-    it("counts the series seen in the window, per stream", async () => {
+    it("counts the metrics seen in the window, per stream, however many series they have", async () => {
       const a = await service.createStream({ name: "A" }, { emitHook: async () => {} });
       const b = await service.createStream({ name: "B" }, { emitHook: async () => {} });
       const series = (
@@ -106,20 +106,27 @@ describe.skipIf(!isIntegrationEnabled())(
         series("a4", a.id, "2026-03-01T13:00:00Z", "2026-03-01T14:00:00Z"),
         series("b1", b.id, "2026-03-01T09:00:00Z", "2026-03-01T11:59:00Z"),
       ]);
-      const counted = await service.countSeriesInStreams({
+      const counted = await service.countMetricsInStreams({
         streamIds: [a.id, b.id],
         from: at("2026-03-01T06:00:00Z"),
         to: NOW,
       });
-      expect(counted.total).toBe(3);
+      // a1 and a2 are two series of ONE metric.
+      expect(counted.total).toBe(2);
       expect(counted.byStream).toEqual(
         [
-          { streamId: a.id, count: 2 },
+          { streamId: a.id, count: 1 },
           { streamId: b.id, count: 1 },
         ].toSorted((x, y) => x.streamId.localeCompare(y.streamId)),
       );
+      const seriesCounted = await service.countSeriesInStreams({
+        streamIds: [a.id, b.id],
+        from: at("2026-03-01T06:00:00Z"),
+        to: NOW,
+      });
+      expect(seriesCounted.total).toBe(3);
       // Only the requested streams are counted.
-      const onlyB = await service.countSeriesInStreams({
+      const onlyB = await service.countMetricsInStreams({
         streamIds: [b.id],
         from: at("2026-03-01T06:00:00Z"),
         to: NOW,
@@ -129,7 +136,7 @@ describe.skipIf(!isIntegrationEnabled())(
 
     it("counts nothing for an empty stream list", async () => {
       expect(
-        await service.countSeriesInStreams({
+        await service.countMetricsInStreams({
           streamIds: [],
           from: new Date(0),
           to: NOW,

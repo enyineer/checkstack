@@ -21,6 +21,7 @@
       "RenderPluginOptions": "interface",
       "RenderPluginResult": "interface",
       "TestDisplayNames": "type",
+      "TestGlobalScope": "function",
       "TestQueryProvider": "function",
       "act": "const",
       "adminPersona": "function",

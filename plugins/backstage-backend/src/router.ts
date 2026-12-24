@@ -27,6 +27,7 @@ import type { BackstageTeamSyncStore } from "./team-sync-store";
 import {
   filterMatchesAgainstPlan,
   previewIdentityMapping as previewIdentityMappingService,
+  type AccountNamesPort,
   type IdentityMappingAuthPort,
   type IdentityMappingCatalogPort,
 } from "./identity-mapping";
@@ -55,7 +56,7 @@ export interface BackstageTeamSyncServices {
 /** The identity-mapping wiring the router calls. */
 export interface BackstageIdentityServices {
   catalog: IdentityMappingCatalogPort;
-  auth: IdentityMappingAuthPort;
+  auth: IdentityMappingAuthPort & AccountNamesPort;
   /** Vouch one Backstage user for a Checkstack user (the personal-identity store). */
   vouch(args: {
     userId: string;
@@ -113,9 +114,17 @@ export function createBackstageRouter({
     const claims = visible
       .filter((row) => !row.ignored)
       .map((row) => toClaim({ row, systemName: readable.get(row.systemId) ?? row.systemId }));
-    const ignored = visible
-      .filter((row) => row.ignored)
-      .map((row) => toClaim({ row, systemName: readable.get(row.systemId) ?? row.systemId }));
+    const ignoredRows = visible.filter((row) => row.ignored).slice(0, 100);
+    const names = await identity.auth.accountNames(
+      ignoredRows.flatMap((row) => (row.ignoredBy ? [row.ignoredBy] : [])),
+    );
+    const ignored = ignoredRows.map((row) => {
+      const name = names.get(row.ignoredBy ?? "");
+      return {
+        ...toClaim({ row, systemName: readable.get(row.systemId) ?? row.systemId }),
+        ...(name === undefined ? {} : { ignoredByName: name }),
+      };
+    });
 
     const entityRefs = [...new Set(visible.map((row) => row.entityRef))];
     const linkedByEntity = new Map<string, Set<string>>();
@@ -136,7 +145,7 @@ export function createBackstageRouter({
     const review: LinkReview = {
       claims: claims.slice(0, 100),
       suggestions: suggestions.slice(0, 100),
-      ignored: ignored.slice(0, 100),
+      ignored,
     };
     return review;
   });
@@ -197,19 +206,14 @@ export function createBackstageRouter({
   );
 
   const applyTeamSync = os.applyTeamSync.handler(async ({ input, context }) => {
-    const plan = await previewTeamSyncService({
+    const result = await applyTeamSyncService({
+      previewId: input.previewId,
       store: teamSync.store,
       auth: teamSync.auth,
       catalog: teamSync.catalog,
-      providerId: input.providerId,
-      options: await teamSync.optionsFor(input.providerId),
-    });
-    const result = await applyTeamSyncService({
-      plan,
-      store: teamSync.store,
-      auth: teamSync.auth,
       lock: teamSync.lock,
       providerId: input.providerId,
+      loadOptions: () => teamSync.optionsFor(input.providerId),
     });
     // Audit every apply with the acting admin (the existing identity audit log,
     // no parallel log): who ran the sync, for which provider and what it did.
@@ -248,21 +252,18 @@ export function createBackstageRouter({
         input.method === "same-idp" ? "backstage-same-idp" : "backstage-directory";
 
       // Re-validate the client-supplied matches against the plan, so "ambiguous
-      // never links" holds at WRITE time and not only in the dry run: a key the
+      // never links" holds at WRITE time and not only in the preview: a key the
       // matcher would call ambiguous (present more than once on either side) is
       // dropped, never vouched.
-      let matches = input.matches;
-      if (input.backstageKey !== undefined && input.checkstackProvider !== undefined) {
-        const plan = await previewIdentityMappingService({
-          catalog: identity.catalog,
-          auth: identity.auth,
-          providerId: input.providerId,
-          method: input.method,
-          backstageKey: input.backstageKey,
-          checkstackProvider: input.checkstackProvider,
-        });
-        matches = filterMatchesAgainstPlan({ matches: input.matches, plan });
-      }
+      const plan = await previewIdentityMappingService({
+        catalog: identity.catalog,
+        auth: identity.auth,
+        providerId: input.providerId,
+        method: input.method,
+        backstageKey: input.backstageKey,
+        checkstackProvider: input.checkstackProvider,
+      });
+      const matches = filterMatchesAgainstPlan({ matches: input.matches, plan });
 
       let confirmed = 0;
       let skipped = 0;
@@ -292,7 +293,7 @@ export function createBackstageRouter({
         });
         confirmed += 1;
       }
-      return { confirmed, skipped };
+      return { confirmed, skipped: skipped + input.matches.length - matches.length };
     },
   );
 

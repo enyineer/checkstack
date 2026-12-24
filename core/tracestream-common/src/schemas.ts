@@ -32,7 +32,7 @@ export const TraceSamplingConfigSchema = z.object({
   keepErrorTraces: field
     .boolean({
       label: "Keep every trace with an error",
-      description: "Retain a trace when at least one of its spans failed.",
+      description: "A trace counts as failed when one of its steps failed.",
     })
     .default(true),
   /**
@@ -53,7 +53,7 @@ export const TraceSamplingConfigSchema = z.object({
       {
         label: "Keep traces slower than",
         description:
-          "Retain a trace whose root span takes at least this long. Off keeps no trace for being slow.",
+          "A trace that takes at least this long is kept. Off keeps no trace for being slow.",
       },
     )
     .nullable()
@@ -61,9 +61,9 @@ export const TraceSamplingConfigSchema = z.object({
   /** Fraction (0..1) of the remaining (non-error, non-slow) traces to retain. */
   baselineSampleRate: field
     .custom(telemetrySampleRateKind, {
-      label: "Baseline sample rate",
+      label: "Other traces to keep",
       description:
-        "Share of the remaining traces retained, as a fraction from 0 to 1.",
+        "Share of the traces without an error and not slow that is kept in full.",
     })
     .default(0.01),
   /**
@@ -72,8 +72,8 @@ export const TraceSamplingConfigSchema = z.object({
    */
   maxRetainedTracesPerHour: field
     .number({
-      label: "Max retained traces per hour",
-      description: "Hard ceiling on retained traces; the rest keep only their summary. Off means no ceiling.",
+      label: "Full traces to keep per hour",
+      description: "Of any trace above it, only the summary is kept. Off means no limit.",
       unit: "traces/h",
       integer: true,
       min: 1,
@@ -111,8 +111,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Hours to keep in-flight (not-yet-complete) trace assembly state. */
   hotRetentionHours: field
     .duration({
-      label: "In-flight assembly window",
-      description: "How long an incomplete trace is assembled before it is completed anyway.",
+      label: "Wait for missing steps for",
+      description: "How long Checkstack waits for more steps before a trace counts as complete.",
       storedAs: "h",
       presets: ["1h", "6h", "24h"],
       min: "1h",
@@ -125,8 +125,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Days to keep raw spans of RETAINED traces. */
   retainedTraceRetentionDays: field
     .duration({
-      label: "Retained traces",
-      description: "How long the spans of retained traces are kept.",
+      label: "Keep full traces for",
+      description: "How long traces are kept with all their steps.",
       storedAs: "d",
       presets: ["3d", "7d", "30d"],
       min: "1d",
@@ -138,8 +138,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Days to keep lightweight trace summaries (every trace, retained or not). */
   summaryRetentionDays: field
     .duration({
-      label: "Trace summaries",
-      description: "How long the summary of every trace (retained or not) is kept.",
+      label: "Keep trace summaries for",
+      description: "How long the start, the duration and the result of every trace are kept.",
       storedAs: "d",
       presets: ["7d", "30d", "90d"],
       min: "1d",
@@ -151,8 +151,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Hours to keep minute-grain operation buckets before rolling to hourly. */
   minuteRetentionHours: field
     .duration({
-      label: "Minute buckets",
-      description: "How long minute operation buckets are kept before they roll up to hourly buckets.",
+      label: "Keep numbers per minute for",
+      description: "How long the numbers of each operation are kept per minute. After that they are kept per hour.",
       storedAs: "h",
       presets: ["24h", "48h", "7d"],
       min: "1h",
@@ -164,8 +164,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Days to keep hourly operation buckets and important events. */
   hourlyRetentionDays: field
     .duration({
-      label: "Hourly buckets and events",
-      description: "How long hourly operation buckets and important events are kept.",
+      label: "Keep numbers per hour for",
+      description: "How long the numbers of each operation per hour and the important events are kept.",
       storedAs: "d",
       presets: ["30d", "90d", "365d"],
       min: "1d",
@@ -180,8 +180,8 @@ export const TraceStreamConfigSchema = z.object({
    */
   completionGraceSeconds: field
     .duration({
-      label: "Completion grace period",
-      description: "How long to wait after the last span before a trace without a root span is completed.",
+      label: "Complete a trace without a first step after",
+      description: "How long to wait after the last step that arrived.",
       storedAs: "s",
       presets: ["15s", "30s", "1m", "5m"],
       min: "5s",
@@ -199,16 +199,16 @@ export const TraceStreamConfigSchema = z.object({
    */
   sampling: field
     .custom(traceSamplingPolicyKind, {
-      label: "Sampling policy",
-      description: "Which complete traces keep their spans. Every trace keeps its summary.",
+      label: "Traces to keep in full",
+      description: "These traces keep all their steps. Of every trace, the summary is kept.",
       section: "sampling",
     })
     .prefault({}),
   /** Max distinct service names tracked per stream (overflow surfaced). */
   serviceCap: field
     .number({
-      label: "Service cap",
-      description: "Maximum distinct service names tracked.",
+      label: "Services to track",
+      description: "Numbers are kept for at most this many services.",
       unit: "services",
       integer: true,
       min: 1,
@@ -219,8 +219,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Max distinct operation (span name) values tracked per service. */
   operationCapPerService: field
     .number({
-      label: "Operations per service",
-      description: "Maximum distinct operations (span names) tracked per service.",
+      label: "Operations to track per service",
+      description: "Numbers are kept for at most this many operations of one service.",
       unit: "operations",
       integer: true,
       min: 1,
@@ -231,9 +231,9 @@ export const TraceStreamConfigSchema = z.object({
   /** Hard cap on spans assembled into a single trace (overflow dropped). */
   maxSpansPerTrace: field
     .number({
-      label: "Max spans per trace",
-      description: "Spans assembled into one trace; the rest are dropped.",
-      unit: "spans",
+      label: "Steps to keep per trace",
+      description: "Steps above it are not stored.",
+      unit: "steps",
       integer: true,
       min: 1,
       max: 1_000_000,
@@ -243,8 +243,8 @@ export const TraceStreamConfigSchema = z.object({
   /** Truncate a single span's serialized size to this many bytes. */
   maxSpanBytes: field
     .number({
-      label: "Max span size",
-      description: "A larger span is truncated to this size.",
+      label: "Largest step",
+      description: "The details of a larger step are not stored.",
       unit: "bytes",
       integer: true,
       min: 256,
@@ -256,9 +256,9 @@ export const TraceStreamConfigSchema = z.object({
   /** Soft ingest rate limit per stream per minute (429 + Retry-After above it). */
   softRateLimitPerMinute: field
     .number({
-      label: "Soft rate limit",
-      description: "Spans accepted per minute before senders are asked to back off. 0 turns the limit off.",
-      unit: "spans/min",
+      label: "Steps to accept per minute",
+      description: "Senders are asked to try again later when more steps arrive. 0 turns the limit off.",
+      unit: "steps/min",
       integer: true,
       min: 0,
       max: 10_000_000,

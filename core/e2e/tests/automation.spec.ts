@@ -54,9 +54,9 @@ async function createServiceAccount({
 
   // On success the one-time secret dialog appears; dismiss it.
   await expect(
-    page.getByRole("button", { name: "Done" }),
+    page.getByRole("button", { name: "I have saved it" }),
   ).toBeVisible({ timeout: 15_000 });
-  await page.getByRole("button", { name: "Done" }).click();
+  await page.getByRole("button", { name: "I have saved it" }).click();
 
   // The application now shows in the table - proof it's persisted and bindable.
   // Scope to the desktop table: the ResponsiveTable's display:none

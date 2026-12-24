@@ -82,7 +82,7 @@ export const githubStrategy: AuthStrategy<z.infer<typeof githubConfigV2>> = {
   id: "github",
   kind: "oauth",
   label: "GitHub",
-  description: "Sign in with GitHub",
+  description: "People sign in with their GitHub account.",
   icon: "Github",
   category: "social",
   order: 10,

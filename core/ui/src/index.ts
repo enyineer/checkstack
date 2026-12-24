@@ -192,7 +192,6 @@ export { findFieldElement } from "./components/field-element";
 export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
-export * from "./components/InstanceScopeBanner";
 export * from "./components/NoValue";
 export * from "./components/OnOffBadge";
 export {
@@ -711,10 +710,6 @@ export * from "./components/ClickableCard";
 export {
   isOwnControl,
 } from "./components/ownControl";
-export {
-  CreateActionOwnerContext,
-  useCreateActionScope,
-} from "./components/createActionOwner";
 export * from "./components/RadioGroup";
 export {
   OptionCard,

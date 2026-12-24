@@ -43,6 +43,7 @@ import {
   type SatelliteCredentials,
 } from "../components/SatelliteTokenDialog";
 import {
+  GIT_MANAGED_REASON,
   useProvenanceLocks,
   GitOpsSourceBadge,
 } from "@checkstack/gitops-frontend";
@@ -210,12 +211,12 @@ const SatelliteListPageContent: React.FC = () => {
       );
       if (!canManage) return { controls: follow };
       const locked = getLock({ kind: "Satellite", entityId: sat.id }).isLocked;
-      const managedInGit = locked ? "Managed in Git" : undefined;
+      const lockReason = locked ? GIT_MANAGED_REASON : undefined;
       return {
         controls: follow,
         primary: {
           kind: "edit",
-          disabledReason: managedInGit,
+          disabledReason: lockReason,
           onClick: () => setEditTarget(sat),
         },
         more: [
@@ -226,7 +227,7 @@ const SatelliteListPageContent: React.FC = () => {
           },
           {
             kind: "delete",
-            disabledReason: managedInGit,
+            disabledReason: lockReason,
             onClick: () => void handleDelete(sat),
           },
         ],

@@ -80,8 +80,8 @@ export function ShownOnceDialog({
         if (!next) void requestClose();
       }}
     >
-      {/* Wide with a command: it is long and must stay readable. */}
-      <DialogContent size={command ? "lg" : "md"}>
+      {/* Wide with a command or snippets: they are long and must stay readable. */}
+      <DialogContent size={command || typeof children === "function" ? "lg" : "md"}>
         <DialogHeader>
           <DialogTitle>{`Copy your ${noun} now`}</DialogTitle>
           <DialogDescription>
@@ -89,7 +89,8 @@ export function ShownOnceDialog({
             {hint ? <> {hint}</> : undefined}
           </DialogDescription>
         </DialogHeader>
-        <div className="grid min-w-0 gap-4">
+        {/* The column may not grow with a long line of a snippet: the snippet scrolls. */}
+        <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           <CopyableValue value={value} noun={noun} selectOnMount onCopied={markCopied} />
           {details.map((detail) => (
             <div key={detail.label} className="grid min-w-0 gap-1.5">

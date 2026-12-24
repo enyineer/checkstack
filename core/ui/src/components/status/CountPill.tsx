@@ -11,6 +11,11 @@ export interface CountPillProps {
    * when `problems > 0`, otherwise a muted `total`.
    */
   variant?: "problem" | "total";
+  /**
+   * The word after the problems, for this count: "54 errors". The pill then says
+   * only that, and leaves the total to the explanation.
+   */
+  problemWord?: string;
   /** Overrides the explanation (also the hover title) wholesale. */
   ariaLabel?: string;
   /** What `problems` counts, plural ("errors"): explains the fraction. */
@@ -25,15 +30,17 @@ export function countPillText({
   problems,
   total,
   variant,
-}: Pick<CountPillProps, "problems" | "total" | "variant">): string {
+  problemWord,
+}: Pick<CountPillProps, "problems" | "total" | "variant" | "problemWord">): string {
   const isProblem = variant === "problem" || (variant === undefined && (problems ?? 0) > 0);
   if (isProblem) {
+    if (problemWord !== undefined) return `${formatCount(problems ?? 0)} ${problemWord}`;
     // "8/8" reads as a score: when everything counted is a problem, say "8".
-    if (total === undefined || total === problems) return String(problems ?? 0);
-    return `${problems ?? 0}/${total}`;
+    if (total === undefined || total === problems) return formatCount(problems ?? 0);
+    return `${formatCount(problems ?? 0)}/${formatCount(total)}`;
   }
-  if (total !== undefined) return String(total);
-  return problems === undefined ? "" : String(problems);
+  if (total !== undefined) return formatCount(total);
+  return problems === undefined ? "" : formatCount(problems);
 }
 
 const formatCount = (n: number) => n.toLocaleString("en-US");
@@ -76,11 +83,12 @@ export const CountPill: React.FC<CountPillProps> = ({
   total,
   variant,
   ariaLabel,
-  problemNoun,
+  problemWord,
+  problemNoun = problemWord,
   totalNoun,
   className,
 }) => {
-  const text = countPillText({ problems, total, variant });
+  const text = countPillText({ problems, total, variant, problemWord });
   if (text === "") return <></>;
   const problem = countPillIsProblem({ problems, variant });
   const label =

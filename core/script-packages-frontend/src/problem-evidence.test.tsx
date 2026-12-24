@@ -14,7 +14,7 @@ describe("scriptPackageVulnerabilityEvidence", () => {
     expect(empty).toBe(false);
     expect(text).toContain("lodash@4.17.20");
     expect(text).toContain("Prototype pollution");
-    expect(text).toContain("high");
+    expect(text).toContain("High");
     expect(text).toContain("7.4");
     expect(text).toContain("<4.17.21");
   });

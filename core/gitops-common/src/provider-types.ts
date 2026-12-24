@@ -106,7 +106,7 @@ export function gitProviderConfigForm(wording: ProviderFormWording) {
       baseUrl: field
         .text({
           label: "API base URL",
-          description: `Only for self-hosted instances (${wording.baseUrlDescription}). Leave empty for the public service.`,
+          description: `Only for a self-hosted server (${wording.baseUrlDescription}). Leave empty for the public service.`,
           placeholder: wording.baseUrlPlaceholder,
           format: "url",
           section: "repository",

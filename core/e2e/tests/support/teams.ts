@@ -64,8 +64,9 @@ export async function addMemberToOpenTeam({
 }): Promise<void> {
   await page.getByPlaceholder("Add a user by name or email").fill(member.email);
   await page.getByRole("option", { name: new RegExp(member.name) }).click();
+  await page.getByRole("button", { name: "Add member", exact: true }).click();
   // Durable outcome, not the auto-dismissing toast: the member is now listed.
-  await expect(page.getByText(member.email, { exact: false })).toBeVisible({
+  await expect(page.getByRole("button", { name: `Remove ${member.name} from team` })).toBeVisible({
     timeout: NAV,
   });
 }

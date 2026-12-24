@@ -17,6 +17,7 @@ import {
   toJsonSchema,
 } from "@checkstack/common";
 import { corePluginMetadata } from "@checkstack/common/host";
+import { RELEASE_VERSION } from "../generated/release-version";
 import type { PluginManager } from "../plugin-manager";
 import type { ServiceRegistry } from "./service-registry";
 import type { PluginEventRecorder } from "./plugin-event-recorder";
@@ -190,7 +191,7 @@ export function createPluginManagerRouter({
           metadata,
         };
       });
-      return { plugins: list };
+      return { releaseVersion: RELEASE_VERSION, plugins: list };
     }),
 
     previewInstall: impl.previewInstall.handler(({ input }) =>
@@ -198,6 +199,7 @@ export function createPluginManagerRouter({
         previewInstallOriginator({
           source: input.source,
           registry,
+          pluginManager,
           db,
           workspaceRoot,
           runtimeDir,
@@ -224,6 +226,7 @@ export function createPluginManagerRouter({
       withTranslatedErrors(() =>
         previewUninstallOriginator({
           pluginName: input.pluginName,
+          pluginManager,
           db,
         }),
       ),

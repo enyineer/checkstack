@@ -146,7 +146,7 @@ export const TEST_CATALOG: CapabilityCatalog = {
     },
     {
       id: "degraded-systems",
-      title: "Degraded systems",
+      title: "Systems and their health",
       description: "Which systems are degraded.",
       capabilityIds: ["healthcheck.viewStatus"],
     },

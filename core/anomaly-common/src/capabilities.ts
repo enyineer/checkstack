@@ -35,7 +35,7 @@ export const anomalyCapabilities = defineCapabilities({
       scopedBy: { type: catalogResourceTypes.system, via: "systemId" },
     },
     configureAnomalies: {
-      title: "Configure anomaly detection",
+      title: "Manage anomaly detection",
       description:
         "Change anomaly detection settings of health checks and their per-system exceptions.",
       level: "edit",

@@ -1,7 +1,7 @@
 import React from "react";
 import { Label, SettingsSection, Toggle } from "@checkstack/ui";
 
-/** Whether a failed mirror may fall back to the original (upstream) URL. */
+/** Whether a download may go to its original address when its mirror fails. */
 export function FallbackSection({
   allowed,
   saving,
@@ -16,26 +16,28 @@ export function FallbackSection({
   return (
     <SettingsSection
       id="fallback"
-      title="Upstream fallback"
-      description="Whether a download may fall back to the original URL when its mirror fails."
+      title="When a mirror fails"
+      description="What happens to a download when its mirror is down or does not have the file."
     >
-      <div className="space-y-3">
-        <div className="flex items-center gap-3">
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-4">
+          <div className="min-w-0 space-y-1">
+            <Label htmlFor="allow-direct-fallback">
+              Use the original address when a mirror fails
+            </Label>
+            <p className="text-sm text-muted-foreground">
+              {allowed
+                ? "Checkstack then tries the original address, through the proxy if one is set."
+                : "The download then fails: the original address of a mirrored file is never contacted. Files without a mirror rule still come from their original address."}
+            </p>
+          </div>
           <Toggle
             id="allow-direct-fallback"
             checked={allowed}
             disabled={saving}
             onCheckedChange={onChange}
           />
-          <Label htmlFor="allow-direct-fallback">
-            Allow direct upstream fallback
-          </Label>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {allowed
-            ? "When a mirror does not have a file or is down, the platform tries the original URL next (through the proxy)."
-            : "The original URL is never contacted for a download that a mirror rule covers. A mirror outage fails the download. Downloads that no rule covers still go to their own host."}
-        </p>
         {!hasMirrors && (
           <p className="text-sm text-muted-foreground">
             This only matters once you add a mirror rule.

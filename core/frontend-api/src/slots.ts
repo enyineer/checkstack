@@ -269,7 +269,7 @@ export const HomeSectionSlot = createSlot<
   HomeSectionMetadata
 >({ plugin: corePlugin, id: "home.section" });
 
-/** Warning chips in the verdict bar (queue lag). */
+/** Warning chips in the verdict bar (such as "1,204 jobs waiting"). */
 export const HomeVerdictWarningSlot = createSlot<undefined, SlotOrdering>({ plugin: corePlugin, id: "home.verdict-warning" });
 
 /**

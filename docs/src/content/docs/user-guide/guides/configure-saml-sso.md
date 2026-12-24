@@ -50,7 +50,7 @@ Finish the wizard. Open the **Sign On** tab and either:
 
 ## 3. Open the Checkstack auth settings
 
-Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in strategies** (`/settings/sign-in/strategies`) and click **Set up** on the **SAML SSO** row. The setup page (`/settings/sign-in/strategy/saml`) opens with **Before you start**, which lists the **ACS URL** and the **Service provider metadata** URL to register at your IdP, each with a copy button. They are built from the same base URL the sign-in uses, so copy them from there instead of typing them.
+Sign in to Checkstack as an administrator. Open **Settings > Organization > Sign-in > Sign-in methods** (`/settings/sign-in/strategies`) and click **Set up** on the **SAML SSO** row. The setup page (`/settings/sign-in/strategy/saml`) opens with **Before you start**, which lists the **ACS URL** and the **Service provider metadata** URL to register at your IdP, each with a copy button. They are built from the same base URL the sign-in uses, so copy them from there instead of typing them.
 
 ## 4. Fill in the IdP configuration
 
@@ -102,7 +102,7 @@ In the **Group Mapping** section:
 
 1. In the **Test** section, click **Run test**. Checkstack reads the IdP metadata (fetching the URL fresh) or checks the manual URL and certificate, then reports the IdP entity ID and when the signing certificate expires. An expired certificate fails the test. Nothing is saved by the test.
 2. In the **Status** section, switch on **Let people sign in with SAML SSO**.
-3. Click **Save**.
+3. Click **Save changes**.
 4. Open a private browser window and visit your Checkstack instance.
 5. Click **Sign in with SAML**.
 6. You are redirected to Okta. Authenticate, then return to Checkstack.

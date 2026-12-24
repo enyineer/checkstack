@@ -1,35 +1,29 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router";
-import { usePluginClient, useApi, accessApiRef } from "@checkstack/frontend-api";
+import { useLocation } from "react-router";
+import { usePluginClient } from "@checkstack/frontend-api";
 import {
-  ActionIcon,
   Badge,
-  Button,
-  DeleteIconButton,
-  IconButton,
-  FormError,
   Panel,
+  RowActionCluster,
   Toggle,
-  StatusBadge,
   useConfirm,
   DynamicIcon,
   formatRelativeTime,
 } from "@checkstack/ui";
 import { type LucideIconName, doneText } from "@checkstack/common";
-import { KeyRound } from "lucide-react";
 import {
   TelemetryApi,
   type SourceTypeDescriptor,
   type TelemetrySource,
 } from "@checkstack/telemetry-common";
-import { isPullType, isPushType, isWebhookType } from "../lib/source-form.logic";
+import { isPullType, isPushType } from "../lib/source-form.logic";
 import {
   derivePushLiveness,
   deriveSourceHealth,
 } from "../lib/source-health.logic";
-import { sourceEditHref } from "../lib/source-editor.logic";
-import { RotateSecretDialog } from "./RotateSecretDialog";
+import { ingestModeLabels, sourceEditHref } from "../lib/source-editor.logic";
+import { SourceStatus } from "./SourceStatus";
 import { TestConnectionButton } from "./TestConnectionButton";
+import { useReplaceSourceSecret } from "./useReplaceSourceSecret";
 
 export interface SourceInstanceListProps {
   sources: TelemetrySource[];
@@ -43,13 +37,11 @@ export interface SourceInstanceListProps {
 
 /**
  * List of a stream's bound source instances. Each row shows the source's name,
- * its type (icon + display name) and mode badges, an enable/disable toggle, and
- * manage actions (edit, delete, and - for webhook and push types - rotate the
- * secret/token). Push types show a "last received" liveness hint instead of the
+ * its type (icon + display name), whether it works, an on/off toggle, and the
+ * edit action with the rest behind "..." (replace its token or secret, delete). Push types show a "last received" liveness hint instead of the
  * run timestamp. Pull types expose an inline "Test connection" that reuses the
  * instance's stored secrets (operate level). Edits are gated on the per-row
- * manage verdict; rotating a credential is an admin permission, gated on the
- * rotate procedures themselves.
+ * manage verdict; replacing a secret is an administrator's right.
  */
 export function SourceInstanceList({
   sources,
@@ -58,22 +50,8 @@ export function SourceInstanceList({
   canOperate,
 }: SourceInstanceListProps) {
   const client = usePluginClient(TelemetryApi);
-  const accessApi = useApi(accessApiRef);
-  // Rotating mints a credential that grants ingest access: an admin rule, global
-  // (not per source), so one verdict each serves every row.
-  const { allowed: canRotatePush } = accessApi.useProcedureAccess(
-    TelemetryApi.contract.rotatePushToken,
-  );
-  const { allowed: canRotateWebhook } = accessApi.useProcedureAccess(
-    TelemetryApi.contract.rotateWebhookSecret,
-  );
-
-  const navigate = useNavigate();
+  const { replaceActions, dialog: secretDialog } = useReplaceSourceSecret();
   const location = useLocation();
-  const [rotateState, setRotateState] = useState<{
-    source: TelemetrySource;
-    descriptor: SourceTypeDescriptor;
-  } | null>(null);
   const confirm = useConfirm();
 
   const toggleMutation = client.updateSource.useMutation({
@@ -93,6 +71,7 @@ export function SourceInstanceList({
   };
 
   return (
+    <>
     <ul className="space-y-2">
       {sources.map((source) => {
         const descriptor = typeIndex.get(source.sourceTypeId);
@@ -102,7 +81,8 @@ export function SourceInstanceList({
         const liveness = push ? derivePushLiveness(source) : null;
         return (
           <Panel as="li" key={source.id} className="space-y-3">
-            <div className="flex items-start justify-between gap-3">
+            {/* On a phone the actions go below, or they leave no room for the name. */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-md bg-surface-inset text-foreground">
                   <DynamicIcon
@@ -125,40 +105,25 @@ export function SourceInstanceList({
                         {descriptor.displayName}
                       </Badge>
                     )}
-                    {descriptor?.modes.map((mode) => (
-                      <Badge
-                        key={mode}
-                        variant="outline"
-                        className="capitalize"
-                      >
-                        {mode}
-                      </Badge>
-                    ))}
+                    {descriptor &&
+                      ingestModeLabels(descriptor).map((label) => (
+                        <Badge key={label} variant="outline">
+                          {label}
+                        </Badge>
+                      ))}
                   </div>
                   {source.description && (
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-muted-foreground">
                       {source.description}
                     </p>
                   )}
                   <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                    {health.failing && (
-                      <span title={health.lastError ?? undefined}>
-                        <StatusBadge
-                          status="down"
-                          size="sm"
-                          label={`Failing${
-                            health.consecutiveFailures > 1
-                              ? ` (${health.consecutiveFailures})`
-                              : ""
-                          }`}
-                        />
-                      </span>
-                    )}
+                    <SourceStatus source={source} />
                     {liveness ? (
                       <span className="text-xs text-muted-foreground tabular-nums">
                         {liveness.received && liveness.receivedAt
                           ? `Last received ${formatRelativeTime(liveness.receivedAt)}`
-                          : "No telemetry received yet"}
+                          : "Nothing received yet"}
                       </span>
                     ) : (
                       <span className="text-xs text-muted-foreground tabular-nums">
@@ -166,76 +131,41 @@ export function SourceInstanceList({
                       </span>
                     )}
                   </div>
-                  {health.failing && health.lastError && (
-                    <FormError
-                      className="mt-0.5 truncate text-xs"
-                      title={health.lastError}
-                    >
-                      {health.lastError}
-                    </FormError>
-                  )}
                 </div>
               </div>
 
-              <div className="flex shrink-0 items-center gap-1">
-                {manageable ? (
-                  <Toggle
-                    ariaLabel={`Enable ${source.name}`}
-                    checked={source.enabled}
-                    disabled={toggleMutation.isPending}
-                    onCheckedChange={(checked) =>
-                      toggleMutation.mutate({
-                        id: source.id,
-                        body: { enabled: checked },
-                      })
-                    }
-                  />
-                ) : (
-                  <StatusBadge
-                    status={source.enabled ? "up" : "paused"}
-                    label={source.enabled ? "On" : "Off"}
-                  />
-                )}
-
-                {manageable && descriptor && (
-                  <IconButton
-                    size="sm"
-                    label={`Edit ${source.name}`}
-                    icon={<ActionIcon kind="edit" className="" />}
-                    onClick={() =>
-                      void navigate(
-                        sourceEditHref({
-                          sourceId: source.id,
-                          returnTo: `${location.pathname}${location.search}`,
-                        }),
-                      )
-                    }
-                  />
-                )}
-                {descriptor &&
-                  ((isPushType(descriptor) && canRotatePush) ||
-                    (isWebhookType(descriptor) && canRotateWebhook)) && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      aria-label={
-                        isPushType(descriptor)
-                          ? "Rotate source token"
-                          : "Rotate webhook secret"
+              <RowActionCluster
+                name={source.name}
+                set={{
+                  ...(manageable && descriptor
+                    ? {
+                        primary: {
+                          kind: "edit",
+                          to: sourceEditHref({
+                            sourceId: source.id,
+                            returnTo: `${location.pathname}${location.search}`,
+                          }),
+                        },
                       }
-                      onClick={() => setRotateState({ source, descriptor })}
-                    >
-                      <KeyRound className="size-4" />
-                    </Button>
-                  )}
-                {manageable && (
-                  <DeleteIconButton
-                    size="sm"
-                    label={`Delete ${source.name}`}
-                    onClick={() => void requestDelete(source)}
-                  />
-                )}
-              </div>
+                    : {}),
+                  more: [
+                    ...(descriptor ? replaceActions({ source, descriptor }) : []),
+                    ...(manageable
+                      ? [{ kind: "delete" as const, onClick: () => void requestDelete(source) }]
+                      : []),
+                  ],
+                  controls: manageable ? (
+                    <Toggle
+                      ariaLabel={`Receive data from ${source.name}`}
+                      checked={source.enabled}
+                      disabled={toggleMutation.isPending}
+                      onCheckedChange={(checked) =>
+                        toggleMutation.mutate({ id: source.id, body: { enabled: checked } })
+                      }
+                    />
+                  ) : undefined,
+                }}
+              />
             </div>
 
             {canOperate(source.id) && descriptor && isPullType(descriptor) && (
@@ -249,14 +179,8 @@ export function SourceInstanceList({
         );
       })}
 
-      {rotateState && (
-        <RotateSecretDialog
-          source={rotateState.source}
-          descriptor={rotateState.descriptor}
-          open={rotateState !== null}
-          onOpenChange={(open) => !open && setRotateState(null)}
-        />
-      )}
     </ul>
+    {secretDialog}
+    </>
   );
 }

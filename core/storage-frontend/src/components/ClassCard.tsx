@@ -28,8 +28,10 @@ import {
 import {
   adaptersForClass,
   moveProgressPercent,
+  placeNotice,
   sizeClassHint,
   sizeClassLabel,
+  storageOptionName,
 } from "../storage.logic";
 
 const NONE = "__none__";
@@ -39,10 +41,12 @@ export interface ClassCardProps {
   adapters: readonly AdapterInfo[];
   move: MoveState;
   pending: { objects: number; bytes: number };
-  /** Files are stored in this class (turning large storage off needs none). */
+  /** How many files of this size are stored (turning large files off needs none). */
   storedObjects: number;
   canChange: boolean;
   busy: boolean;
+  /** The chosen option is being tested right now. */
+  testing: boolean;
   onSelect(args: {
     sizeClass: StorageSizeClass;
     adapterId: string | null;
@@ -51,7 +55,7 @@ export interface ClassCardProps {
   onSetup(args: { adapterId: string }): void;
 }
 
-/** One size class: its adapter, its state, the picker and the move controls. */
+/** One size of files: where new ones go, whether that works, and the move of older ones. */
 export const ClassCard: React.FC<ClassCardProps> = ({
   selection,
   adapters,
@@ -60,13 +64,13 @@ export const ClassCard: React.FC<ClassCardProps> = ({
   storedObjects,
   canChange,
   busy,
+  testing,
   onSelect,
   onMove,
   onSetup,
 }) => {
   const { isLowPower } = usePerformance();
   const { sizeClass } = selection;
-  const tier = sizeClass;
   const { selectable, excluded } = adaptersForClass({ adapters, sizeClass });
   const chosen = adapters.find((adapter) => adapter.id === selection.adapterId);
   const canTurnOff =
@@ -75,8 +79,8 @@ export const ClassCard: React.FC<ClassCardProps> = ({
     storedObjects === 0;
   const running = move.status === "running";
   const percent = moveProgressPercent({ move });
-  const target =
-    chosen?.displayName ?? "the chosen adapter";
+  const target = chosen?.displayName ?? "the chosen option";
+  const notice = placeNotice({ selection, adapters });
 
   return (
     <Panel
@@ -97,36 +101,29 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             Ready
           </Badge>
         ) : (
-          <Badge variant="destructive">
-            {selection.state === "missing-adapter"
-              ? "Adapter missing"
-              : "Not configured"}
+          <Badge
+            variant={selection.state === "missing-adapter" ? "destructive" : "outline"}
+          >
+            {selection.state === "missing-adapter" ? "Not working" : "Not set up"}
           </Badge>
         )}
       </div>
 
-      {selection.state !== "ready" && (
+      {notice && (
         <Alert tone="warning">
           <AlertIcon>
             <AlertTriangle />
           </AlertIcon>
           <AlertContent>
-            <AlertTitle>
-              {selection.adapterId === null && sizeClass === "large"
-                ? "No large-file storage is configured"
-                : "This class cannot store files yet"}
-            </AlertTitle>
-            <AlertDescription>
-              {selection.message ?? "Choose an adapter below."} Features that
-              keep large files stay unavailable until this is set up.
-            </AlertDescription>
+            <AlertTitle>{notice.title}</AlertTitle>
+            <AlertDescription>{notice.nextStep}</AlertDescription>
           </AlertContent>
         </Alert>
       )}
 
       <div className="space-y-1.5">
         <Label className="leading-normal text-sm font-medium" htmlFor={`select-${sizeClass}`}>
-          Store new files of the {tier} class on
+          Where new {sizeClassLabel({ sizeClass }).toLowerCase()} go
         </Label>
         <Select
           value={selection.adapterId ?? NONE}
@@ -135,11 +132,8 @@ export const ClassCard: React.FC<ClassCardProps> = ({
             onSelect({ sizeClass, adapterId: value === NONE ? null : value })
           }
         >
-          <SelectTrigger
-            id={`select-${sizeClass}`}
-            aria-label={`Adapter for the ${tier} class`}
-          >
-            <SelectValue placeholder="Choose an adapter" />
+          <SelectTrigger id={`select-${sizeClass}`}>
+            <SelectValue placeholder="Choose where" />
           </SelectTrigger>
           <SelectContent>
             {sizeClass === "large" && (
@@ -147,17 +141,22 @@ export const ClassCard: React.FC<ClassCardProps> = ({
                 value={NONE}
                 disabled={!canTurnOff && selection.adapterId !== null}
               >
-                None (large files unavailable)
+                Nowhere (large files are off)
               </SelectItem>
             )}
             {selectable.map((adapter) => (
               <SelectItem key={adapter.id} value={adapter.id}>
                 {adapter.displayName}
-                {adapter.configured ? "" : " (needs setup)"}
+                {adapter.configured ? "" : " (not set up)"}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        {testing && (
+          <p className="text-xs text-muted-foreground" role="status">
+            Testing it first...
+          </p>
+        )}
         {excluded.map(({ adapter, reason }) => (
           <p key={adapter.id} className="text-xs text-muted-foreground">
             {reason}
@@ -167,8 +166,8 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           selection.adapterId !== null &&
           !canTurnOff && (
             <p className="text-xs text-muted-foreground">
-              Large files are stored. Move them to another adapter before
-              turning large-file storage off.
+              You can turn large files off once none are stored. Remove them
+              where they are used first.
             </p>
           )}
         {chosen && !chosen.configured && (
@@ -189,8 +188,9 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         >
           <p className="text-sm">
             {pending.objects} {pending.objects === 1 ? "file" : "files"} (
-            {formatBytes(pending.bytes)}) are on another adapter. New files go
-            to {target}; existing ones stay readable where they are.
+            {formatBytes(pending.bytes)}) {pending.objects === 1 ? "is" : "are"}{" "}
+            stored somewhere else. {pending.objects === 1 ? "It stays" : "They stay"}{" "}
+            readable there.
           </p>
           <Button
             size="sm"
@@ -208,7 +208,10 @@ export const ClassCard: React.FC<ClassCardProps> = ({
         <div className="space-y-1.5" aria-live="polite">
           <div className="flex justify-between text-sm">
             <span>
-              Moving files to {move.target ?? target}
+              Moving files to{" "}
+              {move.target
+                ? storageOptionName({ adapters, id: move.target })
+                : target}
               {isLowPower ? "" : "..."}
             </span>
             <span>
@@ -238,8 +241,9 @@ export const ClassCard: React.FC<ClassCardProps> = ({
           <AlertContent>
             <AlertTitle>The move stopped</AlertTitle>
             <AlertDescription>
-              {move.error ?? "The move failed."} Files already moved stay on the
-              new adapter. Start the move again to continue.
+              {move.error ?? "The move failed."} No file is lost: moved files
+              are in the new place, the others are still where they were. Start
+              the move again to continue.
             </AlertDescription>
           </AlertContent>
         </Alert>

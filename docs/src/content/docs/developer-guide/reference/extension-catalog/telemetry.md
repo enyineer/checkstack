@@ -7,6 +7,48 @@ Slots and extension points owned by `@checkstack/telemetry-common`. This page is
 
 ## Frontend slots
 
+### `telemetry.create-stream`
+
+The "New log stream" dialog, for a page that needs a stream but does not own one (the source editor). Each stream plugin contributes its own dialog, so telemetry never imports a stream plugin.
+
+- Export: `CreateStreamSlot` from `@checkstack/telemetry-common`
+- Defined in: `core/telemetry-common/src/create-stream-slot.ts`
+- Context: `CreateStreamSlotContext`
+- Metadata: `CreateStreamSlotMetadata`
+
+Context (`CreateStreamSlotContext`):
+
+```ts
+open: boolean;
+onOpenChange: (open: boolean) => void;
+/** The stream was created. The dialog closes itself and does not leave the page. */
+onCreated: (stream: { id: string; name: string }) => void;
+```
+
+Metadata (`CreateStreamSlotMetadata`):
+
+```ts
+signal: TelemetrySignal;
+/** Who may create one: `{ procedure }` of the plugin's `createStream`. */
+gate: Gate;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { CreateStreamSlot } from "@checkstack/telemetry-common";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(CreateStreamSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: CreateStreamSlotContext
+  metadata: { signal, gate }, // required fields of CreateStreamSlotMetadata
+});
+```
+
 ### `telemetry.signals-explorer.tab`
 
 One tab of the Signals explorer. Contributed by a stream plugin.
@@ -55,7 +97,7 @@ label: Text;
 supportedFilters: readonly SignalsFilterKey[];
 /** Read gate of the tab: `{ procedure }` of the tab's main multi-stream read. The tab shows when the user holds its rule globally OR any team grant on the stream type (the multi-stream reads are `listFilter` scoped, so a team grant on one stream is enough). */
 gate: Gate;
-/** Optional hook returning the count shown on the tab: what the tab shows in the selected time range (`total`, plus `problems` for the red "1/4" look). It must be ONE cheap, set-based read over the covered streams (a plugin's `count*AcrossStreams`). The shell calls it for EVERY readable tab on page load, not only the open one, so each tab shows its number up front: keep it a COUNT, never a row read. Return `undefined` while loading. */
+/** Optional hook returning the number shown on the tab: the problems in the selected time range ("54 errors"), or how much there is without any. It must be ONE cheap, set-based read over the covered streams (a plugin's `count*AcrossStreams`). The shell calls it for EVERY readable tab on page load, not only the open one, so each tab shows its number up front: keep it a COUNT, never a row read. Return `undefined` while loading. */
 useTabCount?: (args: SignalsTabCountArgs) => SignalsTabCount | undefined;
 ```
 
@@ -86,15 +128,16 @@ The "Linked systems" section of a stream's Settings tab (log, metric and trace s
 Context (`StreamSystemLinksSlotContext`):
 
 ```ts
-/** Seed-once discriminator (the stream id). The filler seeds its draft from `savedSystemIds` once per key. Load the links query with `gcTime: 0` so a stale-while-revalidate entry cannot race the one-shot seed. */
-streamKey: string;
-/** The stream's saved linked system ids, `undefined` while loading. */
+streamId: string;
+/** The stored system ids, `undefined` while loading. For the access notes. */
 savedSystemIds: string[] | undefined;
-/** Persist the new full link set (the plugin's gated `setSystemLinks`). */
-onSave: (systemIds: string[]) => void;
-/** True while the plugin's save mutation is in flight. */
-saving: boolean;
-/** The mutation's `allowed` verdict; false renders the section read-only. */
+/** The system ids on screen, not saved yet. */
+systemIds: string[];
+/** The new full set, whenever the reader adds or removes a system. */
+onSystemIdsChange: (systemIds: string[]) => void;
+/** Nothing can be changed now: loading, saving, or not allowed. */
+disabled: boolean;
+/** The caller may change the links; `false` also says who can. */
 canManage: boolean;
 /** Observed service names feeding the suggestion chips. */
 suggestions?: StreamSystemLinksSuggestions;

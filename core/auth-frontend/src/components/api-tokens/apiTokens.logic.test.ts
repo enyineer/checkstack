@@ -25,16 +25,13 @@ function token(
 }
 
 describe("tokenStatusDisplay", () => {
-  it("shows active tokens as active", () => {
-    expect(tokenStatusDisplay({ token: token({ id: "a" }), now })).toEqual({
-      status: "up",
-      label: "Active",
-    });
+  it("says nothing about a token that works", () => {
+    expect(tokenStatusDisplay({ token: token({ id: "a" }), now })).toBeUndefined();
   });
 
   it("flags tokens that expire within a week", () => {
     const soon = token({ id: "a", expiresAt: new Date(now.getTime() + 2 * day) });
-    expect(tokenStatusDisplay({ token: soon, now }).label).toBe("Expires soon");
+    expect(tokenStatusDisplay({ token: soon, now })?.label).toBe("Expires soon");
   });
 
   it("shows expired and revoked tokens", () => {

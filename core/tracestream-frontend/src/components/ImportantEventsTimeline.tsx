@@ -21,7 +21,7 @@ export function ImportantEventsTimeline({
       events={events}
       getVisual={(event) => importantEventVisual(event.type)}
       getKind={(event) => traceEventToKind({ type: event.type })}
-      emptyDescription="Silence periods, rate limiting and span/service/operation-cap overflows will appear here."
+      emptyDescription="You see here when errors jump, when no data arrives, and when a limit is reached."
     />
   );
 }

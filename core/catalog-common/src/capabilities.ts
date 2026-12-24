@@ -27,7 +27,7 @@ export const catalogCapabilities = defineCapabilities({
       publicSafe: true,
     },
     editSystems: {
-      title: "Edit systems",
+      title: "Manage systems",
       description:
         "Create, change and delete systems, groups and environments, including their contacts, links and group membership.",
       level: "edit",

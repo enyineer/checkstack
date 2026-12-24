@@ -18,7 +18,7 @@ export const storageAccess = {
     plugin: pluginMetadata,
     resource: "storage", label: "Storage setting", labelPlural: "Storage settings",
     level: "read",
-    description: "See the storage adapters, their status and usage per feature",
+    description: "See where files are stored, whether that works and how much each feature stores",
   }),
 
   /** Choose adapters, change their settings, test, move and clean up objects. */
@@ -26,6 +26,6 @@ export const storageAccess = {
     plugin: pluginMetadata,
     resource: "storage", label: "Storage setting", labelPlural: "Storage settings",
     level: "manage",
-    description: "Manage storage (adapters, settings, moves and clean-up)",
+    description: "Choose where files are stored, change the settings, move files and clean up",
   }),
 };

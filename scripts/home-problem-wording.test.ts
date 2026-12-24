@@ -128,25 +128,17 @@ describe("Home words the things it counts as 'problems', never 'issues'", () => 
     expect(labels.filter((label) => STANDALONE_ISSUE_WORD.test(label))).toEqual([]);
   });
 
-  it("labels the triage capability group with the feature name, not 'issues'", () => {
-    // The capability matrix (Settings > Teams and access) groups capabilities
-    // by feature and heads each group with the plugin's title
-    // (`buildCapabilityCatalog`). The triage group sits next to a separate
-    // "Problems" group, so its heading must be the feature name ("Triage"),
-    // never the "Issues" word the glossary replaced. This pins the GROUP
-    // LABELS the matrix renders, not only the capability titles inside them.
+  it("heads what needs attention with 'Problems', once, and never says 'issues'", () => {
+    // The permission list of a role groups by heading (`buildCapabilityCatalog`).
+    // Triage and problems are one thing to a reader, so they share a heading.
     const catalog = buildCapabilityCatalog({
       registry: [
         ...Object.values(triageCapabilities),
         ...Object.values(problemsCapabilities),
       ],
     });
-    const titleOf = new Map(
-      catalog.groups.map((group) => [group.pluginId, group.title] as const),
-    );
-    expect(titleOf.get("triage")).toBe("Triage");
-    expect(titleOf.get("problems")).toBe("Problems");
     const labels = catalog.groups.map((group) => group.title);
+    expect(labels).toEqual(["Problems"]);
     expect(labels.filter((label) => STANDALONE_ISSUE_WORD.test(label))).toEqual([]);
   });
 

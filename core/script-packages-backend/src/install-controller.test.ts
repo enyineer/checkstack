@@ -118,7 +118,7 @@ describe("runInstallNow", () => {
       void emitted.push(lockfileHash);
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/another instance/i);
+    expect(out.reason).toMatch(/another server/i);
     expect(emitted).toHaveLength(0);
   });
 
@@ -152,7 +152,7 @@ describe("runInstallNow", () => {
     const refused = [outA, outB].filter((o) => !o.started);
     expect(started).toHaveLength(1);
     expect(refused).toHaveLength(1);
-    expect(refused[0]!.reason).toMatch(/another instance/i);
+    expect(refused[0]!.reason).toMatch(/another server/i);
 
     // The winner recorded installing → ready exactly once; the loser never
     // touched its install state (no installing/ready) and never emitted.
@@ -176,7 +176,7 @@ describe("runInstallNow", () => {
     });
     const out = await runInstallNow(deps);
     expect(out.started).toBe(false);
-    expect(out.reason).toMatch(/exceeds/i);
+    expect(out.reason).toContain("size limit is 300 MB");
     expect(stateCalls.some((c) => c.startsWith("error:"))).toBe(true);
     expect(stateCalls).toContain("released");
     expect(emitted).toHaveLength(0);

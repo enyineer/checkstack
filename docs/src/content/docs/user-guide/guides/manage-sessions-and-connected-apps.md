@@ -42,7 +42,7 @@ Signing a user out does not lock them out: they can sign in again unless you als
 
 ## Remove an OAuth client for everyone (admins)
 
-You need `auth.strategies.manage`. Open **Settings > Organization > Sign-in > MCP server** (`/settings/sign-in/mcp`). The **Connected clients** table lists every registered client with the number of users connected through it and when it was last used. Deleting a client signs it out for every user and removes its registration; it has to register again to reconnect.
+You need `auth.strategies.manage`. Open **Settings > Organization > AI tools** (`/settings/ai-tools`). The **Connected clients** table lists every registered client with the number of users connected through it and when it was last used. Deleting a client signs it out for every user and removes its registration; it has to register again to reconnect.
 
 ## Example: revoke over the REST API
 

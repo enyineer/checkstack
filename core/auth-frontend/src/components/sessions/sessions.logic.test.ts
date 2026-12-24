@@ -47,7 +47,7 @@ describe("describeSessionExpiry", () => {
       "Expires in 3 days",
     );
     expect(describeSessionExpiry({ session: client, now })).toBe(
-      `Offline access, renews until ${formatDate("2027-01-04T12:00:00Z")}`,
+      `Stays connected until ${formatDate("2027-01-04T12:00:00Z")}`,
     );
     expect(
       describeSessionExpiry({
@@ -60,7 +60,7 @@ describe("describeSessionExpiry", () => {
   it("explains a client with consent but no live tokens", () => {
     expect(
       describeSessionExpiry({ session: { ...client, expiresAt: null }, now }),
-    ).toBe("Authorized, no active tokens");
+    ).toBe("Not signed in at the moment");
   });
 });
 
@@ -76,10 +76,10 @@ describe("endSessionQuestion", () => {
     });
   });
 
-  it("disconnects an app, which must ask for permission again", () => {
+  it("disconnects an app, which somebody has to approve again", () => {
     const question = endSessionQuestion({ session: client });
     expect(question).toMatchObject({ action: "disconnect", type: "app", name: client.label });
-    expect(question.effect).toContain("must ask for permission again");
+    expect(question.effect).toContain("Somebody has to approve it again");
   });
 });
 

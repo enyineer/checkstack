@@ -134,7 +134,7 @@ Home exposes its state through hooks of `@checkstack/frontend-api`, so a section
 | `useHomeLastVisit()` | `{ loaded, previousVisitAt }`: the visit BEFORE this one (Home stamps the current visit when it opens, but this value stays the previous one for the whole visit). For "changed since your last visit". |
 | `useHomeLayout()` | `{ loaded, hiddenSections, setHiddenSections }`: what the user hid. The shell reads it. |
 
-One more slot: `HomeVerdictWarningSlot` holds warning chips inside the verdict bar (the queue plugin fills it with "Queue lag").
+One more slot: `HomeVerdictWarningSlot` holds warning chips inside the verdict bar (the queue plugin fills it with "1,204 jobs waiting").
 
 A section renders through the shared frame, `SectionCard` from `@checkstack/ui`, which owns the heading (an `h2`), and returns `null` when it has nothing to show, so it takes no space. The frame gives every section the same look: an opaque bordered card, one header (optional icon, the title at one size, an optional badge, an optional one-line `meta`, and ONE right-aligned `action`), then the body. Build the body from the frame's parts instead of your own markup:
 

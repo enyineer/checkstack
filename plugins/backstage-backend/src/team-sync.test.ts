@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 
-import type { BackstageGroupEntity } from "@checkstack/backstage-common";
+import type { BackstageGroupEntity, TeamSyncOptions } from "@checkstack/backstage-common";
 
 import {
   applyTeamSync,
@@ -115,6 +115,35 @@ const GROUP: BackstageGroupEntity = {
   spec: { members: ["jane", "bob"] },
 };
 
+/** Preview, then apply that very preview, as the settings page does. */
+async function apply({
+  store,
+  auth,
+  groups,
+  resolved,
+  lock = fakeLock(),
+  options = { createTeamPerGroup: true },
+  previewId,
+}: {
+  store: BackstageTeamSyncStore;
+  auth: TeamSyncAuthPort;
+  groups: BackstageGroupEntity[];
+  resolved: Record<string, string>;
+  lock?: TeamSyncLockPort;
+  options?: TeamSyncOptions;
+  previewId: string;
+}) {
+  return applyTeamSync({
+    previewId,
+    store,
+    auth,
+    catalog: catalog(groups, resolved),
+    lock,
+    providerId: "p1",
+    loadOptions: async () => options,
+  });
+}
+
 describe("team sync service", () => {
   it("previews a create for a group with no team yet", async () => {
     const { store } = fakeStore();
@@ -165,7 +194,13 @@ describe("team sync service", () => {
       providerId: "p1",
       options: { createTeamPerGroup: true },
     });
-    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
+    const result = await apply({
+      ...plan,
+      store,
+      auth,
+      groups: [GROUP],
+      resolved: { "user:default/jane": "u-jane" },
+    });
     expect(result.created).toBe(1);
     expect(result.added).toBe(1);
     expect([...managed.values()][0]).toMatchObject({ groupRef: "group:default/payments" });
@@ -190,7 +225,13 @@ describe("team sync service", () => {
     });
     expect(plan.teams[0]?.removeMembers).toEqual(["gone"]);
     expect(plan.teams[0]?.removeMembers).not.toContain("manual-1");
-    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
+    const result = await apply({
+      ...plan,
+      store,
+      auth,
+      groups: [{ ...GROUP, spec: { members: [] } }],
+      resolved: {},
+    });
     expect(result.removed).toBe(1);
     expect([...(members.get("t1") ?? [])]).toEqual(["manual-1"]);
     expect([...(added.get("t1") ?? [])]).toEqual([]);
@@ -208,7 +249,7 @@ describe("team sync service", () => {
       providerId: "p1",
       options: { createTeamPerGroup: true },
     });
-    expect(plan.orphanTeamIds).toEqual(["t1"]);
+    expect(plan.orphanTeams).toEqual([{ id: "t1", name: "t1" }]);
   });
 });
 
@@ -231,7 +272,7 @@ describe("team sync idempotency", () => {
       providerId: "p1",
       options: { createTeamPerGroup: true },
     });
-    return applyTeamSync({ plan, store, auth, lock, providerId: "p1" });
+    return apply({ ...plan, store, auth, lock, groups: [GROUP], resolved });
   }
 
   it("a repeated apply updates the same team instead of creating another", async () => {
@@ -257,13 +298,13 @@ describe("team sync idempotency", () => {
       options: { createTeamPerGroup: true },
     });
     expect(plan.teams[0]).toMatchObject({ action: "update", teamId: "t-manual", mappingSource: "name" });
-    const result = await applyTeamSync({ plan, store, auth, lock: fakeLock(), providerId: "p1" });
+    const result = await apply({ ...plan, store, auth, groups: [GROUP], resolved });
     expect(result.created).toBe(0);
     expect(members.size).toBe(1);
     expect([...(members.get("t-manual") ?? [])].toSorted()).toEqual(["u-jane", "u-keep"]);
   });
 
-  it("concurrent applies of one provider create the team once (even from stale plans)", async () => {
+  it("concurrent applies of one provider create the team once: the slower ones are refused", async () => {
     const { store, managed } = fakeStore();
     const { auth, members } = fakeAuth();
     const lock = fakeLock();
@@ -279,12 +320,96 @@ describe("team sync idempotency", () => {
         }),
       ),
     );
-    const results = await Promise.all(
-      plans.map((plan) => applyTeamSync({ plan, store, auth, lock, providerId: "p1" })),
+    const results = await Promise.allSettled(
+      plans.map((plan) => apply({ ...plan, store, auth, lock, groups: [GROUP], resolved })),
     );
-    expect(results.reduce((sum, r) => sum + r.created, 0)).toBe(1);
+    expect(results.map((result) => result.status)).toEqual(["fulfilled", "rejected", "rejected"]);
     expect(members.size).toBe(1);
     expect(managed.size).toBe(1);
+  });
+});
+
+describe("applying needs the preview the person saw", () => {
+  const resolved = { "user:default/jane": "u-jane" };
+  const preview = (over: { providerId?: string; groups?: BackstageGroupEntity[] } = {}) => {
+    const { store, managed } = fakeStore();
+    const { auth, members } = fakeAuth();
+    return {
+      store,
+      auth,
+      managed,
+      members,
+      plan: previewTeamSync({
+        store,
+        auth,
+        catalog: catalog(over.groups ?? [GROUP], resolved),
+        providerId: over.providerId ?? "p1",
+        options: { createTeamPerGroup: true },
+      }),
+    };
+  };
+
+  it("refuses the preview of another provider and changes nothing", async () => {
+    // Both providers would do exactly the same, and it is still not the plan
+    // the person confirmed.
+    const { store, auth, members, managed, plan } = preview({ providerId: "p2" });
+    const { previewId } = await plan;
+    await expect(
+      apply({ previewId, store, auth, groups: [GROUP], resolved }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(members.size).toBe(0);
+    expect(managed.size).toBe(0);
+  });
+
+  it("refuses when Backstage changed since the preview", async () => {
+    const { store, auth, members, plan } = preview();
+    const { previewId } = await plan;
+    await expect(
+      apply({
+        previewId,
+        store,
+        auth,
+        groups: [GROUP],
+        resolved: { ...resolved, "user:default/bob": "u-bob" },
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(members.size).toBe(0);
+  });
+
+  it("gives the same id for the same plan, so any server can check it", async () => {
+    const [first, second, other] = await Promise.all([
+      preview().plan,
+      preview().plan,
+      preview({ providerId: "p2" }).plan,
+    ]);
+    expect(first.previewId).toBe(second.previewId);
+    expect(first.previewId).not.toBe(other.previewId);
+  });
+});
+
+describe("the teams an admin picked", () => {
+  it("finds a picked team whose name is not the group's", async () => {
+    const { store } = fakeStore();
+    const { auth } = fakeAuth({ t1: [], t2: [] }, { t1: "Money", t2: "Everyone else" });
+    const search: BackstageGroupEntity = {
+      kind: "Group",
+      metadata: { name: "search", namespace: "default" },
+    };
+    const plan = await previewTeamSync({
+      store,
+      auth,
+      catalog: catalog([GROUP, search], {}),
+      providerId: "p1",
+      options: {
+        createTeamPerGroup: false,
+        fallbackTeamId: "t2",
+        groupTeamMap: { "group:default/payments": "t1" },
+      },
+    });
+    expect(plan.teams.map((entry) => [entry.teamName, entry.action, entry.mappingSource])).toEqual([
+      ["Money", "update", "map"],
+      ["Everyone else", "update", "fallback"],
+    ]);
   });
 });
 
@@ -297,7 +422,7 @@ describe("teamSyncAuditDetails", () => {
         updated: 2,
         added: 3,
         removed: 4,
-        orphanTeamIds: ["t9"],
+        orphanTeams: [{ id: "t9", name: "Legacy" }],
         unresolvedMembers: [{ teamName: "Payments", userRef: "user:default/jane" }],
       },
     });

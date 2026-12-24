@@ -292,7 +292,7 @@ const CORRELATION_ID_HEADER: "x-correlation-id"
 
 ### CapabilityDefinition
 ```ts
-interface CapabilityDefinition { readonly id: CapabilityId; readonly pluginId: string; readonly pluginTitle?: string; readonly key: string; readonly title: string; readonly description: string; readonly level: CapabilityLevel; readonly rules: readonly AccessRule[]; readonly ruleIds: readonly string[]; readonly requires: readonly CapabilityId[]; readonly publicSafe: boolean; readonly scopedBy?: CapabilityScope; readonly ref: CapabilityRef; }
+interface CapabilityDefinition { readonly id: CapabilityId; readonly pluginId: string; readonly pluginTitle?: string; readonly group?: string; readonly key: string; readonly title: string; readonly description: string; readonly level: CapabilityLevel; readonly rules: readonly AccessRule[]; readonly ruleIds: readonly string[]; readonly requires: readonly CapabilityId[]; readonly publicSafe: boolean; readonly scopedBy?: CapabilityScope; readonly ref: CapabilityRef; }
 ```
 
 ### CapabilityId
@@ -302,7 +302,7 @@ type CapabilityId = string;
 
 ### CapabilityInput
 ```ts
-interface CapabilityInput<LocalKey extends string = string> { title: Text; description: Text; level: CapabilityLevel; rules: readonly AccessRule[]; requires?: ReadonlyArray<CapabilityRef | NoInfer<LocalKey>>; publicSafe?: boolean; scopedBy?: CapabilityScope; }
+interface CapabilityInput<LocalKey extends string = string> { title: Text; description: Text; level: CapabilityLevel; rules: readonly AccessRule[]; requires?: ReadonlyArray<CapabilityRef | NoInfer<LocalKey>>; publicSafe?: boolean; scopedBy?: CapabilityScope; group?: Text; }
 ```
 
 ### CapabilityIssue
@@ -2719,6 +2719,11 @@ function readSystemFilterName({ searchParams, systemId, }: { searchParams: URLSe
 ### registryConfig
 ```ts
 function registryConfig({ registry, typeField, objectIdField, typeKey, mode, secretsKept, }: { registry: ConfigRegistryRef; typeField?: string; objectIdField?: string; typeKey?: string; mode?: "replace" | "patch"; secretsKept?: boolean; }): z.ZodRecord<z.ZodString, z.ZodUnknown>
+```
+
+### registryEntryName
+```ts
+function registryEntryName({ id, entries, missing, }: { id: string; entries: ReadonlyArray<Pick<RegistryMetaDto, "id" | "label">>; missing: string; }): string
 ```
 
 ### registryMetaDtoSchema

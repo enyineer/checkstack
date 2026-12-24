@@ -1,4 +1,3 @@
-import { requiredMessage } from "@checkstack/common";
 import type {
   ExplainAccessInput,
   ExplainAccessOutput,
@@ -26,7 +25,7 @@ export const CHECKER_PRINCIPAL_LABELS: Record<CheckerPrincipalType, string> = {
   application: "An application",
   team: "A team",
   role: "A role",
-  guest: "A guest (not signed in)",
+  guest: "Visitors who are not signed in",
 };
 
 export const CHECKER_ACTION_LABELS: Record<CheckerAction, string> = {
@@ -42,7 +41,7 @@ export const CHECKER_PRINCIPAL_SHORT_LABELS: Record<CheckerPrincipalType, string
   application: "Application",
   team: "Team",
   role: "Role",
-  guest: "Guest",
+  guest: "Visitor",
 };
 
 export const EMPTY_CHECKER_FORM: CheckerForm = {
@@ -93,7 +92,8 @@ export function availablePrincipalTypes({
 
 export type CheckerRequest =
   | { ok: true; input: ExplainAccessInput }
-  | { ok: false; missing: string[] };
+  /** One sentence with everything that is still missing. */
+  | { ok: false; missing: string };
 
 /** Turn the form into an `explainAccess` input, or list what is still missing. */
 export function buildExplainInput({
@@ -103,15 +103,15 @@ export function buildExplainInput({
 }): CheckerRequest {
   const missing: string[] = [];
   if (form.principalType !== "guest" && form.principalId === "") {
-    missing.push(`Choose ${CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase()}.`);
+    missing.push(CHECKER_PRINCIPAL_LABELS[form.principalType].toLowerCase());
   }
   let target: ExplainTarget | undefined;
   if (form.targetKind === "capability") {
-    if (form.capabilityId === "") missing.push(requiredMessage({ field: "capability", verb: "choose" }));
+    if (form.capabilityId === "") missing.push("what they want to do");
     else target = { capabilityId: form.capabilityId };
   } else {
-    if (form.objectType === "") missing.push(requiredMessage({ field: "type of object", verb: "choose" }));
-    if (form.objectId === "") missing.push(requiredMessage({ field: "the object", verb: "choose" }));
+    if (form.objectType === "") missing.push("a kind of thing");
+    else if (form.objectId === "") missing.push("what they want to change");
     if (form.objectType !== "" && form.objectId !== "") {
       target = {
         objectType: form.objectType,
@@ -120,7 +120,9 @@ export function buildExplainInput({
       };
     }
   }
-  if (missing.length > 0 || !target) return { ok: false, missing };
+  if (missing.length > 0 || !target) {
+    return { ok: false, missing: `Choose ${missing.join(" and ")}.` };
+  }
   const principal: ExplainPrincipal =
     form.principalType === "guest"
       ? { type: "guest" }
@@ -153,7 +155,7 @@ export function buildCheckerResultModel({
   const cheapest = output.missing?.cheapestFix;
   return {
     tone: output.allowed ? "allowed" : "denied",
-    title: output.allowed ? "Allowed" : "Denied",
+    title: output.allowed ? "Allowed" : "Not allowed",
     summary: output.summary,
     sources: output.sources,
     blockers: output.blockers,
@@ -187,7 +189,7 @@ export function describeTarget({
 }): string {
   if ("capabilityId" in target) {
     // Never the capability id: a neutral phrase when the title is not known.
-    return capabilityTitle ? `Hold the capability "${capabilityTitle}"` : "Hold this capability";
+    return capabilityTitle ?? "This permission";
   }
   if ("procedure" in target) return `Call ${target.procedure}`;
   const verb: Record<CheckerAction, string> = {
@@ -196,7 +198,7 @@ export function describeTarget({
     manage: "Change",
     share: "Share",
   };
-  const what = objectName ?? "this resource";
+  const what = objectName ?? "this";
   return `${verb[target.action]} ${what}${objectTypeLabel ? ` (${objectTypeLabel})` : ""}`;
 }
 

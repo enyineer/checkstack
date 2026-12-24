@@ -21,6 +21,7 @@ export const BulkScopeToTeamSystems: React.FC<BulkScopeToTeamSystemsProps> = ({
 }) => (
   <BulkScopeToTeamAction
     resourceType={catalogResourceTypes.system}
+    noun="system"
     resources={systems}
     onDone={onDone}
   />

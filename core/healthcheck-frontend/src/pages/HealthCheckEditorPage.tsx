@@ -1626,7 +1626,7 @@ const HealthCheckEditorPageContent = () => {
                       <Subheading>Ownership</Subheading>
                       {configurationId ? (
                         <>
-                          {/* "Who can change this": filled by auth-frontend, it
+                          {/* "Who can manage this": filled by auth-frontend, it
                               lives with the ownership controls, not on the run
                               history page. */}
                           <ExtensionSlot
@@ -1738,15 +1738,20 @@ const HealthCheckEditorPageContent = () => {
         <Sheet open={accessOpen} onOpenChange={setAccessOpen}>
           <SheetContent size="lg">
             <SheetHeader>
-              <SheetTitle>Access</SheetTitle>
-              <SheetDescription>Which teams can see and change this health check. Applies now.</SheetDescription>
+              <SheetTitle>Who can manage this</SheetTitle>
+              <SheetDescription>Changes here apply at once, separately from Save.</SheetDescription>
             </SheetHeader>
             <SheetBody>
               <TeamAccessEditor
                 resourceType={healthCheckResourceTypes.configuration}
                 resourceId={configurationId}
-                compact
-                expanded
+                embedded
+                subject="this health check"
+                inheritedFrom={{
+                  parentType: catalogResourceTypes.system,
+                  parentIds: serverRows.map((row) => row.systemId),
+                  kind: "configuration",
+                }}
               />
             </SheetBody>
           </SheetContent>

@@ -249,7 +249,7 @@ export const PLUGIN_FAMILIES: readonly PluginFamily[] = [
     example: "A backend that keeps entries in a Map with a per-entry TTL.",
     seeIt: {
       path: "/settings/queue-and-cache/cache",
-      where: "open the Cache plugin list",
+      where: "open the Cache type list",
     },
     dependencies: {
       backend: { host: ["@checkstack/cache-api"] },

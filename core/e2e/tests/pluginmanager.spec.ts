@@ -19,7 +19,7 @@ import { test, expect } from "@checkstack/test-utils-frontend/playwright";
 test.describe.configure({ mode: "serial" });
 
 test.describe("plugin manager", () => {
-  test("installed list renders the bundled plugins with versions and origin", async ({
+  test("installed list folds the built-in plugins, each with the release version", async ({
     page,
   }) => {
     await page.goto("/settings/plugins", { timeout: 30_000 });
@@ -28,24 +28,22 @@ test.describe("plugin manager", () => {
       page.getByRole("heading", { name: "Plugins", exact: true }),
     ).toBeVisible({ timeout: 30_000 });
 
-    // The table's column headers prove the list rendered. Bundled platform
-    // plugins are always present on a fresh instance, so we expect the table
-    // (not the empty state).
+    // Nothing was installed here, so only the built-in plugins are listed. They
+    // are folded away: the page is about what an administrator installed.
+    const builtIn = page.getByRole("button", { name: /^Built-in plugins/ });
+    await expect(builtIn).toHaveAttribute("aria-expanded", "false");
+    await builtIn.click();
     await expect(
       page.getByRole("columnheader", { name: "Name" }),
     ).toBeVisible();
     await expect(
       page.getByRole("columnheader", { name: "Version" }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("columnheader", { name: "Origin" }),
-    ).toBeVisible();
 
-    // Bundled plugins are read-only and say they are built in.
-    await expect(page.getByText("Built in", { exact: true }).first()).toBeVisible();
-
-    // The plugin manager itself is a bundled plugin, so at least one row exists.
-    await expect(page.getByRole("row").nth(1)).toBeVisible();
+    // The plugin manager itself is a built-in plugin, so at least one row
+    // exists. Built-in plugins show the release, never a package's own version.
+    await expect(page.getByRole("row").nth(1)).toContainText(/v\d+\.\d+\.\d+/);
+    await expect(page.getByText(/^v0\.0\.0/)).toHaveCount(0);
   });
 
   test("header links navigate to the events log and the install wizard", async ({
@@ -96,7 +94,7 @@ test.describe("plugin manager", () => {
 
     // Security warning about full platform access.
     await expect(
-      page.getByText("Plugins run with full platform access."),
+      page.getByText("A plugin can do everything Checkstack can."),
     ).toBeVisible();
 
     // The source picker card.
@@ -108,7 +106,7 @@ test.describe("plugin manager", () => {
     // registry, not a fixed list).
     await expect(page.getByRole("tab", { name: "npm registry" })).toBeVisible();
     await expect(
-      page.getByRole("tab", { name: "Tarball upload" }),
+      page.getByRole("tab", { name: "File upload" }),
     ).toBeVisible();
     await expect(
       page.getByRole("tab", { name: "GitHub release" }),
