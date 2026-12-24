@@ -80,7 +80,7 @@ Every backend extension point, grouped by plugin. Each plugin heading links to t
 
 ### [oncall-backend-api](/checkstack/developer-guide/reference/extension-catalog/oncall-backend-api/)
 
-- `oncall.pagingSyncProvider` (`@checkstack/oncall-backend-api`): Contribute a provider that mirrors on-call pages to an external incident system.
+- `oncall.pagingSyncProvider` (`@checkstack/oncall-backend-api`): Contribute a provider that sends on-call alerts to an external incident system.
 - `oncall.scheduleProvider` (`@checkstack/oncall-backend-api`): Contribute an on-call schedule provider.
 
 ### [outbound-proxy-backend-api](/checkstack/developer-guide/reference/extension-catalog/outbound-proxy-backend-api/)

@@ -9,9 +9,9 @@ export const PageStatusSchema = z.enum(PAGE_STATUSES);
 export const PageSourceSchema = z.enum([
   /** A problem opened on a system with an escalation policy. */
   "problem",
-  /** Someone pressed "Page on-call". */
+  /** Someone pressed "Alert the people on call". */
   "manual",
-  /** The "Page on-call for system" automation action. */
+  /** The "Alert the people on call for a system" automation action. */
   "automation",
 ]);
 export type PageSource = z.infer<typeof PageSourceSchema>;

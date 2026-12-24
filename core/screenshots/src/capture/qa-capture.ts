@@ -252,10 +252,10 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
   add({ area: A.oncall, name: "oncall-schedule-new", route: "/oncall/schedules/new", state: "New schedule" });
   add({ area: A.oncall, name: "oncall-policies", route: "/oncall/policies", state: "Escalation policies" });
   add({ area: A.oncall, name: "oncall-policy-edit", route: `/oncall/policies/${i.policy}`, state: "Policy editor" }, [i.policy]);
-  add({ area: A.oncall, name: "oncall-policy-new", route: "/oncall/policies/new", state: "New policy" });
+  add({ area: A.oncall, name: "oncall-policy-new", route: "/oncall/policies/new", state: "New escalation policy" });
   add({ area: A.oncall, name: "oncall-pages", route: "/oncall/pages", state: "Pages list", variants: D });
   add({ area: A.oncall, name: "oncall-page-detail", route: `/oncall/pages/${i.page}`, state: "Page detail" }, [i.page]);
-  add({ area: A.oncall, name: "oncall-paging-sync", route: "/oncall/paging-sync", state: "Paging sync" });
+  add({ area: A.oncall, name: "oncall-paging-sync", route: "/oncall/paging-sync", state: "Sync with other tools" });
   add({ area: A.oncall, name: "voice-flows", route: "/settings/voice", state: "Voice: call flows", variants: D });
   for (const s of ["provider", "speech", "pronunciations", "assistant"]) {
     add({ area: A.oncall, name: `voice-${s}`, route: `/settings/voice/${s}`, state: `Voice: ${s}` });
@@ -358,7 +358,7 @@ function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboard?: st
     [A.automation, "automation-delete-dialog", "/automations", /^Delete automation/],
     [A.automation, "integrations-new-connection", "/settings/integrations/provider/integration-jira.jira", /^(New|Add|Create)/i],
     [A.oncall, "oncall-delete-schedule-dialog", "/oncall", /^Delete Payments primary/],
-    // Paging sync adds a target with an inline form (its "New target" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
+    // Sync with other tools adds one with an inline form (its "Add tool" button is disabled until the form is valid), so there is no dialog to open; the page itself is the oncall-paging-sync shot.
     [A.admin, "storage-adapter-dialog", "/settings/storage", /^(Set up|Configure|Edit|Add|New)/i],
   ];
   for (const [area, name, route, re] of dialogs) {

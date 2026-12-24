@@ -9,7 +9,7 @@ Slots and extension points owned by `@checkstack/incident-common`. This page is 
 
 ### `incident.actions`
 
-Buttons in the header of the incident page: something to do about this incident right now ("Page on-call").
+Buttons in the header of the incident page: something to do about this incident right now ("Alert the people on call").
 
 - Export: `IncidentActionsSlot` from `@checkstack/incident-common`
 - Defined in: `core/incident-common/src/slots.ts`

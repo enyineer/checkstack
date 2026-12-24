@@ -74,12 +74,12 @@ export interface PagingSyncProviderExtensionPoint {
   register<TConfig>(provider: PagingSyncProvider<TConfig>): void;
 }
 
-/** Contribute a provider that mirrors on-call pages to an external incident system. */
+/** Contribute a provider that sends on-call alerts to an external incident system. */
 export const pagingSyncProviderExtensionPoint =
   createExtensionPoint<PagingSyncProviderExtensionPoint>({
     plugin: pluginMetadata,
     id: "pagingSyncProvider",
     contributions: { register: { ids: "local", boundedConfigs: ["config"] } },
-    description: "Contribute a provider that mirrors on-call pages to an external incident system.",
+    description: "Contribute a provider that sends on-call alerts to an external incident system.",
     since: "1.0.0",
   });

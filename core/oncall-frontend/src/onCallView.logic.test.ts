@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import type { OnCallResult, Shift } from "@checkstack/oncall-common";
 import {
+  alertPlan,
+  alertQuestion,
   chunkContaining,
   joinNames,
+  onCallNowText,
   summarizeOnCall,
 } from "./onCallView.logic";
 
@@ -117,7 +120,100 @@ describe("summarizeOnCall", () => {
       }),
       targetKind: "team",
     });
-    expect(summary.followUps).toEqual(["After 15 min: Carol, Gina"]);
+    // Gina has no Checkstack user, so she is never alerted and not promised.
+    expect(summary.followUps).toEqual(["15 min later: Carol"]);
+  });
+
+  const level = (position: number, timeoutMinutes: number, ...names: string[]) => ({
+    position,
+    timeoutMinutes,
+    callFlowId: null,
+    users: names.map((name) => ({ userId: name, name })),
+  });
+  const threeSteps = [
+    level(0, 5, "Ada"),
+    level(1, 10, "Bo"),
+    level(2, 10, "Cy", "Di"),
+    level(3, 60, "Ed"),
+  ];
+
+  test("the times of the steps count from the start, so they always grow (BC-6, GH-65)", () => {
+    const { steps } = alertPlan({ escalation: threeSteps });
+    const times = steps.map((step) => step.afterMinutes);
+    expect(times).toEqual([0, 5, 15, 25]);
+    for (const [index, time] of times.entries()) {
+      if (index > 0) expect(time).toBeGreaterThan(times[index - 1]!);
+    }
+    const summary = summarizeOnCall({
+      result: result({
+        current: [shift("Ada", "Ada")],
+        escalation: threeSteps,
+      }),
+      targetKind: "system",
+    });
+    expect(summary.followUps).toEqual([
+      "5 min later: Bo",
+      "15 min later: Cy and Di",
+      "25 min later: Ed",
+    ]);
+  });
+
+  test("says who is alerted at once when that is not the person on call", () => {
+    const summary = summarizeOnCall({
+      result: result({ escalation: threeSteps.slice(0, 2) }),
+      targetKind: "system",
+    });
+    expect(summary.followUps).toEqual(["At once: Ada", "5 min later: Bo"]);
+  });
+
+  test("a step that alerts nobody is skipped without waiting, like the escalation does", () => {
+    const escalation = [level(0, 5), level(1, 10, "Bo"), level(2, 10, "Cy")];
+    expect(alertPlan({ escalation }).steps.map((s) => s.afterMinutes)).toEqual([0, 10]);
+    const summary = summarizeOnCall({
+      result: result({ current: [], escalation }),
+      targetKind: "system",
+    });
+    expect(summary.followUps).toEqual([
+      "At once: Bo",
+      "10 min later: Cy",
+      "Step 1 is skipped: nobody is on call",
+    ]);
+  });
+
+  test("the question names the person, the system and who is next (BC-5)", () => {
+    expect(
+      alertQuestion({
+        plan: alertPlan({ escalation: threeSteps }),
+        systemName: "checkout-api",
+      }),
+    ).toEqual({
+      title: "Alert Ada for checkout-api?",
+      next: "If nobody answers in 5 minutes, Bo is next.",
+    });
+    expect(
+      alertQuestion({ plan: alertPlan({ escalation: [level(0, 5)] }), systemName: "x" }),
+    ).toBeNull();
+  });
+});
+
+describe("onCallNowText", () => {
+  test("names the people, and keeps nobody apart from unknown (GH-64)", () => {
+    const now = (names: string[], unknownReason: string | null = null) =>
+      onCallNowText({
+        answer: {
+          current: names.map((name) => ({ userId: name, name })),
+          unknownReason,
+        },
+      });
+    expect(now(["Ada", "Bo"])).toEqual({ text: "Ada and Bo", tone: "person" });
+    expect(now(["Ada", "Bo", "Cy", "Di"]).text).toBe("Ada, Bo and 2 others");
+    expect(now([])).toEqual({ text: "Nobody", tone: "gap" });
+    expect(now([], "GoAlert did not answer")).toEqual({
+      text: "Unknown",
+      tone: "unknown",
+      detail: "GoAlert did not answer",
+    });
+    expect(onCallNowText({ answer: undefined }).tone).toBe("unknown");
   });
 });
 

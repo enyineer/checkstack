@@ -691,6 +691,15 @@ export function createOncallRouter({
     // Who is on call
     // ========================================================================
 
+    whoIsOnCallForSchedules: os.whoIsOnCallForSchedules.handler(
+      async ({ input }) => ({
+        schedules: await resolver.currentForSchedules({
+          scheduleIds: input.scheduleIds,
+          at: input.at ?? now(),
+        }),
+      }),
+    ),
+
     whoIsOnCallForSystem: os.whoIsOnCallForSystem.handler(
       async ({ input, context }) =>
         keepReadableSources({
@@ -1017,16 +1026,16 @@ export function createOncallRouter({
       const page = await pageStore.getPage({ id: input.pageId });
       // The access decision was made on `systemId`; the page must be that system's.
       if (!page || page.systemId !== input.systemId)
-        throw notFound({ what: "Page" });
+        throw notFound({ what: "On-call alert" });
       const user = context.user;
       if (!user || user.type !== "user")
-        throw forbidden("Only people can acknowledge a page.");
+        throw forbidden("Only people can acknowledge an on-call alert.");
       const answer = await paging.acknowledge({
         pageId: page.id,
         userId: user.id,
         via: input.via,
       });
-      if (answer === "not-found") throw notFound({ what: "Page" });
+      if (answer === "not-found") throw notFound({ what: "On-call alert" });
       return {
         status:
           answer === "done"
@@ -1043,7 +1052,7 @@ export function createOncallRouter({
         const page = await pageStore.getPage({ id: input.pageId });
         // An unknown page and a page nobody paged you on look the same.
         if (!page || !user || user.type !== "user")
-          throw forbidden("You were not paged on this page.");
+          throw forbidden("This on-call alert was not sent to you.");
         const notified = await pageStore.pageIdsNotifiedTo({
           userId: user.id,
           pageIds: [page.id],
@@ -1053,13 +1062,13 @@ export function createOncallRouter({
           notifiedToCaller: notified.has(page.id),
         });
         if (verdict !== "allowed")
-          throw forbidden("You were not paged on this page.");
+          throw forbidden("This on-call alert was not sent to you.");
         const answer = await paging.acknowledge({
           pageId: page.id,
           userId: user.id,
           via: input.via,
         });
-        if (answer === "not-found") throw notFound({ what: "Page" });
+        if (answer === "not-found") throw notFound({ what: "On-call alert" });
         return {
           status:
             answer === "done"
@@ -1074,9 +1083,9 @@ export function createOncallRouter({
     resolvePage: os.resolvePage.handler(async ({ input }) => {
       const page = await pageStore.getPage({ id: input.pageId });
       if (!page || page.systemId !== input.systemId)
-        throw notFound({ what: "Page" });
+        throw notFound({ what: "On-call alert" });
       const answer = await paging.resolve({ pageId: page.id });
-      if (answer === "not-found") throw notFound({ what: "Page" });
+      if (answer === "not-found") throw notFound({ what: "On-call alert" });
       return {
         status:
           answer === "done"

@@ -130,6 +130,34 @@ const base: World = {
 };
 
 describe("OnCallResolver", () => {
+  test("answers who is on call on many schedules at once: a person, a gap, and unknown", async () => {
+    const world: World = {
+      ...base,
+      schedules: [
+        ...base.schedules,
+        schedule("empty", "Nobody added"),
+        {
+          ...schedule("external", "GoAlert rotation"),
+          providerId: "oncall-goalert.goalert",
+        },
+      ],
+    };
+    const answer = await resolverFor(world).currentForSchedules({
+      scheduleIds: ["sched-1", "sched-2", "empty", "external", "gone"],
+      at,
+    });
+    expect(answer["sched-1"]).toEqual({
+      current: [{ userId: "bob", name: "BOB" }],
+      unknownReason: null,
+    });
+    expect(answer["sched-2"]!.current.map((p) => p.name)).toEqual(["ERIN"]);
+    expect(answer.empty).toEqual({ current: [], unknownReason: null });
+    // The provider is not installed: "unknown", never "nobody".
+    expect(answer.external!.current).toEqual([]);
+    expect(answer.external!.unknownReason).toContain("not installed");
+    expect(Object.keys(answer)).not.toContain("gone");
+  });
+
   test("a system with nothing attached has nobody on call", async () => {
     const result = await resolverFor(base).resolveForSystem({
       systemId: "sys-1",

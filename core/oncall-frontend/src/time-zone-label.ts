@@ -24,3 +24,23 @@ export function formatTimeZone({
     return timeZone;
   }
 }
+
+/** The zones a person can pick: named by city, with the region to tell them apart. */
+export function timeZoneItems({
+  zones,
+  at,
+}: {
+  zones: readonly string[];
+  at?: Date;
+}): Array<{ id: string; name: string; description?: string }> {
+  return [...new Set(["UTC", ...zones])]
+    .map((zone) => {
+      const region = zone.split("/").slice(0, -1).join(", ").replaceAll("_", " ");
+      return {
+        id: zone,
+        name: formatTimeZone({ timeZone: zone, at }),
+        ...(region ? { description: region } : {}),
+      };
+    })
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}

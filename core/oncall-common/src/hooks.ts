@@ -36,7 +36,7 @@ export const pageOpenedHook = defineHook({
   plugin: pluginMetadata,
   id: "page.opened",
   version: 1,
-  description: "A page was raised by a problem, a person or an automation.",
+  description: "An on-call alert was raised by a problem, a person or an automation.",
   payload: pageOpenedPayloadSchema,
 });
 
@@ -52,11 +52,11 @@ export const pageAcknowledgedHook = defineHook({
   plugin: pluginMetadata,
   id: "page.acknowledged",
   version: 1,
-  description: "Somebody acknowledged a page (fires once per page).",
+  description: "Somebody acknowledged an on-call alert (fires once per alert).",
   payload: pageAcknowledgedPayloadSchema,
 });
 
-/** A page moved on to a later level (or the next pass) because nobody answered. */
+/** An on-call alert moved on to a later step (or the next pass) because nobody answered. */
 export const pageEscalatedPayloadSchema = z.object({
   ...PageRefPayload,
   level: z.number().int(),
@@ -73,7 +73,7 @@ export const pageEscalatedHook = defineHook({
   plugin: pluginMetadata,
   id: "page.escalated",
   version: 1,
-  description: "A page moved on to a later level or the next pass because nobody answered in time or somebody asked for it in a phone call.",
+  description: "An on-call alert moved on to a later step or the next pass because nobody answered in time or somebody asked for it in a phone call.",
   payload: pageEscalatedPayloadSchema,
 });
 
@@ -90,7 +90,7 @@ export const pageDeclinedHook = defineHook({
   id: "page.declined",
   version: 1,
   description:
-    "Somebody declined a page on a phone call (once per person and level).",
+    "Somebody declined an on-call alert on a phone call (once per person and step).",
   payload: pageDeclinedPayloadSchema,
 });
 
@@ -100,7 +100,7 @@ export const pageExpiredHook = defineHook({
   plugin: pluginMetadata,
   id: "page.expired",
   version: 1,
-  description: "Nobody answered a page after the last level of the last pass.",
+  description: "Nobody answered an on-call alert after the last step of the last pass.",
   payload: pageExpiredPayloadSchema,
 });
 

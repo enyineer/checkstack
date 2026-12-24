@@ -67,7 +67,7 @@ export function createPagingSyncProviderRegistry({
     idMode: "prefix",
     validate: ({ definition, id }) => {
       const issue = pagingSyncProviderShapeIssue({ provider: definition });
-      if (issue) throw new Error(`Paging-sync provider "${id}" ${issue}.`);
+      if (issue) throw new Error(`Sync provider "${id}" ${issue}.`);
       enforceConfigBounds({
         label: `paging-sync-provider:${id}`,
         schema: definition.config.schema,
@@ -112,7 +112,7 @@ export function createPagingSyncProviderRegistry({
         const { listServices } = definition;
         if (!listServices) {
           throw new Error(
-            `The paging-sync provider "${id}" does not list services.`,
+            `The sync provider "${id}" does not list services.`,
           );
         }
         const config = await configOf({ connectionId });

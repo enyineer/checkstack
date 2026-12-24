@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { extractErrorMessage, doneText, loadErrorText } from "@checkstack/common";
+import { userFacingErrorText, doneText, loadErrorText } from "@checkstack/common";
 import {
   Button,
   DeleteIconButton,
@@ -13,7 +13,6 @@ import {
   SelectTrigger,
   SelectValue,
   QueryBoundary,
-  LoadingSpinner,
   FormGrid,
   FormRow,
   Panel,
@@ -161,7 +160,10 @@ export const AttachmentsSection: React.FC<{
   const active =
     kind === "system" ? setSystem : kind === "group" ? setGroup : setTeam;
   const mutationError = active.error
-    ? extractErrorMessage(active.error, "Could not attach the schedule.")
+    ? userFacingErrorText({
+        error: active.error,
+        fallback: "Could not add the schedule.",
+      })
     : undefined;
 
   const attach = () => {
@@ -196,18 +198,14 @@ export const AttachmentsSection: React.FC<{
     <div className="space-y-4">
       <QueryBoundary
         query={attachmentsRead}
-        resource="attachments"
-        loading={
-          <div className="flex justify-center p-4">
-            <LoadingSpinner />
-          </div>
-        }
+        resource="where the schedule is used"
+        kind="table"
       >
         {(attachments) =>
           attachments.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              Not attached anywhere yet. Attach it to a system, a group or a
-              team so their pages show who is on call.
+              Not used anywhere yet. Add a system, a group or a team, so
+              Checkstack knows who to alert for it.
             </p>
           ) : (
             <ul className="divide-y divide-border rounded-md border border-border bg-card">
@@ -220,22 +218,25 @@ export const AttachmentsSection: React.FC<{
                 return (
                   <li
                     key={attachment.id}
-                    className="flex items-center gap-3 px-3 py-2 text-sm"
+                    className="flex min-w-0 items-center gap-3 px-3 py-2 text-sm"
                   >
-                    <span className="w-16 text-xs text-muted-foreground">
+                    <span className="w-14 shrink-0 text-xs text-muted-foreground">
                       {KIND_LABELS[attachment.targetKind]}
                     </span>
-                    <span className="flex-1 truncate font-medium">{name}</span>
-                    {policy && (
-                      <span className="text-xs text-muted-foreground">
-                        Policy: {policy}
-                      </span>
-                    )}
-                    {attachment.hasServiceSecret && (
-                      <span className="text-xs text-muted-foreground">
-                        Alert hand-off on
-                      </span>
-                    )}
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate font-medium">{name}</div>
+                      {(policy || attachment.hasServiceSecret) && (
+                        <div className="truncate text-xs text-muted-foreground">
+                          {[
+                            policy && `Escalation policy: ${policy}`,
+                            attachment.hasServiceSecret &&
+                              "Alerts are also sent to the other tool",
+                          ]
+                            .filter(Boolean)
+                            .join(". ")}
+                        </div>
+                      )}
+                    </div>
                     {canDetach(attachment) && (
                       <DeleteIconButton
                         type="button"
@@ -254,7 +255,7 @@ export const AttachmentsSection: React.FC<{
 
       <Panel padding="lg" className="space-y-3">
         <SegmentedControl
-          ariaLabel="Attach to"
+          ariaLabel="Use it for"
           value={kind}
           onValueChange={(next) => {
             setKind(next);
@@ -266,14 +267,14 @@ export const AttachmentsSection: React.FC<{
             { value: "team", label: "Team" },
           ]}
         />
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <Label htmlFor="oc-attach-target" required>
             {KIND_LABELS[kind]}
           </Label>
           {kind === "team" ? (
             <Select value={targetId ?? null} onValueChange={setTargetId}>
               <SelectTrigger id="oc-attach-target" aria-label="Team">
-                <SelectValue placeholder="Pick a team" />
+                <SelectValue placeholder="Choose a team" />
               </SelectTrigger>
               <SelectContent>
                 {(teams ?? []).map((team) => (
@@ -298,7 +299,7 @@ export const AttachmentsSection: React.FC<{
             />
           )}
         </div>
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           <Label htmlFor="oc-attach-policy" optional>Escalation policy</Label>
           <Select
             value={policyId ?? NO_POLICY}
@@ -310,7 +311,7 @@ export const AttachmentsSection: React.FC<{
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NO_POLICY}>This schedule only</SelectItem>
+              <SelectItem value={NO_POLICY}>None, only the people on this schedule</SelectItem>
               {(policies ?? []).map((policy) => (
                 <SelectItem key={policy.id} value={policy.id}>
                   {policy.name}
@@ -320,7 +321,7 @@ export const AttachmentsSection: React.FC<{
           </Select>
         </div>
         {canRaiseAlerts && (
-          <div className="grid gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <Label htmlFor="oc-attach-secret" optional>
               Alert service key
             </Label>
@@ -337,7 +338,7 @@ export const AttachmentsSection: React.FC<{
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={NO_SECRET}>No alert hand-off</SelectItem>
+                <SelectItem value={NO_SECRET}>Do not send alerts there</SelectItem>
                 {usableSecrets.map((name) => (
                   <SelectItem key={name} value={name}>
                     {name}
@@ -349,8 +350,8 @@ export const AttachmentsSection: React.FC<{
               {usableSecretsRead.state === "error"
                 ? loadErrorText({ thing: "the secrets you may use" })
                 : usableSecrets.length === 0
-                  ? "You may not use any secret as a service key. Ask an administrator for the secret use permission."
-                  : "Pages for the target are also raised in the schedule's provider with this secret as the service key, and closed with the page."}
+                  ? "You may not use any secret as a service key. Ask an administrator for the right to use secrets."
+                  : "On-call alerts are also sent to the tool this schedule comes from, with this secret as the service key, and closed there too."}
             </p>
           </div>
         )}
@@ -365,12 +366,12 @@ export const AttachmentsSection: React.FC<{
                 onChange={(event) => setPriority(event.target.value)}
               />
             </FormRow>
-            <FormRow label="Escalation target" optional htmlFor="oc-attach-escalation">
+            <FormRow label="Escalate to" optional htmlFor="oc-attach-escalation">
               <Input
                 id="oc-attach-escalation"
                 value={escalationTarget}
                 maxLength={200}
-                placeholder="Policy or team in the provider"
+                placeholder="Policy or team in the other tool"
                 onChange={(event) => setEscalationTarget(event.target.value)}
               />
             </FormRow>
@@ -382,12 +383,11 @@ export const AttachmentsSection: React.FC<{
           onClick={attach}
           disabled={!targetId || active.isPending || !active.allowed}
         >
-          Attach
+          Add
         </Button>
         {!active.allowed && !active.accessLoading && targetId && (
           <p className="text-xs text-muted-foreground">
-            You cannot manage this {kind}, so you cannot attach a schedule to
-            it.
+            You cannot change this {kind}, so you cannot use a schedule for it.
           </p>
         )}
       </Panel>

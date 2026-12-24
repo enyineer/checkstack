@@ -213,25 +213,21 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         </FormGrid>
       )}
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <Label>
           {layer.simultaneous ? "People on call" : "Rotation order"}
         </Label>
-        {layer.participants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Nobody yet. Add the people who take turns.
-          </p>
-        ) : (
-          <ol className="divide-y divide-border rounded-md border border-border">
+        {layer.participants.length > 0 && (
+          <ol className="divide-y divide-border rounded-md border border-border bg-card">
             {layer.participants.map((userId, at) => (
               <li
                 key={userId}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm"
+                className="flex min-w-0 items-center gap-2 px-3 py-1.5 text-sm"
               >
-                <span className="w-5 text-xs text-muted-foreground">
+                <span className="w-5 shrink-0 text-xs text-muted-foreground">
                   {at + 1}
                 </span>
-                <span className="flex-1 truncate">{nameOf(userId)}</span>
+                <span className="min-w-0 flex-1 truncate">{nameOf(userId)}</span>
                 {!layer.simultaneous && (
                   <>
                     <Button
@@ -289,7 +285,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
         />
       </div>
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <div className="flex items-center justify-between gap-2">
           <Label>Only on call during</Label>
           <Button
@@ -338,7 +334,7 @@ export const LayerEditor: React.FC<LayerEditorProps> = ({
                     })
                   }
                 />
-                <div className="flex items-center gap-2 text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <TimeOfDayInput
                     value={restriction.start}
                     onValueChange={(start) =>

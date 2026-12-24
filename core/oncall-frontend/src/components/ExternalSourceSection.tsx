@@ -1,5 +1,5 @@
 import React from "react";
-import { extractErrorMessage } from "@checkstack/common";
+import { userFacingErrorText } from "@checkstack/common";
 import { readyData, usePluginClient } from "@checkstack/frontend-api";
 import { integrationSettingsPage } from "@checkstack/integration-common";
 import {
@@ -7,7 +7,7 @@ import {
   AlertDescription,
   FormError,
   Label,
-  LoadingSpinner,
+  LoadingSkeleton,
   SegmentedControl,
   Select,
   SelectContent,
@@ -28,8 +28,8 @@ import {
 } from "../external-source.logic";
 
 /**
- * Where a NEW schedule's rotation lives: built here, or mirrored from an
- * external provider such as GoAlert (a connection, then one of its schedules).
+ * Where a NEW schedule's rotation lives: built here, or read from
+ * another tool such as GoAlert (a connection, then one of its schedules).
  * The connection is an integration connection (credentials stay there).
  */
 export const ExternalSourceSection: React.FC<{
@@ -39,8 +39,8 @@ export const ExternalSourceSection: React.FC<{
   onSchedulePicked?: (name: string) => void;
   error?: string;
   /**
-   * Offer "Build it here". False when editing a mirrored schedule: it can move
-   * to another provider, but not become a built-in rotation.
+   * Offer "Build it here". False when editing a schedule from another tool: it can
+   * move to another one, but not become a built-in rotation.
    */
   allowNative?: boolean;
 }> = ({ source, onChange, onSchedulePicked, error, allowNative = true }) => {
@@ -76,18 +76,18 @@ export const ExternalSourceSection: React.FC<{
             .filter((p) => p.kind === "external" && p.capabilities.shifts)
             .map((p) => ({
               value: p.id,
-              label: `Mirror ${p.label}`,
+              label: `Read from ${p.label}`,
             })),
         ]}
       />
       {external ? (
         <>
           <p className="text-sm text-muted-foreground">
-            The rotation stays in {label}; Checkstack reads who is on call from
-            it and pages those people. People are matched to Checkstack users by
+            The rotation stays in {label}. Checkstack reads who is on call there
+            and alerts those people. They are matched to Checkstack users by
             verified email.
           </p>
-          <div className="grid gap-2 sm:max-w-md">
+          <div className="grid grid-cols-1 gap-2 sm:max-w-md">
             <Label htmlFor={externalSourceAnchors.connection} required>
               {label} connection
             </Label>
@@ -101,7 +101,7 @@ export const ExternalSourceSection: React.FC<{
                 id={externalSourceAnchors.connection}
                 aria-label={`${label} connection`}
               >
-                <SelectValue placeholder={`Pick a ${label} connection`} />
+                <SelectValue placeholder={`Choose a ${label} connection`} />
               </SelectTrigger>
               <SelectContent>
                 {connections.map((connection) => (
@@ -121,19 +121,19 @@ export const ExternalSourceSection: React.FC<{
             )}
           </div>
           {source.connectionId && (
-            <div className="grid gap-2 sm:max-w-md">
+            <div className="grid grid-cols-1 gap-2 sm:max-w-md">
               <Label htmlFor={externalSourceAnchors.schedule} required>
                 {label} schedule
               </Label>
               {schedulesRead.state === "loading" ? (
-                <LoadingSpinner />
+                <LoadingSkeleton kind="form" />
               ) : schedulesRead.state === "error" ? (
                 <Alert tone="danger">
                   <AlertDescription>
-                    {extractErrorMessage(
-                      schedulesRead.error,
-                      `Could not read the schedules from ${label}.`,
-                    )}
+                    {userFacingErrorText({
+                      error: schedulesRead.error,
+                      fallback: `Could not read the schedules from ${label}.`,
+                    })}
                   </AlertDescription>
                 </Alert>
               ) : (
@@ -155,7 +155,7 @@ export const ExternalSourceSection: React.FC<{
                     id={externalSourceAnchors.schedule}
                     aria-label={`${label} schedule`}
                   >
-                    <SelectValue placeholder={`Pick a ${label} schedule`} />
+                    <SelectValue placeholder={`Choose a ${label} schedule`} />
                   </SelectTrigger>
                   <SelectContent>
                     {schedules.map((schedule) => (
@@ -171,8 +171,8 @@ export const ExternalSourceSection: React.FC<{
         </>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Define the rotation in layers below. To read a rotation someone else
-          maintains instead, pick one of the Mirror options.
+          Set up the rotation in layers below. If it already lives in another
+          tool, choose that tool instead.
         </p>
       )}
       <FormError>{error}</FormError>

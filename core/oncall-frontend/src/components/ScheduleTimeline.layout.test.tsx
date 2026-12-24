@@ -13,31 +13,28 @@ const shifts = [
 ];
 
 /**
- * The day header labels sit at the left edge of their day, so the last (partial)
- * day's label used to run past the end of the grid and get clipped ("Sat 2").
- * jsdom has no layout, so the contract is pinned on the structure that makes the
- * header and the grid share one width: both carry the same trailing gutter, which
- * is where the last label extends. The pixel check is the E2E
- * `schedule-timeline-layout.spec.ts`.
+ * The bars used to end 3rem before the edge of the box, because the header and
+ * the rows kept that room for the name of the last (partial) day. Now they fill
+ * the box, and a day too short for its name shows only its line, so no name is
+ * ever cut ("Sat 2" once rendered as "Sat"). jsdom has no layout: the pixel
+ * check is the E2E `schedule-timeline-layout.spec.ts`.
  */
-describe("ScheduleTimeline header and grid share one width", () => {
-  const renderTimeline = () =>
+describe("ScheduleTimeline fills its box", () => {
+  const renderTimeline = (now?: Date) =>
     render(
       <ScheduleTimeline
         rows={[{ id: "r", label: "On call", shifts, emphasis: true }]}
         from={from}
         to={to}
         timeZone="UTC"
+        now={now}
       />,
     );
 
-  it("reserves a trailing gutter in the header and in every row", () => {
+  it("keeps no empty strip at the end of the header or a row", () => {
     const { getByTestId, container } = renderTimeline();
-    const header = getByTestId("schedule-timeline-header");
-    expect(header.className).toContain("mr-12");
-    const gutters = container.querySelectorAll('[data-testid="schedule-timeline-gutter"]');
-    expect(gutters).toHaveLength(1);
-    expect(gutters[0]!.className).toContain("w-12");
+    expect(getByTestId("schedule-timeline-header").className).not.toMatch(/\bmr-/);
+    expect(container.querySelector('[data-testid="schedule-timeline-gutter"]')).toBeNull();
   });
 
   it("is wide enough that neighboring day labels do not collide", () => {
@@ -45,10 +42,19 @@ describe("ScheduleTimeline header and grid share one width", () => {
     expect(getByTestId("schedule-timeline-content").className).toContain("min-w-[52rem]");
   });
 
-  it("renders a label for the last partial day", () => {
+  it("leaves out the name of a last day that has no room for it", () => {
     const { getAllByTestId } = renderTimeline();
     const labels = getAllByTestId("timeline-day-label").map((l) => l.textContent);
-    expect(labels.at(-1)).toBe("Sat 2");
+    expect(labels.at(-1)).toBe("Fri 1");
+    expect(labels).toHaveLength(13);
+  });
+
+  it("marks now and names the zone the days are in", () => {
+    const { getByTestId, container } = renderTimeline(new Date("2026-12-26T16:00:00Z"));
+    expect(getByTestId("timeline-now").style.left).toBe("50%");
+    expect(container.textContent).toContain("Days and handoffs in UTC.");
+    cleanup();
+    expect(renderTimeline(new Date("2027-02-01T00:00:00Z")).queryByTestId("timeline-now")).toBeNull();
   });
 });
 

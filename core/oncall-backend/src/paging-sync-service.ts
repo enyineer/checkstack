@@ -226,7 +226,7 @@ export class PagingSyncService {
     try {
       if (!provider) {
         throw new Error(
-          `The paging-sync provider "${target.providerId}" is not installed.`,
+          `The sync provider "${target.providerId}" is not installed.`,
         );
       }
       const page = await pageStore.getPage({ id: row.pageId });

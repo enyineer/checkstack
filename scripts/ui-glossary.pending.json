@@ -247,25 +247,6 @@
       "entity": 4
     }
   },
-  "W2-M": {
-    "core/oncall-backend/src/automations.ts": {
-      "on-call page": 5
-    },
-    "core/oncall-common/src/paging-sync-contract.ts": {
-      "paging sync": 8
-    },
-    "core/oncall-common/src/routes.ts": {
-      "on-call page": 1,
-      "paging sync": 1
-    },
-    "core/oncall-frontend/src/pages/PagesPage.tsx": {
-      "on-call page": 1
-    },
-    "core/oncall-frontend/src/pages/PagingSyncPage.tsx": {
-      "paging sync": 1,
-      "on-call page": 1
-    }
-  },
   "W2-N": {
     "core/voice-backend-api/src/speech-library.ts": {
       "artifact": 2
