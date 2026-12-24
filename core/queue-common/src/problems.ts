@@ -16,7 +16,7 @@ import { LagSeveritySchema } from "./schemas";
 export const QUEUE_PLATFORM_SCOPE = "platform";
 
 /**
- * "Queue lag": more jobs are waiting than the warning threshold, so every
+ * "Too many waiting jobs": more jobs are waiting than the warning threshold, so every
  * check, sync and automation is delayed. Checked once a minute; recovers after
  * 5 minutes below the warning threshold. Admin-only: queue settings readers see
  * it and hear about it without a follow.
@@ -24,8 +24,8 @@ export const QUEUE_PLATFORM_SCOPE = "platform";
 export const queueLagProblem = defineProblemKind({
   plugin: pluginMetadata,
   id: "lag",
-  label: "Queue lag",
-  description: "More jobs are waiting than the queue lag threshold, so work runs late.",
+  label: "Too many waiting jobs",
+  description: "More jobs are waiting than the warning number, so work runs late.",
   icon: "Hourglass",
   key: new Versioned({ version: 1, schema: z.object({ scope: z.literal(QUEUE_PLATFORM_SCOPE) }) }),
   evidence: new Versioned({ version: 1, schema: z.object({
@@ -60,7 +60,7 @@ export const queueLagAlertType = defineAlertType({
   plugin: pluginMetadata,
   id: "lag",
   about: [queueTarget],
-  label: "Queue lag",
+  label: "Too many waiting jobs",
   description: "The job queue falling behind and catching up.",
   icon: "Hourglass",
 });

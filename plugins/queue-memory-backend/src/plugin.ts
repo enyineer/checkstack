@@ -9,20 +9,19 @@ import { field, Versioned } from "@checkstack/common";
 import { InMemoryQueue } from "./memory-queue";
 
 const configSchema = z.object({
-  concurrency: z
-    .number()
-    .int()
-    .min(1)
-    .max(100)
-    .default(10)
-    .describe("Maximum number of concurrent jobs to process"),
-  maxQueueSize: z
-    .number()
-    .int()
-    .min(1)
-    .max(10_000_000)
-    .default(10_000)
-    .describe("Maximum number of jobs that can be queued"),
+  concurrency: field
+    .ui(z.number().int().min(1).max(100), {
+      label: "Jobs at the same time",
+      description: "How many jobs this server runs at once.",
+    })
+    .default(10),
+  maxQueueSize: field
+    .ui(z.number().int().min(1).max(10_000_000), {
+      label: "Most jobs that can wait",
+      description: "New jobs are refused when this many already wait.",
+      advanced: true,
+    })
+    .default(10_000),
   /**
    * Multiplier for all delays (retry backoff, startDelay).
    * Default is 1 (normal). Set to 0.01 in tests for 100x faster delays.
@@ -44,9 +43,10 @@ const configSchema = z.object({
    */
   heartbeatIntervalMs: field
     .duration({
-      label: "Heartbeat interval",
+      label: "Look for due jobs every",
       description:
-        "How often the queue checks for jobs that are ready to run. Set to 0 to turn the check off.",
+        "A safety check for jobs whose time has come. 0 turns it off.",
+      advanced: true,
       storedAs: "ms",
       presets: ["1s", "5s", "30s", "1m"],
       max: "1h",
@@ -61,7 +61,7 @@ export class InMemoryQueuePlugin implements QueuePlugin<InMemoryQueueConfig> {
   id = "memory";
   label = "In-memory queue";
   description =
-    "Simple in-memory queue for development and single-instance deployments";
+    "Jobs wait in the memory of the server. Needs no setup. Waiting jobs are lost when the server restarts.";
   icon = "MemoryStick" as const;
   /** The backend the platform starts with before anything is configured. */
   isDefault = true;

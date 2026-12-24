@@ -7,8 +7,7 @@ import {
 } from "@checkstack/frontend-api";
 import { SettingsPageLayout } from "@checkstack/ui";
 import { queueAccess } from "@checkstack/queue-common";
-import { QueueConfigTab } from "../components/QueueConfigTab";
-import { QueueRuntimePanel } from "../components/QueueRuntimePanel";
+import { QueueSection } from "../components/QueueSection";
 
 /**
  * Settings > Platform > Queue and cache. The Queue section is this plugin's;
@@ -22,12 +21,7 @@ export function QueueAndCachePage(): React.ReactElement {
 
   return (
     <SettingsPageLayout width="table" title="Queue and cache">
-      {showQueue && (
-        <div id="section-queue" className="space-y-6">
-          <QueueRuntimePanel />
-          <QueueConfigTab canUpdate={canUpdate} />
-        </div>
-      )}
+      {showQueue && <QueueSection canUpdate={canUpdate} />}
       <SettingsContributedSections pageId="queue-and-cache" />
     </SettingsPageLayout>
   );

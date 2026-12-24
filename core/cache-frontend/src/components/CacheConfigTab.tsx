@@ -5,62 +5,22 @@ import {
   CacheApi,
 } from "@checkstack/cache-common";
 import {
-  Alert,
-  AlertContent,
-  AlertDescription,
-  AlertIcon,
-  AlertTitle,
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
   ConnectionTestPanel,
-  FactList,
   PluginConfigForm,
+  QueryErrorState,
   SettingsSaveBar,
-  Subheading,
-  type Fact,
   useEditorForm,
 } from "@checkstack/ui";
-import {
-  AlertTriangle,
-  Info,
-  HardDrive,
-  Database,
-  Zap,
-  Boxes,
-  Gauge,
-  Timer,
-  Hourglass,
-} from "lucide-react";
-import { cacheBackendWarning } from "./cacheBackendWarning.logic";
-
-interface ReferenceRow {
-  icon: React.ComponentType<{ className?: string }>;
-  term: string;
-  description: string;
-}
+import { CACHE_SWITCH_NOTE } from "./cacheWording.logic";
 
 /**
- * One reference row of the Cache usage card as a `FactList` fact: the term
- * (with its icon) as the label, its description as the value.
- */
-const referenceFact = ({ icon: Icon, term, description }: ReferenceRow): Fact => ({
-  label: (
-    <span className="inline-flex items-center gap-2 text-sm font-medium text-foreground">
-      <Icon className="h-4 w-4 text-muted-foreground" aria-hidden />
-      {term}
-    </span>
-  ),
-  value: <span className="text-xs text-muted-foreground">{description}</span>,
-  key: term,
-});
-
-/**
- * Cache configuration tab component.
- *
- * Renders as a registered tab of its settings page.
- * Provides plugin selection and configuration form for the cache backend.
+ * The settings of the cache: which one, its connection, a test before saving
+ * and one sentence on what saving does to the cached data.
  */
 export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const cacheClient = usePluginClient(CacheApi);
@@ -81,7 +41,7 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   const updateConfigMutation = cacheClient.updateConfiguration.useMutation({
     toast: {
       ok: CHANGES_SAVED,
-      fail: "Could not save the cache configuration",
+      fail: "Could not save the cache settings",
     },
   });
   const { pluginId: selectedPluginId, config } = editor.form;
@@ -92,162 +52,73 @@ export const CacheConfigTab = ({ canUpdate }: { canUpdate: boolean }) => {
   };
 
   const plugins: CachePluginDto[] = pluginsList ?? [];
-  const selectedPlugin = plugins.find((plugin) => plugin.id === selectedPluginId);
-  const warning = cacheBackendWarning({
-    capabilities: selectedPlugin?.capabilities,
-  });
   const testMutation = cacheClient.testConnection.useMutation();
   const onTest = () =>
     testMutation.mutateAsync({ pluginId: selectedPluginId, config });
-  const unavailableReason =
-    editor.data?.status === "unavailable"
-      ? (editor.data.unavailableReason ??
-        "The active cache backend is not installed.")
-      : undefined;
   const isSaving = updateConfigMutation.isPending;
   const saveBlockedReason = canUpdate
     ? selectedPluginId
       ? undefined
-      : "Select a cache plugin"
-    : "You may view the cache configuration but not change it";
+      : "Choose a cache type"
+    : "You can see these settings but not change them";
+
+  // Never an empty form after a failed read: saving it would replace the real settings.
+  if (editor.isError) {
+    return (
+      <QueryErrorState error={editor.error} resource="cache settings" onRetry={editor.refetch} />
+    );
+  }
 
   return (
-    <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Cache configuration</CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Select and configure the cache backend
-          </p>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {unavailableReason !== undefined && (
-            <Alert tone="danger">
-              <AlertIcon>
-                <AlertTriangle className="h-5 w-5" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>Cache backend unavailable</AlertTitle>
-                <AlertDescription>
-                  {unavailableReason} Reads miss and writes are dropped until
-                  you install the backend again or save another one below.
-                </AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
+    <Card>
+      <CardHeader>
+        <CardTitle>Cache settings</CardTitle>
+        <CardDescription>Choose where Checkstack keeps the cache.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        <PluginConfigForm
+          label="Cache type"
+          plugins={plugins}
+          selectedPluginId={selectedPluginId}
+          onPluginChange={(value) =>
+            editor.setForm({ pluginId: value, config: {} })
+          }
+          config={config}
+          onConfigChange={(next) => editor.patch({ config: next })}
+          onDefaultsFilled={(fill) =>
+            editor.fillDefaults((form) =>
+              form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
+            )
+          }
+          storedSecretFields={
+            selectedPluginId === editor.data?.pluginId
+              ? editor.data?.storedSecretFields
+              : undefined
+          }
+          disabled={!canUpdate}
+        />
 
-          {warning && (
-            <Alert tone="warning">
-              <AlertIcon>
-                <AlertTriangle className="h-5 w-5" />
-              </AlertIcon>
-              <AlertContent>
-                <AlertTitle>{warning.title}</AlertTitle>
-                <AlertDescription>{warning.description}</AlertDescription>
-              </AlertContent>
-            </Alert>
-          )}
-
-          <PluginConfigForm
-            label="Cache plugin"
-            plugins={plugins}
-            selectedPluginId={selectedPluginId}
-            onPluginChange={(value) =>
-              editor.setForm({ pluginId: value, config: {} })
-            }
-            config={config}
-            onConfigChange={(next) => editor.patch({ config: next })}
-            onDefaultsFilled={(fill) =>
-              editor.fillDefaults((form) =>
-                form.pluginId === selectedPluginId ? { ...form, config: fill(form.config) } : form,
-              )
-            }
-            storedSecretFields={
-              selectedPluginId === editor.data?.pluginId
-                ? editor.data?.storedSecretFields
-                : undefined
-            }
+        {selectedPluginId && (
+          <ConnectionTestPanel
+            onTest={onTest}
+            resetKey={JSON.stringify({ selectedPluginId, config })}
             disabled={!canUpdate}
+            idleHint="Check that these settings work before you save. Nothing changes yet."
           />
-
-          {selectedPluginId && (
-            <ConnectionTestPanel
-              onTest={onTest}
-              resetKey={JSON.stringify({ selectedPluginId, config })}
-              disabled={!canUpdate}
-              idleHint="Check that Checkstack can reach the cache backend with these settings before you save."
-            />
-          )}
-          <SettingsSaveBar
-            dirty={editor.dirty}
-            pending={isSaving}
-            onSave={handleSave}
-            onDiscard={editor.reset}
-            blockedReason={saveBlockedReason}
-          />
-        </CardContent>
-      </Card>
-
-      {/* Info Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Info className="h-5 w-5" />
-            Cache usage
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="space-y-3">
-              <Subheading icon={<HardDrive />}>How cache is used</Subheading>
-              <FactList
-                layout="stacked"
-                facts={[
-                  referenceFact({
-                    icon: Database,
-                    term: "Anomaly detection",
-                    description: "Stores computed baselines for metric comparison",
-                  }),
-                  referenceFact({
-                    icon: Zap,
-                    term: "Performance",
-                    description: "Reduces repeated computations across health check runs",
-                  }),
-                  referenceFact({
-                    icon: Boxes,
-                    term: "Plugin data",
-                    description: "Scoped key-value storage for plugin-specific state",
-                  }),
-                ]}
-              />
-            </div>
-
-            <div className="space-y-3">
-              <Subheading icon={<AlertTriangle />}>Configuration notes</Subheading>
-              <FactList
-                layout="stacked"
-                facts={[
-                  referenceFact({
-                    icon: Gauge,
-                    term: "Max entries",
-                    description: "Limits memory usage; oldest entries are evicted first",
-                  }),
-                  referenceFact({
-                    icon: Timer,
-                    term: "Sweep interval",
-                    description: "How often expired entries are cleaned up",
-                  }),
-                  referenceFact({
-                    icon: Hourglass,
-                    term: "TTL",
-                    description: "Entries expire automatically when set with a time-to-live",
-                  }),
-                ]}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+        )}
+        {editor.dirty && (
+          <p role="status" className="text-sm">
+            {CACHE_SWITCH_NOTE}
+          </p>
+        )}
+        <SettingsSaveBar
+          dirty={editor.dirty}
+          pending={isSaving}
+          onSave={handleSave}
+          onDiscard={editor.reset}
+          blockedReason={saveBlockedReason}
+        />
+      </CardContent>
+    </Card>
   );
 };

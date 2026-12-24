@@ -5,34 +5,34 @@ import { QueueApi, queueLagThresholds } from "@checkstack/queue-common";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
   SettingsForm,
 } from "@checkstack/ui";
 
 /**
- * The queue lag thresholds (Settings > Platform > Queue and cache > Queue,
- * `#field-lag-thresholds`): the pending-job counts at which lag becomes a
- * warning (and opens a Queue lag problem) or critical. Rendered from the
- * `queueLagThresholds` schema; read through `getLagStatus`, written with
- * `updateLagThresholds`.
+ * When Checkstack says that too many jobs wait (Settings > Queue and cache >
+ * Queue, `#field-lag-thresholds`). Rendered from the `queueLagThresholds`
+ * schema; read through `getLagStatus`, written with `updateLagThresholds`.
  */
-export function LagThresholdsCard(): React.ReactElement {
+export function WaitingJobsCard(): React.ReactElement {
   const client = usePluginClient(QueueApi);
   // `gcTime: 0`: the form seeds from this query once.
   // `readyData`: the form's prefill only (it falls back to the schema defaults).
   const data = readyData(client.getLagStatus.useGatedQuery(undefined, { gcTime: 0 }));
   const save = client.updateLagThresholds.useMutation({
-    toast: { ok: CHANGES_SAVED, fail: "Could not save the lag thresholds" },
+    toast: { ok: CHANGES_SAVED, fail: "Could not save the warning numbers" },
   });
 
   return (
     <Card className="bg-card" id="field-lag-thresholds">
       <CardHeader>
-        <CardTitle>Lag thresholds</CardTitle>
-        <p className="text-sm text-muted-foreground">
-          When this many jobs wait, background work is running late.
-        </p>
+        <CardTitle>Waiting jobs</CardTitle>
+        <CardDescription>
+          Many waiting jobs mean that checks and alerts run late. Choose when you want to hear about
+          it.
+        </CardDescription>
       </CardHeader>
       <CardContent>
         <SettingsForm

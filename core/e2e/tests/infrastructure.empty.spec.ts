@@ -9,7 +9,7 @@ import {
  * A section tab of the settings page ("Queue" / "Cache"). The section tabs are
  * the first tablist on the page; scoping to it keeps the locator from
  * colliding with the job-state sub-tabs or a same-named column-header sort
- * button in the Queue runtime table.
+ * button in the Queue section table.
  */
 const infraTab = (page: Page, name: string): Locator =>
   page
@@ -17,7 +17,7 @@ const infraTab = (page: Page, name: string): Locator =>
     .first()
     .getByRole("tab", { name, exact: true });
 
-/** A job-state choice of the Queue runtime panel (a segmented control, not tabs). */
+/** A job-state choice of the Queue section (a segmented control, not tabs). */
 const jobState = (page: Page, name: string) =>
   page
     .getByRole("radiogroup", { name: "Job state" })
@@ -85,32 +85,31 @@ test.describe("infrastructure settings", () => {
 
     // Runtime panel header.
     await expect(
-      page.getByRole("heading", { name: "Queue runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
 
     // Aggregated count tiles (labels rendered by StatTile). The processor /
     // lag status surfaces here; assert it renders rather than erroring.
-    // "Processing", "Completed" and "Failed" are unique to the tiles; "Pending"
-    // also appears as a job sub-tab, so it is covered by the sub-tab test below.
-    await expect(page.getByText("Processing", { exact: true })).toBeVisible();
-    await expect(page.getByText("Completed", { exact: true })).toBeVisible();
-    await expect(page.getByText("Failed", { exact: true })).toBeVisible();
+    // The labels also name a job state below, so the notes are asserted.
+    await expect(page.getByText("right now", { exact: true })).toBeVisible();
+    await expect(page.getByText("recently", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("Failed", { exact: true }).first()).toBeVisible();
 
     // The stats load must succeed, not show the error fallback.
     await expect(
-      page.getByText("Could not load the queue stats."),
+      page.getByText("Could not load the queue status."),
     ).toHaveCount(0);
 
     // The Configuration sub-section also lives in the Queue tab.
     await expect(
-      page.getByRole("heading", { name: "Queue configuration" }),
+      page.getByRole("heading", { name: "Queue settings" }),
     ).toBeVisible();
     await expect(
       page.getByRole("button", { name: "No changes" }).first(),
     ).toBeVisible();
   });
 
-  test("the Queue runtime job sub-tabs are present and switchable", async ({
+  test("the Queue section job sub-tabs are present and switchable", async ({
     page,
   }) => {
     await page.goto(CONFIG_ROUTE, { waitUntil: "domcontentloaded" });
@@ -120,7 +119,7 @@ test.describe("infrastructure settings", () => {
 
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
 
     // The runtime panel exposes a job-state Tabs control. On a fresh boot the
@@ -135,7 +134,7 @@ test.describe("infrastructure settings", () => {
       page.getByRole("columnheader", { name: "Name", exact: true }),
     ).toBeVisible();
 
-    // Active / Recent-failed / Recent-completed are all TIMING-DEPENDENT on a
+    // Running / Failed / Finished are all TIMING-DEPENDENT on a
     // fresh boot: the platform self-registers recurring SYSTEM jobs that run
     // shortly after start, so any of these listings may momentarily hold a row
     // (an active job, or a transiently failed / retrying one) instead of the
@@ -143,7 +142,7 @@ test.describe("infrastructure settings", () => {
     // Assert only what this test is about ("sub-tabs are present and
     // switchable"): each tab SELECTS, and its panel renders WITHOUT the load-
     // error fallback. Whether a listing is empty or populated is not asserted.
-    for (const name of ["Active", "Recent failed", "Recent completed"]) {
+    for (const name of ["Waiting", "Running", "Failed", "Finished"]) {
       const tab = jobState(page, name);
       await tab.click();
       await expect(tab).toHaveAttribute("aria-checked", "true");
@@ -160,15 +159,15 @@ test.describe("infrastructure settings", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     // Start on Queue, verify its content, then switch to Cache and verify the
-    // Queue runtime content is gone (the tab body is swapped, not stacked).
+    // Queue section content is gone (the tab body is swapped, not stacked).
     await infraTab(page, "Queue").click();
     await expect(
-      page.getByRole("heading", { name: "Queue runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toBeVisible();
 
     await infraTab(page, "Cache").click();
     await expect(
-      page.getByRole("heading", { name: "Queue runtime" }),
+      page.getByRole("heading", { name: "Jobs", exact: true }),
     ).toHaveCount(0);
 
     // Still on the Queue and cache page, no error / 404.

@@ -11,12 +11,7 @@ import {
   Spinner,
   NO_VALUE,
 } from "@checkstack/ui";
-import {
-  classifyTtlUrgency,
-  maxByteSize,
-  sizeBarWidthPercent,
-  type TtlTone,
-} from "./cacheDisplay.logic";
+import { maxByteSize, sizeBarWidthPercent } from "./cacheDisplay.logic";
 
 const REFRESH_INTERVAL_MS = 5000;
 const PAGE_SIZE = 25;
@@ -26,18 +21,11 @@ type SortBy = "biggest" | "newest";
 const formatSize = (n: number | null | undefined) =>
   n === null || n === undefined ? NO_VALUE : formatBytes(n);
 
-const formatTtl = (expiresAt: Date | null | undefined) => {
-  if (!expiresAt) return NO_VALUE;
+const formatExpiry = (expiresAt: Date | null | undefined) => {
+  if (!expiresAt) return "never";
   const ms = expiresAt.getTime() - Date.now();
-  if (ms <= 0) return "expired";
+  if (ms <= 0) return "now";
   return formatDuration({ ms, style: "compact", smallest: "s", maxParts: 1 });
-};
-
-/** Text-tone classes for the TTL cell, by urgency. */
-const ttlToneClass: Record<TtlTone, string> = {
-  down: "text-status-down-text",
-  warn: "text-status-degraded-text",
-  neutral: "text-muted-foreground",
 };
 
 export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
@@ -68,12 +56,12 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
   if (!data.supported) {
     return (
       <p className="text-sm text-muted-foreground">
-        Listing not supported by this cache backend.
+        This cache cannot list its entries.
       </p>
     );
   }
   if (data.items.length === 0) {
-    return <p className="text-sm text-muted-foreground">No cache entries.</p>;
+    return <p className="text-sm text-muted-foreground">The cache is empty.</p>;
   }
 
   const totalPages =
@@ -123,27 +111,21 @@ export const CacheEntriesTable = ({ sortBy }: { sortBy: SortBy }) => {
         },
       },
       {
-        id: "ttl",
-        header: "TTL",
+        id: "expires",
+        header: "Expires in",
         priority: "high",
         card: true,
         width: "8rem",
         numeric: true,
         sortValue: (entry) => (entry.expiresAt ? entry.expiresAt.getTime() : undefined),
-        cell: (entry) => (
-          <span
-            className={ttlToneClass[classifyTtlUrgency({ expiresAt: entry.expiresAt })]}
-          >
-            {formatTtl(entry.expiresAt)}
-          </span>
-        ),
+        cell: (entry) => formatExpiry(entry.expiresAt),
       },
     ],
   };
 
   return (
     <div className="space-y-3">
-      {/* No own surface: the enclosing CacheRuntimePanel Card provides it. */}
+      {/* No own surface: the enclosing Advanced card provides it. */}
       <DataTable
         noun={{ singular: "entry", plural: "entries" }}
         data={data.items}

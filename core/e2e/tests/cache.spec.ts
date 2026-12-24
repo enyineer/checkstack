@@ -12,7 +12,7 @@ import type { Page } from "@playwright/test";
  * asserts a globally-empty cache: other parallel specs warm the cache, so the
  * entry-listing assertion tolerates BOTH a warm table and an idle/empty note
  * via `.or()`, and no test asserts "no keys" / a specific key count. The
- * config-dependent assertions (instance-scope banner, in-memory warning) hold
+ * config-dependent assertion (the notice about one cache per server) holds
  * because no spec mutates the default in-memory cache provider.
  *
  * The cache plugin contributes NO routes of its own: it registers a "Cache"
@@ -21,10 +21,9 @@ import type { Page } from "@playwright/test";
  * buttons; "Cache" has `order: 20`, so it is not the default-selected tab and
  * must be clicked to reveal its body.
  *
- * The Cache tab stacks two sections: a read-only Runtime panel (live stats +
- * a key listing) and a Configuration panel (provider selection). The active
- * provider is the in-memory cache, which is instance-scoped, so the
- * instance-scope banner and the in-memory warning are both present.
+ * The Cache tab shows the state of the cache, one notice (the default cache
+ * lives in the memory of each server), its settings, and a closed "Advanced"
+ * part with the entries.
  *
  * These tests cover only deterministic structure (headings, always-present
  * controls, idle/active states). They do NOT assert volatile metric values.
@@ -65,36 +64,34 @@ test.describe("Cache admin", () => {
     ).toBeVisible();
   });
 
-  test("Cache tab renders the runtime panel with stat tiles", async ({
+  test("Cache tab says how the cache is doing", async ({
     page,
   }) => {
     await gotoCacheTab(page);
 
-    // The Runtime card heading.
     await expect(
-      page.getByRole("heading", { name: "Cache runtime" }),
+      page.getByRole("heading", { name: "Cache", exact: true }),
     ).toBeVisible();
+    await expect(page.getByText(/^Working/)).toBeVisible();
 
-    // The four always-present stat tiles (labels are static; their values are
-    // volatile and intentionally not asserted).
-    await expect(page.getByText("Keys", { exact: true })).toBeVisible();
-    await expect(page.getByText("Memory", { exact: true })).toBeVisible();
-    await expect(page.getByText("Hits", { exact: true })).toBeVisible();
-    await expect(page.getByText("Hit rate", { exact: true })).toBeVisible();
+    // Labels are static; the values are volatile and not asserted.
+    await expect(page.getByText("Entries", { exact: true })).toBeVisible();
+    await expect(page.getByText("Size", { exact: true })).toBeVisible();
 
-    // The default in-memory backend is instance-scoped, so the scope banner
-    // for the Cache subject is shown.
+    // The default cache lives in the memory of each server: one notice says so.
     await expect(
-      page.getByText("These numbers are from one server", { exact: true }),
-    ).toBeVisible();
+      page.getByText("Each server has its own cache", { exact: true }),
+    ).toHaveCount(1);
   });
 
-  test("Cache runtime offers Biggest/Newest entry views with an idle state", async ({
+  test("Advanced lists the biggest or the newest entries", async ({
     page,
   }) => {
     await gotoCacheTab(page);
 
-    // The entry listing exposes two sort sub-tabs. "Biggest" is the default
+    await page.getByRole("button", { name: "Advanced" }).click();
+
+    // The entry listing offers two orders. "Biggest" is the default
     // (the panel seeds sortBy to "biggest").
     const sort = page.getByRole("radiogroup", { name: "Sort entries" });
     const biggestTab = sort.getByRole("radio", { name: "Biggest" });
@@ -103,10 +100,10 @@ test.describe("Cache admin", () => {
     await expect(newestTab).toBeVisible();
 
     // The listing settles into a deterministic state: either real entries (a
-    // Key/Size/TTL table - the cache is usually already warm from boot-time
+    // Name/Size/Expires in table - the cache is usually already warm from boot-time
     // activity) or an idle note (empty, or an unsupported-listing backend).
     // Accept either so the test does not depend on cache population timing.
-    const idle = page.getByText(/No cache entries\.|Listing not supported/);
+    const idle = page.getByText(/The cache is empty\.|cannot list/);
     const entriesHeader = page.getByRole("columnheader", { name: "Name", exact: true });
     await expect(idle.or(entriesHeader).first()).toBeVisible({
       timeout: NAV_TIMEOUT,
@@ -124,17 +121,8 @@ test.describe("Cache admin", () => {
   }) => {
     await gotoCacheTab(page);
 
-    // The Configuration card heading and its static info card.
     await expect(
-      page.getByRole("heading", { name: "Cache configuration" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Cache usage" }),
-    ).toBeVisible();
-
-    // The default in-memory backend surfaces its warning alert.
-    await expect(
-      page.getByText("Per-instance cache: single instance only", { exact: true }),
+      page.getByRole("heading", { name: "Cache settings" }),
     ).toBeVisible();
 
     // The always-present save control. Nothing is edited yet, so it is off and
