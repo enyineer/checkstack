@@ -15,7 +15,7 @@ export const triageCapabilities = defineCapabilities({
     viewIssues: {
       title: "View what needs attention",
       description:
-        "See what is wrong right now on Home and on system pages, see your own tasks, and hide a system for a while.",
+        "See the current problems on Home and on system pages, see your own tasks, and hide a system for a while.",
       level: "view",
       rules: [triageAccess.issues],
       publicSafe: true,
