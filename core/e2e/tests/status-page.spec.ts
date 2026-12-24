@@ -145,7 +145,7 @@ test.describe("Status pages", () => {
     await page.goto("/status-pages", { waitUntil: "domcontentloaded" });
     await page.getByRole("link", { name: PAGE_TITLE }).first().click();
     await expect(page).toHaveURL(BUILDER_URL, { timeout: 30_000 });
-    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "More actions", exact: true }).click();
     await page.getByRole("menuitem", { name: "Take offline" }).click();
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog"));
     await expect(dialog.getByText("Visitors will see a not found page")).toBeVisible();

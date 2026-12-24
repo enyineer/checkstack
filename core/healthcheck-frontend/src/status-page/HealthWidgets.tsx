@@ -154,7 +154,11 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
           <div className="mb-4">
             <StatTile
               variant="plain"
-              label={`Uptime from ${utcDay(first.date)} to ${utcDay(last.date)}`}
+              label={
+                bars.length === 1
+                  ? `Uptime on ${utcDay(first.date)}`
+                  : `Uptime from ${utcDay(first.date)} to ${utcDay(last.date)}`
+              }
               value={percent(data.uptimePct)}
             />
           </div>
@@ -177,7 +181,7 @@ export const UptimeRenderer: React.FC<RendererProps<UptimeDto>> = ({ data, label
           </div>
           <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
             <span>{utcDay(first.date)}</span>
-            <span>{utcDay(last.date)}</span>
+            {bars.length > 1 && <span>{utcDay(last.date)}</span>}
           </div>
         </>
       ) : (

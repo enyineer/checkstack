@@ -214,3 +214,17 @@ describe("links from subscription mails", () => {
     expect(view.getByText("Status page not found")).toBeTruthy();
   });
 });
+
+describe("the kinds of update a visitor can pick", () => {
+  it("are ticked when the page offers only kinds that are off by default", async () => {
+    const view = await open({
+      page: {
+        subscriptionCategories: [
+          { id: "healthcheck.health", label: "Status changes", defaultEnabled: false },
+        ],
+      },
+    });
+    const box = await view.findByRole("checkbox", { name: "Status changes" });
+    expect(box.getAttribute("aria-checked") ?? String((box as HTMLInputElement).checked)).toBe("true");
+  });
+});

@@ -50,9 +50,12 @@ export const SubscribeSection: React.FC<{
   const subscribe = client.subscribeToStatusPage.useMutation();
   const errors = useFormErrors();
   const [email, setEmail] = useState("");
-  const [categories, setCategories] = useState<string[]>(() =>
-    defaultSubscriptionCategories({ available: availableCategories }),
-  );
+  const [categories, setCategories] = useState<string[]>(() => {
+    const usual = defaultSubscriptionCategories({ available: availableCategories });
+    // A page may offer only kinds that are off by default. With nothing ticked
+    // the first try to subscribe would be refused.
+    return usual.length > 0 ? usual : availableCategories.map(({ id }) => id);
+  });
   const [systemsMode, setSystemsMode] = useState<"all" | "selected">("all");
   const [selectedSystems, setSelectedSystems] = useState<string[]>([]);
   const [outcome, setOutcome] = useState<Outcome>();
