@@ -40,17 +40,26 @@ describe("groupTemplatesByCategory", () => {
 });
 
 describe("needsLabel", () => {
-  it("lists every requirement", () => {
+  const ai = { kind: "connection", id: "ai.x", label: "AI connection" } as const;
+  const jira = { kind: "connection", id: "jira.x", label: "Jira connection" } as const;
+
+  it("says what it uses when everything is set up", () => {
     expect(
       needsLabel({
-        template: {
-          requirements: [
-            { kind: "connection", id: "ai.x", label: "AI connection", satisfied: true },
-            { kind: "connection", id: "jira.x", label: "Jira connection", satisfied: false },
-          ],
-        },
+        template: { requirements: [{ ...jira, satisfied: true }, { ...ai, satisfied: true }] },
       }),
-    ).toBe("Needs: AI connection, Jira connection");
+    ).toBe("Uses your Jira connection and AI connection");
+  });
+
+  it("says only what is missing when something is", () => {
+    expect(
+      needsLabel({
+        template: { requirements: [{ ...ai, satisfied: true }, { ...jira, satisfied: false }] },
+      }),
+    ).toBe("Needs a Jira connection");
+    expect(
+      needsLabel({ template: { requirements: [{ ...ai, satisfied: false }] } }),
+    ).toBe("Needs an AI connection");
   });
 
   it("is undefined when nothing is needed", () => {

@@ -10,31 +10,33 @@ import { resolveRoute } from "@checkstack/common";
 import { MaintenanceApi } from "../api";
 import { maintenanceRoutes } from "@checkstack/maintenance-common";
 import type { MaintenanceWithSystems } from "@checkstack/maintenance-common";
-import {
-  FROM_SYSTEM_PARAM,
-  SystemTabSectionsSlot,
-} from "@checkstack/catalog-common";
+import { SystemTabSectionsSlot } from "@checkstack/catalog-common";
 import {
   Button,
   EmptyState,
-  LoadingSpinner,
   QueryBoundary,
   DataTable,
   timeColumn,
   type ListColumns,
+  stripMarkdown,
 } from "@checkstack/ui";
 import { Plus } from "lucide-react";
 import {
   maintenanceStatusRank,
   presentMaintenanceStatus,
 } from "../utils/badges";
-import { MaintenanceScheduleHero } from "./MaintenanceScheduleHero";
+import { MAINTENANCE_EXPLAINED } from "../maintenanceTexts";
+import { byNextUp } from "../pages/maintenancesIndex.logic";
+import { formatWindowDuration, windowLengthMs } from "../utils/duration";
 import {
   scheduleMaintenancePath,
   systemMaintenancesQueryInput,
 } from "../system-hub.logic";
 
 type Props = SlotContext<typeof SystemTabSectionsSlot>;
+
+/** A shorter list is read faster than it is searched. */
+const SEARCH_FROM_ROWS = 8;
 
 /**
  * Maintenance section of the system hub's Incidents tab: every maintenance
@@ -58,23 +60,8 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
   // A filtered result (team grants) that is empty is "none you can see".
   const scope = read.state === "ready" ? read.scope : "all";
 
-  // Sort: active maintenances (scheduled / in_progress) first, then by
-  // creation date desc. Feeds the DataTable in this order; leaving
-  // `defaultSort` unset preserves it until the user clicks a sortable header.
-  const sortMaintenances = (items: MaintenanceWithSystems[]) =>
-    items.toSorted((a, b) => {
-      const aActive =
-        a.status === "scheduled" || a.status === "in_progress" ? 0 : 1;
-      const bActive =
-        b.status === "scheduled" || b.status === "in_progress" ? 0 : 1;
-      if (aActive !== bActive) return aActive - bActive;
-      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
-    });
-
   const maintenanceHref = (maintenance: MaintenanceWithSystems): string =>
-    `${resolveRoute(maintenanceRoutes.routes.detail, {
-      maintenanceId: maintenance.id,
-    })}?${FROM_SYSTEM_PARAM}=${encodeURIComponent(systemId)}`;
+    resolveRoute(maintenanceRoutes.routes.detail, { maintenanceId: maintenance.id });
 
   const columns: ListColumns<MaintenanceWithSystems> = {
     status: {
@@ -89,38 +76,40 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       id: "title",
       text: (maintenance) => maintenance.title,
       to: maintenanceHref,
-      description: (maintenance) => maintenance.description,
+      description: (maintenance) => maintenance.description && stripMarkdown(maintenance.description),
     },
     facts: [
-      {
+      timeColumn<MaintenanceWithSystems>({
         id: "start",
-        header: "Starts",
+        header: "Start",
+        mode: "datetime",
         priority: "high",
-        card: true,
-        width: "10rem",
-        sortValue: (maintenance) => new Date(maintenance.startAt).getTime(),
-        // The hero already carries the start time under the duration.
-        cell: (maintenance) => (
-          <MaintenanceScheduleHero
-            startAt={maintenance.startAt}
-            endAt={maintenance.endAt}
-          />
-        ),
-      },
+        width: "11rem",
+        value: (maintenance) => maintenance.startAt,
+      }),
       timeColumn<MaintenanceWithSystems>({
         id: "end",
-        header: "Ends",
+        header: "End",
         mode: "datetime",
         priority: "medium",
+        width: "11rem",
         value: (maintenance) => maintenance.endAt,
       }),
+      {
+        id: "length",
+        header: "Length",
+        priority: "low",
+        card: true,
+        sortValue: (maintenance) => windowLengthMs(maintenance),
+        cell: (maintenance) => formatWindowDuration(windowLengthMs(maintenance)),
+      },
     ],
   };
 
   return (
     <div className="space-y-3" data-testid="system-maintenance-section">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Maintenance</h2>
+      {/* The page around it heads the section "Maintenance". */}
+      <div className="flex justify-end empty:hidden">
         {canSchedule && (
           <Button variant="secondary" size="sm" asChild>
             <Link to={scheduleMaintenancePath({ systemId })}>
@@ -133,29 +122,26 @@ export const SystemMaintenanceSection: React.FC<Props> = ({ system }) => {
       <QueryBoundary
         query={read}
         resource="maintenance windows"
-        loading={
-          <div className="flex justify-center py-8">
-            <LoadingSpinner />
-          </div>
-        }
+        kind="table"
       >
         {(data) => (
       <DataTable
         noun={{ singular: "maintenance window", plural: "maintenance windows" }}
-        data={sortMaintenances(data.items)}
+        data={byNextUp({ items: data.items })}
         columns={columns}
+        searchable={data.items.length >= SEARCH_FROM_ROWS}
         getRowId={(maintenance) => maintenance.id}
         onRowClick={(maintenance) => void navigate(maintenanceHref(maintenance))}
         emptyState={
           scope === "visible" ? (
             <EmptyState
-              title="No maintenances you can see"
-              description="No maintenance windows you can see are recorded for this system."
+              title="No maintenance you can see"
+              description="Nothing you can see was planned for this system."
             />
           ) : (
             <EmptyState
-              title="No maintenance history"
-              description="This system has never had a planned maintenance window. When one is scheduled (or completes), it will appear here so you can see how often this system is taken offline and for how long."
+              title="No maintenance yet"
+              description={MAINTENANCE_EXPLAINED}
             />
           )
         }

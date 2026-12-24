@@ -56,7 +56,7 @@ Membership saves immediately as you toggle it. The system now belongs to both en
 
 ### Add the HTTP request check item
 
-1. If there is no check item yet, select **Also check** and choose **HTTP request**.
+1. If there is no check item yet, select **Add check item** and choose **HTTP request**.
 2. In the item's **URL** field, enter:
 
    ```text
@@ -77,7 +77,7 @@ Templating is not limited to HTTP. Most connection and target fields across the 
 ### Assign to the system
 
 1. Under **Where it runs**, click **Add system** and pick the `Payments API` system.
-2. Click **Save and start**.
+2. Click **Create health check**.
 
 ---
 

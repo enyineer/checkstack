@@ -182,7 +182,7 @@ async function collectActionRuleIssues({
     if (missing.length > 0) {
       issues.push({
         path: [...path, "action"],
-        message: `Service account "${app.name}" is not permitted to run "${action.action}": missing access rule(s) ${missing.join(", ")}. Grant the rule(s) to the service account's role, or pick a runAs that already holds them.`,
+        message: `Service account "${app.name}" may not run "${action.action}": it lacks the permission ${missing.join(", ")}. Add it to a role of the service account, or pick another account to run as.`,
       });
     }
   }

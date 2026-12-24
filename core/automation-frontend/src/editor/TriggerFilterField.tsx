@@ -362,7 +362,7 @@ const FilterSamplePreview: React.FC<{
         >
           <div className="flex items-center gap-1">
             <Label className="text-xs" htmlFor={`${id}-sample-payload`}>
-              Example event payload (JSON)
+              Example event (JSON)
             </Label>
             <HelpButton helpId="test.sampleEvent" subject="Sample event" />
           </div>

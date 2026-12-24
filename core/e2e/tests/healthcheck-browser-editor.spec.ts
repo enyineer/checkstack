@@ -76,12 +76,12 @@ test.describe("browser check editor", () => {
     // A server without a browser says so plainly and does not offer to run it.
     const unavailable = page.getByTestId("browser-unavailable");
     if (await unavailable.isVisible()) {
-      await expect(unavailable).toContainText("checkstack-browser");
+      await expect(unavailable).toContainText("The Checkstack server has no browser installed.");
       await expect(page.getByRole("button", { name: "Test steps" })).toBeDisabled();
     }
 
     await page.getByLabel(/^Name/).first().fill(CHECK_NAME);
-    await page.getByRole("button", { name: "Save without running" }).click();
+    await page.getByRole("button", { name: "Create health check" }).click();
     await expect(page).toHaveURL(/\/health-checks\/[0-9a-f-]{36}$/, { timeout: NAV_TIMEOUT });
   });
 

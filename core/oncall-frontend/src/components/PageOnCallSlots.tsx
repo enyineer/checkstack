@@ -1,6 +1,6 @@
 import React from "react";
 import type { SlotContext } from "@checkstack/frontend-api";
-import { IncidentDetailsSlot } from "@checkstack/incident-common";
+import { IncidentActionsSlot } from "@checkstack/incident-common";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import { PageOnCallButton } from "./PageOnCallButton";
 
@@ -20,7 +20,7 @@ export const ProblemPageOnCallAction: React.FC<
 
 /** "Page on-call" on an incident: pages the first affected system's on-call. */
 export const IncidentPageOnCallAction: React.FC<
-  SlotContext<typeof IncidentDetailsSlot>
+  SlotContext<typeof IncidentActionsSlot>
 > = ({ incident }) => {
   const [systemId] = incident.systemIds;
   if (!systemId || incident.status === "resolved") return null;

@@ -28,6 +28,7 @@ import { StatusBadge } from "../status/StatusBadge";
 import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { DropdownMenuItem, MenuList } from "../Menu";
 import {
+  groupItemErrors,
   orderRuleBlocks,
   ruleBlocksByItem,
   type RuleBlock,
@@ -287,7 +288,7 @@ function RuleRow({
           <span className="text-foreground">{sentence}</span>
         )}
         {rule.severity === "degraded" && <span className="text-muted-foreground">(degrades)</span>}
-        {decided && (
+        {decided && (rule.state === "fail" || rule.state === "error") && (
           <span className="rounded border border-border bg-surface-inset px-1 text-muted-foreground">
             decided the verdict
           </span>
@@ -394,7 +395,7 @@ function RuleBlockList({
               {block.group.label && (
                 <span className="text-muted-foreground">({MODE_LABEL[block.group.mode].toLowerCase()})</span>
               )}
-              {decided.has(block.group.groupId) && (
+              {decided.has(block.group.groupId) && block.group.state !== "pass" && (
                 <span className="rounded border border-border bg-surface-inset px-1 text-muted-foreground">
                   decided the verdict
                 </span>
@@ -420,23 +421,30 @@ function RuleBlockList({
 }
 
 /**
- * The check items that could not run, each with its own why (a script that
- * returned `success: false`, a refused connection). Shown above the rules,
- * which were not graded for those items.
+ * The check items that could not run and why (a script that returned
+ * `success: false`, a refused connection), one row per reason. Shown above the
+ * rules, which were not graded for those items.
  */
-export function ItemErrorsPanel({ itemErrors }: { itemErrors: NonNullable<ResultEnvelope["itemErrors"]> }) {
+export function ItemErrorsPanel({ result }: { result: Pick<ResultEnvelope, "itemErrors" | "itemCount"> }) {
+  const groups = groupItemErrors({
+    itemErrors: result.itemErrors ?? [],
+    ...(result.itemCount === undefined ? {} : { itemCount: result.itemCount }),
+  });
   return (
     <section aria-label="Check items that failed" className="flex flex-col gap-1">
       <ul className="flex flex-col gap-1">
-        {itemErrors.map((item) => (
+        {groups.map((group) => (
           <li
-            key={item.itemId}
+            key={group.message}
             className="flex items-start gap-2 rounded border border-status-down/40 bg-card px-2 py-1.5 text-xs"
           >
             <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-status-down-text" aria-hidden />
             <span className="min-w-0 break-words">
-              <span className="font-medium text-foreground">{item.itemLabel ?? "An item"} failed: </span>
-              <span className="text-muted-foreground">{item.message}</span>
+              <span className="font-medium text-foreground">{group.title}: </span>
+              <span className="text-muted-foreground">{group.message}</span>
+              {group.names.length > 0 && (
+                <span className="mt-0.5 block text-muted-foreground">{group.names.join(", ")}</span>
+              )}
             </span>
           </li>
         ))}
@@ -464,7 +472,7 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
           offset += phase.ms;
           return (
             <li key={phase.id} className="flex items-center gap-2 text-xs">
-              <span className="w-20 shrink-0 text-muted-foreground">{phase.label}</span>
+              <span className="w-36 shrink-0 text-muted-foreground">{phase.label}</span>
               <div aria-hidden className="relative h-2 min-w-0 flex-1 rounded-sm bg-surface-inset">
                 <div
                   className={cn("absolute h-2 rounded-sm bg-status-info", phase.estimated && "opacity-60")}

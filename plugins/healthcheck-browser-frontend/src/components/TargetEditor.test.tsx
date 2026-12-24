@@ -38,6 +38,16 @@ describe("TargetEditor", () => {
     expect(fallbacks[1]?.textContent).toContain("2. element at '//b'");
   });
 
+  // Regression (J-52): nested grids put "Accessible name" lower than "Find by" and "Role".
+  it("lays all fields of one row in one form grid", () => {
+    render(<Host initial={{ role: "button", name: "Sign in" }} onTarget={() => {}} />);
+    const grid = screen.getByLabelText("Accessible name").closest("[data-form-grid]");
+    expect(grid).not.toBeNull();
+    expect(screen.getByRole("combobox", { name: "Find by" }).closest("[data-form-grid]")).toBe(grid);
+    expect(screen.getByRole("combobox", { name: "Role" }).closest("[data-form-grid]")).toBe(grid);
+    expect(grid!.querySelector("[data-form-grid], .grid.gap-2")).toBeNull();
+  });
+
   it("reorders, promotes and removes fallbacks", () => {
     const seen: Target[] = [];
     render(<Host initial={{ label: "Email", fallbacks: [{ css: "#a" }, { css: "#b" }] }} onTarget={(t) => seen.push(t)} />);

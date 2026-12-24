@@ -120,6 +120,8 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Open a real browser, click through a flow and check what the page shows";
   category = StrategyCategory.APPLICATION;
+  connectionIsTheCheck = false;
+  example = "the steps to sign in";
   /**
    * A browser run is heavy (hundreds of MB, several cores): it is admitted to
    * the single-flight lane so a slice never stacks runs, and each node caps how
@@ -135,7 +137,7 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
       description:
         "Open a page in a real browser, click through a flow and check what it shows.",
       icon: "AppWindow",
-      featuredOrder: 3,
+      featuredOrder: 4,
       collectors: [{ collectorId: "healthcheck-browser.flow" }],
     },
   ];
@@ -185,7 +187,12 @@ export class BrowserHealthCheckStrategy extends HealthCheckStrategyBase<
     const verdict = this.assess();
     return verdict.available
       ? { ready: true }
-      : { ready: false, reason: verdict.reason };
+      : {
+          ready: false,
+          code: verdict.code === "no-browser" ? "missing" : "unsafe",
+          needs: "browser",
+          reason: verdict.reason,
+        };
   }
 
   /** The operator-facing explanation (images, env vars) for the start-up log. */

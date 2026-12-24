@@ -1,6 +1,6 @@
 import * as React from "react";
 // ui-kit-allow: raw-action-icon this is where the bin and the pencil come from
-import { ArrowUpRight, CheckCircle2, Copy, Pencil, Trash } from "lucide-react";
+import { ChevronRight, CheckCircle2, Copy, Pencil, Trash } from "lucide-react";
 import type { Tone } from "./tone";
 
 /** An action many places have. The kit decides its icon, its word and its color. */
@@ -24,7 +24,7 @@ interface ActionLook {
 export const ACTION_LOOK: Readonly<Record<ActionKind, ActionLook>> = {
   edit: { label: "Edit", icon: Pencil, tone: "neutral" },
   duplicate: { label: "Duplicate", icon: Copy, tone: "neutral" },
-  open: { label: "Open", icon: ArrowUpRight, tone: "neutral" },
+  open: { label: "Open", icon: ChevronRight, tone: "neutral" },
   resolve: { label: "Resolve", icon: CheckCircle2, tone: "success" },
   delete: { label: "Delete", icon: Trash, tone: "danger" },
   remove: { label: "Remove", icon: Trash, tone: "danger" },

@@ -1,6 +1,6 @@
 import React from "react";
-import type { StatusKind } from "@checkstack/common";
-import { Disclosure, Panel, StatTile, StatusBadge, cn } from "@checkstack/ui";
+import { countLabel, type StatusKind } from "@checkstack/common";
+import { Disclosure, Panel, StatusBadge, cn } from "@checkstack/ui";
 import { FolderTree, Layers } from "lucide-react";
 import { FollowButton } from "@checkstack/notification-frontend";
 import { catalogGroupTarget } from "@checkstack/catalog-common";
@@ -8,6 +8,7 @@ import type { GroupSection } from "./filterEntities.logic";
 import type { GroupHealthRollup } from "./healthRollup.logic";
 import type { Density } from "./browseState.logic";
 import { CatalogSystemRow } from "./CatalogSystemRow";
+import { sortSystemsWorstFirst } from "../systems/systemsTable.logic";
 
 export interface CatalogGroupSectionProps {
   section: GroupSection;
@@ -122,13 +123,9 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
           <span className="hidden sm:inline-flex">
             <HealthRollupBadge rollup={section.rollup} />
           </span>
-          {/* Number-led hero: the member count is the group's headline figure. */}
-          <StatTile
-            variant="plain"
-            className="shrink-0"
-            label={section.totalCount === 1 ? "system" : "systems"}
-            value={section.totalCount}
-          />
+          <span className="numeric shrink-0 text-sm text-muted-foreground">
+            {countLabel({ count: section.totalCount, singular: "system" })}
+          </span>
           </span>
         }
       >
@@ -145,7 +142,7 @@ export const CatalogGroupSection: React.FC<CatalogGroupSectionProps> = ({
                 : "No systems in this group yet."}
             </p>
           ) : (
-            section.systems.map((system) => (
+            sortSystemsWorstFirst({ systems: section.systems, statusBySystemId }).map((system) => (
               <CatalogSystemRow
                 key={system.id}
                 system={system}

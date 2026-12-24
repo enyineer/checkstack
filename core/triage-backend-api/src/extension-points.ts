@@ -483,14 +483,14 @@ createExtensionPoint<TriageWallViewExtensionPoint>({
 
 /**
  * One kind of coverage gap Home counts for the systems in the user's scope
- * ("2 without owner"). Registered by the OWNING domain plugin (the catalog
+ * ("2 without owning team"). Registered by the OWNING domain plugin (the catalog
  * knows owners, health checks know assignments, notifications know routes);
  * triage imports none of them.
  */
 export interface TriageCoverageGap {
   /** Qualified id, e.g. `catalog.no-owner`; verified against the contributing plugin. */
   id: string;
-  /** Short label that follows the count, sentence case: "without owner". */
+  /** Short label that follows the count, sentence case: "without owning team". */
   label: Text;
   /**
    * Position in the list: lower first, default 100, ties sort by id. Orders are
@@ -524,7 +524,7 @@ export interface TriageCoverageGapExtensionPoint {
 }
 
 /**
- * Contribute a coverage gap to Home ("without owner", "without checks").
+ * Contribute a coverage gap to Home ("without owning team", "without checks").
  * Registration is buffered, so load order does not matter.
  */
 export const triageCoverageGapExtensionPoint =
@@ -532,7 +532,7 @@ export const triageCoverageGapExtensionPoint =
     plugin: pluginMetadata,
     id: "coverageGap",
     contributions: { register: { ids: "qualified" } },
-    description: "Contribute a coverage gap to Home (\"without owner\", \"without checks\").",
+    description: "Contribute a coverage gap to Home (\"without owning team\", \"without checks\").",
     since: "1.0.0",
   });
 

@@ -15,6 +15,8 @@ import {
 } from "@checkstack/announcement-common";
 import { resolvePluginRoutes } from "@checkstack/frontend-api";
 import plugin from "../index";
+import { ANNOUNCEMENT_FIELD_LABELS } from "../components/announcementFacets";
+import { ANNOUNCEMENT_FIELD_IDS } from "./announcementEditor.logic";
 
 /** The plugin with its settings sub-routes resolved, as the shell mounts them. */
 const announcementPlugin = {
@@ -107,12 +109,35 @@ describe("Announcement editor page", () => {
       apis: apis({ created }),
     });
     const save = await view.findByRole("button", { name: "Create announcement" });
+    const title = document.getElementById(ANNOUNCEMENT_FIELD_IDS.title);
+    const message = document.getElementById(ANNOUNCEMENT_FIELD_IDS.message);
+    // Nothing is red before the first attempt.
+    expect(title?.getAttribute("aria-invalid")).not.toBe("true");
     await act(async () => {
       fireEvent.click(save);
     });
     expect(view.getByRole("button", { name: "Enter a title" })).toBeTruthy();
     expect(view.getByRole("button", { name: "Enter a message" })).toBeTruthy();
     expect(created).toEqual([]);
+    // Every field a message leads to says so itself, with the reason under it.
+    for (const field of [title, message]) {
+      expect(field?.getAttribute("aria-invalid")).toBe("true");
+      const reason = document.getElementById(field?.getAttribute("aria-describedby") ?? "");
+      expect(reason?.textContent).toMatch(/^Enter a (title|message)\.$/);
+    }
+  });
+
+  it("calls its choices what the list calls them", async () => {
+    const view = await renderPlugin({
+      plugin: announcementPlugin,
+      route: announcementRoutes.routes.create,
+      overrides: [session],
+      apis: apis(),
+    });
+    await view.findByRole("heading", { name: "New announcement", level: 1 });
+    for (const label of Object.values(ANNOUNCEMENT_FIELD_LABELS)) {
+      expect(view.getByRole("radiogroup", { name: label })).toBeTruthy();
+    }
   });
 
   it("creates a valid announcement and returns to the list", async () => {
@@ -123,10 +148,10 @@ describe("Announcement editor page", () => {
       overrides: [session],
       apis: apis({ created }),
     });
-    const title = await view.findByLabelText("Title");
+    const title = await view.findByLabelText(/^Title/);
     typeInto({ element: title, value: "  Maintenance  " });
     typeInto({
-      element: view.getByRole("textbox", { name: "Message" }),
+      element: view.getByRole("textbox", { name: /^Message/ }),
       value: "Saturday 10:00 to 12:00.",
     });
     // The preview follows the draft.
@@ -157,7 +182,7 @@ describe("Announcement editor page", () => {
       overrides: [session],
       apis: apis({ updated }),
     });
-    const title = await view.findByLabelText("Title");
+    const title = await view.findByLabelText(/^Title/);
     expect((title as HTMLInputElement).value).toBe("Planned upgrade");
     expect(view.getByRole("button", { name: "No changes" })).toBeTruthy();
     // Banner-only: no Home card in the preview.

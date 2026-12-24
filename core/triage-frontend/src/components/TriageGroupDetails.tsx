@@ -10,7 +10,6 @@ import {
 } from "@checkstack/triage-common";
 import { cn, focusRing, linkClass } from "@checkstack/ui";
 import {
-  acknowledgementText,
   ageText,
   downstreamText,
   isQualifiedRuleGranted,
@@ -84,8 +83,8 @@ const IssueRow: React.FC<{
 };
 
 /**
- * The expanded state of one system on Home: who has it (acknowledgement,
- * snooze), its actions (Acknowledge, Snooze, then
+ * The expanded state of one system on Home: until when it is hidden (the row
+ * itself says who has it), its actions (Acknowledge, Remind me later, then
  * {@link TriageGroupActionsSlot} fillers), "Also affects N downstream
  * systems", every issue (kind, title, folded count, age), then
  * {@link TriageGroupDetailSlot} fillers. Opaque (`bg-card`) so it reads the
@@ -107,23 +106,14 @@ export const TriageGroupDetails: React.FC<{
   // One context object per group reference: the slot's memo bail-out keeps
   // the fillers from re-rendering while the group is unchanged.
   const slotContext = useMemo<TriageGroupContext>(() => ({ group }), [group]);
-  const stateNotes = [
-    group.acknowledgement
-      ? acknowledgementText({ acknowledgement: group.acknowledgement, now })
-      : null,
-    group.snoozedUntil
-      ? snoozedUntilText({ until: new Date(group.snoozedUntil), now })
-      : null,
-  ].filter((note): note is string => note !== null);
+  const hidden = group.snoozedUntil
+    ? snoozedUntilText({ until: new Date(group.snoozedUntil), now })
+    : null;
 
   return (
     <div className={cn("bg-card", className)}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3.5 py-2.5">
-        {stateNotes.length > 0 && (
-          <span className="text-sm text-muted-foreground">
-            {stateNotes.join(" · ")}
-          </span>
-        )}
+        {hidden && <span className="text-sm text-muted-foreground">{hidden}</span>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <AcknowledgeButton
             systemId={group.systemId}

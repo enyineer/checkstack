@@ -101,7 +101,7 @@ export const pingResultContract = defineCollectorResult({
     exitCode: { label: "Exit code", symptom: "reported a failure code", kind: "number" },
     durationMs: { label: "Job duration", symptom: "ran too long", kind: "duration", unit: "ms" },
     message: { label: "Message", symptom: "reported an unexpected message", kind: "string" },
-    payload: { label: "Payload (JSON)", symptom: "received an unexpected payload", kind: "json" },
+    payload: { label: "Data (JSON)", symptom: "received unexpected data", kind: "json" },
     sincePreviousPingSeconds: {
       label: "Time since previous call",
       symptom: "has not called in on time",

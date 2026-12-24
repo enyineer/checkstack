@@ -1,18 +1,25 @@
+import type { ItemDraft, RunExplanationDraft } from "./draft";
 import type { FilterRegistry } from "@checkstack/template-engine";
-import { formatInstant } from "./format-instant";
 import { countLabel } from "@checkstack/common";
 import type {
   AutomationDefinition,
   AutomationRun,
   AutomationRunStep,
   Condition,
-  ExplanationItem,
   RunExplanation,
+  RunResult,
   RunSubject,
   Trigger,
 } from "@checkstack/automation-common";
 import {
+  CONDITION_GATE_MESSAGE,
   CloseArtifactStepResultSchema,
+  explain,
+  failedRunSteps,
+  isRunOver,
+  settleWaits,
+  joinExplanation,
+  runResult,
   FindArtifactStepResultSchema,
   normalizeRunSubject,
 } from "@checkstack/automation-common";
@@ -26,9 +33,8 @@ import {
 import { readConditionRecord } from "../dispatch/condition-reads";
 import type { ExplainStateScope } from "./explain-state";
 import { suggestFix } from "./fix-hints";
-
-/** The fixed engine message for a `condition` step that stopped the run. */
-const CONDITION_GATE_MESSAGE = "condition gate failed";
+import { noNames, type ReaderName } from "./reader-names";
+import { shortError, stepName } from "../run-problem";
 
 export interface ExplainRunArgs {
   run: AutomationRun;
@@ -44,6 +50,8 @@ export interface ExplainRunArgs {
   state?: ExplainStateScope;
   /** Display name of a trigger event or action (falls back to the id). */
   displayName: (args: { kind: "trigger" | "action"; id: string }) => string;
+  /** Names of systems and environments as the reader may see them. */
+  names?: ReaderName;
 }
 
 function findTrigger({
@@ -112,11 +120,12 @@ function findGuardCondition({
     : undefined;
 }
 
-const VERDICT_BY_STATUS: Record<
-  AutomationRun["status"],
+const VERDICT_BY_RESULT: Record<
+  RunResult,
   RunExplanation["verdict"]
 > = {
   success: "succeeded",
+  finished_with_errors: "finished_with_errors",
   failed: "failed",
   cancelled: "cancelled",
   running: "running",
@@ -131,20 +140,26 @@ const VERDICT_BY_STATUS: Record<
  * (with the actual values), and for every step what happened, why a failed one
  * failed and what to try. Pure so it is tested without a database.
  */
-export function explainRun(args: ExplainRunArgs): RunExplanation {
-  const { run, steps, definition, filters, displayName } = args;
-  const items: ExplanationItem[] = [];
+export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
+  const { run, definition, filters, displayName, names = noNames } = args;
+  const steps = settleWaits({ runStatus: run.status, steps: args.steps });
+  const items: ItemDraft[] = [];
   const triggerName = displayName({ kind: "trigger", id: run.triggerEventId });
   const trigger = findTrigger({ definition, run });
 
   items.push({
     kind: "trigger",
     tone: "info",
-    title: `Started by "${triggerName}"`,
-    detail: `The trigger fired at ${formatInstant({ date: run.startedAt })}. Every step can use its data.`,
+    title: startedBecause({
+      name: triggerName,
+      systems: (run.subject?.systems ?? []).map((id) => names({ kind: "system", id })),
+      isOutcome: trigger?.target !== undefined,
+    }),
+    detail: joinExplanation([
+      explain`At ${run.startedAt}.`,
+      trigger?.target ? explainOutcomeFiring({ trigger, payload: run.triggerPayload }) : undefined,
+    ]),
   });
-  const subject = subjectItem(run);
-  if (subject) items.push(subject);
 
   const scope = buildInitialScope({
     triggerId: run.triggerId,
@@ -154,10 +169,6 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     subject: run.subject ?? undefined,
   });
 
-  if (trigger?.target) {
-    items.push(...explainOutcomeFiring({ trigger, payload: run.triggerPayload }));
-  }
-
   if (trigger?.filter) {
     // Dispatch evaluates the filter over the health-enriched scope.
     const health = args.state?.values.health;
@@ -165,27 +176,27 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
       filter: trigger.filter,
       scope: health === undefined ? scope : { ...scope, health },
       filters,
+      names,
     });
     if (result.passed === false) {
       items.push({
         kind: "filter",
         tone: "warn",
-        title: "The trigger filter does not match this event's data",
-        detail:
-          "The run started anyway, so the filter probably read live state that has changed since, or was edited after the run.",
+        title: "The filter does not match what started this run",
+        detail: "The filter was probably changed after this run.",
         clauses: result.clauses,
       });
     } else if (result.passed === true) {
       items.push({
         kind: "filter",
         tone: "ok",
-        title: "The trigger filter matched",
-        detail: `Only events where ${trigger.filter} start this automation.`,
+        title: "The filter matched",
         clauses: result.clauses,
       });
     }
   }
 
+  const failed = failedRunSteps(steps);
   for (const step of steps) {
     items.push(explainStep({ step, args, scope }));
   }
@@ -195,61 +206,101 @@ export function explainRun(args: ExplainRunArgs): RunExplanation {
     items.push({
       kind: "run",
       tone: "error",
-      title: "The run failed before any step ran",
-      detail: hint ? `${hint.reason} (${run.errorMessage})` : run.errorMessage,
+      title: steps.length === 0 ? "The run failed before any step ran" : "The run failed",
+      detail: hint?.reason ?? shortError(run.errorMessage),
+      error: run.errorMessage,
       suggestion: hint?.suggestion,
     });
   }
 
   return {
-    verdict: VERDICT_BY_STATUS[run.status],
-    headline: headline({ run, steps, displayName }),
+    verdict: VERDICT_BY_RESULT[runResult({ status: run.status, failedSteps: failed.length })],
+    headline: headline({ run, steps, failed, displayName }),
     items,
     ...(run.subject ? { subject: run.subject } : {}),
   };
 }
 
+/** `System becomes unhealthy` about Orders API -> "Started because Orders API becomes unhealthy". */
+function startedBecause({
+  name,
+  systems,
+  isOutcome,
+}: {
+  name: string;
+  systems: readonly string[];
+  isOutcome: boolean;
+}): string {
+  const about = systems.join(", ");
+  if (isOutcome && systems.length === 1 && name.startsWith("System ")) {
+    return `Started because ${about} ${name.slice("System ".length)}`;
+  }
+  return about ? `Started by "${name}" for ${about}` : `Started by "${name}"`;
+}
+
+/** "2 worked, 1 failed, 1 was skipped" over the steps that say something. */
+function countSteps({
+  steps,
+  failed,
+}: {
+  steps: readonly AutomationRunStep[];
+  failed: readonly AutomationRunStep[];
+}): string {
+  const worked = steps.filter((s) => s.status === "success").length;
+  const skipped = steps.filter((s) => s.status === "skipped").length;
+  const parts = [`${worked} worked`];
+  if (failed.length > 0) parts.unshift(`${failed.length} failed`);
+  if (skipped > 0) parts.push(`${skipped} ${skipped === 1 ? "was" : "were"} skipped`);
+  return parts.join(", ");
+}
+
 function headline({
   run,
   steps,
+  failed,
   displayName,
-}: Pick<ExplainRunArgs, "run" | "steps" | "displayName">): string {
-  const failed = steps.find((s) => s.status === "failed");
+}: Pick<ExplainRunArgs, "run" | "steps" | "displayName"> & {
+  failed: readonly AutomationRunStep[];
+}): string {
   switch (run.status) {
     case "success": {
-      return `The run finished (${steps.filter((s) => s.status === "success").length} of ${countLabel({ count: steps.length, singular: "step" })} ran).`;
+      const [first] = failed;
+      if (first) {
+        const name = stepName({ step: first, displayName });
+        return failed.length === 1
+          ? `The run finished, but 1 step failed: ${name}. ${countSteps({ steps, failed: [] })}.`
+          : `The run finished, but ${failed.length} steps failed. ${countSteps({ steps, failed: [] })}.`;
+      }
+      if (steps.some((s) => s.status === "failed" && s.errorMessage === CONDITION_GATE_MESSAGE)) {
+        return "The run ended early, because a condition was not met. This is not an error.";
+      }
+      return steps.length === 0
+        ? "The run finished. It had no step to do."
+        : `The run finished and nothing failed. ${countSteps({ steps, failed })}.`;
     }
     case "failed": {
-      return failed
-        ? `The run failed at "${stepTitle({ step: failed, displayName })}".`
+      const cause = failed.findLast((s) => s.errorMessage === run.errorMessage) ?? failed.at(-1);
+      return cause
+        ? `The run failed at "${stepName({ step: cause, displayName })}".`
         : "The run failed.";
     }
     case "cancelled": {
       return "The run was canceled before it finished.";
     }
     case "waiting": {
-      return "The run is paused, waiting for an event, a condition or a delay.";
+      return failed.length > 0
+        ? `The run is waiting. ${countLabel({ count: failed.length, singular: "step" })} failed so far.`
+        : "The run is waiting.";
     }
     case "skipped": {
       return "The run was skipped and did nothing.";
     }
     default: {
-      return "The run is still in progress.";
+      return failed.length > 0
+        ? `The run is still going. ${countLabel({ count: failed.length, singular: "step" })} failed so far.`
+        : "The run is still going.";
     }
   }
-}
-
-function stepTitle({
-  step,
-  displayName,
-}: {
-  step: AutomationRunStep;
-  displayName: ExplainRunArgs["displayName"];
-}): string {
-  if (step.providerActionId) {
-    return displayName({ kind: "action", id: step.providerActionId });
-  }
-  return step.actionId ?? step.actionKind;
 }
 
 function explainStep({
@@ -260,15 +311,16 @@ function explainStep({
   step: AutomationRunStep;
   args: ExplainRunArgs;
   scope: Record<string, unknown>;
-}): ExplanationItem {
-  const title = stepTitle({ step, displayName: args.displayName });
+}): ItemDraft {
+  const title = stepName({ step, displayName: args.displayName });
+  const names = args.names ?? noNames;
   const base = { kind: "step" as const, actionPath: step.actionPath };
 
   if (step.status === "failed" && step.errorMessage === CONDITION_GATE_MESSAGE) {
     return conditionGateItem({ step, title, args, scope, base });
   }
   if (step.status === "success" && step.actionKind === "set_subject") {
-    return subjectChangeItem({ step, title, base });
+    return subjectChangeItem({ step, base, names });
   }
   if (step.status === "success" && step.actionKind === "find_artifact") {
     const item = findArtifactItem({ step, title, base });
@@ -282,10 +334,10 @@ function explainStep({
     return {
       ...base,
       tone: "info",
-      title: `${title} stopped the run`,
+      title: `${title} ended the run`,
       detail: step.resultPayload.stopped,
       suggestion:
-        "Add a step that sets the run's systems before it, use a trigger that is about a system, or change \"If the run has no system\" on the condition.",
+        "Use a trigger that is about a system, or add a \"Set this run's system\" step before it.",
     };
   }
   switch (step.status) {
@@ -293,20 +345,21 @@ function explainStep({
       return {
         ...base,
         tone: "ok",
-        title: `${title} succeeded`,
+        title: `${title} worked`,
         detail:
-          step.attempts > 1 ? `It took ${step.attempts} attempts.` : undefined,
+          step.attempts > 1 ? `It took ${step.attempts} tries.` : undefined,
       };
     }
     case "failed": {
-      const error = step.errorMessage ?? "The step failed without a message.";
-      const hint = suggestFix({ error });
+      const error = step.errorMessage;
+      const hint = error ? suggestFix({ error }) : undefined;
       return {
         ...base,
         tone: "error",
         title: `${title} failed`,
-        detail: hint ? `${hint.reason} The error was: ${error}` : error,
+        detail: hint?.reason ?? (error ? shortError(error) : "It gave no reason."),
         suggestion: hint?.suggestion,
+        error,
       };
     }
     case "skipped": {
@@ -318,66 +371,49 @@ function explainStep({
       };
     }
     case "waiting": {
+      if (isRunOver(args.run.status)) {
+        return { ...base, tone: "info", title: `${title} was still waiting when the run ended` };
+      }
       return {
         ...base,
         tone: "info",
         title: `${title} is waiting`,
-        detail: "The run resumes when the awaited event, condition or delay is done.",
+        detail: "The run goes on when what it waits for happens, or the time is over.",
       };
     }
     default: {
-      return { ...base, tone: "info", title: `${title} is ${step.status}` };
+      return { ...base, tone: "info", title: `${title} is running` };
     }
   }
 }
 
-function describeSubject(subject: RunSubject): string {
+function describeSubject({ subject, names }: { subject: RunSubject; names: ReaderName }): string {
   if (subject.systems.length === 0) return "no system";
-  const systems = subject.systems.join(", ");
-  return subject.environment ? `${systems} (environment ${subject.environment})` : systems;
-}
-
-/** The "This run's system" item: what the run is about, from its stored subject. */
-function subjectItem(run: AutomationRun): ExplanationItem | undefined {
-  if (run.subject === null || run.subject === undefined) return undefined;
-  if (run.subject.systems.length === 0) {
-    return {
-      kind: "trigger",
-      tone: "info",
-      title: "This run has no system",
-      detail:
-        "The trigger is not about a system, so conditions on this run's system use their \"If the run has no system\" setting. A step that sets the run's systems can make the run about systems.",
-    };
-  }
-  return {
-    kind: "trigger",
-    tone: "info",
-    title: `This run's ${run.subject.systems.length === 1 ? "system" : "systems"}: ${describeSubject(run.subject)}`,
-    detail:
-      "Resolved when the run started, or changed by a step that sets the run's systems. Conditions on this run's system read these systems.",
-  };
+  const systems = subject.systems.map((id) => names({ kind: "system", id })).join(", ");
+  return subject.environment
+    ? `${systems} in ${names({ kind: "environment", id: subject.environment })}`
+    : systems;
 }
 
 /** A step that sets the run's systems: what the run was about before and after. */
 function subjectChangeItem({
   step,
-  title,
   base,
+  names,
 }: {
   step: AutomationRunStep;
-  title: string;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem {
+  names: ReaderName;
+}): ItemDraft {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.subject : undefined;
   const change = isRecord(recorded) ? recorded : {};
   const before = normalizeRunSubject(change.before);
   const after = normalizeRunSubject(change.after);
-  const source = typeof change.source === "string" ? ` from ${change.source}` : "";
   return {
     ...base,
     tone: after.systems.length === 0 ? "warn" : "ok",
-    title: `${title} changed this run's system`,
-    detail: `Before: ${describeSubject(before)}. After: ${describeSubject(after)}${source}.`,
+    title: `The run is now about ${describeSubject({ subject: after, names })}`,
+    detail: `Before, it was about ${describeSubject({ subject: before, names })}.`,
   };
 }
 
@@ -390,28 +426,29 @@ function findArtifactItem({
   step: AutomationRunStep;
   title: string;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem | undefined {
+}): ItemDraft | undefined {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.find : undefined;
   const parsed = FindArtifactStepResultSchema.safeParse(recorded);
   if (!parsed.success) return undefined;
-  const { search, match, boundTo } = parsed.data;
-  const searched = `Searched ${search.state === "any" ? "open and closed" : search.state} ${search.type} artifacts of ${search.source}, ${search.keyDescription}.`;
+  const { search, match } = parsed.data;
   if (!match) {
     return {
       ...base,
       tone: "info",
-      title: `${title} found nothing`,
-      detail: `${searched} Nothing matched, so ${boundTo} is empty.`,
-      suggestion:
-        "Branch on it with a choose step, e.g. when {{ " + boundTo + " }} is set, so the run handles the not-found case.",
+      title: `${title}: nothing found`,
+      detail: `There was no ${search.state === "any" ? "" : `${search.state} `}result to pick up.`,
+      suggestion: "Add a \"Choose\" step after it, so the run knows what to do in this case.",
     };
   }
-  const from = search.source === "this automation" ? "" : ` of automation ${match.automationId}`;
   return {
     ...base,
     tone: "ok",
-    title: `${title} found an artifact`,
-    detail: `${searched} Matched the newest one${from}: produced by run ${match.runId}${match.key ? ` with key ${match.key}` : ""} at ${match.createdAt}${match.closed ? " (closed)" : ""}. It is readable as ${boundTo}.`,
+    title: `${title}: found one`,
+    detail: explain`${
+      search.source === "this automation"
+        ? "This automation"
+        : "Another automation"
+    } created it at ${new Date(match.createdAt)}.${match.closed ? " It is closed by now." : ""}`,
   };
 }
 
@@ -424,7 +461,7 @@ function closeArtifactItem({
   step: AutomationRunStep;
   title: string;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem | undefined {
+}): ItemDraft | undefined {
   const recorded = isRecord(step.resultPayload) ? step.resultPayload.close : undefined;
   const parsed = CloseArtifactStepResultSchema.safeParse(recorded);
   if (!parsed.success) return undefined;
@@ -432,20 +469,20 @@ function closeArtifactItem({
     ? {
         ...base,
         tone: "ok",
-        title: `${title} closed artifact ${parsed.data.artifactId ?? ""}`.trim(),
-        detail: "Later find_artifact steps looking for open artifacts no longer match it.",
+        title: `${title}: closed`,
+        detail: "Later runs no longer find it as open.",
       }
     : {
         ...base,
         tone: "info",
-        title: `${title} closed nothing`,
-        detail: parsed.data.reason ?? "There was nothing to close.",
+        title: `${title}: nothing to close`,
+        detail: parsed.data.reason,
       };
 }
 
 function skipReason(message: string | undefined): string {
-  if (message === "disabled") return "The step is switched off in the automation.";
-  return message ?? "An earlier step or condition made this one unnecessary.";
+  if (message === "disabled") return "This step is switched off.";
+  return message ?? "It was not needed in this run.";
 }
 
 function conditionGateItem({
@@ -460,7 +497,7 @@ function conditionGateItem({
   args: ExplainRunArgs;
   scope: Record<string, unknown>;
   base: { kind: "step"; actionPath: string };
-}): ExplanationItem {
+}): ItemDraft {
   const condition = findGuardCondition({
     definition: args.definition,
     step,
@@ -477,9 +514,9 @@ function conditionGateItem({
           filters: args.filters,
           clock: {
             now: new Date(recorded.evaluatedAt),
-            label: "the time the step checked the condition",
           },
           healthNote: describeHealthSource({ source: "step-record", subject: "run" }),
+          names: args.names,
         })
       : explainCondition({
           condition,
@@ -493,29 +530,28 @@ function conditionGateItem({
           clock: {
             now: step.startedAt,
             until: step.finishedAt,
-            label: "the time the step started (recorded just before the check)",
           },
           healthNote: args.state
             ? describeHealthSource({ source: args.state.source, subject: "run" })
             : undefined,
+          names: args.names,
         });
   }
   const notes = [
-    "A condition step did not hold, so the rest of the steps were not run. This is not an error.",
+    "The condition was not met, so the steps after it did not run. This is not an error.",
   ];
   if (recorded) {
-    notes.push("The values below are the ones the step read when it checked the condition.");
     if (recorded.traceMismatch) {
       notes.push(
-        "Recording what the step read did not reproduce its verdict, so these values may be incomplete.",
+        "Some of the values below may be missing.",
       );
     }
     if (recorded.omitted?.length) {
-      notes.push(`Too large to record: ${recorded.omitted.join(", ")}.`);
+      notes.push("Some values were too large to keep.");
     }
     if (explanation?.passed === true) {
       notes.push(
-        "Re-checked against the recorded values the condition holds, so a value it depended on was probably redacted (a secret-looking name) or left out.",
+        "With the values that were kept the condition is met, so a value it needed was probably hidden as a secret.",
       );
     }
   }
@@ -523,19 +559,15 @@ function conditionGateItem({
   return {
     ...base,
     tone: "warn",
-    title: `${title} stopped the run on purpose`,
+    title: `${title} ended the run on purpose`,
     detail: notes.join(" "),
-    suggestion:
-      "If it should have continued, compare the actual values below with what the condition expects.",
     clauses,
   };
 }
 
 /**
- * How an outcome trigger fired, from what the outcome gate recorded in the
- * payload: the target dimensions that matched the member, the instance, and
- * for first / all how many targeted instances held. Target -> Outcome edge ->
- * Behavior, like `checkEvent`.
+ * For a trigger that counts its systems ("first" or "all" of them): how many
+ * were affected when it started the run.
  */
 export function explainOutcomeFiring({
   trigger,
@@ -543,53 +575,15 @@ export function explainOutcomeFiring({
 }: {
   trigger: Trigger;
   payload: Record<string, unknown>;
-}): ExplanationItem[] {
-  const items: ExplanationItem[] = [];
+}): string | undefined {
   const behavior = trigger.behavior ?? "each";
-  const target = isRecord(payload.target) ? payload.target : undefined;
-  const matchedBy = Array.isArray(target?.matchedBy)
-    ? target.matchedBy.filter((d): d is string => typeof d === "string")
-    : [];
-  const entity = isRecord(payload.entity) ? payload.entity : undefined;
+  if (behavior === "each") return undefined;
   const members = isRecord(payload.members) ? payload.members : undefined;
-  const membership = isRecord(payload.membershipChange)
-    ? payload.membershipChange
-    : undefined;
-
-  items.push({
-    kind: "trigger",
-    tone: "info",
-    title: entity
-      ? `Target: ${String(entity.id)} was in the target`
-      : membership
-        ? `Target: re-evaluated after a ${String(membership.dimension)} membership change`
-        : "Target: the whole target was evaluated",
-    detail:
-      matchedBy.length > 0
-        ? `It matched by ${matchedBy.join(", ")}. Membership is checked as the automation's run-as account.`
-        : "Membership is checked as the automation's run-as account.",
-  });
-  if (entity) {
-    items.push({
-      kind: "trigger",
-      tone: "ok",
-      title: "Outcome edge: the outcome started to hold (or the event matched)",
-    });
-  }
-  if (behavior === "each") {
-    items.push({ kind: "trigger", tone: "ok", title: "Behavior each: fired for this member" });
-  } else {
-    const holding = typeof members?.holding === "number" ? members.holding : undefined;
-    const total = typeof members?.total === "number" ? members.total : undefined;
-    items.push({
-      kind: "trigger",
-      tone: "ok",
-      title:
-        holding !== undefined && total !== undefined
-          ? `Behavior ${behavior}: ${holding} of ${total} targeted instances held`
-          : `Behavior ${behavior}: met`,
-      detail: `It fires once per period; it re-arms when the behavior ${behavior} stops being met.`,
-    });
-  }
-  return items;
+  const again =
+    behavior === "all"
+      ? "It starts again after one of them recovered and all are affected again."
+      : "It starts again after all of them recovered.";
+  return typeof members?.holding === "number" && typeof members.total === "number"
+    ? `${members.holding} of ${members.total} chosen systems were affected. ${again}`
+    : again;
 }

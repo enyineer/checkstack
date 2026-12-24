@@ -3,7 +3,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import { integrationAccess } from "@checkstack/integration-common";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory, canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
 import {
   webhookDeliveryAlertType,
@@ -242,12 +242,12 @@ describe("Webhook delivery story", () => {
   it("names the endpoint and the streak, with the response and error as facts", () => {
     const story = normalizeStory({ story: buildWebhookDeliveryStory(base) });
     expect(resolveStoredText(story.headline)).toBe(
-      "Webhook deliveries to 'https://hooks.example.com' failed 5 times in a row",
+      "Webhook deliveries to “https://hooks.example.com” failed 5 times in a row",
     );
     const item = story.findings[0]!.items[0]!;
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Deliveries are failing");
     expect(resolveStoredText(item.label)).toBe(ENDPOINT);
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Failed in a row", "5"],
       ["Last response", "HTTP 502 (the receiver had an error)"],
       ["Last error", "Bad gateway"],
@@ -267,7 +267,7 @@ describe("Webhook delivery story", () => {
     const ids = (s: typeof a) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
     expect(ids(a)).toEqual(ids(b));
     expect(ids(a)).toEqual(ids(ok));
-    expect(resolveStoredText(ok.headline)).toBe("Webhook deliveries to 'https://hooks.example.com' work again");
+    expect(resolveStoredText(ok.headline)).toBe("Webhook deliveries to “https://hooks.example.com” work again");
     expect(ok.findings[0]!.items[0]!.state).toBe("ok");
     expect(a.links.map((l) => [l.namespace, l.kindId, l.resourceId, l.role])).toEqual([
       ["automation", "run", "auto-1:run-1", "primary"],
@@ -295,11 +295,11 @@ describe("Webhook delivery story", () => {
     await observe(false);
     await observe(false);
     expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
-      "Webhook deliveries to 'https://hooks.example.com' failed 3 times in a row",
+      "Webhook deliveries to “https://hooks.example.com” failed 3 times in a row",
     );
     await observe(true);
     expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
-      "Webhook deliveries to 'https://hooks.example.com' work again",
+      "Webhook deliveries to “https://hooks.example.com” work again",
     );
   });
 });

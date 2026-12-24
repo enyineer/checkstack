@@ -1,5 +1,5 @@
 import React from "react";
-import { HelpLabel } from "../editor/HelpLabel";
+import { AUTOMATION_FIELD_HELP } from "@checkstack/automation-common";
 import { Link } from "react-router";
 import { ExternalLink, KeyRound } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
@@ -14,9 +14,7 @@ import {
   EmptyState,
   Button,
   QueryErrorState,
-  FormError,
-  cn,
-  linkClass,
+  FormRow,
 } from "@checkstack/ui";
 
 /**
@@ -26,7 +24,6 @@ import {
  * anchor (below), never a react-router `<Link>`. Slugs are centralized in
  * `APP_DOC_SLUGS` and guarded by `docs-links.test.ts` against renames.
  */
-const DOCS_TEAMS_AND_ACCESS = docsPath({ slug: APP_DOC_SLUGS.teamsAndAccess });
 const DOCS_SERVICE_ACCOUNTS = docsPath({ slug: APP_DOC_SLUGS.apiKeys });
 
 /** Settings > Teams and access > Applications. */
@@ -48,7 +45,7 @@ export interface RunAsServiceAccountPickerProps {
 }
 
 /**
- * "Run as (service account)" picker for the automation editor.
+ * "Runs as" picker for the automation editor.
  *
  * Populated from the auth plugin's `getBindableApplications` query, which
  * server-side filters to exactly the applications THIS user is allowed to
@@ -57,8 +54,7 @@ export interface RunAsServiceAccountPickerProps {
  * required.
  *
  * Teaching UX:
- *   - An info banner explains what a service account is and why it is
- *     required.
+ *   - One line says what a service account is for, "Learn more" the rest.
  *   - When no applications are bindable, an `EmptyState` points the user to
  *     the Applications admin and the docs instead of leaving them stuck.
  *   - A FAILED read shows the error with a retry, never the "no service
@@ -76,8 +72,17 @@ export const RunAsServiceAccountPicker: React.FC<
 
   return (
     <div className="space-y-2">
-      <div className="space-y-1">
-        <HelpLabel helpId="automation.runAs" htmlFor="runAs" className="text-sm" subject="Run as">Run as (service account)</HelpLabel>
+      <FormRow
+        label="Runs as"
+        htmlFor="runAs"
+        hint="The service account whose permissions it uses."
+        more={AUTOMATION_FIELD_HELP["automation.runAs"]}
+        error={
+          showError && !hasNoApplications && !unavailable
+            ? requiredMessage({ field: "service account", verb: "choose" })
+            : undefined
+        }
+      >
         <Select
           value={value ?? null}
           onValueChange={onValueChange}
@@ -99,23 +104,17 @@ export const RunAsServiceAccountPicker: React.FC<
           </SelectTrigger>
           <SelectContent>
             {applications.map((app) => (
-              <SelectItem key={app.id} value={app.id}>
-                <span className="flex flex-col text-left">
-                  <span className="truncate">{app.name}</span>
-                  {app.description ? (
-                    <span className="text-xs text-muted-foreground truncate">
-                      {app.description}
-                    </span>
-                  ) : null}
-                </span>
+              <SelectItem
+                key={app.id}
+                value={app.id}
+                description={app.description ?? undefined}
+              >
+                {app.name}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        {showError && !hasNoApplications && !unavailable && (
-          <FormError className="text-xs">{requiredMessage({ field: "service account", verb: "choose" })}</FormError>
-        )}
-      </div>
+      </FormRow>
 
       {read.state === "error" ? (
         <QueryErrorState
@@ -134,15 +133,15 @@ export const RunAsServiceAccountPicker: React.FC<
           title="No service accounts available"
           description={
             <>
-              An automation runs with a service account's permissions, but you
-              do not have any to bind yet. Create or get access to one in the
-              Applications admin, then come back here.
+              An automation runs with the permissions of a service account, and
+              there is none you may use yet. Create one under Applications, or
+              ask an admin for one, then come back here.
             </>
           }
           actions={
             <>
               <Button size="sm" variant="secondary" asChild>
-                <Link to={APPLICATIONS_ADMIN_ROUTE}>Open Applications admin</Link>
+                <Link to={APPLICATIONS_ADMIN_ROUTE}>Open Applications</Link>
               </Button>
               <a
                 href={DOCS_SERVICE_ACCOUNTS}
@@ -157,20 +156,7 @@ export const RunAsServiceAccountPicker: React.FC<
             </>
           }
         />
-      ) : (
-        <p className="text-xs text-muted-foreground">
-          Runs with this account's permissions.{" "}
-          <a
-            href={DOCS_TEAMS_AND_ACCESS}
-            target="_blank"
-            rel="noreferrer"
-            className={cn("inline-flex items-center gap-0.5", linkClass)}
-          >
-            Learn more
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        </p>
-      )}
+      ) : null}
     </div>
   );
 };

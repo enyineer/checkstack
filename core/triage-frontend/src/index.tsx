@@ -178,7 +178,7 @@ export default triagePlugin;
 // (the system hub's outage banner): a domain plugin imports these from the
 // platform, never the other way round.
 export { AcknowledgeButton } from "./components/GroupActions";
-export { acknowledgementText } from "./logic/group.logic";
+export { handlingText } from "./logic/home-table.logic";
 
 // The wall header pieces, reused by the dashboard wall view (dashboards plugin).
 export { WallClock, WallFreshness } from "./components/WallView";

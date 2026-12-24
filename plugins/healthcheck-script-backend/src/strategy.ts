@@ -88,7 +88,7 @@ const scriptResultSchema = healthResultSchema({
   }),
   executionTimeMs: healthResultNumber({
     "x-chart-type": "line",
-    "x-chart-label": "Execution time",
+    "x-chart-label": "Run time",
     "x-chart-unit": "ms",
     "x-anomaly-enabled": true,
     "x-anomaly-direction": "lower-is-better",
@@ -302,6 +302,8 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Script";
   description = "Run a script or command and check its result";
   category = StrategyCategory.INFRASTRUCTURE;
+  connectionIsTheCheck = false;
+  example = "a script to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {
@@ -309,7 +311,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "TypeScript script",
       description: "Run a TypeScript snippet and check what it returns.",
       icon: "FileCode",
-      featuredOrder: 6,
+      featuredOrder: 7,
       collectors: [{ collectorId: "healthcheck-script.inline-script" }],
     },
     {
@@ -317,7 +319,7 @@ export class ScriptHealthCheckStrategy extends HealthCheckStrategyBase<
       label: "Shell script",
       description: "Run a shell command and check its exit code and output.",
       icon: "Terminal",
-      featuredOrder: 7,
+      featuredOrder: 8,
       collectors: [{ collectorId: "healthcheck-script.execute" }],
     },
   ];

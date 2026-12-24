@@ -1,4 +1,4 @@
-import { navAnchor } from "@checkstack/common";
+import { IaNodes, navAnchor } from "@checkstack/common";
 import { defineTourContribution, defineTourChapter } from "@checkstack/tips-common";
 import { pluginMetadata } from "./plugin-metadata";
 import { problemsContract } from "./rpc-contract";
@@ -25,14 +25,14 @@ export const problemsTourContribution = defineTourContribution({
               id: "list",
               title: "Open the problems page",
               text: "Problems lists everything going wrong that you can see: failing checks, anomalies, missed SLOs, offline satellites and more. Switch between open and closed ones.",
-              anchor: navAnchor(problemsRoutes.routes.list),
+              anchor: navAnchor(IaNodes.problems),
               route: problemsRoutes.routes.list,
             },
             {
               id: "permalink",
               title: "Read one problem",
               text: "Open a problem to see what was known when it started next to what is known now, its timeline and whether it keeps coming back. Notifications link to this page.",
-              anchor: navAnchor(problemsRoutes.routes.list),
+              anchor: navAnchor(IaNodes.problems),
             },
           ],
         },

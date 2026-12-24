@@ -67,7 +67,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
     triggerInfo?.outcome?.conditionLabel ??
     catalogued?.label ??
     triggerInfo?.displayName ??
-    "Unknown outcome";
+    "Unknown check";
   const paramsSchema = catalogued?.paramsSchema ?? triggerInfo?.configSchema;
   const dimensions =
     catalogued?.targetDimensions ?? triggerInfo?.outcome?.targetDimensions ?? TARGET_DIMENSION_ORDER;
@@ -89,8 +89,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
       <p className="text-sm font-semibold">{label}</p>
       {!loading && !known && (
         <FormError className="text-xs">
-          This outcome is not registered on this instance. Its plugin may have
-          been removed.
+          The plugin that provides this check is not installed anymore.
         </FormError>
       )}
       <TargetPicker
@@ -203,7 +202,7 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
               disabled={disabled || (!heldFor.canEnable && value.outcome.for === undefined)}
             />
             <Label htmlFor={`${baseId}-for`} className="text-xs">
-              Must have held for at least
+              Only if it has been so for at least
             </Label>
           </div>
           {value.outcome.for !== undefined && (
@@ -215,8 +214,8 @@ export const OutcomeConditionCard: React.FC<OutcomeConditionCardProps> = ({
           )}
           {heldFor.unsupported && (
             <FormError className="text-xs">
-              This outcome does not know since when it holds, so a minimum
-              time cannot be checked. Switch it off to save.
+              This check cannot tell for how long it has been true. Switch it
+              off to save.
             </FormError>
           )}
         </div>

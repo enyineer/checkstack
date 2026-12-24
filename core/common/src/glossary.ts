@@ -57,6 +57,7 @@ export const GLOSSARY = [
   { use: "links", not: ["hotlink"] },
   // States
   { use: "RESULT_VERDICT_WORD.transportFailure (Could not complete)", not: ["transport failure"] },
+  { use: "On and off, keeps failing, keeps coming back", not: ["flap", "flapped", "flapping"] },
   { use: "Being handled, Alex is handling it", not: ["acked", "acknowledgement", "acknowledgment"] },
   // Actions
   { use: "Remind me later", not: ["snooze", "snoozed"] },

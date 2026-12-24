@@ -75,26 +75,20 @@ test.describe("automations", () => {
     ).toBeVisible({ timeout: 20_000 });
 
     // A brand-new draft is incomplete by definition. Save stays clickable (a
-    // grayed-out button would be a dead end); the header summarizes what is
-    // missing in neutral wording until a save is attempted.
-    const saveButton = page.getByRole("button", { name: "Save" });
-    await expect(
-      page.getByRole("button", { name: /things? to finish before saving/ }),
-    ).toBeVisible();
+    // grayed-out button would be a dead end) and the bar names no problem
+    // until a save is attempted.
+    const saveButton = page.getByRole("button", { name: "Create automation" });
+    await expect(page.getByText("Fix before saving:")).toHaveCount(0);
 
     // Filling a name alone is not enough - the missing trigger still blocks the
     // save. Attempting it saves nothing, stays on the editor and reveals the
-    // problems as "N issues to fix".
+    // problems in the save bar.
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(`No Trigger-${NS}`);
     await saveButton.click();
     await expect(page).toHaveURL(/\/automations\/new\/blank$/);
-    const issues = page.getByRole("button", { name: /issues? to fix/ });
-    await expect(issues).toBeVisible();
-
-    // The summary spells out the requirement.
-    await issues.click();
+    await expect(page.getByText("Fix before saving:")).toBeVisible();
     await expect(
-      page.getByRole("option", { name: "Add at least one trigger." }),
+      page.getByRole("button", { name: "Add at least one trigger" }),
     ).toBeVisible();
   });
 
@@ -114,20 +108,18 @@ test.describe("automations", () => {
     // Name.
     await page.getByRole("textbox", { name: "Name", exact: true }).fill(AUTOMATION_NAME);
 
-    // Run as (Service Account) — pick the one we just created. It lives in
-    // the collapsed "Advanced" card after When / If / Then.
-    await page.getByRole("button", { name: /^Advanced/ }).click();
-    await page.getByLabel("Run as (service account)").click();
+    // The service account it runs as: required, so it is in the first card.
+    await page.locator("#runAs").click();
     await page
       .getByRole("option", { name: SERVICE_ACCOUNT_NAME })
       .click();
 
     // Add a trigger via the Add trigger dialog. It opens on Outcomes; the raw
-    // Interval trigger lives under "Advanced: events".
+    // Interval trigger lives under "Events".
     await page.getByRole("button", { name: "Add trigger" }).click();
     const triggerPicker = page.getByRole("dialog", { name: "Add trigger" });
     await expect(triggerPicker).toBeVisible();
-    await triggerPicker.getByRole("tab", { name: "Advanced: events" }).click();
+    await triggerPicker.getByRole("tab", { name: "Events" }).click();
     await triggerPicker.getByRole("option", { name: /Interval/ }).first().click();
 
     // Adding opens the item's editor panel; fill the required interval.
@@ -156,7 +148,7 @@ test.describe("automations", () => {
     ).toBeVisible();
 
     // Save. Validation must pass, so the button becomes enabled.
-    const saveButton = page.getByRole("button", { name: "Save" });
+    const saveButton = page.getByRole("button", { name: "Create automation" });
     await expect(saveButton).toBeEnabled({ timeout: 15_000 });
     await saveButton.click();
 
@@ -197,26 +189,17 @@ test.describe("automations", () => {
     const row = listRow({ page, text: AUTOMATION_NAME });
     await expect(row).toBeVisible({ timeout: 20_000 });
 
-    // Created enabled, so the toggle offers to disable it.
-    const disableToggle = row.getByRole("switch", {
-      name: "Disable automation",
-    });
-    await expect(disableToggle).toBeVisible();
-    await expect(disableToggle).toBeChecked();
-    await disableToggle.click();
+    // Created on.
+    const toggle = row.getByRole("switch", { name: `${AUTOMATION_NAME}: on or off` });
+    await expect(toggle).toBeChecked();
+    await toggle.click();
 
     // The success toast for this toggle is intentionally suppressed (optimistic
     // update - the switch flip is the feedback), so assert the switch STATE
-    // flips instead. The row now offers to enable it again, unchecked.
-    const enableToggle = row.getByRole("switch", {
-      name: "Enable automation",
-    });
-    await expect(enableToggle).toBeVisible({ timeout: 15_000 });
-    await expect(enableToggle).not.toBeChecked();
-    await enableToggle.click();
-    // Flips back to the disable affordance, checked.
-    await expect(disableToggle).toBeVisible({ timeout: 15_000 });
-    await expect(disableToggle).toBeChecked();
+    // flips instead.
+    await expect(toggle).not.toBeChecked({ timeout: 15_000 });
+    await toggle.click();
+    await expect(toggle).toBeChecked({ timeout: 15_000 });
   });
 
   test("Visual ↔ YAML round-trips without data loss", async ({ page }) => {
@@ -284,7 +267,7 @@ test.describe("automations", () => {
     // Attempting to switch to Visual is refused while the YAML is unparseable.
     await page.getByRole("tab", { name: "Visual" }).click();
     await expect(
-      page.getByText(/YAML is invalid/i),
+      page.getByText(/Fix the YAML before you switch/i),
     ).toBeVisible({ timeout: 15_000 });
     // We stay on the YAML tab (Visual switch was rejected).
     await expect(page.getByRole("tab", { name: "YAML" })).toHaveAttribute(
@@ -300,7 +283,7 @@ test.describe("automations", () => {
       .click();
 
     await expect(
-      page.getByRole("heading", { name: `${AUTOMATION_NAME} - runs` }),
+      page.getByRole("heading", { name: "Runs", exact: true }),
     ).toBeVisible({ timeout: 20_000 });
     // No runs have happened, so an empty state renders. Which one depends on
     // whether a filter is active: the unfiltered "No runs yet" or, when a facet
@@ -309,10 +292,8 @@ test.describe("automations", () => {
     await expect(
       page.getByText(/No runs yet|No runs match/),
     ).toBeVisible({ timeout: 20_000 });
-    // The back-to-automation affordance is present.
-    await expect(
-      page.getByRole("link", { name: "Back to automation" }),
-    ).toBeVisible();
+    // The editor is one tab away.
+    await expect(page.getByRole("tab", { name: "Edit" })).toBeVisible();
   });
 
   test("delete an automation with confirmation", async ({ page }) => {

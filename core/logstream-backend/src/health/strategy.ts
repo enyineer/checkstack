@@ -113,14 +113,13 @@ type LogStreamAggregatedResult = InferAggregatedResult<
   typeof logStreamAggregatedFields
 >;
 
-const SETUP_INSTRUCTIONS = `Select the **log stream** to evaluate. This check does not probe anything -
-it reads the stream's pre-aggregated log metrics each tick.
+const SETUP_INSTRUCTIONS = `Select the **log stream** to evaluate. The check reads the logs that
+already arrived; it contacts no server.
 
-Set the check **interval** to the cadence you want the log metrics evaluated
-at (60s is a good default). Add the **Window metrics** collector and assert on
-its fields, e.g. \`errorCount >= 5\` over the window, or \`secondsSinceLastLog
-< 600\` to alert when a stream goes silent. A debounced fast-path also
-re-evaluates within seconds of an error burst.`;
+Every minute is a good start for **How often**. Add the check item **Window
+metrics** and a rule on it, for example more than 5 errors in the window, or no
+log line for 10 minutes. When many errors arrive at once, the check runs again
+within seconds.`;
 
 // ============================================================================
 // STRATEGY
@@ -141,6 +140,8 @@ export class LogStreamHealthStrategy
   // A well-known category id (see StrategyCategory); the category is an open
   // string, a plugin may add a group of its own (`<pluginId>.<id>` with `categoryLabel`).
   category: StrategyCategory = StrategyCategory.OBSERVABILITY;
+  connectionIsTheCheck = false;
+  example = "the number of errors in the log";
   setupInstructions = SETUP_INSTRUCTIONS;
 
   /** The stream the check reads is where to look next: "Open stream" leads the problem page. */

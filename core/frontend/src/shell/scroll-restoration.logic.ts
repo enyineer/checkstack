@@ -66,6 +66,27 @@ export function canScrollTo({
   return Math.max(0, scrollHeight - clientHeight) >= top - 1;
 }
 
+/** The key React Router gives the first entry of EVERY page load. */
+const FIRST_ENTRY_KEY = "default";
+
+/**
+ * The key a scroll position is saved under: the history entry's own key. The
+ * first entry of a page load has the same key for every address, so it carries
+ * the address too: a reload returns to its place, and another address opened in
+ * the same tab does not start at the place of the page before it.
+ */
+export function scrollPositionKey({
+  key,
+  pathname,
+  search,
+}: {
+  key: string;
+  pathname: string;
+  search: string;
+}): string {
+  return key === FIRST_ENTRY_KEY ? `${key}:${pathname}${search}` : key;
+}
+
 const POSITIONS_STORAGE_KEY = "checkstack.shell-scroll";
 const MAX_SAVED_POSITIONS = 100;
 const PositionsSchema = z.record(z.string(), z.number().finite().nonnegative());

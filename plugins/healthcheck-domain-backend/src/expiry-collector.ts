@@ -37,12 +37,10 @@ import {
 const expiryConfigSchema = z.object({
   // Templatable: supports `{{ environment.domain }}` so one config covers N
   // environments. Presence is enforced POST-RENDER in `execute`.
-  domain: configString({ "x-templatable": true })
+  domain: configString({ "x-templatable": true, "x-placeholder": "example.com" })
     .min(1)
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Registered domain to check, e.g. example.com (the registered name, not a subdomain).",
-    )
+    .describe("The registered name, not a subdomain such as www.example.com.")
     .meta({ title: "Domain" }),
 });
 

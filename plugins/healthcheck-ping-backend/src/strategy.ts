@@ -285,6 +285,8 @@ export class PingHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Ping";
   description = "Ping a host (ICMP) to check it is reachable and how fast it answers";
   category = StrategyCategory.NETWORKING;
+  connectionIsTheCheck = false;
+  example = "a host to ping";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

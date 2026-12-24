@@ -708,7 +708,7 @@ test.describe("install without internet access (upload the pinned files)", () =>
       mimeType: "application/gzip",
       buffer: archive.subarray(0, 50),
     });
-    await expect(row).toContainText("expected 142");
+    await expect(row).toContainText("This is not the pinned file");
     await shoot({ page, name: "speech-library-upload-rejected" });
 
     // The right file.

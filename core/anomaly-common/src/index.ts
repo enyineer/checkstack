@@ -23,11 +23,12 @@ export * from "./access";
 export * from "./capabilities";
 export {
   parseFieldPath,
+  fieldUnitOf,
+  roundAnomalyValue,
   type AnomalyDirectionWord,
   formatAnomalyValue,
   anomalyDirectionWord,
   describeAnomalyReading,
-  describeAnomalyObservation,
   anomalyFieldPhrase,
   anomalyHeadline,
 } from "./field-path";

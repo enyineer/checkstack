@@ -139,7 +139,7 @@ export async function collectConfigurationIssues({
     const known = allStrategies.map((s) => s.qualifiedId).join(", ");
     issues.push({
       path: ["strategyId"],
-      message: `Unknown health-check strategy "${input.strategyId}". Available: ${known || "(none)"}.`,
+      message: `Unknown check type "${input.strategyId}". Available: ${known || "(none)"}.`,
     });
     // No strategy means the config can't be schema-validated; surface the
     // strategy issue alone so the operator fixes that first.
@@ -167,7 +167,7 @@ export async function collectConfigurationIssues({
       const known = allCollectors.map((c) => c.qualifiedId).join(", ");
       issues.push({
         path: ["collectors", index, "collectorId"],
-        message: `Unknown collector "${entry.collectorId}". Available: ${known || "(none)"}.`,
+        message: `Unknown check item "${entry.collectorId}". Available: ${known || "(none)"}.`,
       });
       continue;
     }

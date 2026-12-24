@@ -835,7 +835,7 @@ export interface CheckstackClient {
      */
     getRun: InferClient<typeof AutomationApi>["getRun"];
     /**
-     * Get how long finished automation runs and their artifacts are kept before cleanup.
+     * Get how long finished automation runs and their results are kept before cleanup.
      */
     getRunRetentionSettings: InferClient<typeof AutomationApi>["getRunRetentionSettings"];
     /**
@@ -851,7 +851,7 @@ export interface CheckstackClient {
      */
     listArtifactTypes: InferClient<typeof AutomationApi>["listArtifactTypes"];
     /**
-     * List automation artifacts across the automations you can read.
+     * List results of an automation across the automations you can read.
      */
     listArtifacts: InferClient<typeof AutomationApi>["listArtifacts"];
     /**
@@ -875,11 +875,11 @@ export interface CheckstackClient {
      */
     listOutcomes: InferClient<typeof AutomationApi>["listOutcomes"];
     /**
-     * List automation runs, newest first, optionally for one automation and filtered by status (for example failed).
+     * List automation runs, newest first, optionally for one automation and filtered by result (for example failed or finished_with_errors).
      */
     listRuns: InferClient<typeof AutomationApi>["listRuns"];
     /**
-     * List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error.
+     * List the automation runs that were about one system, newest first, grouped by automation, with each run's status and problem.
      */
     listRunsForSystem: InferClient<typeof AutomationApi>["listRunsForSystem"];
     /**

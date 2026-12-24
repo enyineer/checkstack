@@ -20,6 +20,7 @@ import {
 import {
   ActionIcon,
   Button,
+  SectionCard,
   DeleteIconButton,
   IconButton,
   StatusUpdateTimeline,
@@ -28,7 +29,7 @@ import {
   useConfirm,
   VisibilityBadge,
 } from "@checkstack/ui";
-import { Plus, MessageSquare } from "lucide-react";
+import { Plus } from "lucide-react";
 import { IncidentUpdateForm } from "./IncidentUpdateForm";
 import { getIncidentStatusBadge } from "../utils/badges";
 import { presentIncidentSeverity } from "../utils/badges.logic";
@@ -150,24 +151,18 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <MessageSquare className="h-5 w-5 text-muted-foreground" />
-          <span className="text-base font-medium">Status updates</span>
-        </div>
-        {canRespond && !isFormOpen && (
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => setShowUpdateForm(true)}
-          >
+    <SectionCard
+      title="Status updates"
+      action={
+        canRespond && !isFormOpen ? (
+          <Button variant="secondary" size="sm" onClick={() => setShowUpdateForm(true)}>
             <Plus className="h-4 w-4 mr-1" />
             Add update
           </Button>
-        )}
-      </div>
-
+        ) : undefined
+      }
+    >
+      <div className="space-y-4 p-4">
       {/* Add / edit update form (keyed so switching between updates re-seeds it). */}
       {isFormOpen && (
         <IncidentUpdateForm
@@ -229,6 +224,7 @@ export const IncidentUpdatesSection: React.FC<Props> = ({
         emptyTitle="No status updates"
         emptyDescription={emptyDescription}
       />
-    </div>
+      </div>
+    </SectionCard>
   );
 };

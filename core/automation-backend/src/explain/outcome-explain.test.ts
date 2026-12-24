@@ -31,7 +31,7 @@ async function explain({
   });
 }
 
-const titles = (items: Array<{ title: string }>) => items.map((i) => i.title);
+const titles = (items: ReadonlyArray<{ title: unknown }>) => items.map((i) => JSON.stringify(i.title));
 
 describe("explainOutcomeTrigger", () => {
   it("each: walks target -> edge -> behavior with the membership reason", async () => {
@@ -44,9 +44,9 @@ describe("explainOutcomeTrigger", () => {
     });
     expect(result.matched).toBe(true);
     const all = titles(result.items).join("\n");
-    expect(all).toContain("Target:");
-    expect(all).toContain("Outcome edge:");
-    expect(all).toContain("Behavior");
+    expect(all).toContain("The trigger covers");
+    expect(all).toContain("just became true");
+    expect(all).toContain("It starts a run for this system");
     expect(JSON.stringify(result.items)).toContain("Payments");
     expect(result.outcome.edge?.verdict).toBeDefined();
   });
@@ -87,7 +87,7 @@ describe("explainOutcomeTrigger", () => {
       source: { kind: "none", note: "" },
     });
     expect(result.matched).toBe(false);
-    expect(result.items[0]?.title).toContain("not available");
+    expect(result.items[0]?.title).toContain("no longer available");
   });
 });
 
@@ -123,13 +123,19 @@ describe("buildMemberChange", () => {
 });
 
 describe("explainOutcomeFiring", () => {
-  it("names target, edge and behavior from the run payload", () => {
-    const items = explainOutcomeFiring({
-      trigger: { event: HEALTH_OUTCOME_ID, target: { groups: ["g_pay"] }, behavior: "all" },
-      payload: { systemId: "s1", outcome: { id: HEALTH_OUTCOME_ID, holding: 3, total: 3 } },
+  const firing = (trigger: object, payload: Record<string, unknown>) =>
+    explainOutcomeFiring({
+      trigger: { event: HEALTH_OUTCOME_ID, target: { groups: ["g_pay"] }, ...trigger },
+      payload,
     } as Parameters<typeof explainOutcomeFiring>[0]);
-    const all = titles(items).join("\n");
-    expect(all).toContain("Target");
-    expect(all).toContain("Behavior");
+
+  it("says how many of the chosen systems were affected", () => {
+    expect(firing({ behavior: "all" }, { members: { holding: 3, total: 3 } })).toContain(
+      "3 of 3 chosen systems were affected.",
+    );
+  });
+
+  it("adds nothing for a trigger that reacts to each system", () => {
+    expect(firing({ behavior: "each" }, { systemId: "s1" })).toBeUndefined();
   });
 });

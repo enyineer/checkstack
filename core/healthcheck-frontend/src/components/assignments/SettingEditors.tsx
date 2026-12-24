@@ -235,7 +235,7 @@ export function LocationsEditor({
           data-testid="location-unavailable-local"
         >
           {localUnavailableReason}
-          {includeLocal ? " The check will fail here." : " Not offered for this check."}
+          {includeLocal ? " The check fails there." : ""}
         </p>
       )}
       {satellites.length > 0 && (
@@ -258,9 +258,8 @@ export function LocationsEditor({
               key={satellite.id}
               className={`text-xs ${satellite.selected ? "text-warning" : "text-muted-foreground"}`}
             >
-              <span className="font-medium">{satellite.name}</span>
-              {satellite.selected ? " is selected but cannot run this check. " : " is not offered for this check. "}
               {satellite.reason}
+              {satellite.selected ? " The check fails there: remove it or choose another satellite." : ""}
             </li>
           ))}
         </ul>

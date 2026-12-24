@@ -15,6 +15,7 @@ import {
   tabsForAddPoint,
   visibleAddItems,
   type AddPoint,
+  type AddItemSourceContext,
 } from "./add-dialog.logic";
 
 const triggers: TriggerInfo[] = [
@@ -82,8 +83,8 @@ describe("tabs per add point", () => {
     expect(defaultTabFor({ addPoint: "conditions", context })).toBe("conditions");
   });
 
-  it("names the generic trigger tab Advanced: events", () => {
-    expect(ADD_TABS.find((tab) => tab.id === "triggers")?.label).toBe("Advanced: events");
+  it("names the generic trigger tab Events", () => {
+    expect(ADD_TABS.find((tab) => tab.id === "triggers")?.label).toBe("Events");
   });
 
   it("preselects the add point's own tab, which it always offers", () => {
@@ -207,7 +208,7 @@ describe("outcomes tab", () => {
     });
   });
 
-  it("keeps outcomes out of Advanced: events", () => {
+  it("keeps outcomes out of Events", () => {
     const events = visibleAddItems({
       tab: "triggers",
       context: outcomeContext("triggers"),
@@ -299,7 +300,7 @@ describe("outcomes tab", () => {
       outcomeId: "incident.incident_open",
     });
     expect(items[0]!.fields.map((field) => field.name)).toEqual(["Minimum severity"]);
-    expect(items[0]!.facts).toContainEqual({ label: "Kind", value: "condition only" });
+    expect(items[0]!.facts).toEqual([]);
   });
 
   it("hides condition-only outcomes from the trigger list", () => {
@@ -362,10 +363,10 @@ describe("triggers listed with the outcomes (problem triggers)", () => {
       { type: "trigger", event: "automation.problem_opened" },
       { type: "trigger", event: "automation.problem_resolved" },
     ]);
-    expect(problems[0]!.facts).toContainEqual({ label: "Runs per", value: "problem" });
+    expect(problems[0]!.facts).toEqual([{ label: "One run for each", value: "problem" }]);
   });
 
-  it("keeps them out of Advanced: events", () => {
+  it("keeps them out of Events", () => {
     const events = visibleAddItems({ tab: "triggers", context: withProblems("triggers"), query: "" });
     expect(events.map((item) => item.id).toSorted()).toEqual([
       "automation.cron",
@@ -440,7 +441,18 @@ describe("items", () => {
     expect(cron.fields).toEqual([
       { name: "Cron pattern", description: "When to run", required: true },
     ]);
-    expect(cron.facts).toContainEqual({ label: "Plugin", value: "automation" });
+    expect(cron.facts).toEqual([]);
+  });
+
+  it("names what an action creates, and never shows an id", () => {
+    const action = { ...context.actions[0]!, produces: "integration-jira.issue" };
+    const factsWith = (results: AddItemSourceContext["results"]) =>
+      visibleAddItems({ tab: "actions", context: { ...context, actions: [action], results }, query: "" })[0]!
+        .facts;
+    expect(factsWith([{ qualifiedId: "integration-jira.issue", displayName: "Jira issue" }])).toEqual([
+      { label: "Creates", value: "Jira issue" },
+    ]);
+    expect(factsWith(undefined)).toEqual([]);
   });
 
   it("searches label, description, category and ids", () => {
@@ -485,8 +497,8 @@ describe("items", () => {
 
   it("reads top-level settings from a schema and tolerates junk", () => {
     expect(schemaFields(undefined)).toEqual([]);
-    expect(schemaFields({ properties: { a: {} } })).toEqual([
-      { name: "a", description: undefined, required: false },
+    expect(schemaFields({ properties: { minSeverity: {} } })).toEqual([
+      { name: "Min severity", description: undefined, required: false },
     ]);
   });
 });

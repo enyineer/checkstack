@@ -23,7 +23,7 @@
  *     even if maintenance was over-scheduled" operation.
  */
 import { defineArtifactType } from "@checkstack/automation-backend-api";
-import { entityRefArray } from "@checkstack/automation-common";
+import { entityRef, entityRefArray } from "@checkstack/automation-common";
 import { z } from "zod";
 import {
   catalogResourceTypes,
@@ -76,7 +76,7 @@ import {
 const maintenanceCreatedPayloadSchema = z.object({
   maintenanceId: z.string(),
   status: MaintenanceStatusEnum,
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   startAt: z.string(),
   endAt: z.string(),
 });
@@ -84,7 +84,7 @@ const maintenanceCreatedPayloadSchema = z.object({
 const maintenanceUpdatedPayloadSchema = z.object({
   maintenanceId: z.string(),
   status: MaintenanceStatusEnum,
-  systemIds: z.array(z.string()),
+  systemIds: entityRefArray("catalog.system"),
   startAt: z.string(),
   endAt: z.string(),
 });
@@ -403,7 +403,7 @@ export const maintenanceArtifactType = defineArtifactType({
 });
 
 const clearedWindowsArtifactSchema = z.object({
-  systemId: z.string(),
+  systemId: entityRef("catalog.system"),
   closedMaintenanceIds: z
     .array(z.string())
     .describe("Ids of the maintenance windows this step closed"),

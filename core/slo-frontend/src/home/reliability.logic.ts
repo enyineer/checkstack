@@ -36,8 +36,8 @@ export function burnDirection({
 }
 
 /**
- * The burn rate in words, not only an arrow: "2.7x too fast" when the budget
- * is used faster than allowed, "Within pace" otherwise, "No data" without one.
+ * The burn rate in words, not only an arrow: "2.7x too fast" when the allowed
+ * downtime is used up before its time, "Within pace" otherwise, "No data" without one.
  */
 export function burnWords({
   direction,
@@ -78,7 +78,7 @@ export interface HomeSloInput {
 }
 
 /**
- * The SLO rows by remaining error budget, least first (no data last, then by
+ * The SLO rows by downtime left, least first (no data last, then by
  * system name), and the count of those at risk (breaching, degraded or low
  * on budget). `rows` holds at most `limit`; `more` is the rest.
  */

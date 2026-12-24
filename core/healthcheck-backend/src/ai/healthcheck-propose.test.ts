@@ -153,7 +153,7 @@ describe("healthcheck.propose composite tool", () => {
 
     expect(getCollectors).toHaveBeenCalledTimes(1);
     expect(preview.summary).toContain("script collector");
-    expect(preview.summary).toContain("1 collector");
+    expect(preview.summary).toContain("1 check item");
   });
 
   test("dryRun surfaces an unknown-strategy error from validateConfiguration", async () => {

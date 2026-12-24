@@ -7,7 +7,7 @@
  * `meta.access`.
  */
 import { ORPCError } from "@orpc/server";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, gte, inArray, lt, not, sql, type SQL } from "drizzle-orm";
 import type { SafeDatabase } from "@checkstack/backend-api";
 import type { InferClient, Logger } from "@checkstack/common";
 import {
@@ -32,7 +32,7 @@ import {
   type AutomationArtifact,
   type AutomationRun,
   type AutomationRunStep,
-  type RunStatus,
+  type AutomationListItem,
   RunStatusSchema,
   sampleEventPayload,
   findAutomationTemplate,
@@ -97,6 +97,10 @@ import * as schema from "./schema";
 import {
   groupRunsByAutomation,
 } from "./system-runs.logic";
+import { namesById } from "./outcomes/target-resolver";
+import { finishEventCheck, finishRunExplanation } from "./explain/draft";
+import { explainWithNames } from "./explain/reader-names";
+import { hasFailedStep, loadRunProblems, type ActionName, type RunProblem } from "./run-problem";
 import {
   resolveAutomationSecretReferenceAccess,
   resolveRunAsToRecheck,
@@ -179,11 +183,23 @@ interface RouterDeps {
 }
 
 /**
+ * Runs about one system: those that name it (an incident or a maintenance on
+ * several systems), and those of a trigger whose context key is the system.
+ */
+function runIsAboutSystem(systemId: string): SQL {
+  return sql`(${arrayContains(schema.automationRuns.systemIds, [systemId])} OR ${eq(schema.automationRuns.contextKey, systemId)})`;
+}
+
+/**
  * Map a `automation_runs` row to the wire `AutomationRun`.
  */
-function mapRunRow(
-  row: typeof schema.automationRuns.$inferSelect,
-): AutomationRun {
+function mapRunRow({
+  row,
+  problem,
+}: {
+  row: typeof schema.automationRuns.$inferSelect;
+  problem: RunProblem;
+}): AutomationRun {
   return {
     id: row.id,
     automationId: row.automationId,
@@ -194,6 +210,7 @@ function mapRunRow(
     subject: row.subject === null ? null : normalizeRunSubject(row.subject),
     status: row.status as AutomationRun["status"],
     errorMessage: row.errorMessage ?? undefined,
+    ...problem,
     startedAt: row.startedAt,
     finishedAt: row.finishedAt ?? undefined,
   };
@@ -410,8 +427,9 @@ export function createAutomationRouter(deps: RouterDeps) {
         .where(eq(schema.automationArtifacts.runId, runId))
         .orderBy(asc(schema.automationArtifacts.createdAt)),
     ]);
+    const problemOf = await loadRunProblems({ db, runs: [runRow], displayName: displayNameOf });
     return {
-      run: mapRunRow(runRow),
+      run: mapRunRow({ row: runRow, problem: problemOf(runRow.id) }),
       steps: stepRows.map((row) => mapStepRow(row)),
       artifactRows,
     };
@@ -429,6 +447,22 @@ export function createAutomationRouter(deps: RouterDeps) {
         ? triggerRegistry.getTrigger(id)?.label
         : actionRegistry.getAction(id)?.label;
     return name === undefined ? id : resolveText(name);
+  }
+
+  /** Names for an explanation, only of what the caller may see. */
+  function readerNames({
+    user,
+  }: {
+    user?: AuthUser;
+  }): Parameters<typeof explainWithNames>[0]["loadNames"] {
+    return async ({ kind, ids }) => {
+      const provider = targets?.targetRegistry.getProvider(
+        kind === "system" ? "systems" : "environments",
+      );
+      const reader = targets ? await targets.readerFor(user) : undefined;
+      if (!provider || !reader) return new Map();
+      return namesById(await provider.describe({ ids, reader }));
+    };
   }
 
   /** Recent transitions of one entity instance, newest first (checkEvent). */
@@ -538,14 +572,14 @@ export function createAutomationRouter(deps: RouterDeps) {
     listAutomations: os.listAutomations.handler(async ({ input, context }) => {
       const { limit, offset, status, group, query, systemId } = input;
       // "Automations that ran for this system": the distinct automation ids of
-      // its runs (served by the context-key index), narrowed in SQL so paging
+      // its runs, narrowed in SQL so paging
       // and `total` stay correct. The caller's read scope is applied in the
       // same query.
       const ranForSystem = systemId
         ? await db
             .selectDistinct({ id: schema.automationRuns.automationId })
             .from(schema.automationRuns)
-            .where(eq(schema.automationRuns.contextKey, systemId))
+            .where(runIsAboutSystem(systemId))
         : undefined;
       const ids = ranForSystem?.map((row) => row.id);
       const result = await automationStore.list({
@@ -560,6 +594,7 @@ export function createAutomationRouter(deps: RouterDeps) {
       const lastRuns = await loadLastRuns({
         db,
         automationIds: result.items.map((item) => item.id),
+        displayName: displayNameOf,
       });
       return {
         items: await withAttention(
@@ -857,7 +892,15 @@ export function createAutomationRouter(deps: RouterDeps) {
         filters.push(eq(schema.automationRuns.automationId, automationId));
       }
       if (status) {
-        filters.push(eq(schema.automationRuns.status, status));
+        // A run that went on after a failed step is stored as `success`, but
+        // nobody looks for it under "Succeeded".
+        if (status === "success") {
+          filters.push(eq(schema.automationRuns.status, status), not(hasFailedStep({ db })));
+        } else if (status === "finished_with_errors") {
+          filters.push(eq(schema.automationRuns.status, "success"), hasFailedStep({ db }));
+        } else {
+          filters.push(eq(schema.automationRuns.status, status));
+        }
       }
       const whereClause =
         filters.length > 0 ? and(...filters) : undefined;
@@ -881,8 +924,9 @@ export function createAutomationRouter(deps: RouterDeps) {
         ? await baseCount.where(whereClause)
         : await baseCount;
 
+      const problemOf = await loadRunProblems({ db, runs: rows, displayName: displayNameOf });
       return {
-        items: rows.map((row) => mapRunRow(row)),
+        items: rows.map((row) => mapRunRow({ row, problem: problemOf(row.id) })),
         total: countRows[0]?.c ?? 0,
         limit,
         offset,
@@ -892,12 +936,11 @@ export function createAutomationRouter(deps: RouterDeps) {
     listRunsForSystem: os.listRunsForSystem.handler(
       async ({ input, context }) => {
         const { systemId, limit, before, since } = input;
-        const filters = [eq(schema.automationRuns.contextKey, systemId)];
+        const filters = [runIsAboutSystem(systemId)];
         if (before) filters.push(lt(schema.automationRuns.startedAt, before));
         if (since) filters.push(gte(schema.automationRuns.startedAt, since));
         const where = and(...filters);
-        // Served by `automation_runs_context_started_idx`
-        // (context_key, started_at desc). The caller's read scope on the
+        // The caller's read scope on the
         // PARENT automation is part of the query, so `limit` only ever counts
         // readable runs.
         const rows = await db
@@ -927,6 +970,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             desc(schema.automationRuns.id),
           )
           .limit(limit);
+        const problemOf = await loadRunProblems({ db, runs: rows, displayName: displayNameOf });
         const automationIds = [...new Set(rows.map((r) => r.automationId))];
         const automationRows =
           automationIds.length === 0
@@ -948,6 +992,7 @@ export function createAutomationRouter(deps: RouterDeps) {
             contextKey: row.contextKey,
             status: row.status as AutomationRun["status"],
             errorMessage: row.errorMessage ?? undefined,
+            ...problemOf(row.id),
             startedAt: row.startedAt,
             finishedAt: row.finishedAt ?? undefined,
           })),
@@ -1022,8 +1067,9 @@ export function createAutomationRouter(deps: RouterDeps) {
           .orderBy(asc(schema.automationArtifacts.createdAt)),
       ]);
 
+      const problemOf = await loadRunProblems({ db, runs: [run], displayName: displayNameOf });
       return {
-        run: mapRunRow(run),
+        run: mapRunRow({ row: run, problem: problemOf(run.id) }),
         steps: stepRows.map((row) => mapStepRow(row)),
         artifacts: artifactRows.map((row) => mapArtifactRow(row)),
       };
@@ -1151,7 +1197,7 @@ export function createAutomationRouter(deps: RouterDeps) {
           return {
             dimension: input.dimension,
             available: false,
-            message: "No plugin on this instance provides automation targets.",
+            message: "No installed plugin provides anything to pick.",
             options: [],
           };
         }
@@ -1169,7 +1215,7 @@ export function createAutomationRouter(deps: RouterDeps) {
         return {
           available: false,
           message:
-            "No plugin on this instance provides automation targets, so a target matches no systems.",
+            "No installed plugin provides systems to pick, so nothing matches.",
           systems: [],
           systemCount: 0,
           truncated: false,
@@ -1325,7 +1371,7 @@ export function createAutomationRouter(deps: RouterDeps) {
 
     // ─── Explain / test ──────────────────────────────────────────────────
 
-    explainRun: os.explainRun.handler(async ({ input }) => {
+    explainRun: os.explainRun.handler(async ({ input, context }) => {
       const [automation, loaded] = await Promise.all([
         automationStore.getById(input.automationId),
         loadRunWithSteps({ runId: input.runId, automationId: input.automationId }),
@@ -1345,18 +1391,24 @@ export function createAutomationRouter(deps: RouterDeps) {
         outcomes: { deps: dispatchDeps, runAs: automation.runAs },
         subject: loaded.run.subject ?? undefined,
       });
-      return explainRun({
-        run: loaded.run,
-        steps: loaded.steps,
-        definition: automation.definition,
-        artifacts: buildReplayArtifacts(loaded.artifactRows),
-        filters: dispatchDeps.filters,
-        state,
-        displayName: displayNameOf,
+      const draft = await explainWithNames({
+        loadNames: readerNames(context),
+        explain: (names) =>
+          explainRun({
+            run: loaded.run,
+            steps: loaded.steps,
+            definition: automation.definition,
+            artifacts: buildReplayArtifacts(loaded.artifactRows),
+            filters: dispatchDeps.filters,
+            state,
+            displayName: displayNameOf,
+            names,
+          }),
       });
+      return finishRunExplanation(draft);
     }),
 
-    checkEvent: os.checkEvent.handler(async ({ input }) => {
+    checkEvent: os.checkEvent.handler(async ({ input, context }) => {
       const automation = await automationStore.getById(input.automationId);
       if (!automation) {
         throw notFound({ what: "Automation", id: input.automationId });
@@ -1429,17 +1481,23 @@ export function createAutomationRouter(deps: RouterDeps) {
           payload: picked.payload,
         }),
       });
-      return await checkEvent({
-        definition: automation.definition,
-        triggerId: input.triggerId,
-        payload: picked.payload,
-        source: picked.source,
-        eventAt: picked.eventAt,
-        filters: dispatchDeps.filters,
-        getTrigger: (event) => triggerRegistry.getTrigger(event),
-        state,
-        outcomeChecks,
+      const draft = await explainWithNames({
+        loadNames: readerNames(context),
+        explain: (names) =>
+          checkEvent({
+            definition: automation.definition,
+            triggerId: input.triggerId,
+            payload: picked.payload,
+            source: picked.source,
+            eventAt: picked.eventAt,
+            filters: dispatchDeps.filters,
+            getTrigger: (event) => triggerRegistry.getTrigger(event),
+            state,
+            outcomeChecks,
+            names,
+          }),
       });
+      return finishEventCheck(draft);
     }),
 
     getExampleScope: os.getExampleScope.handler(async ({ input }) => {
@@ -1551,19 +1609,17 @@ export type AutomationRouter = ReturnType<typeof createAutomationRouter>;
 async function loadLastRuns({
   db,
   automationIds,
+  displayName,
 }: {
   db: SafeDatabase<typeof schema>;
   automationIds: ReadonlyArray<string>;
-}): Promise<
-  Map<string, { status: RunStatus; startedAt: Date; errorMessage?: string }>
-> {
-  const result = new Map<
-    string,
-    { status: RunStatus; startedAt: Date; errorMessage?: string }
-  >();
+  displayName: ActionName;
+}): Promise<Map<string, NonNullable<AutomationListItem["lastRun"]>>> {
+  const result = new Map<string, NonNullable<AutomationListItem["lastRun"]>>();
   if (automationIds.length === 0) return result;
   const rows = await db
     .selectDistinctOn([schema.automationRuns.automationId], {
+      id: schema.automationRuns.id,
       automationId: schema.automationRuns.automationId,
       status: schema.automationRuns.status,
       startedAt: schema.automationRuns.startedAt,
@@ -1575,6 +1631,7 @@ async function loadLastRuns({
       schema.automationRuns.automationId,
       desc(schema.automationRuns.startedAt),
     );
+  const problemOf = await loadRunProblems({ db, runs: rows, displayName });
   for (const row of rows) {
     const status = RunStatusSchema.safeParse(row.status);
     if (!status.success) continue;
@@ -1582,6 +1639,7 @@ async function loadLastRuns({
       status: status.data,
       startedAt: row.startedAt,
       errorMessage: row.errorMessage ?? undefined,
+      ...problemOf(row.id),
     });
   }
   return result;

@@ -50,11 +50,9 @@ import {
 // ============================================================================
 
 export const mqttConfigSchema = baseStrategyConfigSchema.extend({
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "mqtt.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "MQTT server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
@@ -179,6 +177,8 @@ export class MqttHealthCheckStrategy extends HealthCheckStrategyBase<
   description =
     "Connect to an MQTT broker: TLS, sign-in, a publish and subscribe round trip and retained values";
   category = StrategyCategory.MESSAGING;
+  connectionIsTheCheck = true;
+  example = "the value of a topic";
   templates: ReadonlyArray<StrategyTemplate> = [
     {
       id: "mqtt",

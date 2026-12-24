@@ -8,7 +8,7 @@ describe("CoverageFilterBar", () => {
     const { getByText } = render(
       <CoverageFilterBar gapId="catalog.no-owner" matchCount={2} onRemove={() => {}} />,
     );
-    expect(getByText(/Without owner \(2\)/)).toBeTruthy();
+    expect(getByText(/Without owning team \(2\)/)).toBeTruthy();
     expect(getByText(/Assign an owning team on the system's Access tab/)).toBeTruthy();
   });
 

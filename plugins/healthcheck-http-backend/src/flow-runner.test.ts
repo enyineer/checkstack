@@ -126,7 +126,7 @@ describe("HTTP flow: variables and result shape", () => {
       failureClass: "assertion",
     });
     expect(outcome.verdict).toBe("unhealthy");
-    expect(outcome.result.failureReason).toContain('Step "me"');
+    expect(outcome.result.failureReason).toContain('Step "Me"');
   });
 
   it("a failed extract skips later steps and sets failedStep, with no error", async () => {

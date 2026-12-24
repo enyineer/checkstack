@@ -13,6 +13,7 @@ function run(
   id: string,
   startedAt: string,
   status: Automation["runs"][number]["status"] = "success",
+  failedSteps = status === "failed" ? 1 : 0,
 ): Automation["runs"][number] {
   return {
     id,
@@ -21,6 +22,7 @@ function run(
     triggerEventId: "healthcheck.system_degraded",
     contextKey: "sys-1",
     status,
+    failedSteps,
     startedAt: new Date(startedAt),
   };
 }
@@ -103,6 +105,14 @@ describe("automationsTabState", () => {
       problemCount: 1,
       loading: false,
     });
+  });
+
+  it("counts a newest run that went on after a failed step", () => {
+    const state = automationsTabState({
+      automations: [automation("a", [run("r1", "2026-12-08T10:00:00Z", "success", 1)])],
+      loading: false,
+    });
+    expect(state.problemCount).toBe(1);
   });
 
   it("passes the loading flag through", () => {

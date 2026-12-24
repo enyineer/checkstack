@@ -5,6 +5,7 @@ import {
   TRACESTREAM_STORY_NAMESPACE,
   TRACESTREAM_STORY_STREAM_KIND,
   tracestreamResource,
+  tracestreamStreamStoryLink,
   pluginMetadata,
 } from "@checkstack/tracestream-common";
 
@@ -12,13 +13,12 @@ const messages = defineMessages({
   plugin: pluginMetadata,
   messages: {
     headline:
-      'Trace stream "{stream}" recorded {count} error spans in one minute, far more than its usual {usual} a minute',
+      "Trace stream “{stream}” recorded {count} error spans in one minute, far more than its usual {usual} a minute",
     symptom: "More error spans than usual",
     item: "Error spans",
     inStream: "in {stream}",
     factCount: "In the spiking minute",
     factUsual: "Usual per minute",
-    openStream: "Open stream",
     traceStream: "Trace stream",
     linkedSystem: "Linked system",
   },
@@ -75,12 +75,13 @@ export function traceSpikeProblemStory({
             facts: [
               {
                 field: toStoredText({ ref: messages.factCount }),
-                value: String(errorSpanCount),
+                value: { type: "number", value: errorSpanCount },
                 expected: `under ${round({ value: threshold })}`,
+                worseWhen: "higher",
               },
               {
                 field: toStoredText({ ref: messages.factUsual }),
-                value: round({ value: trailingAvgPerMinute }),
+                value: { type: "number", value: Number(trailingAvgPerMinute.toFixed(1)) },
               },
             ],
           },
@@ -89,7 +90,7 @@ export function traceSpikeProblemStory({
     ],
     links: [
       { ...link, label: toStoredText({ ref: messages.traceStream }), role: "subject" },
-      { ...link, label: toStoredText({ ref: messages.openStream }), role: "primary" },
+      tracestreamStreamStoryLink({ streamId, role: "primary" }),
       ...systemIds.slice(0, MAX_LINKED_SYSTEMS).map((systemId) =>
         catalogSystemStoryLink({
           systemId,

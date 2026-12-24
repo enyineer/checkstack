@@ -1753,6 +1753,7 @@
       "dependencies": {
         "@checkstack/anomaly-common": "workspace:*",
         "@checkstack/auth-frontend": "workspace:*",
+        "@checkstack/automation-common": "workspace:*",
         "@checkstack/catalog-common": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/dashboards-common": "workspace:*",
@@ -5256,6 +5257,7 @@
         "@checkstack/backend-api": "workspace:*",
         "@checkstack/common": "workspace:*",
         "@checkstack/healthcheck-backend-api": "workspace:*",
+        "@checkstack/healthcheck-common": "workspace:*",
       },
       "devDependencies": {
         "@checkstack/scripts": "workspace:*",

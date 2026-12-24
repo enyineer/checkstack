@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from "react";
 import { Link } from "react-router";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { resolveRoute } from "@checkstack/common";
+import { loadErrorText, resolveRoute } from "@checkstack/common";
 import { DashboardsApi, dashboardsRoutes } from "@checkstack/dashboards-common";
 import type { WallLinkTargetPickerProps } from "@checkstack/triage-common";
 import {
@@ -75,12 +75,7 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
   return (
     <Select
       value={value ?? null}
-      onValueChange={(id) =>
-        onChange({
-          id,
-          name: dashboards.find((dashboard) => dashboard.id === id)?.title,
-        })
-      }
+      onValueChange={(id) => onChange({ id })}
       disabled={isLoading}
     >
       <SelectTrigger aria-labelledby={labelledBy}>
@@ -97,4 +92,14 @@ export const WallDashboardPicker: React.FC<WallLinkTargetPickerProps> = ({
       </SelectContent>
     </Select>
   );
+};
+
+/** The title of the dashboard a wall link shows, for the list of wall links. */
+export const WallDashboardName: React.FC<{ targetId: string }> = ({ targetId }) => {
+  const client = usePluginClient(DashboardsApi);
+  const read = client.listDashboards.useGatedQuery({});
+  if (read.state === "loading") return <>...</>;
+  if (read.state !== "ready") return <>{loadErrorText({ thing: "its name" })}</>;
+  const dashboard = read.data.dashboards.find((entry) => entry.id === targetId);
+  return <>{dashboard?.title ?? "deleted, or you cannot see it"}</>;
 };

@@ -16,10 +16,11 @@ export function systemRunsQueryInput({ systemId }: { systemId: string }) {
 /** Runs shown per automation before "and N more" in the tab. */
 export const RUNS_PER_AUTOMATION = 5;
 
-/** Run statuses that count as a problem (a failed run needs a look). */
-const PROBLEM_STATUSES: ReadonlySet<RunStatus> = new Set(["failed"]);
-
 type SystemRunsAutomation = SystemAutomationRuns["automations"][number];
+
+/** A run somebody should look at: it failed, or went on after a failed step. */
+const needsALook = (run: SystemRunsAutomation["runs"][number]): boolean =>
+  run.status === "failed" || run.failedSteps > 0;
 
 /** One automation of the tab: its latest runs and how it last went. */
 export interface SystemRunGroup {
@@ -61,7 +62,7 @@ export function summarizeSystemRuns({
       hiddenRunCount: Math.max(0, runs.length - RUNS_PER_AUTOMATION),
       lastStatus: newest.status,
       lastStartedAt: newest.startedAt,
-      failedCount: runs.filter((run) => PROBLEM_STATUSES.has(run.status)).length,
+      failedCount: runs.filter((run) => needsALook(run)).length,
     });
   }
   return groups.toSorted(
@@ -88,8 +89,7 @@ export function automationsTabState({
   return {
     visible: groups.length > 0,
     count: groups.length,
-    problemCount: groups.filter((group) => PROBLEM_STATUSES.has(group.lastStatus))
-      .length,
+    problemCount: groups.filter(({ recentRuns: [newest] }) => newest && needsALook(newest)).length,
     loading,
   };
 }

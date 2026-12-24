@@ -3,11 +3,11 @@
  * and the Save blockers, each anchored to the section and field that holds
  * it. Pure; see `editor-sections.logic.test.ts`.
  */
-import { requiredMessage } from "@checkstack/common";
+import { countLabel, issueText, requiredMessage } from "@checkstack/common";
 import { thresholdCountsValid } from "../assignments/assignment-editor.logic";
-import type { AssignmentDefaults } from "@checkstack/healthcheck-common";
+import type { AssignmentDefaults, HealthCheckStrategyDto } from "@checkstack/healthcheck-common";
 import { healthCheckEditorSectionAnchor } from "@checkstack/healthcheck-common";
-import type { EditorIssue as KitEditorIssue } from "@checkstack/ui";
+import type { EditorIssue as KitEditorIssue, FieldProblem } from "@checkstack/ui";
 import type { EditorDraft } from "./editor-draft.logic";
 
 export const EDITOR_SECTIONS = ["what", "rules", "where", "alerting", "more"] as const;
@@ -92,6 +92,105 @@ export interface EditorIssueInput {
   missingItemIds: ReadonlyArray<string>;
   /** Create without the create capability and no system to create it for. */
   needsManagedSystem: boolean;
+  /** What the check type's form reports, in the order of its fields. */
+  strategyProblems?: ReadonlyArray<FieldProblem>;
+  /** entry id -> what that check item's form reports, in the order of its fields. */
+  itemProblems?: Readonly<Record<string, ReadonlyArray<FieldProblem>>>;
+  /** Why the check would test nothing (`checkItemsNote`), if saving is blocked for it. */
+  missingItems?: string;
+}
+
+/** DOM id of the list of check items. */
+export const CHECK_ITEMS_ANCHOR = "hc-items";
+
+/**
+ * What the editor says about a check without a check item, or undefined when
+ * it has one (or its type offers none). A type whose connection is the check
+ * (a port, a certificate) is complete without one: a neutral note. For any
+ * other type the check would test nothing, so a NEW check cannot be saved
+ * (`blocksSave`); a stored one keeps running and shows the same sentence.
+ */
+export function checkItemsNote({
+  mode,
+  strategy,
+  itemCount,
+  offeredCount,
+}: {
+  mode: "create" | "edit";
+  strategy: Pick<HealthCheckStrategyDto, "connectionIsTheCheck" | "example"> | undefined;
+  itemCount: number;
+  /** How many kinds of check item the type offers. */
+  offeredCount: number;
+}): { text: string; tone: "neutral" | "warning"; blocksSave: boolean } | undefined {
+  if (!strategy || itemCount > 0 || offeredCount === 0) return undefined;
+  if (strategy.connectionIsTheCheck) {
+    return {
+      text: `This check tests the connection. You can also look at more, for example ${strategy.example}.`,
+      tone: "neutral",
+      blocksSave: false,
+    };
+  }
+  return {
+    text: `Add what this check should look at, for example ${strategy.example}.`,
+    tone: "warning",
+    blocksSave: mode === "create",
+  };
+}
+
+/**
+ * The warning in the save bar. A new check without a system may be saved, but
+ * does not run: said only after the first save attempt or once everything else
+ * is filled in, never on a form somebody just opened.
+ */
+export function saveBarWarning({
+  mode,
+  systemCount,
+  attempted,
+  complete,
+  itemsNote,
+}: {
+  mode: "create" | "edit";
+  /** Systems the check will run on. */
+  systemCount: number;
+  /** Save was pressed. */
+  attempted: boolean;
+  /** Nothing else is missing. */
+  complete: boolean;
+  itemsNote: ReturnType<typeof checkItemsNote>;
+}): { message: string; anchor: string } | undefined {
+  if (mode === "edit") {
+    return itemsNote?.tone === "warning" ? { message: itemsNote.text, anchor: CHECK_ITEMS_ANCHOR } : undefined;
+  }
+  return systemCount === 0 && (attempted || complete)
+    ? { message: "Choose a system, or it will not run yet.", anchor: "hc-systems" }
+    : undefined;
+}
+
+/** The collapsed "Rules" section: "No rules yet", "2 rules", "3 rules for 2 check items". */
+export function rulesSummary({ ruleCount, itemCount }: { ruleCount: number; itemCount: number }): string {
+  if (ruleCount === 0) return "No rules yet";
+  const rules = countLabel({ count: ruleCount, singular: "rule" });
+  return itemCount > 1 ? `${rules} for ${countLabel({ count: itemCount, singular: "check item" })}` : rules;
+}
+
+/** One issue per problem a form reports, or one general issue when it names none. */
+function formIssues({
+  problems,
+  place,
+  anchor,
+  general,
+}: {
+  problems: ReadonlyArray<FieldProblem> | undefined;
+  place?: string;
+  anchor: string;
+  general: string;
+}): EditorIssue[] {
+  if (!problems || problems.length === 0) return [{ section: "what", anchor, message: general }];
+  return problems.map((problem) => ({
+    section: "what",
+    anchor: problem.fieldId ?? anchor,
+    message: issueText({ ...(place ? { place } : {}), message: problem.message }),
+  }));
 }
 
 /** Every Save blocker of the page, in reading order. */
@@ -105,6 +204,9 @@ export function editorIssues({
   strategyMissing,
   missingItemIds,
   needsManagedSystem,
+  strategyProblems,
+  itemProblems,
+  missingItems,
 }: EditorIssueInput): EditorIssue[] {
   const issues: EditorIssue[] = [];
   const what = sectionAnchor("what");
@@ -119,11 +221,13 @@ export function editorIssues({
       message: `The "${draft.strategyId}" check type is not installed; this check cannot be changed until it is.`,
     });
   }
-  if (!draft.name.trim()) {
-    issues.push({ section: "what", anchor: "hc-name-name", message: requiredMessage({ field: "name" }) });
-  }
   if (!strategyConfigValid) {
-    issues.push({ section: "what", anchor: "hc-strategy-config", message: "Fix the check settings." });
+    issues.push(
+      ...formIssues({ problems: strategyProblems, anchor: "hc-strategy-config", general: "Fix the check settings." }),
+    );
+  }
+  if (missingItems) {
+    issues.push({ section: "what", anchor: CHECK_ITEMS_ANCHOR, message: missingItems });
   }
   for (const entry of draft.collectors) {
     if (missingItemIds.includes(entry.id)) {
@@ -135,12 +239,23 @@ export function editorIssues({
       continue;
     }
     if (itemConfigValid[entry.id] === false) {
-      issues.push({ section: "what", anchor: `hc-item-${entry.id}`, message: `Fix the settings of ${itemLabel(entry.id)}` });
+      issues.push(
+        ...formIssues({
+          problems: itemProblems?.[entry.id],
+          place: itemLabel(entry.id),
+          anchor: `hc-item-${entry.id}`,
+          general: `Fix the settings of ${itemLabel(entry.id)}.`,
+        }),
+      );
     }
+  }
+  // After the target: the name follows it until the person types one.
+  if (!draft.name.trim()) {
+    issues.push({ section: "what", anchor: "hc-name-name", message: requiredMessage({ field: "name" }) });
   }
   for (const entry of draft.collectors) {
     if (itemRulesValid[entry.id] === false) {
-      issues.push({ section: "rules", anchor: `hc-rules-${entry.id}`, message: `Fix the rules of ${itemLabel(entry.id)}` });
+      issues.push({ section: "rules", anchor: `hc-rules-${entry.id}`, message: `Fix the rules of ${itemLabel(entry.id)}.` });
     }
   }
   if (!Number.isInteger(draft.intervalSeconds) || draft.intervalSeconds < 1 || draft.intervalSeconds > 30 * 86_400) {
@@ -213,6 +328,7 @@ export function resolveEditorDeepLink({
     if (section) return { section, anchor };
     if (anchor.startsWith("hc-item-")) return { section: "what", anchor };
     if (anchor.startsWith("hc-rules-")) return { section: "rules", anchor };
+    if (anchor === CHECK_ITEMS_ANCHOR) return { section: "what", anchor };
     if (anchor === "hc-systems") return { section: "where", anchor };
   }
   if (!node) return undefined;
@@ -258,9 +374,4 @@ export function isTestShortcut({
   ctrlKey: boolean;
 }): boolean {
   return (metaKey || ctrlKey) && key === "Enter";
-}
-
-/** The create-mode Save label: a check without a system does not run yet. */
-export function createSaveLabel({ systemCount }: { systemCount: number }): string {
-  return systemCount === 0 ? "Save without running" : "Save and start";
 }

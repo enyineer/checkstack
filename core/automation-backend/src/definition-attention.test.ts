@@ -11,7 +11,7 @@ import { collectDefinitionIssues } from "./validate-definition";
 import { normalizeStory } from "@checkstack/problems-common";
 import {
   attentionReasons,
-  buildStory,
+  buildDefinitionAttentionStory,
   describeIssue,
   loadAttention,
   reportDefinitionAttention,
@@ -109,7 +109,7 @@ describe("saying what is wrong in plain words", () => {
 
   it("a long reason still makes a story the problem store accepts", () => {
     const long = `When 1: No field "p95LatencyMs". Available fields: ${"latencyMs, ".repeat(60)}`;
-    const story = buildStory({ automationId: "a1", automationName: "Slow", reasons: [long] });
+    const story = buildDefinitionAttentionStory({ automationId: "a1", automationName: "Slow", reasons: [long] });
     expect(normalizeStory({ story }).findings[0]?.items[0]?.facts[0]?.value).toHaveLength(200);
   });
 

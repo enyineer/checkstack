@@ -8,14 +8,15 @@ import {
   SectionCardList,
   SectionCardMessage,
   SectionCardRow,
+  ShowMoreRow,
 } from "@checkstack/ui";
 import {
   orderTasks,
   taskActionText,
-  taskKindText,
+  taskNoteText,
 } from "../logic/group.logic";
 
-/** At most this many tasks show; the rest are counted. */
+/** At most this many tasks show at first. */
 const MAX_TASKS = 4;
 
 /**
@@ -48,7 +49,14 @@ export const MyTasksPanel: React.FC<{
     // Not "nothing to do": the list could not be checked.
     return (
       <SectionCard title="For you">
-        <SectionCardMessage kind="error">
+        <SectionCardMessage
+          kind="error"
+          action={
+            <SectionCardAction onClick={() => void read.refetch()}>
+              Try again
+            </SectionCardAction>
+          }
+        >
           {loadErrorText({ thing: "your tasks" })}
         </SectionCardMessage>
       </SectionCard>
@@ -70,23 +78,15 @@ export const MyTasksPanel: React.FC<{
               task.href ? `${task.title}: ${taskActionText({ task })}` : undefined
             }
             title={task.title}
-            trailing={taskKindText({ task, now })}
+            trailing={taskNoteText({ task, now }) ?? undefined}
           />
         ))}
       </SectionCardList>
-      {(hidden > 0 || showAll) && tasks.length > MAX_TASKS && (
-        <SectionCardMessage
-          action={
-            <SectionCardAction onClick={() => setShowAll(!showAll)}>
-              {showAll ? "Show fewer" : `Show ${hidden} more`}
-            </SectionCardAction>
-          }
-        >
-          {showAll
-            ? `Showing all ${tasks.length}`
-            : `${hidden} more`}
-        </SectionCardMessage>
-      )}
+      <ShowMoreRow
+        hidden={hidden}
+        expanded={showAll && tasks.length > MAX_TASKS}
+        onToggle={() => setShowAll(!showAll)}
+      />
     </SectionCard>
   );
 };

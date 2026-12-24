@@ -148,38 +148,6 @@ ext.slot(OptionsResolverSlot, {
 });
 ```
 
-### `core.home.attention-insert`
-
-One compact line (or nothing) between the verdict and "Needs attention".
-
-- Export: `HomeAttentionInsertSlot` from `@checkstack/frontend-api`
-- Defined in: `core/frontend-api/src/slots.ts`
-- Context: `undefined`
-- Metadata: `SlotOrdering`
-
-Metadata (`SlotOrdering`):
-
-```ts
-/** Position among the slot's fillers (lower first, default `0`). */
-order?: number;
-```
-
-Usage:
-
-```tsx
-import { extensionScope } from "@checkstack/frontend-api";
-import { HomeAttentionInsertSlot } from "@checkstack/frontend-api";
-
-const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
-
-// in createFrontendPlugin({ extensions: [...] })
-ext.slot(HomeAttentionInsertSlot, {
-  id: "<what-it-adds>",
-  component: MyComponent, // renders without props
-  // metadata: { ... } is optional (SlotOrdering)
-});
-```
-
 ### `core.home.section`
 
 A section of the home page (`/`), in the top band (always shown, stacked by `order`) or the lower band (`band: "lower"`: folded while Home is red, hideable). Triage is the top band (`triage`, order 0). With no section, `/` renders the `DashboardSlot` sections.
@@ -555,5 +523,46 @@ ext.slot(NavItemDecoratorSlot, {
   id: "<what-it-adds>",
   component: MyComponent, // props: NavItemDecoratorContext
   metadata: { resourceType }, // required fields of NavItemDecoratorMetadata
+});
+```
+
+### `core.shell.palette.results`
+
+Headless sources of command palette rows that live on the client (the navigation plugin's Recent items). Mounted only while the palette is open. Rows from a source come first while the query is empty and after the page results once the user types; sources are mounted in `order`.
+
+- Export: `PaletteResultsSlot` from `@checkstack/frontend-api`
+- Defined in: `core/frontend-api/src/slots.ts`
+- Context: `PaletteResultsContext`
+- Metadata: `SlotOrdering`
+
+Context (`PaletteResultsContext`):
+
+```ts
+/** The text typed into the palette (empty right after opening). */
+query: string;
+/** Report the rows this source contributes for the current query (call it again whenever they change; an empty list clears them). `sourceId` keeps one source from overwriting another. */
+onResults: (props: { sourceId: string; results: PaletteSlotResult[]; }) => void;
+```
+
+Metadata (`SlotOrdering`):
+
+```ts
+/** Position among the slot's fillers (lower first, default `0`). */
+order?: number;
+```
+
+Usage:
+
+```tsx
+import { extensionScope } from "@checkstack/frontend-api";
+import { PaletteResultsSlot } from "@checkstack/frontend-api";
+
+const ext = extensionScope({ plugin: pluginMetadata }); // adds your plugin id to every id
+
+// in createFrontendPlugin({ extensions: [...] })
+ext.slot(PaletteResultsSlot, {
+  id: "<what-it-adds>",
+  component: MyComponent, // props: PaletteResultsContext
+  // metadata: { ... } is optional (SlotOrdering)
 });
 ```

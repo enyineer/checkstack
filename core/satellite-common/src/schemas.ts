@@ -23,7 +23,16 @@ export const SatelliteStrategyReadinessSchema = z.discriminatedUnion("ready", [
   z.object({ ready: z.literal(true), label: z.string().max(200).optional() }),
   z.object({
     ready: z.literal(false),
+    /** The strategy's own words, for logs and the failed run. Not for a list of locations: see `readinessText`. */
     reason: z.string().max(1000),
+    /**
+     * Why, as a code: the thing in `needs` is not there (`missing`), it is there
+     * but cannot run safely (`unsafe`), or the question itself failed (`failed`).
+     * Optional on the wire ONLY because stored rows from older agents lack it.
+     */
+    code: z.enum(["missing", "unsafe", "failed"]).optional(),
+    /** What the strategy needs, as a noun without an article: "browser". */
+    needs: z.string().max(100).optional(),
     /**
      * The strategy's display name ("Browser"), so a UI never shows its raw id.
      * Optional on the wire ONLY because stored rows from older agents lack it;
@@ -36,6 +45,25 @@ export const SatelliteStrategyReadinessSchema = z.discriminatedUnion("ready", [
 export type SatelliteStrategyReadiness = z.infer<
   typeof SatelliteStrategyReadinessSchema
 >;
+
+/**
+ * Why a location cannot run a check type, with the location named: "EU West
+ * has no browser installed." The location reports a code, never a sentence: its
+ * own words ("here", "this server") are wrong on somebody else's screen.
+ */
+export function readinessText({
+  location,
+  verdict,
+}: {
+  /** How the reader knows it: "EU West", "The Checkstack server". */
+  location: string;
+  verdict: { code?: "missing" | "unsafe" | "failed"; needs?: string };
+}): string {
+  const { code, needs } = verdict;
+  if (code === "missing" && needs) return `${location} has no ${needs} installed.`;
+  if (code === "unsafe" && needs) return `${location} cannot run a ${needs} safely yet.`;
+  return `${location} cannot run this type of check yet.`;
+}
 
 /**
  * Per-strategy readiness keyed by qualified strategy id

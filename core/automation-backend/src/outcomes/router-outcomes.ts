@@ -221,7 +221,7 @@ export async function buildOutcomeChecks({
         ? { kind: "change", changed }
         : {
             kind: "none",
-            note: `System "${member.systemId}" has no ${outcome.entityKind} instance${member.environmentId ? " in that environment" : ""} to check.`,
+            note: `System "${member.systemId}" has nothing${member.environmentId ? " in that environment" : ""} that this trigger could check.`,
           };
       if (changed && memberPayload === undefined) {
         memberPayload = {
@@ -242,7 +242,7 @@ export async function buildOutcomeChecks({
         : {
             kind: "none",
             note: entity
-              ? `Instance "${entity.id}" no longer exists.`
+              ? "What the event was about no longer exists."
               : "This event (a sample, or a target membership change) is about the whole target, not one member.",
           };
     }

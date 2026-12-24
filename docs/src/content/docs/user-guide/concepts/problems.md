@@ -1,6 +1,6 @@
 ---
 title: Problems
-description: What a problem is, how it opens, recovers, flaps and closes, and what the problem page shows.
+description: What a problem is, how it opens, recovers, comes back and closes, and what the problem page shows.
 ---
 
 A problem is one thing going wrong, from the moment it starts until it is over. Features that detect trouble (such as failing checks, anomalies, missed SLOs or disconnected satellites) report it as problems of their own kind. Checkstack keeps one problem for the whole episode instead of a stream of separate alerts, notifies you at its start and at its end, and keeps a permalink page with what was known at the time, even after the live data is gone.
@@ -13,18 +13,18 @@ A problem moves through four states:
 | --- | --- |
 | **Open** | It is failing now. |
 | **Recovering** | It passed again. It closes once it stayed healthy for its recovery time, unless it fails again first. |
-| **Flapping** | It closed and came back soon after. It keeps coming back, so you are told once and not about each return. |
+| **On and off** | It closed and came back soon after. It keeps coming back, so you are told once and not about each return. |
 | **Closed** | It is over. |
 
 Three rules decide when you are notified:
 
 1. **Start.** The first failure opens the problem and you get one "opened" message.
 2. **Recovery time.** When it passes again it is recovering. It closes after it stayed healthy for the recovery time (each kind sets its own; for a periodic check it is about two runs, between 2 and 30 minutes), and you get one "recovered" message. Failing again inside that time continues the same problem: no new message.
-3. **Flapping.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **Flapping** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
+3. **On and off.** If it fails again within an hour (or four times the recovery time, whichever is longer) after it closed, the same problem reopens as **On and off** and you get one "flapping" message. You hear nothing more until it stayed healthy for 30 minutes (or three times the recovery time), then one "recovered".
 
 So a check that keeps failing and recovering for hours sends four messages in all: "opened", "recovered", "flapping" and a final "recovered" that sums up how often it came back.
 
-A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Suppress notifications**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
+A problem that gets worse sends an "escalated" message. During a maintenance window or an incident with **Hold back alerts**, the problems they cover are silent: a problem that opens during the silence sends nothing for its whole life, and if the silence ends while it is still open you get one "still open" message. A problem announced before the silence still sends its "recovered" message.
 
 ### First seen
 
@@ -32,7 +32,7 @@ Some problems were already going on when Checkstack first noticed them, for exam
 
 ## The problems page
 
-**Problems** (`/problems`, its own entry in the sidebar, between Monitors and Incidents) lists every problem you can see. Switch between **Open**, **Closed** and **All**. The environment picker in the top bar narrows the list to that environment; problems not tied to an environment stay in the list and are marked **All environments**.
+**Problems** (`/problems`, its own entry in the sidebar, between Monitors and Incidents) lists every problem you can see. Switch between **Open**, **Closed** and **All**, or search for a word of the title or the name of the system. The environment picker in the top bar narrows the list to that environment; problems not tied to an environment stay in the list and are marked **All environments**.
 
 You only see problems about things you can read. Each kind decides what that means: a problem about a system needs read access to the system, a platform problem needs the matching admin access.
 
@@ -40,22 +40,22 @@ You only see problems about things you can read. Each kind decides what that mea
 
 Every notification about a problem links to its page, `/problems/<id>`. It shows:
 
-- **Status**: the current state in one sentence, how long it has lasted, the recovery time and, for a flapping problem, how often it came back.
-- **Responder**: who is handling it ("Ada is handling it"), or "Nobody is handling it yet". A person or on-call sets it; the timeline records every change. On Home the system's row shows it as "Responder: Ada" under the owner team.
-- **What happened**: what was known when it opened next to what is known now (or when it closed).
+- **Status**: the current state in one sentence, how long it has lasted, the recovery time and, for a problem that goes on and off, how often it came back.
+- **Who handles it**: "You are handling it", "Ada is handling it", or "Nobody is handling it yet". A person or on-call sets it; the timeline records every change. On Home the system's row shows it as "Responder: Ada" under the owner team.
+- **What is affected**: the failing parts, with the value now next to the value when it opened. A closed problem shows **What happened** (when it started and ended) and **What was affected**.
 - **Timeline**: every step, such as opened, passed again, came back and closed.
 - **Linked**: objects linked to it, such as an incident.
-
-With the right access, the header offers **Open incident** (a draft about the affected system, with the problem linked) and **Link to incident** (link it to an open incident). A linked problem's lifecycle shows on the incident timeline as internal updates.
 - **Earlier occurrences**: earlier problems of the same thing.
+
+With the right access, **More actions** offers **Open incident** (a draft about the affected system, with the problem linked) and **Link to incident** (link it to an open incident). A linked problem's lifecycle shows on the incident timeline as internal updates.
 
 ## Responders
 
-A problem can have a **responder**: the one person handling it. Problems itself never picks one; a person or another plugin does, such as on-call, which sets the responder to the person who is on call and later to whoever acknowledges the page. The owning team stays as it is: Home shows both, the team as the owner and the person as "Responder: <name>". On the problem page, people with the **Assign problem responders** capability (Responder level) and read access to the problem see **Assign responder**, **Change responder** and **Clear responder** next to the name; everyone else sees the name only. When a system has several open problems, Home shows the responder of the most severe one (the longest-open on a tie) and adds "+N others" when other people handle its other problems. A deleted user stops being anyone's responder.
+A problem can have a **responder**: the one person handling it. Problems itself never picks one; a person or another plugin does, such as on-call, which sets the responder to the person who is on call and later to whoever acknowledges the page. The owning team stays as it is: Home shows both, the team as the owner and the person as "Responder: <name>". On the problem page, people with the **Assign problem responders** capability (Responder level) and read access to the problem can press **Acknowledge** to say that they are handling it, or choose a colleague with **More actions** > **Assign to someone else**. While somebody handles it, **Change** and **Stop handling it** stand next to the name; everyone else sees the name only. When a system has several open problems, Home shows the responder of the most severe one (the longest-open on a tie) and adds "+N others" when other people handle its other problems. A deleted user stops being anyone's responder.
 
 ## On the system page
 
-A system's **Problems** tab lists what is failing on it right now (open, recovering and flapping problems of every kind you can read) and follows the environment picker. The tab shows only while something is open; its red badge counts the problems.
+A system's **Problems** tab lists what is failing on it right now (every kind you can read) and follows the environment picker. The tab shows only while something is open; its red badge counts the problems.
 
 ## Health check problems
 
@@ -69,8 +69,8 @@ Five automation triggers follow every problem, whatever plugin opened it. In the
 | --- | --- |
 | **Problem opened** (`automation.problem_opened`) | A new problem opens. |
 | **Problem escalated** (`automation.problem_escalated`) | An open problem's severity rises, for example from warning to critical. |
-| **Problem flapping** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
-| **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; passes while it is flapping do not fire it. |
+| **Problem keeps coming back** (`automation.problem_flapping`) | A problem comes back soon after it closed. |
+| **Problem recovered** (`automation.problem_recovered`) | The source passes again and the recovery time starts. It can still fail again before it closes; it does not fire for each pass of a problem that goes on and off. |
 | **Problem resolved** (`automation.problem_resolved`) | The problem stayed healthy for its recovery time and is over. It was called "Problem closed" (`automation.problem_closed`) before 1.0; saved automations were updated automatically. |
 
 They fire even while the problem's notifications are muted (a maintenance window, a suppressing incident). `trigger.payload` carries the problem: `problemId`, `kindId`, `kindLabel`, `title`, `summary`, `severity`, `state`, `systemId` (empty for platform problems), `environmentId`, `href` (the problem page), `openedAt`, `closedAt`, `flapCount`, `occurrence` and `note`. A run is about the problem's system, so a system target narrows the trigger to the systems you pick. Use a filter for the rest:
@@ -85,7 +85,7 @@ Notifications already tell the people who follow a system that its problems open
 
 ## Retention
 
-Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problem settings**. Open, recovering and flapping problems are never deleted. Deleting a system deletes its problems.
+Closed problems are kept for 180 days by default. An admin changes this under **Settings > Platform > Problem settings**. Only closed problems are ever deleted. Deleting a system deletes its problems.
 
 ## Following problems by environment
 

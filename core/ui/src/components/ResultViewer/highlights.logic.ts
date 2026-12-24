@@ -241,11 +241,41 @@ export interface OutcomePresentation {
   detail?: string;
 }
 
-/** The observed value as text with its type ("200 (number)"). */
-function observed(rule: ResultRuleOutcome): string | undefined {
-  if (rule.actual === undefined) return undefined;
+/** The observed value with its type ("200 (number)"), for a rule that compares another type. */
+function observedWithType(rule: ResultRuleOutcome): string | undefined {
   const type = typeWord(rule.actualType);
-  return `${rule.actual}${type ? ` (${type})` : ""}`;
+  return rule.actual === undefined ? undefined : `${rule.actual}${type ? ` (${type})` : ""}`;
+}
+
+/** The check items that failed for one and the same reason. */
+export interface ItemErrorGroup {
+  /** "All 5 requests failed", "GET https://example.com failed". */
+  title: string;
+  message: string;
+  /** The names of the items, when the title counts them. */
+  names: string[];
+}
+
+/**
+ * The items that could not run, once per reason: five requests to a server
+ * that is down are one problem, not five.
+ */
+export function groupItemErrors({
+  itemErrors,
+  itemCount,
+}: {
+  itemErrors: NonNullable<ResultEnvelope["itemErrors"]>;
+  /** How many check items ran, when known: "All 5 requests failed". */
+  itemCount?: number;
+}): ItemErrorGroup[] {
+  return [...Map.groupBy(itemErrors, ({ message }) => message)].map(([message, items]) => {
+    const names = items.map(({ itemLabel }) => itemLabel ?? "An item");
+    if (items.length === 1) return { title: `${names[0]} failed`, message, names: [] };
+    const nouns = new Set(items.map(({ itemNoun }) => itemNoun ?? "check items"));
+    const noun = nouns.size === 1 ? [...nouns][0] : "check items";
+    const count = items.length === itemCount ? `All ${items.length}` : `${items.length}`;
+    return { title: `${count} ${noun} failed`, message, names };
+  });
 }
 
 /**
@@ -254,7 +284,7 @@ function observed(rule: ResultRuleOutcome): string | undefined {
  * one that does not hold is fine, so neither is shown as a plain
  * pass / fail; a member that did not hold inside a passing "Any of" group
  * is not a problem either. Everything else says what was seen in one
- * sentence ("Got 200 (number).") instead of repeating the rule.
+ * sentence ("Got 200.") instead of repeating the rule.
  */
 export function outcomePresentation({
   rule,
@@ -263,7 +293,7 @@ export function outcomePresentation({
   rule: ResultRuleOutcome;
   group?: Pick<ResultGroupOutcome, "mode" | "state">;
 }): OutcomePresentation {
-  const seen = observed(rule);
+  const seen = rule.actual;
   const missing = rule.reason === "notFound";
   if (group?.mode === "none" && !missing && (rule.state === "pass" || rule.state === "fail")) {
     return rule.state === "pass"
@@ -286,7 +316,7 @@ export function outcomePresentation({
     case "fail": {
       if (missing) return { label: "Failed", state: "fail", flagged: true, detail: "Field not present in the result." };
       if (seen && rule.reason === "wrongType") {
-        return { label: "Failed", state: "fail", flagged: true, detail: `Got ${seen}, a different type than the rule compares.` };
+        return { label: "Failed", state: "fail", flagged: true, detail: `Got ${observedWithType(rule)}, a different type than the rule compares.` };
       }
       if (seen) return { label: "Failed", state: "fail", flagged: true, detail: `Got ${seen}.` };
       return { label: "Failed", state: "fail", flagged: true, ...(rule.message ? { detail: rule.message } : {}) };

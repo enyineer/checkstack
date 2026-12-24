@@ -1,35 +1,27 @@
 import { NO_VALUE } from "@checkstack/ui";
 import {
   problemOpenedVerb,
+  problemSeverityLabel,
+  ProblemSeveritySchema,
   type ProblemEventType,
-  type ProblemSeverity,
   type ProblemSummary,
 } from "@checkstack/problems-common";
 
 // Shared with every frontend that lists problems.
-export { problemOpenedVerb, problemStateLabel, problemStateStatus } from "@checkstack/problems-common";
+export {
+  problemOpenedVerb,
+  problemSeverityLabel,
+  problemSeverityStatus,
+  problemStateLabel,
+  problemStateStatus,
+} from "@checkstack/problems-common";
 
-/**
- * One severity scale across problems and notifications: Critical / Warning /
- * Info. A problem's "error" is a failure that needs a person, which reads
- * "Critical" everywhere else in the product.
- */
-const SEVERITY_LABELS: Record<ProblemSeverity, string> = {
-  info: "Info",
-  warning: "Warning",
-  error: "Critical",
-  critical: "Critical",
-};
-
-export function problemSeverityLabel({ severity }: { severity: ProblemSeverity }): string {
-  return SEVERITY_LABELS[severity];
-}
-
+/** Every kind shares these words, so none says "failed", "passed" or "healthy". */
 const EVENT_LABELS: Record<ProblemEventType, string> = {
   opened: "Opened",
-  failing: "Still failing",
-  recovering: "Passed again, recovering",
-  relapsed: "Failed again while recovering",
+  failing: "Came back",
+  recovering: "Recovering",
+  relapsed: "Came back",
   reopened: "Came back",
   escalated: "Got worse",
   deescalated: "Got better",
@@ -38,7 +30,7 @@ const EVENT_LABELS: Record<ProblemEventType, string> = {
   unmuted: "Notifications resumed",
   linked: "Linked",
   unlinked: "Unlinked",
-  responder: "Responder changed",
+  responder: "Responder",
 };
 
 /**
@@ -80,6 +72,51 @@ export function problemEventLabel({
 }): string {
   if (type === "opened" && backfilled) return "First seen";
   return EVENT_LABELS[type];
+}
+
+/**
+ * What one timeline entry says: its label and, only when it adds something, a
+ * note. Entries written by an older release keep their old text in the
+ * database ("Responder: Ada", "Linked: Linked: ...", "warning -> critical"),
+ * so they are read here and said like the new ones.
+ */
+export function problemEventText({
+  event,
+  backfilled,
+  title,
+}: {
+  event: { type: ProblemEventType; note: string | null };
+  backfilled?: boolean;
+  title: string;
+}): { label: string; note?: string } {
+  const label = problemEventLabel({ type: event.type, backfilled });
+  const note = event.note?.trim() ?? "";
+  if (event.type === "responder") {
+    if (note === "" || note === "Responder cleared") return { label: "Nobody is handling it" };
+    const name = /^Responder: (.+)$/.exec(note)?.[1];
+    return { label: name ? `${name} is handling it` : note };
+  }
+  if (event.type === "escalated" || event.type === "deescalated") {
+    return severityChangeText({ label, note });
+  }
+  const said = note.replace(/^(?:Linked: )+/, "");
+  // The opening repeats the title of the page, the closing its own label.
+  const adds = said !== "" && said !== title && said !== label && said !== "Recovered";
+  return adds ? { label, note: said } : { label };
+}
+
+/** "Got worse" with "From Warning to Critical", when the reader sees two different words. */
+function severityChangeText({ label, note }: { label: string; note: string }): {
+  label: string;
+  note?: string;
+} {
+  const match = /^(?:From )?(\w+) (?:->|to) (\w+)$/.exec(note);
+  const from = ProblemSeveritySchema.safeParse(match?.[1]);
+  const to = ProblemSeveritySchema.safeParse(match?.[2]);
+  if (!from.success || !to.success) return note === "" ? { label } : { label, note };
+  const before = problemSeverityLabel({ severity: from.data });
+  const after = problemSeverityLabel({ severity: to.data });
+  return before === after ? { label } : { label, note: `From ${before} to ${after}` };
 }
 
 /** How every surface words a problem's `openedAt`. */
@@ -124,29 +161,27 @@ export function problemLifecycleLine({
 }): string {
   switch (problem.state) {
     case "open": {
-      return "It is failing now.";
+      return "Still open.";
     }
     case "recovering": {
       return problem.closeAt
-        ? `It passed again and closes at ${formatTime(problem.closeAt)} unless it fails again.`
-        : "It passed again and closes soon unless it fails again.";
+        ? `Recovering. Closes at ${formatTime(problem.closeAt)} unless it comes back.`
+        : "Recovering. Closes soon unless it comes back.";
     }
     case "flapping": {
-      const close = problem.closeAt ? ` It closes at ${formatTime(problem.closeAt)} if it stays healthy.` : "";
-      return `It keeps coming back: flapped ${times(problem.flapCount)}.${close}`;
+      const close = problem.closeAt ? ` Closes at ${formatTime(problem.closeAt)} if it does not.` : "";
+      return `It keeps coming back (${times(problem.flapCount)} so far).${close}`;
     }
     case "closed": {
-      const flaps = problem.flapCount > 0 ? ` after flapping ${times(problem.flapCount)}` : "";
-      return problem.closedAt
-        ? `It closed at ${formatTime(problem.closedAt)}${flaps}.`
-        : `It closed${flaps}.`;
+      const flaps = problem.flapCount > 0 ? ` It came back ${times(problem.flapCount)} before that.` : "";
+      return problem.closedAt ? `Closed at ${formatTime(problem.closedAt)}.${flaps}` : `Closed.${flaps}`;
     }
   }
 }
 
 /**
  * The "Recovery time" row. A recovery time of 0 (an automation or a scan
- * closes it explicitly) has no healthy wait, so "0s healthy before it closes"
+ * closes it explicitly) has no wait, so "Closes 0s after it recovered"
  * would be nonsense.
  */
 export function problemRecoveryLine({
@@ -158,12 +193,12 @@ export function problemRecoveryLine({
 }): string {
   return recoveryMs <= 0
     ? "Closes as soon as it is reported fixed"
-    : `${formatDuration(recoveryMs)} healthy before it closes`;
+    : `Closes ${formatDuration(recoveryMs)} after it recovered, unless it comes back`;
 }
 
 /**
- * The "Flapping" row. Only a problem that is still active can still close
- * "after N without failing"; on a closed one that future tense is wrong.
+ * The "On and off" row. Only a problem that is still active can still close
+ * "after N without coming back"; on a closed one that future tense is wrong.
  */
 export function problemFlappingLine({
   problem,
@@ -176,11 +211,10 @@ export function problemFlappingLine({
   formatTime: (value: Date) => string;
   formatDuration: (ms: number) => string;
 }): string {
-  const count = problem.flapCount;
   const since = problem.flapStartedAt ? ` since ${formatTime(problem.flapStartedAt)}` : "";
-  const cameBack = `Came back ${count} time${count === 1 ? "" : "s"}${since}.`;
+  const cameBack = `Came back ${times(problem.flapCount)}${since}.`;
   if (problem.state === "closed") return cameBack;
-  return `${cameBack} It closes after ${formatDuration(stableMs)} without failing; nobody is notified about each return.`;
+  return `${cameBack} It closes after ${formatDuration(stableMs)} without coming back. Nobody is notified about each return.`;
 }
 
 /** Evidence as label/value rows for kinds without their own renderer. */

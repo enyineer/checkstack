@@ -19,7 +19,7 @@ import {
 import {
   verdictsFromGroups,
   groupTone,
-  countGroupsByTone,
+  countTones,
   resolveSystemStatus,
   TRIAGE_TONE_BUCKETS,
 } from "../core/triage-common/src/index.ts";
@@ -328,7 +328,7 @@ describe("one system status on every surface", () => {
     expect(resolveSystemStatus({ issueStatus: group.status })).toBe("degraded");
     // The summary bucket and the dashboard tone agree with the row badge.
     expect(groupTone({ group })).toBe("warn");
-    expect(countGroupsByTone({ groups })).toEqual({ error: 0, warn: 1, info: 0 });
+    expect(countTones({ tones: groups.map((entry) => groupTone({ group: entry })) })).toEqual({ error: 0, warn: 1, info: 0 });
     expect(problemsFromGroups({ groups })[0]?.worstTone).toBe("warn");
     const widgetFrame = buildSystemHealthFrame({ groups, systemCount: 1 }).frame;
     expect(
@@ -507,10 +507,11 @@ describe("one status for a list read and a single read", () => {
     expected: StatusKind;
   }[] = [
     {
+      // Only its own checks or an incident can make a system Down.
       name: "no checks, and a dependency it needs is down",
       systemId: CHECKOUT,
       health: undefined,
-      expected: "down",
+      expected: "degraded",
     },
     {
       name: "healthy checks in a maintenance",

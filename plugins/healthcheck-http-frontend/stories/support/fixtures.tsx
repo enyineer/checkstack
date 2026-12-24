@@ -74,7 +74,7 @@ export const failedTrace = JSON.stringify({
       id: "who_am_i",
       name: "Who am I",
       status: "failed",
-      failure: "statusCode equals 200 failed (it was 401)",
+      failure: "status code should equal 200, but was 401",
       request: { method: "GET", url: "https://api.example.com/api/me", headers: { authorization: "••••••" } },
       response: { statusCode: 401, statusText: "Unauthorized", headers: {}, body: '{"error":"expired"}', bodyBytes: 19 },
       responseTimeMs: 64,

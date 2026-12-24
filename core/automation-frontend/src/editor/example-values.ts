@@ -9,7 +9,7 @@ import type { VariableNode } from "@checkstack/ui";
 /**
  * Example values for the variable picker. Real values come from the run the
  * author picked as example data (the latest run by default; the backend
- * redacts them); an automation that never ran, or the "Schema example"
+ * redacts them); an automation that never ran, or the "Made-up example"
  * choice, gets values built from its triggers' payload schemas and says so.
  */
 
@@ -123,13 +123,13 @@ export function exampleShortLabel({ values }: { values: ExampleValues }): string
       return "picked run";
     }
     case "schema": {
-      return "schema example";
+      return "made-up example";
     }
   }
 }
 
 export const SCHEMA_EXAMPLE_LABEL =
-  "built from the trigger's schema (not real data)";
+  "made-up values, not real data";
 
 /** Merge the schema samples of every trigger the automation subscribes to. */
 export function schemaExamples({

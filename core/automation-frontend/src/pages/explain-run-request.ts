@@ -1,5 +1,13 @@
-import type { RunExplanation } from "@checkstack/automation-common";
+import {
+  explanationToString,
+  type ExplanationText,
+  type RunExplanation,
+} from "@checkstack/automation-common";
+import { formatDateTime } from "@checkstack/ui";
 import type { AssistantRequest } from "@checkstack/ai-frontend";
+
+const plain = (text: ExplanationText) =>
+  explanationToString({ text, formatTime: (time) => formatDateTime(time) });
 
 /** Plain-text rendering of an explanation, for the assistant's context. */
 export function explanationToText({
@@ -9,19 +17,20 @@ export function explanationToText({
 }): string {
   const lines = [explanation.headline];
   for (const item of explanation.items) {
-    lines.push(`- [${item.tone}] ${item.title}`);
-    if (item.detail) lines.push(`  ${item.detail}`);
+    lines.push(`- [${item.tone}] ${plain(item.titleParts ?? item.title)}`);
+    if (item.detail) lines.push(`  ${plain(item.detailParts ?? item.detail)}`);
     for (const clause of item.clauses ?? []) {
       const indent = "  ".repeat((clause.depth ?? 0) + 1);
       const values = [
-        clause.actual === undefined ? undefined : `actual ${clause.actual}`,
-        clause.expected === undefined ? undefined : `expected ${clause.expected}`,
+        clause.actual === undefined ? undefined : `was ${clause.actual}`,
+        clause.expected === undefined ? undefined : `needed ${clause.expected}`,
       ].filter((v) => v !== undefined);
       lines.push(
-        `${indent}${clause.passed === false ? "fails" : clause.passed ? "holds" : "?"}: ${clause.expression}${values.length === 0 ? "" : ` (${values.join(", ")})`}`,
+        `${indent}${clause.passed === false ? "no" : clause.passed ? "yes" : "?"}: ${clause.expression}${values.length === 0 ? "" : ` (${values.join(", ")})`}`,
       );
-      if (clause.detail) lines.push(`${indent}  ${clause.detail}`);
+      if (clause.detail) lines.push(`${indent}  ${plain(clause.detailParts ?? clause.detail)}`);
     }
+    if (item.error) lines.push(`  error: ${item.error}`);
     if (item.suggestion) lines.push(`  try: ${item.suggestion}`);
   }
   return lines.join("\n");

@@ -11,7 +11,7 @@ import {
   anomalyCollapseKey,
   anomalyDirectionWord,
   anomalyFieldPhrase,
-  describeAnomalyObservation,
+  describeAnomalyReading,
   parseFieldPath,
   type metricAnomalyProblem,
 } from "@checkstack/anomaly-common";
@@ -86,7 +86,7 @@ export function anomalyProblemReport({
     kind: anomalyKind,
     direction: anomalyDirectionWord({ observed: observedValue, baseline: baselineMean }),
   });
-  const observation = describeAnomalyObservation({
+  const observation = describeAnomalyReading({
     fieldPath,
     observedValue,
     baselineValue: baselineMean,

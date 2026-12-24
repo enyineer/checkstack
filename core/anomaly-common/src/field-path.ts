@@ -97,9 +97,8 @@ export function fieldUnitOf({ fieldPath }: { fieldPath: string }): string {
 }
 
 /** Round to at most 2 decimals (whole numbers from 100 up), no trailing zeros. */
-function roundNumber({ value }: { value: number }): string {
-  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100;
-  return String(rounded);
+export function roundAnomalyValue({ value }: { value: number }): number {
+  return Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 100) / 100;
 }
 
 /** A value as a person reads it: "720 ms", "5.8 s", rounded, with the field's unit when known. */
@@ -116,7 +115,7 @@ export function formatAnomalyValue({
   const unit = fieldUnitOf({ fieldPath });
   if (unit === "ms") return formatDuration({ ms: numeric, fractional: true });
   if (unit === "s") return formatDuration({ ms: numeric * 1000, fractional: true });
-  const text = roundNumber({ value: numeric });
+  const text = String(roundAnomalyValue({ value: numeric }));
   return unit ? `${text} ${unit}` : text;
 }
 
@@ -156,21 +155,6 @@ export function describeAnomalyReading({
   const observed = formatAnomalyValue({ fieldPath, value: observedValue });
   if (baselineValue === null || baselineValue === undefined) return observed;
   return `${observed}, usually about ${formatAnomalyValue({ fieldPath, value: baselineValue })}`;
-}
-
-/** "observed 412 ms vs normal 300 ms"; just the observation when no baseline is known. */
-export function describeAnomalyObservation({
-  fieldPath,
-  observedValue,
-  baselineValue,
-}: {
-  fieldPath: string;
-  observedValue: string | number | boolean;
-  baselineValue: number | null | undefined;
-}): string {
-  const observed = `observed ${formatAnomalyValue({ fieldPath, value: observedValue })}`;
-  if (baselineValue === null || baselineValue === undefined) return observed;
-  return `${observed} vs normal ${formatAnomalyValue({ fieldPath, value: baselineValue })}`;
 }
 
 /** One field's human phrase: "Response time above normal", "Success rate drifting down". */

@@ -102,11 +102,11 @@ describe("sentences", () => {
         provision: "one",
       }),
     ).toBe(
-      "This run's system in environment Production, except 1 system is in maintenance · for 10 min · no system: stop the run",
+      "This run's system in environment Production, except 1 system is in maintenance, if it lasts 10 minutes; stops the run without a system",
     );
     expect(
       subjectConditionSentence({ condition: condition({ ifNoSubject: "pass" }), label, provision: "one" }),
-    ).toBe("This run's system is in maintenance · no system: pass");
+    ).toBe("This run's system is in maintenance, or the run has no system");
   });
 
   it("the preview chip says it resolves when the automation runs", () => {
@@ -228,10 +228,10 @@ describe("subjectAvailability (order-aware, shared with the backend warning)", (
 describe("set_subject step summary", () => {
   it("summarizes from and systems", () => {
     expect(summarizeAction({ set_subject: { from: "{{ artifacts.mirror.incident }}" } })).toBe(
-      "this run's system ← artifacts.mirror.incident",
+      "Makes the run about the system of an earlier step",
     );
     expect(summarizeAction({ set_subject: { systems: ["a", "b"], mode: "add" } })).toBe(
-      "add to this run's systems ← 2 systems",
+      "Makes the run also about 2 systems",
     );
   });
 });

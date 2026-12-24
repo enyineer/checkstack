@@ -25,6 +25,7 @@ const emptyIssues: GetIssuesOutput = {
   checkedSources: [],
   earlySignals: null,
   outsideScope: null,
+  spanningIssues: [],
   inaccessibleSources: [],
   failedSources: [],
   sourceLabels: {},

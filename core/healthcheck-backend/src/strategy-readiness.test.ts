@@ -8,8 +8,8 @@ describe("readStrategyReadiness", () => {
 
   it("passes a sync or async verdict through", async () => {
     expect(
-      await readStrategyReadiness({ strategy: { readiness: () => ({ ready: false, reason: "no browser" }) } }),
-    ).toEqual({ ready: false, reason: "no browser" });
+      await readStrategyReadiness({ strategy: { readiness: () => ({ ready: false, reason: "no browser", code: "missing", needs: "browser" }) } }),
+    ).toEqual({ ready: false, reason: "no browser", code: "missing", needs: "browser" });
     expect(await readStrategyReadiness({ strategy: { readiness: async () => ({ ready: true }) } })).toEqual({
       ready: true,
     });
@@ -24,6 +24,6 @@ describe("readStrategyReadiness", () => {
           },
         },
       }),
-    ).toEqual({ ready: false, reason: "probe exploded" });
+    ).toEqual({ ready: false, code: "failed", reason: "probe exploded" });
   });
 });

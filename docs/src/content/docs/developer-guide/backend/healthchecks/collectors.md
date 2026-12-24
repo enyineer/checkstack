@@ -228,7 +228,7 @@ Collectors inherit the shared `RegistryDefinition` metadata (`docsUrl`, `order`,
 
 ## Multi-step collectors
 
-A collector that carries its own checks (the HTTP flow keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Three optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
+A collector that carries its own checks (the multi-step HTTP request keeps assertions on each step) can derive rules from its config instead of asking the user to repeat them. Three optional members of `CollectorStrategy` support this; all are used by `healthcheck-http.flow`.
 
 ```ts
 class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult, typeof fields> {
@@ -255,6 +255,8 @@ class MyFlowCollector implements CollectorStrategy<MyClient, MyConfig, MyResult,
   // ... the required members of a collector
 }
 ```
+
+A collector whose result means something without any rule of the user (a push ping reports success or failure itself) sets `defaultRulesWhenUnruled = true`: an entry without rules is then graded by the `defaults` of its result contract. `decidingRules` in `@checkstack/healthcheck-common` is the one place that combines derived, written and default rules, for a run, for **Test now** and for the editor's live grading, so the three cannot disagree.
 
 A result field that exists only for rules to read (raw per-step responses) is declared `x-ephemeral` (never stored) and `x-uncaptured` (not shown in the run capture). `x-uncaptured` without `x-ephemeral` is rejected by a guard test, because it would store the raw field.
 

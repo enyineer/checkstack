@@ -39,7 +39,7 @@ export const automationCapabilities = defineCapabilities({
     manageSettings: {
       title: "Manage automation settings",
       description:
-        "Change instance-wide automation settings, such as how long finished runs and their artifacts are kept.",
+        "Change instance-wide automation settings, such as how long finished runs and their results are kept.",
       level: "admin",
       rules: [automationSettingsAccess],
     },

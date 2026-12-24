@@ -52,22 +52,22 @@ import {
 
 const dependencyCreatedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
 const dependencyUpdatedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
   impactType: ImpactTypeSchema,
 });
 
 const dependencyDeletedPayloadSchema = z.object({
   dependencyId: z.string(),
-  sourceSystemId: z.string(),
-  targetSystemId: z.string(),
+  sourceSystemId: entityRef("catalog.system"),
+  targetSystemId: entityRef("catalog.system"),
 });
 
 const dependencyImpactPropagatedPayloadSchema = z.object({
@@ -93,7 +93,7 @@ export const dependencyCreatedTrigger = defineEntityTrigger({
   entity: dependencyEdgeEntity,
   id: "created",
   label: "Dependency created",
-  description: "Fires when a new dependency edge is added between two systems",
+  description: "Starts when somebody adds a dependency between two systems",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyCreatedPayloadSchema,
@@ -107,7 +107,7 @@ export const dependencyUpdatedTrigger = defineEntityTrigger({
   id: "updated",
   label: "Dependency updated",
   description:
-    "Fires when an existing dependency's reactive state changes (impact type, source, target, or transitivity). A label-only edit does not fire this trigger.",
+    "Starts when a dependency changes: how bad it is, which systems it connects, or whether it passes on. A new label alone does not start it.",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyUpdatedPayloadSchema,
@@ -120,7 +120,7 @@ export const dependencyDeletedTrigger = defineEntityTrigger({
   entity: dependencyEdgeEntity,
   id: "deleted",
   label: "Dependency deleted",
-  description: "Fires when a dependency edge is removed",
+  description: "Starts when somebody deletes a dependency",
   category: "Dependencies",
   icon: "Network",
   payloadSchema: dependencyDeletedPayloadSchema,
@@ -248,7 +248,7 @@ const dependencyArtifactSchema = z.object({
 export const dependencyArtifactType = defineArtifactType({
   id: "edge",
   label: "Dependency edge",
-  description: "Source → target edge produced or removed by an automation",
+  description: "A dependency that a step added or deleted",
   schema: dependencyArtifactSchema,
 });
 
@@ -293,7 +293,7 @@ export function createDependencyActions(
   const createAction = defineAction({
     id: "create",
     label: "Create dependency",
-    description: "Add a dependency edge between two systems",
+    description: "Adds a dependency between two systems",
     category: "Dependencies",
     icon: "Network",
     config: new Versioned({
@@ -379,7 +379,7 @@ export function createDependencyActions(
   const removeAction = defineAction({
     id: "remove",
     label: "Remove dependency",
-    description: "Delete a dependency edge by id",
+    description: "Deletes a dependency between two systems",
     category: "Dependencies",
     icon: "Network",
     config: new Versioned({

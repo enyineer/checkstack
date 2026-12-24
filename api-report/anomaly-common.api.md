@@ -385,11 +385,6 @@ function computeStdDev(values: number[], mean?: number): number
 function computeThresholds(mean: number, stdDev: number, direction: AnomalyDirection, sensitivity?: number): Thresholds
 ```
 
-### describeAnomalyObservation
-```ts
-function describeAnomalyObservation({ fieldPath, observedValue, baselineValue, }: { fieldPath: string; observedValue: string | number | boolean; baselineValue: number | null | undefined; }): string
-```
-
 ### describeAnomalyReading
 ```ts
 function describeAnomalyReading({ fieldPath, observedValue, baselineValue, }: { fieldPath: string; observedValue: string | number | boolean; baselineValue: number | null | undefined; }): string
@@ -398,6 +393,11 @@ function describeAnomalyReading({ fieldPath, observedValue, baselineValue, }: { 
 ### detectDrift
 ```ts
 function detectDrift({ slope, stdDev, sampleCount, direction, sensitivity, threshold, mean, minAbsoluteDelta, minRelativeDelta, }: DriftDetectionInput): DriftDetectionResult
+```
+
+### fieldUnitOf
+```ts
+function fieldUnitOf({ fieldPath }: { fieldPath: string; }): string
 ```
 
 ### formatAnomalyValue
@@ -448,6 +448,11 @@ const pluginMetadata: { pluginId: string; title: string; }
 ### resolveEffectiveConfig
 ```ts
 function resolveEffectiveConfig(path: string, templateConfig?: AnomalySettings, assignmentConfig?: Partial<AnomalySettings>, schemaDefaults?: SchemaDefaults): EffectiveConfig
+```
+
+### roundAnomalyValue
+```ts
+function roundAnomalyValue({ value }: { value: number; }): number
 ```
 
 ### sensitivityFromMultiplier

@@ -22,7 +22,7 @@ From left to right:
 - **Environment** limits pages to one environment, such as production. The organization can set a default environment, and you can pick **Make this my default** in the picker to use your own.
 - **Time range** appears on pages that show data over time, such as a dashboard. It includes the auto-refresh interval.
 - **Assistant** opens the AI assistant beside the page (`Ctrl+J` / `Cmd+J`). It knows which page you are on, so you can ask "is anything wrong here?" without naming the system. A line above the message box shows the page it will send; click the cross to stop sending it. **Open full view** continues the conversation at `/assistant`. An open side panel (the Assistant or the tour) stays open as you move between pages, until you close it.
-- The **bell** opens your notifications, and your **avatar** opens the account menu: **Settings**, a **Help** group (**Open the tour** and **Documentation**), **About this installation** and **Sign out**. The name and email at the top of the menu link to your profile. Notification preferences and appearance are pages under Settings > Personal.
+- The **bell** opens your notifications, and your **avatar** opens the account menu: **Settings**, a **Help** group (**Take the tour** and **Documentation**), **About this installation** and **Sign out**. The name and email at the top of the menu link to your profile. Notification preferences and appearance are pages under Settings > Personal.
 
 The environment and time range are part of the page URL, so a link you share opens with the same selection. They also follow you: pick "Last 6 hours" on one dashboard and the next page that uses a time range starts there too.
 

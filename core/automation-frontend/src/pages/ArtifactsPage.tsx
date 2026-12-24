@@ -1,7 +1,7 @@
 import React from "react";
 import { useAutomationCrumbLabel } from "./automation-crumb";
-import { Link, useParams, useSearchParams } from "react-router";
-import { ChevronLeft, Package, X } from "lucide-react";
+import { useParams, useSearchParams } from "react-router";
+import { Package, X } from "lucide-react";
 import {
   isObjectMissing,
   accessApiRef,
@@ -25,10 +25,8 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   EmptyState,
   Label,
-  LoadingSpinner,
   PageLayout,
   QueryErrorState,
   Select,
@@ -36,9 +34,11 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SegmentedControl,
+  LoadingSkeleton,
   linkClass,
 } from "@checkstack/ui";
-import { StateFilterGroup } from "../components/StateFilterGroup";
+import { AutomationTabs } from "../components/AutomationTabs";
 import { ArtifactsTable } from "../components/ArtifactsTable";
 import {
   ARTIFACT_STATE_OPTIONS,
@@ -46,6 +46,7 @@ import {
   artifactTypeOptions,
   artifactsPageInput,
   distinctArtifactKeys,
+  isOpaqueId,
   mergeArtifactPages,
   nextArtifactsCursor,
   parseArtifactFilters,
@@ -54,7 +55,7 @@ import {
 } from "./artifacts.logic";
 import { useEntityLinks } from "./use-entity-links";
 
-/** Docs section explaining artifacts and where they are shown. */
+/** Docs section explaining results and where they are shown. */
 const ARTIFACTS_DOCS_HREF = docsPath({ slug: APP_DOC_SLUGS.automations, anchor: "where-to-see-the-results" });
 
 /** Select value for "every type" (Radix Select has no empty value). */
@@ -63,8 +64,8 @@ const ALL_TYPES = "__all__";
 const TYPE_FILTER_ID = "artifact-type-filter";
 
 /**
- * The automation's Artifacts tab: the records its steps produced (incidents
- * opened, Jira issues filed, ...), newest first. Filtered by state (open by
+ * The Results tab of one automation: what its steps created (incidents opened,
+ * Jira issues filed, ...), newest first. Filtered by state (open by
  * default) and type, keyset-paged with "Load more". Filters live in the URL,
  * so the system page can link to "this automation's records for this system".
  */
@@ -142,7 +143,7 @@ const ArtifactsPageContent: React.FC = () => {
 
   const typeOptions = React.useMemo(() => artifactTypeOptions({ types }), [types]);
   const keyLabel = filters.key
-    ? (entityLinks[filters.key]?.label ?? filters.key)
+    ? (entityLinks[filters.key]?.label ?? (isOpaqueId(filters.key) ? "one item" : filters.key))
     : undefined;
   const filtered = filters.state !== "open" || !!filters.type || !!filters.key;
 
@@ -157,34 +158,21 @@ const ArtifactsPageContent: React.FC = () => {
 
   return (
     <PageLayout
-      title={
-        automation
-          ? `${automation.name} - artifacts`
-          : "Artifacts"
-      }
-      subtitle="Records this automation's steps produced."
+      title="Results"
+      subtitle="Things this automation created, such as an incident or a Jira issue."
       loading={access.loading}
       allowed={access.allowed}
-      actions={
-        automationId && (
-          <Button variant="secondary" size="sm" asChild>
-            <Link to={resolveRoute(automationRoutes.routes.edit, { automationId })}>
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              Back to automation
-            </Link>
-          </Button>
-        )
-      }
     >
+      {automationId && <AutomationTabs automationId={automationId} value="artifacts" />}
       <Card>
-        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-          <CardTitle className="text-base">Artifacts</CardTitle>
+        <CardHeader className="flex flex-col gap-3 border-b sm:flex-row sm:flex-wrap sm:items-end">
           <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
             <div className="flex flex-col gap-1">
               <span aria-hidden="true" className="text-xs text-muted-foreground">
                 State
               </span>
-              <StateFilterGroup<ArtifactStateFilter>
+              <SegmentedControl<ArtifactStateFilter>
+                size="sm"
                 ariaLabel="State"
                 options={ARTIFACT_STATE_OPTIONS}
                 value={filters.state}
@@ -222,9 +210,9 @@ const ArtifactsPageContent: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 onClick={() => setFilters({ ...filters, key: undefined })}
-                aria-label={`Clear the key filter ${keyLabel ?? ""}`.trim()}
+                aria-label={`Show results about everything, not only ${keyLabel ?? ""}`.trim()}
               >
-                Key: {keyLabel}
+                About {keyLabel}
                 <X className="ml-1 h-3.5 w-3.5" aria-hidden="true" />
               </Button>
             )}
@@ -234,13 +222,14 @@ const ArtifactsPageContent: React.FC = () => {
           {artifactsQuery.state === "denied" ||
           artifactsQuery.state === "idle" ? null : artifactsQuery.state ===
             "loading" ? (
-            <div className="flex justify-center p-6">
-              <LoadingSpinner />
+            <div className="p-4">
+              <LoadingSkeleton kind="table" />
             </div>
           ) : artifactsQuery.state === "error" ? (
             <div className="p-4">
               <QueryErrorState
                 error={artifactsQuery.error}
+                resource="the results"
                 onRetry={() => void artifactsQuery.refetch()}
               />
             </div>
@@ -249,11 +238,11 @@ const ArtifactsPageContent: React.FC = () => {
               {filtered ? (
                 <EmptyState
                   icon={<Package className="h-8 w-8 text-muted-foreground" />}
-                  title="No artifacts match these filters"
+                  title="No results match these filters"
                   description="Try another state or type."
                   actions={
                     <Button variant="secondary" onClick={() => setFilters({ state: "open" })}>
-                      Show open artifacts
+                      Show open results
                     </Button>
                   }
                 />
@@ -262,23 +251,21 @@ const ArtifactsPageContent: React.FC = () => {
                   icon={<Package className="h-8 w-8 text-muted-foreground" />}
                   title={
                     artifactsQuery.scope === "visible"
-                      ? "No open artifacts you can see"
-                      : "No open artifacts"
+                      ? "No open results you can see"
+                      : "No open results"
                   }
                   description={
                     <>
-                      Artifacts are the records this automation&apos;s steps
-                      produce, such as an incident it opened or a Jira issue it
-                      filed. Each belongs to a system (or another item) and
-                      stays open until it is resolved or a Close artifact step
-                      closes it.{" "}
+                      When a step opens an incident or files a Jira issue, it
+                      is listed here. It stays open until it is resolved or a
+                      &quot;Close a result&quot; step closes it.{" "}
                       <a
                         href={ARTIFACTS_DOCS_HREF}
                         target="_blank"
                         rel="noreferrer"
                         className={linkClass}
                       >
-                        Learn more about artifacts
+                        Learn more about results
                       </a>
                     </>
                   }

@@ -31,6 +31,7 @@ export {
   type SectionCardProps,
   SectionCardRow,
   type SectionCardRowProps,
+  ShowMoreRow,
   SectionCardSkeleton,
   SectionCardSkeletonRows,
   SectionCardSubheading,
@@ -137,6 +138,8 @@ export {
   selectedFacetValue,
   serializeTableFilters,
   tableMinWidth,
+  shortSystemNames,
+  systemsColumn,
   teamColumn,
   timeColumn,
 } from "./components/DataTable";
@@ -184,6 +187,7 @@ export type {
   FieldHelpContent,
 } from "./components/FieldHelp.logic";
 export * from "./components/Toggle";
+export { findFieldElement } from "./components/field-element";
 export * from "./components/HoverFlyout";
 export * from "./components/Checkbox";
 export * from "./components/Alert";
@@ -246,6 +250,7 @@ export {
   EditorSection,
   type EditorSectionDef,
   EditorSectionIndex,
+  EditorSectionJump,
   type EditorSectionIndexProps,
   type EditorSectionProps,
   editorSectionAnchor,
@@ -419,7 +424,6 @@ export {
   type PanelFrame,
   STEP_SELECTED_CLASS,
   StepBadge,
-  type StepBadgeDescription,
   type StepBadgeProps,
   StepList,
   type StepListController,
@@ -440,7 +444,6 @@ export {
   type StepTypePickerTab,
   StepVariablesPanel,
   type StepVariablesPanelProps,
-  describeStepBadge,
   displayOrderOf,
   groupStepTypeOptions,
   matchesStepTypeQuery,
@@ -504,6 +507,8 @@ export {
   ErrorDetailsProvider,
 } from "./components/errorDetails";
 export * from "./components/LoadingSkeleton";
+export { EventDetailLayout, type EventDetailLayoutProps } from "./components/EventDetailLayout";
+export { MetaLine, type MetaLineProps } from "./components/MetaLine";
 export {
   DEFAULT_STATE_FOOTPRINT,
   type StateFootprint,
@@ -679,6 +684,7 @@ export {
   ResourcePicker,
   type ResourcePickerProps,
   type SelectedResource,
+  resolveLocalResources,
   searchLocalResources,
   useLocalResourceSource,
 } from "./components/ResourcePicker";
@@ -693,7 +699,6 @@ export {
 } from "./tokens/color";
 export * from "./components/FactList";
 export {
-  SHELL_STICKY_TOP_CLASS,
   type ShellScrollDocument,
   type ShellScrollMetrics,
   getShellScrollElement,

@@ -3,39 +3,9 @@ import type { MaintenanceStatus } from "@checkstack/maintenance-common";
 /**
  * Pure, DOM-free helpers for the maintenance config page list.
  *
- * `summarizeSystemNames` renders the affected-systems cell, and `canComplete`
- * gates the "Mark complete" action. Both are kept here so their truncation and
- * status branches are testable without rendering the page.
+ * `canComplete` gates the "Mark complete" action; it is kept here so its status
+ * branches are testable without rendering the page.
  */
-
-/** The minimal system shape the summary needs (id for lookup, name to show). */
-export interface NamedSystem {
-  id: string;
-  name: string;
-}
-
-/**
- * Summarize affected system names for a maintenance row. Shows up to three
- * names (resolving each id against `systems`; an id the caller may not read
- * shows as "A system you can't see", the shared `HIDDEN_SYSTEM_LABEL` wording,
- * kept literal here so this module stays DOM-free) and appends a `+N more` token when the list is longer. Returns a
- * comma-separated string.
- */
-export function summarizeSystemNames({
-  systemIds,
-  systems,
-}: {
-  systemIds: string[];
-  systems: NamedSystem[];
-}): string {
-  const names = systemIds
-    .map((id) => systems.find((s) => s.id === id)?.name ?? "A system you can't see")
-    .slice(0, 3);
-  if (systemIds.length > 3) {
-    names.push(`+${systemIds.length - 3} more`);
-  }
-  return names.join(", ");
-}
 
 /**
  * Can a maintenance in this status still be marked complete? Only windows that

@@ -127,13 +127,13 @@ export const openIncidentOnSustainedOutage = defineAutomationTemplate({
 
 export const openIncidentOnFlapping = defineAutomationTemplate({
   id: "open-incident-on-flapping",
-  label: "Open an incident when a system flaps",
+  label: "Open an incident when a system keeps failing",
   description:
-    "Opens an incident when a system you pick turns unhealthy or degraded 3 times within an hour, so an unstable system gets attention even when each outage is short. Opens at most one per system while it keeps flapping.",
+    "Opens an incident when a system you pick turns unhealthy or degraded 3 times within an hour, so an unstable system gets attention even when each outage is short. Opens at most one per system while this goes on.",
   category: "Incident response",
   icon: "Activity",
   definition: {
-    name: "Open an incident when a system flaps",
+    name: "Open an incident when a system keeps failing",
     description:
       "Counts the times each system stops being healthy and opens one incident when it happens 3 times within 60 minutes.",
     triggers: [
@@ -158,7 +158,7 @@ export const openIncidentOnFlapping = defineAutomationTemplate({
         id: "open_incident",
         action: INCIDENT_CREATE,
         config: {
-          title: "{{ trigger.payload.systemName | default(trigger.payload.systemId) }} is flapping",
+          title: "{{ trigger.payload.systemName | default(trigger.payload.systemId) }} keeps failing",
           description:
             "Opened automatically: the system stopped being healthy 3 times within an hour.",
           severity: "minor",

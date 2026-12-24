@@ -1,41 +1,40 @@
+import type { ClauseDraft } from "./draft";
 import {
   evaluateBoolean,
   parseCondition,
   type FilterRegistry,
   type TemplateContext,
 } from "@checkstack/template-engine";
-import { extractErrorMessage, formatDuration } from "@checkstack/common";
+import { countLabel, extractErrorMessage, formatDuration } from "@checkstack/common";
 import {
+  explain,
   isSubjectTarget,
+  joinExplanation,
   type Condition,
-  type ExplanationClause,
+  type ExplanationText,
   type NumericStateCondition,
   type OutcomeCondition,
   type StateCondition,
   type TimeCondition,
 } from "@checkstack/automation-common";
 import { classifyCondition } from "../dispatch/condition";
+import { stateWord } from "../outcomes/outcome-conditions";
 import { inspectOutcomeCondition } from "../outcomes/outcome-condition-inspect";
 import {
   inspectNumericStateCondition,
   inspectStateCondition,
   inspectTimeCondition,
 } from "../dispatch/structured-conditions";
-import { describeValue, explainFilter } from "./explain-filter";
-import { formatInstant } from "./format-instant";
+import { describeValue, explainFilter, readableExpression, readableValue } from "./explain-filter";
+import { noNames, type ReaderName } from "./reader-names";
 
-/**
- * The clock a `time` condition is explained against. `label` says in words
- * which moment it is ("now", "when the step ran"), so the reader knows why
- * the verdict may differ from what they see on their own clock.
- */
+/** The clock a `time` condition is explained against. */
 export interface ExplainClock {
   now: Date;
-  label: string;
   /**
    * When the check is known to have happened somewhere in `[now, until]`
    * (a step's start and finish), a time verdict that differs at `until`
-   * is called out: the window edge fell while the step ran.
+   * is called out: the time window began or ended while the step ran.
    */
   until?: Date;
 }
@@ -49,13 +48,13 @@ export interface ConditionExplanation {
    * Every part in document order. `depth` nests them: a part belongs to the
    * closest earlier part with a smaller depth (all / any / not heads).
    */
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 interface Node {
   passed: boolean | undefined;
   error?: string;
-  clauses: ExplanationClause[];
+  clauses: ClauseDraft[];
 }
 
 interface ExplainContext {
@@ -63,6 +62,7 @@ interface ExplainContext {
   filters: FilterRegistry;
   clock: ExplainClock;
   healthNote?: string;
+  names: ReaderName;
 }
 
 const MAX_ACTUAL = 200;
@@ -82,6 +82,7 @@ export function explainCondition({
   filters,
   clock,
   healthNote,
+  names = noNames,
 }: {
   condition: Condition;
   scope: Record<string, unknown>;
@@ -93,11 +94,13 @@ export function explainCondition({
    * what the run saw or a live read.
    */
   healthNote?: string;
+  /** Names of the systems a part mentions, as the reader may see them. */
+  names?: ReaderName;
 }): ConditionExplanation {
   return explainNode({
     condition,
     depth: 0,
-    ctx: { scope: scope as TemplateContext, filters, clock, healthNote },
+    ctx: { scope: scope as TemplateContext, filters, clock, healthNote, names },
   });
 }
 
@@ -127,15 +130,8 @@ function explainNode({
         error: child.error,
         clauses: [
           {
-            expression: "Not: the part below must NOT hold",
+            expression: "This must not be the case",
             passed,
-            actual:
-              child.passed === undefined
-                ? "it could not be evaluated"
-                : child.passed
-                  ? "it holds"
-                  : "it does not hold",
-            expected: "it does not hold",
             depth,
           },
           ...child.clauses,
@@ -198,12 +194,9 @@ function explainGroup({
     clauses: [
       {
         expression:
-          kind === "and"
-            ? "All of these must hold"
-            : "At least one of these must hold",
+          kind === "and" ? "All of these" : "At least one of these",
         passed: verdict.passed,
-        actual: `${holding} of ${nodes.length} hold`,
-        expected: kind === "and" ? `${nodes.length} of ${nodes.length}` : "at least 1",
+        actual: `${holding} of ${nodes.length}`,
         depth,
       },
       ...nodes.flatMap((n) => n.clauses),
@@ -235,6 +228,7 @@ function explainText({
     filter: expression,
     scope: ctx.scope as Record<string, unknown>,
     filters: ctx.filters,
+    names: ctx.names,
   }).clauses;
   if (parts.length <= 1) {
     return {
@@ -242,7 +236,7 @@ function explainText({
       error,
       clauses: [
         {
-          expression,
+          ...readableExpression({ expression, names: ctx.names }),
           passed,
           actual: parts[0]?.actual,
           error,
@@ -260,7 +254,7 @@ function explainText({
     passed,
     error,
     clauses: [
-      { expression, passed, error, depth },
+      { expression: "All of these", passed, error, depth },
       ...parts.map((part) => ({ ...part, depth: depth + 1 })),
     ],
   };
@@ -276,14 +270,14 @@ function explainNumeric({
   ctx: ExplainContext;
 }): Node {
   const { value, above, below } = condition.numeric_state;
-  const subject = typeof value === "number" ? String(value) : value;
+  const subject = typeof value === "number" ? String(value) : readableValue(value);
   const expected = describeBounds({ above, below });
   const expression = `${subject} is ${expected}`;
   try {
     const outcome = inspectNumericStateCondition(condition, ctx.scope, ctx.filters);
     const actual =
       outcome.value === null
-        ? `${shorten(describeValue(outcome.raw))} (not a number, so it never matches)`
+        ? `${shorten(describeValue(outcome.raw))} (not a number, so this is never the case)`
         : String(outcome.value);
     const detail =
       typeof value === "string" && /\bhealth\./.test(value)
@@ -292,7 +286,7 @@ function explainNumeric({
     return {
       passed: outcome.passed,
       clauses: [
-        { expression, passed: outcome.passed, actual, expected, detail, depth },
+        { expression, passed: outcome.passed, actual, detail, depth },
       ],
     };
   } catch (error_) {
@@ -300,7 +294,7 @@ function explainNumeric({
     return {
       passed: undefined,
       error,
-      clauses: [{ expression, expected, error, depth }],
+      clauses: [{ expression, error, depth }],
     };
   }
 }
@@ -317,7 +311,7 @@ function describeBounds({
   }
   if (above !== undefined) return `above ${above}`;
   if (below !== undefined) return `below ${below}`;
-  return "within no bounds (never matches)";
+  return "within no limits, so this is never the case";
 }
 
 function explainTime({
@@ -348,10 +342,10 @@ function explainTime({
   const actual = `${WEEKDAYS[outcome.weekday]} ${formatHhmm(outcome.minutes)} (${outcome.timezone})`;
   const reason =
     outcome.failedOn === "weekday"
-      ? " The weekday is not allowed."
+      ? "This day of the week is not one of them."
       : outcome.failedOn === "window"
-        ? " The time is outside the window."
-        : "";
+        ? "It was outside this time."
+        : undefined;
   return {
     passed: outcome.passed,
     clauses: [
@@ -359,8 +353,11 @@ function explainTime({
         expression: `Time is ${expected}`,
         passed: outcome.passed,
         actual,
-        expected,
-        detail: `Checked against ${ctx.clock.label} (${formatInstant({ date: ctx.clock.now })}), read in the ${outcome.timezone} timezone.${reason}${edgeNote({ condition, clock: ctx.clock, passed: outcome.passed })}`,
+        detail: joinExplanation([
+          explain`Checked at ${ctx.clock.now}.`,
+          reason,
+          edgeNote({ condition, clock: ctx.clock, passed: outcome.passed }),
+        ]),
         depth,
       },
     ],
@@ -380,11 +377,11 @@ function edgeNote({
   condition: TimeCondition;
   clock: ExplainClock;
   passed: boolean;
-}): string {
-  if (!clock.until) return "";
+}): ExplanationText | undefined {
+  if (!clock.until) return undefined;
   const later = inspectTimeCondition(condition, clock.until);
-  if (later.passed === passed) return "";
-  return ` A window edge fell while the step ran: at ${formatInstant({ date: clock.until })} (${WEEKDAYS[later.weekday]} ${formatHhmm(later.minutes)}) it ${later.passed ? "holds" : "does not hold"}, so the recorded verdict may come from either side of it.`;
+  if (later.passed === passed) return undefined;
+  return explain`This time ${later.passed ? "began" : "ended"} while the step ran, so at ${clock.until} the answer was already ${later.passed ? "yes" : "no"}.`;
 }
 
 function explainState({
@@ -402,28 +399,28 @@ function explainState({
     outcome.requiredMs === undefined
       ? undefined
       : outcome.requiredMs === null
-        ? "an unresolvable duration"
+        ? "a time that could not be read"
         : heldDuration(outcome.requiredMs);
   const expected =
     dwell === undefined
       ? status
-      : `${status} for at least ${requiredText ?? "the configured duration"}`;
+      : `${status} for at least ${requiredText ?? "the time you set"}`;
   const actual = outcome.found
     ? `${shorten(describeValue(outcome.actualStatus))} for ${heldDuration(outcome.heldMs ?? 0)}`
-    : "(no health data for this system)";
+    : "no data";
   let detail: string | undefined;
   switch (outcome.failedOn) {
     case "missing": {
       detail =
-        "There was no health entry for this system, so the condition is false. A system is only loaded when it is the trigger's context system or listed in the automation's uses_state.";
+        "Checkstack read no health for this system. It reads it for the system the run is about, and for systems the automation names.";
       break;
     }
     case "invalid-duration": {
-      detail = "The `for` duration could not be resolved, so the condition is false.";
+      detail = "The time to wait for could not be read, so the answer is no.";
       break;
     }
     case "duration": {
-      detail = "The system is in the right status but has not held it long enough.";
+      detail = "The status is right, but it has not lasted long enough.";
       break;
     }
     default:
@@ -432,11 +429,10 @@ function explainState({
     passed: outcome.passed,
     clauses: [
       {
-        expression: `System ${JSON.stringify(entity)} is ${expected}`,
+        expression: `${ctx.names({ kind: "system", id: entity })} is ${expected}`,
         passed: outcome.passed,
         actual,
-        expected,
-        detail: [detail, ctx.healthNote].filter(Boolean).join(" ") || undefined,
+        detail: joinExplanation([detail, ctx.healthNote]),
         depth,
       },
     ],
@@ -444,12 +440,12 @@ function explainState({
 }
 
 function plural({ count, one, many }: { count: number; one: string; many: string }): string {
-  return `${count} ${count === 1 ? one : many}`;
+  return countLabel({ count, singular: one, plural: many });
 }
 
 /**
- * An outcome condition: one head clause ("3 of 14 hold; match all") with the
- * membership source, then up to 10 members that keep it from holding, each
+ * An outcome condition: one head part ("3 of 14 systems") with where those
+ * systems come from, then up to 10 systems that keep it from being met, each
  * with its actual state and why. The verdict is `inspectOutcomeCondition`'s,
  * the same function the evaluator calls.
  */
@@ -463,7 +459,7 @@ function explainOutcome({
   ctx: ExplainContext;
 }): Node {
   const inspection = inspectOutcomeCondition(condition, ctx.scope, ctx.clock.now);
-  const { match, total, label, outcomeId, snapshot } = inspection;
+  const { match, total, label, snapshot } = inspection;
   const dwell = condition.outcome.for;
   const requiredText =
     inspection.requiredMs === undefined ? undefined : heldDuration(inspection.requiredMs);
@@ -473,29 +469,28 @@ function explainOutcome({
       ? "all of this run's systems"
       : "this run's system"
     : match === "all"
-      ? "every targeted system"
-      : "any targeted system";
-  const expression = `${label} (${outcomeId}): ${scopeText}${
-    dwell === undefined ? "" : ` for at least ${requiredText ?? "the configured duration"}`
+      ? "all of the chosen systems"
+      : "any of the chosen systems";
+  const expression = `${label}: ${scopeText}${
+    dwell === undefined ? "" : `, for at least ${requiredText ?? "the time you set"}`
   }`;
 
   if (inspection.noSubject) {
     const option = inspection.noSubject.ifNoSubject;
     const outcomeText =
       option === "pass"
-        ? "The condition is set to pass when the run has no system, so it passes."
+        ? "You chose that this counts as met then."
         : option === "stop"
-          ? "The condition is set to stop the run when the run has no system, so the run stops here without an error."
-          : "The condition is set to fail when the run has no system (the default), so it does not hold.";
+          ? "You chose that the run ends here then, without an error."
+          : "This counts as not met then. You can change that in the condition.";
     return {
       passed: inspection.passed,
       clauses: [
         {
           expression,
           passed: inspection.passed,
-          actual: "This run has no system",
-          expected: "the run is about at least one system",
-          detail: `${outcomeText} A run gets its system from an outcome trigger, a trigger about a system, or a step that sets the run's systems.`,
+          actual: "this run is not about a system",
+          detail: outcomeText,
           depth,
         },
       ],
@@ -509,8 +504,6 @@ function explainOutcome({
       clauses: [
         {
           expression,
-          actual: "it could not be evaluated",
-          expected: "it holds",
           error: inspection.error,
           detail: ctx.healthNote,
           depth,
@@ -519,76 +512,66 @@ function explainOutcome({
     };
   }
 
-  const expected =
-    match === "all"
-      ? total === 0
-        ? "every targeted system (and at least one)"
-        : `${total} of ${total}`
-      : "at least 1";
-  const actual = `${inspection.satisfiedCount} of ${total} hold; match ${match}`;
+  const actual = `${inspection.satisfiedCount} of ${total}`;
 
-  const detailParts: string[] = [];
+  const detailParts: ExplanationText[] = [];
   if (snapshot) {
-    if (snapshot.membership.length > 0) {
-      detailParts.push(`Members: ${snapshot.membership.join(" ")}`);
-    }
+    detailParts.push(...snapshot.membership);
     if (snapshot.hiddenSystemCount > 0) {
       detailParts.push(
-        `${plural({ count: snapshot.hiddenSystemCount, one: "system is", many: "systems are" })} left out because the automation's service account cannot read them.`,
+        `${plural({ count: snapshot.hiddenSystemCount, one: "system is", many: "systems are" })} left out, because the account the automation runs as may not see them.`,
       );
     }
     if (snapshot.missingCount > 0) {
       detailParts.push(
-        `${plural({ count: snapshot.missingCount, one: "instance has", many: "instances have" })} no state yet and ${snapshot.missingCount === 1 ? "is" : "are"} not counted.`,
+        `${plural({ count: snapshot.missingCount, one: "system has", many: "systems have" })} no data yet and ${snapshot.missingCount === 1 ? "is" : "are"} not counted.`,
       );
     }
     if (total === 0) {
       detailParts.push(
-        match === "all"
-          ? "No targeted system has this outcome's state, so \"all\" does not hold."
-          : "No targeted system has this outcome's state, so none can hold.",
+        "None of the chosen systems has data yet, so the answer is no.",
       );
     }
     if (dwell !== undefined && inspection.holdingCount !== inspection.satisfiedCount) {
       detailParts.push(
-        `${inspection.holdingCount} hold now, ${inspection.satisfiedCount} of them for long enough.`,
+        `It is the case for ${inspection.holdingCount} now, for ${inspection.satisfiedCount} of them long enough.`,
       );
     }
     for (const issue of snapshot.issues) detailParts.push(issue);
-    detailParts.push(`Read at ${snapshot.evaluatedAt}.`);
+    detailParts.push(explain`Checked at ${new Date(snapshot.evaluatedAt)}.`);
   }
   if (ctx.healthNote) detailParts.push(ctx.healthNote);
 
-  const head: ExplanationClause = {
+  const head: ClauseDraft = {
     expression,
     passed: inspection.passed,
     actual,
-    expected,
-    detail: detailParts.join(" ") || undefined,
+    detail: joinExplanation(detailParts),
     depth,
   };
   if (inspection.passed || inspection.failing.length === 0) {
     return { passed: inspection.passed, clauses: [head] };
   }
 
-  const members: ExplanationClause[] = inspection.failing.map((member) => {
-    const who = member.name ? `${member.name} (${member.id})` : member.id;
-    let why: string;
+  const members: ClauseDraft[] = inspection.failing.map((member) => {
+    const [systemId = member.id, environmentId] = member.id.split("::");
+    const environment = environmentId
+      ? ` in ${ctx.names({ kind: "environment", id: environmentId })}`
+      : "";
+    const who = `${ctx.names({ kind: "system", id: systemId })}${environment}`;
+    let why: string | undefined;
     let memberActual: string | undefined;
     switch (member.reason) {
       case "not-holding": {
-        why = `It does not hold for this system.`;
-        memberActual = member.state;
+        memberActual = stateWord(member.state);
         break;
       }
       case "too-short": {
-        why = `It holds, but only for ${heldDuration(member.heldMs ?? 0)}.`;
-        memberActual = `held for ${heldDuration(member.heldMs ?? 0)}`;
+        memberActual = `only for ${heldDuration(member.heldMs ?? 0)}`;
         break;
       }
       case "since-unknown": {
-        why = "It holds, but since when is not known, so it does not count for \"for\".";
-        memberActual = "held for an unknown time";
+        why = "It is the case, but since when is not known, so it does not count.";
         break;
       }
     }
@@ -596,7 +579,6 @@ function explainOutcome({
       expression: who,
       passed: false,
       actual: memberActual,
-      expected: requiredText ? `${label} for at least ${requiredText}` : label,
       detail: why,
       depth: depth + 1,
     };
@@ -626,18 +608,18 @@ export function describeHealthSource({
 }): string {
   switch (source) {
     case "step-record": {
-      return "Health and variables as the step saw them, recorded when it checked the condition.";
+      return "These are the values the step saw.";
     }
     case "run-snapshot": {
-      return "Health read from the run's saved state, as the run saw it.";
+      return "These are the values the run saw.";
     }
     case "live": {
       return subject === "run"
-        ? "Health read live now, because the run's saved state is only kept while it runs or waits; the run may have seen a different value."
-        : "Health read live at the time of this check, the way dispatch reads it.";
+        ? "This is the health now. The run may have seen something else."
+        : "This is the health now.";
     }
     default: {
-      return "No health data was loaded for this check.";
+      return "There was no health to read.";
     }
   }
 }

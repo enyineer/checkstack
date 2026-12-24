@@ -117,10 +117,10 @@ describe("buildHealthProblemNotification", () => {
     expect(opened.body).toContain("statusCode equals 200");
 
     const flapping = buildHealthProblemNotification(
-      context({ message: "flapping", flapSummary: "flapped 3 times in 1 h" }),
+      context({ message: "flapping", flapSummary: "came back 3 times in 1 h" }),
     );
-    expect(flapping.title).toContain("flapping");
-    expect(flapping.body).toContain("flapped 3 times in 1 h");
+    expect(flapping.title).toContain("keeps failing");
+    expect(flapping.body).toContain("came back 3 times in 1 h");
 
     const recovered = buildHealthProblemNotification(
       context({ message: "recovered", latest: evidence({ status: "healthy" }) }),

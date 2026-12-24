@@ -169,7 +169,7 @@ export const browserStrategyConfigSchema = baseStrategyConfigSchema
         "IP ranges such as 10.0.0.0/8 that the browser must never connect to. Cloud metadata and local network addresses are always blocked; these ranges are added on top. They apply to everything the page does, including redirects.",
       )
       .meta({ title: "Blocked IP ranges" }),
-    proxyUrl: configString({ "x-templatable": true, "x-destination": true })
+    proxyUrl: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "http://proxy.internal:3128" })
       .max(MAX_URL_CHARS)
       .optional()
       .describe(

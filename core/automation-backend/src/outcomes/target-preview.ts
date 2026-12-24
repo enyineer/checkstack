@@ -54,7 +54,7 @@ export async function searchTargetOptions({
     return {
       dimension: input.dimension,
       available: false,
-      message: `No plugin on this instance provides ${DIMENSION_LABEL[input.dimension]} as an automation target.`,
+      message: `No installed plugin lets automations pick ${DIMENSION_LABEL[input.dimension]}.`,
       options: [],
     };
   }
@@ -119,7 +119,7 @@ export async function previewTarget({
     return {
       available: false,
       message:
-        "No plugin on this instance provides automation targets, so a target matches no systems.",
+        "No installed plugin provides systems to pick, so nothing matches.",
       systems: [],
       systemCount: 0,
       truncated: false,

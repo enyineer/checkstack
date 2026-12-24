@@ -17,7 +17,7 @@ const run = (overrides: Partial<AutomationRunRow>): AutomationRunRow => ({
   id: "r1",
   automationId: "a1",
   automationName: "Open incident",
-  systemId: "s1",
+  systemIds: ["s1"],
   status: "failed",
   errorMessage: "boom",
   startedAt: at(10),
@@ -30,7 +30,7 @@ describe("deriveAutomationTriageDrafts", () => {
       failedRuns: [
         run({ id: "r1", startedAt: at(30) }),
         run({ id: "r2", startedAt: at(5), errorMessage: "latest" }),
-        run({ id: "r3", systemId: null }),
+        run({ id: "r3", systemIds: [] }),
       ],
       successfulRuns: [],
     });
@@ -49,6 +49,14 @@ describe("deriveAutomationTriageDrafts", () => {
     });
   });
 
+  test("a run about several systems is an issue on each of them", () => {
+    const drafts = deriveAutomationTriageDrafts({
+      failedRuns: [run({ systemIds: ["s1", "s2"], startedAt: at(20) })],
+      successfulRuns: [run({ id: "ok", status: "success", systemIds: ["s2"], startedAt: at(2) })],
+    });
+    expect(drafts.map((draft) => draft.systemId)).toEqual(["s1"]);
+  });
+
   test("a later successful run for the same system clears the issue", () => {
     expect(
       deriveAutomationTriageDrafts({
@@ -61,7 +69,7 @@ describe("deriveAutomationTriageDrafts", () => {
       deriveAutomationTriageDrafts({
         failedRuns: [run({ startedAt: at(20) })],
         successfulRuns: [
-          run({ id: "ok", status: "success", systemId: "s2", startedAt: at(2) }),
+          run({ id: "ok", status: "success", systemIds: ["s2"], startedAt: at(2) }),
         ],
       }),
     ).toHaveLength(1);
@@ -105,8 +113,8 @@ describe("deriveAutomationFailedTasks", () => {
       failedRuns: [
         run({ id: "r1", automationId: "a1", startedAt: at(100) }),
         run({ id: "r2", automationId: "a1", startedAt: at(50) }),
-        run({ id: "r3", automationId: "a2", startedAt: at(10), systemId: null }),
-        run({ id: "r4", automationId: "a3", systemId: "elsewhere" }),
+        run({ id: "r3", automationId: "a2", startedAt: at(10), systemIds: [] }),
+        run({ id: "r4", automationId: "a3", systemIds: ["elsewhere"] }),
       ],
       systemIds: ["s1"],
     });

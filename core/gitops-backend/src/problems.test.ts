@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory, canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
 import {
   gitopsAccess,
@@ -100,14 +100,14 @@ describe("GitOps sync story", () => {
     const story = normalizeStory({
       story: buildGitopsSyncStory({ provider, error: "Error: 401 Bad credentials" }),
     });
-    expect(resolveStoredText(story.headline)).toBe("GitOps sync from 'acme/infra' on GitHub failed");
+    expect(resolveStoredText(story.headline)).toBe("GitOps sync from “acme/infra” on GitHub failed");
     const group = story.findings[0]!;
     expect(resolveStoredText(group.symptom)).toBe("Could not read the repository");
     const item = group.items[0]!;
     expect(resolveStoredText(item.label)).toBe("acme/infra");
     expect(resolveStoredText(item.context!)).toBe("On GitHub");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
       ["Error", "401 Bad credentials"],
       ["Synced every", "5 minutes"],
     ]);
@@ -116,7 +116,7 @@ describe("GitOps sync story", () => {
   it("reads as recovered on success, with the same ids", () => {
     const bad = buildGitopsSyncStory({ provider, error: "timeout" });
     const ok = buildGitopsSyncStory({ provider, error: null });
-    expect(resolveStoredText(ok.headline)).toBe("GitOps sync from 'acme/infra' on GitHub works again");
+    expect(resolveStoredText(ok.headline)).toBe("GitOps sync from “acme/infra” on GitHub works again");
     expect(ok.findings[0]!.items[0]!.state).toBe("ok");
     const ids = (s: typeof bad) => s.findings.map((g) => [g.id, g.items.map((i) => i.id)]);
     expect(ids(bad)).toEqual(ids(ok));
@@ -139,11 +139,11 @@ describe("GitOps sync story", () => {
     });
     await report({ providerId: "prov-1", error: "boom" });
     expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
-      "GitOps sync from 'acme/infra' on GitHub failed",
+      "GitOps sync from “acme/infra” on GitHub failed",
     );
     await report({ providerId: "prov-1", error: null });
     expect(resolveStoredText(sim.snapshots()[0]!.story.headline)).toBe(
-      "GitOps sync from 'acme/infra' on GitHub works again",
+      "GitOps sync from “acme/infra” on GitHub works again",
     );
   });
 });

@@ -149,6 +149,9 @@
     "tips.tour.chapters": [
       "catalog.tour"
     ],
+    "triage.home.no-systems": [
+      "catalog.home-welcome"
+    ],
     "triage.home.owner-assign": [
       "catalog.triage-owner-assign"
     ],
@@ -239,6 +242,9 @@
     ]
   },
   "healthcheck": {
+    "automation.entity-links": [
+      "healthcheck.automation-entity-links"
+    ],
     "catalog.browse-data-boundary": [
       "healthcheck.catalog.browse-health-badge-data",
       "healthcheck.catalog.browse-healthcheck-data"
@@ -341,9 +347,6 @@
     ],
     "catalog.system-tabs": [
       "incident.system-tab.incidents"
-    ],
-    "core.home.attention-insert": [
-      "incident.home-active-incidents"
     ],
     "core.shell.headless": [
       "incident.mention-registrar"
@@ -519,7 +522,7 @@
     "catalog.system-rail-sections": [
       "oncall.system-rail.oncall"
     ],
-    "incident.details": [
+    "incident.actions": [
       "oncall.incident-details.page-oncall"
     ],
     "problems.detail.actions": [

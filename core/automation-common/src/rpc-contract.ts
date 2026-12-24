@@ -433,7 +433,7 @@ export const automationContract = {
       label: "List automation runs",
       effect: "read",
       description:
-        "List automation runs, newest first, optionally for one automation and filtered by status (for example failed). Use this to find a run id when debugging; each row carries the status and error message.",
+        "List automation runs, newest first, optionally for one automation and filtered by result (for example failed or finished_with_errors). Use this to find a run id when debugging. A run with failedSteps above 0 did not fully succeed, even when its status is success; `problem` says why.",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -451,7 +451,7 @@ export const automationContract = {
       label: "List automation runs for system",
       effect: "read",
       description:
-        "List the automation runs that ran for one system (runs whose context is the system), newest first, grouped by automation, with each run's status and error. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
+        "List the automation runs that were about one system, newest first, grouped by automation, with each run's status and problem. A run started by an incident or a maintenance is listed for every system it affects. Use it to see which automations acted on a system and which of them failed. Get the system id from {{tool:catalog.listSystems}}; open one run with {{tool:automation.getRun}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],
@@ -464,7 +464,7 @@ export const automationContract = {
 
   listArtifacts: proc({
     docs: {
-      summary: "List automation artifacts across the automations you can read",
+      summary: "List results of an automation across the automations you can read",
       description:
         "Artifacts are the records automation steps produce (an incident opened, a Jira issue filed, a message sent). Each has a key (what it is about, usually a system id) and is open until its type's lifecycle or a close_artifact step closes it. Newest first, keyset-paged with `cursor`.",
       notes: [
@@ -473,10 +473,10 @@ export const automationContract = {
       ],
     },
     ai: {
-      label: "List automation artifacts",
+      label: "List results of an automation",
       effect: "read",
       description:
-        "List automation artifacts (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
+        "List results of an automation (incidents opened, Jira issues filed, messages sent by automation steps), newest first, filtered by automation, key (usually the system id the artifact is about), type and open/closed state. Use it to see what an automation is tracking for a system, or to check what find_artifact would match. Pass nextCursor as cursor for the next page. Automation ids come from {{tool:automation.listAutomations}}; artifact types from {{tool:automation.listCapabilities}}.",
     },
     userType: "authenticated",
     access: [automationAccess.read],

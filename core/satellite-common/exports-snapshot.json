@@ -52,6 +52,7 @@
       "createSatelliteSubject": "const",
       "pluginMetadata": "const",
       "projectCreatedSatelliteForModel": "function",
+      "readinessText": "function",
       "satelliteAccess": "const",
       "satelliteAlertType": "const",
       "satelliteCapabilities": "const",

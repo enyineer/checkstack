@@ -11,6 +11,7 @@ import {
 } from "@checkstack/test-utils-frontend";
 import { authApiRef, defaultAuthApi } from "@checkstack/auth-frontend/api";
 import { AnnouncementApi, type Announcement } from "@checkstack/announcement-common";
+import { ANNOUNCEMENT_FIELD_LABELS } from "../components/announcementFacets";
 import { AnnouncementManagePage } from "./AnnouncementManagePage";
 
 afterEach(() => cleanup());
@@ -105,6 +106,7 @@ describe("Settings > Announcements", () => {
       ],
     });
     await view.findAllByText("Planned upgrade");
+    expect(view.container.textContent).toContain("Any audience");
     const stamps = [...view.container.querySelectorAll("time")];
     expect(stamps.length).toBeGreaterThan(0);
     expect(stamps[0]?.getAttribute("datetime")).toBe("2026-06-01T00:00:00.000Z");
@@ -134,5 +136,31 @@ describe("Settings > Announcements", () => {
     ).toBeGreaterThan(0);
     expect(view.getAllByRole("button", { name: "Move up" }).length).toBeGreaterThan(0);
     expect(view.getAllByRole("button", { name: "Move down" }).length).toBeGreaterThan(0);
+  });
+
+  it("uses the words of the editor for its columns, and plain words for the status", async () => {
+    const view = await renderPlugin({
+      ui: <AnnouncementManagePage />,
+      overrides: [
+        provideApi(authApiRef, {
+          ...defaultAuthApi,
+          useSession: () => ({ isPending: false }),
+        }),
+      ],
+      apis: [
+        mockApi(AnnouncementApi, {
+          listAllAnnouncements: async () => ({
+            announcements: [announcement, { ...announcement, id: "a-2", title: "Old news", active: false }],
+          }),
+          reorderAnnouncements: async () => ({ success: true }),
+        }),
+      ],
+    });
+    await view.findAllByText("Old news");
+    for (const label of Object.values(ANNOUNCEMENT_FIELD_LABELS)) {
+      expect(view.getAllByRole("columnheader", { name: new RegExp(label) })).toHaveLength(1);
+    }
+    expect(view.getAllByText("Showing now").length).toBeGreaterThan(0);
+    expect(view.container.textContent).not.toMatch(/Inactive|Expired|dashboard/i);
   });
 });

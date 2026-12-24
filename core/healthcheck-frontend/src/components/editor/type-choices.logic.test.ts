@@ -9,6 +9,8 @@ const strategies: HealthCheckStrategyDto[] = [
     icon: "Globe",
     category: "networking",
     categoryLabel: "Networking",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 0,
     configSchema: {},
     templates: [
@@ -22,6 +24,8 @@ const strategies: HealthCheckStrategyDto[] = [
     displayName: "PostgreSQL",
     category: "database",
     categoryLabel: "Databases",
+    connectionIsTheCheck: false,
+    example: "a web address",
     categoryOrder: 1,
     configSchema: {},
   },
@@ -62,12 +66,31 @@ describe("type choices", () => {
         displayName: "Mainframe",
         category: "mainframe",
         categoryLabel: "Mainframes",
+        connectionIsTheCheck: false,
+        example: "a web address",
         categoryOrder: 50,
         configSchema: {},
       },
     ];
     const groups = groupedChoices({ choices: typeChoices({ strategies: custom }), query: "" });
     expect(groups.map((group) => group.label)).toEqual(["Networking", "Databases", "Mainframes"]);
+  });
+
+  it("lists a template under its own group when it has one (BC-54)", () => {
+    const withPreset: HealthCheckStrategyDto[] = [
+      {
+        ...strategies[0]!,
+        templates: [
+          { id: "website", label: "Website or API", collectors: [] },
+          { id: "queue", label: "RabbitMQ queue", category: "messaging", categoryLabel: "Messaging", categoryOrder: 6, collectors: [] },
+        ],
+      },
+    ];
+    const groups = groupedChoices({ choices: typeChoices({ strategies: withPreset }), query: "" });
+    expect(groups.map((group) => [group.label, group.choices.map((choice) => choice.label)])).toEqual([
+      ["Networking", ["Website or API"]],
+      ["Messaging", ["RabbitMQ queue"]],
+    ]);
   });
 
   it("does not offer a deprecated strategy for new checks, but keeps the edited one", () => {
@@ -78,6 +101,8 @@ describe("type choices", () => {
         displayName: "Legacy",
         category: "other",
         categoryLabel: "Other",
+        connectionIsTheCheck: false,
+        example: "a web address",
         categoryOrder: 99,
         configSchema: {},
         deprecated: { reason: "Use HTTP instead." },

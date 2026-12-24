@@ -1,6 +1,6 @@
-import { defineMessages, toStoredText, type StoredText } from "@checkstack/common";
+import { defineMessages, toStoredText, type MeasuredValue } from "@checkstack/common";
 import { catalogSystemStoryLink } from "@checkstack/catalog-common";
-import type { ProblemStoryInput } from "@checkstack/problems-common";
+import type { ProblemStoryInput, StoryFactInput } from "@checkstack/problems-common";
 import {
   SLO_STORY_NAMESPACE,
   SLO_STORY_OBJECTIVE_KIND,
@@ -19,6 +19,7 @@ const messages = defineMessages({
       "SLO missed on {system}: up less than {target} of the last {days} days",
     recovered: "{system} is on target again: up {target} over {days} days",
     symptom: "Allowed downtime used up",
+    symptomRecovered: "Downtime left again",
     objective: "{target} over {days} days",
     onSystem: "on {system}",
     onCheck: "on {system}, measured by {check}",
@@ -31,6 +32,10 @@ const messages = defineMessages({
 /** A percentage with at most 3 decimals ("99.823%"). */
 function formatPercent(value: number): string {
   return `${Number(value.toFixed(3))}%`;
+}
+
+function percent(value: number): MeasuredValue {
+  return { type: "number", value: Number(value.toFixed(3)), unit: "%" };
 }
 
 /** The plain-language story of one published budget evaluation. Pure. */
@@ -63,25 +68,27 @@ export function sloBreachProblemStory({
       ? messages.breachedNoAvailability
       : messages.breached
     : messages.recovered;
-  const facts: Array<{ field: StoredText; value: string; expected?: string }> = [];
+  const facts: StoryFactInput[] = [];
   if (availability !== null) {
     facts.push({
       field: toStoredText({ ref: messages.factAvailability }),
-      value: params.availability,
+      value: percent(Number(formatAvailability({ value: availability, target: objective.target }))),
       expected: `at least ${target}`,
+      worseWhen: "lower",
     });
   }
   facts.push({
     field: toStoredText({ ref: messages.factBudget }),
-    value: `${sloDowntimeLeftPercent({ remainingPercent: budgetRemainingPercent })}%`,
+    value: percent(sloDowntimeLeftPercent({ remainingPercent: budgetRemainingPercent })),
     expected: "more than 0%",
+    worseWhen: "lower",
   });
   return {
     headline: toStoredText({ ref: headlineRef, params }),
     findings: [
       {
         id: "budget",
-        symptom: toStoredText({ ref: messages.symptom }),
+        symptom: toStoredText({ ref: exhausted ? messages.symptom : messages.symptomRecovered }),
         items: [
           {
             id: objective.id,

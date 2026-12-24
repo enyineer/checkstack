@@ -13,6 +13,12 @@ import type { SlowCheckRuntime } from "./slow-check-config";
 
 const passthroughCache = createStubHealthCheckCache();
 
+/** The result contract of the test collectors, whose results differ per test. */
+const plainContract = defineCollectorResult({
+  schema: z.object({ code: z.number().optional() }),
+  assertable: { code: { label: "code", symptom: "had an unexpected value", kind: "number" } },
+});
+
 // Pass-through advisory lock: these tests don't exercise cross-pod
 // serialization, so run the critical section directly.
 const mockAdvisoryLock: Parameters<
@@ -27,7 +33,7 @@ import {
   createMockQueueManager,
   createMockDb,
   createMockSignalService, createWorkerRegistrar } from "@checkstack/test-utils-backend";
-import { Versioned, migrationChain, configString } from "@checkstack/common";
+import { Versioned, defineCollectorResult, migrationChain, configString } from "@checkstack/common";
 import {
   type HealthCheckRegistry,
   VersionedAggregated,
@@ -42,6 +48,8 @@ const createMockRegistry = (): HealthCheckRegistry => ({
     id,
     label: "Mock Strategy",
     category: "other" as const,
+    connectionIsTheCheck: true,
+    example: "a page",
     description: "Mock",
     config: new Versioned({
       version: 1,
@@ -61,6 +69,7 @@ const createMockRegistry = (): HealthCheckRegistry => ({
       },
       close: async () => mock(() => {})(),
     })),
+    resultContract: plainContract,
     mergeResult: mock(() => ({})),
   })),
   getStrategies: mock(() => []),
@@ -658,6 +667,7 @@ describe("Queue-Based Health Check Executor", () => {
             id: "test-collector",
             execute: collectorExecute,
             config: new Versioned({ version: 1, schema: z.object({}) }),
+            resultContract: plainContract,
             mergeResult: mock(() => ({})),
           },
         })),
@@ -741,6 +751,8 @@ describe("Queue-Based Health Check Executor", () => {
           id: "migrating-strategy",
           label: "Migrating",
           category: "other" as const,
+          connectionIsTheCheck: true,
+          example: "a page",
           config: new Versioned({
             version: 2,
             schema: z.object({ timeout: z.number() }),
@@ -773,6 +785,7 @@ describe("Queue-Based Health Check Executor", () => {
               close: async () => mock(() => {})(),
             };
           }),
+          resultContract: plainContract,
           mergeResult: mock(() => ({})),
         })),
         getStrategies: mock(() => []),
@@ -809,6 +822,7 @@ describe("Queue-Based Health Check Executor", () => {
               }),
             }),
             result: new Versioned({ version: 1, schema: z.object({}) }),
+            resultContract: plainContract,
             mergeResult: mock(() => ({})),
           },
         })),
@@ -1041,6 +1055,7 @@ describe("Queue-Based Health Check Executor", () => {
               version: 1,
               schema: collectorConfigSchema,
             }),
+            resultContract: plainContract,
             mergeResult: mock(() => ({})),
           },
         })),
@@ -1442,6 +1457,7 @@ describe("Queue-Based Health Check Executor", () => {
             id: "test-collector",
             execute: collectorExecute,
             config: new Versioned({ version: 1, schema: z.object({}) }),
+            resultContract: plainContract,
             mergeResult: mock(() => ({})),
           },
         })),
@@ -1641,6 +1657,7 @@ describe("executeHealthCheckJob - structured assertion outcomes", () => {
             version: 1,
             schema: z.object({ ok: z.boolean(), code: z.number() }),
           }),
+          resultContract: plainContract,
           mergeResult: mock(() => ({})),
         },
       })),
@@ -1845,6 +1862,7 @@ describe("executeHealthCheckJob - slow-check bulkhead wiring", () => {
           id: "test-collector",
           execute: collectorExecute,
           config: new Versioned({ version: 1, schema: z.object({}) }),
+          resultContract: plainContract,
           mergeResult: mock(() => ({})),
         },
       })),
@@ -2023,6 +2041,7 @@ describe("executeHealthCheckJob - run captures", () => {
           })),
           config: new Versioned({ version: 1, schema: z.object({}) }),
           result: new Versioned({ version: 1, schema: resultSchema }),
+          resultContract: plainContract,
           mergeResult: mock(() => ({})),
         },
       })),

@@ -201,7 +201,7 @@ function walkActionId(
       issues.push({
         path: [...path, "id"],
         message:
-          "A find_artifact step must have an id: the artifact it finds is read as artifacts.<id>.<name>",
+          "This step needs a name (id): later steps read what it finds by that name.",
       });
     }
     return;
@@ -213,7 +213,7 @@ function walkActionId(
       issues.push({
         path: [...path, "id"],
         message:
-          "Actions that produce an artifact must have an id so the artifact can be referenced as artifacts.<id>.<name>",
+          "This step needs a name (id): later steps read its result by that name.",
       });
     }
     return;
@@ -625,7 +625,7 @@ function checkArtifactRefsInText(
     if (!producers.has(id)) {
       issues.push({
         path,
-        message: `Reference to artifacts.${id} but no earlier action with id "${id}" produces an artifact. Give the producing action that id, or fix the reference.`,
+        message: `A template reads the result of step "${id}", but no earlier step with that name (id) has a result. Name the step "${id}", or fix the template.`,
       });
       continue;
     }
@@ -639,7 +639,7 @@ function checkArtifactRefsInText(
     if (artifactType !== undefined && artifactType !== localName) {
       issues.push({
         path,
-        message: `Reference to artifacts.${id}.${artifactType} but action "${id}" produces "${localName}". Reference it as artifacts.${id}.${localName}.<field>.`,
+        message: `A template reads "${artifactType}" from step "${id}", but the result of that step is "${localName}". Write ${id}.${localName}.<field> instead of ${id}.${artifactType}.`,
       });
     }
   }
@@ -936,7 +936,7 @@ export function findArtifactIssues({
   if (deps.artifactTypes && !deps.artifactTypes.getArtifactType(config.type)) {
     issues.push({
       path: [...path, "type"],
-      message: `Unknown artifact type "${config.type}". Use a qualified type from listCapabilities, e.g. integration-jira.issue.`,
+      message: `Unknown result type "${config.type}". Use a qualified type from listCapabilities, e.g. integration-jira.issue.`,
     });
   }
   const from = config.from ?? FIND_ARTIFACT_FROM_THIS;
@@ -954,7 +954,7 @@ export function findArtifactIssues({
     issues.push({
       path: [...path, "key"],
       message:
-        "key is empty: use subject (this run's system) or a template such as {{ trigger.payload.issueKey }}, or remove key to match artifacts of any key.",
+        "key is empty: use subject (this run's system) or a template such as {{ trigger.payload.issueKey }}, or remove key to match results of any key.",
     });
   }
   return issues;
@@ -992,7 +992,7 @@ async function validateAction(
       issues.push({
         path: [...path, "close_artifact", "artifact"],
         message:
-          "close_artifact.artifact must name one artifact, like {{ artifacts.<step id>.<name> }} (a step that produces or finds it).",
+          "This must name exactly one result: a template with the name (id) of the step that creates or finds it, then the name of the result, like open_issue.issue.",
       });
     }
     return;

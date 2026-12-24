@@ -11,7 +11,7 @@ export const triageTourContribution = defineTourContribution({
   defineTourChapter({
     plugin: pluginMetadata,
     id: "home",
-    label: "Home and triage",
+    label: "Home",
     promise: "Home shows what needs attention right now, worst first.",
     order: 10,
     since: "1.0.0",
@@ -24,14 +24,14 @@ export const triageTourContribution = defineTourContribution({
       steps: [
       {
         id: "home",
-        title: "Start on home",
-        text: "Home lists the systems that have problems in one table, worst first. Click a count above it to show only critical, degraded or watch systems; everything healthy stays out of your way.",
+        title: "Start here",
+        text: "Home has one list of what needs attention, worst first. The sentence above it says how things are. Systems that are up stay out of your way.",
         anchor: navAnchor(IaNodes.home),
       },
       {
         id: "scope",
         title: "Narrow the list",
-        text: "Use the environment and time controls at the top to focus the list on what you are responsible for.",
+        text: "At the top of Home you choose between your teams and all systems. Home remembers your choice.",
         anchor: navAnchor(IaNodes.home),
       },
       ],
@@ -39,18 +39,18 @@ export const triageTourContribution = defineTourContribution({
     {
       level: "operate",
       gate: triageContract.acknowledgeSystem,
-      promise: "See what needs attention, and acknowledge or snooze problems so the team knows who has them.",
+      promise: "See what needs attention, and tell the team what you are taking care of.",
       steps: [
 {
         id: "acknowledge",
-        title: "Acknowledge a problem",
-        text: "Open a row to see its problems, then acknowledge the system to tell the team you are looking at it. Snooze it when you know about it and need quiet for a while.",
+        title: "Say that you are handling it",
+        text: "Open a row and choose Acknowledge. The team then sees your name on it. Choose Remind me later to hide it from you for a while.",
         anchor: navAnchor(IaNodes.home),
       },
 {
         id: "tasks",
         title: "Check your tasks",
-        text: "Your follow-ups from incidents and maintenance appear in a strip above the list, so nothing you owe slips by.",
+        text: "What is waiting for you, such as a system you are handling or a maintenance that starts soon, stands below the list, under For you.",
         anchor: navAnchor(IaNodes.home),
       },
 ],

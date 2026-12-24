@@ -57,7 +57,7 @@ export function buildVulnerabilityStory({
     advisory.title.length > MAX_ADVISORY_TITLE
       ? `${advisory.title.slice(0, MAX_ADVISORY_TITLE - 1)}...`
       : advisory.title;
-  const params = { package: `'${name}'`, severity: advisory.severity, advisory: title };
+  const params = { package: name, severity: advisory.severity, advisory: title };
   const headlineRef = failing
     ? title === ""
       ? m.headlineNoTitle
@@ -100,7 +100,7 @@ export function buildVulnerabilityStory({
                   ]),
               ...(advisory.cvssScore === null
                 ? []
-                : [{ field: toStoredText({ ref: m.factScore }), value: String(advisory.cvssScore) }]),
+                : [{ field: toStoredText({ ref: m.factScore }), value: { type: "number" as const, value: advisory.cvssScore }, worseWhen: "higher" as const }]),
             ],
           },
         ],

@@ -6,6 +6,8 @@ import { Badge } from "../Badge";
 import { Button } from "../Button";
 import { CancelButton } from "../CancelButton";
 import { findFieldElement, focusField } from "../field-element";
+import { DropdownMenuItem, MenuList } from "../Menu";
+import { Popover, PopoverContent, PopoverTrigger } from "../Popover";
 import { IssueRevealContext } from "./issue-reveal";
 import {
   getShellScrollMetrics,
@@ -195,6 +197,40 @@ export function EditorSectionIndex({
         ))}
       </ol>
     </nav>
+  );
+}
+
+/**
+ * The section index where there is no room for it beside the page: one
+ * "Go to section" button with a menu. Shown below `md` (a phone).
+ */
+export function EditorSectionJump({
+  sections,
+  issues,
+  onJump,
+}: Omit<EditorSectionIndexProps, "active">): React.ReactElement {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <div className="md:hidden">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button variant="secondary" className="w-full justify-between">
+            Go to section
+            <ChevronDown className="h-4 w-4" aria-hidden />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-64 p-1" onCloseAutoFocus={(event) => event.preventDefault()}>
+          <MenuList ariaLabel="Sections" onClose={() => setOpen(false)}>
+            {sections.map((section) => (
+              <DropdownMenuItem key={section.id} onClick={() => onJump(section.anchor)}>
+                {section.title}
+                {(issues[section.id] ?? 0) > 0 ? ` (${issues[section.id]} to fix)` : ""}
+              </DropdownMenuItem>
+            ))}
+          </MenuList>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
 
@@ -461,6 +497,8 @@ export interface EditorSaveBarProps {
   detail?: string;
   /** A warning that replaces the summary line (e.g. "This check will not run..."). */
   warning?: string;
+  /** Where the warning is solved: it becomes a link to that anchor. */
+  warningAnchor?: string;
   issues: ReadonlyArray<EditorIssue>;
   dirty: boolean;
   pending: boolean;
@@ -510,6 +548,7 @@ export function EditorSaveBar({
   summary = [],
   detail,
   warning,
+  warningAnchor,
   issues,
   dirty,
   pending,
@@ -633,7 +672,23 @@ export function EditorSaveBar({
         {/* Full-width row on a phone (buttons wrap below it); a flexible column from `sm`. */}
         <div className="min-w-0 basis-full text-sm sm:basis-0 sm:flex-1">
           {warning ? (
-            <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>{warning}</p>
+            <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>
+              {warningAnchor ? (
+                <button
+                  type="button"
+                  className={cn(
+                    "rounded-sm text-left underline underline-offset-2 hover:no-underline",
+                    focusRing,
+                    touchTarget,
+                  )}
+                  onClick={() => onJump(warningAnchor)}
+                >
+                  {warning}
+                </button>
+              ) : (
+                warning
+              )}
+            </p>
           ) : (
             !expanded &&
             summary[0] && (

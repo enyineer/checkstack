@@ -233,7 +233,12 @@ export function runToResultEnvelope({
     sections.push({ kind: "value", id: sectionId, label, value: visibleCollectorFields(raw) });
     const collectorError = collectorErrorOf(raw);
     if (collectorError !== undefined) {
-      itemErrors.push({ itemId: entryId, itemLabel: label, message: collectorError.slice(0, 2000) });
+      itemErrors.push({
+        itemId: entryId,
+        itemLabel: label,
+        ...(info?.instanceNoun ? { itemNoun: info.instanceNoun.plural } : {}),
+        message: collectorError.slice(0, 2000),
+      });
     }
 
     const capture = captures?.[entryId];
@@ -351,6 +356,7 @@ export function runToResultEnvelope({
         itemId: entryId,
         itemLabel: label,
         ...(data.severity ? { severity: data.severity } : {}),
+        ...(data.derived ? { derived: true } : {}),
       });
     }
 
@@ -402,7 +408,7 @@ export function runToResultEnvelope({
     ...(rules.length > 0 ? { rules } : {}),
     ...(groups.length > 0 ? { groups } : {}),
     ...(decidedBy.length > 0 ? { decidedBy } : {}),
-    ...(itemErrors.length > 0 ? { itemErrors } : {}),
+    ...(itemErrors.length > 0 ? { itemErrors, itemCount: storedEntries.length } : {}),
     ...(assertable.length > 0 ? { assertable } : {}),
   };
 }

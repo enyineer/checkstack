@@ -58,21 +58,19 @@ export const redisConfigSchema = baseStrategyConfigSchema.extend({
   // Templatable connection field: supports `{{ environment.host }}` etc. so one
   // config covers N environments. Presence is enforced POST-RENDER in
   // `createClient`. `password` stays a secret (never templatable).
-  host: configString({ "x-templatable": true, "x-destination": true })
+  host: configString({ "x-templatable": true, "x-destination": true, "x-placeholder": "redis.example.com" })
     .max(MAX_HOSTNAME_CHARS)
-    .describe(
-      "Redis server hostname.",
-    ),
+    .describe("The name or IP address of the server."),
   port: configNumber({ "x-destination": true })
     .int()
     .min(1)
     .max(65_535)
     .default(6379)
-    .describe("Redis port"),
+    .describe("Usually 6379."),
   password: secret({ id: "password" })
     .max(MAX_CREDENTIAL_CHARS)
     .optional()
-    .describe("Redis password"),
+    .describe("Leave empty if the server asks for none."),
   database: configNumber({})
     .int()
     .min(0)
@@ -276,6 +274,8 @@ export class RedisHealthCheckStrategy extends HealthCheckStrategyBase<
   label = "Redis";
   description = "Connect to a Redis server and run a command";
   category = StrategyCategory.DATABASE;
+  connectionIsTheCheck = true;
+  example = "a command to run";
   /** Starting points shown as type chips in the health-check editor. */
   templates: ReadonlyArray<StrategyTemplate> = [
     {

@@ -6,7 +6,7 @@ import {
 
 /** How the Systems page words one coverage gap: the chip, and what to do about it. */
 export interface CoverageGapCopy {
-  /** The removable filter chip, sentence case ("Without owner"). */
+  /** The removable filter chip, sentence case ("Without owning team"). */
   chip: string;
   /** One line: what the gap means and how to fix it. */
   explanation: string;
@@ -19,7 +19,7 @@ export interface CoverageGapCopy {
  */
 const KNOWN_GAP_COPY: Readonly<Record<string, CoverageGapCopy>> = {
   "catalog.no-owner": {
-    chip: "Without owner",
+    chip: "Without owning team",
     explanation:
       "No team owns these systems. Assign an owning team on the system's Access tab.",
   },

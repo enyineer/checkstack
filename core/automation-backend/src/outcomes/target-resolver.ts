@@ -407,7 +407,7 @@ export async function matchTargetMembership({
 
 /**
  * One readable sentence for a resolved part, e.g.
- * "Include groups Payments, Checkout: 12 systems." Names come from the
+ * "Groups Payments, Checkout: 12 systems." Names come from the
  * provider's `describe` (only those the reader can see); unseen ids are
  * counted, never named.
  */
@@ -432,20 +432,20 @@ export function summarizeTargetPart({
   ].join(", ");
   const label = part.ids.length === 1 ? noun.one : noun.many;
   if (!part.applied) {
-    return `${capitalize(label)} ${list}: not applied (see issues).`;
+    return `${capitalize(label)} ${list}: not used, see the problems.`;
   }
   const count = `${part.systemCount} ${part.systemCount === 1 ? "system" : "systems"}`;
   switch (part.role) {
     case "include": {
-      return `Include ${label} ${list}: ${count}.`;
+      return `${capitalize(label)} ${list}: ${count}.`;
     }
     case "scope": {
-      return `Limit to ${label} ${list}: ${count} linked.`;
+      return `Only in ${label} ${list}: ${count}.`;
     }
     case "exclude": {
       return part.dimension === "environments"
-        ? `Exclude ${label} ${list}: those environment slices are skipped.`
-        : `Exclude ${label} ${list}: ${count} removed.`;
+        ? `Without ${label} ${list}.`
+        : `Without ${label} ${list}: ${count} left out.`;
     }
   }
 }

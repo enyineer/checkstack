@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createInMemoryProblems } from "@checkstack/problems-backend/testing";
-import { resolveStoredText } from "@checkstack/common";
+import { measuredValueText, resolveStoredText } from "@checkstack/common";
 import { normalizeStory, canReadProblemOfKind, staticGateFacts } from "@checkstack/problems-common";
 import {
   satelliteAccess,
@@ -114,13 +114,13 @@ describe("Satellite offline story", () => {
         condition: "bad",
       }),
     });
-    expect(resolveStoredText(story.headline)).toBe("Satellite 'office-berlin' has not reported for 9 minutes");
+    expect(resolveStoredText(story.headline)).toBe("Satellite “office-berlin” has not reported for 9 minutes");
     const item = story.findings[0]!.items[0]!;
     expect(resolveStoredText(story.findings[0]!.symptom)).toBe("Stopped sending heartbeats");
     expect(resolveStoredText(item.label)).toBe("office-berlin");
     expect(item.state).toBe("failing");
-    expect(item.facts.map((f) => [resolveStoredText(f.field), f.value])).toEqual([
-      ["Last heartbeat", "2026-06-01 09:51 UTC"],
+    expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
+      ["Last heartbeat", "Jun 1, 2026, 9:51 AM UTC"],
       ["Silent for", "9 minutes"],
       ["Region", "eu-central"],
     ]);
@@ -128,9 +128,9 @@ describe("Satellite offline story", () => {
 
   it("handles a satellite that never reported and one that came back", () => {
     const never = buildSatelliteStory({ ...base, lastHeartbeatAt: null, condition: "bad" });
-    expect(resolveStoredText(never.headline)).toBe("Satellite 'office-berlin' has never reported");
+    expect(resolveStoredText(never.headline)).toBe("Satellite “office-berlin” has never reported");
     const back = buildSatelliteStory({ ...base, lastHeartbeatAt: base.observedAt, condition: "clear" });
-    expect(resolveStoredText(back.headline)).toBe("Satellite 'office-berlin' is back online");
+    expect(resolveStoredText(back.headline)).toBe("Satellite “office-berlin” is back online");
     expect(back.findings[0]!.items[0]!.state).toBe("ok");
   });
 

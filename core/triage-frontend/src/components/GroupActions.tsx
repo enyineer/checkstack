@@ -13,10 +13,10 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@checkstack/ui";
-import { SNOOZE_PRESETS, snoozeUntil } from "../logic/snooze.logic";
+import { SNOOZE_PRESETS, snoozePresetLabel, snoozeUntil } from "../logic/snooze.logic";
 
 /**
- * Acknowledge / un-acknowledge a system (shared, UI-only, PLAN.md M9). The
+ * Say that you are handling a system, or that you no longer are (shared, UI-only, PLAN.md M9). The
  * gate is derived from the contract (the operate rule "Acknowledge problems" plus
  * `parent` READ on the system), so a user who may not acknowledge never
  * sees the button.
@@ -31,7 +31,7 @@ export const AcknowledgeButton: React.FC<{
     gateInput: { systemId },
   });
   const unacknowledge = client.unacknowledgeSystem.useGatedMutation({
-    toast: { fail: "Could not take it back" },
+    toast: { fail: "Could not change who is handling it" },
     gateInput: { systemId },
   });
 
@@ -44,7 +44,7 @@ export const AcknowledgeButton: React.FC<{
         disabled={unacknowledge.isPending}
         onClick={() => unacknowledge.mutate({ systemId })}
       >
-        Unacknowledge
+        Stop handling it
       </Button>
     );
   }
@@ -63,7 +63,7 @@ export const AcknowledgeButton: React.FC<{
 };
 
 /**
- * Personal snooze (1 h / 4 h / 24 h / until tomorrow 9:00). Hides the system
+ * "Remind me later", a personal snooze (1 h / 4 h / 24 h / until tomorrow 9:00). Hides the system
  * from the caller's own Home and badge; it returns early if it gets worse.
  */
 export const SnoozeMenu: React.FC<{
@@ -77,11 +77,11 @@ export const SnoozeMenu: React.FC<{
   const { isAuthenticated } = useApi(accessApiRef).useIsAuthenticated();
   const [open, setOpen] = useState(false);
   const snooze = client.snoozeSystem.useGatedMutation({
-    toast: { fail: "Could not snooze" },
+    toast: { fail: "Could not hide the system" },
     gateInput: { systemId },
   });
   const unsnooze = client.unsnoozeSystem.useGatedMutation({
-    toast: { fail: "Could not end the snooze" },
+    toast: { fail: "Could not show the system again" },
     gateInput: { systemId },
   });
 
@@ -95,7 +95,7 @@ export const SnoozeMenu: React.FC<{
         disabled={unsnooze.isPending}
         onClick={() => unsnooze.mutate({ systemId })}
       >
-        Unsnooze
+        Show it again
       </Button>
     );
   }
@@ -108,31 +108,31 @@ export const SnoozeMenu: React.FC<{
           size="sm"
           data-triage-action="snooze"
           disabled={snooze.isPending}
-          aria-label={`Snooze ${systemName}`}
+          aria-label={`Remind me later about ${systemName}`}
         >
-          Snooze
+          Remind me later
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-52 p-1">
         <p className="px-2 py-1.5 text-xs text-muted-foreground">
-          Hide from your Home for
+          Hide it from your Home for
         </p>
-        <MenuList ariaLabel={`Snooze ${systemName}`} onClose={() => setOpen(false)}>
+        <MenuList ariaLabel={`Remind me later about ${systemName}`} onClose={() => setOpen(false)}>
             {SNOOZE_PRESETS.map((preset) => (
               <DropdownMenuItem
-                key={preset.id}
+                key={preset}
                 dense
                 onClick={() =>
                   snooze.mutate({
                     systemId,
                     until: snoozeUntil({
-                      preset: preset.id,
+                      preset,
                       now: new Date(),
                     }).toISOString(),
                   })
                 }
               >
-                {preset.label}
+                {snoozePresetLabel({ preset, now: new Date() })}
               </DropdownMenuItem>
             ))}
         </MenuList>

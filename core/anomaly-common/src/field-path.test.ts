@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import {
   anomalyDirectionWord,
   anomalyHeadline,
-  describeAnomalyObservation,
   describeAnomalyReading,
   fieldUnitOf,
   formatAnomalyValue,
@@ -72,15 +71,6 @@ describe("anomaly wording", () => {
     expect(
       describeAnomalyReading({ fieldPath: "a.b.c.state", observedValue: "DOWN", baselineValue: null }),
     ).toBe("DOWN");
-  });
-
-  it("describes observed vs normal", () => {
-    expect(
-      describeAnomalyObservation({ fieldPath: ms, observedValue: "412", baselineValue: 300 }),
-    ).toBe("observed 412 ms vs normal 300 ms");
-    expect(
-      describeAnomalyObservation({ fieldPath: ms, observedValue: "412", baselineValue: null }),
-    ).toBe("observed 412 ms");
   });
 
   it("builds a headline from the field label and direction", () => {

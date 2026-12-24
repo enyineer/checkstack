@@ -450,7 +450,7 @@ const StateBody: React.FC<{
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="space-y-1">
           <HelpLabel helpId="condition.state" subject="System state condition">
-            System (entity)
+            System
           </HelpLabel>
           <SystemEntityPicker
             value={s.entity}

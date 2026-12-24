@@ -9,6 +9,7 @@ import {
 } from "@checkstack/incident-common";
 import { IncidentApi } from "../api";
 import incidentPlugin from "../index";
+import { INCIDENT_EDITOR_ANCHORS } from "./incidentEditor.logic";
 
 afterEach(() => cleanup());
 
@@ -96,6 +97,10 @@ describe("IncidentEditorPage (create)", () => {
     fireEvent.click(await view.findByRole("button", { name: "Report incident" }));
     await waitFor(() => expect(view.getAllByText("Enter a title.").length).toBeGreaterThan(0));
     expect(view.getAllByText("Choose at least one system.").length).toBeGreaterThan(0);
+    // Every field a message leads to says so itself.
+    for (const anchor of Object.values(INCIDENT_EDITOR_ANCHORS)) {
+      expect(document.getElementById(anchor)?.getAttribute("aria-invalid")).toBe("true");
+    }
     expect(recorded.created).toEqual([]);
   });
 

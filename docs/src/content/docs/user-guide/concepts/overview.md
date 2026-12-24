@@ -38,7 +38,7 @@ Everything you do in Checkstack maps onto four concepts that build on each other
 flowchart LR
     S["Systems<br/>the catalog of what you monitor"]
     H["Health checks<br/>scheduled probes that produce results"]
-    I["Incidents<br/>opened by hand, with a timeline"]
+    I["Incidents<br/>what people are told about an outage"]
     N["Notifications<br/>in-app + Slack / Jira / ..."]
 
     S --> H --> I --> N

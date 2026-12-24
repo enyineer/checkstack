@@ -1,6 +1,7 @@
 import { useState, useCallback, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bell, CheckCheck } from "lucide-react";
+import { tourAnchor } from "@checkstack/tips-frontend";
 import {
   Badge,
   Popover,
@@ -118,6 +119,7 @@ export const NotificationBell = () => {
       variant="ghost"
       size="icon"
       className="relative group"
+      {...tourAnchor("notification.bell")}
       aria-label={
         unreadUnknown
           ? "Notifications, unread count unavailable"

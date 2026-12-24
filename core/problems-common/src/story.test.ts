@@ -6,9 +6,11 @@ import {
   diffStories,
   normalizeStory,
   storyHasFindings,
+  type FactValue,
   type FindingItem,
   type ProblemStory,
   type ProblemStoryInput,
+  type StoryFactInput,
 } from "./story";
 
 const text = (key: string, value = key) => ({ key: `demo.${key}`, default: value });
@@ -88,16 +90,68 @@ describe("diffStories", () => {
     const two = story([item("a", "failing"), item("b", "failing")]);
     expect(diffStories({ atOpen: one, later: two }).trend).toBe("worse");
     expect(diffStories({ atOpen: two, later: one }).trend).toBe("better");
-    expect(diffStories({ atOpen: one, later: one }).trend).toBe("same");
-    // One recovered and one new: same number failing.
+    // Nothing measured says how it moved.
+    expect(diffStories({ atOpen: one, later: one }).trend).toBeUndefined();
+    // One recovered and one new: same number failing, but not the same trouble.
     expect(
       diffStories({ atOpen: story([item("a", "failing"), item("b", "ok")]), later: story([item("a", "ok"), item("b", "failing")]) }).trend,
-    ).toBe("same");
+    ).toBeUndefined();
+  });
+
+  describe("when the same items still fail, the measured values decide", () => {
+    const stored = (facts: StoryFactInput[]) =>
+      normalizeStory({ story: { ...story([]), findings: [{ id: "g", symptom: text("s"), items: [{ ...item("a", "failing"), facts }] }] } });
+    const measured = ({ value, worseWhen }: Pick<StoryFactInput, "value" | "worseWhen">) =>
+      stored([{ field: text("n", "Waiting jobs"), value, ...(worseWhen && { worseWhen }) }]);
+    const jobs = (value: number): FactValue => ({ type: "number", value, unit: "jobs" });
+    const trend = ({ before, now, worseWhen }: { before: FactValue; now: FactValue; worseWhen?: "higher" | "lower" }) =>
+      diffStories({
+        atOpen: measured({ value: before, worseWhen }),
+        later: measured({ value: now, worseWhen }),
+      }).trend;
+
+    it("says worse for a number that moved the wrong way, never same", () => {
+      expect(trend({ before: jobs(120), now: jobs(900), worseWhen: "higher" })).toBe("worse");
+      expect(trend({ before: jobs(900), now: jobs(120), worseWhen: "higher" })).toBe("better");
+      expect(trend({ before: jobs(5), now: jobs(2), worseWhen: "lower" })).toBe("worse");
+      expect(trend({ before: jobs(5), now: jobs(5), worseWhen: "higher" })).toBe("same");
+    });
+
+    it("compares durations and times, not their text", () => {
+      const ms = (value: number): FactValue => ({ type: "duration", ms: value });
+      expect(trend({ before: ms(90_000), now: ms(3_600_000), worseWhen: "higher" })).toBe("worse");
+    });
+
+    it("says nothing without a direction, for old text values and for another unit", () => {
+      expect(trend({ before: jobs(1), now: jobs(2) })).toBeUndefined();
+      expect(trend({ before: "246 s", now: "786 s", worseWhen: "higher" })).toBeUndefined();
+      expect(trend({ before: jobs(1), now: { type: "number", value: 2, unit: "%" }, worseWhen: "higher" })).toBeUndefined();
+    });
+
+    it("says nothing when two values disagree", () => {
+      const two = (a: number, b: number) =>
+        stored([
+          { field: text("x"), value: jobs(a), worseWhen: "higher" },
+          { field: text("y"), value: jobs(b), worseWhen: "higher" },
+        ]);
+      expect(diffStories({ atOpen: two(1, 5), later: two(2, 4) }).trend).toBeUndefined();
+      expect(diffStories({ atOpen: two(1, 5), later: two(2, 5) }).trend).toBe("worse");
+    });
+
+    it("marks a typed value as changed only when its measure changed", () => {
+      const fact = (now: number) =>
+        diffStories({
+          atOpen: measured({ value: jobs(5), worseWhen: "higher" }),
+          later: measured({ value: jobs(now), worseWhen: "higher" }),
+        }).groups[0]!.items[0]!.facts[0]!;
+      expect(fact(5).changed).toBe(false);
+      expect(fact(6)).toMatchObject({ changed: true, before: jobs(5), now: jobs(6) });
+    });
   });
 
   it("with no story at open compares against nothing", () => {
     const diff = diffStories({ atOpen: null, later: story([item("a", "failing", "1 s"), item("b", "ok")]) });
-    expect(diff.trend).toBe("same");
+    expect(diff.trend).toBeUndefined();
     expect(diff.groups[0]!.items.map((i) => i.state)).toEqual(["failing", "ok"]);
     expect(diff.groups[0]!.items[0]!.facts[0]!.before).toBeUndefined();
   });
@@ -163,6 +217,23 @@ describe("normalizeStory", () => {
     // Two long ids with the same start stay different, and the same on every report.
     expect(first!.id).not.toBe(second!.id);
     expect(normalizeStory({ story: big }).findings[0]!.items[0]!.id).toBe(first!.id);
+  });
+
+  it("stores a typed value with its text, and cuts a long text value", () => {
+    const typed = input();
+    typed.findings[0]!.items[0]!.facts = [
+      { field: text("n"), value: { type: "number", value: 5, unit: "jobs" }, worseWhen: "higher" },
+      { field: text("t"), value: "x".repeat(500) },
+    ];
+    const facts = normalizeStory({ story: typed }).findings[0]!.items[0]!.facts;
+    expect(facts[0]).toEqual({
+      field: text("n"),
+      value: "5 jobs",
+      measured: { type: "number", value: 5, unit: "jobs" },
+      worseWhen: "higher",
+    });
+    expect(facts[1]!.measured).toBeUndefined();
+    expect(facts[1]!.value).toBe(`${"x".repeat(199)}…`);
   });
 
   it("rejects duplicate ids and malformed shapes", () => {

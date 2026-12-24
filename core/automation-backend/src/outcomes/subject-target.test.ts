@@ -220,9 +220,9 @@ describe("subject target: a run with no system", () => {
       condition: cond(),
       scope,
       filters,
-      clock: { now: NOW, label: "now" },
+      clock: { now: NOW },
     });
-    expect(explained.clauses[0]?.actual).toBe("This run has no system");
+    expect(explained.clauses[0]?.actual).toBe("this run is not about a system");
     expect(explained.passed).toBe(false);
   });
 });

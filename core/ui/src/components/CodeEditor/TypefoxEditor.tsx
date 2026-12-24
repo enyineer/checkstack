@@ -559,6 +559,9 @@ export const TypefoxEditor = ({
   // `vs-dark` (dark) and updates live when the user toggles the theme.
   const { resolvedTheme } = useTheme();
   const monacoTheme = MONACO_THEME_MAP[resolvedTheme];
+  // Read once: a change of the editor's config after its start is not needed for
+  // a phone, which does not become a desktop while the editor is open.
+  const [wrapLines] = useState(() => globalThis.matchMedia("(max-width: 639px)").matches);
 
   // `MonacoEditorReactComp` captures `onTextChanged` once at editor-start, so
   // the handler it calls would otherwise close over a stale `onChange` (bound
@@ -1204,6 +1207,8 @@ export const TypefoxEditor = ({
       // Force completions to come from the TS language service rather than
       // naive word matching.
       wordBasedSuggestions: "off",
+      // On a phone a long line would run out of the box.
+      wordWrap: wrapLines ? "on" : "off",
       scrollBeyondLastLine: false,
       readOnly,
       ariaLabel: placeholder ?? "Code editor",

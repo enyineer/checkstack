@@ -13,15 +13,20 @@ export function describeIssue({
   tail,
   path,
   message,
+  field: named,
 }: {
   tail: ReadonlyArray<string | number>;
   path: ReadonlyArray<string | number>;
   message: string;
+  /** What the form calls the field; without it the name comes from the path. */
+  field?: string;
 }): string {
   if (path.length === 1 && path[0] === "triggers" && /too small/i.test(message)) {
     return "Add at least one trigger.";
   }
-  const field = fieldName(tail);
+  // The message says it already ("Pick the systems this is about").
+  if (tail.at(-1) === "target") return message;
+  const field = named ?? fieldName(tail);
   if (
     /^required$/i.test(message.trim()) ||
     /expected string to have >=\s*1 character/i.test(message) ||

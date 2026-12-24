@@ -1,5 +1,5 @@
 ---
-"@checkstack/anomaly-common": minor
+"@checkstack/anomaly-common": major
 "@checkstack/anomaly-backend": minor
 "@checkstack/anomaly-frontend": minor
 "@checkstack/catalog-frontend": patch
@@ -14,4 +14,4 @@ Anomalies look the same on the system page and on the Anomalies page, and say in
 - "Suppress" is now "Ignore" in the app. The names in the API did not change.
 - The settings of a check use plain words, fit a phone, and the button that resets a value is no longer a button inside another button.
 
-BREAKING CHANGES: `fieldUnitOf` is no longer exported from `@checkstack/anomaly-common`. Use `formatAnomalyValue` or the new `describeAnomalyReading`.
+BREAKING CHANGES: `describeAnomalyObservation` is no longer exported from `@checkstack/anomaly-common`. Use the new `describeAnomalyReading`.

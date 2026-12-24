@@ -34,7 +34,7 @@ You can mix variants. For example, run the server from `checkstack` and a single
 
 A node on a standard image has no browser. Checkstack tells you instead of failing silently:
 
-- In the health-check editor, a Browser check shows a notice that the server cannot run browser checks, and **Where it runs** lists each location that cannot run the check type with the reason. You cannot newly pick an unavailable location.
+- In the health-check editor, a Browser check says which location has no browser, for example **The Checkstack server has no browser installed.**, and **Where it runs** says the same at each location that cannot run it. You cannot newly pick an unavailable location.
 - Saving a check that targets a satellite on the standard image is refused with a message that names the satellite.
 - The satellite's **Edit** dialog lists the check types it cannot run.
 

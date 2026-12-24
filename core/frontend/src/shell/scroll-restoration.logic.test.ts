@@ -3,6 +3,7 @@ import {
   canScrollTo,
   createScrollPositionStore,
   decideScrollAction,
+  scrollPositionKey,
   parseSavedPositions,
   withSavedPosition,
 } from "./scroll-restoration.logic";
@@ -127,5 +128,18 @@ describe("saved positions", () => {
     const store = createScrollPositionStore({ storage });
     store.set({ key: "k", top: 7 });
     expect(store.get("k")).toBe(7);
+  });
+});
+
+describe("scrollPositionKey", () => {
+  it("keeps two addresses opened in one tab apart, and a reload together", () => {
+    const home = scrollPositionKey({ key: "default", pathname: "/", search: "?scope=all" });
+    const profile = scrollPositionKey({ key: "default", pathname: "/settings/profile", search: "" });
+    expect(home).not.toBe(profile);
+    expect(scrollPositionKey({ key: "default", pathname: "/", search: "?scope=all" })).toBe(home);
+  });
+
+  it("uses the entry's own key after a navigation inside the app", () => {
+    expect(scrollPositionKey({ key: "k3x", pathname: "/", search: "" })).toBe("k3x");
   });
 });

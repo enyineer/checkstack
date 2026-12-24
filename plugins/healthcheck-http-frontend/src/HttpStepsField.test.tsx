@@ -229,7 +229,7 @@ describe("HttpStepsField: test results", () => {
     expect(badge("Log in")?.textContent).toContain("118");
     expect(badge("Who am I")?.getAttribute("data-step-badge")).toBe("failed");
     expect(badge("Log out")?.getAttribute("data-step-badge")).toBe("skipped");
-    expect(container.textContent).toContain("Stopped at who_am_i: 401");
+    expect(container.textContent).toContain("Stopped at Who am I: status code should equal 200, but was 401.");
   });
 
   it("every step is not run before a test", () => {
@@ -246,7 +246,7 @@ describe("HttpStepsField: test results", () => {
     await flush();
     const drawer = document.querySelector('[data-testid="http-step-result"]') as HTMLElement;
     expect(drawer.textContent).toContain("Unauthorized");
-    expect(drawer.textContent).toContain("statusCode equals 200 failed");
+    expect(drawer.textContent).toContain("status code should equal 200, but was 401");
     expect(drawer.textContent).toContain("••••••");
     expect(drawer.textContent).not.toContain("Bearer eyJ");
   });
@@ -275,7 +275,7 @@ describe("HttpStepsField: test results", () => {
     const { container } = render(
       <FieldHarness test={testState({ stale: true, values: { trace: failedTrace, stepsPassed: 1, stepsTotal: 3 } })} />,
     );
-    expect(container.textContent).toContain("out of date");
+    expect(container.textContent).toContain("The flow changed since this test.");
   });
 
   it("shows a running test on every card", () => {

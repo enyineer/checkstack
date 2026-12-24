@@ -96,7 +96,7 @@ describe("slo.budgetOverview (instance scope)", () => {
     return found;
   }
   const entry = (id: string, systemId: string, remaining: number, breaching: boolean) => ({
-    objective: { id, systemId, target: 99.9, windowDays: 30 },
+    objective: { id, systemId, target: 99.9, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
     status: {
       isBreaching: breaching,
       errorBudgetRemainingPercent: remaining,
@@ -186,7 +186,7 @@ describe("slo.budgetOverview (instance scope)", () => {
 
 describe("slo widgets read as the viewer, never with the service client", () => {
   const entry = (id: string, target: number, remaining: number) => ({
-    objective: { id, systemId: "sys1", target, windowDays: 30 },
+    objective: { id, systemId: "sys1", target, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
     status: {
       errorBudgetRemainingPercent: remaining,
       isBreaching: false,
@@ -235,12 +235,17 @@ describe("slo widgets read as the viewer, never with the service client", () => 
 });
 
 describe("slo.burn", () => {
-  it("tones a breach as danger, 2x and above as danger, above pace as warning, on pace as success", () => {
-    expect(burnTone({ burnRate: 0.2, isBreaching: true })).toBe("danger");
-    expect(burnTone({ burnRate: 2, isBreaching: false })).toBe("danger");
-    expect(burnTone({ burnRate: 1.5, isBreaching: false })).toBe("warning");
-    expect(burnTone({ burnRate: 1, isBreaching: false })).toBe("success");
-    expect(burnTone({ burnRate: null, isBreaching: false })).toBe("neutral");
+  it("uses the SLO's own limit for too fast", () => {
+    expect(burnTone({ burnRate: 3, isBreaching: false, fastBurnMultiplier: 5 })).toBe("warning");
+    expect(burnTone({ burnRate: 5, isBreaching: false, fastBurnMultiplier: 5 })).toBe("danger");
+  });
+
+  it("tones a missed SLO as danger, at its limit and above as danger, above pace as warning, on pace as success", () => {
+    expect(burnTone({ burnRate: 0.2, isBreaching: true, fastBurnMultiplier: 2 })).toBe("danger");
+    expect(burnTone({ burnRate: 2, isBreaching: false, fastBurnMultiplier: 2 })).toBe("danger");
+    expect(burnTone({ burnRate: 1.5, isBreaching: false, fastBurnMultiplier: 2 })).toBe("warning");
+    expect(burnTone({ burnRate: 1, isBreaching: false, fastBurnMultiplier: 2 })).toBe("success");
+    expect(burnTone({ burnRate: null, isBreaching: false, fastBurnMultiplier: 2 })).toBe("neutral");
   });
 
   it("derives the trend from the first and last burn rate of the snapshots", () => {
@@ -257,7 +262,7 @@ describe("slo.burn", () => {
   it("lists at most 10 objectives, tightest first, with one snapshot read each, and passes the dtoSchema", async () => {
     const reads: string[] = [];
     const entries = Array.from({ length: 12 }, (_, i) => ({
-      objective: { id: `o${i}`, systemId: "sys1", target: 99.9, windowDays: 30 },
+      objective: { id: `o${i}`, systemId: "sys1", target: 99.9, windowDays: 30, burnRateThresholds: { warningPercent: 50, criticalPercent: 80, fastBurnMultiplier: 2 } },
       status: {
         errorBudgetRemainingPercent: 100 - i * 5,
         isBreaching: false,

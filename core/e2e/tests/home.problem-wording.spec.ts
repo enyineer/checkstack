@@ -59,10 +59,8 @@ test.describe("Home problem wording", () => {
     page,
     request,
   }) => {
-    // A system with an open MAJOR incident: an immediate problem on Home whose
-    // STATUS is degraded (a major incident is degraded, not down), so the row
-    // badge, the summary strip and the dashboard all read "Degraded", never
-    // "Critical" (the one-status regression).
+    // A system with an open MAJOR incident and no other problem: ONE row on
+    // Home, the incident's, in the words of the incident.
     const system = await orpc(request, "catalog", "createSystem", {
       name: `Home wording ${NS}`,
     });
@@ -77,11 +75,9 @@ test.describe("Home problem wording", () => {
       page.getByRole("heading", { name: "Needs attention", level: 2 }),
     ).toBeVisible({ timeout: NAV_TIMEOUT });
 
-    // The verdict bar counts the system once, as Degraded (a major incident is
-    // degraded, not down), with the glossary words Down / Degraded / Watch / Up.
+    // The verdict says it in a sentence ("2 major incidents, 1 system down").
     const verdict = page.getByRole("group", { name: "Health verdict" });
-    await expect(verdict).toContainText("Degraded", { timeout: NAV_TIMEOUT });
-    await expect(verdict).not.toContainText("Critical");
+    await expect(verdict).toContainText(/major incident/, { timeout: NAV_TIMEOUT });
 
     // The queue's column uses the Problems glossary, never "Issues".
     await expect(
@@ -91,14 +87,14 @@ test.describe("Home problem wording", () => {
       page.getByRole("columnheader", { name: "Issues", exact: true }),
     ).toHaveCount(0);
 
-    // The seeded system is listed as a problem, and its row reads its STATUS
-    // ("Degraded"), not its severity ("Critical").
-    await expect(
-      page.getByText(String(system.name), { exact: true }).first(),
-    ).toBeVisible({ timeout: NAV_TIMEOUT });
-    await expect(page.getByText("Degraded", { exact: true }).first()).toBeVisible({
-      timeout: NAV_TIMEOUT,
+    // The incident's row names its severity and the system it affects, and the
+    // system has no second row for the same fact.
+    const row = page.locator('tr[data-row-id^="issue:"]', {
+      hasText: `Home wording incident ${NS}`,
     });
+    await expect(row).toContainText("Major", { timeout: NAV_TIMEOUT });
+    await expect(row).toContainText(`affects Home wording ${NS}`);
+    await expect(page.locator(`[data-system-id="${String(system.id)}"]`)).toHaveCount(0);
 
     // No part of Home calls these things "Issues".
     await expect(page.locator("body")).not.toContainText("Issues");

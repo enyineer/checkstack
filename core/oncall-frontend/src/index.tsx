@@ -7,7 +7,7 @@ import {
 } from "@checkstack/catalog-common";
 import { AuthApi } from "@checkstack/auth-common";
 import { TeamDetailSectionsSlot } from "@checkstack/auth-common";
-import { IncidentDetailsSlot } from "@checkstack/incident-common";
+import { IncidentActionsSlot } from "@checkstack/incident-common";
 import { ProblemActionsSlot } from "@checkstack/problems-common";
 import {
   oncallContract,
@@ -118,7 +118,7 @@ export default createFrontendPlugin({
           default: m.ProblemPageOnCallAction,
         })),
     }),
-    ext.slot(IncidentDetailsSlot, {
+    ext.slot(IncidentActionsSlot, {
       id: "incident-details.page-oncall",
       optionalReads: [oncallContract.whoIsOnCallForSystem],
       load: () =>

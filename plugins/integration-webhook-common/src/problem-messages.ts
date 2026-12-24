@@ -9,8 +9,8 @@ import { pluginMetadata } from "./plugin-metadata";
 export const webhookProblemMessages = defineMessages({
   plugin: pluginMetadata,
   messages: {
-    headline: "Webhook deliveries to {endpoint} failed {times} in a row",
-    headlineRecovered: "Webhook deliveries to {endpoint} work again",
+    headline: "Webhook deliveries to “{endpoint}” failed {times} in a row",
+    headlineRecovered: "Webhook deliveries to “{endpoint}” work again",
     symptom: "Deliveries are failing",
     symptomRecovered: "Deliveries are succeeding",
     itemEndpoint: "{endpoint}",

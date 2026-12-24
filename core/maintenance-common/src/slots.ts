@@ -3,8 +3,8 @@ import { createSlot } from "@checkstack/frontend-api";
 import type { MaintenanceWithSystems } from "./schemas";
 
 /**
- * Slot for extending maintenance detail views.
- * Plugins can add additional content or actions to maintenance details.
+ * The end of the maintenance page, under the affected systems: who can manage
+ * the maintenance and other facts about it.
  */
 export const MaintenanceDetailsSlot = createSlot<{
   maintenance: MaintenanceWithSystems;

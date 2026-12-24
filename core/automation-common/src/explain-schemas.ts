@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { RunSubjectSchema } from "./run-subject";
 import { ResourceIdSchema } from "@checkstack/common";
+import { ExplanationPartsSchema } from "./explanation-text";
 
 /**
  * Wire shapes for the plain-language run / event explanations, the
@@ -15,7 +16,11 @@ export type ExplanationTone = z.infer<typeof ExplanationToneSchema>;
 export const ExplanationClauseSchema = z.object({
   expression: z
     .string()
-    .describe("One part of the filter, e.g. trigger.payload.severity == \"high\"."),
+    .describe("What this part asks for, e.g. severity is \"high\"."),
+  code: z
+    .string()
+    .optional()
+    .describe("The expression as written in the automation, when `expression` words it for a reader."),
   passed: z.boolean().optional().describe("Whether this part held. Absent when it could not be evaluated."),
   actual: z
     .string()
@@ -25,14 +30,15 @@ export const ExplanationClauseSchema = z.object({
     .string()
     .optional()
     .describe(
-      "What the part expects, as text, e.g. \"above 500\" or \"unhealthy for at least 5m\". Set for structured conditions.",
+      "What the part asks for, as text, e.g. \"above 500\". Only set where `expression` does not already say it.",
     ),
   detail: z
     .string()
     .optional()
     .describe(
-      "Extra context for this part, e.g. which clock and timezone a time condition used.",
+      "Extra context for this part, e.g. which clock and timezone a time condition used. Moments are in UTC.",
     ),
+  detailParts: ExplanationPartsSchema.optional(),
   depth: z
     .number()
     .int()
@@ -49,12 +55,18 @@ export type ExplanationClause = z.infer<typeof ExplanationClauseSchema>;
 export const ExplanationItemSchema = z.object({
   kind: z.enum(["run", "trigger", "filter", "condition", "step"]),
   tone: ExplanationToneSchema,
-  title: z.string().describe("One short line."),
-  detail: z.string().optional().describe("Plain-language explanation."),
+  title: z.string().describe("One short line. Moments are in UTC."),
+  titleParts: ExplanationPartsSchema.optional(),
+  detail: z.string().optional().describe("Plain-language explanation. Moments are in UTC."),
+  detailParts: ExplanationPartsSchema.optional(),
   suggestion: z
     .string()
     .optional()
     .describe("What to try next to fix it."),
+  error: z
+    .string()
+    .optional()
+    .describe("The error as the step got it, when `detail` words it for a reader."),
   clauses: z
     .array(ExplanationClauseSchema)
     .optional()
@@ -69,6 +81,7 @@ export type ExplanationItem = z.infer<typeof ExplanationItemSchema>;
 export const RunExplanationSchema = z.object({
   verdict: z.enum([
     "succeeded",
+    "finished_with_errors",
     "failed",
     "cancelled",
     "running",
@@ -121,7 +134,7 @@ export const CheckEventInputSchema = z.object({
 });
 
 export const OutcomeMemberVerdictSchema = z.object({
-  instanceId: z.string().describe("Entity instance id, e.g. a system id or system::environment."),
+  instanceId: z.string().describe("What was checked, e.g. a system id or system::environment."),
   systemIds: z.array(z.string()),
   name: z.string().optional().describe("Display name of the instance's system, when the reader can see it."),
   inTarget: z.boolean(),
@@ -281,7 +294,7 @@ export const ExampleScopeResultSchema = z.object({
     .describe("last-run: the latest run; run: the run picked with runId; sample: built from the trigger's schema; none: no trigger to build an example from."),
   runAt: z.coerce.date().optional().describe('When the run happened: label values "from last run at <time>".'),
   runId: z.string().optional().describe("Id of the run the values come from (source last-run or run)."),
-  runStatus: z.string().optional().describe("Status of that run (success, failed, ...)."),
+  runStatus: z.string().optional().describe("Stored status of that run. success only means that it ran to its end: a step can still have failed."),
   missingRunId: z
     .string()
     .optional()

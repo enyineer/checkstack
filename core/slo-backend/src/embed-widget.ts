@@ -311,17 +311,19 @@ const burnSchema = z.object({
     .max(SLO_BURN_CAP),
 });
 
-/** Tone of a burn: the objective's breach wins, else by how far over pace it runs. */
+/** Tone of a burn: a missed SLO wins, else the SLO's own "used too fast at" decides. */
 export function burnTone({
   burnRate,
   isBreaching,
+  fastBurnMultiplier,
 }: {
   burnRate: number | null;
   isBreaching: boolean;
+  fastBurnMultiplier: number;
 }): "success" | "warning" | "danger" | "neutral" {
   if (isBreaching) return "danger";
   if (burnRate === null) return "neutral";
-  if (burnRate >= 2) return "danger";
+  if (burnRate >= fastBurnMultiplier) return "danger";
   if (sloTooFastText({ burnRate })) return "warning";
   return "success";
 }
@@ -390,7 +392,11 @@ export async function resolveBudgetBurn({
         burnRate: status.burnRate === null ? null : Math.round(status.burnRate * 100) / 100,
         trend: burnTrend({ burnRates: ordered.map((snapshot) => snapshot.burnRate) }),
         label: describeSloPace({ burnRate: status.burnRate }),
-        tone: burnTone({ burnRate: status.burnRate, isBreaching: status.isBreaching }),
+        tone: burnTone({
+          burnRate: status.burnRate,
+          isBreaching: status.isBreaching,
+          fastBurnMultiplier: objective.burnRateThresholds.fastBurnMultiplier,
+        }),
       };
     }),
   );

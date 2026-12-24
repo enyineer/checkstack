@@ -177,9 +177,9 @@ describe.skipIf(!isIntegrationEnabled())("problem responder (Postgres)", () => {
       .filter((e) => e.type === "responder")
       .map((e) => e.note);
     expect(notes).toEqual([
-      "Responder: Ada",
-      "Responder: Grace",
-      "Responder cleared",
+      "Ada is handling it",
+      "Grace is handling it",
+      "Nobody is handling it",
     ]);
   });
 

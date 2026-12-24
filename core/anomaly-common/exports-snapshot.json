@@ -79,9 +79,9 @@
       "computeMean": "function",
       "computeStdDev": "function",
       "computeThresholds": "function",
-      "describeAnomalyObservation": "function",
       "describeAnomalyReading": "function",
       "detectDrift": "function",
+      "fieldUnitOf": "function",
       "formatAnomalyValue": "function",
       "hasChangedSinceSuppression": "function",
       "hasSettledAtNewLevel": "function",
@@ -92,6 +92,7 @@
       "parseFieldPath": "function",
       "pluginMetadata": "const",
       "resolveEffectiveConfig": "function",
+      "roundAnomalyValue": "function",
       "sensitivityFromMultiplier": "function",
       "sensitivityLevelOf": "function",
       "sensitivityMultiplier": "function"

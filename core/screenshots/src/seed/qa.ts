@@ -54,7 +54,7 @@ const EXTRA_CHECKS: readonly ExtraCheck[] = [
   { name: "Build server", strategyId: "healthcheck-jenkins.jenkins", config: { ...T, baseUrl: "https://ci.acme.dev", username: "monitor", apiToken: "demo" }, profile: "degraded", latency: 350 },
   { name: "Docker host container", strategyId: "healthcheck-container.container", config: { ...T, endpoint: "tcp://docker.acme.dev:2375", container: "api" }, profile: "solid", latency: 70 },
   { name: "Inbox POP3", strategyId: "healthcheck-pop3.pop3", config: { ...T, host: "pop.acme.dev", port: 995, security: "tls", allowInsecureAuth: false, verifyCertificate: true, trustCheckstackCertificates: false }, profile: "solid", latency: 200 },
-  { name: "Customer journey (browser)", strategyId: "healthcheck-browser.browser", config: { ...T, device: "desktop", stepTimeoutMs: 10_000, retryOnFailure: false, screenshots: "failure", blockTrackers: true, trustCheckstackCertificates: false }, profile: "flapping", latency: 2400 },
+  { name: "Customer journey (browser)", strategyId: "healthcheck-browser.browser", config: { timeout: 60_000, device: "desktop", stepTimeoutMs: 10_000, retryOnFailure: false, screenshots: "failure", blockTrackers: true, trustCheckstackCertificates: false }, profile: "flapping", latency: 2400 },
   { name: "Inline script check", strategyId: "healthcheck-script.script", config: { ...T }, profile: "solid", latency: 15 },
 ];
 

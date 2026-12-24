@@ -20,7 +20,7 @@ export const problemsSettingsPage = defineSettingsPage({
     {
       id: "retention",
       label: "Retention",
-      description: "Open, recovering and flapping problems are never deleted.",
+      description: "Problems that are not closed are never deleted.",
       keywords: ["retention", "days", "cleanup"],
       gate: { procedure: problemsContract.setRetentionSettings },
       fields: [{ id: "retentionDays", label: "Keep closed problems for" }],

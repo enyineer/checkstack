@@ -15,6 +15,7 @@ export {
   SatelliteStrategyReadinessSchema,
   SatelliteStrategyReadinessMapSchema,
   type SatelliteStrategyReadiness,
+  readinessText,
   type SatelliteStrategyReadinessMap,
   type SatelliteStatus,
   type Satellite,

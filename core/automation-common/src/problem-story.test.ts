@@ -18,7 +18,7 @@ describe("automation story links", () => {
 
   it("labels links with names, never ids", () => {
     const link = automationStoryLink({ automationId: "a-1", automationName: "Nightly", role: "subject" });
-    expect(resolveStoredText(link.label)).toBe("Automation 'Nightly'");
+    expect(resolveStoredText(link.label)).toBe("Automation Nightly");
     expect(resolveStoredText(automationRunStoryLink({ automationId: "a-1", runId: "r", role: "primary" }).label)).toBe(
       "Open run",
     );

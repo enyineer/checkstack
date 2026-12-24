@@ -142,17 +142,34 @@ export function wallTokenFromHash({ hash }: { hash: string }): string | null {
   return token.length > 0 ? token : null;
 }
 
-/** KPI cells in display order (only kinds worth a number on a wall). */
+/** One number of the wall's top row; `null` = not known, shown as a dash. */
+export interface WallKpiCell {
+  status: StatusKind;
+  label: string;
+  value: number | null;
+}
+
+/**
+ * KPI cells in display order (only kinds worth a number on a wall). A zero is
+ * only said when something was measured: a wall that has no answer yet, or
+ * whose systems never reported, must not read as "0 down, all fine".
+ */
 export function wallKpiCells({
   kpis,
+  known,
 }: {
   kpis: WallSnapshot["kpis"];
-}): Array<{ status: StatusKind; label: string; value: number }> {
-  const cells: Array<{ status: StatusKind; label: string; value: number }> = [
-    { status: "down", label: "Down", value: kpis.down },
-    { status: "degraded", label: "Degraded", value: kpis.degraded },
-    { status: "up", label: "Up", value: kpis.up },
+  /** The snapshot is an answer for THIS wall, not one kept while it loads. */
+  known: boolean;
+}): WallKpiCell[] {
+  const measured = kpis.down + kpis.degraded + kpis.up + kpis.maintenance > 0;
+  const count = (value: number): number | null => (known && measured ? value : null);
+  const cells: WallKpiCell[] = [
+    { status: "down", label: STATUS_WORD.down, value: count(kpis.down) },
+    { status: "degraded", label: STATUS_WORD.degraded, value: count(kpis.degraded) },
+    { status: "up", label: STATUS_WORD.up, value: count(kpis.up) },
   ];
+  if (!known) return cells;
   if (kpis.maintenance > 0) {
     cells.push({ status: "maintenance", label: "Maintenance", value: kpis.maintenance });
   }

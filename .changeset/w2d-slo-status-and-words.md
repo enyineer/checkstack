@@ -1,5 +1,5 @@
 ---
-"@checkstack/slo-common": minor
+"@checkstack/slo-common": major
 "@checkstack/slo-backend": minor
 "@checkstack/slo-frontend": minor
 "@checkstack/catalog-frontend": patch
@@ -13,6 +13,7 @@ A missed SLO no longer makes a system look down, and every SLO text says in plai
 - The SLO page shows what used up the allowed downtime with the minutes of each dependency, also when the system alone used more than allowed, with a mark where the allowed downtime ends. Its title line links to the system and the health check.
 - The thresholds of an SLO now set the colors of its page. "Used too fast at" had no effect before.
 - The weekly digest never shows an id for a deleted system.
+- The pace in an SLO embed turns red at the SLO's own "used too fast at" setting, no longer always at 2.
 
 BREAKING CHANGES:
 

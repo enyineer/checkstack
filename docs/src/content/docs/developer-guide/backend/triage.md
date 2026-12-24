@@ -92,6 +92,15 @@ Give an issue ONE row per underlying condition and a title a person can read, ne
 
 `problemHref` is the page of the OPEN problem behind the issue (the problems platform opens one for a confirmed anomaly and a failing check). Resolve it with `findActiveMany` on your problem handle, one batched call per read, never one lookup per issue; it returns a `Map` keyed by the dedupe key, so look each draft up with the handle's `dedupeKeyOf({ key })`. Home's primary click target is `problemHref`, then the incident, then the system. There is no global "read problems" rule: a problem is readable per kind, so set `accessRule` to the rule the kind's gate names (the anomaly feed rule, the health status rule).
 
+### Issues that span systems
+
+An open incident affects several systems. `getIssues` answers it once in `spanningIssues`, next to the per-system `groups`: its kind label, severity in the source's words (`severityLabel`), title, reference, link, `updatedAt`, up to three affected systems the caller can read plus `systemCount`, and whether one of them is in the scope shown (`inScope`). The per-system issue points at it with `spanningId`. The worst urgent ones outside the scope come along with `inScope: false`, and `outsideScope` does not count them again. A source takes part by declaring its issue kind with `spansSystems: true` and by filling `severityLabel` and `updatedAt` on its drafts.
+
+```ts
+const { groups, spanningIssues } = await client.getIssues({ scope: "teams" });
+// spanningIssues[0]: { title: "Checkout payments failing", severityLabel: "Critical", systemCount: 5, inScope: true, ... }
+```
+
 ### Early signals
 
 A condition that is not an issue yet (an unconfirmed anomaly, which never notifies) is contributed as an early signal instead, so it never reads as a problem:
@@ -182,7 +191,7 @@ import { triageCoverageGapExtensionPoint } from "@checkstack/triage-backend-api"
 
 env.getExtensionPoint(triageCoverageGapExtensionPoint).register({
   id: "catalog.no-owner", // qualified by your plugin
-  label: "without owner", // a Text; follows the count: "2 without owner"
+  label: "without owning team", // a Text; follows the count: "2 without owning team"
   order: 10, // relative position: lower first, default 100, ties by id
   describe: async ({ systemIds }) => ({
     // systemIds is already the caller's scope, narrowed to what they may see.
@@ -263,22 +272,23 @@ afterPluginsReady: async ({ onHook }) => {
 | `HomeStateReporter` (`ShellHeadlessSlot`) | `getHomePreferences`, `setHomePreferences`, `recordHomeVisit` | Reports the saved layout (`useReportHomeLayout`) and the previous visit (`useReportHomeLastVisit`) to the shell and to sections such as Changed, and records a visit each time Home opens. |
 | `CoverageGapsSection` (`HomeSectionSlot`, section `coverage-gaps`, lower band, order 400) | `getCoverageGaps` | One line of links; hidden at zero gaps or without read access. |
 
-- **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's gate admits (operate rule plus read access to the system). **Snooze** is hidden for anonymous visitors. **Snooze** offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
+- **Acknowledge** uses `client.acknowledgeSystem.useGatedMutation({ gateInput: { systemId } })`, so the button only renders for users the contract's gate admits (operate rule plus read access to the system). **Remind me later** (`snoozeSystem`) is hidden for anonymous visitors and offers 1 h, 4 h, 24 h and "until tomorrow 9:00" (local time).
 - Every query belongs to the triage plugin, so `TRIAGE_ISSUES_CHANGED` invalidates them through the signal auto-invalidator; the page also refetches every 60 s as a safety net.
-- The problems render as ONE table (`TriageTable`): a row per group, worst first with acknowledged rows dimmed at the end, with Status, Name, Problems (up to three chips with the issue's environment name, then "+N", and "+N downstream"), Since ("unknown" when the start is not known), Owning team (owning team, "(editor)" for an editor team, or "No owner" plus the catalog's Assign link from `TriageOwnerAssignSlot`, "X is handling it") and a primary button (`primaryTarget`: the open problem, else the incident, else the system). A row or its chevron (a `<button aria-expanded aria-controls>`) expands it inline into `TriageGroupDetails`: actions, downstream note, the issue list. With one or two groups the rows start expanded (`isRowExpanded`); the expanded state is local UI state keyed by system id. Below `md` the rows render as stacked cards.
-- The verdict bar (`HomeVerdictBar`, pure model in `verdict.logic.ts`) counts the groups by worst tone in the shared buckets of `@checkstack/triage-common` (`TRIAGE_TONE_BUCKETS`, `countGroupsByTone`: error = Down, warn = Degraded, info = Watch), the same buckets the `dashboard.system-health` widget reads. Each count toggles a filter on the rows; the Up count links to the Systems area. It also renders `HomeVerdictWarningSlot` chips and `TriageSummarySlot` items, says what could not be checked in plain words and is never green while coverage is incomplete. The page reports Home's red state with `useReportHomeAttentionState` (any Down or Degraded group).
-- Keyboard (`useHomeKeyboard`, pure rules in `keyboard.logic.ts`): `j`/`k` move a roving tabindex over the rows, `Enter` opens the primary target, `x` expands, `a` and `s` press the expanded row's real Acknowledge / Snooze button (so they obey the same gates), `?` opens the help. Inactive while typing, with a dialog open and with Ctrl, Cmd or Alt held.
+- **One list.** `buildAttentionRows` turns `groups` and `spanningIssues` into the rows of `TriageTable`: an issue that spans systems (an open incident) has ONE row, a system has a row when it has a problem of its own, and a system whose only problems are listed spanning issues is shown inside their row. Rows are worst first; rows somebody acknowledged go to the closed group "Being handled" (`Disclosure`). Columns: Status, Name, Problems (up to three chips, then "+N", and "+N downstream"), Owning team (with the catalog's Assign link from `TriageOwnerAssignSlot` and "X is handling it"), Since and a primary button (`rowTarget`). A row or its chevron expands it inline into `TriageGroupDetails` or `IncidentRowDetails`. With one or two rows they start expanded (`isRowExpanded`); the expanded state is local UI state keyed by row id. Where the table does not fit, the rows render as cards.
+- The verdict bar (`HomeVerdictBar`, pure model in `verdict.logic.ts`) says one sentence about the open rows (`attentionText`), what lies outside the scope, and per state a filter when there is more than one state. It also renders `HomeVerdictWarningSlot` chips and `TriageSummarySlot` items, says what could not be checked in plain words and is never green while coverage is incomplete. The page reports Home's red state with `useReportHomeAttentionState` (anything listed is Down or Degraded).
+- Keyboard (`useHomeKeyboard`, pure rules in `keyboard.logic.ts`): `j`/`k` move a roving tabindex over the rows, `Enter` opens the primary target, `x` expands, `a` and `s` press the expanded row's real Acknowledge / Remind me later button (so they obey the same gates), `?` opens the help. Inactive while typing, with a dialog open and with Ctrl, Cmd or Alt held.
 - Column widths are data (`TRIAGE_TABLE_COLUMNS`), and the table gets a `min-width` from `tableMinWidth`, so it scrolls sideways instead of squeezing columns. The chevron rotation is the only transition and is off when `isLowPower`.
 
 ### Extend the Home table
 
-Plugins extend the table from the frontend through three slots of `@checkstack/triage-common`, without triage knowing them:
+Plugins extend the table from the frontend through these slots of `@checkstack/triage-common`, without triage knowing them:
 
 | Slot | Context | Renders |
 | --- | --- | --- |
 | `TriageSummarySlot` (`triage.home.summary`) | `{ scope, environmentId }` | Extra items in the verdict bar, after the counts. |
-| `TriageOwnerAssignSlot` (`triage.home.owner-assign`) | `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owner". The catalog fills it and renders it only for callers who may manage the system, resolving access once over `visibleSystemIds`. Mounted for ownerless rows only. |
-| `TriageGroupActionsSlot` (`triage.home.group-actions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Snooze. |
+| `TriageNoSystemsSlot` (`triage.home.no-systems`) | none | The card Home shows in place of the verdict before the first system exists. The catalog fills it. Without a filler Home says in one line that there are no systems yet. |
+| `TriageOwnerAssignSlot` (`triage.home.owner-assign`) | `{ systemId, systemName, visibleSystemIds }` | The "Assign" link next to "No owning team". The catalog fills it and renders it only for callers who may manage the system, resolving access once over `visibleSystemIds`. Mounted for ownerless rows only. |
+| `TriageGroupActionsSlot` (`triage.home.group-actions`) | `{ group }` (a `TriageGroup`) | Extra buttons in an expanded row, next to Acknowledge and Remind me later. |
 | `TriageGroupDetailSlot` (`triage.home.group-detail`) | `{ group }` | Extra content at the bottom of an expanded row. |
 
 The row slots are mounted only for expanded rows, and their context is memoized per group (the `group` object keeps its reference while unchanged), so a filler re-renders only when its group changes. Keep fillers lean: no per-row queries. To add PROBLEMS to the table, do not use a slot: contribute an issue source through `triageIssueSourceExtensionPoint` (above), or a task through `triageTaskSourceExtensionPoint`.

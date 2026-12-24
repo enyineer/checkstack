@@ -7,6 +7,7 @@
  */
 
 import { $ } from "bun";
+import { homedir } from "node:os";
 import path from "node:path";
 import { existsSync, mkdirSync } from "node:fs";
 
@@ -37,7 +38,12 @@ const commonFlags = ["--ignore-unfixed", "--severity", "CRITICAL,HIGH,MEDIUM"];
 const modeFlags = mode === "fs" ? ["--include-dev-deps"] : ["--pkg-types", "os"];
 const scanFlags = [...commonFlags, ...modeFlags];
 
+// Trivy's own folder: it walks all of its cache, and the folder of a person's
+// other programs has entries a container cannot read.
+const TRIVY_CACHE = path.join(homedir(), ".cache", "checkstack-trivy");
+
 async function runAudit() {
+  mkdirSync(TRIVY_CACHE, { recursive: true });
   console.log(`🔎 Starting Security Audit (${mode})...`);
 
   try {
@@ -47,7 +53,7 @@ async function runAudit() {
       "docker", "run", "--rm",
       "-v", `${process.cwd()}:/root`,
       "-v", "/var/run/docker.sock:/var/run/docker.sock",
-      "-v", `${process.env.HOME}/Library/Caches:/root/.cache/`,
+      "-v", `${TRIVY_CACHE}:/root/.cache/`,
       TRIVY_IMAGE,
       mode,
       "--format", "table",
@@ -64,7 +70,7 @@ async function runAudit() {
     await $`docker run --rm \
       -v ${process.cwd()}:/root \
       -v /var/run/docker.sock:/var/run/docker.sock \
-      -v ${process.env.HOME}/Library/Caches:/root/.cache/ \
+      -v ${TRIVY_CACHE}:/root/.cache/ \
       ${TRIVY_IMAGE} \
       ${mode} \
       --format json \
@@ -77,7 +83,7 @@ async function runAudit() {
     await $`docker run --rm \
       -v ${process.cwd()}:/root \
       -v /var/run/docker.sock:/var/run/docker.sock \
-      -v ${process.env.HOME}/Library/Caches:/root/.cache/ \
+      -v ${TRIVY_CACHE}:/root/.cache/ \
       ${TRIVY_IMAGE} \
       ${mode} \
       --format template \

@@ -60,4 +60,48 @@ describe("ActionCard step-editor features", () => {
     );
     expect(getByText("Card").closest("button")!.className).toContain("min-w-0");
   });
+
+  it("shows the kind only when it says more than the title", () => {
+    const { getAllByText, rerender, getByText } = render(
+      <ActionCard id="a" title="Delay" category="Delay" />,
+    );
+    expect(getAllByText("Delay")).toHaveLength(1);
+    rerender(<ActionCard id="a" title="Create incident" category="Action" />);
+    expect(getByText("Action")).toBeTruthy();
+  });
+
+  it("on a phone gives the name the row: arrows and Delete are in the menu, the status is under the name", () => {
+    // Regression (LATE-53): four icon buttons cut "Click Buy now" to "Click b...".
+    const original = globalThis.matchMedia;
+    globalThis.matchMedia = ((query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    })) as unknown as typeof globalThis.matchMedia;
+    try {
+      const down = mock(() => {});
+      const remove = mock(() => {});
+      const { getByRole, getByText, queryByLabelText } = render(
+        <ActionCard
+          id="a"
+          title="Card"
+          reorder={{ onMoveDown: down }}
+          onDelete={remove}
+          trailing={<span>Failed</span>}
+          actions={[{ label: "Duplicate", onClick: () => {} }]}
+        />,
+      );
+      expect(queryByLabelText("Move Card down")).toBeNull();
+      expect(queryByLabelText("Delete action")).toBeNull();
+      expect(getByText("Failed").parentElement!.className).toContain("basis-full");
+      fireEvent.click(getByRole("button", { name: "More actions" }));
+      const names = [...document.querySelectorAll('[role="menuitem"]')].map((item) => item.textContent);
+      expect(names).toEqual(["Move down", "Duplicate", "Delete"]);
+      fireEvent.click(getByText("Move down"));
+      expect(down).toHaveBeenCalledTimes(1);
+    } finally {
+      globalThis.matchMedia = original;
+    }
+  });
 });

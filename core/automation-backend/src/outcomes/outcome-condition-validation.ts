@@ -67,7 +67,7 @@ export async function collectOutcomeConditionIssues({
     if (!outcome.instancesFor) {
       issues.push({
         path: [...path, "id"],
-        message: `"${label}" cannot be used as a condition: its plugin does not list the instances of a target. Pick another outcome.`,
+        message: `"${label}" cannot be used as a condition: its plugin cannot look up what a target covers. Pick another check.`,
       });
     }
 

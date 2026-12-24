@@ -57,8 +57,10 @@ function wildcardRefFor(ref: string): string {
 export interface RunChange {
   runId: string;
   automationId: string;
-  /** The run's context key (a system id for system-scoped runs), else null. */
+  /** The run's context key, else null. */
   contextKey: string | null;
+  /** Every system the run is or was about. */
+  systemIds: string[];
   status: "running" | "waiting" | "success" | "failed" | "cancelled" | "skipped";
   /** The masked run error (terminal changes only). */
   errorMessage?: string | null;
@@ -106,8 +108,7 @@ export function createRunStore(
   secretRegistry?: RunSecretRegistry,
   /**
    * Called (fire-and-forget) after a run row is created or changes status,
-   * with the run's context key (a system id for system-scoped runs, else
-   * null) and its new status. Lets a consumer refresh the views that list
+   * with the run's systems, its context key and its new status. Lets a consumer refresh the views that list
    * runs. A throw is swallowed: announcing must never fail the run.
    */
   onRunChanged?: (change: RunChange) => void,
@@ -122,6 +123,7 @@ export function createRunStore(
   };
   return {
     async createRun(input: CreateRunInput): Promise<string> {
+      const subject = normalizeRunSubject(input.subject);
       const [row] = await db
         .insert(automationRuns)
         .values({
@@ -132,7 +134,8 @@ export function createRunStore(
           triggerPayloadVersion: input.triggerPayloadVersion ?? 1,
           contextKey: input.contextKey,
           dispatchKey: input.dispatchKey,
-          subject: input.subject ?? { systems: [] },
+          subject,
+          systemIds: subject.systems,
           status: "running",
         })
         .returning({ id: automationRuns.id });
@@ -143,6 +146,7 @@ export function createRunStore(
         automationId: input.automationId,
         triggerEventId: input.triggerEventId ?? null,
         contextKey: input.contextKey ?? null,
+        systemIds: subject.systems,
         status: "running",
       });
       return row.id;
@@ -184,6 +188,7 @@ export function createRunStore(
         .where(eq(automationRuns.id, runId))
         .returning({
           contextKey: automationRuns.contextKey,
+          systemIds: automationRuns.systemIds,
           automationId: automationRuns.automationId,
           triggerEventId: automationRuns.triggerEventId,
         });
@@ -195,6 +200,7 @@ export function createRunStore(
         runId,
         automationId: updated.automationId,
         contextKey: updated.contextKey,
+        systemIds: updated.systemIds,
         status,
         errorMessage: maskedError,
         triggerEventId: updated.triggerEventId,
@@ -225,9 +231,18 @@ export function createRunStore(
     },
 
     async updateRunSubject(runId: string, subject: RunSubject): Promise<void> {
+      const after = normalizeRunSubject(subject);
       await db
         .update(automationRuns)
-        .set({ subject: normalizeRunSubject(subject) })
+        .set({
+          subject: after,
+          // The run stays listed for the systems it was about before.
+          ...(after.systems.length > 0
+            ? {
+                systemIds: sql`(SELECT array_agg(DISTINCT id) FROM unnest(${automationRuns.systemIds} || ${sql.param(after.systems, automationRuns.systemIds)}) AS id)`,
+              }
+            : {}),
+        })
         .where(eq(automationRuns.id, runId));
     },
 
