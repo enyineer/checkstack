@@ -522,7 +522,7 @@ const CountPill: React.FC<CountPillProps>
 
 ### CountPillProps
 ```ts
-interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
+interface CountPillProps { problems?: number; total?: number; variant?: "problem" | "total"; problemWord?: string; ariaLabel?: string; problemNoun?: string; totalNoun?: string; className?: string; }
 ```
 
 ### CreateActionOwnerContext
@@ -1672,7 +1672,7 @@ type OutsidePointerEvent = CustomEvent<{ originalEvent: PointerEvent; }>;
 
 ### PRESETS
 ```ts
-const PRESETS: { id: DateRangePreset; label: string; shortLabel: string; }[]
+const PRESETS: readonly { id: string; label: string; shortLabel: string; }[]
 ```
 
 ### Page
@@ -2887,7 +2887,7 @@ const TABLE_QUERY_PARAM: "q"
 
 ### TabItem
 ```ts
-interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; }; align?: "end"; href?: string; }
+interface TabItem<TId extends string = string> { id: TId; label: string; icon?: React.ReactNode; count?: { problems?: number; total?: number; problemWord?: string; totalNoun?: string; }; align?: "end"; href?: string; }
 ```
 
 ### TabPanel
@@ -3427,7 +3427,7 @@ function describeFormPart({ schema, values, part, keepExistingSecretFields, }: {
 
 ### detectPreset
 ```ts
-function detectPreset(range: DateRange): DateRangePreset
+function detectPreset(range: DateRange): string
 ```
 
 ### diffResultEnvelopes
@@ -3557,7 +3557,7 @@ function getDisplayIntlZone(): string | undefined
 
 ### getPresetRange
 ```ts
-function getPresetRange(preset: DateRangePreset): DateRange
+function getPresetRange(preset: string): DateRange
 ```
 
 ### getShellScrollElement

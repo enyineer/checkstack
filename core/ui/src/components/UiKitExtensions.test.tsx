@@ -107,7 +107,7 @@ describe("DropdownMenuItem options", () => {
     const onClose = mock(() => {});
     const { getByRole } = render(
       <MenuCloseContext.Provider value={{ onClose }}>
-        <DropdownMenuItem selected>Last 24h</DropdownMenuItem>
+        <DropdownMenuItem selected>Last 24 hours</DropdownMenuItem>
       </MenuCloseContext.Provider>,
     );
     const item = getByRole("menuitemradio");

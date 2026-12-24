@@ -77,8 +77,8 @@ export function ShownOnceDialog({
         if (!next) void requestClose();
       }}
     >
-      {/* Wide with a command: it is long and must stay readable. */}
-      <DialogContent size={command ? "lg" : "md"}>
+      {/* Wide with a command or snippets: they are long and must stay readable. */}
+      <DialogContent size={command || typeof children === "function" ? "lg" : "md"}>
         <DialogHeader>
           <DialogTitle>{`Copy your ${noun} now`}</DialogTitle>
           <DialogDescription>
