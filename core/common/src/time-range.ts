@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { countLabel } from "./count-label";
 
 /**
  * Time-range grammar shared by every surface that shows data over time (the
@@ -111,25 +112,47 @@ export const REFRESH_INTERVALS: ReadonlyArray<{ seconds: number; label: string }
   { seconds: 900, label: "15m" },
 ];
 
-/** Human label for a range: the preset label, else "from → to". */
-export function describeTimeRange({ range }: { range: TimeRange }): string {
-  const preset = TIME_RANGE_PRESETS.find(
-    (p) => p.range.from === range.from && p.range.to === range.to,
-  );
-  if (preset) return preset.label;
-  const rel = /^now-(\d+)([smhdw])$/.exec(range.from);
-  if (rel && range.to === "now") {
-    const names: Record<string, string> = {
-      s: "second",
-      m: "minute",
-      h: "hour",
-      d: "day",
-      w: "week",
-    };
-    const n = Number(rel[1]);
-    return `Last ${n} ${names[rel[2]]}${n === 1 ? "" : "s"}`;
-  }
-  return `${range.from} → ${range.to}`;
+const UNIT_NAMES: Record<string, string> = {
+  s: "second",
+  m: "minute",
+  h: "hour",
+  d: "day",
+  w: "week",
+};
+
+/** "6 hours" of `now-6h`; `undefined` for anything else. */
+function relativeAmount({ expr }: { expr: string }): string | undefined {
+  const relative = /^now-(\d+)([smhdw])$/.exec(expr.trim());
+  if (!relative) return undefined;
+  return countLabel({
+    count: Number(relative[1]),
+    singular: UNIT_NAMES[relative[2]],
+  });
+}
+
+/**
+ * A range in words: "Last 6 hours", "30 days ago to 20 days ago", or two dates.
+ * `formatInstant` writes a fixed date the way the caller's surface does
+ * (`formatDateTime` of `@checkstack/ui` in the app), so no raw timestamp and
+ * no expression such as `now-6h` reaches a person.
+ */
+export function describeTimeRange({
+  range,
+  formatInstant,
+}: {
+  range: TimeRange;
+  formatInstant: (instant: Date) => string;
+}): string {
+  const start = relativeAmount({ expr: range.from });
+  if (start && range.to.trim() === "now") return `Last ${start}`;
+  const end = ({ expr }: { expr: string }): string => {
+    if (expr.trim() === "now") return "now";
+    const ago = relativeAmount({ expr });
+    return ago
+      ? `${ago} ago`
+      : formatInstant(resolveTimeExpression({ expr, now: new Date() }));
+  };
+  return `${end({ expr: range.from })} to ${end({ expr: range.to })}`;
 }
 
 /**

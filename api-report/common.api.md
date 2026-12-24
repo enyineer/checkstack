@@ -2218,7 +2218,7 @@ function describeRulePath({ items, path, }: { items: AssertionSetInput; path: Re
 
 ### describeTimeRange
 ```ts
-function describeTimeRange({ range }: { range: TimeRange; }): string
+function describeTimeRange({ range, formatInstant, }: { range: TimeRange; formatInstant: (instant: Date) => string; }): string
 ```
 
 ### describeWhoCanOpen

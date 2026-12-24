@@ -13,6 +13,7 @@ import {
   Button,
   ListboxOption,
   SegmentedControl,
+  formatDateTime,
   useIsMobile,
 } from "@checkstack/ui";
 
@@ -31,7 +32,10 @@ export function TimeRangeControl(): React.ReactElement {
       candidate.range.to === scope.timeRange.to,
   );
   // The same words as every other time range; the short form only on a phone.
-  const label = describeTimeRange({ range: scope.timeRange });
+  const label = describeTimeRange({
+    range: scope.timeRange,
+    formatInstant: formatDateTime,
+  });
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -47,7 +51,7 @@ export function TimeRangeControl(): React.ReactElement {
             aria-hidden
           />
           <span className="numeric hidden min-w-0 max-w-[6rem] truncate min-[360px]:block sm:max-w-[10rem]">
-            <span className="sm:hidden">{preset?.short ?? label}</span>
+            <span className="sm:hidden">{preset?.short ?? "Custom"}</span>
             <span className="hidden sm:inline">{label}</span>
           </span>
           <ChevronDown

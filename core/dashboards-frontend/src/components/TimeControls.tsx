@@ -3,7 +3,6 @@ import {
   TIME_RANGE_PRESETS,
   TimeExpressionSchema,
   describeTimeRange,
-  isRelativeTimeRange,
   zoomOutTimeRange,
   type ResolvedTimeRange,
   type TimeRange,
@@ -21,21 +20,9 @@ import {
   PopoverContent,
   PopoverTrigger,
   Spinner,
+  formatDateTime,
   cn,
 } from "@checkstack/ui";
-import { formatTimestamp } from "../lib/format";
-
-/** Absolute ranges show their actual bounds; relative ones their label. */
-function rangeLabel({
-  range,
-  resolved,
-}: {
-  range: TimeRange;
-  resolved: ResolvedTimeRange;
-}): string {
-  if (isRelativeTimeRange({ range })) return describeTimeRange({ range });
-  return `${formatTimestamp(resolved.from.getTime())} → ${formatTimestamp(resolved.to.getTime())}`;
-}
 
 const CustomRangeForm: React.FC<{
   range: TimeRange;
@@ -110,7 +97,7 @@ export const TimeRangePicker: React.FC<{
           <Button variant="secondary" size="sm" className="gap-2 rounded-r-none">
             <Clock className="h-4 w-4 text-muted-foreground" />
             <span className="max-w-[18rem] truncate">
-              {rangeLabel({ range, resolved })}
+              {describeTimeRange({ range, formatInstant: formatDateTime })}
             </span>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           </Button>
