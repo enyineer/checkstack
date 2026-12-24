@@ -73,7 +73,7 @@ test.describe("push check", () => {
     expect(pingUrl).toMatch(/\/api\/push\/[\w-]{22}$/);
 
     // Once dismissed the token is gone for good.
-    await page.getByRole("button", { name: "I have copied it" }).click();
+    await page.getByRole("button", { name: "I have saved it" }).click();
     await expect(page.locator("body")).not.toContainText(pingUrl.split("/").pop()!);
     // A new URL waits for its first call instead of reporting a miss.
     await expect(page.getByText("Waiting for the first ping")).toBeVisible();

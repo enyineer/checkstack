@@ -19,7 +19,7 @@ describe("initialTestContextChoice", () => {
     // the check now runs on one.
     const handoff: EditorHandoff = {
       ...base,
-      test: { result: sample, testedAt: 1, fingerprint: "f", context: {} },
+      test: { result: sample, testedAt: 1, testedRules: {}, fingerprint: "f", context: {} },
     };
     expect(initialTestContextChoice(handoff)).toBeUndefined();
   });

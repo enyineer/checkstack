@@ -80,13 +80,13 @@ describe("location availability", () => {
   const BROWSER = "healthcheck-browser.browser";
   const satellites = [
     { id: "a", name: "Has browser", strategyReadiness: { [BROWSER]: { ready: true as const } } },
-    { id: "b", name: "No browser", strategyReadiness: { [BROWSER]: { ready: false as const, reason: "no browser" } } },
+    { id: "b", name: "EU West", strategyReadiness: { [BROWSER]: { ready: false as const, reason: "No browser is installed here.", code: "missing" as const, needs: "browser" } } },
     { id: "c", name: "Old agent" },
   ];
 
   test("only a satellite that reported not ready is unavailable", () => {
     const result = withSatelliteAvailability({ satellites, strategyId: BROWSER });
-    expect(result.map((s) => s.unavailableReason)).toEqual([undefined, "no browser", undefined]);
+    expect(result.map((s) => s.unavailableReason)).toEqual([undefined, "EU West has no browser installed.", undefined]);
   });
 
   test("nothing is unavailable before a type is picked or for another type", () => {
@@ -98,7 +98,7 @@ describe("location availability", () => {
     const options = withSatelliteAvailability({ satellites, strategyId: BROWSER });
     const fresh = splitLocationOptions({ satellites: options, selectedIds: [] });
     expect(fresh.offered.map((o) => o.id)).toEqual(["a", "c"]);
-    expect(fresh.unavailable).toEqual([{ id: "b", name: "No browser", reason: "no browser", selected: false }]);
+    expect(fresh.unavailable).toEqual([{ id: "b", name: "EU West", reason: "EU West has no browser installed.", selected: false }]);
 
     const kept = splitLocationOptions({ satellites: options, selectedIds: ["b"] });
     expect(kept.offered.map((o) => o.id)).toEqual(["a", "b", "c"]);

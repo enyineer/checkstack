@@ -14,6 +14,7 @@ import {
   Panel,
   Subheading,
   type DynamicFormProps,
+  type FieldProblem,
   type FormPart,
   type TemplateCompletionProvider,
 } from "@checkstack/ui";
@@ -40,6 +41,8 @@ export interface CheckItemCardProps {
   /** Defaults the form fills in: for the draft and the saved check. */
   onDefaultsFilled: DynamicFormProps["onDefaultsFilled"];
   onValidChange: (valid: boolean) => void;
+  /** Every problem of the item's form, in the order of its fields. */
+  onProblemsChange?: (problems: readonly FieldProblem[]) => void;
   onRemove: () => void;
   /** Hide "Remove" (the only item, or read-only). */
   removable: boolean;
@@ -72,6 +75,7 @@ export function CheckItemCard({
   onConfigChange,
   onDefaultsFilled,
   onValidChange,
+  onProblemsChange,
   onRemove,
   removable,
   readOnly,
@@ -126,7 +130,7 @@ export function CheckItemCard({
           onValueChange={onConfigChange}
           onDefaultsFilled={onDefaultsFilled}
           // Validity covers the whole item: report it once, from the card.
-          {...(part === "essential" ? { onValidChange: reportValid } : {})}
+          {...(part === "essential" ? { onValidChange: reportValid, ...(onProblemsChange ? { onProblemsChange } : {}) } : {})}
           part={part}
           revealAllErrors={showInlineErrors}
           idPrefix={`hc-item-${entry.id}`}
