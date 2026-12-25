@@ -30,6 +30,10 @@ export function makeSelfSigned({
         "ec",
         "-pkeyopt",
         "ec_paramgen_curve:prime256v1",
+        // Name the curve: LibreSSL (macOS) otherwise writes out its parameters,
+        // and a server refuses such a key.
+        "-pkeyopt",
+        "ec_param_enc:named_curve",
         "-nodes",
         "-keyout",
         path.join(dir, "key.pem"),
