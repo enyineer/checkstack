@@ -118,6 +118,20 @@ test("the multi-step request is a type of its own and starts with its steps", as
   await shots({ page, name: "new-multi-step" });
 });
 
+test("a save pressed before the item's form has loaded waits for it", async ({ page }) => {
+  // The page loads the item types twice: to build the draft, then for the forms.
+  let calls = 0;
+  await page.route(/\/api\/healthcheck\/getCollectors/, async (route) => {
+    calls++;
+    if (calls > 1) await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.continue();
+  });
+  await openNew({ page, type: /Website or API/ });
+  await create(page).click();
+  await expect(urlField(page)).toBeFocused();
+  await expect(page.getByText("Enter a URL.", { exact: true })).toBeVisible();
+});
+
 test("a check that would test nothing asks for an item; a connection is a check", async ({ page }) => {
   await openNew({ page, type: /Website or API/ });
   await page.getByRole("button", { name: /^Remove / }).click();

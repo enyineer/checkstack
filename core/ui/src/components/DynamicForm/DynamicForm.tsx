@@ -56,7 +56,7 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
 }) => {
   // Ajv (JSON-Schema validation) loads lazily; start it now so it is ready long
   // before the first submit.
-  useAjvReady();
+  const validatorReady = useAjvReady();
 
   // On an editor page the save bar knows about the attempt; elsewhere the
   // caller says so.
@@ -124,7 +124,9 @@ export const DynamicForm: React.FC<DynamicFormProps> = ({
       ...reportedIssuesToErrors({ reported }),
       ...deriveClientFieldErrors({ schema, value, keepExistingSecretFields }),
     };
-  }, [schema, value, keepExistingSecretFields, reported]);
+    // Without the validator most problems are unknown, so its arrival counts as a change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- read through getAjv(), not as a value
+  }, [schema, value, keepExistingSecretFields, reported, validatorReady]);
 
   // Report validity changes.
   React.useEffect(() => {

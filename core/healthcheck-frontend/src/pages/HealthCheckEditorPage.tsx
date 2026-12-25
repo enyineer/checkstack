@@ -939,7 +939,7 @@ const HealthCheckEditorPageContent = () => {
   };
 
   // Keyboard: Ctrl/Cmd+S saves (the kit's shortcut), Ctrl/Cmd+Enter tests.
-  useSaveShortcut({ onSave: () => void save() });
+  useSaveShortcut({ onSave: () => void save(), settling: collectorsLoading });
   const runTestRef = React.useRef(runTest);
   runTestRef.current = runTest;
   React.useEffect(() => {
@@ -1668,6 +1668,8 @@ const HealthCheckEditorPageContent = () => {
                 issues={displayIssues}
                 dirty={dirty}
                 pending={saving}
+                // The forms of the check items need the list of item types.
+                settling={collectorsLoading}
                 results={results}
                 {...(footerReadOnly ? { readOnlyReason: footerReadOnly } : {})}
                 onSave={() => void save()}

@@ -100,22 +100,40 @@ export function useAjvReady(): boolean {
 }
 
 /**
+ * Renders between the arrival of the validator and the save. A page either
+ * computes problems while rendering, or a form reports them to it from an
+ * effect: a list item to its form (1), the form to the page (2), and the page
+ * renders them (3). React batches the updates of one commit, so counting
+ * commits is exact, no matter how slow the machine is.
+ */
+const REPORT_COMMITS = 3;
+
+/**
  * A save that never gets lost: it runs at once, or, when a form of the page is
  * still loading its validator, as soon as that has arrived and the page has
  * rendered the problems it finds. Without it, a fast click on Save did nothing.
+ * `hold` is the page's own reason to wait: a form is not even there yet.
  */
-export function useAfterValidatorLoad(run: () => void): () => void {
-  const loading = useSyncExternalStore(subscribe, isAjvLoading, () => false);
-  const [waiting, setWaiting] = useState(false);
+export function useAfterValidatorLoad(run: () => void, { hold = false }: { hold?: boolean } = {}): () => void {
+  const validatorLoading = useSyncExternalStore(subscribe, isAjvLoading, () => false);
+  const loading = validatorLoading || hold;
+  const held = useRef(hold);
+  held.current = hold;
+  /** Commits left before the save runs; `undefined` when none is waiting. */
+  const [waiting, setWaiting] = useState<number>();
   const latest = useRef(run);
   latest.current = run;
   useEffect(() => {
-    if (!waiting || loading) return;
-    setWaiting(false);
+    if (waiting === undefined || loading) return;
+    if (waiting > 0) {
+      setWaiting(waiting - 1);
+      return;
+    }
+    setWaiting(undefined);
     latest.current();
   }, [waiting, loading]);
   return useCallback(() => {
-    if (isAjvLoading()) setWaiting(true);
+    if (held.current || isAjvLoading()) setWaiting(REPORT_COMMITS);
     else latest.current();
   }, []);
 }

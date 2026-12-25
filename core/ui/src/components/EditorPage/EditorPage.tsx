@@ -481,11 +481,14 @@ export function useEditorSections<Id extends string>({
 export function useSaveShortcut({
   onSave,
   enabled = true,
+  settling = false,
 }: {
   onSave: () => void;
   enabled?: boolean;
+  /** Same as `settling` of {@link EditorSaveBar}. */
+  settling?: boolean;
 }): void {
-  const save = useAfterValidatorLoad(onSave);
+  const save = useAfterValidatorLoad(onSave, { hold: settling });
   React.useEffect(() => {
     if (!enabled) return;
     const onKey = (event: KeyboardEvent) => {
@@ -512,6 +515,11 @@ export interface EditorSaveBarProps {
   issues: ReadonlyArray<EditorIssue>;
   dirty: boolean;
   pending: boolean;
+  /**
+   * A form of the page is still loading, so its problems are unknown. A save
+   * pressed now waits until the form is there and has reported them.
+   */
+  settling?: boolean;
   /** Results of the last save (one per step), shown until the next save. */
   results?: ReadonlyArray<EditorSaveResult>;
   /** Why the caller cannot save at all (read-only), or undefined. */
@@ -562,6 +570,7 @@ export function EditorSaveBar({
   issues,
   dirty,
   pending,
+  settling = false,
   results = [],
   readOnlyReason,
   createLabel,
@@ -592,11 +601,11 @@ export function EditorSaveBar({
     setAttempted(firstIssue.current !== undefined);
     if (firstIssue.current !== undefined) jump.current(firstIssue.current);
   };
-  const attempt = useAfterValidatorLoad(showProblems);
+  const attempt = useAfterValidatorLoad(showProblems, { hold: settling });
   const save = useAfterValidatorLoad(() => {
     onSave();
     showProblems();
-  });
+  }, { hold: settling });
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (isSaveShortcut(event)) attempt();
