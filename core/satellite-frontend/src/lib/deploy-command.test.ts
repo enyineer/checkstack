@@ -72,6 +72,7 @@ describe("buildSatelliteDeployCommand", () => {
         expect(start).toContain(`CHECKSTACK_SATELLITE_TOKEN=${args.token}`);
         expect(start).toContain("seccomp=checkstack-userns.json");
         expect(start).toContain("systempaths=unconfined");
+        expect(start).toContain("apparmor=unconfined");
         expect(start.at(-1)).toBe(image);
       });
     }

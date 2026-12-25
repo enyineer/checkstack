@@ -71,11 +71,12 @@ WORKDIR /app
 #    CAP_NET_ADMIN / a host uplink).
 #  - util-linux: `prlimit` (rlimits) + `unshare` (userns probe).
 #  - nftables: `nft` CLI for the fail-closed rootless egress filter.
-# The container RUNTIME must apply the SAME two relaxations as the core image
+# The container RUNTIME must apply the SAME relaxations as the core image
 # (see the script-sandbox docs + docker-compose.yml + deploy/k8s): the bundled
 # tuned seccomp profile (permits the unprivileged userns + bwrap syscalls) AND a
 # /proc unmask (`--security-opt systempaths=unconfined` / k8s `procMount:
-# Unmasked`) so bwrap can mount a fresh /proc inside the namespace. The
+# Unmasked`) so bwrap can mount a fresh /proc inside the namespace,
+# plus `--security-opt apparmor=unconfined` on a host with AppArmor. The
 # combination is VALIDATED in-container against a real syscall trace.
 # Changes daily in CI (see the workflows' APK_UPGRADE_DATE), so a cached
 # layer never keeps OS packages that have newer security fixes.

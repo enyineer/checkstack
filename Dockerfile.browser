@@ -191,10 +191,12 @@ WORKDIR /app
 # the script-sandbox docs + docker-compose.yml + deploy/k8s):
 #   1. the bundled tuned seccomp profile (permits the unprivileged userns +
 #      bwrap syscalls, still denies the dangerous set) via
-#      `--security-opt seccomp=deploy/seccomp/checkstack-userns.json`; and
+#      `--security-opt seccomp=deploy/seccomp/checkstack-userns.json`;
 #   2. a /proc unmask so bwrap can mount a fresh /proc inside the namespace, via
 #      `--security-opt systempaths=unconfined` (Docker) or `procMount: Unmasked`
-#      (Kubernetes).
+#      (Kubernetes); and
+#   3. on a host with AppArmor, mounts inside the sandbox's own namespace, via
+#      `--security-opt apparmor=unconfined` or `appArmorProfile` (Kubernetes).
 # Fallback if the profile file cannot be mounted: `seccomp=unconfined` +
 # `systempaths=unconfined`. If NEITHER can be relaxed, set the global policy to
 # `degrade`. The tuned profile + unmask combination is VALIDATED in-container

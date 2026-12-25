@@ -92,8 +92,8 @@ function source({ pluginId, previousPluginIds = [], version, api }: PluginVersio
   // The same code is in the image, so the test needs no registry.
   const imports =
     api === "1.0"
-      ? `import { coreServices, createBackendPlugin, secret, Versioned } from "@checkstack/backend-api";
-import { definePluginMetadata } from "@checkstack/common";
+      ? `import { coreServices, createBackendPlugin } from "@checkstack/backend-api";
+import { definePluginMetadata, secret, Versioned } from "@checkstack/common";
 import { z } from "zod";`
       : `const host = await import("/app/core/backend-api/src/index.ts");
 const common = await import("/app/core/common/src/index.ts");

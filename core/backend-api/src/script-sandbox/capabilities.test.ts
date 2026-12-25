@@ -4,6 +4,7 @@ import {
   __resetCapabilitiesCacheForTest,
   detectSandboxCapabilities,
   TUN_DEVICE,
+  probeBwrap,
 } from "./capabilities";
 
 describe("detectSandboxCapabilities", () => {
@@ -123,5 +124,27 @@ describe("detectSandboxCapabilities", () => {
       expect(caps.userNamespaces).toBe(false);
       expect(caps.netNamespaces).toBe(false);
     }
+  });
+});
+
+describe("probeBwrap", () => {
+  it("builds the mounts a run needs, not only the namespaces", () => {
+    const calls: string[][] = [];
+    const error = probeBwrap({
+      run: ({ file, args }) => {
+        calls.push([file, ...args]);
+        return { ok: true, stderr: "" };
+      },
+    });
+    expect(error).toBeUndefined();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.[0]).toBe("bwrap");
+    for (const flag of ["--unshare-all", "--proc", "--dev"]) expect(calls[0]).toContain(flag);
+  });
+
+  it("gives back the first line of what bwrap says", () => {
+    const denied = "bwrap: Failed to make / slave: Permission denied";
+    expect(probeBwrap({ run: () => ({ ok: false, stderr: `${denied}\nmore` }) })).toBe(denied);
+    expect(probeBwrap({ run: () => ({ ok: false, stderr: "" }) })).toContain("without a message");
   });
 });

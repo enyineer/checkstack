@@ -3,6 +3,11 @@ import {
   type SandboxCapabilities,
 } from "./capabilities";
 
+/** What to change when namespaces work but the mounts inside them are denied. */
+export function isolationErrorReason({ error }: { error: string }): string {
+  return `the sandbox could not be built ("${error}"). On a host with AppArmor (Ubuntu, Debian) the container also needs \`--security-opt apparmor=unconfined\`; it always needs the bundled seccomp profile and \`--security-opt systempaths=unconfined\``;
+}
+
 /**
  * Whether THIS host can actually enforce the OS-level sandbox layers, plus
  * developer-facing guidance when it cannot.
@@ -58,7 +63,9 @@ export function assessSandboxHostReadiness({
         "no namespace-capable wrapper found on PATH (install bubblewrap, or nsjail)",
       );
     }
-    if (!caps.userNsCreatable) {
+    if (caps.isolationError !== undefined) {
+      reasons.push(isolationErrorReason({ error: caps.isolationError }));
+    } else if (!caps.userNsCreatable) {
       reasons.push(
         "unprivileged user + net namespaces cannot be created on this host (kernel toggle off, or blocked by the container seccomp profile - see the bundled seccomp profile + /proc unmask requirement)",
       );

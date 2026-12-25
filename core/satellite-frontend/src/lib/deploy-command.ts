@@ -96,6 +96,7 @@ export function buildSatelliteDeployCommand({
     "  --restart unless-stopped \\",
     "  --security-opt seccomp=checkstack-userns.json \\",
     "  --security-opt systempaths=unconfined \\",
+    "  --security-opt apparmor=unconfined \\",
     ...Object.entries(env).map(([name, value]) => `  -e ${name}=${shellQuote({ text: value })} \\`),
     `  ${image}`,
   ].join("\n");

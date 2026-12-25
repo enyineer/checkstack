@@ -59,7 +59,7 @@ There are two satellite images. Use `checkstack-satellite` unless this satellite
 ## 5. Extract the sandbox seccomp profile
 
 A satellite executes script-based health checks inside the same fail-closed
-sandbox as the core, so its container needs two runtime relaxations (see step 6).
+sandbox as the core, so its container needs a few runtime relaxations (see step 6).
 One of them is a tuned seccomp profile that the Docker daemon reads from a file
 on the satellite host. The profile ships inside the satellite image, so extract
 it once next to where you will run the container. This works offline and in
@@ -78,7 +78,7 @@ docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> \
 ## 6. Boot the satellite container
 
 Start the container with the three environment variables from step 3 plus the
-two `--security-opt` flags that enable the script sandbox:
+`--security-opt` flags that enable the script sandbox:
 
 ```bash
 docker run -d \
@@ -86,11 +86,16 @@ docker run -d \
   --restart unless-stopped \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   -e CHECKSTACK_CORE_URL=https://checkstack.example.com \
   -e CHECKSTACK_SATELLITE_CLIENT_ID=<client-id> \
   -e CHECKSTACK_SATELLITE_TOKEN=<token> \
   ghcr.io/enyineer/checkstack-satellite:<version>
 ```
+
+> [!NOTE]
+> `apparmor=unconfined` is for hosts with AppArmor (Ubuntu, Debian) and changes
+> nothing elsewhere. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
 
 > [!TIP]
 > If your platform cannot mount the profile file, replace the first flag with

@@ -48,7 +48,7 @@ export async function browserPass({
       await expect(notice).toBeVisible({ timeout: 20_000 });
       await shot("home");
       await notice.getByRole("link", { name: "See what changed" }).click();
-      await page.waitForURL(/\/settings\/updates/);
+      await page.waitForURL(/\/settings\/about\/updates/);
       await expect(page.getByRole("heading", { name: "What changed" })).toBeVisible();
       await expect(
         page.getByText("Visitors who are not signed in see nothing by default"),

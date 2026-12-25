@@ -57,7 +57,9 @@ export function missingSandboxPrimitives({
   if (caps.wrapper !== "bwrap") missing.push("bubblewrap (bwrap)");
   if (!caps.userNsCreatable) {
     missing.push(
-      "unprivileged user namespaces (blocked by the kernel or the container's seccomp profile)",
+      caps.isolationError === undefined
+        ? "unprivileged user namespaces (blocked by the kernel or the container's seccomp profile)"
+        : `permission to build the sandbox (${caps.isolationError}; on a host with AppArmor add --security-opt apparmor=unconfined)`,
     );
   }
   if (!caps.netEgressRootless) {

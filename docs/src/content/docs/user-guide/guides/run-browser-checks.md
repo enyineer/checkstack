@@ -29,13 +29,14 @@ The browser runs inside the same kernel sandbox as [scripts](/checkstack/develop
 docker run -d --name checkstack \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   --device /dev/net/tun \
   ghcr.io/enyineer/checkstack-browser:latest
 ```
 
-On a host with AppArmor (Ubuntu, Debian), Docker's default AppArmor profile denies the mounts the sandbox makes. If runs fail with `bwrap: ... Permission denied`, add `--security-opt apparmor=unconfined` (or a profile that permits them). On Ubuntu 24.04 also allow unprivileged user namespaces for containers: `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0`.
+`apparmor=unconfined` is for hosts with AppArmor (Ubuntu, Debian), where Docker's default profile denies the mounts the sandbox makes. It changes nothing elsewhere. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
 
-On Kubernetes, use the same seccomp profile and `procMount: Unmasked` as for scripts, and expose `/dev/net/tun`. The profile is `deploy/seccomp/checkstack-userns.json` in the repository (the `checkstack-satellite-browser` image also prints it with `docker run --rm <image> print-seccomp`; the core image does not). On macOS and Windows, Docker Desktop's Linux VM accepts the same options.
+On Kubernetes, use the same seccomp profile, `procMount: Unmasked` and `appArmorProfile` as for scripts, and expose `/dev/net/tun`. The profile is `deploy/seccomp/checkstack-userns.json` in the repository (the `checkstack-satellite-browser` image also prints it with `docker run --rm <image> print-seccomp`; the core image does not). On macOS and Windows, Docker Desktop's Linux VM accepts the same options.
 
 ## What the browser may reach
 

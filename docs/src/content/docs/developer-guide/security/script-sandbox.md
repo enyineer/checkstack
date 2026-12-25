@@ -439,8 +439,8 @@ supported ways to develop:
 Run the runtime inside the Linux sandbox container. On macOS / Windows this uses
 Docker Desktop's Linux VM, so the sandbox enforces exactly as it does in
 production. The shipped [`docker-compose.yml`](https://github.com/enyineer/checkstack/blob/main/docker-compose.yml)
-already sets the two required runtime relaxations (the bundled seccomp profile +
-`systempaths=unconfined` for the `/proc` unmask):
+already sets the required runtime relaxations (the bundled seccomp profile,
+`systempaths=unconfined` for the `/proc` unmask and `apparmor=unconfined`):
 
 ```bash
 docker compose up
@@ -449,7 +449,8 @@ docker compose up
 To iterate on locally-built code with parity, build the image and run it with
 the same `security_opt` block from the compose file. For Kubernetes, use the
 example in [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-(Localhost seccomp profile + `procMount: Unmasked` + non-root).
+(Localhost seccomp profile + `procMount: Unmasked` + `appArmorProfile:
+Unconfined` + non-root).
 
 ### Option 2: Native dev with the degrade policy (fast iteration)
 
@@ -489,7 +490,7 @@ secure FAIL-CLOSED default works out of the box. Each runtime image:
   `CHECKSTACK_SANDBOX_GID` are NOT set: a root-mapped `--uid` drop to a different
   id is neither possible rootless nor needed.
 
-#### Required runtime relaxations (both)
+#### Required runtime relaxations
 
 The container RUNTIME must permit unprivileged user namespaces AND let the
 sandbox remount `/proc` inside the nested namespace. The default Docker/k8s
@@ -497,20 +498,23 @@ seccomp profile gates the `clone(CLONE_NEWUSER)`/`unshare`/`mount`/`pivot_root`
 syscalls behind CAP_SYS_ADMIN (which a non-root supervisor does not hold), and
 masks paths under `/proc`. Under the unmodified runtime rootless `bwrap` fails
 at spawn (`bwrap: Can't mount proc on /newroot/proc`) and the fail-closed
-default would refuse. You need BOTH a seccomp relaxation AND a `/proc` unmask.
-Two supported routes, in order of preference:
+default would refuse. You need a seccomp relaxation AND a `/proc` unmask, and on a
+host with AppArmor also `apparmor=unconfined`. Two supported routes, in order of
+preference:
 
 ```bash
 # Recommended: the bundled TUNED profile (tighter than unconfined) + proc unmask.
 docker run \
   --security-opt seccomp=deploy/seccomp/checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 
 # Fallback if you cannot mount the profile file:
 docker run \
   --security-opt seccomp=unconfined \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 
@@ -540,14 +544,24 @@ own `/proc`; the sandboxed script runs in a fresh PID + mount namespace as
 non-root and never sees the host `/proc` (verified: a script cannot read the
 supervisor's environment via `/proc/<pid>/environ`).
 
-The shipped `docker-compose.yml` sets both relaxations
-(`seccomp=deploy/seccomp/checkstack-userns.json` and `systempaths=unconfined`),
+`apparmor=unconfined` is required on a host with AppArmor (Ubuntu, Debian) and
+changes nothing elsewhere. Docker's and containerd's default AppArmor profile
+denies every mount, also the ones inside the sandbox's own namespace (`bwrap:
+Failed to make / slave: Permission denied`). The container stays non-root and
+keeps the seccomp profile. If you load an AppArmor profile of your own that
+permits these mounts, name it instead. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
+
+When Checkstack starts, it builds the sandbox once to see whether it works. If it
+does not, the log says why, in `bwrap`'s own words.
+
+The shipped `docker-compose.yml` sets all three relaxations
+(`seccomp=deploy/seccomp/checkstack-userns.json`, `systempaths=unconfined` and
+`apparmor=unconfined`),
 and [`deploy/k8s/checkstack-sandbox.yaml`](https://github.com/enyineer/checkstack/blob/main/deploy/k8s/checkstack-sandbox.yaml)
-is a ready Deployment with the `Localhost` seccomp profile and `procMount:
-Unmasked` securityContext, plus a memory limit (shell scripts have no per-run
+is a ready Deployment with the `Localhost` seccomp profile, `procMount:
+Unmasked` and `appArmorProfile: Unconfined`, plus a memory limit (shell scripts have no per-run
 memory cap) and `runAsNonRoot`/`runAsUser: 65532`. An operator using the shipped
-images plus these manifests gets the secure sandbox working without setting
-anything to `unconfined` or hand-tuning.
+images plus these manifests gets the secure sandbox working without hand-tuning.
 
 > [!IMPORTANT]
 > If your platform can relax NEITHER seccomp nor `/proc`, switch the global
@@ -629,10 +643,10 @@ satellite's sandbox.
 ### Deploying a satellite (sandbox flags)
 
 A satellite executes the same script checks as the core, so its container needs
-the SAME two runtime relaxations described under
-[Required runtime relaxations](#required-runtime-relaxations-both): a seccomp
+the SAME runtime relaxations described under
+[Required runtime relaxations](#required-runtime-relaxations): a seccomp
 profile that permits the unprivileged user-namespace + `bwrap` syscalls, and
-`systempaths=unconfined`. Without them the fail-closed sandbox refuses every
+`systempaths=unconfined`, plus `apparmor=unconfined`. Without them the fail-closed sandbox refuses every
 script run - the satellite still starts and connects, but script-based health
 checks error instead of executing.
 
@@ -650,12 +664,13 @@ no core round-trip required:
 docker run --rm ghcr.io/enyineer/checkstack-satellite:<version> \
   print-seccomp > checkstack-userns.json
 
-# Then start the satellite with both relaxations:
+# Then start the satellite with the same relaxations:
 docker run -d \
   --name checkstack-satellite \
   --restart unless-stopped \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   -e CHECKSTACK_CORE_URL=https://checkstack.example.com \
   -e CHECKSTACK_SATELLITE_CLIENT_ID=<client-id> \
   -e CHECKSTACK_SATELLITE_TOKEN=<token> \

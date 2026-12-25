@@ -131,6 +131,13 @@ export interface SandboxCapabilities {
    * available, else degrade-and-surface to host net (never a blackhole).
    */
   netEgressRootless: boolean;
+  /**
+   * Why `bwrap` cannot build a sandbox although the kernel lets this process
+   * create namespaces: its own message, such as "bwrap: Failed to make / slave:
+   * Permission denied" under Docker's default AppArmor profile, which denies
+   * every mount. `userNsCreatable` is then false.
+   */
+  isolationError?: string;
 }
 
 /** Static addressing for the child's macvlan egress endpoint (nsjail). */
@@ -248,6 +255,42 @@ function detectUserNsCreatable(
   return result.status === 0;
 }
 
+/** Runs a program and gives back whether it succeeded and what it complained about. */
+export type ProbeRunner = (command: { file: string; args: string[] }) => {
+  ok: boolean;
+  stderr: string;
+};
+
+const runProbe: ProbeRunner = ({ file, args }) => {
+  const result = spawnSync(file, args, {
+    stdio: ["ignore", "ignore", "pipe"],
+    encoding: "utf8",
+    timeout: 10_000,
+  });
+  return {
+    ok: result.status === 0,
+    stderr: (result.stderr ?? "").trim() || (result.error?.message ?? ""),
+  };
+};
+
+/**
+ * Build the sandbox once, around `true`. Being allowed to create a namespace is
+ * not enough: the mounts inside it can still be denied (AppArmor, a masked
+ * `/proc`), and then every run would fail although the host looked capable.
+ * Returns why it failed, or undefined when it works.
+ */
+export function probeBwrap({ run = runProbe }: { run?: ProbeRunner } = {}): string | undefined {
+  const { ok, stderr } = run({
+    file: "bwrap",
+    args: [
+      "--unshare-all", "--die-with-parent",
+      "--ro-bind", "/", "/", "--proc", "/proc", "--dev", "/dev",
+      "--", "true",
+    ],
+  });
+  return ok ? undefined : stderr.split("\n")[0] || "bwrap failed without a message";
+}
+
 /**
  * Read the classic Debian/Ubuntu `unprivileged_userns_clone` sysctl toggle.
  * This is ONLY a cheap pre-gate for {@link detectUserNsCreatable}: an explicit
@@ -305,7 +348,9 @@ function computeCapabilities(): SandboxCapabilities {
   // `netNamespaces`, and `netEgressRootless` all agree and none claims a path
   // bwrap cannot actually take at spawn (default Docker seccomp blocks the clone
   // even though the static sysctl toggle reads "available").
-  const userNsCreatable = detectUserNsCreatable(platform);
+  const canUnshare = detectUserNsCreatable(platform);
+  const isolationError = canUnshare && wrapper === "bwrap" ? probeBwrap() : undefined;
+  const userNsCreatable = canUnshare && isolationError === undefined;
   const userNamespaces = userNsCreatable;
   const euidIsRoot = detectEuidIsRoot();
   // Only wrappers we actually use to create the per-run net namespace count:
@@ -359,6 +404,7 @@ function computeCapabilities(): SandboxCapabilities {
     netEgressIface,
     netEgressAddressing,
     netEgressRootless,
+    ...(isolationError !== undefined && { isolationError }),
   };
 }
 

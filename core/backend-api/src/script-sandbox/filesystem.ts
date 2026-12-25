@@ -1,6 +1,7 @@
 import type { FilesystemPolicy } from "@checkstack/common";
 import { existsSync, realpathSync } from "node:fs";
 import type { SandboxCapabilities } from "./capabilities";
+import { isolationErrorReason } from "./readiness";
 import type { NetworkDecision } from "./network";
 
 /**
@@ -466,7 +467,9 @@ export function buildFilesystemLayer({
     return {
       kind: "degrade",
       reason:
-        "namespace isolation requires unprivileged user namespaces, which are disabled on this host; running with full host FS/net",
+        caps.isolationError === undefined
+          ? "namespace isolation requires unprivileged user namespaces, which are disabled on this host; running with full host FS/net"
+          : `${isolationErrorReason({ error: caps.isolationError })}; running with full host FS/net`,
     };
   }
   if (caps.wrapper === null) {

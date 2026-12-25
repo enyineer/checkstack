@@ -35,6 +35,7 @@ services:
     security_opt:
       - seccomp=./checkstack-userns.json
       - systempaths=unconfined
+      - apparmor=unconfined
     depends_on:
       postgres:
         condition: service_healthy
@@ -66,6 +67,7 @@ services:
   #   security_opt:
   #     - seccomp=./checkstack-userns.json
   #     - systempaths=unconfined
+  #     - apparmor=unconfined
   #   environment:
   #     CHECKSTACK_CORE_URL: http://checkstack:3000
   #     CHECKSTACK_SATELLITE_CLIENT_ID: ${SATELLITE_CLIENT_ID}
@@ -89,10 +91,11 @@ A few things worth noting:
 
 ## Script sandbox
 
-Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The two `security_opt` lines allow it:
+Script and shell health checks and the script automation actions run in a sandbox that is fail-closed by default: when the runtime does not allow it, Checkstack refuses the run instead of running the script unconfined. The three `security_opt` lines allow it:
 
 - `seccomp=./checkstack-userns.json` is the bundled tuned seccomp profile. Docker's default profile blocks the unprivileged user-namespace calls the sandbox needs; this one permits them and still blocks the dangerous set (kernel modules, `reboot`, `kexec`, `ptrace`, ...).
 - `systempaths=unconfined` unmasks `/proc` so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`.
+- `apparmor=unconfined` lets the sandbox mount inside its own namespace. On a host with AppArmor (Ubuntu, Debian), Docker's default profile denies that. It changes nothing on other hosts. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
 
 Docker reads the profile from the host, relative to the compose file. Download it next to `docker-compose.yml`, from the same release as your image:
 

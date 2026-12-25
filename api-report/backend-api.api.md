@@ -1299,7 +1299,7 @@ interface ResolvedActiveSandboxPolicy { policy: SandboxPolicy; failedClosed: boo
 
 ### SandboxCapabilities
 ```ts
-interface SandboxCapabilities { platform: "linux" | "darwin" | "other"; euidIsRoot: boolean; hasPrlimit: boolean; rlimitNative: boolean; wrapper: "bwrap" | "nsjail" | "firejail" | null; userNamespaces: boolean; netNamespaces: boolean; userNsCreatable: boolean; netEgressIface: string | null; netEgressAddressing: MacvlanAddressing | null; netEgressRootless: boolean; }
+interface SandboxCapabilities { platform: "linux" | "darwin" | "other"; euidIsRoot: boolean; hasPrlimit: boolean; rlimitNative: boolean; wrapper: "bwrap" | "nsjail" | "firejail" | null; userNamespaces: boolean; netNamespaces: boolean; userNsCreatable: boolean; netEgressIface: string | null; netEgressAddressing: MacvlanAddressing | null; netEgressRootless: boolean; isolationError?: string; }
 ```
 
 ### SandboxDowngrade

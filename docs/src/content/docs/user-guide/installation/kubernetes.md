@@ -105,6 +105,8 @@ spec:
             allowPrivilegeEscalation: false
             # Script sandbox: lets it mount a fresh /proc for the script.
             procMount: Unmasked
+            appArmorProfile:
+              type: Unconfined
             capabilities:
               drop: ["ALL"]
           ports:
@@ -159,8 +161,9 @@ Script and shell health checks and the script automation actions run in a sandbo
 
 - **`seccompProfile: Localhost`** with the bundled tuned profile. The cluster default profile blocks the unprivileged user-namespace calls the sandbox uses; this one permits them and still blocks the dangerous set (kernel modules, `reboot`, `kexec`, `ptrace`, ...). Install [`deploy/seccomp/checkstack-userns.json`](https://github.com/enyineer/checkstack/blob/main/deploy/seccomp/checkstack-userns.json) on every node at `<kubelet-seccomp-root>/checkstack/checkstack-userns.json` (the default root is `/var/lib/kubelet/seccomp`) with your node provisioning (a DaemonSet, an image bake, ...).
 - **`procMount: Unmasked`** so the sandbox can mount a fresh `/proc` for the script. The script never sees the host `/proc`. This needs the `ProcMountType` feature gate on the API server and kubelet; recent Kubernetes versions also accept it only in a pod with its own user namespace (`hostUsers: false`), so add that to the pod spec if the API server rejects the Deployment.
+- **`appArmorProfile: Unconfined`** so the sandbox can mount inside its own namespace. On nodes with AppArmor (Ubuntu, Debian), the container runtime's default profile denies that. It changes nothing on other nodes. The field needs Kubernetes 1.30; before that, use the annotation `container.apparmor.security.beta.kubernetes.io/<container>: unconfined`. On nodes with Ubuntu 23.10 or later, also set the sysctl `kernel.apparmor_restrict_unprivileged_userns=0`.
 
-If you cannot install the profile, `seccompProfile: { type: Unconfined }` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your cluster allows neither setting, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary.
+If you cannot install the profile, `seccompProfile: { type: Unconfined }` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your cluster does not allow these settings, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary.
 
 > [!NOTE]
 > A non-empty network allow list for scripts is plumbed with `slirp4netns`, which needs `/dev/net/tun` inside the container. Kubernetes does not expose it by default; provide it with a device plugin for your cluster, or keep the default policy, which denies all script egress and does not need it. Without the device the sandbox reports that it cannot enforce the allow list and, under the default `fail` policy, refuses those runs.
@@ -273,6 +276,8 @@ spec:
             runAsGroup: 65532
             allowPrivilegeEscalation: false
             procMount: Unmasked
+            appArmorProfile:
+              type: Unconfined
             capabilities:
               drop: ["ALL"]
           env:

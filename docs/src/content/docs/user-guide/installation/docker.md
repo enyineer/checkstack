@@ -51,10 +51,11 @@ openssl rand -base64 32
 
 ## Script sandbox requirements
 
-Script and shell health checks and the script automation actions run inside a sandbox that is fail-closed by default: if the container runtime does not allow it, Checkstack refuses every script run instead of running it unconfined. The image ships every tool the sandbox needs. The runtime must allow two things:
+Script and shell health checks and the script automation actions run inside a sandbox that is fail-closed by default: if the container runtime does not allow it, Checkstack refuses every script run instead of running it unconfined. The image ships every tool the sandbox needs. The runtime must allow three things:
 
 - **A seccomp profile that permits unprivileged user namespaces.** Docker's default profile blocks the `clone`, `unshare`, `mount` and `pivot_root` calls the sandbox uses. Use the bundled tuned profile, which still blocks the dangerous calls (kernel modules, `reboot`, `kexec`, `ptrace`, ...): `--security-opt seccomp=checkstack-userns.json`.
 - **An unmasked `/proc`.** Docker masks paths under `/proc`, so the sandbox cannot mount a fresh `/proc` for the script: `--security-opt systempaths=unconfined`. The script still never sees the host `/proc`.
+- **Mounts inside the sandbox.** On a host with AppArmor (Ubuntu, Debian), Docker's default AppArmor profile denies them, and every script run fails with `bwrap: Failed to make / slave: Permission denied`: `--security-opt apparmor=unconfined`. It changes nothing on other hosts. On Ubuntu 23.10 and later the host also blocks unprivileged user namespaces: allow them with `sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0` (put it in `/etc/sysctl.d/` to keep it after a restart).
 
 Docker reads the profile from a file on the host when the container starts. Download it once, from the same release as your image:
 
@@ -68,7 +69,7 @@ The satellite image also bundles it (`docker run --rm ghcr.io/enyineer/checkstac
 > [!NOTE]
 > If you allow scripts to reach specific hosts (a non-empty network allow list in **Settings > Platform > Script packages > Script safety**), the sandbox plumbs that egress with `slirp4netns`, which needs the TUN device: add `--device /dev/net/tun`. The default policy denies all script egress and does not need it.
 
-If you cannot mount the profile file, `--security-opt seccomp=unconfined` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your platform allows neither relaxation, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
+If you cannot mount the profile file, `--security-opt seccomp=unconfined` works too (scripts stay non-root and namespaced, with a looser syscall filter). If your platform does not allow these settings, choose **Run the script anyway** (`degrade`) for **If a protection is not available** in **Settings > Platform > Script packages > Script safety**; scripts then run with only a timeout and output limits, which is not a security boundary. See [Script sandbox](/checkstack/developer-guide/security/script-sandbox/) for the full model.
 
 ## Quick start
 
@@ -86,6 +87,7 @@ docker run -d \
   -p 3000:3000 \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 
@@ -154,6 +156,7 @@ docker run -d \
   -p 3000:3000 \
   --security-opt seccomp=checkstack-userns.json \
   --security-opt systempaths=unconfined \
+  --security-opt apparmor=unconfined \
   ghcr.io/enyineer/checkstack:latest
 ```
 

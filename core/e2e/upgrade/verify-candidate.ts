@@ -15,6 +15,31 @@ const record = z.record(z.string(), z.unknown());
 const okSchema = z.object({ ok: z.boolean() }).loose();
 const text = (value: unknown): string => JSON.stringify(value);
 
+/**
+ * What reads differently on purpose, each with its reason. Anything else that
+ * changes between the candidate and the release fails the test.
+ */
+const INTENDED_CHANGES: ReadonlyArray<{ path: string; difference: RegExp; reason: string }> = [
+  { path: "ai/v1/listSkills", difference: /^\.skills\[id=ai\.[^\]]+\]\.promptTemplate: /, reason: "texts of built-in skills ship with the release" },
+  { path: "usage-reporting/v1/getStatus", difference: /^\.contributedMetrics\[[^\]]+\]\.label: /, reason: "labels ship with the release" },
+  { path: "voice/v1/getAssistantSettings", difference: /^\.reason: /, reason: "the sentence ships with the release" },
+  {
+    path: "auth/v1/getRoles",
+    difference: /\.capabilities\.effective lost "embed\.widget(View|Manage)"$/,
+    reason: "renamed to embed.view and embed.manage (checked below)",
+  },
+  {
+    path: "auth/v1/getRoles",
+    difference: /^\[id=editor\]\.accessRules lost "embed\.widget\.manage"$/,
+    reason: "configuring embeds needs an administrator since 1.0",
+  },
+  {
+    path: "problems/v1/getProblem",
+    difference: /^(\.story)?\.trend: "same" became (null|undefined)$/,
+    reason: "a trend is only told when a measured value tells it",
+  },
+];
+
 export async function verifyCandidate({
   checks,
   baseUrl,
@@ -43,10 +68,22 @@ export async function verifyCandidate({
     await check(`reads the same: ${read.path}${what}`, async () => {
       const { only } = read;
       const before = only ? Object.fromEntries(only.map((key) => [key, record.parse(read.value)[key]])) : read.value;
-      const differences = lost({ before, after: await admin.call({ path: read.path, input: read.input }) });
+      const differences = lost({ before, after: await admin.call({ path: read.path, input: read.input }) }).filter(
+        (line) => !INTENDED_CHANGES.some(({ path, difference }) => path === read.path && difference.test(line)),
+      );
       expectThat(differences.length === 0, differences.slice(0, 12).join("\n"));
     });
   }
+
+  await check("the built-in roles have the embed permissions under their new names", async () => {
+    const roles = z
+      .array(z.object({ id: z.string(), capabilities: z.object({ effective: z.array(z.string()) }).loose() }).loose())
+      .parse(await call("auth/getRoles"));
+    const has = (role: string, capability: string): boolean =>
+      roles.find(({ id }) => id === role)?.capabilities.effective.includes(capability) ?? false;
+    expectThat(has("admin", "embed.manage"), "the administrator cannot manage embeds");
+    for (const role of ["admin", "editor", "responder", "viewer"]) expectThat(has(role, "embed.view"), `${role} cannot see embeds`);
+  });
 
   // --- Sign-ins ---------------------------------------------------------------------------
   await check("a personal access token issued by the candidate works", async () => {

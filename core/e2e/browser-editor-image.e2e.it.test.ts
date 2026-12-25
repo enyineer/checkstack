@@ -126,8 +126,8 @@ describe.skipIf(!IMAGE)("browser check editor in the browser image", () => {
         "--add-host", "host.docker.internal:host-gateway",
         "--security-opt", `seccomp=${SECCOMP}`, "--security-opt", "systempaths=unconfined",
         // On an AppArmor host (Ubuntu CI) Docker's default profile denies the
-        // mounts bwrap makes; Docker Desktop's VM has no AppArmor.
-        ...(process.platform === "linux" ? ["--security-opt", "apparmor=unconfined"] : []),
+        // mounts bwrap makes. Other hosts ignore this.
+        "--security-opt", "apparmor=unconfined",
         "--device", "/dev/net/tun",
         "-e", `DATABASE_URL=postgresql://checkstack:checkstack@host.docker.internal:${pgPort}/checkstack`,
         "-e", `BASE_URL=${baseUrl}`,

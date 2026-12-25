@@ -281,8 +281,8 @@ describe.skipIf(!IMAGE)("satellite-browser image runs a browser check (real core
             "--security-opt", `seccomp=${seccompPath}`,
             "--security-opt", "systempaths=unconfined",
             // On an AppArmor host (Ubuntu, Debian) Docker's default profile denies
-            // the mounts bwrap makes; Docker Desktop's VM has no AppArmor.
-            ...(process.platform === "linux" ? ["--security-opt", "apparmor=unconfined"] : []),
+            // the mounts bwrap makes. Other hosts ignore this.
+            "--security-opt", "apparmor=unconfined",
             "--device", "/dev/net/tun",
             "-e", `CHECKSTACK_CORE_URL=http://host.docker.internal:${corePort}`,
             "-e", `CHECKSTACK_SATELLITE_CLIENT_ID=${satellite.id}`,
