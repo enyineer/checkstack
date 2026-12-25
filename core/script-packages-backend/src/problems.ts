@@ -11,6 +11,7 @@ import {
 } from "@checkstack/problems-common";
 import {
   AUDIT_NOTIFY_THRESHOLD,
+  AUDIT_SEVERITY_LABELS,
   createScriptPackageSubject,
   SCRIPT_PACKAGES_TREE_SCOPE,
   scriptPackageAdvisoryCollapseKey,
@@ -30,6 +31,10 @@ type Evidence = ProblemEvidenceOf<typeof scriptPackageVulnerabilityProblem>;
 export function advisoryKey(advisory: { packageName: string; advisoryId: string }): string {
   return `${advisory.packageName} ${advisory.advisoryId}`;
 }
+
+/** The severity inside a sentence: "a medium security advisory". */
+const severityInText = ({ severity }: { severity: AuditAdvisory["severity"] }): string =>
+  AUDIT_SEVERITY_LABELS[severity].toLowerCase();
 
 const MAX_ADVISORY_TITLE = 140;
 
@@ -57,7 +62,7 @@ export function buildVulnerabilityStory({
     advisory.title.length > MAX_ADVISORY_TITLE
       ? `${advisory.title.slice(0, MAX_ADVISORY_TITLE - 1)}...`
       : advisory.title;
-  const params = { package: name, severity: advisory.severity, advisory: title };
+  const params = { package: name, severity: severityInText({ severity: advisory.severity }), advisory: title };
   const headlineRef = failing
     ? title === ""
       ? m.headlineNoTitle
@@ -86,7 +91,7 @@ export function buildVulnerabilityStory({
             context: toStoredText({ ref: m.context }),
             state: failing ? "failing" : "ok",
             facts: [
-              { field: toStoredText({ ref: m.factSeverity }), value: advisory.severity },
+              { field: toStoredText({ ref: m.factSeverity }), value: AUDIT_SEVERITY_LABELS[advisory.severity] },
               ...(installedVersion
                 ? [{ field: toStoredText({ ref: m.factInstalledVersion }), value: installedVersion }]
                 : []),
@@ -158,7 +163,7 @@ export async function reportVulnerabilityProblems({
         title: `Vulnerable script package: ${advisory.packageName}`,
         summary:
           `**${advisory.packageName}**${installedVersion ? ` ${installedVersion}` : ""} has a ` +
-          `${advisory.severity} security advisory: ${advisory.title || advisory.advisoryId}` +
+          `${severityInText({ severity: advisory.severity })} security advisory: ${advisory.title || advisory.advisoryId}` +
           (advisory.vulnerableVersions ? ` (affected: ${advisory.vulnerableVersions})` : "") +
           ".",
         evidence: {
@@ -209,7 +214,7 @@ export function buildVulnerabilityProblemDispatch({
   const title = recovered
     ? `Vulnerability resolved: ${evidence.packageName}`
     : message === "escalated"
-      ? `Vulnerability now ${evidence.advisorySeverity}: ${evidence.packageName}`
+      ? `Vulnerability now ${severityInText({ severity: evidence.advisorySeverity })}: ${evidence.packageName}`
       : message === "still-open"
         ? `Vulnerable script package still installed: ${evidence.packageName}`
         : problem.title;

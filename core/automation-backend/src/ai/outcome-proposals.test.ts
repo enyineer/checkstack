@@ -88,8 +88,8 @@ function client({
           items: [
             {
               qualifiedId: OUTCOME_ID,
-              label: "System becomes unhealthy",
-              conditionLabel: "System is unhealthy",
+              label: "System goes down",
+              conditionLabel: "System is down",
             },
             {
               qualifiedId: "maintenance.system_in_maintenance",
@@ -108,12 +108,12 @@ describe("outcome sentences", () => {
   test("a trigger reads as a sentence with target names, environment and count", () => {
     expect(
       outcomeTriggerSentence({
-        label: "System becomes unhealthy",
+        label: "System goes down",
         behavior: "each",
         targetText: describeTarget(PREVIEW as Parameters<typeof describeTarget>[0]),
         forDuration: { minutes: 5 },
       }),
-    ).toBe("When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 minutes");
+    ).toBe("When any system in group Payments (prod, 14 systems) goes down for 5 minutes");
   });
 
   test("behavior first / all and exclusions read naturally", () => {
@@ -137,8 +137,8 @@ describe("outcome sentences", () => {
       "group Payments (13 systems, 2 hidden from you), except systems Legacy, 1 other",
     );
     expect(
-      outcomeTriggerSentence({ label: "System becomes unhealthy", behavior: "all", targetText: "group X (3 systems)" }),
-    ).toBe("When every system in group X (3 systems) become unhealthy");
+      outcomeTriggerSentence({ label: "System goes down", behavior: "all", targetText: "group X (3 systems)" }),
+    ).toBe("When every system in group X (3 systems) goes down");
     expect(
       outcomeConditionSentence({
         conditionLabel: "System is in maintenance",
@@ -178,7 +178,7 @@ describe("automation.propose with outcomes", () => {
       rpcClient: client({ validateDefinition }),
     });
     expect(preview.summary).toContain(
-      "When any system in group Payments (prod, 14 systems) becomes unhealthy for 5 minutes.",
+      "When any system in group Payments (prod, 14 systems) goes down for 5 minutes.",
     );
     expect(preview.summary).toContain(
       "Only if no system in group Payments (prod, 14 systems) is in maintenance.",

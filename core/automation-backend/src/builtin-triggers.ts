@@ -76,6 +76,24 @@ export function parseTimeTriggerJobId({ jobId }: { jobId: string }):
   };
 }
 
+/** Which automation each schedule starts, for the list of jobs. */
+export function nameTimeSchedules({
+  scheduleIds,
+  automations,
+}: {
+  scheduleIds: readonly string[];
+  automations: ReadonlyArray<{ id: string; name: string }>;
+}): ReadonlyMap<string, string> {
+  const names = new Map(automations.map(({ id, name }) => [id, name]));
+  const named = new Map<string, string>();
+  for (const scheduleId of scheduleIds) {
+    const automationId = parseTimeTriggerJobId({ jobId: scheduleId })?.automationId;
+    const name = automationId === undefined ? undefined : names.get(automationId);
+    if (name) named.set(scheduleId, name);
+  }
+  return named;
+}
+
 // ─── time.cron ─────────────────────────────────────────────────────────
 
 /** Local id of the cron trigger (`automation.cron`). */

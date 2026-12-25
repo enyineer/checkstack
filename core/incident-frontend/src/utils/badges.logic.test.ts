@@ -1,3 +1,4 @@
+import { publicSeverityLabel } from "./badges.logic";
 import { describe, expect, test } from "bun:test";
 import type { StatusOrNeutral } from "@checkstack/common";
 import type {
@@ -46,4 +47,12 @@ describe("presentIncidentSeverity", () => {
       expect(presentIncidentSeverity(severity)).toEqual({ status, label });
     },
   );
+});
+
+describe("publicSeverityLabel", () => {
+  test("never shows the stored value", () => {
+    expect(publicSeverityLabel({ severity: "critical" })).toBe("Critical");
+    expect(publicSeverityLabel({ severity: "minor", severityLabel: "Informational" })).toBe("Informational");
+    expect(publicSeverityLabel({ severity: "something" })).toBe("Unknown");
+  });
 });

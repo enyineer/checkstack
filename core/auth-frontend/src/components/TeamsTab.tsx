@@ -20,6 +20,7 @@ import {
   QueryErrorState,
   DialogCancel,
   scrollShellTo,
+  SaveChangesButton,
   usePageCreateAction,
 } from "@checkstack/ui";
 import { Plus, Crown } from "lucide-react";
@@ -339,9 +340,20 @@ export const TeamsTab: React.FC<TeamsTabProps> = ({
               onClick={() => setEditDialogOpen(false)}
               disabled={formSaving}
             >Cancel</DialogCancel>
-            <Button onClick={handleSaveTeam} disabled={formSaving}>
-              {formSaving ? "Saving..." : editingTeam ? "Save changes" : "Create team"}
-            </Button>
+            {editingTeam ? (
+              <SaveChangesButton
+                dirty={
+                  formName !== editingTeam.name ||
+                  formDescription !== (editingTeam.description ?? "")
+                }
+                pending={formSaving}
+                onSave={handleSaveTeam}
+              />
+            ) : (
+              <Button onClick={handleSaveTeam} disabled={formSaving}>
+                {formSaving ? "Saving..." : "Create team"}
+              </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

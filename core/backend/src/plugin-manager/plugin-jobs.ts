@@ -183,7 +183,12 @@ export function createPluginJobs({
     const { queue, group } = claims.worker(definition);
     const binding = bindingFor({ queue, group, retries: definition.retries });
     binding.worker = eraseWorker({ definition, queue });
-    nameJob({ queue, consumerGroup: group, label: definition.label });
+    nameJob({
+      queue,
+      consumerGroup: group,
+      label: definition.label,
+      ...(definition.nameSchedules ? { nameSchedules: definition.nameSchedules } : {}),
+    });
     if (activated) void activate();
     const queueOf = () => requireQueueManager().getQueue<T>(queue);
     return {

@@ -123,6 +123,7 @@ describe("providesSubject is derived for every kind of trigger", () => {
       label: "Maintenance starts",
       entityKind: entityKind("maintenance"),
       targetDimensions: ["systems"],
+      latestInstanceFor: async ({ systemId }) => systemId,
       subjectCardinality: "many",
       matches: () => true,
       anchor: () => ({ systemIds: ["s1", "s2"] }),

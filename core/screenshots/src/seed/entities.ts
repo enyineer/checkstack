@@ -489,13 +489,13 @@ async function seedAutomation({
   });
   await client.auth.updateApplication({ id: application.id, roles: [roleId] });
   await client.automation.createAutomation({
-    name: "Notify on-call when a tier-1 system goes unhealthy",
+    name: "Notify on-call when a tier-1 system goes down",
     description: "Fan out a Slack alert and open an incident on sustained failure.",
     group: "Reliability",
     status: "enabled",
     runAs: application.id,
     definition: {
-      name: "Notify on-call when a tier-1 system goes unhealthy",
+      name: "Notify on-call when a tier-1 system goes down",
       triggers: [{ event: "healthcheck.system_health_changed" }],
     },
   });

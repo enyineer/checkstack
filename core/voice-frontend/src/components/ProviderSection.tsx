@@ -174,10 +174,9 @@ export function ProviderSection(): React.ReactElement {
     );
   if (providers.state !== "ready") return <LoadingSpinner />;
   const list = providers.data.providers;
+  // Nothing is chosen for the reader: a new installation has no provider yet.
   const selected =
-    list.find((p) => p.id === selectedId) ??
-    list.find((p) => p.active) ??
-    list[0];
+    list.find((p) => p.id === selectedId) ?? list.find((p) => p.active);
   const tts = status.state === "ready" ? status.data.tts : undefined;
   const statusFailed = status.state === "error";
 
@@ -212,7 +211,7 @@ export function ProviderSection(): React.ReactElement {
           <OptionCardGroup
             ariaLabel="Phone providers"
             columns={3}
-            value={selected?.id}
+            value={selected?.id ?? null}
             onValueChange={setSelectedId}
           >
             {list.map((provider) => (
@@ -233,6 +232,11 @@ export function ProviderSection(): React.ReactElement {
               />
             ))}
           </OptionCardGroup>
+          {!selected && (
+            <p className="text-sm text-muted-foreground">
+              No provider places calls yet. Choose one to set it up.
+            </p>
+          )}
           {selected && (
             <ProviderForm
               key={selected.id}

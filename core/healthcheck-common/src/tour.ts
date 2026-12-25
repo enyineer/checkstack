@@ -78,7 +78,7 @@ export const healthcheckTourContribution = defineTourContribution({
       },
       {
         id: "assert",
-        title: "Decide what is healthy",
+        title: "Decide when a check passes",
         text: "Say what a good result looks like, for example a status code of 200 or an answer within one second.",
         anchor: navAnchor(IaNodes.monitors),
         route: healthcheckRoutes.routes.config,

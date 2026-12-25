@@ -76,7 +76,7 @@ function withoutTemplates(text: string): string {
 /**
  * What a trigger's card says: when it starts a run, beyond the event the title
  * names. An outcome trigger (its registry entry is an outcome, or it carries a
- * target) reads "When group Payments: System becomes unhealthy, every time".
+ * target) reads "When group Payments: System goes down, every time".
  */
 export function summarizeTrigger(
   trigger: Trigger,

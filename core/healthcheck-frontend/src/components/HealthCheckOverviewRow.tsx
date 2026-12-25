@@ -167,7 +167,7 @@ export const HealthCheckOverviewRow: React.FC<{
           </div>
         )}
         {/* Since-when indicator: for a live, currently-unhealthy/degraded row,
-            surface when it was last healthy so operators see how long it has
+            surface when it last passed so operators see how long it has
             been failing without opening the drawer. Hidden for healthy/paused
             rows (nothing to explain) and for orphaned slices (no longer live). */}
         {!item.paused && !item.isOrphaned && item.state !== "healthy" && (
@@ -176,7 +176,7 @@ export const HealthCheckOverviewRow: React.FC<{
             title={
               item.lastSuccessfulRunAt
                 ? `Last passed run: ${formatDateTime(item.lastSuccessfulRunAt)}`
-                : "No successful run recorded yet"
+                : "No run has passed yet"
             }
           >
             {formatLastHealthy(item.lastSuccessfulRunAt)}
@@ -191,7 +191,7 @@ export const HealthCheckOverviewRow: React.FC<{
             {healthyCount}/{historyLength}
           </span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
-            healthy
+            passed
           </span>
         </div>
       )}

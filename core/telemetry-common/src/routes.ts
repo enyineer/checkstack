@@ -31,7 +31,7 @@ const explorerRoutes = createRoutes({
       path: "/",
       ia: {
         parent: IaNodes.explore,
-        label: "Logs and metrics",
+        label: "Logs, metrics and traces",
         description: "Logs, metrics and traces your systems send, in one place.",
         icon: "Radio",
         order: 10,
@@ -40,7 +40,7 @@ const explorerRoutes = createRoutes({
     },
     signalsKind: {
       path: "/:kind",
-      ia: { parentRoute: "signals", label: "Logs and metrics" },
+      ia: { parentRoute: "signals", label: "Logs, metrics and traces" },
     },
   },
 });

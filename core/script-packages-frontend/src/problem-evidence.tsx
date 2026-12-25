@@ -3,7 +3,7 @@ import { pluginMetadata } from "@checkstack/script-packages-common";
 import { defineProblemEvidenceRenderer } from "@checkstack/problems-common";
 import { FactList, IdText, linkClass } from "@checkstack/ui";
 import { scriptPackageVulnerabilityProblem } from "@checkstack/script-packages-common";
-import { AUDIT_SEVERITY_WORD } from "./pages/status-display";
+import { AUDIT_SEVERITY_LABELS } from "@checkstack/script-packages-common";
 
 const scope = extensionScope({ plugin: pluginMetadata });
 
@@ -36,7 +36,7 @@ export const scriptPackageVulnerabilityEvidence = defineProblemEvidenceRenderer(
               evidence.title || <IdText value={evidence.advisoryId} />
             ),
           },
-          { label: "Severity", value: AUDIT_SEVERITY_WORD[evidence.advisorySeverity] },
+          { label: "Severity", value: AUDIT_SEVERITY_LABELS[evidence.advisorySeverity] },
           evidence.cvssScore !== null && {
             label: "CVSS",
             value: evidence.cvssScore,

@@ -69,9 +69,9 @@ const ARTIFACT_TYPE = {
 /** A state outcome usable as trigger and condition, with params. */
 const OUTCOME = {
   qualifiedId: "healthcheck.system_becomes_unhealthy",
-  label: "System becomes unhealthy",
+  label: "System goes down",
   description: "A system's health turns unhealthy",
-  conditionLabel: "System is unhealthy",
+  conditionLabel: "System is down",
   domain: "health",
   entityKind: "health",
   shape: "state" as const,
@@ -252,13 +252,13 @@ describe("outcome capabilities (AI parity)", () => {
     // once as a condition.
     expect(unhealthy.map((e) => e.role)).toEqual(["outcome_trigger", "outcome_condition"]);
     const [trigger, condition] = unhealthy;
-    expect(trigger?.displayName).toBe("System becomes unhealthy");
+    expect(trigger?.displayName).toBe("System goes down");
     expect(trigger?.category).toBe("health");
     expect(trigger?.outcome).toEqual({
       domain: "health",
       targetDimensions: ["systems", "groups", "environments", "teams"],
       behaviors: ["each", "first", "all"],
-      conditionLabel: "System is unhealthy",
+      conditionLabel: "System is down",
     });
     expect(trigger?.configSummary).toEqual([
       { name: "includeDegraded", type: "boolean", required: false },
@@ -273,7 +273,7 @@ describe("outcome capabilities (AI parity)", () => {
       config: { includeDegraded: false },
       for: { minutes: 5 },
     });
-    expect(condition?.displayName).toBe("System is unhealthy");
+    expect(condition?.displayName).toBe("System is down");
     expect(condition?.outcome?.conditionFor).toBe(true);
     // Conditions prefer "this run's system" over hard-coded ids.
     expect(condition?.example).toEqual({

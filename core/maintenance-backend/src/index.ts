@@ -249,6 +249,8 @@ export default createBackendPlugin({
           deps: {
             listInProgressMaintenanceIdsForSystems: (systemIds) =>
               maintenanceService.listInProgressMaintenanceIdsForSystems(systemIds),
+            latestMaintenanceIdForSystem: (input) =>
+              maintenanceService.latestMaintenanceIdForSystem(input),
             statusSince: ({ maintenanceId }) =>
               maintenanceEntityHandle.inStateSince({ id: maintenanceId, field: "status" }),
           },

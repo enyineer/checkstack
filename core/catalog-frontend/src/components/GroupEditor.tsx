@@ -11,6 +11,7 @@ import {
   DialogFooter,
   FormError,
   useSeedFormOnOpen,
+  SaveChangesButton,
   DialogCancel,
 } from "@checkstack/ui";
 import {
@@ -152,13 +153,14 @@ export const GroupEditor: React.FC<GroupEditorProps> = ({
           </div>
           <DialogFooter>
             <DialogCancel onClick={onClose} disabled={loading}>Cancel</DialogCancel>
-            <Button type="submit" disabled={loading}>
-              {loading
-                ? "Saving..."
-                : initialData
-                ? "Save changes"
-                : "Create group"}
-            </Button>
+            {initialData ? (
+              // The teams below save at once; only the name waits for this button.
+              <SaveChangesButton dirty={name !== initialData.name} pending={loading} />
+            ) : (
+              <Button type="submit" disabled={loading}>
+                {loading ? "Saving..." : "Create group"}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>

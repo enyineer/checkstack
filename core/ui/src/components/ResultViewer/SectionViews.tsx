@@ -18,7 +18,7 @@ import { VirtualList } from "../VirtualList";
 import { SegmentedControl } from "../SegmentedControl";
 import { Button } from "../Button";
 import { SearchInput } from "../SearchInput";
-import { ResultTree, type ResultTreeHandle } from "./ResultTree";
+import { ResultTree, type DescribedPath, type ResultTreeHandle } from "./ResultTree";
 import { useParsedBody } from "./useParsedBody";
 import { prefersRaw, prettyText, type ParsedBody } from "./tree.logic";
 import {
@@ -190,9 +190,7 @@ const TreeWithFilter = forwardRef<
     mode: ResultViewerMode;
     onPick?: (pick: ResultPick) => void;
     highlights?: ReadonlyMap<string, ResultHighlight>;
-    describePath?: (
-      path: string,
-    ) => { label?: string; unit?: string } | undefined;
+    describePath?: (path: string) => DescribedPath | undefined;
   }
 >(function TreeWithFilter(props, ref) {
   const treeRef = useRef<ResultTreeHandle>(null);
@@ -563,9 +561,7 @@ export const ValueSectionView = forwardRef<
     onPick?: (pick: ResultPick) => void;
     highlights?: ReadonlyMap<string, ResultHighlight>;
     forceRaw?: boolean;
-    describePath?: (
-      path: string,
-    ) => { label?: string; unit?: string } | undefined;
+    describePath?: (path: string) => DescribedPath | undefined;
   }
 >(function ValueSectionView({ section, forceRaw, ...rest }, ref) {
   const raw = useMemo(() => prettyText(section.value), [section.value]);

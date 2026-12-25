@@ -129,7 +129,7 @@ describe("schedule editor: create", () => {
       name: "New on-call schedule",
       level: 1,
     });
-    const buttons = view.getAllByRole("button", { name: "Create schedule" });
+    const buttons = view.getAllByRole("button", { name: "Create on-call schedule" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
       (await view.findAllByText("Enter a name.")).length,

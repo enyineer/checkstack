@@ -105,6 +105,41 @@ export class AnomalyService {
   private readonly entityWriter: AnomalyEntityWriter;
 
   /**
+   * The anomaly of this system (in one environment, when given) to check an
+   * automation against: an open one first, else the one that started last.
+   */
+  async latestAnomalyIdForSystem({
+    systemId,
+    environmentId,
+  }: {
+    systemId: string;
+    environmentId?: string;
+  }): Promise<string | undefined> {
+    const [row] = await this.db
+      .select({ id: schema.anomalies.id })
+      .from(schema.anomalies)
+      .where(
+        and(
+          eq(schema.anomalies.systemId, systemId),
+          environmentId
+            ? eq(schema.anomalies.environmentId, environmentId)
+            : undefined,
+        ),
+      )
+      .orderBy(
+        desc(
+          and(
+            ne(schema.anomalies.state, "recovered"),
+            isNull(schema.anomalies.suppressedAt),
+          )!,
+        ),
+        desc(schema.anomalies.startedAt),
+      )
+      .limit(1);
+    return row?.id;
+  }
+
+  /**
    * Ids of the ACTIVE (open, unsuppressed) anomalies on these systems, in one
    * set-based query. `environmentIds` keeps only those environment slices;
    * `excludeEnvironmentIds` drops them (an env-less anomaly is never dropped

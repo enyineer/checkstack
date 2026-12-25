@@ -6,7 +6,7 @@ import { sourceCreateHref } from "../lib/source-editor.logic";
 import { CreateStreamButton } from "./CreateStreamButton";
 
 /**
- * The one empty state of a "Logs and metrics" tab when there is no stream of
+ * The one empty state of a "Logs, metrics and traces" tab when there is no stream of
  * its kind at all. Telling the user to widen the time range or loosen a filter
  * would be wrong: nothing has ever been connected. Creating the stream leads on
  * to its first source.

@@ -33,7 +33,7 @@ const stateOutcome: TriggerOutcomeInfo = {
   entityKind: "healthcheck.system_health",
   shape: "state",
   targetDimensions: ["systems", "groups"],
-  conditionLabel: "System is unhealthy",
+  conditionLabel: "System is down",
 };
 
 const eventOutcome: TriggerOutcomeInfo = {
@@ -162,11 +162,11 @@ describe("sentences", () => {
           behavior: "all",
           filter: "trigger.payload.a == 1",
         },
-        label: "System becomes unhealthy",
+        label: "System goes down",
         names,
       }),
     ).toBe(
-      "When group payments: System becomes unhealthy, when all of them match, only when its condition is met",
+      "When group payments: System goes down, when all of them match, only when its condition is met",
     );
     expect(
       summarizeOutcomeCondition({

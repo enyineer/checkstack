@@ -110,7 +110,7 @@ function toTabItemCount(count: SignalsTabCount | undefined) {
 const EMPTY_OPTIONS: SignalsFilterOptions = {};
 
 /**
- * Explore > Logs and metrics: logs, metrics and traces across streams in one
+ * Explore > Logs, metrics and traces: logs, metrics and traces across streams in one
  * place. The page owns the tabs, the filter chips and the URL state; every tab is a
  * `SignalsExplorerTabSlot` filler contributed by a stream plugin.
  */

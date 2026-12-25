@@ -111,7 +111,7 @@ function wording({
     case "recovered": {
       return {
         title: `${evidence.checkName} recovered on ${where({ evidence })}`,
-        body: `Health check ${check} on ${place} is healthy again.${flaps}`,
+        body: `Health check ${check} on ${place} passes again.${flaps}`,
       };
     }
     case "still-open": {

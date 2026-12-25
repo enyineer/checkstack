@@ -9,6 +9,7 @@ import {
   wrapInSuspense,
 } from "@checkstack/frontend-api";
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   AnnouncementApi,
   announcementAccess,
   announcementRoutes,
@@ -32,7 +33,6 @@ import {
   announcementFacetIds,
   DISPLAY_MODE_LABELS,
   SEVERITY_FILTER_OPTIONS,
-  SEVERITY_LABELS,
   STATUS_FILTER_OPTIONS,
   VISIBILITY_FILTER_OPTIONS,
   VISIBILITY_LABELS,
@@ -73,7 +73,7 @@ function SeverityBadge({ severity }: { severity: AnnouncementSeverity }) {
     <StatusBadge
       size="sm"
       status={announcementSeverityToKind({ severity })}
-      label={SEVERITY_LABELS[severity]}
+      label={ANNOUNCEMENT_SEVERITY_LABELS[severity]}
     />
   );
 }

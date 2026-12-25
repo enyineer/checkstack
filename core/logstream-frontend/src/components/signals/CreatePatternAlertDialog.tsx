@@ -235,8 +235,8 @@ function PatternAlertForm({
         <DialogHeader>
           <DialogTitle>Alert created</DialogTitle>
           <DialogDescription>
-            It is running on {systemName ?? "the system"} now and turns
-            unhealthy when this pattern appears.
+            It is running on {systemName ?? "the system"} now and goes
+            down when this pattern appears.
           </DialogDescription>
         </DialogHeader>
         <p className="text-sm">
@@ -261,7 +261,7 @@ function PatternAlertForm({
       <DialogHeader>
         <DialogTitle>Alert when this pattern appears</DialogTitle>
         <DialogDescription>
-          Creates a health check on {streamName} that turns unhealthy when the
+          Creates a health check on {streamName} that goes down when the
           pattern shows up. Notifications and incidents follow the system&apos;s
           health.
         </DialogDescription>

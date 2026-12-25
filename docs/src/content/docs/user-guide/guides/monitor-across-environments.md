@@ -144,7 +144,7 @@ The health triggers (`healthcheck.system_degraded`, `healthcheck.system_health_r
 - A per-environment change carries `trigger.payload.environmentId` (the environment id) and `trigger.payload.systemId`.
 - The system rollup change carries only `trigger.payload.systemId` (no `environmentId`).
 
-### Open an incident only when production is unhealthy
+### Open an incident only when production is down
 
 ```yaml
 triggers:

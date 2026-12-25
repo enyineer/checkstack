@@ -10,6 +10,11 @@
 const AUDIT_NOTIFY_THRESHOLD: "critical" | "high" | "low" | "moderate"
 ```
 
+### AUDIT_SEVERITY_LABELS
+```ts
+const AUDIT_SEVERITY_LABELS: Readonly<Record<"critical" | "high" | "low" | "moderate", string>>
+```
+
 ### AUDIT_SEVERITY_RANK
 ```ts
 const AUDIT_SEVERITY_RANK: Record<"critical" | "high" | "low" | "moderate", number>

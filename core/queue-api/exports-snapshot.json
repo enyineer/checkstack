@@ -14,6 +14,7 @@
       "ListJobsOptions": "interface",
       "ListJobsResult": "interface",
       "ListLabeledJobsResult": "interface",
+      "NameSchedules": "type",
       "PendingJob": "interface",
       "QUEUE_MAX_PRIORITY": "const",
       "Queue": "interface",

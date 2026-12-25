@@ -38,7 +38,7 @@ Use **Test connection**. A good result reads "Connected. N schedules visible." A
 
 ## 2. Read a schedule from GoAlert
 
-1. Open **Incidents > On-call schedules** and choose **New schedule**.
+1. Open **Incidents > On-call schedules** and choose **New on-call schedule**.
 2. In **Source**, choose **Read from GoAlert**, choose the connection, then the GoAlert schedule. The name defaults to the GoAlert schedule's name.
 3. Choose an owning team (if you are not a global manager), set the time zone the timeline is drawn in, and create the schedule.
 

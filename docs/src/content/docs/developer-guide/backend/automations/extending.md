@@ -596,7 +596,7 @@ See [the entity state machine](/checkstack/developer-guide/backend/automations/e
 
 ## Contributing outcomes and target providers
 
-An outcome is a purpose-specific trigger over a target of systems, such as "System becomes unhealthy" for every system in a group. A state outcome also offers a matching condition ("System is unhealthy"). Two extension points carry the pieces: a domain plugin registers outcomes, and the plugin that owns systems, groups, environments and teams registers one target provider per dimension. automation-backend imports neither.
+An outcome is a purpose-specific trigger over a target of systems, such as "System goes down" for every system in a group. A state outcome also offers a matching condition ("System is down"). Two extension points carry the pieces: a domain plugin registers outcomes, and the plugin that owns systems, groups, environments and teams registers one target provider per dimension. automation-backend imports neither.
 
 > [!IMPORTANT]
 > In `afterPluginsReady` every outcome is compiled into an entity-driven trigger (its qualified id, `config` = the outcome's params, `TriggerInfo.outcome` set) plus a change deriver for its entity kind, and the dispatch gate evaluates target, edge and behavior (see [reactive dispatch](/checkstack/developer-guide/backend/automations/reactive-dispatch/#outcome-triggers)). Save-time rules: a `target` is required on an outcome trigger and rejected on any other trigger, `behavior` is rejected on a plain trigger, `first` / `all` need a state outcome with `instancesFor`, and only the dimensions the outcome declares are accepted. For the condition an outcome offers, see [outcome conditions](/checkstack/developer-guide/backend/automations/sensing-layer/#outcome).
@@ -628,8 +628,8 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
   id: "system_becomes_unhealthy", // persisted as healthcheck.system_becomes_unhealthy
   shape: "state",
   domain: "health",
-  label: "System becomes unhealthy",
-  conditionLabel: "System is unhealthy",
+  label: "System goes down",
+  conditionLabel: "System is down",
   targetDimensions: ["systems", "groups", "environments", "teams"],
   params: new Versioned({
     version: 1,
@@ -641,6 +641,9 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
     state.status === "unhealthy" || (params.includeDegraded && state.status === "degraded"),
   anchor: ({ state }) => ({ systemIds: [state.systemId], environmentId: state.environmentId }),
   instancesFor: ({ systemIds, environmentIds }) => health.instanceIds({ systemIds, environmentIds }),
+  // The entity id of a system; a kind with ids of its own looks up the newest one.
+  latestInstanceFor: async ({ systemId, environmentId }) =>
+    environmentId ? `${systemId}:${environmentId}` : systemId,
 }));
 ```
 
@@ -651,6 +654,8 @@ env.getExtensionPoint(automationOutcomeExtensionPoint).register(defineOutcome({
 | `params` | Versioned zod schema of the outcome's parameters; it must pass the config bounds audit. |
 | `anchor` | Where an entity instance sits in the target space: its systems and, for per-environment instances, its environment. |
 | `instancesFor` | The entity ids inside a resolved target. Needed for `first` / `all` behavior and outcome conditions; also gives `previewTarget` its `instanceCount`. |
+| `latestInstanceFor` | Required. The entity id "Check an event" uses when somebody picks one system: the current instance of that system, else its last one, `undefined` when it never had one. Never return the system id unless your entity is keyed by it, or every check says that there is nothing to check. |
+| `noun` | What one instance is called when it is not a system: `"incident"`, `"maintenance window"`. |
 | `heldSince` | State outcomes only: since when an instance has held. Without it a condition `for:` is a validation error. |
 
 ### Registering a target provider

@@ -107,8 +107,8 @@ const outcomeTriggers: TriggerInfo[] = [
   ...triggers,
   {
     qualifiedId: "healthcheck.system_unhealthy",
-    displayName: "System becomes unhealthy",
-    description: "System becomes unhealthy",
+    displayName: "System goes down",
+    description: "System goes down",
     category: "health",
     ownerPluginId: "healthcheck",
     payloadSchema: {},
@@ -118,7 +118,7 @@ const outcomeTriggers: TriggerInfo[] = [
       entityKind: "system_health",
       shape: "state",
       targetDimensions: ["systems", "groups", "environments", "teams"],
-      conditionLabel: "System is unhealthy",
+      conditionLabel: "System is down",
     },
   },
   {
@@ -179,7 +179,7 @@ describe("outcomes tab", () => {
       "Maintenance",
     ]);
     expect(items.map((item) => item.label)).toEqual([
-      "System becomes unhealthy",
+      "System goes down",
       "Incident opened",
       "System enters maintenance",
     ]);
@@ -199,7 +199,7 @@ describe("outcomes tab", () => {
       query: "",
     });
     expect(items.map((item) => item.label)).toEqual([
-      "System is unhealthy",
+      "System is down",
       "System is in maintenance",
     ]);
     expect(items[1]!.payload).toEqual({

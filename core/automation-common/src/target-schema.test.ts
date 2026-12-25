@@ -126,7 +126,7 @@ describe("TriggerInfoSchema outcome descriptor", () => {
   it("accepts an optional outcome descriptor", () => {
     const parsed = TriggerInfoSchema.safeParse({
       qualifiedId: "healthcheck.system_becomes_unhealthy",
-      displayName: "System becomes unhealthy",
+      displayName: "System goes down",
       ownerPluginId: "healthcheck",
       payloadSchema: {},
       outcome: {
@@ -134,7 +134,7 @@ describe("TriggerInfoSchema outcome descriptor", () => {
         entityKind: "health",
         shape: "state",
         targetDimensions: ["systems", "groups"],
-        conditionLabel: "System is unhealthy",
+        conditionLabel: "System is down",
       },
     });
     expect(parsed.success).toBe(true);

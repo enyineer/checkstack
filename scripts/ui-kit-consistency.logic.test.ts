@@ -216,6 +216,28 @@ describe("controls, columns and words", () => {
       bad: ["<Button>Save limit</Button>", '<SettingsForm saveLabel="Save policy" />'],
       good: ["<Button>Save changes</Button>", "<Button>Create team</Button>"],
     },
+    "raw-severity": {
+      bad: [
+        "<Badge>{incident.severity}</Badge>",
+        "<StatusBadge label={inc.severityLabel ?? inc.severity} />",
+        "const text = `${problem.title} (${problem.severity})`;",
+      ],
+      good: [
+        "<Badge>{incidentSeverityLabel({ severity: incident.severity })}</Badge>",
+        "<StatusBadge status={severityStatus(inc.severity)} label={inc.severityLabel} />",
+      ],
+    },
+    "raw-save-changes": {
+      bad: [
+        '<Button type="submit" disabled={saving}>\n  {saving ? "Saving..." : "Save changes"}\n</Button>',
+        "<SaveChangesButton dirty onSave={save} />",
+        "<SaveChangesButton dirty={true} />",
+      ],
+      good: [
+        "<SaveChangesButton dirty={name !== team.name} pending={saving} onSave={save} />",
+        "<Button>Create team</Button>",
+      ],
+    },
     "raw-link-class": {
       bad: ['<a className="text-link underline">x</a>', '<Link className="hover:underline" to="/">x</Link>'],
       good: ["<a className={linkClass}>x</a>", '<Link className="font-medium" to="/">x</Link>'],

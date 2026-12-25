@@ -2,6 +2,7 @@ import { extensionScope } from "@checkstack/frontend-api";
 import { pluginMetadata } from "@checkstack/healthcheck-common";
 import {
   healthCheckProblem,
+  storedRuleText,
   type HealthCheckProblemEvidence as Evidence,
 } from "@checkstack/healthcheck-common";
 import {
@@ -53,7 +54,7 @@ export function HealthCheckProblemEvidence({
         />
       </div>
       {evidence.failure && (
-        <FormError role="note">{evidence.failure}</FormError>
+        <FormError role="note">{storedRuleText({ text: evidence.failure })}</FormError>
       )}
       {rows.length > 0 && (
         <ul className="space-y-2">

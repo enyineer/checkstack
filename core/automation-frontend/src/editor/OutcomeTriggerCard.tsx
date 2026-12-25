@@ -30,7 +30,7 @@ export interface OutcomeTriggerCardProps {
 
 /**
  * The editor of an outcome trigger, read as a sentence:
- * "When [target] -> System becomes unhealthy · Start a run for: Each / First /
+ * "When [target] -> System goes down · Start a run for: Each / First /
  * All", then the outcome's own settings, then "More options" (name, condition,
  * duration, rate) collapsed unless one of them is set.
  */

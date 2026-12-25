@@ -28,7 +28,7 @@ describe("buildVulnerabilityStory", () => {
     expect(resolveStoredText(item.label)).toBe("Advisory in axios");
     expect(item.state).toBe("failing");
     expect(item.facts.map((f) => [resolveStoredText(f.field), measuredValueText({ value: f.value })])).toEqual([
-      ["Severity", "critical"],
+      ["Severity", "Critical"],
       ["Installed version", "1.6.0"],
       ["Affected versions", "<1.7.4"],
       ["Severity score (CVSS)", "9.1"],
@@ -79,5 +79,21 @@ describe("buildVulnerabilityStory", () => {
     });
     expect(reports.map((r) => r.condition).toSorted()).toEqual(["bad", "clear"]);
     expect(reports.every((r) => r.story !== undefined)).toBe(true);
+  });
+});
+
+// Regression (fin/12): the problem page showed the stored "high" and "moderate".
+describe("the severity in words", () => {
+  it("stands alone with a capital and reads as a word in a sentence", () => {
+    const story = JSON.stringify(
+      buildVulnerabilityStory({
+        advisory: { ...advisory, severity: "moderate" },
+        installedVersion: "1.0.0",
+        condition: "bad",
+      }),
+    );
+    expect(story).toContain("Medium");
+    expect(story).toContain("medium");
+    expect(story).not.toContain("moderate");
   });
 });

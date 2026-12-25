@@ -22,8 +22,8 @@ Checkstack uses one name for each kind of object, and the same name appears in t
 | **Maintenance** | A planned window of work on systems, with a start and an end, that can silence notifications. One window is a "maintenance window". | **Incidents > Maintenance** (`/maintenance`) |
 | **Status page** | A public or internal page that shows the state of chosen systems, incidents and maintenance. | **Incidents > Status pages** (`/status-pages`) |
 | **Dashboard** | A grid of panels and widgets for one system or across systems. | **Explore > Dashboards** (`/dashboards`); Home's **Dashboard** view |
-| **Logs, metrics and traces** | What your systems report about themselves: log lines, measured values and the path of one request. | **Explore > Logs and metrics** (`/signals`) |
-| **Stream** | A named container that receives one kind of data: a log stream, a metric stream or a trace stream. | Searching: **Explore > Logs and metrics**. Setup: **Settings > Organization > Telemetry** |
+| **Logs, metrics and traces** | What your systems report about themselves: log lines, measured values and the path of one request. | **Explore > Logs, metrics and traces** (`/signals`) |
+| **Stream** | A named container that receives one kind of data: a log stream, a metric stream or a trace stream. | Searching: **Explore > Logs, metrics and traces**. Setup: **Settings > Organization > Telemetry** |
 | **Automation** | A trigger, optional conditions and a list of actions that run when something happens. | **Automations** (`/automations`) |
 | **Assistant** | The built-in AI chat. It opens beside any page and knows which page you are on. | Top bar (`Ctrl+J` / `Cmd+J`); full view at `/assistant`; **Automations > Assistant memory** and **Assistant skills** |
 
@@ -43,9 +43,9 @@ Every status uses one glyph and one word, so you can read it without relying on 
 
 | Word | Meaning |
 | --- | --- |
-| **Up** | Healthy. |
+| **Up** | The checks pass (`healthy` in the API). |
 | **Degraded** | Working, but not as it should. |
-| **Down** | Unhealthy. |
+| **Down** | The checks fail now (`unhealthy` in the API). |
 | **Maintenance** | Inside a maintenance window. |
 | **No data** | No result yet, or results stopped arriving. A system without checks shows **No data**, never **Up**. |
 | **Paused** | Monitoring is paused. |

@@ -1,4 +1,4 @@
-import { incidentSeverityLabel } from "@checkstack/incident-common";
+import { IncidentSeverityEnum, incidentSeverityLabel } from "@checkstack/incident-common";
 import type {
   IncidentStatus,
   IncidentSeverity,
@@ -117,4 +117,20 @@ export function presentIncidentHealthOverride(
       return { status: "nodata", label: healthOverride };
     }
   }
+}
+
+/**
+ * The severity word of a status page entry. The page sends it; an entry without
+ * one is worded here, never shown as it is stored.
+ */
+export function publicSeverityLabel({
+  severity,
+  severityLabel,
+}: {
+  severity: string;
+  severityLabel?: string;
+}): string {
+  if (severityLabel) return severityLabel;
+  const known = IncidentSeverityEnum.safeParse(severity);
+  return known.success ? incidentSeverityLabel({ severity: known.data }) : "Unknown";
 }

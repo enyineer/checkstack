@@ -376,7 +376,7 @@ export function buildRunFailingDispatch({
     body: recovered
       ? `Automation **${name}** ran successfully again.` + (flapSummary ? ` It ${flapSummary}.` : "")
       : message === "flapping"
-        ? `Automation **${name}** failed again shortly after a successful run. You will hear once it stays healthy.`
+        ? `Automation **${name}** failed again shortly after a successful run. You will hear once it keeps working.`
         : (problem.summary ?? `Automation **${name}** is failing.`),
     importance: recovered ? ("info" as const) : severityImportance({ severity: problem.severity }),
     collapseKey: automationProblemCollapseKey(problem.key.automationId, "run-failing"),

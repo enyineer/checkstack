@@ -77,6 +77,27 @@ export function minutesText({ minutes }: { minutes: number }): string {
   return `${Math.floor(minutes / 60)} h${rest > 0 ? ` ${rest} min` : ""}`;
 }
 
+const verb = (people: readonly string[]) => (people.length === 1 ? "is" : "are");
+
+/**
+ * "Bo is next", "Ada is alerted again" or, when only some of them were alerted
+ * before, "Ada is alerted again, together with Bo and Cy".
+ */
+function whoIsNext({
+  first,
+  second,
+}: {
+  first: readonly string[];
+  second: readonly string[];
+}): string {
+  const names = [...new Set(second)];
+  const again = names.filter((name) => first.includes(name));
+  const fresh = names.filter((name) => !first.includes(name));
+  if (again.length === 0) return `${nameList({ names: fresh })} ${verb(fresh)} next`;
+  const repeated = `${nameList({ names: again })} ${verb(again)} alerted again`;
+  return fresh.length === 0 ? repeated : `${repeated}, together with ${nameList({ names: fresh })}`;
+}
+
 /** The question before the people on call are alerted: who, for what, and who is next. */
 export function alertQuestion({
   plan,
@@ -93,12 +114,10 @@ export function alertQuestion({
         (_, count: string) => `${count} ${count === "1" ? "minute" : "minutes"}`,
       )
     : "";
-  const samePeople =
-    second !== undefined && nameList({ names: second.names }) === nameList({ names: first.names });
   return {
     title: `Alert ${nameList({ names: first.names })}${systemName ? ` for ${systemName}` : ""}?`,
     next: second
-      ? `If nobody answers in ${wait}, ${nameList({ names: second.names })} ${new Set(second.names).size === 1 ? "is" : "are"} ${samePeople ? "alerted again" : "next"}.`
+      ? `If nobody answers in ${wait}, ${whoIsNext({ first: first.names, second: second.names })}.`
       : "Nobody else is alerted if they do not answer.",
   };
 }

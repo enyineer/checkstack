@@ -425,6 +425,8 @@
       "SEARCH_TRIGGER_LABEL": "const",
       "STEP_SELECTED_CLASS": "const",
       "STEP_VARIABLE_NAMESPACE": "const",
+      "SaveChangesButton": "function",
+      "SaveChangesButtonProps": "interface",
       "SchemaForm": "function",
       "SchemaFormProps": "interface",
       "SchemaFormSection": "interface",

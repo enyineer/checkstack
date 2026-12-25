@@ -474,7 +474,7 @@ const fleetHealthWidget = defineEmbedWidget({
   surface: "home",
   scope: "instance",
   label: "Fleet health",
-  description: "How many of the systems you can read are healthy, degraded or down.",
+  description: "How many of the systems you can read are up, degraded or down.",
   appliesTo: {},
   dataSource: {
     procedure: "healthcheck.getBulkSystemHealthStatus",

@@ -249,7 +249,7 @@ export const systemDegradedTrigger = defineEntityTrigger({
   id: "system_degraded",
   label: "System health degraded",
   description:
-    "Fires when a system's health transitions from healthy to degraded/unhealthy",
+    "Fires when a system that was up becomes degraded or goes down",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemDegradedPayloadSchema,
@@ -263,7 +263,7 @@ export const systemHealthyTrigger = defineEntityTrigger({
   entity: healthEntity,
   id: "system_healthy",
   label: "System health restored",
-  description: "Fires when a system's health recovers to healthy",
+  description: "Fires when a system that was degraded or down is up again",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthyPayloadSchema,
@@ -278,7 +278,7 @@ export const systemHealthChangedTrigger = defineEntityTrigger({
   id: "system_health_changed",
   label: "System health changed",
   description:
-    "Fires on every aggregated-health transition — carries previous + new status",
+    "Fires when the health of a system changes, with the old and the new status",
   category: "Health",
   icon: "HeartPulse",
   payloadSchema: systemHealthChangedPayloadSchema,
@@ -292,7 +292,7 @@ export const checkFailedTrigger = defineTrigger({
   id: "check_failed",
   label: "Health check failed",
   description:
-    "Fires when an individual check run completes with a non-`healthy` status",
+    "Fires when one run of a health check does not pass",
   category: "Health",
   icon: "TriangleExclamationPoint",
   payloadSchema: checkFailedPayloadSchema,

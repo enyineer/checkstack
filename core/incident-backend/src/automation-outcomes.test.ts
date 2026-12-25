@@ -57,20 +57,22 @@ function fakeDeps(since?: Date): IncidentOutcomeDeps & { asked: string[][] } {
       asked.push([...systemIds]);
       return systemIds.includes("sys-1") ? ["inc-1"] : [];
     },
+    latestIncidentIdForSystem: async ({ systemId, resolvedOnly }) =>
+      systemId === "sys-1" ? (resolvedOnly ? undefined : "inc-new") : undefined,
     openAtSeveritySince: async () => since,
   };
 }
 
 describe("incident outcomes", () => {
   it("anchors an incident to every affected system", () => {
-    const outcome = createIncidentOpenedOutcome();
+    const outcome = createIncidentOpenedOutcome(fakeDeps());
     expect(outcome.anchor({ entityId: "inc-1", state: state() })).toEqual({
       systemIds: ["sys-1", "sys-2"],
     });
   });
 
   it("incident opened matches only a create at or above the severity", () => {
-    const outcome = asEvent(createIncidentOpenedOutcome());
+    const outcome = asEvent(createIncidentOpenedOutcome(fakeDeps()));
     const created = change(null, state({ severity: "major" }));
     expect(outcome.matches({ changed: created, params: { minSeverity: "minor" } })).toBe(true);
     expect(outcome.matches({ changed: created, params: { minSeverity: "major" } })).toBe(true);
@@ -106,6 +108,24 @@ describe("incident outcomes", () => {
     expect(deps.asked).toEqual([["sys-1", "sys-9"]]);
   });
 
+  it("a picked system is checked with an incident, never with its own id", async () => {
+    const deps = fakeDeps();
+    for (const outcome of [
+      createIncidentOpenedOutcome(deps),
+      createIncidentOpenOutcome(deps),
+      createIncidentResolvedOutcome(deps),
+    ]) {
+      expect(await outcome.latestInstanceFor({ systemId: "sys-1" })).toBe("inc-new");
+      expect(await outcome.latestInstanceFor({ systemId: "sys-2" })).toBeUndefined();
+    }
+    const resolved = createIncidentResolvedOutcome({
+      ...deps,
+      latestIncidentIdForSystem: async ({ resolvedOnly }) =>
+        resolvedOnly ? "inc-resolved" : "inc-new",
+    });
+    expect(await resolved.latestInstanceFor({ systemId: "sys-1" })).toBe("inc-resolved");
+  });
+
   it("heldSince is the open-at-severity time only while it holds", async () => {
     const since = new Date("2026-12-01T00:00:00Z");
     const outcome = asState(createIncidentOpenOutcome(fakeDeps(since)));
@@ -126,7 +146,7 @@ describe("incident outcomes", () => {
   });
 
   it("incident resolved holds on the resolved status", () => {
-    const outcome = asState(createIncidentResolvedOutcome());
+    const outcome = asState(createIncidentResolvedOutcome(fakeDeps()));
     expect(outcome.holds({ state: state({ status: "resolved" }), params: undefined })).toBe(true);
     expect(outcome.holds({ state: state(), params: undefined })).toBe(false);
   });

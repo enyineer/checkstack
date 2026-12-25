@@ -13,7 +13,7 @@ import { z } from "zod";
 export const ThresholdColorSchema = z
   .enum(["ok", "warn", "down", "info", "primary", "muted"])
   .describe(
-    "Status color of the band: ok = up (healthy), warn = degraded, down = down. Use muted for a neutral band with no status; info and the remaining values also render neutral.",
+    "Status color of the band: ok = up, warn = degraded, down = down. Use muted for a neutral band with no status; info and the remaining values also render neutral.",
   );
 export type ThresholdColor = z.infer<typeof ThresholdColorSchema>;
 

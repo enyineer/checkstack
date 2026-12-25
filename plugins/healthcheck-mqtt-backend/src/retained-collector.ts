@@ -133,7 +133,7 @@ export const retainedResultContract = defineCollectorResult({
     received: { label: "Message received", symptom: "received no message", kind: "boolean" },
     subscribed: { label: "Subscription granted", symptom: "was not granted a subscription", kind: "boolean" },
     retained: { label: "Retained message", symptom: "has no retained message", kind: "boolean" },
-    payload: { label: "Message", symptom: "received an unexpected payload", kind: "string" },
+    payload: { label: "Message", symptom: "received an unexpected message", kind: "string" },
     value: { label: "Value", symptom: "had an unexpected value", kind: "number" },
     waitedMs: { label: "Time to message", symptom: "waited too long for a message", kind: "duration", unit: "ms" },
   },

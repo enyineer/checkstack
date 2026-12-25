@@ -30,6 +30,7 @@ import {
   Disclosure,
   FormError,
   Panel,
+  SaveChangesButton,
   Subheading,
 } from "@checkstack/ui";
 import {
@@ -264,13 +265,21 @@ export function PronunciationsView({
             </FormError>
           )}
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              onClick={() => void submit()}
-              disabled={busy || word.trim() === "" || value.trim() === ""}
-            >
-              {editing ? "Save changes" : "Create pronunciation"}
-            </Button>
+            {editing ? (
+              <SaveChangesButton
+                dirty={word !== editing.word || kind !== editing.kind || value !== editing.value}
+                pending={busy}
+                onSave={() => void submit()}
+              />
+            ) : (
+              <Button
+                type="button"
+                onClick={() => void submit()}
+                disabled={busy || word.trim() === "" || value.trim() === ""}
+              >
+                Create pronunciation
+              </Button>
+            )}
             {editing && (
               <CancelButton onClick={reset} />
             )}

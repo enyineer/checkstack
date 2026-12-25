@@ -13,6 +13,7 @@ import {
   gte,
   ilike,
   count,
+  sql,
 } from "drizzle-orm";
 import {
   emitResourceLifecycle,
@@ -427,6 +428,47 @@ export class MaintenanceService {
           ),
     });
     return rows.map((row) => row.id);
+  }
+
+  /**
+   * The maintenance window of this system to check an automation against: the
+   * one that started last (with `endedOnly`: that is over), else the next one
+   * that is planned. Canceled windows never started and come last.
+   */
+  async latestMaintenanceIdForSystem({
+    systemId,
+    endedOnly = false,
+  }: {
+    systemId: string;
+    endedOnly?: boolean;
+  }): Promise<string | undefined> {
+    const now = new Date();
+    const [row] = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ id: maintenances.id })
+          .from(maintenances)
+          .innerJoin(
+            maintenanceSystems,
+            eq(maintenanceSystems.maintenanceId, maintenances.id),
+          )
+          .where(
+            and(
+              eq(maintenanceSystems.systemId, systemId),
+              endedOnly
+                ? effectiveStatusPredicate({ status: "completed", now })
+                : undefined,
+            ),
+          )
+          .orderBy(
+            asc(eq(maintenances.status, "cancelled")),
+            desc(lte(maintenances.startAt, now)),
+            sql`abs(extract(epoch from (${maintenances.startAt} - ${now.toISOString()}::timestamp)))`,
+          )
+          .limit(1),
+    });
+    return row?.id;
   }
 
   /**

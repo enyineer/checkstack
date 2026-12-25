@@ -222,7 +222,7 @@ export async function previewTarget({
       systemsProvider === undefined
         ? "No plugin provides systems as a target, so visibility cannot be checked and every match counts as hidden."
         : undefined,
-    systems: listed.map((id) => ({ id, name: systemNames.get(id) ?? id })),
+    systems: listed.map((id) => ({ id, name: systemNames.get(id) ?? "Unknown system" })),
     systemCount: resolved.systemIds.length,
     truncated: resolved.systemIds.length > listed.length,
     hiddenCount: resolved.hiddenSystemIds.length,
@@ -238,7 +238,7 @@ export async function previewTarget({
               resolved.systemIds.length === 1 ? "system is" : "systems are"
             } ${
               listed.length > 0
-                ? listed.map((id) => systemNames.get(id) ?? id).join(", ")
+                ? listed.map((id) => systemNames.get(id) ?? "Unknown system").join(", ")
                 : "not visible to you"
             }.`,
           },

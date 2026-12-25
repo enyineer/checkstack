@@ -96,7 +96,7 @@ export const teamsPostMessageConfigSchema = z.object({
       summary: "The message text. {{ }} templates are allowed.",
       details:
         "Teams cards support basic markdown only: bold, italic, lists and links. Headings and tables show as plain text.",
-      example: "**{{ trigger.payload.systemName }}**: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks healthy",
+      example: "**{{ trigger.payload.systemName }}**: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks pass",
     },
   })
     .min(1)

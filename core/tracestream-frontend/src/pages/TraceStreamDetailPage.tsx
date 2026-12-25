@@ -98,7 +98,7 @@ export function TraceStreamDetailPage() {
     return (
       <NotFound
         subject="trace stream"
-        backTo={{ label: "logs and metrics", to: resolveRoute(telemetryRoutes.routes.signals) }}
+        backTo={{ label: "logs, metrics and traces", to: resolveRoute(telemetryRoutes.routes.signals) }}
       />
     );
   }

@@ -3,12 +3,12 @@ title: "Targets and outcomes"
 description: "Start an automation when something happens to a set of systems, choose each, first or all, and check this run's system with outcome conditions."
 ---
 
-An outcome trigger starts an automation when something happens to the systems you care about, for example "any system in group Payments becomes unhealthy for 5 minutes". You pick the outcome, a target (the systems it is about) and a behavior. You do not write a filter expression. This guide shows how targets resolve, how each behavior fires, how to add outcome conditions, and how to find out why an automation did or did not fire.
+An outcome trigger starts an automation when something happens to the systems you care about, for example "any system in group Payments goes down for 5 minutes". You pick the outcome, a target (the systems it is about) and a behavior. You do not write a filter expression. This guide shows how targets resolve, how each behavior fires, how to add outcome conditions, and how to find out why an automation did or did not fire.
 
 ## Build an outcome trigger
 
 1. Open **Automations** and create an automation.
-2. Under **When**, pick an outcome such as **System becomes unhealthy**.
+2. Under **When**, pick an outcome such as **System goes down**.
 3. Choose the target: systems, groups, environments or teams. The editor shows how many systems the target matches and how many are hidden from you.
 4. Choose the behavior and, optionally, a **for** duration so a short blip does not fire.
 5. Add actions and save.
@@ -119,7 +119,7 @@ A `wait_until` on such a condition keeps waiting until a `set_subject` step give
 
 ## Start from a template
 
-The templates on the **Templates** tab of the Automations page are built on outcomes: for example *Open an incident when a system stays down* (System becomes unhealthy, for 10 minutes), *Warn me when an SLO has little downtime left* (SLO has less than 25% downtime left) and *Re-check a system when its maintenance ends or its incident is resolved* (Maintenance ends, Incident resolved). Each target starts as a placeholder such as `REPLACE_GROUP`; pick the systems in the target picker before you save. The editor blocks **Save** until every placeholder is replaced.
+The templates on the **Templates** tab of the Automations page are built on outcomes: for example *Open an incident when a system stays down* (System goes down, for 10 minutes), *Warn me when an SLO has little downtime left* (SLO has less than 25% downtime left) and *Re-check a system when its maintenance ends or its incident is resolved* (Maintenance ends, Incident resolved). Each target starts as a placeholder such as `REPLACE_GROUP`; pick the systems in the target picker before you save. The editor blocks **Save** until every placeholder is replaced.
 
 ## Find out why it fired or not
 

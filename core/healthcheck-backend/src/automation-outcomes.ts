@@ -1,5 +1,5 @@
 /**
- * Automation outcomes over the `health` entity: "System becomes unhealthy",
+ * Automation outcomes over the `health` entity: "System goes down",
  * "System becomes degraded", "System recovers" and their conditions ("System
  * is unhealthy / degraded / healthy").
  *
@@ -45,12 +45,12 @@ const HEALTH_TARGET_DIMENSIONS: ReadonlyArray<TargetDimension> = [
 /** How many systems' environments are resolved in parallel. */
 const ENVIRONMENT_LOOKUP_CONCURRENCY = 20;
 
-/** Params of "System becomes unhealthy". */
+/** Params of "System goes down". */
 export const systemBecomesUnhealthyParamsSchema = z.object({
   includeDegraded: z
     .boolean()
     .default(false)
-    .describe("Also count a degraded system as unhealthy."),
+    .describe("Also count a degraded system as down."),
 });
 export type SystemBecomesUnhealthyParams = z.infer<
   typeof systemBecomesUnhealthyParamsSchema
@@ -87,7 +87,7 @@ export function anchorHealthEntity({
     : { systemIds: [systemId], environmentId };
 }
 
-/** Whether "System is unhealthy" holds for this state and params. */
+/** Whether "System is down" holds for this state and params. */
 export function isUnhealthy({
   state,
   params,
@@ -212,6 +212,20 @@ function baseSpec(deps: HealthOutcomeDeps) {
       environmentIds?: ReadonlyArray<string>;
       excludeEnvironmentIds?: ReadonlyArray<string>;
     }) => healthInstancesFor({ deps, ...input }),
+    latestInstanceFor: async ({
+      systemId,
+      environmentId,
+    }: {
+      systemId: string;
+      environmentId?: string;
+    }) => {
+      const [id] = await healthInstancesFor({
+        deps,
+        systemIds: [systemId],
+        environmentIds: environmentId === undefined ? undefined : [environmentId],
+      });
+      return id;
+    },
   };
 }
 
@@ -240,11 +254,11 @@ export function createSystemBecomesUnhealthyOutcome(
     ...baseSpec(deps),
     shape: "state",
     id: HEALTH_OUTCOME_IDS.becomesUnhealthy,
-    label: "System becomes unhealthy",
-    conditionLabel: "System is unhealthy",
+    label: "System goes down",
+    conditionLabel: "System is down",
     description:
-      "Fires when a system's health checks report it unhealthy. It can also fire when the system becomes degraded.",
-    keywords: ["down", "failing", "outage"],
+      "Fires when a system's health checks report it down. It can also fire when the system becomes degraded.",
+    keywords: ["unhealthy", "failing", "outage"],
     icon: "HeartCrack",
     params: new Versioned({
       version: 1,
@@ -287,10 +301,10 @@ export function createSystemRecoversOutcome(
     shape: "state",
     id: HEALTH_OUTCOME_IDS.recovers,
     label: "System recovers",
-    conditionLabel: "System is healthy",
+    conditionLabel: "System is up",
     description:
-      "Fires when a system that was unhealthy or degraded is healthy again.",
-    keywords: ["recovered", "back up", "all checks passing"],
+      "Fires when a system that was down or degraded is up again.",
+    keywords: ["healthy", "recovered", "back up", "all checks passing"],
     icon: "HeartPulse",
     holds: ({ state }) => state.status === "healthy",
     heldSince: ({ entityId, state }) =>

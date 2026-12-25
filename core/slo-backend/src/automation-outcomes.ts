@@ -51,6 +51,10 @@ export interface SloOutcomeDeps {
   listObjectiveIdsBySystems(
     systemIds: string[],
   ): Promise<Map<string, string[]>>;
+  /** The last published budget of each objective; unpublished ones are absent. */
+  getBudgetEvaluations(
+    objectiveIds: ReadonlyArray<string>,
+  ): Promise<ReadonlyMap<string, { budgetRemainingPercent: number }>>;
 }
 
 export function anchorSloObjective({
@@ -80,6 +84,7 @@ export function createErrorBudgetBelowOutcome(
     id: SLO_OUTCOME_IDS.errorBudgetBelow,
     shape: "state",
     domain: "slo",
+    noun: "SLO",
     targetDimensions: SLO_TARGET_DIMENSIONS,
     label: "SLO has less than X% downtime left",
     conditionLabel: "SLO has less than X% downtime left",
@@ -93,6 +98,15 @@ export function createErrorBudgetBelowOutcome(
     instancesFor: async ({ systemIds }) => {
       const bySystem = await deps.listObjectiveIdsBySystems([...systemIds]);
       return [...bySystem.values()].flat();
+    },
+    // Of several SLOs, the one with the least downtime left would fire first.
+    latestInstanceFor: async ({ systemId }) => {
+      const bySystem = await deps.listObjectiveIdsBySystems([systemId]);
+      const ids = bySystem.get(systemId) ?? [];
+      const budgets = await deps.getBudgetEvaluations(ids);
+      const left = (id: string) =>
+        budgets.get(id)?.budgetRemainingPercent ?? Number.POSITIVE_INFINITY;
+      return ids.toSorted((a, b) => (left(a) < left(b) ? -1 : left(a) > left(b) ? 1 : 0))[0];
     },
   });
 }

@@ -1585,7 +1585,7 @@ export type TriggerOutcomeInfo = z.infer<typeof TriggerOutcomeInfoSchema>;
  */
 export const OutcomeInfoSchema = z.object({
   qualifiedId: z.string().describe("Outcome id, used as the trigger event and the condition id."),
-  label: z.string().describe("Trigger label, e.g. System becomes unhealthy."),
+  label: z.string().describe("Trigger label, e.g. System goes down."),
   description: z.string().optional(),
   keywords: z
     .array(z.string())
@@ -1594,7 +1594,7 @@ export const OutcomeInfoSchema = z.object({
   conditionLabel: z
     .string()
     .optional()
-    .describe("Condition label, e.g. System is unhealthy. Absent: not usable as a condition."),
+    .describe("Condition label, e.g. System is down. Absent: not usable as a condition."),
   domain: z.string().describe("Domain the outcome is grouped under, e.g. health."),
   entityKind: z.string(),
   shape: z.enum(["state", "event"]),

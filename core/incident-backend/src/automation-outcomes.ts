@@ -63,6 +63,14 @@ export interface IncidentOutcomeDeps {
     systemIds: ReadonlyArray<string>,
   ): Promise<string[]>;
   /**
+   * The system's newest incident, or with `resolvedOnly` the one resolved
+   * last. Undefined when it has none.
+   */
+  latestIncidentIdForSystem(input: {
+    systemId: string;
+    resolvedOnly?: boolean;
+  }): Promise<string | undefined>;
+  /**
    * Since when the incident has been open at its current severity: the last
    * `severity` transition, else its creation time.
    */
@@ -122,7 +130,7 @@ export function isIncidentOpened({
   );
 }
 
-const base = {
+const baseSpec = (deps: IncidentOutcomeDeps) => ({
   entity: incidentEntity,
   domain: "incidents",
   noun: "incident",
@@ -131,11 +139,15 @@ const base = {
     anchorIncident({ state }),
   // One window / incident covers several systems.
   subjectCardinality: "many" as const,
-};
+  latestInstanceFor: ({ systemId }: { systemId: string }) =>
+    deps.latestIncidentIdForSystem({ systemId }),
+});
 
-export function createIncidentOpenedOutcome(): DefinedOutcome {
+export function createIncidentOpenedOutcome(
+  deps: IncidentOutcomeDeps,
+): DefinedOutcome {
   return defineOutcome({
-    ...base,
+    ...baseSpec(deps),
     shape: "event",
     id: INCIDENT_OUTCOME_IDS.opened,
     label: "Incident opened",
@@ -152,7 +164,7 @@ export function createIncidentOpenOutcome(
   deps: IncidentOutcomeDeps,
 ): DefinedOutcome {
   return defineOutcome({
-    ...base,
+    ...baseSpec(deps),
     shape: "state",
     id: INCIDENT_OUTCOME_IDS.open,
     label: "System has an open incident",
@@ -173,9 +185,11 @@ export function createIncidentOpenOutcome(
   });
 }
 
-export function createIncidentResolvedOutcome(): DefinedOutcome {
+export function createIncidentResolvedOutcome(
+  deps: IncidentOutcomeDeps,
+): DefinedOutcome {
   return defineOutcome({
-    ...base,
+    ...baseSpec(deps),
     shape: "state",
     id: INCIDENT_OUTCOME_IDS.resolved,
     label: "Incident resolved",
@@ -184,6 +198,11 @@ export function createIncidentResolvedOutcome(): DefinedOutcome {
     keywords: ["closed", "fixed", "over"],
     icon: "CircleCheck",
     holds: ({ state }) => state.status === "resolved",
+    // The last resolved incident shows the event; an open one shows that it
+    // has not happened yet.
+    latestInstanceFor: async ({ systemId }) =>
+      (await deps.latestIncidentIdForSystem({ systemId, resolvedOnly: true })) ??
+      (await deps.latestIncidentIdForSystem({ systemId })),
   });
 }
 
@@ -195,7 +214,7 @@ export function registerIncidentOutcomes({
   outcomes: AutomationOutcomeExtensionPoint;
   deps: IncidentOutcomeDeps;
 }): void {
-  outcomes.register(createIncidentOpenedOutcome());
+  outcomes.register(createIncidentOpenedOutcome(deps));
   outcomes.register(createIncidentOpenOutcome(deps));
-  outcomes.register(createIncidentResolvedOutcome());
+  outcomes.register(createIncidentResolvedOutcome(deps));
 }

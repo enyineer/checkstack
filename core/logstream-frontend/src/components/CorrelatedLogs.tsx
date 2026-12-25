@@ -59,7 +59,7 @@ function StreamGroup({
           to={buildSignalsLogsHref({ streamId: match.id, traceId, from, to })}
           className={cn(linkClass, "inline-flex shrink-0 items-center gap-1 text-xs")}
         >
-          Open in logs and metrics
+          Open in logs, metrics and traces
           <ArrowUpRight className="size-3" aria-hidden />
         </Link>
       </div>

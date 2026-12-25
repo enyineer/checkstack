@@ -8,7 +8,7 @@ import type { KindDocs, KindExtensionDocs } from "@checkstack/gitops-common";
 
 export const healthcheckKindDocs: KindDocs = {
   summary:
-    "A health check: a probe (HTTP request, TCP connect, SQL query, script, ...) that runs on a schedule and decides whether something is healthy.",
+    "A health check: a probe (HTTP request, TCP connect, SQL query, script, ...) that runs on a schedule and decides whether something is up.",
   description: [
     "A **Healthcheck** is a reusable check definition: a *strategy* (how to reach the target, for example `healthcheck-http.http`), a run interval, and optional *collectors* that extend the strategy with concrete probes and *assertions* that grade their results.",
     "A health check does nothing on its own. It starts running once a system uses it: list it in the `healthchecks` namespace of a `System` manifest. One check can serve many systems, and it runs once per environment of each system.",
@@ -156,7 +156,7 @@ export const systemHealthchecksExtensionDocs: KindExtensionDocs = {
   summary: "Assign health checks to the system, with optional thresholds and satellites.",
   description: [
     "Each entry assigns one `Healthcheck` to the system, so the check starts running for it. The list is the desired set: checks that are no longer listed are unassigned. An empty or omitted list leaves the assignments untouched.",
-    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or unhealthy (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must stay healthy before its problem closes (60 to 86400 seconds, or null for Automatic, about two runs between 2 and 30 minutes). `notificationPolicy` tunes notifications for this assignment only.",
+    "`degradedThreshold` and `unhealthyThreshold` set how many consecutive failures turn the system degraded or down (defaults 2 and 5 when only one is given). `satelliteIds` runs the check from those remote satellites, and `includeLocal` controls whether it also runs from the Checkstack server. `recoverySeconds` is how long the check must keep passing before its problem closes (60 to 86400 seconds, or null for Automatic, about two runs between 2 and 30 minutes). `notificationPolicy` tunes notifications for this assignment only.",
     "Every setting an entry omits follows the check's `assignmentDefaults` (the platform default when the check sets none), and keeps following it when the defaults change. A setting the entry names is an override for this system only. Environments always follow the defaults (the entry has no environment field); retention set on the system page is kept across syncs.",
   ].join("\n\n"),
   example: `apiVersion: checkstack.io/v1

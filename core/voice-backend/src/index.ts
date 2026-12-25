@@ -71,7 +71,7 @@ import {
 import { createDatabaseLeases, createLibraryStore } from "./library/store";
 import { callRecords } from "./schema";
 import { eq } from "drizzle-orm";
-import { createFakeVoiceProvider } from "./fake-provider";
+import { createFakeVoiceProvider, offersFakeProvider } from "./fake-provider";
 import { FlowService } from "./flow-service";
 import {
   PlaceCallPayloadSchema,
@@ -152,8 +152,7 @@ export default createBackendPlugin({
         }),
     });
     // The fake provider scripts key presses for tests and local development.
-    // It never exists in production.
-    if (process.env.NODE_ENV !== "production") {
+    if (offersFakeProvider()) {
       providers.register({
         provider: createFakeVoiceProvider(),
         owner: { pluginId: pluginMetadata.pluginId },

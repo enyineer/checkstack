@@ -18,7 +18,7 @@ import type { DispatchDeps, LoadedAutomation } from "../dispatch/types";
 import { parseOutcomeParams } from "../dispatch/outcome-gate";
 import { deriveTriggerId } from "../dispatch/trigger-subscriber";
 import {
-  buildMemberChange,
+  buildMemberChanges,
   explainOutcomeTrigger,
   type FieldTransition,
   type OutcomeCheckSource,
@@ -169,25 +169,42 @@ export function isRecordedFiring({
   );
 }
 
-/** A realistic change for one instance: current state + last change. */
+/**
+ * A realistic change for one instance: its current state and its last recorded
+ * change. An event outcome ("Incident opened") is about one moment, which is
+ * rarely the last change, so it gets the newest change that WAS such an event.
+ */
 async function memberChange({
   deps,
   reads,
-  kind,
+  outcome,
+  params,
   instanceId,
 }: {
   deps: DispatchDeps;
   reads: OutcomeCheckReads;
-  kind: string;
+  outcome: CatalogOutcome;
+  params: unknown;
   instanceId: string;
 }): Promise<EntityChanged | undefined> {
+  const kind = outcome.entityKind;
   const read = deps.entityResolverFor?.(kind);
   if (!read) return undefined;
   const states = await read([instanceId]);
   const current = states[instanceId];
   if (!current) return undefined;
   const transitions = await reads.loadTransitions({ kind, entityId: instanceId });
-  return buildMemberChange({ kind, instanceId, current, transitions });
+  const changes = buildMemberChanges({ kind, instanceId, current, transitions });
+  if (outcome.shape !== "event") return changes[0];
+  return (
+    changes.find((changed) => {
+      try {
+        return outcome.matches({ changed, params });
+      } catch {
+        return false;
+      }
+    }) ?? changes[0]
+  );
 }
 
 /**
@@ -230,26 +247,26 @@ export async function buildOutcomeChecks({
       continue;
     }
     const triggerId = trigger.id ?? deriveTriggerId(trigger);
+    // Settings that cannot be read are reported by the check itself.
+    const params = await parseOutcomeParams(outcome, trigger.config).catch(
+      () => {},
+    );
     let source: OutcomeCheckSource;
     if (member) {
-      const instances = outcome.instancesFor
-        ? await outcome.instancesFor({
-            systemIds: [member.systemId],
-            environmentIds: member.environmentId ? [member.environmentId] : undefined,
-          })
-        : [member.systemId];
-      const instanceId =
-        (member.environmentId === undefined
-          ? instances.find((id) => id === member.systemId)
-          : undefined) ?? instances[0];
+      const instanceId = await outcome.latestInstanceFor({
+        systemId: member.systemId,
+        environmentId: member.environmentId,
+      });
       const changed = instanceId
-        ? await memberChange({ deps, reads, kind: outcome.entityKind, instanceId })
+        ? await memberChange({ deps, reads, outcome, params, instanceId })
         : undefined;
+      const noun = outcome.noun === undefined ? "data" : resolveText(outcome.noun);
       source = changed
         ? { kind: "change", changed }
         : {
             kind: "none",
-            note: `System "${member.systemId}" has nothing${member.environmentId ? " in that environment" : ""} that this trigger could check.`,
+            title: "There is nothing to check for this system yet",
+            note: `It has no ${noun}${member.environmentId ? " in that environment" : ""} that this trigger could look at.`,
           };
       if (changed && memberPayload === undefined) {
         memberPayload = {
@@ -257,13 +274,18 @@ export async function buildOutcomeChecks({
           entity: { kind: changed.kind, id: changed.id },
           outcome: { id: outcome.qualifiedId, params: trigger.config ?? {} },
           target: { matchedBy: [] },
+          // The run would be about the picked system, not the sample's.
+          anchor: {
+            systemIds: [member.systemId],
+            ...(member.environmentId ? { environmentId: member.environmentId } : {}),
+          },
         };
       }
     } else {
       const entity = entityOf(payload);
       const changed =
         entity && entity.kind === outcome.entityKind
-          ? await memberChange({ deps, reads, kind: entity.kind, instanceId: entity.id })
+          ? await memberChange({ deps, reads, outcome, params, instanceId: entity.id })
           : undefined;
       source = changed
         ? {
@@ -272,10 +294,7 @@ export async function buildOutcomeChecks({
             occurred: isRecordedFiring({
               payload,
               outcomeId: outcome.qualifiedId,
-              // Settings that cannot be read are reported by the check itself.
-              params: await parseOutcomeParams(outcome, trigger.config).catch(
-                () => {},
-              ),
+              params,
             }),
           }
         : {

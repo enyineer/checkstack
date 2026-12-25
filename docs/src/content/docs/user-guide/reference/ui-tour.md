@@ -17,7 +17,7 @@ The sidebar has six areas and **Settings** at the bottom. The area you are in ex
 | **Systems** | Systems, Dependency map, Groups, Environments | `/systems`, `/systems/map`, `/systems/groups`, `/systems/environments` |
 | **Monitors** | Health checks, SLOs, Anomalies | `/health-checks`, `/slos`, `/anomalies` |
 | **Incidents** | Incidents, Maintenance, Status pages | `/incidents`, `/maintenance`, `/status-pages` |
-| **Explore** | Dashboards, Logs and metrics | `/dashboards`, `/signals` |
+| **Explore** | Dashboards; Logs, metrics and traces | `/dashboards`, `/signals` |
 | **Automations** | Automations (tabs: Automations, Runs, Templates, Playground), Assistant memory, Assistant skills | `/automations`, `/automations/runs`, `/automations/templates`, `/automations/playground`, `/automations/assistant/memory`, `/automations/assistant/skills` |
 | **Settings: Personal** | Profile, Notifications, Appearance, API tokens, Developer tools | `/settings/profile`, `/settings/notifications`, `/settings/appearance`, `/settings/api-tokens`, `/settings/developer` |
 | **Settings: Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry (sources and log, metric and trace streams), Wall links | `/settings/...` |
@@ -58,7 +58,7 @@ Opens when you click any system (`/systems/<id>`). A status banner at the top sa
 - **SLOs** - the system's SLOs and the downtime they have left.
 - **Incidents** - incidents and maintenance windows touching the system.
 - **Anomalies** - active spikes and drift on the system's metrics.
-- **Logs and metrics** - the log, metric and trace streams linked to the system.
+- **Logs, metrics and traces** - the log, metric and trace streams linked to the system.
 - **Dependencies** - what the system depends on and what depends on it.
 - **Dashboards** - dashboards built for this system.
 - **Settings** - about, contacts, links, groups, ownership and access, notifications, assistant memory, and delete.
@@ -119,7 +119,7 @@ Every status page you may see (`/status-pages`), with its state and audience; op
 
 Every dashboard you can view, grouped by system with global dashboards first (`/dashboards`). Open one at `/dashboards/<id>`; **Query** (`/dashboards/explore`) builds a single panel from a signal query. See [System dashboards](/checkstack/user-guide/concepts/system-dashboards/).
 
-### Logs and metrics
+### Logs, metrics and traces
 
 Search logs, metrics and traces across every stream you can read (`/signals`, with **Logs**, **Metrics** and **Traces** tabs). A single stream opens at `/signals/logs/streams/<id>` (or `metrics`, `traces`). See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/).
 

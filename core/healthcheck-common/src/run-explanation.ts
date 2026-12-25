@@ -321,6 +321,40 @@ export function resultFieldName(key: string): string {
   return name ? name.charAt(0).toUpperCase() + name.slice(1) : key;
 }
 
+const STORED_RULE = new RegExp(
+  String.raw`^(?:Assertion failed:\s*)?(\w[\w.$]*) (${RuleOperatorSchema.options.join("|")})(?: (.*?))?(?:(?:, got | \(got )(.*?)\)?)?$`,
+);
+
+/**
+ * The failure line older runs and problems saved ("Assertion failed: statusCode
+ * equals 200 (got 503)") in the words of a rule: "Status code 503, expected
+ * 200". Any other text comes back without the prefix, unchanged.
+ */
+export function storedRuleText({
+  text,
+  label,
+}: {
+  text: string;
+  /** The field's name from its result contract; without one the key is read as words. */
+  label?: (field: string) => string | undefined;
+}): string {
+  const plain = text.replace(/^Assertion failed:\s*/, "").trim();
+  const match = STORED_RULE.exec(plain);
+  const operator = RuleOperatorSchema.safeParse(match?.[2]);
+  if (!match || !operator.success) return plain;
+  const field = sourceFieldOf(match[1]!);
+  const input = {
+    label: label?.(field) ?? resultFieldName(field),
+    operator: operator.data,
+    ...(match[3] ? { value: match[3] } : {}),
+  };
+  const clause =
+    match[4] === undefined
+      ? `${ruleSubject(input)}: ${expectedPhrase(input)}`
+      : ruleFailureClause({ ...input, actual: match[4] });
+  return clause.charAt(0).toUpperCase() + clause.slice(1);
+}
+
 /** Which way a value moves away from what a size comparison asks for. */
 const WORSE_WHEN: Partial<Record<RuleOperator, "higher" | "lower">> = {
   lessThan: "higher",
@@ -472,6 +506,8 @@ export function explainRun({
   const sums = new Set<RunExplanationRule>();
   /** The first item that could not complete, for the headline. */
   let failed: { name: string; why: string } | undefined;
+  /** The saved failure line of an item whose rule outcomes were not saved. */
+  let savedFailure: string | undefined;
 
   for (const [entryId, stored] of entries) {
     const info = infoById.get(entryId);
@@ -505,6 +541,13 @@ export function explainRun({
     let sawLegacyFailure = false;
 
     const outcomes = Array.isArray(stored._assertions) ? stored._assertions : [];
+    if (outcomes.length === 0 && typeof stored._assertionFailed === "string") {
+      const text = storedRuleText({
+        text: stored._assertionFailed,
+        label: (field) => info?.contract?.assertable.find((known) => known.field === field)?.label,
+      });
+      if (text) savedFailure ??= info ? `${itemLabel}: ${text.charAt(0).toLowerCase()}${text.slice(1)}` : text;
+    }
     for (const [index, candidate] of outcomes.entries()) {
       const parsed = AssertionOutcomeSchema.safeParse(candidate);
       if (!parsed.success) continue;
@@ -571,9 +614,12 @@ export function explainRun({
     run,
     failed,
     target,
-    problems: ordered
-      .filter((rule) => problems.has(rule) && !(sums.has(rule) && named.has(rule.itemId)))
-      .map((rule) => rule.text),
+    problems: [
+      ...ordered
+        .filter((rule) => problems.has(rule) && !(sums.has(rule) && named.has(rule.itemId)))
+        .map((rule) => rule.text),
+      ...(problems.size === 0 && savedFailure ? [savedFailure] : []),
+    ],
   });
   return {
     ...(headline ? { headline } : {}),

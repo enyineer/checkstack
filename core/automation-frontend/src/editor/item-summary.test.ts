@@ -116,9 +116,9 @@ describe("an outcome trigger", () => {
     expect(
       summarizeTrigger(
         { event: "x.y", target: { groups: ["g1"] }, behavior: "first" },
-        { outcomeLabel: "System becomes unhealthy", names: names.targets },
+        { outcomeLabel: "System goes down", names: names.targets },
       ),
-    ).toBe("When group Payments: System becomes unhealthy, first time only");
+    ).toBe("When group Payments: System goes down, first time only");
   });
 });
 

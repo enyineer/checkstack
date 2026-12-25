@@ -12,6 +12,7 @@ import {
   FormRow,
   Input,
   useSeedFormOnOpen,
+  SaveChangesButton,
   DialogCancel,
 } from "@checkstack/ui";
 import { TeamOwnershipPicker } from "@checkstack/auth-frontend";
@@ -323,9 +324,10 @@ export function ReplacementScheduleDialog({
           <FormError>{error}</FormError>
           <DialogFooter>
             <DialogCancel onClick={onClose} disabled={saving}>Cancel</DialogCancel>
-            <Button type="submit" disabled={saving}>
-              {saving ? "Saving..." : "Save changes"}
-            </Button>
+            <SaveChangesButton
+              dirty={!parsed.ok || parsed.value !== current}
+              pending={saving}
+            />
           </DialogFooter>
         </form>
       </DialogContent>

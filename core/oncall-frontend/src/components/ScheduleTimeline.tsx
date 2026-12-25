@@ -96,7 +96,7 @@ export const ScheduleTimeline: React.FC<{
                 {row.label}
               </div>
               <div
-                className={`relative flex-1 rounded-sm bg-surface-inset ${rowHeight(row.emphasis)}`}
+                className={`relative isolate flex-1 rounded-sm bg-surface-inset ${rowHeight(row.emphasis)}`}
               >
                 {marks.map((mark) => (
                   <span
@@ -121,7 +121,7 @@ export const ScheduleTimeline: React.FC<{
                   <span
                     aria-hidden="true"
                     data-testid="timeline-now"
-                    className="absolute -inset-y-0.5 w-0.5 bg-primary"
+                    className="absolute -inset-y-0.5 z-10 w-0.5 bg-primary"
                     style={{ left: `${nowAt}%` }}
                   />
                 )}
@@ -156,8 +156,15 @@ const Block: React.FC<{
       title={label}
       aria-label={label}
     >
-      {style && <SeriesSwatch filled color={style.color} dash={style.dash} />}
-      <span className="block min-w-0 truncate">{bar.name}</span>
+      {/* Above the "now" line, on the bar's own background: the line passes
+          behind a name instead of through its letters. */}
+      <span
+        data-testid="timeline-name"
+        className="relative z-20 flex min-w-0 items-center gap-1 bg-surface-inset pr-1"
+      >
+        {style && <SeriesSwatch filled color={style.color} dash={style.dash} />}
+        <span className="block min-w-0 truncate">{bar.name}</span>
+      </span>
     </li>
   );
 };

@@ -21,6 +21,7 @@ import { describe, expect, it } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { RESULT_VERDICT_WORD, STATUS_WORD } from "../core/common/src";
+import { uiTextsIn } from "./ui-text.logic";
 import { HEALTH_LABELS } from "../core/catalog-frontend/src/components/browse/catalogFacets.logic";
 import { HEALTH_STATUS_LABELS } from "../core/automation-frontend/src/editor/select-options";
 import {
@@ -60,6 +61,35 @@ const uiSources = ["core", "plugins"].flatMap((group) =>
       }
     }),
 );
+
+/** Every source file that can hold a text of the product. */
+const allSources = ["core", "plugins"].flatMap((group) =>
+  readdirSync(path.join(ROOT, group))
+    .filter((name) => !/^(e2e|screenshots|scripts|sdk|test-|dev-)/.test(name))
+    .flatMap((name) => {
+      const dir = path.join(ROOT, group, name, "src");
+      try {
+        return statSync(dir).isDirectory() ? listSources(dir) : [];
+      } catch {
+        return [];
+      }
+    }),
+);
+
+/** The words as such; `unhealthy.minFailureCount` and `"healthy"` are API names. */
+const OLD_STATE_WORD = /(?<![\w./`-])(?:un)?healthy(?![\w/`-]|\.\w)/i;
+
+/** Texts that only a model or a machine reads. They name the values of the API. */
+const NOT_FOR_PEOPLE: ReadonlyArray<{ files: RegExp; reason: string }> = [
+  { files: /\/src\/ai\/|\/guidance\.ts$/, reason: "Guidance and tool errors for an AI model." },
+  {
+    files: /^core\/ai-backend\/src\/(chat\/system-prompt|builtin-skills\/index)\.ts$/,
+    reason: "Prompts for an AI model.",
+  },
+  { files: /^core\/healthcheck-backend\/src\/heartbeat\.ts$/, reason: "SQL over the stored values." },
+  { files: /^core\/slo-common\/src\/slo-objectives-frame\.ts$/, reason: "The status VALUES of a chart frame." },
+  { files: /^core\/automation-common\/src\/variable-scope\.ts$/, reason: "A type for the script editor." },
+];
 
 /** The source without comments: a comment may name the old words. */
 function withoutComments(source: string): string {
@@ -111,6 +141,39 @@ describe("status glossary", () => {
     }
     expect(runStatusWord({ status: "unhealthy" })).toBe(RESULT_VERDICT_WORD.failed);
     expect(checkStatusWord({ status: "unhealthy" })).toBe(STATUS_WORD.down);
+  });
+
+  // "Healthy" is the stored value; people read Up and Down (a state) or Passed
+  // and Failed (a run). Reads every sentence of the product, so a notification
+  // body or a returned text counts, not only a `label`.
+  it("says healthy or unhealthy in no sentence", () => {
+    const offenders = allSources.flatMap((file) => {
+      const relative = path.relative(ROOT, file);
+      if (NOT_FOR_PEOPLE.some(({ files }) => files.test(relative))) return [];
+      return uiTextsIn({ file, source: readFileSync(file, "utf8"), everySentence: true })
+        .filter(({ text }) => OLD_STATE_WORD.test(text))
+        .map(({ line, text }) => `${relative}:${line} ${text}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it("finds the old words in a returned sentence and in a map of words", () => {
+    const found = (source: string) =>
+      uiTextsIn({ file: "x.ts", source, everySentence: true }).filter(({ text }) =>
+        OLD_STATE_WORD.test(text),
+      ).length;
+    expect(found("const title = () => `Check ${name} is healthy again.`;")).toBe(1);
+    expect(found('const label = { conditionLabel: "System is unhealthy" };')).toBeGreaterThan(0);
+    expect(found('if (status === "healthy") run();')).toBe(0);
+    expect(found('const a = show && status !== "healthy";')).toBe(0);
+  });
+
+  it("maps no status value to its own old word", () => {
+    const offenders = allSources
+      .filter((file) => /\b(?:un)?healthy:\s*["'`](?:un)?healthy["'`]/i.test(withoutComments(readFileSync(file, "utf8"))))
+      .map((file) => path.relative(ROOT, file))
+      .filter((file) => !NOT_FOR_PEOPLE.some(({ files }) => files.test(file)));
+    expect(offenders).toEqual([]);
   });
 
   it("hard-codes no second status vocabulary anywhere a user reads", () => {

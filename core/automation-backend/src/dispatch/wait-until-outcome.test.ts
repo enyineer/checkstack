@@ -84,6 +84,7 @@ describe("wait_until on an outcome condition", () => {
         conditionLabel: "System is in maintenance",
         entityKind: entityKind("maint"),
         targetDimensions: ["groups"],
+        latestInstanceFor: async ({ systemId }) => systemId,
         params: new Versioned({ version: 1, schema: z.object({}) }),
         holds: ({ state }) => state.active === true,
         anchor: ({ entityId }) => ({ systemIds: [entityId] }),

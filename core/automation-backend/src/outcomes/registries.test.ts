@@ -21,10 +21,11 @@ const unhealthy = (
   id: "system_becomes_unhealthy",
   shape: "state",
   domain: "health",
-  label: "System becomes unhealthy",
-  conditionLabel: "System is unhealthy",
+  label: "System goes down",
+  conditionLabel: "System is down",
   entityKind: entityKind("health"),
   targetDimensions: ["systems", "groups", "environments", "teams"],
+  latestInstanceFor: async ({ systemId }) => systemId,
   params: new Versioned({
     version: 1,
     schema: z.object({

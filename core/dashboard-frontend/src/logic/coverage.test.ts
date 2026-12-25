@@ -37,7 +37,7 @@ describe("coverage", () => {
       allClearWording({ systemsCount: 3, complete: true, scope: "visible" }),
     ).toEqual({
       badge: "No problems found",
-      sentence: "All 3 systems you can see are healthy.",
+      sentence: "All 3 systems you can see are up.",
     });
     expect(
       allClearWording({ systemsCount: 3, complete: false, scope: "all" }).badge,

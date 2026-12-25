@@ -89,7 +89,7 @@ export function describeTarget({
   return `${head} ${parenthesis}${exclude.length > 0 ? `, except ${exclude.join(" and ")}` : ""}`;
 }
 
-/** "becomes unhealthy" from "System becomes unhealthy"; else the quoted label. */
+/** "goes down" from "System goes down"; else the quoted label. */
 function predicate(label: string): string {
   // `\S` after the run keeps the two quantifiers disjoint (no polynomial
   // backtracking); a trimmed label never ends in whitespace, so it is the same

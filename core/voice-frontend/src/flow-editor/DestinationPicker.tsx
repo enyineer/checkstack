@@ -62,7 +62,7 @@ export function DestinationPicker({
       <SelectTrigger
         id={id}
         aria-label={`${portLabel} of ${nodeLabelOf({ graph, id: nodeId, locale, nodeTypes })}: what happens next`}
-        className="min-w-0"
+        wrap
       >
         <SelectValue />
       </SelectTrigger>

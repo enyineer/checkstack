@@ -112,7 +112,7 @@ describe("problem evidence", () => {
         collectorId: "healthcheck-http.request",
         ok: false,
         error: null,
-        failedAssertions: ["statusCode equals 200, got 503"],
+        failedAssertions: ["Status code 503, expected 200"],
       },
       {
         id: "entry-2",
@@ -130,7 +130,7 @@ describe("problem evidence", () => {
     const collectors = collectorEvidence({
       result: { metadata: { collectors: { e: { _collectorId: "x.y", _assertionFailed: "rowCount greaterThan 0" } } } },
     });
-    expect(collectors[0]!.failedAssertions).toEqual(["rowCount greaterThan 0"]);
+    expect(collectors[0]!.failedAssertions).toEqual(["Row count: expected greater than 0"]);
   });
 
   it("builds evidence the kind's schema accepts, even for very long text", () => {

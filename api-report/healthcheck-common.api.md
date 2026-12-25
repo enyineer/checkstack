@@ -720,6 +720,11 @@ const PLATFORM_ASSIGNMENT_VALUES: AssignmentValues
 interface ProvidedAssignmentSettings { stateThresholds?: unknown; recoverySeconds?: unknown; satelliteIds?: unknown; environmentIds?: unknown; notificationPolicy?: unknown; retentionConfig?: unknown; }
 ```
 
+### REASON_NOT_SAVED
+```ts
+const REASON_NOT_SAVED: "This run failed, but the reason was not saved. Run it again to see why."
+```
+
 ### RecoverySecondsSchema
 ```ts
 const RecoverySecondsSchema: z.ZodNullable<z.ZodNumber>
@@ -1198,7 +1203,7 @@ const healthCheckScheduleForm: FormDefinition<ZodObject<{ intervalSeconds: ZodNu
 
 ### healthCheckSettingsPage
 ```ts
-const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health check settings"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "r ...[len=1706 sha1=5a583946e434]
+const healthCheckSettingsPage: { readonly pluginId: string; readonly id: "health-checks"; readonly group: "platform"; readonly label: "Health check settings"; readonly description: "Defaults every health check uses unless it sets its own."; readonly icon: "Activity"; readonly keywords: readonly ["health checks", "notification defaults", "health check notifications", "de-escalation", "defaults", "r ...[len=1701 sha1=9138443288ca]
 ```
 
 ### healthCheckStatusRule
@@ -1449,6 +1454,11 @@ function stepTimeNotes({ steps, defaultStepMs, totalMs, whole, }: { steps: Reado
 ### storedCollectorEntries
 ```ts
 function storedCollectorEntries(run: unknown): Array<[string, Record<string, unknown>]>
+```
+
+### storedRuleText
+```ts
+function storedRuleText({ text, label, }: { text: string; label?: (field: string) => string | undefined; }): string
 ```
 
 ### stripEphemeralFields

@@ -36,7 +36,7 @@ interface OutcomeDefinitionBase<TState extends OutcomeEntityState, TParams> {
   id: string;
   /** Domain the editor groups the outcome under, e.g. `health`. */
   domain: string;
-  /** Trigger label, sentence case, e.g. "System becomes unhealthy". */
+  /** Trigger label, sentence case, e.g. "System goes down". */
   label: Text;
   description?: Text;
   /**
@@ -61,6 +61,8 @@ interface OutcomeDefinitionBase<TState extends OutcomeEntityState, TParams> {
   subjectCardinality?: "one" | "many";
   /** The instance ids inside a resolved target (see `OutcomeSpec`). */
   instancesFor?: StateOutcomeSpec["instancesFor"];
+  /** The instance one picked system saw last (see `OutcomeSpec`). */
+  latestInstanceFor: StateOutcomeSpec["latestInstanceFor"];
 }
 
 /** A state outcome definition: holds over time, trigger on the edge. */
@@ -187,6 +189,7 @@ export function defineOutcome<TState extends OutcomeEntityState, TParams>(
     params: versionedParams,
     subjectCardinality: definition.subjectCardinality,
     instancesFor: definition.instancesFor,
+    latestInstanceFor: definition.latestInstanceFor,
     anchor: ({
       entityId,
       state,

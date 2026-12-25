@@ -118,7 +118,7 @@ const SchedulesPageContent: React.FC = () => {
         canCreate ? (
           <Button onClick={() => void navigate(createHref)}>
             <Plus className="mr-2 h-4 w-4" />
-            New schedule
+            New on-call schedule
           </Button>
         ) : undefined
       }
@@ -146,7 +146,7 @@ const SchedulesPageContent: React.FC = () => {
                       onClick={() => void navigate(createHref)}
                     >
                       <Plus className="mr-2 h-4 w-4" />
-                      New schedule
+                      New on-call schedule
                     </Button>
                   ) : undefined
                 }

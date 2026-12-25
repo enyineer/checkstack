@@ -58,7 +58,7 @@ const LABELS: Readonly<Record<ProblemTriggerEvent, { label: string; description:
   resolved: {
     label: "Problem resolved",
     description:
-      "Fires when a problem stayed healthy for its recovery time (a longer one when it kept coming back) and is over.",
+      "Fires when a problem is over: nothing failed for its recovery time (a longer one when it kept coming back).",
   },
   escalated: {
     label: "Problem escalated",

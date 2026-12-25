@@ -13,7 +13,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
-  Button,
   DurationInput,
   FormError,
   FormRow,
@@ -22,6 +21,7 @@ import {
   Toggle,
   useSeedFormOnOpen,
   DialogCancel,
+  SaveChangesButton,
   Panel,
 } from "@checkstack/ui";
 import {
@@ -241,9 +241,15 @@ export const EditSatelliteDialog: React.FC<Props> = ({
               onClick={onClose}
               disabled={updateMutation.isPending}
             >Cancel</DialogCancel>
-            <Button type="submit" disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? "Saving..." : "Save changes"}
-            </Button>
+            <SaveChangesButton
+              dirty={
+                name !== satellite.name ||
+                region !== satellite.region ||
+                (useDefaultThreshold ? null : (thresholdMs ?? null)) !==
+                  (satellite.offlineThresholdMs ?? null)
+              }
+              pending={updateMutation.isPending}
+            />
           </DialogFooter>
         </form>
       </DialogContent>

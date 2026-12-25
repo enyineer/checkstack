@@ -35,7 +35,7 @@ function IssueRow({ issue }: { issue: ManifestIssue }) {
       />
       <div className="min-w-0 space-y-0.5">
         <p className="text-foreground">
-          <span className="sr-only">{issue.severity}: </span>
+          <span className="sr-only">{issue.severity === "error" ? "Error" : "Warning"}: </span>
           {issue.path !== "" && (
             <code className="mr-1.5 font-mono text-xs">{issue.path}</code>
           )}

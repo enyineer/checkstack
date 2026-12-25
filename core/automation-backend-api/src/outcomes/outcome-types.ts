@@ -2,7 +2,7 @@
  * Outcome and target-provider contracts.
  *
  * An OUTCOME is a purpose-specific trigger (and, for state outcomes, a
- * condition) over a TARGET of systems: "System becomes unhealthy" for the
+ * condition) over a TARGET of systems: "System goes down" for the
  * systems in group payments. A domain plugin contributes outcomes through
  * `automationOutcomeExtensionPoint`; the plugin that owns systems, groups,
  * environments and teams (catalog) contributes the target dimensions through
@@ -48,12 +48,19 @@ export interface OutcomeAnchor {
   subjects?: ReadonlyArray<{ kind: string; id: string }>;
 }
 
+/** The system (and environment) `latestInstanceFor` is asked about. */
+export interface LatestInstanceInput {
+  systemId: string;
+  /** Only an instance of this environment; absent = the system as a whole. */
+  environmentId?: string;
+}
+
 interface OutcomeSpecBase<TState extends OutcomeEntityState, TParams> {
   /** Local id; qualified on registration to `{pluginId}.{id}`. Persisted. */
   id: string;
   /** Domain the editor groups the outcome under, e.g. `health`. */
   domain: string;
-  /** Trigger label, sentence case, e.g. "System becomes unhealthy". */
+  /** Trigger label, sentence case, e.g. "System goes down". */
   label: Text;
   description?: Text;
   /**
@@ -111,10 +118,17 @@ interface OutcomeSpecBase<TState extends OutcomeEntityState, TParams> {
     /** Environment slices to skip (`exclude.environments`). */
     excludeEnvironmentIds?: ReadonlyArray<string>;
   }): Promise<string[]>;
+  /**
+   * The instance of `entityKind` that "Check an event" looks at when a person
+   * picks one system (and maybe an environment): the one this system saw
+   * last, whether or not the outcome holds for it now. `undefined` when the
+   * system has none. Never the system's own id, unless that IS the instance id.
+   */
+  latestInstanceFor(input: LatestInstanceInput): Promise<string | undefined>;
 }
 
 /**
- * A state outcome holds over time ("System is unhealthy"). The trigger fires
+ * A state outcome holds over time ("System is down"). The trigger fires
  * on the edge (`!holds(prev) && holds(next)`); the matching condition reads
  * whether it holds now.
  */
@@ -124,7 +138,7 @@ export interface StateOutcomeSpec<
 > extends OutcomeSpecBase<TState, TParams> {
   shape: "state";
   holds(input: { state: TState; params: TParams }): boolean;
-  /** Condition label, e.g. "System is unhealthy". Absent = no condition. */
+  /** Condition label, e.g. "System is down". Absent = no condition. */
   conditionLabel?: Text;
   /**
    * `true` = the outcome is a condition only: no trigger is compiled for it

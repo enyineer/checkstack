@@ -280,6 +280,11 @@ interface FilterArgument { name: string; description?: Text; optional?: boolean;
 interface FilterDefinition { id: string; label: Text; filter(args: { value: unknown; args: readonly unknown[]; }): unknown; description?: Text; args?: readonly FilterArgument[]; returns?: string; example?: string; category?: string; aliases?: readonly string[]; }
 ```
 
+### LatestInstanceInput
+```ts
+interface LatestInstanceInput { systemId: string; environmentId?: string; }
+```
+
 ### MaybePromise
 ```ts
 type MaybePromise<T> = T | Promise<T>;

@@ -41,7 +41,7 @@ export const oncallRoutes = createRoutes({
     },
     scheduleCreate: {
       path: "/schedules/new",
-      ia: { parentRoute: "schedules", label: "New schedule" },
+      ia: { parentRoute: "schedules", label: "New on-call schedule" },
     },
     scheduleEdit: {
       path: "/schedules/:scheduleId",

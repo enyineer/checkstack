@@ -408,7 +408,9 @@ describe("Settings > Storage > one option", () => {
     fireEvent.keyUp(folder);
     const save = await view.findByRole("button", { name: /^Save/ });
     await act(async () => save.click());
-    expect(await view.findByText("Update Local folder?")).toBeTruthy();
+    expect(await view.findByText("Save the changes to Local folder?")).toBeTruthy();
+    // The question answers with the words of the button that asked it.
+    expect(view.getAllByRole("button", { name: "Save changes" }).length).toBeGreaterThan(0);
     expect(view.getByText(/2 files are stored with the current settings/)).toBeTruthy();
     expect(view.calls.some((call) => call.procedure === "saveAdapterConfig")).toBe(false);
   });

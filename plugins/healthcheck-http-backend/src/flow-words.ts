@@ -4,7 +4,7 @@
  * and result keys into their messages.
  */
 import type { CollectorResultWords } from "@checkstack/healthcheck-backend-api";
-import type { ResultFieldWords } from "@checkstack/healthcheck-common";
+import { transportCause, type ResultFieldWords } from "@checkstack/healthcheck-common";
 import {
   FLOW_RESPONSES_FIELD,
   FLOW_SUCCESS_FIELD,
@@ -73,10 +73,11 @@ export function describeFlowResult({
       return { ...asked, label: "Flow completed", sumsUp: true, ...(why ? { failure: why } : {}) };
     }
     if (field === "failureReason" && why) {
+      const text = transportCause({ message: why.text }) ?? why.text;
       return {
         ...asked,
         label: "Failure reason",
-        value: why.part ? `${why.part}: ${why.text}` : why.text,
+        value: why.part ? `${why.part}: ${text}` : text,
       };
     }
     if (field === "failedStep" && typeof result.failedStep === "string") {

@@ -168,7 +168,7 @@ export const AUTOMATION_FIELD_HELP = {
     summary: "Passes while a system is in a given health status.",
     details:
       "Optionally require that it has held the status for a minimum time, which filters out brief blips.",
-    example: "checkout is unhealthy for 10 minutes",
+    example: "checkout is down for 10 minutes",
   },
 
   // ─── Templating ────────────────────────────────────────────────────────

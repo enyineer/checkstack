@@ -304,7 +304,7 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   // ---- 07 on-call / voice ----------------------------------------------------------
   add({ area: "", name: "oncall-schedules", route: "/oncall", state: "On-call schedules", variants: D });
   add({ area: "", name: "oncall-schedule-edit", route: `/oncall/schedules/${i.schedule}`, state: "Schedule editor/timeline", variants: D }, [i.schedule]);
-  add({ area: "", name: "oncall-schedule-new", route: "/oncall/schedules/new", state: "New schedule" });
+  add({ area: "", name: "oncall-schedule-new", route: "/oncall/schedules/new", state: "New on-call schedule" });
   add({ area: "", name: "oncall-policies", route: "/oncall/policies", state: "Escalation policies" });
   add({ area: "", name: "oncall-policy-edit", route: `/oncall/policies/${i.policy}`, state: "Policy editor" }, [i.policy]);
   add({ area: "", name: "oncall-policy-new", route: "/oncall/policies/new", state: "New escalation policy" });

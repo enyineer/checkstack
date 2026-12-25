@@ -68,11 +68,16 @@ export type OutcomeCheckSource =
        */
       occurred?: boolean;
     }
-  | { kind: "none"; note: string };
+  | {
+      kind: "none";
+      note: string;
+      /** Set when a person picked a system: the check has nothing to look at. */
+      title?: string;
+    };
 
 // ─── Membership with reasons ─────────────────────────────────────────────
 
-/** Name an id of a dimension as the reader sees it (else the bare id). */
+/** The names of a dimension's ids the reader may see; others are absent. */
 async function namesFor({
   outcomeDeps,
   dimension,
@@ -356,7 +361,7 @@ export async function explainOutcomeTrigger({
         ids: anchor.systemIds,
         reader,
       });
-      const memberName = anchor.systemIds.map((id) => systemNames.get(id) ?? id).join(", ");
+      const memberName = anchor.systemIds.map((id) => systemNames.get(id) ?? HIDDEN).join(", ");
       const before = holdsOf(outcome, changed.prev, params);
       const after = holdsOf(outcome, changed.next, params);
       check.member = {
@@ -431,10 +436,10 @@ export async function explainOutcomeTrigger({
       items.push({
         kind: "trigger",
         tone: behavior === "each" ? "warn" : "info",
-        title: "The event names no system",
+        title: source.title ?? "The event names no system",
         detail: `${source.note} ${targetSummary}`,
         suggestion:
-          behavior === "each"
+          behavior === "each" && source.title === undefined
             ? "Pick a system below to check the event it would cause."
             : undefined,
       });
@@ -596,12 +601,13 @@ function parseFieldValue(raw: string | null, current: unknown): unknown {
 }
 
 /**
- * A realistic `EntityChanged` for one instance: `next` is its current state,
- * `prev` is that state with the fields of its LAST recorded change set back
- * to their previous values (every field logged at that same moment). No
- * recorded change: `prev` is null, as if the instance was just created.
+ * The recorded changes of one instance, newest first, rebuilt from its current
+ * state and the transition log. `next` of the first is the current state;
+ * every change's `prev` sets the fields logged at that moment back to their
+ * previous values. The last one is the instance's creation (`prev` null), so
+ * the list is never empty.
  */
-export function buildMemberChange({
+export function buildMemberChanges({
   kind,
   instanceId,
   current,
@@ -614,29 +620,47 @@ export function buildMemberChange({
   /** Recent transitions of the instance, newest first. */
   transitions: ReadonlyArray<FieldTransition>;
   now?: Date;
-}): EntityChanged {
-  const latest = transitions[0];
-  let prev: OutcomeEntityState | null = null;
-  const changedFields: string[] = [];
-  if (latest) {
-    const at = latest.transitionedAt.getTime();
-    prev = { ...current };
-    for (const t of transitions) {
-      if (t.transitionedAt.getTime() !== at || changedFields.includes(t.field)) continue;
-      prev[t.field] = parseFieldValue(t.fromValue, current[t.field]);
+}): EntityChanged[] {
+  const byMoment = new Map<number, FieldTransition[]>();
+  for (const transition of transitions) {
+    const at = transition.transitionedAt.getTime();
+    byMoment.set(at, [...(byMoment.get(at) ?? []), transition]);
+  }
+  const changes: EntityChanged[] = [];
+  let next = current;
+  let occurredAt = now;
+  for (const moment of byMoment.values()) {
+    const prev: OutcomeEntityState = { ...next };
+    const changedFields: string[] = [];
+    for (const t of moment) {
+      if (changedFields.includes(t.field)) continue;
+      prev[t.field] = parseFieldValue(t.fromValue, next[t.field]);
       changedFields.push(t.field);
     }
+    const delta: Record<string, unknown> = {};
+    for (const field of changedFields) delta[field] = next[field];
+    occurredAt = moment[0]!.transitionedAt;
+    changes.push({
+      kind,
+      id: instanceId,
+      prev,
+      next,
+      delta,
+      changedFields,
+      actor: SYSTEM_ACTOR,
+      occurredAt: occurredAt.toISOString(),
+    });
+    next = prev;
   }
-  const delta: Record<string, unknown> = {};
-  for (const field of changedFields) delta[field] = current[field];
-  return {
+  changes.push({
     kind,
     id: instanceId,
-    prev,
-    next: current,
-    delta: prev === null ? { ...current } : delta,
-    changedFields: prev === null ? Object.keys(current) : changedFields,
+    prev: null,
+    next,
+    delta: { ...next },
+    changedFields: Object.keys(next),
     actor: SYSTEM_ACTOR,
-    occurredAt: (latest?.transitionedAt ?? now).toISOString(),
-  };
+    occurredAt: occurredAt.toISOString(),
+  });
+  return changes;
 }

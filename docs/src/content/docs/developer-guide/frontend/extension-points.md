@@ -957,7 +957,7 @@ Contributions in the tree, as a reference:
 | `incident-frontend` | Incidents tab, open-incidents card, "Open INC-n" and "Declare incident" (primary) and "Declare incident" (menu) |
 | `maintenance-frontend` | Maintenance section of the Incidents tab, "Open maintenance" (primary), "Schedule maintenance" |
 | `anomaly-frontend` | Anomalies tab |
-| `catalog-frontend` | Logs and metrics container tab, "Assistant memory" settings section |
+| `catalog-frontend` | Logs, metrics and traces container tab, "Assistant memory" settings section |
 | `logstream` / `metricstream` / `tracestream-frontend` | Sections of the Signals tab |
 | `dependency-frontend` | Dependencies tab (inline editor for managers), "Depends on" rail section |
 | `dashboards-frontend` | Dashboards tab |

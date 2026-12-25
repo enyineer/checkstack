@@ -222,7 +222,7 @@ export async function resolveTarget({
       const index = authored.indexOf(unknownId);
       issues.push({
         path: [...basePath, dimension, ...(index === -1 ? [] : [index])],
-        message: `Unknown ${dimensionNoun({ dimension, providers }).one} "${unknownId}". It may have been deleted; pick it again.`,
+        message: `A chosen ${dimensionNoun({ dimension, providers }).one} no longer exists. Choose another one.`,
       });
     }
     const systems = new Set(resolution.systemIds);

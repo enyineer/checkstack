@@ -31,6 +31,7 @@ const stateOutcome: StateOutcomeSpec<{ active: boolean }, { minMinutes: number }
   conditionLabel: "System is in maintenance",
   entityKind: entityKind("maint"),
   targetDimensions: ["systems", "groups"],
+  latestInstanceFor: async ({ systemId }) => systemId,
   params: new Versioned({
     version: 1,
     schema: z.object({
@@ -49,6 +50,7 @@ const eventOutcome: EventOutcomeSpec = {
   label: "Maintenance announced",
   entityKind: entityKind("maint"),
   targetDimensions: ["systems"],
+  latestInstanceFor: async ({ systemId }) => systemId,
   matches: () => true,
   anchor: ({ entityId }) => ({ systemIds: [entityId] }),
 };

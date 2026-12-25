@@ -4,6 +4,7 @@ import {
   usePluginClient,
 } from "@checkstack/frontend-api";
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   AnnouncementApi,
   announcementSeverityToKind,
   type Announcement,
@@ -48,13 +49,6 @@ function SeverityIcon({
   }
 }
 
-/** Human-readable severity label for the pill. */
-const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
-  critical: "Critical",
-  warning: "Warning",
-  info: "Info",
-};
-
 /**
  * One announcement as an expandable row of the section frame. Severity reads
  * from the leading icon (in its status color) and a `StatusBadge` (glyph +
@@ -82,7 +76,7 @@ export function AnnouncementCard({ announcement }: { announcement: Announcement 
           <StatusBadge
             size="sm"
             status={kind}
-            label={SEVERITY_LABELS[announcement.severity]}
+            label={ANNOUNCEMENT_SEVERITY_LABELS[announcement.severity]}
             className="hidden @sm:inline-flex"
           />
         }

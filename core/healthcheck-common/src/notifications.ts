@@ -48,7 +48,7 @@ export const healthStatusAlertType = defineAlertType({
   about: [catalogSystemTarget, catalogGroupTarget, healthCheckTarget],
   label: "Health status",
   things: "health checks",
-  description: "A system or health check turning unhealthy, degraded or healthy again.",
+  description: "A system or health check that goes down, becomes degraded or recovers.",
   icon: "HeartPulse",
   replacesSpecLocalIds: ["system", "group"],
 });

@@ -1,6 +1,7 @@
 import type { DashboardWidgetSnapshotReader } from "@checkstack/dashboards-backend-api";
 import type { TableFrame } from "@checkstack/dashboards-common";
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   AnnouncementApi,
   type Announcement,
 } from "@checkstack/announcement-common";
@@ -49,7 +50,7 @@ export function buildAnnouncementsFrame({
       )
       .map((a) => ({
         title: a.title,
-        severity: a.severity,
+        severity: ANNOUNCEMENT_SEVERITY_LABELS[a.severity],
         message: a.message,
       })),
   };

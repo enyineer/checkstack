@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { explainRun, runToResultEnvelope } from "@checkstack/healthcheck-common";
+import { flowResultContract } from "./flow-collector";
+import { FLOW_FAILURE_CLASS_LABELS } from "./flow-runner";
 import { describeFlowResult } from "./flow-words";
 
 const steps = [
@@ -78,5 +80,26 @@ describe("a stored multi-step run in words", () => {
       collectors: infos(),
     }).headline;
     expect(headline).toBe("Check out: status code should be 200, but was 409");
+  });
+});
+
+// Regression (fin/4): "Failure class (failureClass): transport".
+describe("why a multi-step run stopped", () => {
+  it("names every kind of failure in the result contract", () => {
+    const field = flowResultContract.toDto().assertable.find((entry) => entry.field === "failureClass");
+    expect(field?.label).toBe("Kind of failure");
+    expect(field?.enumLabels).toEqual(FLOW_FAILURE_CLASS_LABELS);
+  });
+
+  it("says the connection error in plain words", () => {
+    const words = describeFlowResult({
+      steps,
+      result: {
+        success: false,
+        failureReason: 'Step "Log in": ECONNREFUSED: Unable to connect. Is the computer able to access the url?',
+      },
+      fields: [{ field: "failureReason" }],
+    });
+    expect(words.fields?.[0]?.value).toBe("Log in: connection refused");
   });
 });

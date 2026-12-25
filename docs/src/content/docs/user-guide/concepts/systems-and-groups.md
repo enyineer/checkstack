@@ -35,7 +35,7 @@ Below the header, **tabs** split the system's data. Each tab shows a count, with
 | **SLOs** | The system's service-level objectives and the downtime they have left. |
 | **Incidents** | Every incident reported against the system, plus its maintenance windows. |
 | **Anomalies** | Active spikes and drift on the system's metrics. |
-| **Logs and metrics** | The log, metric and trace streams linked to the system. |
+| **Logs, metrics and traces** | The log, metric and trace streams linked to the system. |
 | **Dependencies** | What the system depends on and what depends on it. Managers edit the edges here. |
 | **Dashboards** | Dashboards built for the system. |
 | **Automations** | The automations that acted on this system and their latest runs. Open a run to see its steps. Shown only once an automation has run for the system. |

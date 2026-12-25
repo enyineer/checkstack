@@ -263,8 +263,42 @@ export function decodeHealthCheckJobId(jobId: string): {
 }
 
 /**
- * Worker group for health check execution (work-queue mode)
+ * What every recurring check does, for the list of jobs: "API uptime on
+ * Checkout (Production)". A record that is gone is left out of the words.
  */
+export function nameCheckSchedules({
+  scheduleIds,
+  checks,
+  systems,
+  environments,
+}: {
+  scheduleIds: readonly string[];
+  checks: ReadonlyArray<{ id: string; name: string }>;
+  systems: ReadonlyArray<{ id: string; name: string }>;
+  environments: ReadonlyArray<{ id: string; name: string }>;
+}): ReadonlyMap<string, string> {
+  const byId = (records: ReadonlyArray<{ id: string; name: string }>) =>
+    new Map(records.map(({ id, name }) => [id, name]));
+  const [check, system, environment] = [byId(checks), byId(systems), byId(environments)];
+  const named = new Map<string, string>();
+  for (const scheduleId of scheduleIds) {
+    const parts = decodeHealthCheckJobId(scheduleId);
+    const checkName = parts && check.get(parts.configId);
+    if (!checkName) continue;
+    const systemName = system.get(parts.systemId);
+    const environmentName = environment.get(parts.environmentId ?? "");
+    named.set(
+      scheduleId,
+      [
+        checkName,
+        ...(systemName ? [`on ${systemName}`] : []),
+        ...(environmentName ? [`(${environmentName})`] : []),
+      ].join(" "),
+    );
+  }
+  return named;
+}
+
 
 /**
  * Schedule a health check for execution using recurring jobs
@@ -1799,6 +1833,16 @@ export async function setupHealthCheckWorker(props: {
   registerWorker({
     ...healthCheckExecutorWorker,
     payload: HealthCheckJobPayloadSchema,
+    nameSchedules: async ({ scheduleIds }) => {
+      const [checks, { systems }, environments] = await Promise.all([
+        db
+          .select({ id: healthCheckConfigurations.id, name: healthCheckConfigurations.name })
+          .from(healthCheckConfigurations),
+        catalogClient.listSystems(),
+        catalogClient.listEnvironments(),
+      ]);
+      return nameCheckSchedules({ scheduleIds, checks, systems, environments });
+    },
     handler: async ({ data }) => {
       await executeHealthCheckJob({
         payload: data,

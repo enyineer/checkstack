@@ -142,7 +142,7 @@ const flowResultSchema = healthResultSchema({
   }).optional(),
   failureClass: healthResultString({
     "x-chart-type": "status",
-    "x-chart-label": "Failure class",
+    "x-chart-label": "Kind of failure",
     "x-anomaly-enabled": false,
   }).optional(),
   failureMessage: healthResultString({
@@ -269,7 +269,7 @@ export const browserFlowResultContract = defineCollectorResult({
     stepsTotal: { label: "Steps", symptom: "ran an unexpected number of steps", kind: "number" },
     failedStep: { label: "Failed step", symptom: "failed at a step", kind: "string" },
     failureClass: {
-      label: "Failure class",
+      label: "Kind of failure",
       symptom: "failed in an unexpected way",
       kind: "enum",
       enumLabels: {

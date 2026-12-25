@@ -430,6 +430,41 @@ export class IncidentService {
     return rows.map((row) => row.id);
   }
 
+  /**
+   * The incident of this system to check an automation against: the newest one,
+   * or with `resolvedOnly` the one that was resolved last.
+   */
+  async latestIncidentIdForSystem({
+    systemId,
+    resolvedOnly = false,
+  }: {
+    systemId: string;
+    resolvedOnly?: boolean;
+  }): Promise<string | undefined> {
+    const [row] = await withScopedTransaction({
+      db: this.db,
+      run: (tx) =>
+        tx
+          .select({ id: incidents.id })
+          .from(incidents)
+          .innerJoin(
+            incidentSystems,
+            eq(incidentSystems.incidentId, incidents.id),
+          )
+          .where(
+            and(
+              eq(incidentSystems.systemId, systemId),
+              resolvedOnly ? eq(incidents.status, "resolved") : undefined,
+            ),
+          )
+          .orderBy(
+            desc(resolvedOnly ? incidents.updatedAt : incidents.createdAt),
+          )
+          .limit(1),
+    });
+    return row?.id;
+  }
+
   /** When the incident was created (undefined when it does not exist). */
   async getIncidentCreatedAt(id: string): Promise<Date | undefined> {
     const [row] = await withScopedTransaction({

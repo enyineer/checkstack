@@ -134,9 +134,9 @@ export type { CreateStreamDialogProps, CreateStreamInput } from "./components/Cr
 // Sample rate input (fraction stored, percent shown) for bespoke stream editors.
 export { SampleRateInput } from "./components/SampleRateField";
 export type { SampleRateInputProps } from "./components/SampleRateField";
-// Shared scope line of the "Logs and metrics" tabs (stream plugins render it).
+// Shared scope line of the "Logs, metrics and traces" tabs (stream plugins render it).
 export { SignalsScopeNotice } from "./components/SignalsScopeNotice";
-// The single empty state of a "Logs and metrics" tab without any stream.
+// The single empty state of a "Logs, metrics and traces" tab without any stream.
 export { NoStreamsState } from "./components/NoStreamsState";
 // The Settings tab of a stream: many sections, one save bar.
 export {

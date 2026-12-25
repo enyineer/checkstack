@@ -23,6 +23,7 @@ import {
   incidentStatusLabel,
   severityStatus,
 } from "./public-status";
+import { publicSeverityLabel } from "../utils/badges.logic";
 
 /**
  * The PUBLIC renderer of the status-page `incidents` widget this plugin owns.
@@ -62,8 +63,7 @@ export const IncidentsRenderer: React.FC<RendererProps<IncidentsDto>> = ({
                     <StatusBadge
                       status={severityStatus(inc.severity)}
                       size="sm"
-                      className="capitalize"
-                      label={inc.severityLabel ?? inc.severity}
+                      label={publicSeverityLabel(inc)}
                     />
                     <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(inc.status)} />
                   </>

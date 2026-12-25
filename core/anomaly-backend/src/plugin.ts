@@ -212,6 +212,8 @@ export const plugin = createBackendPlugin({
           deps: {
             listActiveAnomalyIdsForSystems: (input) =>
               service.listActiveAnomalyIdsForSystems(input),
+            latestAnomalyIdForSystem: (input) =>
+              service.latestAnomalyIdForSystem(input),
           },
         });
 

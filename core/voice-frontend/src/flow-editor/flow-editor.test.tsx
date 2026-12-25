@@ -227,6 +227,26 @@ describe("FlowNodeCard", () => {
   });
 });
 
+// Regression (fin/10): "Acknowle..." in every select of the phone outline.
+describe("destinations on a narrow screen", () => {
+  it("puts the select under its key and shows the chosen step in full", () => {
+    const graph = flow();
+    const view = renderWith(
+      <FlowOutline
+        graph={graph}
+        locale="en"
+        issues={new Map()}
+        onEdit={() => {}}
+        onChoose={() => {}}
+        onAdd={() => {}}
+      />,
+    );
+    const row = view.container.querySelector("[data-testid^='output-']")!;
+    expect(row.className).toContain("grid-cols-[minmax(0,1fr)]");
+    expect(row.querySelector("[role='combobox']")!.className).toContain("line-clamp-none");
+  });
+});
+
 describe("FlowOutline (phone)", () => {
   const baseProps = {
     graph: flow(),

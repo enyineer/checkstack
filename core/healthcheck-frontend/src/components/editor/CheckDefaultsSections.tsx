@@ -33,7 +33,7 @@ function without<K extends keyof AssignmentDefaults>(defaults: AssignmentDefault
 
 function describePolicy(policy: NotificationPolicy): string {
   return policy.suppressDeEscalations
-    ? "De-escalations (for example unhealthy to degraded) notify nobody."
+    ? "An improvement that is not a full recovery (from down to degraded) notifies nobody."
     : "Every status change notifies the check's followers.";
 }
 

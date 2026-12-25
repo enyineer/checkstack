@@ -346,6 +346,18 @@ export const UI_KIT_RULES: readonly UiKitRule[] = [
       regexIndices({ source, pattern: /\.replace(?:All)?\(\s*(?:"_"|'_'|\/_\/g?)\s*,\s*["'] ["']/ }),
   },
   {
+    id: "raw-severity",
+    summary: "a stored severity shown as it is stored, in lowercase",
+    useInstead:
+      "the label of the owning plugin: incidentSeverityLabel, problemSeverityLabel, ANNOUNCEMENT_SEVERITY_LABELS, AUDIT_SEVERITY_LABELS, severityBandLabel",
+    find: ({ source }) => [
+      // `<span>{row.severity}</span>`, `${problem.severity}` in a text, `label={x ?? row.severity}`.
+      ...regexIndices({ source, pattern: />\s*\{[\w.?!]*\b(?:severity|importance)\}/ }),
+      ...regexIndices({ source, pattern: /\((?:\$\{)[\w.?!]*\b(?:severity|importance)\}/ }),
+      ...regexIndices({ source, pattern: /\b(?:label|title|children)=\{(?:[^{}]*[^\w{}])?\w+\??\.(?:severity|importance)\}/ }),
+    ],
+  },
+  {
     id: "break-all",
     summary: "break-all, which splits words that would fit on the next line",
     useInstead: "[overflow-wrap:anywhere]",
@@ -535,12 +547,26 @@ export const UI_KIT_RULES: readonly UiKitRule[] = [
   {
     id: "save-words",
     summary: 'a save button with words of its own ("Save limit")',
-    useInstead: 'SettingsForm or SettingsSaveBar on a page, "Save changes" in a dialog',
+    useInstead: 'SettingsForm or SettingsSaveBar on a page, SaveChangesButton in a dialog',
     find: ({ source }) => [
       ...buttonWords({ source })
         .filter(({ words }) => /^Save\b/.test(words) && words !== "Save changes")
         .map(({ index }) => index),
       ...regexIndices({ source, pattern: /\bsaveLabel\b/ }),
+    ],
+  },
+  {
+    id: "raw-save-changes",
+    summary: 'a hand-written "Save changes" button, which is on before anything changed',
+    useInstead: "SaveChangesButton in a dialog or a row, SettingsSaveBar or EditorSaveBar on a page",
+    find: ({ source }) => [
+      ...buttonWords({ source })
+        .filter(({ words }) => words === "Save changes")
+        .map(({ index }) => index),
+      // `dirty` has to compare: a constant offers the save again.
+      ...findOpeningTags({ source, names: ["SaveChangesButton"] })
+        .filter(({ text }) => /\bdirty(?:=\{true\}|(?=[\s/>]))/.test(text))
+        .map(({ index }) => index),
     ],
   },
   {

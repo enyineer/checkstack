@@ -291,7 +291,7 @@ export const RoleEditor: React.FC<RoleEditorProps> = ({
   const registry = useMemo(() => catalogToRegistry({ catalog }), [catalog]);
 
   const startOptions = [
-    { value: "none" as const, title: "From scratch", description: "Nothing is ticked." },
+    { value: "none" as const, title: "From scratch", description: "Only what you tick yourself." },
     ...catalog.presets.flatMap(({ id, title: name, description }) =>
       // Admin is everything, not a starting point.
       id === "admin" ? [] : [{ value: id, title: name, description }],

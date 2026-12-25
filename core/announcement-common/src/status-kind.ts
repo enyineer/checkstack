@@ -19,3 +19,10 @@ const ANNOUNCEMENT_SEVERITY_KIND: Readonly<Record<AnnouncementSeverity, StatusOr
 export function announcementSeverityToKind({ severity }: { severity: AnnouncementSeverity }): StatusOrNeutral {
   return ANNOUNCEMENT_SEVERITY_KIND[severity];
 }
+
+/** The word for a severity; every badge, cell and filter of an announcement uses it. */
+export const ANNOUNCEMENT_SEVERITY_LABELS: Readonly<Record<AnnouncementSeverity, string>> = {
+  critical: "Critical",
+  warning: "Warning",
+  info: "Info",
+};

@@ -195,7 +195,7 @@ export function buildGitopsSyncProblemDispatch({
       (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
       ? `GitOps provider **${label}** failed again shortly after it recovered. ` +
-        "You will hear once it stayed healthy."
+        "You will hear once it keeps working."
       : (problem.summary ?? `GitOps provider **${label}** is failing to sync.`);
   return {
     alertTypeId: gitopsSyncHealthAlertType.id,

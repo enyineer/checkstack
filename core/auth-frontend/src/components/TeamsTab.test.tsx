@@ -134,4 +134,30 @@ describe("TeamsTab", () => {
     fireEvent.click(screen().getByRole("button", { name: "Delete team" }));
     await waitFor(() => expect(harness.calls).toHaveLength(1));
   });
+
+  // Regression (fin/14): "Save changes" was offered before anything changed.
+  it("saves an edited team only once something changed", async () => {
+    harness.setQueryData({
+      "auth.getTeams": [
+        { id: "t1", name: "Payments", description: "Pays", memberCount: 1, systemCount: 0, isManager: true },
+      ],
+    });
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <ConfirmProvider>
+            <TeamsTab canReadTeams canManageTeams onDataChange={async () => {}} />
+          </ConfirmProvider>
+        </ToastProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen().getAllByRole("button", { name: "Edit Payments" })[0]!);
+    const idle = await screen().findByRole("button", { name: "No changes" });
+    expect((idle as HTMLButtonElement).disabled).toBe(true);
+    const name = screen().getByLabelText(/^Name/);
+    fireEvent.change(name, { target: { value: "Payments and refunds" } });
+    fireEvent.keyUp(name);
+    fireEvent.click(await screen().findByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(harness.calls).toHaveLength(1));
+  });
 });

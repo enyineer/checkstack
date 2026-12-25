@@ -603,7 +603,7 @@ export const automationContract = {
     docs: {
       summary: "List the outcomes available as automation triggers and conditions",
       description:
-        "Registry catalog of purpose-specific outcomes (System becomes unhealthy, System is in maintenance, ...) for the editor's Outcomes tab, including condition-only outcomes that listTriggers does not have. Agents get the same information from `automation.listCapabilities`.",
+        "Registry catalog of purpose-specific outcomes (System goes down, System is in maintenance, ...) for the editor's Outcomes tab, including condition-only outcomes that listTriggers does not have. Agents get the same information from `automation.listCapabilities`.",
     },
     ai: { handTool: automationAiTools.listCapabilities },
     operationType: "query",

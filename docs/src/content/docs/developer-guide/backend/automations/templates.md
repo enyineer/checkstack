@@ -84,7 +84,7 @@ Supply an unqualified `id`; the registry qualifies it with your plugin id (`heal
 
 ### Prefer outcomes over events and filters
 
-When an [outcome](/checkstack/user-guide/concepts/automations/) says what the template reacts to ("System becomes unhealthy", "Maintenance ends", "Error budget drops below X%"), use it instead of a raw event plus a `filter` on its payload. The outcome fires on the real edge only (an edit of a running maintenance window is not a new start), its `target` replaces a `contains('REPLACE_SYSTEM')` filter, and the editor shows it as a sentence. Leave a raw event for what no outcome covers, such as a Jira issue change.
+When an [outcome](/checkstack/user-guide/concepts/automations/) says what the template reacts to ("System goes down", "Maintenance ends", "Error budget drops below X%"), use it instead of a raw event plus a `filter` on its payload. The outcome fires on the real edge only (an edit of a running maintenance window is not a new start), its `target` replaces a `contains('REPLACE_SYSTEM')` filter, and the editor shows it as a sentence. Leave a raw event for what no outcome covers, such as a Jira issue change.
 
 - Give every outcome trigger a `target` with a placeholder the operator replaces, for example `{ groups: ["REPLACE_GROUP"] }` or `{ systems: ["REPLACE_SYSTEM"] }`. A target cannot be empty.
 - An outcome condition reads a fixed target, not "the system this run is about". To skip only the system that changed when it is in maintenance, keep the per-system condition `!health.system.in_maintenance`; an outcome condition over the same group would also skip its neighbors.

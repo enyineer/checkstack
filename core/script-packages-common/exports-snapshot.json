@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "AUDIT_NOTIFY_THRESHOLD": "const",
+      "AUDIT_SEVERITY_LABELS": "const",
       "AUDIT_SEVERITY_RANK": "const",
       "AuditAdvisory": "type",
       "AuditAdvisorySchema": "const",

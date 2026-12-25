@@ -60,7 +60,7 @@ describe("health outcomes", () => {
     });
   });
 
-  it("becomes unhealthy holds only for unhealthy unless includeDegraded", () => {
+  it("goes down holds only for unhealthy unless includeDegraded", () => {
     const outcome = asState(createSystemBecomesUnhealthyOutcome(fakeDeps()));
     expect(
       outcome.holds({ state: state("unhealthy"), params: { includeDegraded: false } }),

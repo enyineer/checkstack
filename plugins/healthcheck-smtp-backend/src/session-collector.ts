@@ -149,7 +149,7 @@ export const sessionResultContract = defineCollectorResult({
     bannerCode: { label: "Banner code", symptom: "got an unexpected banner code", kind: "number" },
     banner: { label: "Banner", symptom: "sent an unexpected banner", kind: "string" },
     ehloCode: { label: "EHLO code", symptom: "got an unexpected EHLO reply", kind: "number" },
-    capabilities: { label: "Server features", symptom: "offers unexpected capabilities", kind: "list" },
+    capabilities: { label: "Server features", symptom: "offers unexpected features", kind: "list" },
     supportsStarttls: { label: "Offers STARTTLS", symptom: "does not offer STARTTLS", kind: "boolean" },
     starttlsCode: { label: "STARTTLS reply code", symptom: "got an unexpected STARTTLS reply", kind: "number" },
     authMechanisms: { label: "AUTH mechanisms", symptom: "offers unexpected sign-in mechanisms", kind: "list" },

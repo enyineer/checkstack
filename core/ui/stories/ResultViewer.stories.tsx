@@ -464,3 +464,44 @@ export const ImageStripOnly: Story = {
     </div>
   ),
 };
+
+/**
+ * Fields the producer described: the name instead of the stored key, the words
+ * for a stored value, and a long text that wraps in a narrow place.
+ */
+export const DescribedFieldsWrap: Story = {
+  render: () => (
+    <div className="w-72">
+      <ResultViewer
+        result={{
+          verdict: "failed",
+          summary: "Could not connect to checkout.example.com",
+          sections: [
+            {
+              kind: "value",
+              id: "metrics",
+              label: "Result",
+              value: {
+                statusText: "Service Unavailable",
+                failureClass: "transport",
+                errorMessage: "Could not connect to https://checkout.example.com/health: connection refused",
+              },
+            },
+          ],
+          assertable: [
+            { field: "statusText", label: "Status text", symptom: "had an unexpected value", kind: "string", sectionId: "metrics" },
+            {
+              field: "failureClass",
+              label: "Kind of failure",
+              symptom: "failed",
+              kind: "string",
+              enumLabels: { transport: "Could not connect" },
+              sectionId: "metrics",
+            },
+            { field: "errorMessage", label: "Error message", symptom: "had an unexpected value", kind: "string", sectionId: "metrics" },
+          ],
+        }}
+      />
+    </div>
+  ),
+};

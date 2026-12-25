@@ -45,6 +45,15 @@ export type FlowFailureClass =
   | "timeout"
   | "config";
 
+/** What people read for each {@link FlowFailureClass}. */
+export const FLOW_FAILURE_CLASS_LABELS: Record<FlowFailureClass, string> = {
+  assertion: "A rule failed",
+  extract: "A value could not be read from the response",
+  transport: "Could not connect",
+  timeout: "No answer in time",
+  config: "A setting is wrong",
+};
+
 /** A step's outcome as shown in the trace. */
 export type FlowStepStatus = "passed" | "failed" | "skipped";
 

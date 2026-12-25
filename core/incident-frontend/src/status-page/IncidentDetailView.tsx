@@ -23,6 +23,7 @@ import {
   incidentStatusLabel,
   severityStatus,
 } from "./public-status";
+import { publicSeverityLabel } from "../utils/badges.logic";
 
 // Updates and descriptions may embed HTML: fetch its parser while the page's
 // data loads, so the first render is already final.
@@ -76,8 +77,7 @@ export const PublicIncidentDetailView: React.FC<PublicEventDetailContext> = ({
             <StatusBadge
               status={severityStatus(data.severity)}
               size="sm"
-              className="capitalize"
-              label={data.severityLabel ?? data.severity}
+              label={publicSeverityLabel(data)}
             />
             <StatusBadge status="neutral" size="sm" label={incidentStatusLabel(data.status)} />
           </>

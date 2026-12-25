@@ -14,6 +14,7 @@ import {
   createTimeTriggerScheduler,
   parseTimeTriggerJobId,
   runTimeTriggerTick,
+  nameTimeSchedules,
   timeTriggerJobId,
   type BuiltinTriggerTickPayload,
   type TimeTriggerAutomation,
@@ -197,5 +198,18 @@ describe("time trigger ticks", () => {
     const key = { kind: "cron", automationId: "a", triggerId: "t" } as const;
     expect(timeTriggerJobId(key)).toBe("builtin:cron:a:t");
     expect(parseTimeTriggerJobId({ jobId: "builtin:cron:a:t" })).toEqual(key);
+  });
+});
+
+describe("nameTimeSchedules", () => {
+  it("names the automation a schedule starts, and leaves out one that is gone", () => {
+    const known = timeTriggerJobId({ kind: "cron", automationId: "a1", triggerId: "nightly" });
+    const gone = timeTriggerJobId({ kind: "interval", automationId: "a2", triggerId: "tick" });
+    expect([
+      ...nameTimeSchedules({
+        scheduleIds: [known, gone, "foreign"],
+        automations: [{ id: "a1", name: "Nightly report" }],
+      }),
+    ]).toEqual([[known, "Nightly report"]]);
   });
 });

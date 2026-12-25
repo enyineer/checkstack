@@ -151,7 +151,13 @@ export const CONFIRM_ACTIONS = {
   upgrade: plainVerb({ verb: "Upgrade", running: "Upgrading", tone: "neutral" }),
   downgrade: plainVerb({ verb: "Downgrade", running: "Downgrading", tone: "warning" }),
   reinstall: plainVerb({ verb: "Reinstall", running: "Reinstalling", tone: "neutral" }),
-  update: plainVerb({ verb: "Update", running: "Updating", tone: "neutral" }),
+  /** Edits that other people notice; the button reads like the one that asked. */
+  saveChanges: {
+    title: ({ name }) => `Save the changes to ${name}?`,
+    button: () => "Save changes",
+    running: "Saving...",
+    tone: "neutral",
+  },
   apply: plainVerb({ verb: "Apply", running: "Applying", tone: "neutral" }),
   publish: plainVerb({ verb: "Publish", running: "Publishing", tone: "neutral" }),
   send: plainVerb({ verb: "Send", running: "Sending", tone: "neutral" }),

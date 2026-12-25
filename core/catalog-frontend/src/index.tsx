@@ -307,7 +307,7 @@ export const catalogPlugin = createFrontendPlugin({
       id: "system-tab.signals",
       metadata: {
         id: SystemTabIds.signals,
-        label: "Logs and metrics",
+        label: "Logs, metrics and traces",
         order: 60,
         kind: "container",
         configurable: true,

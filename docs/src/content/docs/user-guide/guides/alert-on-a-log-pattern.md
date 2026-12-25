@@ -1,13 +1,13 @@
 ---
 title: Alert when a log pattern appears
-description: Create a health check that turns unhealthy when a log pattern shows up, straight from Logs and metrics or a stream's Patterns tab.
+description: Create a health check that turns unhealthy when a log pattern shows up, straight from Logs, metrics and traces or a stream's Patterns tab.
 ---
 
 A log alert in Checkstack is a [health check](/checkstack/user-guide/concepts/health-checks/) that counts one [log pattern](/checkstack/user-guide/concepts/log-streams/) over a window. This guide creates that check from the pattern itself, so you do not have to build it by hand. It assumes logs already flow into a [log stream](/checkstack/user-guide/guides/ship-logs/) and you can manage at least one system.
 
 ## Create the alert from a pattern
 
-1. Open **Explore > Logs and metrics** and choose the **Logs** tab, or open a log stream and choose its **Patterns** tab.
+1. Open **Explore > Logs, metrics and traces** and choose the **Logs** tab, or open a log stream and choose its **Patterns** tab.
 2. Find the pattern. On the **Logs** tab, either use the alert action in the **Top patterns** table or click the pattern and use **Alert when this pattern appears** in the **Linked to the selected pattern** panel. On the Patterns tab, choose **Alert when it appears** on the row.
 3. In the dialog, check the suggested **Alert at this many lines** and **Within (minutes)**. Error and fatal patterns start at 1 line in 5 minutes, warnings at 5 and chattier levels at 10.
 4. Pick the **System** the alert belongs to. Systems the stream is linked to are listed first, and you only see systems you can manage.

@@ -77,7 +77,7 @@ export const AUTOMATION_BUILDING_INSTRUCTION =
 
 /**
  * How to build an automation over a TARGET of systems with an outcome trigger
- * or condition ("when any system in group Payments becomes unhealthy").
+ * or condition ("when any system in group Payments goes down").
  */
 export const AUTOMATION_OUTCOMES_INSTRUCTION =
   "When the operator describes what happens to systems (a system becomes " +
