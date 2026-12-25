@@ -15,7 +15,6 @@ describe("system Problems tab", () => {
   it("is hidden with nothing open and badges every open problem in red", () => {
     expect(problemsTabState({ counts: undefined, loading: true })).toEqual({
       visible: false,
-      count: 0,
       problemCount: 0,
       loading: true,
     });
@@ -24,6 +23,6 @@ describe("system Problems tab", () => {
         counts: { open: 1, recovering: 1, flapping: 1, total: 3 },
         loading: false,
       }),
-    ).toEqual({ visible: true, count: 3, problemCount: 3, loading: false });
+    ).toEqual({ visible: true, problemCount: 3, loading: false });
   });
 });

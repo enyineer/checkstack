@@ -68,6 +68,7 @@ const countedItems: TabItem[] = [
   { id: "logs", label: "Logs", count: { problems: 54, problemWord: "errors" } },
   { id: "metrics", label: "Metrics", count: { total: 128, totalNoun: "metrics" } },
   { id: "traces", label: "Traces", count: { problems: 3, problemWord: "failed" } },
+  { id: "checks", label: "Checks", count: { problems: 3, total: 31 } },
 ];
 
 const CountedTabs = () => {

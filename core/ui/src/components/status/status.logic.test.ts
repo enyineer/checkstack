@@ -121,13 +121,14 @@ describe("freshness logic", () => {
 });
 
 describe("count pill logic", () => {
-  it("shows problems over total when there are problems", () => {
-    expect(countPillText({ problems: 1, total: 4 })).toBe("1/4");
+  it("says what the number of problems means, never a fraction", () => {
+    expect(countPillText({ problems: 1, total: 4 })).toBe("1 failing");
+    expect(countPillText({ problems: 1, total: 4, problemWord: "to fix" })).toBe("1 to fix");
     expect(countPillIsProblem({ problems: 1 })).toBe(true);
   });
 
-  it("shows one number when every counted item is a problem", () => {
-    expect(countPillText({ problems: 8, total: 8 })).toBe("8");
+  it("says it too when every counted item is a problem", () => {
+    expect(countPillText({ problems: 8, total: 8 })).toBe("8 failing");
   });
 
   it("shows a muted total otherwise", () => {
@@ -137,7 +138,7 @@ describe("count pill logic", () => {
   });
 
   it("honors a forced variant", () => {
-    expect(countPillText({ problems: 0, total: 4, variant: "problem" })).toBe("0/4");
+    expect(countPillText({ problems: 0, total: 4, variant: "problem" })).toBe("0 failing");
     expect(countPillIsProblem({ problems: 3, variant: "total" })).toBe(false);
     expect(countPillText({ problems: 3, total: 4, variant: "total" })).toBe("4");
   });

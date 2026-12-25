@@ -200,12 +200,12 @@ describe("KpiValue", () => {
 });
 
 describe("CountPill", () => {
-  it("renders a red outlined problem count", () => {
+  it("says in words what the problems are, never two bare numbers", () => {
     const { getByText } = render(<CountPill problems={1} total={4} />);
-    const pill = getByText("1/4");
+    const pill = getByText("1 failing");
     expect(pill.getAttribute("data-variant")).toBe("problem");
     expect(pill.className).toContain("border-status-down");
-    expect(pill.getAttribute("aria-label")).toBe("1 of 4 with problems");
+    expect(pill.getAttribute("aria-label")).toBe("1 failing of 4");
   });
 
   it("renders a muted total", () => {

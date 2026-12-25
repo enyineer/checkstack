@@ -39,7 +39,7 @@ import type { SystemSituation } from "./system-situation";
  * - A link to a tab that has nothing in it opens the tab with its
  *   `emptyState`; only a tab the caller may not read, or an unknown one, leads
  *   back to Overview.
- * - Counts: `count` is the gray total, `problemCount` the red numerator.
+ * - Counts: `count` is the gray total, `problemCount` the red "1 failing".
  */
 
 /** URL-safe tab id; becomes `/systems/:systemId/:tab`. */
@@ -86,7 +86,7 @@ export interface SystemTabState {
   visible: boolean;
   /** Gray total, e.g. 4 checks. Omit for no count. */
   count?: number;
-  /** Red outlined numerator ("1/4"); 0 or omitted renders the total only. */
+  /** Red outlined "1 failing"; 0 or omitted renders the total only. */
   problemCount?: number;
   /** Initial load only (TanStack `isLoading`), never background refetches. */
   loading: boolean;

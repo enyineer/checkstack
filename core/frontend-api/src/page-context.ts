@@ -4,6 +4,7 @@
  * page shows) and shell features read it (breadcrumbs, Recent, the Assistant
  * panel). The shell provides the context; these hooks are no-ops outside it.
  */
+import type { Gate } from "@checkstack/common";
 import { createRegisteredContext } from "./registered-context";
 import {
   useContext,
@@ -26,6 +27,14 @@ export interface PageSubject {
   summary?: string;
 }
 
+/** The page above the current one. */
+export interface ParentPage {
+  label: string;
+  to: string;
+  /** Who may open it. Undefined for a landing page, which anybody may open. */
+  gate?: Gate;
+}
+
 /** The current page, as shell features read it. */
 export interface PageContextValue {
   /** Registered route id, undefined on shell pages (Home, landings). */
@@ -36,6 +45,11 @@ export interface PageContextValue {
   params: Record<string, string>;
   /** Breadcrumb labels, root first (dynamic labels applied). */
   trail: string[];
+  /**
+   * The nearest page above this one that has an address, from the breadcrumbs.
+   * Undefined on a page at the top. `AccessDenied` leads back to it.
+   */
+  parentPage?: ParentPage;
   /** Objects the page declared with {@link useDeclarePageSubjects}. */
   subjects: PageSubject[];
   /**

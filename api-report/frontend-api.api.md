@@ -527,7 +527,7 @@ const PageActionsSlot: SlotDefinition<undefined, SlotOrdering>
 
 ### PageContextValue
 ```ts
-interface PageContextValue { routeId: string | undefined; path: string; params: Record<string, string>; trail: string[]; subjects: PageSubject[]; hasContent: boolean; }
+interface PageContextValue { routeId: string | undefined; path: string; params: Record<string, string>; trail: string[]; parentPage?: ParentPage; subjects: PageSubject[]; hasContent: boolean; }
 ```
 
 ### PageCrumb
@@ -558,6 +558,11 @@ const PaletteResultsSlot: SlotDefinition<PaletteResultsContext, SlotOrdering>
 ### PaletteSlotResult
 ```ts
 interface PaletteSlotResult { id: string; type: "entity" | "command" | "setting"; title: Text; subtitle?: Text; iconName?: IconName; category: Text; route: string; }
+```
+
+### ParentPage
+```ts
+interface ParentPage { label: string; to: string; gate?: Gate; }
 ```
 
 ### PluginApi

@@ -1,11 +1,15 @@
-import React from "react";
+import React, { useMemo, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router";
-import type { SidebarModeContext } from "@checkstack/frontend-api";
+import { pluginRegistry, type SidebarModeContext } from "@checkstack/frontend-api";
 import { BackLink } from "@checkstack/ui";
-import { parseSettingsPath } from "../settings-route.logic";
+import { activeSettingsPageId } from "../settings-route.logic";
 import { useSettingsModel } from "../useSettingsModel";
 import { SettingsNav } from "./SettingsNav";
 import { SettingsSearch } from "./SettingsSearch";
+
+const subscribeRegistry = (onChange: () => void) =>
+  pluginRegistry.subscribe(onChange);
+const readRoutes = () => pluginRegistry.getAllRoutes();
 
 /**
  * The sidebar while the URL is under `/settings` (the `SidebarModeSlot`
@@ -20,6 +24,16 @@ export function SettingsSidebar({
 }: SidebarModeContext): React.ReactElement {
   const { pathname } = useLocation();
   const model = useSettingsModel();
+  const routes = useSyncExternalStore(subscribeRegistry, readRoutes);
+  const activePageId = useMemo(
+    () =>
+      activeSettingsPageId({
+        pathname,
+        pageIds: new Set(model.allPages.map((page) => page.id)),
+        routes,
+      }),
+    [pathname, model.allPages, routes],
+  );
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4">
       <BackLink asChild className="min-h-[34px] px-2 font-bold text-foreground">
@@ -30,7 +44,7 @@ export function SettingsSidebar({
       {mode === "docked" && <SettingsSearch pages={model.visiblePages} />}
       <SettingsNav
         pages={model.visiblePages}
-        activePageId={parseSettingsPath(pathname).pageId}
+        activePageId={activePageId}
         onNavigate={onNavigate}
       />
     </div>

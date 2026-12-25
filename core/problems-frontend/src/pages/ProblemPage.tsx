@@ -291,8 +291,10 @@ function TimelineCard({ problem }: { problem: ProblemDetail }) {
   const row = (event: ProblemDetail["events"][number]) => {
     const text = problemEventText({ event, backfilled: problem.backfilled, title: problem.title });
     return (
-    <li key={event.seq} className="flex flex-col gap-0.5 sm:flex-row sm:gap-3">
-      <time className="shrink-0 text-xs text-muted-foreground sm:w-36" dateTime={event.at.toISOString()}>
+    // The time goes beside the text only where the CARD has room: from `lg` up
+    // the timeline sits in the narrow side column.
+    <li key={event.seq} className="flex flex-col gap-0.5 sm:max-lg:flex-row sm:max-lg:gap-3">
+      <time className="shrink-0 text-xs text-muted-foreground sm:max-lg:w-36" dateTime={event.at.toISOString()}>
         {formatDateTime(event.at)}
       </time>
       <span className="min-w-0 [overflow-wrap:anywhere]">

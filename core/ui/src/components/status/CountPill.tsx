@@ -7,13 +7,14 @@ export interface CountPillProps {
   /** Total count. */
   total?: number;
   /**
-   * Force a look. By default the pill is a `problem` (red outline, "1/4")
+   * Force a look. By default the pill is a `problem` (red outline, "1 failing")
    * when `problems > 0`, otherwise a muted `total`.
    */
   variant?: "problem" | "total";
   /**
-   * The word after the problems, for this count: "54 errors". The pill then says
-   * only that, and leaves the total to the explanation.
+   * The word after the problems, for this count: "54 errors". The total is left
+   * to the explanation. With a `total` it defaults to "failing", because two
+   * numbers ("1/4") do not say what they count.
    */
   problemWord?: string;
   /** Overrides the explanation (also the hover title) wholesale. */
@@ -25,7 +26,18 @@ export interface CountPillProps {
   className?: string;
 }
 
-/** The text a count pill shows: "1/4", "1", "4", or "" when there is nothing to count. */
+/** The word for problems out of a total, when the caller names none. */
+const DEFAULT_PROBLEM_WORD = "failing";
+
+/** The word that follows the problem count, if any. */
+function problemWordOf({
+  total,
+  problemWord,
+}: Pick<CountPillProps, "total" | "problemWord">): string | undefined {
+  return problemWord ?? (total === undefined ? undefined : DEFAULT_PROBLEM_WORD);
+}
+
+/** The text a count pill shows: "1 failing", "1", "4", or "" when there is nothing to count. */
 export function countPillText({
   problems,
   total,
@@ -34,10 +46,9 @@ export function countPillText({
 }: Pick<CountPillProps, "problems" | "total" | "variant" | "problemWord">): string {
   const isProblem = variant === "problem" || (variant === undefined && (problems ?? 0) > 0);
   if (isProblem) {
-    if (problemWord !== undefined) return `${formatCount(problems ?? 0)} ${problemWord}`;
-    // "8/8" reads as a score: when everything counted is a problem, say "8".
-    if (total === undefined || total === problems) return formatCount(problems ?? 0);
-    return `${formatCount(problems ?? 0)}/${formatCount(total)}`;
+    const word = problemWordOf({ total, problemWord });
+    const count = formatCount(problems ?? 0);
+    return word === undefined ? count : `${count} ${word}`;
   }
   if (total !== undefined) return formatCount(total);
   return problems === undefined ? "" : formatCount(problems);
@@ -59,9 +70,6 @@ function problemLabel({
 }): string {
   const noun = problemNoun ?? "with problems";
   if (total === undefined || total === problems) return `${formatCount(problems)} ${noun}`;
-  if (problemNoun === undefined) {
-    return `${formatCount(problems)} of ${formatCount(total)} ${totalNoun ?? "with problems"}`;
-  }
   return `${formatCount(problems)} ${noun} of ${formatCount(total)}${totalNoun ? ` ${totalNoun}` : ""}`;
 }
 
@@ -75,7 +83,7 @@ export function countPillIsProblem({
 
 /**
  * A small mono count box for tabs, nav items and group headers. Problems
- * read as a red outlined "1/4"; plain totals stay muted. Square corners,
+ * read as a red outlined "1 failing"; plain totals stay muted. Square corners,
  * no fill.
  */
 export const CountPill: React.FC<CountPillProps> = ({
@@ -84,7 +92,7 @@ export const CountPill: React.FC<CountPillProps> = ({
   variant,
   ariaLabel,
   problemWord,
-  problemNoun = problemWord,
+  problemNoun = problemWordOf({ total, problemWord }),
   totalNoun,
   className,
 }) => {
@@ -102,7 +110,7 @@ export const CountPill: React.FC<CountPillProps> = ({
       title={label}
       data-variant={problem ? "problem" : "total"}
       className={cn(
-        "inline-flex h-[18px] min-w-[18px] items-center justify-center border bg-card px-1 text-xs font-medium leading-none tabular-nums",
+        "inline-flex h-[18px] min-w-[18px] items-center justify-center whitespace-nowrap border bg-card px-1 text-xs font-medium leading-none tabular-nums",
         problem
           ? "border-status-down text-status-down-text"
           : "border-border text-muted-foreground",

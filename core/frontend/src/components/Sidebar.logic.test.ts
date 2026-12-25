@@ -280,7 +280,7 @@ describe("selectActiveNavRouteId", () => {
       id: "notification.home",
       path: "/notifications",
       ia: {
-        parent: IaNodes.settingsPersonal,
+        parent: IaNodes.home,
         label: "Notifications inbox",
         listed: false,
       },

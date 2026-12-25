@@ -297,9 +297,9 @@ export function build(refs: Awaited<ReturnType<typeof lookups>>, wall: { dashboa
   for (const s of ["retention", "attempts"]) {
     add({ area: "", name: `settings-notification-routing-${s}`, route: `/settings/notification-routing/${s}`, state: `Notification routing: ${s}` });
   }
-  add({ area: "", name: "team-channel-edit", route: `/notifications/teams/${i.teamChannelTeam}/channels/${i.teamChannel}`, state: "Edit team channel" }, [i.teamChannel]);
+  add({ area: "", name: "team-channel-edit", route: `/settings/team-channels/${i.teamChannelTeam}/${i.teamChannel}`, state: "Edit team channel" }, [i.teamChannel]);
   add({ area: "", name: "integration-connection-edit", route: `/settings/integrations/provider/integration-jira.jira/${i.jiraConnection}`, state: "Edit an integration connection (Jira)" }, [i.jiraConnection]);
-  add({ area: "", name: "team-channel-new", route: `/notifications/teams/${i.team}/channels/new`, state: "New team channel" }, [i.team]);
+  add({ area: "", name: "team-channel-new", route: `/settings/team-channels/${i.team}/new`, state: "New team channel" }, [i.team]);
 
   // ---- 07 on-call / voice ----------------------------------------------------------
   add({ area: "", name: "oncall-schedules", route: "/oncall", state: "On-call schedules", variants: D });

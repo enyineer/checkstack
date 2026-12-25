@@ -280,7 +280,7 @@ Every page starts with `PageLayout` (or `SettingsPageLayout` under Settings). Th
 | `meta` | One line of facts under the name |
 | `createAction` | The main button. Hidden while an empty state with `ownsCreateAction` carries it. A tab reports its own with `usePageCreateAction`. |
 | `actions`, `moreActions` | Further buttons, then the "..." menu. On a phone the menu stays beside the main button. |
-| `allowed` with `loading` | The access verdict. The types take both or neither. A refused page shows its title and `AccessDenied`, without facts or buttons. |
+| `allowed` with `loading` | The access verdict. The types take both or neither. A refused page shows its title and `AccessDenied`, without facts or buttons. `AccessDenied` leads back to the page above it in the breadcrumbs, if the person may open that one, and to Home. |
 
 `NotFound` REPLACES the page of an object that is not there. `backTo` is required. Render it for a refused read of that one object too: the text is the same, so nobody learns that an object exists which they may not see.
 

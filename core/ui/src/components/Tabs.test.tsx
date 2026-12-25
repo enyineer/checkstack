@@ -206,6 +206,19 @@ describe("Tabs whose content grows later", () => {
 });
 
 describe("Tabs that count problems", () => {
+  it("names the problems of a total in the tab's text and in its name", () => {
+    // Regression: "3/31" told nobody what the two numbers were.
+    const { getByRole } = render(
+      <Tabs
+        items={[{ id: "checks", label: "Checks", count: { problems: 3, total: 31 } }]}
+        value="checks"
+        onValueChange={() => {}}
+      />,
+    );
+    const tab = getByRole("tab", { name: "Checks 3 failing of 31" });
+    expect(tab.textContent).toBe("Checks3 failing");
+  });
+
   it("says what it counts instead of showing one number over another", () => {
     const { getByRole } = render(
       <Tabs

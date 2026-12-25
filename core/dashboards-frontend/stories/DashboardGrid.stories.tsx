@@ -8,6 +8,7 @@ import type {
   VisualizationProps,
 } from "@checkstack/dashboards-common";
 import { DashboardGrid } from "../src/components/DashboardGrid";
+import { PanelViewDialog } from "../src/components/PanelViewDialog";
 import type {
   RegisteredDataSource,
   RegisteredVisualization,
@@ -193,3 +194,20 @@ export const EmptyDeniedFailed: Story = { render: () => <Grid panels={STATES} />
 export const EmptyDeniedFailedPhone: Story = {
   render: () => <Grid panels={STATES} width={358} />,
 };
+
+const Viewed: React.FC<{ panel: Panel }> = ({ panel: shown }) => (
+  <PanelViewDialog
+    panel={shown}
+    onClose={() => {}}
+    systemId="story"
+    timeRange={{ from: new Date(NOW - 24 * HOUR), to: new Date(NOW) }}
+    dataSources={dataSources}
+    visualizations={visualizations}
+  />
+);
+
+/** "View" on a status panel: the dialog is as tall as its rows. */
+export const ViewStatusPanel: Story = { render: () => <Viewed panel={PANELS[1]} /> };
+
+/** "View" on a chart: it fills the dialog. */
+export const ViewChart: Story = { render: () => <Viewed panel={PANELS[4]} /> };

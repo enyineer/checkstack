@@ -21,7 +21,9 @@ import {
   linkClass,
 } from "@checkstack/ui";
 import { resolveRoute } from "@checkstack/common";
-import { groupTemplatesByCategory, needsLabel } from "./templates.logic";
+import { groupTemplatesByCategory, needsLabel, templateGalleryRows } from "./templates.logic";
+
+const CARD_GRID = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 
 /**
  * The Templates tab of the Automations page: "create a new automation".
@@ -57,8 +59,11 @@ export const TemplatesPanel: React.FC = () => {
   // Rendered inside the QueryBoundary below (which handles every non-ready
   // state); memoized here so the grouping is not recomputed per render.
   const templates = readyData(query)?.items;
-  const grouped = React.useMemo(
-    () => groupTemplatesByCategory({ templates: templates ?? [] }),
+  const rows = React.useMemo(
+    () =>
+      templateGalleryRows({
+        categories: groupTemplatesByCategory({ templates: templates ?? [] }),
+      }),
     [templates],
   );
 
@@ -90,22 +95,37 @@ export const TemplatesPanel: React.FC = () => {
         resource="templates"
         loading={<LoadingSkeleton kind="cards" />}
       >
-        {() => (grouped.map(([category, items]) => (
-          <section key={category} className="space-y-3">
-            <Subheading headingLevel={2} className="text-muted-foreground">
-              {category}
-            </Subheading>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {items.map((template) => (
-                <TemplateCard
-                  key={template.id}
-                  template={template}
-                  onOpen={() => openTemplate(template)}
-                />
-              ))}
-            </div>
-          </section>
-        )))}
+        {() =>
+          rows.map((row) => {
+            const shared = row.length > 1;
+            const sections = row.map(([category, items]) => (
+              <section
+                key={category}
+                className={shared ? "flex flex-col gap-3" : "space-y-3"}
+              >
+                <Subheading headingLevel={2} className="text-muted-foreground">
+                  {category}
+                </Subheading>
+                <div className={shared ? "grid flex-1" : CARD_GRID}>
+                  {items.map((template) => (
+                    <TemplateCard
+                      key={template.id}
+                      template={template}
+                      onOpen={() => openTemplate(template)}
+                    />
+                  ))}
+                </div>
+              </section>
+            ));
+            return shared ? (
+              <div key="shared" className={cn(CARD_GRID, "gap-y-6")}>
+                {sections}
+              </div>
+            ) : (
+              sections
+            );
+          })
+        }
       </QueryBoundary>
     </div>
   );

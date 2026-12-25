@@ -81,6 +81,24 @@ describe("PageHeader menu", () => {
   });
 });
 
+describe("PageHeader with a menu and no buttons", () => {
+  it("keeps the menu beside the title on a phone instead of a row of its own", () => {
+    const Nothing = () => null;
+    const { container } = render(
+      <PageHeader
+        title="Acme status"
+        actions={<Nothing />}
+        moreActions={<button type="button">Menu</button>}
+      />,
+    );
+    const buttons = container.querySelector("[data-page-buttons]");
+    expect(buttons?.childNodes).toHaveLength(0);
+    expect(buttons?.parentElement?.parentElement?.className).toContain(
+      "[&:has([data-page-buttons]:empty)]:flex-row",
+    );
+  });
+});
+
 describe("PageHeader leading slot", () => {
   it("shows the leading element before the title", () => {
     const { container, getByTestId } = render(

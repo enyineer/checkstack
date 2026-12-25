@@ -1,5 +1,5 @@
 import { resolveText } from "@checkstack/common";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { Database, Plus } from "lucide-react";
 import {
@@ -33,8 +33,8 @@ import { DashboardPanel } from "../components/DashboardPanel";
 import { QueryRow } from "../components/PanelEditor";
 import { CreateDashboardDialog } from "../components/CreateDashboardDialog";
 import {
-  isSavablePanel,
   panelSystemId,
+  saveBlocker,
   seedPanel,
   withDefaultSystem,
 } from "../lib/explore-query";
@@ -65,7 +65,8 @@ export function ExploreQueryPage(): React.ReactElement {
   );
   const catalogClient = usePluginClient(CatalogApi);
   // Picker options (systems to query and to create the dashboard for).
-  const systemsData = readyData(catalogClient.listSystems.useGatedQuery({}));
+  const systemsRead = catalogClient.listSystems.useGatedQuery({});
+  const systemsData = readyData(systemsRead);
   const systems = useMemo(() => systemsData?.systems ?? [], [systemsData]);
 
   // Seed the panel ONCE per seed, as soon as the data source has registered
@@ -128,6 +129,14 @@ export function ExploreQueryPage(): React.ReactElement {
     [visualizations],
   );
 
+  const blocker =
+    panel &&
+    saveBlocker({
+      panel,
+      systems: systemsData?.systems,
+      loadFailed: systemsRead.state === "error",
+    });
+  const blockerId = useId();
   const missingSource = seed !== undefined && dataSources.size > 0 && !dataSource;
 
   return (
@@ -136,14 +145,23 @@ export function ExploreQueryPage(): React.ReactElement {
       subtitle="Try a chart without building a dashboard, then save it to one."
       createAction={
         canCreate ? (
-          <Button
-            variant="secondary"
-            disabled={!panel || !isSavablePanel({ panel })}
-            onClick={() => setSaveOpen(true)}
-          >
-            <Plus className="mr-1.5 h-4 w-4" />
-            New dashboard
-          </Button>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Button
+              variant="secondary"
+              disabled={!panel || blocker !== undefined}
+              aria-describedby={blockerId}
+              onClick={() => setSaveOpen(true)}
+            >
+              <Plus className="mr-1.5 h-4 w-4" />
+              New dashboard
+            </Button>
+            {/* A fresh page picks a system by itself once they are loaded. */}
+            {blocker !== undefined && systemsRead.state !== "loading" && (
+              <span id={blockerId} className="text-sm text-muted-foreground sm:order-first">
+                {blocker}
+              </span>
+            )}
+          </div>
         ) : undefined
       }
     >

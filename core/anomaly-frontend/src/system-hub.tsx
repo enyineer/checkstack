@@ -37,7 +37,7 @@ export const anomalySystemHubExtensions = [
       input: ({ systemId }) => ({ systemId, state: "anomaly" as const, limit: 10 }),
       options: { staleTime: 30_000 },
       state: ({ data }) => ({
-        count: data?.length ?? 0,
+        visible: (data?.length ?? 0) > 0,
         problemCount: data?.length ?? 0,
       }),
     },

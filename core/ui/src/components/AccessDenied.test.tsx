@@ -2,6 +2,14 @@ import "@checkstack/test-dom-setup";
 import { afterEach, describe, expect, it } from "bun:test";
 import { cleanup, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
+import {
+  type AccessApi,
+  accessApiRef,
+  ApiProvider,
+  ApiRegistryBuilder,
+  type ParentPage,
+} from "@checkstack/frontend-api";
+import { PageContextContext } from "@checkstack/frontend-api/host";
 import { AccessDenied } from "./AccessDenied";
 
 afterEach(() => cleanup());
@@ -47,6 +55,49 @@ describe("AccessDenied", () => {
     } finally {
       globalThis.history.replaceState(null, "");
     }
+  });
+
+  describe("on a page below another one", () => {
+    const show = ({ parentPage, allowed }: { parentPage: ParentPage; allowed: boolean }) => {
+      const access: Pick<AccessApi, "useGateAccess"> = {
+        useGateAccess: () => ({ loading: false, allowed }),
+      };
+      const noop = () => {};
+      return render(
+        <ApiProvider
+          registry={new ApiRegistryBuilder().register(accessApiRef, access as AccessApi).build()}
+        >
+          <MemoryRouter>
+            <PageContextContext.Provider
+              value={{
+                value: { routeId: "x.edit", path: "/x/1", params: {}, trail: [], subjects: [], hasContent: true, parentPage },
+                setRouteLabel: noop,
+                setInsertedCrumbs: noop,
+                setSubjects: noop,
+                setWithoutContent: noop,
+              }}
+            >
+              <AccessDenied />
+            </PageContextContext.Provider>
+          </MemoryRouter>
+        </ApiProvider>,
+      );
+    };
+    const systems = { label: "Systems", to: "/systems" };
+
+    it("leads back to that page, as a page that is not found does", () => {
+      // Regression: the breadcrumbs go away on a closed page, and nothing led back.
+      const view = show({ parentPage: systems, allowed: false });
+      expect(view.getByRole("link", { name: "Back to Systems" }).getAttribute("href")).toBe("/systems");
+      expect(view.getByRole("link", { name: "Go to Home" })).toBeTruthy();
+    });
+
+    it("does not lead to a page that is closed as well", () => {
+      const gated = { ...systems, gate: { signedIn: true } as const };
+      expect(show({ parentPage: gated, allowed: false }).queryByRole("link", { name: /Back to/ })).toBeNull();
+      cleanup();
+      expect(show({ parentPage: gated, allowed: true }).getByRole("link", { name: /Back to/ })).toBeTruthy();
+    });
   });
 
   it("renders without a router, without buttons", () => {

@@ -152,7 +152,7 @@ import { healthStatusToKind } from "@checkstack/healthcheck-common";
 | `NoValue` | The place of a value that is not there: a word ("Never", "Nobody"), else a muted hyphen that a screen reader reads as "None". |
 | `HeartbeatStrip` | One tick per time bucket; status is tick HEIGHT (up short, degraded mid, down full, maintenance full and hatched, no data a 1px dot). Buckets that do not fit are merged, the worst status wins. Carries an aria summary such as "24 h: 92 up, 3 degraded, 1 down". |
 | `SloScale` / `GraduatedScale` | A flat graduated ruler with a bar in the status color, never the accent. |
-| `CountPill` | A square mono count: a red outlined "1/4" when there are problems, a muted total otherwise. |
+| `CountPill` | A square mono count: a red outlined "1 failing" when there are problems (`problemWord` changes the word), a muted total otherwise. |
 | `SystemChip` | Glyph, mono system name and a muted environment tag. |
 | `KpiValue` | A big mono number with a muted unit; colored only together with a glyph. |
 | `FreshnessIndicator` | "Live · updated 8 min ago" / "Paused at 2:22 PM" with a static mode square, re-rendered on the shared `useNow` ticker. |

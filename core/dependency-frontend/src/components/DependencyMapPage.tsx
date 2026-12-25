@@ -710,7 +710,7 @@ function DependencyMapContent() {
 
   if (view === "list") {
     return (
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+      <div className="space-y-4">
         {viewSwitch}
         {hasNoDependencies ? (
           <p className="text-sm text-muted-foreground">No dependencies yet</p>
@@ -984,15 +984,20 @@ function DependencyMapContent() {
 
 /**
  * Dependency Map page — standard PageLayout header (matching the GitBranch nav
- * icon), full-height so the canvas fills the viewport. Wrapped in
+ * icon), full-height for the map so the canvas fills the viewport. Wrapped in
  * ReactFlowProvider and Suspense.
  */
 const DependencyMapPageContent = () => {
+  const isMobile = useIsMobile();
+  const [searchParams] = useSearchParams();
+  const view = resolveView({ param: searchParams.get(VIEW_PARAM), isMobile });
   return (
     <PageLayout
       title="Dependency map"
       subtitle="How your systems depend on each other."
-      fillHeight
+      // The canvas fills the screen. The list is a normal page: in a pane of
+      // one screen height, a small phone showed only its first rows.
+      fillHeight={view === "map"}
       actions={<FollowButton everything alertType={dependencyAlertType} />}
     >
       <ReactFlowProvider>

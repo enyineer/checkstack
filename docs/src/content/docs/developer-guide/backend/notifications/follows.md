@@ -420,4 +420,4 @@ test("a failed backup reaches the followers of the system", async () => {
 | `updates.available` | updates |
 | `integration-webhook.delivery` | nothing: only followers of everything get it |
 
-An installed plugin may add more: **Settings > Notifications** lists every one of them.
+An installed plugin may add more: **Settings > Notification settings** lists every one of them.

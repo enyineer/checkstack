@@ -114,6 +114,7 @@
       "PaletteResultsContext": "interface",
       "PaletteResultsSlot": "const",
       "PaletteSlotResult": "interface",
+      "ParentPage": "interface",
       "PluginApi": "interface",
       "PluginClient": "type",
       "PluginClientFactory": "type",

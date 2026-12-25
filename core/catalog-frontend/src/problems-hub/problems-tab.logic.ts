@@ -20,7 +20,8 @@ export function systemProblemCountsInput({
 
 /**
  * The Problems tab shows only while something is not over (open, recovering
- * or flapping). Every one of them counts as a problem in the red badge.
+ * or flapping). Every one of them counts as a problem in the red badge; a
+ * total beside it would be the same number twice.
  */
 export function problemsTabState({
   counts,
@@ -30,5 +31,5 @@ export function problemsTabState({
   loading: boolean;
 }): SystemTabState {
   const total = counts?.total ?? 0;
-  return { visible: total > 0, count: total, problemCount: total, loading };
+  return { visible: total > 0, problemCount: total, loading };
 }

@@ -9,7 +9,7 @@ import { TeamChannelSetupForm, teamPagePath } from "../../components/team/TeamCh
 
 /**
  * Add or edit one of a team's notification channels on its own page
- * (`/notifications/teams/:teamId/channels/new`, `.../channels/:channelId`),
+ * (`/settings/team-channels/:teamId/new`, `.../:channelId`),
  * below the team's page in the breadcrumbs. Only the team's managers and
  * notification admins may open it (`getTeamChannelAccess`; the backend refuses
  * everyone else too).

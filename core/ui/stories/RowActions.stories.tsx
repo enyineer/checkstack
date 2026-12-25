@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Bell, Pause, RotateCcw } from "lucide-react";
+import { Button } from "../src/components/Button";
 import { RowAction, RowActionCluster, RowActionMenu, RowActions, type RowActionSet } from "../src/components/RowActions";
 import { pressToOpen } from "./support/play";
 
@@ -71,6 +72,25 @@ const locked: RowActionSet = {
 /** Actions as data, as a list draws them in its table. */
 export const Cluster: Story = {
   render: () => <RowActionCluster set={actions} name="checkout" />,
+};
+
+/** A control with two buttons stays on one line in a table, however narrow its column. */
+export const ClusterWithTwoButtons: Story = {
+  render: () => (
+    <div className="w-20 border border-dashed border-border">
+      <RowActionCluster
+        set={{
+          controls: (
+            <div className="flex flex-wrap items-center gap-2">
+              <Button size="sm">Acknowledge</Button>
+              <Button size="sm" variant="secondary">Resolve</Button>
+            </div>
+          ),
+        }}
+        name="checkout"
+      />
+    </div>
+  ),
 };
 
 /** The same on a card: a labeled button, and the reason in words when it is off. */

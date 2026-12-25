@@ -15,10 +15,12 @@ import {
   type SettingsSearchEntry,
   type SettingsSearchHit,
 } from "@checkstack/common";
-import type {
-  RegisteredSettings,
-  SettingsPageView,
-  SettingsSectionLayout,
+import {
+  matchRouteId,
+  type AppRoute,
+  type RegisteredSettings,
+  type SettingsPageView,
+  type SettingsSectionLayout,
 } from "@checkstack/frontend-api";
 
 /**
@@ -58,6 +60,38 @@ export function parseSettingsPath(pathname: string): {
     .filter((part) => part !== "")
     .map((part) => decodeURIComponent(part));
   return { pageId, segment };
+}
+
+/**
+ * PURE: the settings page the sidebar marks as open. That is the page in the
+ * address. A page of another plugin below it (a team's channel at
+ * `/settings/team-channels/...`) is no settings page itself, so its nearest
+ * ancestor in the breadcrumb that is one counts.
+ */
+export function activeSettingsPageId({
+  pathname,
+  pageIds,
+  routes,
+}: {
+  pathname: string;
+  pageIds: ReadonlySet<string>;
+  routes: readonly AppRoute[];
+}): string | undefined {
+  const { pageId } = parseSettingsPath(pathname);
+  if (pageId === undefined || pageIds.has(pageId)) return pageId;
+  const byId = new Map(routes.map((route) => [route.id, route]));
+  const seen = new Set<string>();
+  let current = byId.get(matchRouteId({ pathname, routes })?.routeId ?? "");
+  while (current !== undefined && !seen.has(current.id)) {
+    seen.add(current.id);
+    const id = parseSettingsPath(current.fullPath).pageId;
+    if (id !== undefined && pageIds.has(id)) return id;
+    current =
+      current.ia !== undefined && "parentRoute" in current.ia
+        ? byId.get(current.ia.parentRoute)
+        : undefined;
+  }
+  return pageId;
 }
 
 /** What the shell renders for the current URL. */

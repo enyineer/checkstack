@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/react";
 import { Button } from "../src/components/Button";
 import { Page, PageContent, PageHeader } from "../src/components/Page";
+import { RowActionMenu } from "../src/components/RowActions";
 
 const meta: Meta = {
   title: "Components/Layout/Page",
@@ -22,6 +23,22 @@ export const Default: Story = {
         <p className="text-sm text-muted-foreground">
           Page content scrolls independently of the header.
         </p>
+      </PageContent>
+    </Page>
+  ),
+};
+
+/** Only a "...": it stays beside the title, also on a phone. */
+export const MenuOnly: Story = {
+  render: () => (
+    <Page className="h-[60vh]">
+      <PageHeader
+        title="Acme status"
+        subtitle="Published Dec 24, 2:02 PM"
+        moreActions={<RowActionMenu items={[{ kind: "delete", onClick: () => {} }]} />}
+      />
+      <PageContent>
+        <p className="text-sm text-muted-foreground">Page content.</p>
       </PageContent>
     </Page>
   ),

@@ -83,12 +83,13 @@ All team channel procedures are `access: []` and authorized in the handler. Writ
 
 ## The setup pages
 
-The team page lists a team's channels (`TeamChannelsSection`, mounted by the `TeamDetailSectionsSlot` extension `team.channels`); adding and editing happen on full pages built on the connector setup kit (`ConnectorSetupLayout`, `useConnectorSetup`, see [Editor pages](/checkstack/developer-guide/frontend/editor-pages/)). Both routes live in `notificationRoutes` below the team's route `auth.teams`, and their gate is "manages any team, or holds the notification admin rule". The page then asks `getTeamChannelAccess` for the exact team, because the handlers, not the route, decide who may change which team.
+The team page lists a team's channels (`TeamChannelsSection`, mounted by the `TeamDetailSectionsSlot` extension `team.channels`); adding and editing happen on full pages built on the connector setup kit (`ConnectorSetupLayout`, `useConnectorSetup`, see [Editor pages](/checkstack/developer-guide/frontend/editor-pages/)). Both routes live in `notificationRoutes` below the team's route `auth.teams`. Their address is under `/settings`, so the settings sidebar stands beside them and marks **Teams and access**; the old addresses (`/notifications/teams/:teamId/channels/new`) redirect. Their gate is "manages any team, or holds the notification admin rule". The page then asks `getTeamChannelAccess` for the exact team, because the handlers, not the route, decide who may change which team.
 
 ```ts
 // notification-common/src/routes.ts
-teamChannelNew: { path: "/teams/:teamId/channels/new", ia: { parentRoute: { id: "auth.teams" }, label: "New team channel" } },
-teamChannelEdit: { path: "/teams/:teamId/channels/:channelId", ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" } },
+// mount: "/settings/team-channels"
+teamChannelNew: { path: "/:teamId/new", ia: { parentRoute: { id: "auth.teams" }, label: "New team channel" } },
+teamChannelEdit: { path: "/:teamId/:channelId", ia: { parentRoute: { id: "auth.teams" }, label: "Edit team channel" } },
 ```
 
 The flow follows the real procedures. Adding calls `createTeamChannel` (it stores the channel and sends the first code in one step), then `confirmTeamChannel`, then `updateTeamChannel` for the delivery schedule, since create takes none. Editing calls `updateTeamChannel` with only what changed, and the `code` it returns when the address changed. The pure rules (which step is active, the save bar's label, which sections are locked, what blocks the primary action, the resend cooldown) live in `teamChannelSetup.logic.ts` and are unit tested. `listTeamChannelStrategies` returns only the types that are turned on, so the type picker never shows a disabled card. There is no test-send procedure for a team channel: the verification code is the test.

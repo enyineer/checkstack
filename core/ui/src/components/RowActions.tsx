@@ -288,7 +288,10 @@ export function RowActionCluster({
 }): React.ReactElement {
   const more = set.more ?? [];
   return (
-    <RowActions className={labeled ? "flex-wrap justify-start gap-2" : undefined}>
+    // In a table the cell takes the width of its buttons: a control with two
+    // of them ("Acknowledge", "Resolve") would otherwise break into two lines
+    // beside an empty column. On a card they may wrap.
+    <RowActions className={labeled ? "flex-wrap justify-start gap-2" : "ml-auto w-max"}>
       {labeled && set.primary && <PrimaryRowAction action={set.primary} name={name} labeled />}
       {set.controls}
       {!labeled && set.primary && (

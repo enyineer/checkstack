@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from "react";
 import {
+  matchRouteId,
   pluginRegistry,
   useRegisteredSettings,
   type PageCrumb,
@@ -9,9 +10,10 @@ import {
   PageContextContext,
   type PageContextController,
 } from "@checkstack/frontend-api/host";
-import type { CurrentRoute } from "../current-route";
+import { useAppRoutes, type CurrentRoute } from "../current-route";
 import {
   buildBreadcrumbs,
+  parentCrumb,
   settingsTabRouteIds,
   type ShellCrumb,
 } from "./breadcrumbs.logic";
@@ -139,6 +141,15 @@ export function PageContextProvider({
     ],
   );
 
+  const routes = useAppRoutes();
+  const parentPage = useMemo(() => {
+    const parent = parentCrumb({ crumbs });
+    if (parent === undefined) return;
+    const match = matchRouteId({ pathname: parent.to, routes });
+    const gate = routes.find((route) => route.id === match?.routeId)?.gate;
+    return gate === undefined ? parent : { ...parent, gate };
+  }, [crumbs, routes]);
+
   const controller = useMemo<PageContextController>(
     () => ({
       value: {
@@ -146,6 +157,7 @@ export function PageContextProvider({
         path: current.pathname,
         params: current.params,
         trail: crumbs.map((crumb) => crumb.label),
+        ...(parentPage === undefined ? {} : { parentPage }),
         subjects: Object.values(subjectsByOwner).flat(),
         hasContent,
       },
@@ -157,6 +169,7 @@ export function PageContextProvider({
     [
       current,
       crumbs,
+      parentPage,
       subjectsByOwner,
       setRouteLabel,
       setInsertedCrumbs,

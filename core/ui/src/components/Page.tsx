@@ -40,7 +40,7 @@ interface PageHeaderProps extends React.HTMLAttributes<HTMLDivElement> {
   actions?: React.ReactNode;
   /**
    * The "..." menu. It stays in the first row of the buttons, also when those
-   * need a second row on a phone.
+   * need a second row on a phone. Without buttons it stays beside the title.
    */
   moreActions?: React.ReactNode;
   /** The page object's status, shown as glyph + word right after the title. */
@@ -77,7 +77,10 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
       )}
       {...props}
     >
-      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:flex-wrap md:items-center">
+      {/* Buttons go below the title on a phone. A lone "..." does not get a
+          row of its own: it stays beside the title. Asked of the DOM, because a
+          page's buttons may all turn out to draw nothing. */}
+      <div className="flex flex-col items-start justify-between gap-3 [&:has([data-page-buttons]:empty)]:flex-row md:flex-row md:flex-wrap md:items-center">
         {/* The title block grows into the free width but keeps at least 16rem,
             so a long subtitle wraps inside it instead of running under the
             actions. When the actions do not fit beside that, the row wraps and
@@ -117,7 +120,10 @@ export const PageHeader = React.forwardRef<HTMLDivElement, PageHeaderProps>(
           // The menu is a sibling of the wrapping buttons, so it never wraps
           // onto a row of its own.
           <div className="flex max-w-full shrink-0 items-start gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&>div]:flex-wrap">
+            <div
+              data-page-buttons=""
+              className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden [&>div]:flex-wrap"
+            >
               {actions}
             </div>
             {moreActions && <div className="shrink-0 empty:hidden">{moreActions}</div>}

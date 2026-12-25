@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { IaNodes, defineMessages, defineSettingsPage, defineSettingsSection } from "@checkstack/common";
 import { buildIaTree } from "@checkstack/frontend-api/host";
-import { buildBreadcrumbs, settingsTabRouteIds } from "./breadcrumbs.logic";
+import { buildBreadcrumbs, parentCrumb, settingsTabRouteIds } from "./breadcrumbs.logic";
 
 const tree = buildIaTree({
   routes: [
@@ -18,6 +18,19 @@ const tree = buildIaTree({
     { id: "orphan", path: "/x/:other/y", ia: { parentRoute: "needs.param", label: "Y" } },
     { id: "needs.param", path: "/x/:other", ia: { parent: IaNodes.explore, label: "X", icon: "Compass" } },
   ],
+});
+
+describe("parentCrumb", () => {
+  it("is the nearest page above that has an address", () => {
+    expect(
+      parentCrumb({ crumbs: [{ label: "Settings", to: "/settings" }, { label: "Teams" }, { label: "Edit" }] }),
+    ).toEqual({ label: "Settings", to: "/settings" });
+  });
+
+  it("is nothing for a page at the top", () => {
+    expect(parentCrumb({ crumbs: [{ label: "Systems", to: "/systems" }] })).toBeUndefined();
+    expect(parentCrumb({ crumbs: [] })).toBeUndefined();
+  });
 });
 
 describe("buildBreadcrumbs", () => {

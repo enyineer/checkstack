@@ -62,6 +62,32 @@ describe("auditIaPlacement", () => {
     ).toEqual([]);
   });
 
+  it("reports a page whose breadcrumb and sidebar name different areas", () => {
+    // Regression: the inbox and a team's channel pages said "Settings" in the
+    // breadcrumb while the app's own sidebar stood beside them.
+    const audit = ({ mount, parent }: { mount: "/demo" | "/settings/demo"; parent: IaNodeId }) => {
+      const { routes } = createRoutes({
+        plugin: { pluginId: "demo" },
+        mount,
+        routes: {
+          home: { path: "/", ia: { parent, label: "Demo", listed: false } },
+          edit: { path: "/:id", ia: { parentRoute: "home", label: "Edit demo" } },
+        },
+      });
+      return auditIaPlacement({
+        plugins: [
+          plugin({ pluginId: "demo", routes: [{ route: routes.home }, { route: routes.edit }] }),
+        ],
+      })
+        .filter((gap) => gap.kind === "sidebar-area-mismatch")
+        .map((gap) => gap.routeId);
+    };
+    expect(audit({ mount: "/demo", parent: IaNodes.settingsPersonal })).toEqual(["demo.home", "demo.edit"]);
+    expect(audit({ mount: "/settings/demo", parent: IaNodes.home })).toEqual(["demo.home", "demo.edit"]);
+    expect(audit({ mount: "/demo", parent: IaNodes.home })).toEqual([]);
+    expect(audit({ mount: "/settings/demo", parent: IaNodes.settingsPersonal })).toEqual([]);
+  });
+
   it("reports unknown parents and cycles", () => {
     // Hand-built definitions: the types refuse these placements in createRoutes.
     const make = ({
@@ -280,6 +306,9 @@ describe("auditIaPlacement", () => {
     });
     expect(gaps.map((gap) => [gap.routeId, gap.kind])).toEqual([
       ["widget.home", "settings-page-not-descriptor"],
+      // Neither address is under /settings, so no settings sidebar either.
+      ["widget.home", "sidebar-area-mismatch"],
+      ["widget.inbox", "sidebar-area-mismatch"],
     ]);
     expect(gaps[0]!.message).toContain("defineSettingsPage");
   });

@@ -91,7 +91,7 @@ Open **Advanced** on a step to set its id, a display name, its own timeout and h
 
 ### Pick an element on the page
 
-There is no live browser. To fill a target from the real page, open the step and click **Pick on page**. Checkstack runs the steps before it and shows the screenshot of that page. Move over the screenshot to see which element you would pick, then click (or tap) it. The best locator becomes the target and the other ways to find the element become its fallbacks. The list beside the screenshot lists every element with a search box, so it works with a keyboard too. The first step cannot pick, because no page is open yet.
+There is no live browser. To fill a target from the real page, open the step and click **Pick on page**. Checkstack runs the steps before it and shows the screenshot of that page. Click an element to pick it; with a mouse, moving over the screenshot shows which element you would pick. On a touch screen, tap it. The best locator becomes the target and the other ways to find the element become its fallbacks. The list beside the screenshot lists every element with a search box, so it works with a keyboard too. The first step cannot pick, because no page is open yet.
 
 ### When this server has no browser
 

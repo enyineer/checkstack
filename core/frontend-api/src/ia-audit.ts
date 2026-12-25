@@ -7,10 +7,12 @@ import {
   resolveText,
   SETTINGS_GROUP_META,
   SETTINGS_ROOT_PATH,
+  IaNodes,
   settingsRoutes,
   settingsSectionRoute,
 } from "@checkstack/common";
 import {
+  iaNodeParent,
   isExemptPlacement,
   isIaNodeId,
   isNodePlacement,
@@ -45,6 +47,7 @@ export type IaGapKind =
   | "not-sentence-case"
   | "empty-label"
   | "settings-page-not-descriptor"
+  | "sidebar-area-mismatch"
   | "settings-section-shadowed";
 
 export interface IaGap {
@@ -98,6 +101,14 @@ export function isSentenceCase({
 const SETTINGS_NODES: ReadonlySet<string> = new Set(
   Object.values(SETTINGS_GROUP_META).map((meta) => meta.iaNode),
 );
+
+/** Every node whose breadcrumb starts at "Settings". */
+const SETTINGS_AREA_NODES: ReadonlySet<string> = new Set([
+  ...SETTINGS_NODES,
+  ...Object.values(IaNodes).filter(
+    (id) => id === IaNodes.settings || iaNodeParent(id) === IaNodes.settings,
+  ),
+]);
 
 /** Routes synthesized from a settings descriptor are mounted under `/settings`. */
 function isUnderSettingsRoot(path: string): boolean {
@@ -211,6 +222,45 @@ function findCycles({ routes }: { routes: readonly AppRoute[] }): IaGap[] {
 }
 
 /**
+ * The breadcrumb follows the IA placement, the sidebar follows the address
+ * (everything under `/settings` shows the settings sidebar). A page whose two
+ * disagree says "Settings" above an app sidebar, or the other way round. A
+ * route whose ancestors are not all registered here is skipped: an unknown
+ * parent is its own gap.
+ */
+function findAreaMismatches({ routes }: { routes: readonly AppRoute[] }): IaGap[] {
+  const byId = new Map(routes.map((route) => [route.id, route]));
+  const rootNodeOf = (route: AppRoute): string | undefined => {
+    const seen = new Set<string>();
+    let current: AppRoute | undefined = route;
+    while (current !== undefined && !seen.has(current.id)) {
+      seen.add(current.id);
+      if (isNodePlacement(current.ia)) return current.ia.parent;
+      current = isRoutePlacement(current.ia)
+        ? byId.get(current.ia.parentRoute)
+        : undefined;
+    }
+    return undefined;
+  };
+  return routes.flatMap((route): IaGap[] => {
+    const node = rootNodeOf(route);
+    if (node === undefined) return [];
+    const crumb = SETTINGS_AREA_NODES.has(node);
+    if (crumb === isUnderSettingsRoot(route.fullPath)) return [];
+    return [
+      {
+        kind: "sidebar-area-mismatch",
+        pluginId: route.pluginId,
+        routeId: route.id,
+        message: crumb
+          ? `route "${route.id}" (${route.fullPath}) has a breadcrumb that starts at Settings, but its address is outside "${SETTINGS_ROOT_PATH}", so it shows the app's sidebar. Move it under "${SETTINGS_ROOT_PATH}" (keep the old address in \`legacy\`) or give it a parent outside Settings`
+          : `route "${route.id}" (${route.fullPath}) shows the settings sidebar, but its breadcrumb starts at "${node}". Give it a parent under Settings or move it out of "${SETTINGS_ROOT_PATH}"`,
+      },
+    ];
+  });
+}
+
+/**
  * `/settings/<page>/<section>` is the address of a section. A hand-written
  * route at the same address hides the section or is never reached itself, so
  * it is a gap that names both. (Sub-routes a page DECLARES are checked by
@@ -310,6 +360,7 @@ export function auditIaPlacement({
   }
   gaps.push(
     ...findCycles({ routes: registered }),
+    ...findAreaMismatches({ routes: registered }),
     ...findShadowedSections({ plugins, routes: registered }),
   );
   return gaps;
