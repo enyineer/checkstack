@@ -11,7 +11,7 @@ export const queueCapabilities = defineCapabilities({
   capabilities: {
     view: {
       title: "View queue status",
-      description: "See how many jobs wait, and the recent jobs.",
+      description: "See how many jobs wait, and the recent jobs with the names of what they work on, such as checks and systems.",
       level: "admin",
       group: "Platform",
       rules: [queueAccess.settings.read],

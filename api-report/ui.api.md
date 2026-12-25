@@ -927,12 +927,12 @@ interface EditorMarker { startLineNumber: number; startColumn: number; endLineNu
 
 ### EditorSaveBar
 ```ts
-function EditorSaveBar({ mode, summary, detail, warning, warningAnchor, issues, dirty, pending, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
+function EditorSaveBar({ mode, summary, detail, warning, warningAnchor, issues, dirty, pending, settling, results, readOnlyReason, createLabel, nextStepLabel, requireChanges, onSave, onDiscard, onCancel, onJump, extra, publish, bottomOffset, compact, }: EditorSaveBarProps): React.ReactElement
 ```
 
 ### EditorSaveBarProps
 ```ts
-interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; warningAnchor?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
+interface EditorSaveBarProps { mode: "create" | "edit"; summary?: ReadonlyArray<string>; detail?: string; warning?: string; warningAnchor?: string; issues: ReadonlyArray<EditorIssue>; dirty: boolean; pending: boolean; settling?: boolean; results?: ReadonlyArray<EditorSaveResult>; readOnlyReason?: string; createLabel?: string; nextStepLabel?: string; requireChanges?: boolean; onSave: () => void; onDiscard?: () => void; onCancel?: () => void; onJump: (anchor: string) => void; extra?: React.ReactNode; publish?: React.ReactNode; bottomOffset?: string; compact?: boolean; }
 ```
 
 ### EditorSaveResult
@@ -4092,7 +4092,7 @@ const usePerformance: () => PerformanceContextValue
 
 ### useSaveShortcut
 ```ts
-function useSaveShortcut({ onSave, enabled, }: { onSave: () => void; enabled?: boolean; }): void
+function useSaveShortcut({ onSave, enabled, settling, }: { onSave: () => void; enabled?: boolean; settling?: boolean; }): void
 ```
 
 ### useSchemaFormSections
