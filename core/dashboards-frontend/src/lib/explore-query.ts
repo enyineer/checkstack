@@ -1,4 +1,4 @@
-import { resolveText } from "@checkstack/common";
+import { loadErrorText, resolveText } from "@checkstack/common";
 import type {
   DashboardDataSourceMetadata,
   DashboardVisualizationMetadata,
@@ -124,7 +124,7 @@ export function saveBlocker({
   loadFailed?: boolean;
 }): string | undefined {
   if (isSavablePanel({ panel })) return undefined;
-  if (loadFailed) return "Could not load the systems. Reload the page.";
+  if (loadFailed) return `${loadErrorText({ thing: "the systems" })} Reload the page.`;
   return systems?.length === 0
     ? "Add a system first. A chart needs one."
     : "Pick a system to save this chart.";
