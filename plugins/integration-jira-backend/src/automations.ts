@@ -259,7 +259,7 @@ const jiraTransitionIssueConfigSchema = z.object({
     "x-help": {
       summary: "A comment added to the issue together with the transition.",
       details: "Use it to say why the status changed. {{ }} templates are allowed.",
-      example: "Closed automatically: {{ trigger.payload.systemName }} is healthy again.",
+      example: "Closed automatically: {{ trigger.payload.systemName }} is up again.",
     },
   })
     .max(32_767)
@@ -286,7 +286,7 @@ const jiraAddCommentConfigSchema = z.object({
     "x-editor-types": ["raw"],
     "x-help": {
       summary: "The comment text. {{ }} templates are allowed.",
-      example: "Still failing: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} checks healthy.",
+      example: "Still failing: {{ trigger.payload.healthyChecks }} of {{ trigger.payload.totalChecks }} checks pass.",
     },
   })
     .min(1)

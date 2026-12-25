@@ -151,7 +151,7 @@ export const workloadResultContract = defineCollectorResult({
     rolloutComplete: { label: "Rollout complete", symptom: "has an unfinished rollout", kind: "boolean" },
     rolloutStatus: {
       label: "Rollout status",
-      symptom: "has an unhealthy rollout",
+      symptom: "has a rollout in an unexpected state",
       kind: "enum",
       options: ["complete", "progressing", "stalled", "paused", "missing"],
     },

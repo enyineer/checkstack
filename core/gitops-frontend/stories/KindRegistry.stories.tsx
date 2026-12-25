@@ -72,7 +72,7 @@ const kind = {
   plugin: { id: "healthcheck", title: "Health checks" },
   documented: true,
   docs: {
-    summary: "A probe that runs on a schedule and decides whether something is healthy.",
+    summary: "A probe that runs on a schedule and decides whether something is up.",
     description:
       "A **Healthcheck** is a reusable check definition. It starts running once a system lists it.",
     whenToUse: "Declare one for every probe you want to run.",

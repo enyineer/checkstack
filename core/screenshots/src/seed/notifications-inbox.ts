@@ -27,7 +27,7 @@ interface InboxCard {
  */
 const CARDS: InboxCard[] = [
   {
-    title: "Checkout API is unhealthy",
+    title: "Checkout API is down",
     body: "Health checks for **checkout-api** started failing 34 minutes ago. A major incident is open and linked.",
     importance: "critical",
     systemIndex: 0,

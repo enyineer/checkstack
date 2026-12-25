@@ -150,6 +150,7 @@ import { validateTemplates } from "./validate-templates";
 import { createIntegrationConnectionDirectory } from "./template-connection-directory";
 import {
   createTimeTriggerScheduler,
+  nameTimeSchedules,
   registerBuiltinTriggers,
   runTimeTriggerTick,
   BuiltinTriggerTickPayloadSchema,
@@ -1169,6 +1170,8 @@ export default createBackendPlugin({
         const timeTicks: WorkerHandle<BuiltinTriggerTickPayload> = env.registerWorker({
           ...builtinTriggerWorker,
           payload: BuiltinTriggerTickPayloadSchema,
+          nameSchedules: async ({ scheduleIds }) =>
+            nameTimeSchedules({ scheduleIds, automations: await store.listEnabled() }),
           handler: ({ data: { jobId }, job }) =>
             runTimeTriggerTick({
               jobId,

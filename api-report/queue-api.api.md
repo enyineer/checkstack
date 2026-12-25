@@ -22,7 +22,7 @@ interface EnqueueOptions { priority?: number; startDelay?: number; jobId?: strin
 
 ### JobLabel
 ```ts
-interface JobLabel { queue: string; consumerGroup?: string; scheduleId?: string; label: string; }
+interface JobLabel { queue: string; consumerGroup?: string; scheduleId?: string; label: string; nameSchedules?: NameSchedules; }
 ```
 
 ### JobState
@@ -58,6 +58,11 @@ interface ListJobsResult { items: JobSummary[]; total: number | null; hasMore: b
 ### ListLabeledJobsResult
 ```ts
 interface ListLabeledJobsResult extends Omit<ListJobsResult, "items"> { items: LabeledJobSummary[]; }
+```
+
+### NameSchedules
+```ts
+type NameSchedules = (args: { scheduleIds: readonly string[]; }) => Promise<ReadonlyMap<string, string>>;
 ```
 
 ### PendingJob

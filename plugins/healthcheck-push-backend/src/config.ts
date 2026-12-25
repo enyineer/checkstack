@@ -80,7 +80,7 @@ export const pushConfigSchema = baseStrategyConfigSchema
         max: "7d",
         integer: true,
         description:
-          "How long after the expected time the call may still arrive before the check turns unhealthy.",
+          "How long after the expected time the call may still arrive before the check goes down.",
         order: 50,
       })
       .default(300),

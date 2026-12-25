@@ -143,7 +143,7 @@ export const oncallContract = {
       sideEffects: ["Grants the owning team ownership of the new schedule."],
     },
     ai: {
-      label: "Create schedule",
+      label: "Create on-call schedule",
       effect: "mutate",
       description:
         "Create an on-call schedule: a name, a time zone and rotation layers. A native schedule needs at least one layer to have someone on call. Pass teamId to make a team the owner.",

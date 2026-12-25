@@ -376,5 +376,19 @@ describe.skipIf(!isIntegrationEnabled())(
         );
       });
     });
+
+    // fin/2: what "Check an event" looks at when one system is picked.
+    describe("latestIncidentIdForSystem", () => {
+      it("finds the newest incident of the system, or the one resolved last", async () => {
+        await insertIncident({ id: "old", status: "resolved", systemIds: ["sys-a", "sys-b"] });
+        await insertIncident({ id: "new", status: "investigating", systemIds: ["sys-a"] });
+        await pool.query(`UPDATE incidents SET created_at = now() - interval '2 days' WHERE id = 'old'`);
+
+        expect(await service.latestIncidentIdForSystem({ systemId: "sys-a" })).toBe("new");
+        expect(await service.latestIncidentIdForSystem({ systemId: "sys-a", resolvedOnly: true })).toBe("old");
+        expect(await service.latestIncidentIdForSystem({ systemId: "sys-b" })).toBe("old");
+        expect(await service.latestIncidentIdForSystem({ systemId: "sys-none" })).toBeUndefined();
+      });
+    });
   },
 );

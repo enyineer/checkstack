@@ -626,6 +626,9 @@ export function EditorSaveBar({
     publishRevealed?.(showIssues);
   }, [publishRevealed, showIssues]);
   const summaryId = React.useId();
+  // A long line is shortened at a word and opens in full; what is shown is
+  // never cut by the width of the screen.
+  const shortSummary = summary[0] && shortenAtWord({ text: summary[0], max: 110 });
   const failed = results.filter((result) => !result.ok);
   const button = editorSaveState({
     mode,
@@ -703,7 +706,7 @@ export function EditorSaveBar({
           )}
         >
           {warning ? (
-            <p className={cn("text-warning", compact ? "truncate" : "line-clamp-2")}>
+            <p className={cn("text-warning", compact && "truncate")}>
               {warningAnchor ? (
                 <button
                   type="button"
@@ -724,15 +727,15 @@ export function EditorSaveBar({
             !expanded &&
             summary[0] && (
               <p
-                className={cn("text-muted-foreground", compact ? "truncate" : "line-clamp-2")}
+                className={cn("text-muted-foreground", compact && "truncate")}
                 title={summary[0]}
               >
-                {shortenAtWord({ text: summary[0], max: 110 })}
+                {shortSummary}
               </p>
             )
           )}
           {detail && !compact && <p className="text-xs text-muted-foreground">{detail}</p>}
-          {summary.length > 1 && !compact && (
+          {(summary.length > 1 || shortSummary !== summary[0]) && !compact && (
             <button
               type="button"
               className={cn(

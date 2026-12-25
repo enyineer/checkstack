@@ -536,7 +536,7 @@ const BEHAVIOR_PHRASE: Record<TriggerBehavior, string> = {
 
 /**
  * Sentence summary of an outcome trigger's row:
- * "When group payments: System becomes unhealthy, every time".
+ * "When group payments: System goes down, every time".
  */
 export function summarizeOutcomeTrigger({
   trigger,

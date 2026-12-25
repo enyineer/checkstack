@@ -56,6 +56,11 @@ export interface AnomalyOutcomeDeps {
     environmentIds?: ReadonlyArray<string>;
     excludeEnvironmentIds?: ReadonlyArray<string>;
   }): Promise<string[]>;
+  /** The system's open anomaly, else its last one. Undefined when none. */
+  latestAnomalyIdForSystem(input: {
+    systemId: string;
+    environmentId?: string;
+  }): Promise<string | undefined>;
 }
 
 export function anchorAnomaly({
@@ -90,6 +95,7 @@ export function createAnomalyDetectedOutcome(
     id: ANOMALY_OUTCOME_IDS.detected,
     shape: "state",
     domain: "anomalies",
+    noun: "anomaly",
     targetDimensions: ANOMALY_TARGET_DIMENSIONS,
     label: "Anomaly detected",
     conditionLabel: "System has an active anomaly",
@@ -101,6 +107,7 @@ export function createAnomalyDetectedOutcome(
     anchor: ({ state }) => anchorAnomaly({ state }),
     holds: ({ state, params }) => isActiveAnomaly({ state, params }),
     instancesFor: (input) => deps.listActiveAnomalyIdsForSystems(input),
+    latestInstanceFor: (input) => deps.latestAnomalyIdForSystem(input),
     // Read from the row itself: a suspicious-level outcome holds from the
     // first unusual run, a confirmed-level one from confirmation.
     heldSince: async ({ state, params }) => {

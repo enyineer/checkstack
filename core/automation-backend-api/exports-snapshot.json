@@ -58,6 +58,7 @@
       "EventOutcomeSpec": "interface",
       "FilterArgument": "interface",
       "FilterDefinition": "interface",
+      "LatestInstanceInput": "interface",
       "MaybePromise": "type",
       "MutateInput": "interface",
       "NumericStateConfig": "type",

@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 
 import {
   cycleSystemIds,
+  edgeFormChanged,
+  storedEdgeFields,
   usedForText,
   ANY_SCOPE,
   createErrorForDraft,
@@ -111,5 +113,30 @@ describe("usedForText", () => {
     expect(usedForText({ label: "charges" })).toBe("Used for: charges");
     expect(usedForText({ label: " " })).toBeUndefined();
     expect(usedForText({ label: null })).toBeUndefined();
+  });
+});
+
+describe("edgeFormChanged", () => {
+  const dependency = {
+    id: "d",
+    sourceSystemId: "a",
+    targetSystemId: "b",
+    impactType: "critical",
+    transitive: false,
+    label: null,
+    healthCheckRules: [{ id: "r", dependencyId: "d", ...cell({ healthCheckId: "h" }) }],
+    createdAt: new Date(0),
+    updatedAt: new Date(0),
+  } satisfies Parameters<typeof edgeFormChanged>[0]["dependency"];
+  const stored = storedEdgeFields({ dependency });
+
+  it("is off for the stored values and after a change is taken back", () => {
+    expect(edgeFormChanged({ dependency, form: stored })).toBe(false);
+  });
+
+  it("is on for each field", () => {
+    expect(edgeFormChanged({ dependency, form: { ...stored, impactType: "degraded" } })).toBe(true);
+    expect(edgeFormChanged({ dependency, form: { ...stored, transitive: true } })).toBe(true);
+    expect(edgeFormChanged({ dependency, form: { ...stored, healthCheckRules: [] } })).toBe(true);
   });
 });

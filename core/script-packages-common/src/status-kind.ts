@@ -48,3 +48,11 @@ const AUDIT_SEVERITY_KIND: Readonly<Record<AuditSeverity, StatusOrNeutral>> = {
 export function auditSeverityToKind({ severity }: { severity: AuditSeverity }): StatusOrNeutral {
   return AUDIT_SEVERITY_KIND[severity];
 }
+
+/** The word for how bad a known security problem is. */
+export const AUDIT_SEVERITY_LABELS: Readonly<Record<AuditSeverity, string>> = {
+  critical: "Critical",
+  high: "High",
+  moderate: "Medium",
+  low: "Low",
+};

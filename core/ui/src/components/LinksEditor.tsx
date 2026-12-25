@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { ExternalLink, Plus } from "lucide-react";
 import { ActionIcon } from "./ActionIcon";
 import { Button } from "./Button";
+import { SaveChangesButton } from "./SaveChangesButton";
 import { CancelButton } from "./CancelButton";
 import { DeleteIconButton, IconButton } from "./IconButton";
 import { Input } from "./Input";
@@ -267,13 +268,16 @@ export function LinksEditor<T extends HotLink>({
                   )}
                   <div className="flex gap-2 justify-end">
                     <CancelButton size="sm" onClick={cancelEdit} disabled={pending} />
-                    <Button
+                    <SaveChangesButton
                       size="sm"
-                      onClick={() => void handleSaveEdit()}
-                      disabled={pending}
-                    >
-                      Save changes
-                    </Button>
+                      dirty={
+                        editLabel !== (link.label ?? "") ||
+                        editUrl !== link.url ||
+                        editVisibility !== (link.visibility ?? visibility?.default ?? "")
+                      }
+                      pending={pending}
+                      onSave={() => void handleSaveEdit()}
+                    />
                   </div>
                 </div>
               );

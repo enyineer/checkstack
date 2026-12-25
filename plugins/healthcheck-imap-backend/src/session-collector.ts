@@ -169,7 +169,7 @@ export const sessionResultContract = defineCollectorResult({
     authResponse: { label: "Answer to the sign-in", symptom: "got an unexpected answer to the sign-in", kind: "string" },
     authSkippedReason: { label: "Why nothing was sent", symptom: "skipped signing in", kind: "string" },
     greeting: { label: "Greeting", symptom: "sent an unexpected greeting", kind: "string" },
-    capabilities: { label: "Server features", symptom: "offers unexpected capabilities", kind: "list" },
+    capabilities: { label: "Server features", symptom: "offers unexpected features", kind: "list" },
     supportsStarttls: { label: "Offers STARTTLS", symptom: "does not offer STARTTLS", kind: "boolean" },
     connectMs: { label: "Connect time", symptom: "took too long to connect", kind: "duration", unit: "ms" },
     loginMs: { label: "Sign-in time", symptom: "took too long to sign in", kind: "duration", unit: "ms" },

@@ -58,6 +58,29 @@ describe("ScheduleTimeline fills its box", () => {
   });
 });
 
+// Regression (fin/11): the line went through the letters of the name under it.
+describe("the now line", () => {
+  it("passes behind the names, which carry their own background", () => {
+    const { getByTestId, getAllByTestId } = render(
+      <ScheduleTimeline
+        rows={[{ id: "r", label: "On call", shifts, emphasis: true }]}
+        from={from}
+        to={to}
+        timeZone="UTC"
+        now={new Date("2026-12-21T12:00:00Z")}
+      />,
+    );
+    const layer = (element: HTMLElement) => Number(/\bz-(\d+)\b/.exec(element.className)?.[1] ?? 0);
+    const line = layer(getByTestId("timeline-now"));
+    for (const name of getAllByTestId("timeline-name")) {
+      expect(layer(name)).toBeGreaterThan(line);
+      expect(name.className).toContain("bg-surface-inset");
+      // A stacking context on the bar itself would trap the name below the line.
+      expect(name.closest("li")!.className).not.toMatch(/\bz-\d/);
+    }
+  });
+});
+
 describe("every block exposes its full person and time", () => {
   it("names the person and the times in the title and the accessible name", () => {
     const { getAllByRole } = render(

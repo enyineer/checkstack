@@ -15,7 +15,18 @@ export interface JobLabel {
   scheduleId?: string;
   /** What the job does, in plain words: "Delete unused files". */
   label: string;
+  /** See `WorkerDefinition.nameSchedules`. */
+  nameSchedules?: NameSchedules;
 }
+
+/**
+ * Names what each of a worker's schedules works on ("acme/platform"), by
+ * schedule id. An id it does not know is left out. Read from shared storage, so
+ * every instance gives the same answer.
+ */
+export type NameSchedules = (args: {
+  scheduleIds: readonly string[];
+}) => Promise<ReadonlyMap<string, string>>;
 
 /** The persisted strings a listed job carries. */
 export interface JobIdentity {
@@ -36,6 +47,8 @@ export function humanizeQueueName({ queue }: { queue: string | undefined }): str
   const text = words(queue ?? "");
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : "Unknown job";
 }
+
+const subjectKey = (queue: string, scheduleId: string) => [queue, scheduleId].join(PART);
 
 /** The names of every job this process registered. */
 export class JobLabels {
@@ -72,5 +85,45 @@ export class JobLabels {
       only(onQueue) ??
       humanizeQueueName({ queue })
     );
+  }
+
+  /**
+   * The names of a list of jobs, in order. Schedules that share a worker also
+   * say what they work on ("Sync from Git: acme/platform"), so two of them can
+   * be told apart. A worker that cannot name them now (its table is not
+   * reachable) leaves the plain name; the list never fails because of it.
+   */
+  async describe({
+    jobs,
+    onError,
+  }: {
+    jobs: readonly JobIdentity[];
+    onError: (args: { label: string; error: unknown }) => void;
+  }): Promise<string[]> {
+    const subjects = new Map<string, string>();
+    await Promise.all(
+      [...this.byKey.values()].map(async ({ queue, label, nameSchedules }) => {
+        if (!nameSchedules) return;
+        const scheduleIds = new Set<string>();
+        for (const job of jobs) {
+          if (job.queue === queue && job.scheduleId !== undefined) scheduleIds.add(job.scheduleId);
+        }
+        if (scheduleIds.size === 0) return;
+        try {
+          const names = await nameSchedules({ scheduleIds: [...scheduleIds] });
+          for (const [scheduleId, name] of names) subjects.set(subjectKey(queue, scheduleId), name);
+        } catch (error) {
+          onError({ label, error });
+        }
+      }),
+    );
+    return jobs.map((job) => {
+      const label = this.labelOf(job);
+      const subject =
+        job.queue === undefined || job.scheduleId === undefined
+          ? undefined
+          : subjects.get(subjectKey(job.queue, job.scheduleId));
+      return subject ? `${label}: ${subject}` : label;
+    });
   }
 }

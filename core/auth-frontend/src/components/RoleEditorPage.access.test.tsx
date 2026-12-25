@@ -250,6 +250,14 @@ describe("RoleEditorPage: capability matrix", () => {
     expectChecked(await screen().findByLabelText("Respond to incidents"));
   });
 
+  // Regression (fin/8): "From scratch: Nothing is ticked." on a role that has permissions.
+  it("does not call a role empty that has permissions", async () => {
+    renderPage({ path: "/settings/access/role/oncall" });
+    expectChecked(await screen().findByLabelText("Respond to incidents"));
+    expect(screen().queryByText(/Nothing is ticked/)).toBeNull();
+    expectPresent(screen().getByText("Only what you tick yourself."));
+  });
+
   it("shows only what is selected on request", async () => {
     renderPage({ path: "/settings/access/role/oncall" });
     expectPresent(await screen().findByLabelText("Manage incidents"));

@@ -13,12 +13,14 @@ function bar({
   onJump = () => {},
   publish,
   summary,
+  warning,
 }: {
   dirty?: boolean;
   onSave?: () => void;
   onJump?: (anchor: string) => void;
   publish?: React.ReactNode;
   summary?: string[];
+  warning?: string;
 } = {}) {
   return (
     <EditorSaveBar
@@ -30,6 +32,7 @@ function bar({
       onJump={onJump}
       publish={publish}
       {...(summary ? { summary } : {})}
+      {...(warning ? { warning } : {})}
     />
   );
 }
@@ -80,6 +83,24 @@ describe("EditorSaveBar on a phone", () => {
     );
     const discard = view.getByRole("button", { name: "Discard changes" });
     expect(discard.querySelector(".max-sm\\:sr-only")?.textContent).toBe(" changes");
+  });
+});
+
+// Regression (fin/10): the note next to the buttons ended in "..." on a phone.
+describe("EditorSaveBar notes", () => {
+  it("wraps the summary and the warning instead of cutting them", () => {
+    const view = render(bar({ summary: ["Calls everybody on the first step"] }));
+    expect(view.getByText("Calls everybody on the first step").className).not.toMatch(/line-clamp|truncate/);
+    view.rerender(bar({ warning: "Nobody is on call at night" }));
+    expect(view.getByText("Nobody is on call at night").className).not.toMatch(/line-clamp|truncate/);
+  });
+
+  it("opens a line that is too long for the bar in full", () => {
+    const long = `${"Runs on every system ".repeat(8)}and ends here`;
+    const view = render(bar({ summary: [long] }));
+    expect(view.queryByText(long)).toBeNull();
+    fireEvent.click(view.getByRole("button", { name: "Show summary" }));
+    expect(view.getByText(long)).toBeTruthy();
   });
 });
 

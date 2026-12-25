@@ -210,15 +210,22 @@ export function registerPullWork({
   registerWorker,
   reconciler,
   runner,
+  listNames,
 }: {
   registerJob: (job: JobDefinition) => void;
   registerWorker: WorkerRegistrar;
   reconciler: Pick<PullReconciler, "reconcileAll">;
   runner: PullRunner;
+  /** Every source with its name, for the list of jobs. */
+  listNames: () => Promise<ReadonlyArray<{ id: string; name: string }>>;
 }): void {
   registerWorker({
     ...pullWorker,
     payload: PullJobPayloadSchema,
+    nameSchedules: async () => {
+      const sources = await listNames();
+      return new Map(sources.map(({ id, name }) => [pullJobId(id), name]));
+    },
     handler: async ({ data }) => {
       await runner.run({ sourceId: data.sourceId });
     },

@@ -1,4 +1,5 @@
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   AnnouncementSeverityEnum,
   AnnouncementVisibilityEnum,
   type Announcement,
@@ -14,13 +15,6 @@ import { STATUS_BUCKETS } from "./announcementStatus.logic";
  * sorts it. This module only supplies what cannot be derived: labels a person
  * should read instead of the raw enum value, and an order that carries meaning.
  */
-
-/** Labels shown in the Severity facet and the severity pill. */
-export const SEVERITY_LABELS: Record<Announcement["severity"], string> = {
-  critical: "Critical",
-  warning: "Warning",
-  info: "Info",
-};
 
 /** What the two choices are called: the list's columns and the editor's fields. */
 export const ANNOUNCEMENT_FIELD_LABELS = {
@@ -53,7 +47,7 @@ export const DISPLAY_MODE_LABELS: Record<Announcement["displayMode"], string> = 
 export const SEVERITY_FILTER_OPTIONS: readonly DataTableFacetOption[] =
   AnnouncementSeverityEnum.options.map((value) => ({
     value,
-    label: SEVERITY_LABELS[value],
+    label: ANNOUNCEMENT_SEVERITY_LABELS[value],
   }));
 
 /**

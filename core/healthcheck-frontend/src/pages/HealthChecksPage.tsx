@@ -427,7 +427,7 @@ const HealthChecksPageContent = ({
             title="Health checks bring systems to life"
             description={
               <>
-                Each check decides what healthy means for your systems: an
+                Each check decides when your systems count as up: an
                 HTTP endpoint returning 200, a TCP port being open, a
                 Postgres query succeeding. Failed checks change the
                 system's status and notify followers. They do not open
@@ -480,7 +480,7 @@ const HealthChecksPageContent = ({
           description={
             <>
               A health check is a probe that runs on a schedule and decides whether
-              one of your systems is healthy. Failing checks change that system's
+              one of your systems is up. Failing checks change that system's
               status and notify followers, but they do not open incidents. <HealthCheckLearnMore />
             </>
           }

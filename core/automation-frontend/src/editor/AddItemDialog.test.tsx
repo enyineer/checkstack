@@ -118,7 +118,7 @@ const outcomeTriggers = [
   ...triggers,
   {
     qualifiedId: "healthcheck.system_unhealthy",
-    displayName: "System becomes unhealthy",
+    displayName: "System goes down",
     category: "health",
     ownerPluginId: "healthcheck",
     payloadSchema: {},
@@ -127,7 +127,7 @@ const outcomeTriggers = [
       entityKind: "system_health",
       shape: "state",
       targetDimensions: ["systems", "groups"],
-      conditionLabel: "System is unhealthy",
+      conditionLabel: "System is down",
     },
   },
   {
@@ -183,7 +183,7 @@ describe("AddItemDialog outcomes", () => {
       document.querySelector('[role="tab"][aria-selected="true"]')?.textContent,
     ).toContain("Outcomes");
     const options = [...document.querySelectorAll('[role="option"]')].map((o) => o.textContent);
-    expect(options.some((text) => text?.includes("System becomes unhealthy"))).toBe(true);
+    expect(options.some((text) => text?.includes("System goes down"))).toBe(true);
     expect(options.some((text) => text?.includes("Incident created"))).toBe(false);
     // The target picker is collapsed until asked for.
     expect([...document.querySelectorAll("button")].some((b) => b.textContent === "Pick group")).toBe(false);
@@ -216,7 +216,7 @@ describe("AddItemDialog outcomes", () => {
   it("offers condition labels where conditions are added", () => {
     const { added } = renderOutcomeDialog({ addPoint: "conditions" });
     expect(tabLabels()).toEqual(["Outcomes", "Conditions"]);
-    expect(selectedOption()).toContain("System is unhealthy");
+    expect(selectedOption()).toContain("System is down");
     act(() => {
       fireEvent.keyDown(search(), { key: "Enter" });
     });

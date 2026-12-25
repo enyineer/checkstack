@@ -4,6 +4,7 @@ import { extractErrorMessage } from "@checkstack/common";
 import {
   UnrecoverableJobError,
   type Queue,
+  type NameSchedules,
   type QueueJob,
 } from "@checkstack/queue-api";
 import { isStale, type StaleAfter, type WorkOutcome } from "./staleness";
@@ -127,6 +128,13 @@ export interface WorkerSpec {
 export interface WorkerDefinition<T> extends WorkerSpec {
   /** Zod schema of the job data; the handler's `data` type is inferred from it. */
   payload: z.ZodType<T>;
+  /**
+   * For a worker with one recurring schedule per record: what each schedule
+   * works on, by schedule id ("acme/platform"). The list of jobs puts it after
+   * `label`; without it all of them read the same. Called for the schedules on
+   * screen when somebody opens the list, so read the names in one query.
+   */
+  nameSchedules?: NameSchedules;
   /**
    * Process one job, with data already parsed by `payload`. Return `"stale"` when
    * the handler itself found the work too old and left it: it is counted like

@@ -1,9 +1,9 @@
 ---
-title: Logs and metrics tabs
-description: How the Explore > Logs and metrics page is built and how a stream plugin contributes a tab through SignalsExplorerTabSlot and the multi-stream reads.
+title: Logs, metrics and traces tabs
+description: How the Explore > Logs, metrics and traces page is built and how a stream plugin contributes a tab through SignalsExplorerTabSlot and the multi-stream reads.
 ---
 
-The page **Explore > Logs and metrics** (`/signals/:kind`), called the signals explorer in code, is a platform page owned by `@checkstack/telemetry-frontend`. It renders the tab bar, the filter chips, the URL state and the **Open as query** button, and nothing else: every tab is a filler of `SignalsExplorerTabSlot` contributed by a stream plugin. The telemetry platform never imports a stream plugin, so the dependency direction stays from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)). A new kind of signal is a new filler, not a change to the page.
+The page **Explore > Logs, metrics and traces** (`/signals/:kind`), called the signals explorer in code, is a platform page owned by `@checkstack/telemetry-frontend`. It renders the tab bar, the filter chips, the URL state and the **Open as query** button, and nothing else: every tab is a filler of `SignalsExplorerTabSlot` contributed by a stream plugin. The telemetry platform never imports a stream plugin, so the dependency direction stays from the specific plugin to the general one (see [packages vs plugins](/checkstack/developer-guide/architecture/packages-vs-plugins/)). A new kind of signal is a new filler, not a change to the page.
 
 ## Routes
 
@@ -11,7 +11,7 @@ The page **Explore > Logs and metrics** (`/signals/:kind`), called the signals e
 
 | Route id | Path | IA placement |
 | --- | --- | --- |
-| `telemetry.signals` | `/signals` | `Explore > Logs and metrics` (listed, order 10) |
+| `telemetry.signals` | `/signals` | `Explore > Logs, metrics and traces` (listed, order 10) |
 | `telemetry.signalsKind` | `/signals/:kind` | child of `telemetry.signals` |
 
 `/signals` opens the first tab by `order`; an unknown `:kind` falls back the same way (`resolveSignalsTab`). The routes have no route-level access rule. Each tab declares its own read gate and the page hides tabs the caller cannot read; with no readable tab it shows an empty state. The routes declare `scope: { environment: true, time: true }`, so the top bar carries the time range.
@@ -267,7 +267,7 @@ The context is `{ open, onOpenChange, onCreated }`. The dialog calls `onCreated(
 
 ## Landing counts
 
-The **Logs and metrics** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`, narrowed to the global environment with `filterStreamsByEnvironment`.
+The **Logs, metrics and traces** card on `/explore` shows one count per stream kind. Each stream plugin contributes an `IaLandingStatSlot` filler with `metadata: { routeIds: ["telemetry.signals"] }` that renders "N log streams" from its own `listStreams`, narrowed to the global environment with `filterStreamsByEnvironment`.
 
 ## Linked to the selected pattern
 

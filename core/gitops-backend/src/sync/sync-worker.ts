@@ -74,6 +74,16 @@ export function createSyncWorker(
   return {
     ...syncWorker,
     payload: SyncJobPayloadSchema,
+    nameSchedules: async () =>
+      nameSyncSchedules({
+        providers: await db
+          .select({
+            id: schema.providers.id,
+            target: schema.providers.target,
+            pathPattern: schema.providers.pathPattern,
+          })
+          .from(schema.providers),
+      }),
     handler: async ({ data: { providerId } }) => {
       // One sync per provider at a time, across every pod: a recurring tick and
       // a "Sync now" job (or two pods) must never reconcile one repository
@@ -120,6 +130,29 @@ export function createSyncWorker(
       }
     },
   };
+}
+
+/** The id of a provider's recurring sync. */
+const syncScheduleId = ({ providerId }: { providerId: string }): string =>
+  `gitops-sync-${providerId}`;
+
+/**
+ * What every recurring sync reads: the repository, and the path in it when
+ * several providers read the same one.
+ */
+export function nameSyncSchedules({
+  providers,
+}: {
+  providers: ReadonlyArray<{ id: string; target: string; pathPattern: string }>;
+}): ReadonlyMap<string, string> {
+  const times = new Map<string, number>();
+  for (const { target } of providers) times.set(target, (times.get(target) ?? 0) + 1);
+  return new Map(
+    providers.map(({ id, target, pathPattern }) => [
+      syncScheduleId({ providerId: id }),
+      times.get(target) === 1 ? target : `${target} (${pathPattern})`,
+    ]),
+  );
 }
 
 /** Schedule the recurring sync job of every existing provider (idempotent). */
@@ -235,7 +268,7 @@ export async function scheduleSyncForProvider(params: {
 
   await queue.scheduleRecurring(
     { data: { providerId }, options: {
-      jobId: `gitops-sync-${providerId}`,
+      jobId: syncScheduleId({ providerId }),
       intervalSeconds: syncIntervalSeconds,
     } },
   );
@@ -264,5 +297,5 @@ export async function cancelSyncForProvider(params: {
   const { queueManager, providerId } = params;
   const queue = queueManager.getQueue<SyncJobPayload>(SYNC_QUEUE);
 
-  await queue.cancelRecurring({ jobId: `gitops-sync-${providerId}` });
+  await queue.cancelRecurring({ jobId: syncScheduleId({ providerId }) });
 }

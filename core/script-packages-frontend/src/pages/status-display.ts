@@ -4,7 +4,6 @@ import {
   InstallStatusSchema,
   hostSyncStatusToKind,
   installStatusToKind,
-  type AuditSeverity,
 } from "@checkstack/script-packages-common";
 
 /**
@@ -58,14 +57,6 @@ export function auditPostureKind(params: {
   // Advisories exist but the breakdown is empty - treat as down.
   return "down";
 }
-
-/** How bad a known security problem is. */
-export const AUDIT_SEVERITY_WORD: Record<AuditSeverity, string> = {
-  critical: "Critical",
-  high: "High",
-  moderate: "Medium",
-  low: "Low",
-};
 
 /** The state of the security check in words. */
 export function securityCheckWord({

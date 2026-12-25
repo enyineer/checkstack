@@ -77,7 +77,7 @@ createFrontendPlugin({
 > [!IMPORTANT]
 > Declare `environment: true` exactly when the page reads the environment, itself or through a component or slot filler it renders. `scripts/environment-scope-routes.test.ts` follows the imports and slots of every page and fails in both directions: on a switch that changes nothing, and on a page that filters by an environment nobody can see.
 
-Settings pages never show the time range, whatever the route declares. Home, `/monitors` and `/explore` use the environment picker only. In-tree, Logs and metrics, the stream pages and the dashboards pages opt in to the time range.
+Settings pages never show the time range, whatever the route declares. Home, `/monitors` and `/explore` use the environment picker only. In-tree, the page Logs, metrics and traces, the stream pages and the dashboards pages opt in to the time range.
 
 ## URL parameters
 

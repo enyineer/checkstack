@@ -36,6 +36,14 @@ export interface MaintenanceOutcomeDeps {
   listInProgressMaintenanceIdsForSystems(
     systemIds: ReadonlyArray<string>,
   ): Promise<string[]>;
+  /**
+   * The system's window that started last (with `endedOnly`: that is over),
+   * else its next one. Undefined when it has none.
+   */
+  latestMaintenanceIdForSystem(input: {
+    systemId: string;
+    endedOnly?: boolean;
+  }): Promise<string | undefined>;
   /** When `status` last changed to its current value (null: never). */
   statusSince(input: { maintenanceId: string }): Promise<Date | null>;
 }
@@ -48,7 +56,7 @@ export function anchorMaintenance({
   return { systemIds: state.systemIds };
 }
 
-const base = {
+const baseSpec = (deps: MaintenanceOutcomeDeps) => ({
   entity: maintenanceEntity,
   domain: "maintenance",
   targetDimensions: MAINTENANCE_TARGET_DIMENSIONS,
@@ -56,13 +64,16 @@ const base = {
     anchorMaintenance({ state }),
   // One window / incident covers several systems.
   subjectCardinality: "many" as const,
-};
+  latestInstanceFor: ({ systemId }: { systemId: string }) =>
+    deps.latestMaintenanceIdForSystem({ systemId }),
+});
 
 export function createMaintenanceStartsOutcome(
   deps: MaintenanceOutcomeDeps,
 ): DefinedOutcome {
   return defineOutcome({
-    ...base,
+    ...baseSpec(deps),
+    noun: "maintenance window",
     shape: "state",
     id: MAINTENANCE_OUTCOME_IDS.starts,
     label: "Maintenance starts",
@@ -82,9 +93,12 @@ export function createMaintenanceStartsOutcome(
   });
 }
 
-export function createMaintenanceEndsOutcome(): DefinedOutcome {
+export function createMaintenanceEndsOutcome(
+  deps: MaintenanceOutcomeDeps,
+): DefinedOutcome {
   return defineOutcome({
-    ...base,
+    ...baseSpec(deps),
+    noun: "maintenance window",
     shape: "state",
     id: MAINTENANCE_OUTCOME_IDS.ends,
     label: "Maintenance ends",
@@ -93,6 +107,9 @@ export function createMaintenanceEndsOutcome(): DefinedOutcome {
     keywords: ["finished", "closed", "back from maintenance"],
     icon: "CalendarCheck",
     holds: ({ state }) => state.status === "completed",
+    latestInstanceFor: async ({ systemId }) =>
+      (await deps.latestMaintenanceIdForSystem({ systemId, endedOnly: true })) ??
+      (await deps.latestMaintenanceIdForSystem({ systemId })),
   });
 }
 
@@ -105,5 +122,5 @@ export function registerMaintenanceOutcomes({
   deps: MaintenanceOutcomeDeps;
 }): void {
   outcomes.register(createMaintenanceStartsOutcome(deps));
-  outcomes.register(createMaintenanceEndsOutcome());
+  outcomes.register(createMaintenanceEndsOutcome(deps));
 }

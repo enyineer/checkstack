@@ -22,6 +22,8 @@ import {
   scopeCellErrors,
   usedForText,
   whichChecksText,
+  edgeFormChanged,
+  storedEdgeFields,
 } from "./dependencyEditor.logic";
 import { catalogResourceTypes, catalogRoutes } from "@checkstack/catalog-common";
 import {
@@ -49,6 +51,7 @@ import {
   CancelButton,
   RowAction,
   RowActions,
+  SaveChangesButton,
   useConfirm,
 } from "@checkstack/ui";
 import { ImpactChip } from "./ImpactChip";
@@ -481,12 +484,8 @@ function DependencyRow({
     dependency.impactType,
   );
   const [editTransitive, setEditTransitive] = useState(dependency.transitive);
-  const [editHealthCheckRules, setEditHealthCheckRules] = useState<ScopeCell[]>(
-    dependency.healthCheckRules?.map((r) => ({
-      healthCheckId: r.healthCheckId,
-      environmentId: r.environmentId,
-      overrideImpactType: r.overrideImpactType,
-    })) ?? [],
+  const [editHealthCheckRules, setEditHealthCheckRules] = useState<ScopeCell[]>(() =>
+    storedEdgeFields({ dependency }).healthCheckRules,
   );
 
   const editScopeErrors = scopeCellErrors({ cells: editHealthCheckRules });
@@ -509,13 +508,7 @@ function DependencyRow({
   const handleCancel = () => {
     setEditImpact(dependency.impactType);
     setEditTransitive(dependency.transitive);
-    setEditHealthCheckRules(
-      dependency.healthCheckRules?.map((r) => ({
-        healthCheckId: r.healthCheckId,
-        environmentId: r.environmentId,
-        overrideImpactType: r.overrideImpactType,
-      })) ?? [],
-    );
+    setEditHealthCheckRules(storedEdgeFields({ dependency }).healthCheckRules);
     setSaveAttempted(false);
     setIsEditing(false);
   };
@@ -555,14 +548,19 @@ function DependencyRow({
           <CancelButton size="sm" onClick={handleCancel}>
             Cancel
           </CancelButton>
-          <Button
-            type="button"
+          <SaveChangesButton
             size="sm"
-            onClick={handleSave}
-            disabled={isUpdating}
-          >
-            {isUpdating ? "Saving..." : "Save changes"}
-          </Button>
+            dirty={edgeFormChanged({
+              dependency,
+              form: {
+                impactType: editImpact,
+                transitive: editTransitive,
+                healthCheckRules: editHealthCheckRules,
+              },
+            })}
+            pending={isUpdating}
+            onSave={handleSave}
+          />
         </div>
       </Panel>
     );

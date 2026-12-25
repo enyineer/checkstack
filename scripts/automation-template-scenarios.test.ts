@@ -276,6 +276,8 @@ function realOutcomes(world: World) {
                 .map(({ id }) => id),
             openAtSeveritySince: async ({ incidentId }) =>
               sinceOf("incident", incidentId) ?? undefined,
+            latestIncidentIdForSystem: async ({ systemId }) =>
+              world.statesOf("incident").find(({ state }) => world.systemsOf(state).includes(systemId))?.id,
           },
         }),
       ),
@@ -297,6 +299,8 @@ function realOutcomes(world: World) {
                 .map(({ id }) => id),
             statusSince: async ({ maintenanceId }) =>
               sinceOf("maintenance", maintenanceId),
+            latestMaintenanceIdForSystem: async ({ systemId }) =>
+              world.statesOf("maintenance").find(({ state }) => world.systemsOf(state).includes(systemId))?.id,
           },
         }),
       ),
@@ -316,6 +320,7 @@ function realOutcomes(world: World) {
               }
               return bySystem;
             },
+            getBudgetEvaluations: async () => new Map(),
           },
         }),
       ),

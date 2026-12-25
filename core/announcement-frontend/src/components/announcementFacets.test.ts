@@ -1,3 +1,4 @@
+import { ANNOUNCEMENT_SEVERITY_LABELS } from "@checkstack/announcement-common";
 import { describe, expect, test } from "bun:test";
 import {
   AnnouncementSeverityEnum,
@@ -7,7 +8,6 @@ import {
   announcementFacetIds,
   DISPLAY_MODE_LABELS,
   SEVERITY_FILTER_OPTIONS,
-  SEVERITY_LABELS,
   STATUS_FILTER_OPTIONS,
   VISIBILITY_FILTER_OPTIONS,
   VISIBILITY_LABELS,
@@ -66,7 +66,7 @@ describe("announcement filter options", () => {
 
   test("every label map is total (no undefined label can reach a pill)", () => {
     for (const severity of AnnouncementSeverityEnum.options) {
-      expect(SEVERITY_LABELS[severity]).toBeString();
+      expect(ANNOUNCEMENT_SEVERITY_LABELS[severity]).toBeString();
     }
     for (const visibility of AnnouncementVisibilityEnum.options) {
       expect(VISIBILITY_LABELS[visibility]).toBeString();

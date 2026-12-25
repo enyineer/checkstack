@@ -10,6 +10,11 @@
 const ANNOUNCEMENTS_WIDGET_ID: "announcements"
 ```
 
+### ANNOUNCEMENT_SEVERITY_LABELS
+```ts
+const ANNOUNCEMENT_SEVERITY_LABELS: Readonly<Record<"info" | "warning" | "critical", string>>
+```
+
 ### ANNOUNCEMENT_UPDATED
 ```ts
 const ANNOUNCEMENT_UPDATED: Signal<{ announcementId: string; action: "deleted" | "updated" | "created" | "reordered"; }>

@@ -338,7 +338,7 @@ test("a GoAlert schedule is mirrored, matches people by verified email and shows
       fullPage: true,
     });
   }
-  await page.getByRole("button", { name: "Create schedule" }).last().click();
+  await page.getByRole("button", { name: "Create on-call schedule" }).last().click();
   await expect(page).toHaveURL(/\/oncall\/schedules\/(?!new$)[^/]+$/, {
     timeout: NAV,
   });

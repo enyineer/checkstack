@@ -169,7 +169,7 @@ describe("schedule editor: new schedule from another tool", () => {
       view.queryByRole("heading", { name: "Layers", level: 2 }),
     ).toBeNull();
     // Saving without a connection is refused with the reason.
-    const buttons = view.getAllByRole("button", { name: "Create schedule" });
+    const buttons = view.getAllByRole("button", { name: "Create on-call schedule" });
     fireEvent.click(buttons[buttons.length - 1]!);
     expect(
       (await view.findAllByText("Choose the GoAlert connection to read from."))

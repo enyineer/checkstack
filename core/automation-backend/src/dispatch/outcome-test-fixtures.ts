@@ -25,7 +25,11 @@ import {
   lookupOf,
   sampleCatalog,
 } from "../outcomes/fake-target-providers";
-import type { StateOutcomeSpec } from "@checkstack/automation-backend-api";
+import type {
+  OutcomeEntityState,
+  OutcomeSpec,
+  StateOutcomeSpec,
+} from "@checkstack/automation-backend-api";
 import type { AutomationStore } from "../automation-store";
 import { createInMemoryLatchStore } from "./latch-store";
 import { makeDispatchDeps, makeRecordingAction, testPlugin } from "./test-fixtures";
@@ -57,8 +61,8 @@ export function healthOutcome(): StateOutcomeSpec<
     id: "system_becomes_unhealthy",
     shape: "state",
     domain: "health",
-    label: "System becomes unhealthy",
-    conditionLabel: "System is unhealthy",
+    label: "System goes down",
+    conditionLabel: "System is down",
     entityKind: entityKind("health"),
     targetDimensions: ["systems", "groups", "environments", "teams"],
     params: new Versioned({
@@ -91,6 +95,10 @@ export function healthOutcome(): StateOutcomeSpec<
             !(excludeEnvironmentIds ?? []).includes(s.environmentId),
         )
         .map(([id]) => id),
+    latestInstanceFor: async ({ systemId, environmentId }) => {
+      const id = healthId(systemId, environmentId);
+      return states.has(id) ? id : undefined;
+    },
   };
 }
 
@@ -197,13 +205,26 @@ export function storeOf(automations: LoadedAutomation[]): AutomationStore {
 export function makeOutcomeHarness({
   readable,
   serializeLatch = true,
+  others = [],
 }: {
   readable?: ReadonlySet<string>;
   serializeLatch?: boolean;
+  /** Outcomes of other plugins, each over its own entity kind and instances. */
+  others?: ReadonlyArray<{
+    pluginId: string;
+    outcome: OutcomeSpec;
+    states: Record<string, OutcomeEntityState>;
+  }>;
 } = {}) {
   const outcome = healthOutcome();
   const outcomeRegistry = createOutcomeRegistry();
   outcomeRegistry.register(outcome, testPluginMetadata({ pluginId: "healthcheck" }));
+  for (const other of others) {
+    outcomeRegistry.register(
+      other.outcome,
+      testPluginMetadata({ pluginId: other.pluginId }),
+    );
+  }
   const triggers = createTriggerRegistry();
   const changeDerivers = createChangeDeriverRegistry();
   compileOutcomes({
@@ -230,7 +251,15 @@ export function makeOutcomeHarness({
             }
             return out;
           }
-        : undefined,
+        : others.some((other) => other.outcome.entityKind === kind)
+          ? async (ids) =>
+              Object.fromEntries(
+                others
+                  .filter((other) => other.outcome.entityKind === kind)
+                  .flatMap((other) => Object.entries(other.states))
+                  .filter(([id]) => ids.includes(id)),
+              )
+          : undefined,
   });
   const catalog = sampleCatalog({ readable });
   const latchStore = createInMemoryLatchStore();

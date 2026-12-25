@@ -6,4 +6,5 @@ export * from "./options";
 export * from "./cron";
 export type {
   JobLabel,
+  NameSchedules,
 } from "./job-labels";

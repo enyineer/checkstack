@@ -198,6 +198,8 @@ export default createBackendPlugin({
           deps: {
             listOpenIncidentIdsForSystems: (systemIds) =>
               service.listOpenIncidentIdsForSystems(systemIds),
+            latestIncidentIdForSystem: (input) =>
+              service.latestIncidentIdForSystem(input),
             openAtSeveritySince: async ({ incidentId }) =>
               (await incidentEntity.inStateSince({ id: incidentId, field: "severity" })) ??
               (await service.getIncidentCreatedAt(incidentId)),

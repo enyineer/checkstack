@@ -129,7 +129,7 @@ export type HealthAggregatedResult = InferAggregatedResult<
 export const grpcHealthResultContract = defineCollectorResult({
   schema: grpcHealthResultSchema,
   assertable: {
-    status: { label: "Status", symptom: "reported an unhealthy status", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
+    status: { label: "Status", symptom: "reported that it is not serving", kind: "enum", enumLabels: {"SERVING": "Serving", "NOT_SERVING": "Not serving", "UNKNOWN": "Unknown", "SERVICE_UNKNOWN": "Service unknown"} },
     serving: { label: "Serving", symptom: "is not serving", kind: "boolean" },
     responseTimeMs: { label: "Response time", symptom: "responded too slowly", kind: "duration", unit: "ms" },
   },

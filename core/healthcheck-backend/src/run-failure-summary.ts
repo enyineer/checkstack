@@ -1,59 +1,50 @@
 /**
- * One-line summary of why a health-check run failed, for the system hub's
- * failing list ("Assertion failed: statusCode equals 200", "connection
- * refused": the words the runs use too). Reads the STORED run result, which the executor has already
+ * One-line summary of why a health-check run failed, for the system page and
+ * the problem's evidence: the headline the run itself shows (`explainRun`),
+ * cut to one line. Reads the STORED run result, which the executor has already
  * masked (secret values replaced), so the summary carries no secret.
  */
 
-import { collectorErrorOf, transportCause } from "@checkstack/healthcheck-common";
+import {
+  REASON_NOT_SAVED,
+  explainRun,
+  transportCause,
+  type EnvelopeCollectorInfo,
+  type RunExplanation,
+} from "@checkstack/healthcheck-common";
 
 export const RUN_FAILURE_SUMMARY_MAX = 200;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value.trim().length > 0
-    ? value.trim()
-    : undefined;
-}
-
 function truncate(text: string): string {
-  const oneLine = text.replaceAll(/\s+/g, " ");
+  const oneLine = text.replaceAll(/\s+/g, " ").trim();
   return oneLine.length > RUN_FAILURE_SUMMARY_MAX
     ? `${oneLine.slice(0, RUN_FAILURE_SUMMARY_MAX - 1)}…`
     : oneLine;
 }
 
 /**
- * Pure. Order of preference: the first collector's failed assertion, then the
- * first collector's transport error, then the run-level message / error.
- * Returns null when the result explains nothing.
+ * Pure. `null` when the run saved no reason. A job that failed before the
+ * check started has no items, only its own `error`.
  */
 export function summarizeRunFailure({
   result,
+  collectors = [],
+  target,
+  explanation = explainRun({ run: result, collectors, ...(target ? { target } : {}) }),
 }: {
   result: Record<string, unknown> | null | undefined;
+  /** The check's items by name, with their result contracts (`envelopeCollectorsFor`). */
+  collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
+  /** Where the check connects to: "orders-db:5432". */
+  target?: string;
+  /** The run's explanation, when the caller already has it. */
+  explanation?: RunExplanation;
 }): string | null {
   if (!result) return null;
-  const metadata = isRecord(result.metadata) ? result.metadata : undefined;
-  const collectors = metadata && isRecord(metadata.collectors)
-    ? Object.values(metadata.collectors).filter((entry) => isRecord(entry))
-    : [];
-
-  for (const collector of collectors) {
-    const assertion = nonEmptyString(collector._assertionFailed);
-    if (assertion) return truncate(`Assertion failed: ${assertion}`);
+  const { headline } = explanation;
+  if (headline && headline !== REASON_NOT_SAVED) {
+    return truncate(transportCause({ message: headline }) ?? headline);
   }
-  for (const collector of collectors) {
-    const error = nonEmptyString(collectorErrorOf(collector));
-    if (error) return truncate(transportCause({ message: error }) ?? error);
-  }
-
-  const message =
-    nonEmptyString(result.error) ??
-    nonEmptyString(metadata?.error) ??
-    nonEmptyString(result.message);
-  return message ? truncate(transportCause({ message }) ?? message) : null;
+  const error = typeof result.error === "string" ? result.error.trim() : "";
+  return error ? truncate(transportCause({ message: error }) ?? error) : null;
 }

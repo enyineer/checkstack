@@ -27,7 +27,7 @@ const settingsRoutes: PluginRoutes<{ home: RouteDefinition<never> }> = {
 /**
  * Route definitions for the metricstream plugin. The stream LIST is a section of
  * Settings > Organization > Telemetry (contributed to the telemetry page); a
- * stream's detail page sits under Explore > Logs and metrics
+ * stream's detail page sits under Explore > Logs, metrics and traces
  * (`/signals/metrics/streams/:streamId`).
  */
 export const metricstreamRoutes = {
@@ -40,7 +40,7 @@ export const metricstreamRoutes = {
       routes: {
         detail: {
           path: "/metrics/streams/:streamId",
-          // Under Explore > Logs and metrics, NOT the settings list: readers open a
+          // Under Explore > Logs, metrics and traces, NOT the settings list: readers open a
           // stream from there, and a read-gated page placed
           // under Settings > Organization > Telemetry showed that settings
           // trail (breadcrumbs, palette) to people who cannot change it.

@@ -7,7 +7,7 @@ A log stream is a push endpoint that accepts high-volume application or infrastr
 
 Log streams are for volume that would overwhelm a per-line pipeline: hundreds to thousands of lines per second. Nothing is evaluated per line. Ingestion is cheap and batched, and health is a periodic read of pre-aggregated counters. See [Ship logs to a stream](/checkstack/user-guide/guides/ship-logs/) for the shipper setup, and [Health checks](/checkstack/user-guide/concepts/health-checks/) for the assertion and status model that log streams plug into.
 
-To search lines across several streams at once, or to jump from a log line to its trace, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs and metrics**. Open a stream there to see its own page, and change it on that page's **Settings** tab.
+To search lines across several streams at once, or to jump from a log line to its trace, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs, metrics and traces**. Open a stream there to see its own page, and change it on that page's **Settings** tab.
 
 ## What a stream captures
 
@@ -207,7 +207,7 @@ The **Window metrics** collector exposes, over a window of complete minutes, num
 - `errorCount` greater than or equal to `5` over the window.
 - `errorRatePerMinute` greater than `2`.
 
-The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen` (plus the evidence for a failed run: the `pattern`, its latest matching line with credentials redacted, and when it last matched), so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, choose **Alert when it appears** on the stream's **Patterns** tab or in the **Logs** tab of **Explore > Logs and metrics**; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
+The **Pattern occurrence** collector counts a single chosen pattern over the window and exposes `occurrenceCount` and `minutesSinceLastSeen` (plus the evidence for a failed run: the `pattern`, its latest matching line with credentials redacted, and when it last matched), so you can alert on a specific error template appearing (or on a heartbeat pattern going quiet). To create such a check straight from a pattern, choose **Alert when it appears** on the stream's **Patterns** tab or in the **Logs** tab of **Explore > Logs, metrics and traces**; see [Alert when a log pattern appears](/checkstack/user-guide/guides/alert-on-a-log-pattern/).
 
 ### Alert on a message that has not happened yet
 
@@ -270,4 +270,4 @@ Each stream has its own retention policy, editable in its settings. The defaults
 
 Minute buckets are folded into hourly buckets before they expire, so long-range charts survive even after the minute detail is gone. Raw lines age out on their own shorter schedule, and patterns are forgotten only once all of their aggregates have also aged out.
 
-In **Explore > Logs and metrics**, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The number on the **Logs** tab counts the lines of the selected time range, or only the errors when there are any, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs).
+In **Explore > Logs, metrics and traces**, select a pattern to open the **Linked to the selected pattern** panel next to its lines. It shows a trace one of the pattern's lines belongs to (with how many log lines that trace has), the systems the stream is linked to, and a link to their metrics. The number on the **Logs** tab counts the lines of the selected time range, or only the errors when there are any, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs).

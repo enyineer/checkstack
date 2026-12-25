@@ -9,6 +9,10 @@ import {
   HEALTH_PROBLEM_TEXT_MAX,
   healthCheckRecoveryMs,
   healthProblemSeverity,
+  explainRun,
+  storedCollectorEntries,
+  storedRuleText,
+  type EnvelopeCollectorInfo,
   type HealthCheckProblemCollector,
   type HealthCheckProblemEvidence,
   type HealthCheckProblemKey,
@@ -107,65 +111,56 @@ function nonEmpty(value: unknown): string | null {
 
 /**
  * Pure. One line per collector of the STORED (already secret-masked) run
- * result: its transport error and failed assertions. Raw payloads (bodies,
- * headers, rows) are never copied: the problem's audience may read the
- * system's health, not the check's full run history.
+ * result: its transport error and the rules that count against the run, in the
+ * words of the run page. Raw payloads (bodies, headers, rows) are never
+ * copied: the problem's audience may read the system's health, not the check's
+ * full run history.
  */
 export function collectorEvidence({
   result,
+  collectors = [],
 }: {
   result: Record<string, unknown> | undefined;
+  collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
 }): HealthCheckProblemCollector[] {
-  const metadata = result && isRecord(result.metadata) ? result.metadata : undefined;
-  const collectors = metadata && isRecord(metadata.collectors) ? metadata.collectors : {};
-  const out: HealthCheckProblemCollector[] = [];
-  for (const [id, entry] of Object.entries(collectors)) {
-    if (!isRecord(entry) || out.length >= 50) continue;
-    const outcomes = Array.isArray(entry._assertions) ? entry._assertions : [];
-    // Model v2: the collector's verdict names the rules/groups that decided
-    // it. Only those failures are evidence: a failing member of a passing
-    // "Any of" group, or a skipped optional rule, did not make the check bad.
-    const verdict = CollectorVerdictRecordSchema.safeParse(entry._verdict);
-    const decidedBy = verdict.success ? new Set(verdict.data.decidedBy) : undefined;
-    const failedAssertions = outcomes
-      .filter((outcome): outcome is Record<string, unknown> => isRecord(outcome))
-      .filter((outcome) => {
-        if (!decidedBy) return outcome.passed === false;
-        const state = outcome.state ?? (outcome.passed ? "pass" : "fail");
-        if (state !== "fail" && state !== "error") return false;
-        return (
-          (typeof outcome.ruleId === "string" && decidedBy.has(outcome.ruleId)) ||
-          (typeof outcome.groupId === "string" && decidedBy.has(outcome.groupId))
-        );
-      })
-      .map((outcome) => {
-        const severity = outcome.severity === "degraded" ? " (degraded)" : "";
-        if (typeof outcome.message === "string" && outcome.message.length > 0) {
-          return oneLine(`${outcome.message}${severity}`);
-        }
-        const parts = [outcome.field, outcome.jsonPath, outcome.operator, outcome.value]
-          .filter((part): part is string => typeof part === "string" && part.length > 0)
-          .join(" ");
-        const actual = typeof outcome.actual === "string" ? `, got ${outcome.actual}` : "";
-        return oneLine(`${parts}${actual}${severity}`);
-      })
-      .slice(0, 20);
-    if (failedAssertions.length === 0 && verdict.success && verdict.data.verdict !== "healthy") {
-      const summary = nonEmpty(verdict.data.summary);
-      if (summary) failedAssertions.push(oneLine(summary));
-    }
-    const legacy = nonEmpty(entry._assertionFailed);
-    if (failedAssertions.length === 0 && legacy) failedAssertions.push(legacy);
-    const error = nonEmpty(collectorErrorOf(entry));
-    out.push({
-      id,
-      collectorId: typeof entry._collectorId === "string" ? entry._collectorId : id,
-      ok: error === null && failedAssertions.length === 0,
-      error,
-      failedAssertions,
+  const { rules } = explainRun({ run: result, collectors });
+  return storedCollectorEntries(result)
+    .slice(0, 50)
+    .map(([id, entry]) => {
+      const degraded = new Set(
+        (Array.isArray(entry._assertions) ? entry._assertions : []).flatMap((outcome, index) =>
+          isRecord(outcome) && outcome.severity === "degraded"
+            ? [typeof outcome.ruleId === "string" ? outcome.ruleId : `${id}#${index}`]
+            : [],
+        ),
+      );
+      const failedAssertions = rules
+        .filter((rule) => rule.failing && rule.itemId === id)
+        .slice(0, 20)
+        .map((rule) => {
+          // The row names the item; a line only adds the part of it.
+          const text =
+            rule.where === rule.itemLabel ? rule.text.slice(`${rule.where}: `.length) : rule.text;
+          return oneLine(
+            `${text.charAt(0).toUpperCase()}${text.slice(1)}${degraded.has(rule.ruleId) ? " (degraded)" : ""}`,
+          );
+        });
+      const verdict = CollectorVerdictRecordSchema.safeParse(entry._verdict);
+      if (failedAssertions.length === 0 && verdict.success && verdict.data.verdict !== "healthy") {
+        const summary = nonEmpty(verdict.data.summary);
+        if (summary) failedAssertions.push(storedRuleText({ text: summary }));
+      }
+      const saved = nonEmpty(entry._assertionFailed);
+      if (failedAssertions.length === 0 && saved) failedAssertions.push(storedRuleText({ text: saved }));
+      const error = nonEmpty(collectorErrorOf(entry));
+      return {
+        id,
+        collectorId: typeof entry._collectorId === "string" ? entry._collectorId : id,
+        ok: error === null && failedAssertions.length === 0,
+        error,
+        failedAssertions,
+      };
     });
-  }
-  return out;
 }
 
 /** Pure. The evidence one run contributes to its slice's problem. */
@@ -179,6 +174,8 @@ export function buildHealthProblemEvidence({
   latencyMs,
   sourceLabel,
   result,
+  collectors = [],
+  target,
 }: {
   checkName: string;
   systemName: string;
@@ -189,6 +186,10 @@ export function buildHealthProblemEvidence({
   latencyMs: number | undefined;
   sourceLabel: string | undefined;
   result: Record<string, unknown> | undefined;
+  /** The check's items by name, with their result contracts (`envelopeCollectorsFor`). */
+  collectors?: ReadonlyArray<EnvelopeCollectorInfo>;
+  /** Where the check connects to: "orders-db:5432". */
+  target?: string;
 }): HealthCheckProblemEvidence {
   return {
     checkName,
@@ -199,8 +200,8 @@ export function buildHealthProblemEvidence({
     runAt: runAt.toISOString(),
     latencyMs: latencyMs ?? null,
     sourceLabel: sourceLabel ?? null,
-    failure: runStatus === "healthy" ? null : summarizeRunFailure({ result }),
-    collectors: collectorEvidence({ result }),
+    failure: runStatus === "healthy" ? null : summarizeRunFailure({ result, collectors, ...(target ? { target } : {}) }),
+    collectors: collectorEvidence({ result, collectors }),
   };
 }
 
@@ -286,6 +287,18 @@ export async function reportHealthCheckProblem({
         ),
       );
 
+    const target =
+      plan === "bad" && assignment
+        ? await checkTarget({
+            strategyId: assignment.strategyId,
+            config: assignment.strategyConfig,
+            strategyRegistry,
+          })
+        : undefined;
+    const collectors =
+      (plan === "bad" || runStatus !== "healthy") && collectorRegistry
+        ? await envelopeCollectorsFor({ entries: assignment?.collectors ?? [], result, collectorRegistry })
+        : [];
     const evidence = buildHealthProblemEvidence({
       checkName,
       systemName,
@@ -296,6 +309,8 @@ export async function reportHealthCheckProblem({
       latencyMs,
       sourceLabel,
       result,
+      collectors,
+      ...(target ? { target } : {}),
     });
     const report = {
       key,
@@ -317,14 +332,6 @@ export async function reportHealthCheckProblem({
           }
         : {}),
     } as const;
-    const target =
-      plan === "bad" && assignment
-        ? await checkTarget({
-            strategyId: assignment.strategyId,
-            config: assignment.strategyConfig,
-            strategyRegistry,
-          })
-        : undefined;
     // A clear keeps the story of the last bad report; the platform freezes it at close.
     await handle.report(
       plan === "bad"
@@ -338,13 +345,7 @@ export async function reportHealthCheckProblem({
               ...(runId ? { runId } : {}),
               run: result,
               ...(target ? { target } : {}),
-              collectors: collectorRegistry
-                ? await envelopeCollectorsFor({
-                    entries: assignment?.collectors ?? [],
-                    result,
-                    collectorRegistry,
-                  })
-                : [],
+              collectors,
               contributedLinks:
                 assignment && collectorRegistry
                   ? collectContributedLinks({

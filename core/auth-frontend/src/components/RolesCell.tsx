@@ -13,6 +13,7 @@ import {
   DialogTitle,
   FormError,
   Label,
+  SaveChangesButton,
   useConfirm,
 } from "@checkstack/ui";
 import { userFacingErrorText } from "@checkstack/common";
@@ -176,9 +177,7 @@ const EditRolesDialog: React.FC<{
           <DialogCancel onClick={onClose} disabled={saving}>
             Cancel
           </DialogCancel>
-          <Button onClick={() => void save()} disabled={saving || !changed}>
-            {saving ? "Saving..." : "Save changes"}
-          </Button>
+          <SaveChangesButton dirty={changed} pending={saving} onSave={() => void save()} />
         </DialogFooter>
       </DialogContent>
     </Dialog>

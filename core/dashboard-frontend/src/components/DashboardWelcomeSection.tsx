@@ -95,7 +95,7 @@ const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
           description: (
             <>
               This is Home. It lists only the systems that need attention
-              right now - everything healthy stays out of your way.
+              right now - everything that is up stays out of your way.
             </>
           ),
         }}
@@ -103,7 +103,7 @@ const HomeNotices: React.FC<{ placement: HomeNoticePlacement }> = ({
         description={
           <>
             This is Home. It lists only the systems that need attention right
-            now - everything healthy stays out of your way. To bring it to
+            now - everything that is up stays out of your way. To bring it to
             life, create a system in the <strong>Catalog</strong>,
             then attach a health check to it.
           </>

@@ -3,7 +3,7 @@ title: Logs, metrics and traces
 description: Search logs, metrics and traces across every stream you can read from one page under Explore, and turn a view into a dashboard query.
 ---
 
-The page at **Explore > Logs and metrics** (`/signals`) is where you investigate. It reads logs, metrics and traces across every stream you can read instead of one stream at a time, so you can follow a problem from an error log line to its trace without knowing which stream holds what. Stream setup (creating streams, tokens, severity rules, retention) stays under **Settings > Organization**; this page only reads.
+The page at **Explore > Logs, metrics and traces** (`/signals`) is where you investigate. It reads logs, metrics and traces across every stream you can read instead of one stream at a time, so you can follow a problem from an error log line to its trace without knowing which stream holds what. Stream setup (creating streams, tokens, severity rules, retention) stays under **Settings > Organization**; this page only reads.
 
 ## Tabs
 
@@ -54,7 +54,7 @@ Every filter is part of the URL. A link such as the one below opens the same vie
 Links elsewhere in the app open this page:
 
 - **View trace** on a log line, a health-check run or a metric exemplar opens the trace on the **Traces** tab, pinned to its stream and to a window around the trace, so an old trace still opens.
-- **Open in logs and metrics** next to the log lines of a trace opens the **Logs** tab filtered to that trace id.
+- **Open in logs, metrics and traces** next to the log lines of a trace opens the **Logs** tab filtered to that trace id.
 
 ## Open as query
 

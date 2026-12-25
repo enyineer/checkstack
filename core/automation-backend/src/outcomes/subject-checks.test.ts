@@ -45,6 +45,7 @@ const inMaintenance: StateOutcomeSpec<{ active: boolean }, { minMinutes: number 
   conditionLabel: "System is in maintenance",
   entityKind: entityKind("maint"),
   targetDimensions: ["systems", "groups", "environments"],
+  latestInstanceFor: async ({ systemId }) => systemId,
   params: new Versioned({
     version: 1,
     schema: z.object({

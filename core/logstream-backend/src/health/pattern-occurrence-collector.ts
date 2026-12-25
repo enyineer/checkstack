@@ -73,7 +73,7 @@ const patternOccurrenceConfigSchema = z.object({
         "the stream's Patterns tab, choose New pattern and paste a sample line. " +
         "It then appears here as (custom, not seen yet) and counts from the " +
         "first matching line. Add the assertion occurrenceCount equals 0 so " +
-        "the check turns unhealthy when the message appears.",
+        "the check goes down when the message appears.",
     ),
   // Stored in seconds (unchanged); edited as a duration. The 1m minimum is
   // MIN_WINDOW_SECONDS and the 24h maximum the window cap.

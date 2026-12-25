@@ -1,8 +1,8 @@
 import React from "react";
 import {
+  ANNOUNCEMENT_SEVERITY_LABELS,
   announcementSeverityToKind,
   type AnnouncementsWidgetDto,
-  type AnnouncementSeverity,
 } from "@checkstack/announcement-common";
 import {
   MarkdownBlock,
@@ -20,12 +20,6 @@ import type { StatusWidgetRendererProps } from "@checkstack/status-page-common";
  * public widget unable to leak internal data.
  */
 
-const SEVERITY_LABELS: Record<AnnouncementSeverity, string> = {
-  critical: "Critical",
-  warning: "Warning",
-  info: "Info",
-};
-
 export const StatusAnnouncementsWidget: React.FC<
   StatusWidgetRendererProps<AnnouncementsWidgetDto>
 > = ({ data, label }) => {
@@ -42,7 +36,7 @@ export const StatusAnnouncementsWidget: React.FC<
               <StatusBadge
                 size="sm"
                 status={announcementSeverityToKind({ severity: a.severity })}
-                label={SEVERITY_LABELS[a.severity]}
+                label={ANNOUNCEMENT_SEVERITY_LABELS[a.severity]}
               />
             </div>
             <div className="mt-2 text-sm text-muted-foreground">

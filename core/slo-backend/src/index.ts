@@ -346,6 +346,8 @@ export default createBackendPlugin({
           deps: {
             listObjectiveIdsBySystems: (systemIds) =>
               service.listObjectiveIdsBySystems(systemIds),
+            getBudgetEvaluations: (objectiveIds) =>
+              service.getBudgetEvaluations(objectiveIds),
           },
         });
         // Event-sourced history is NOT the live entity (§5): downtime events +

@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { RpcClient } from "@checkstack/backend-api";
 import { CatalogApi } from "@checkstack/catalog-common";
 import { resolveRoute } from "@checkstack/common";
-import { IncidentApi, incidentRoutes, pluginMetadata } from "@checkstack/incident-common";
+import { IncidentApi, incidentRoutes, incidentSeverityLabel, pluginMetadata } from "@checkstack/incident-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -24,13 +24,6 @@ const STATUS_WORD: Readonly<Record<string, string>> = {
   identified: "Identified",
   monitoring: "Monitoring",
   resolved: "Resolved",
-};
-
-/** The human word for an incident's severity. */
-const SEVERITY_WORD: Readonly<Record<string, string>> = {
-  minor: "Minor",
-  major: "Major",
-  critical: "Critical",
 };
 
 const incidentsSchema = z.object({
@@ -82,7 +75,7 @@ const incidentsWidget = defineEmbedWidget({
       .filter((incident) => incident.status !== "resolved")
       .map((incident) => ({
         title: incident.title,
-        severity: SEVERITY_WORD[incident.severity] ?? "Unknown",
+        severity: incidentSeverityLabel({ severity: incident.severity }),
         status: STATUS_WORD[incident.status] ?? "Open",
         at: new Date(incident.createdAt).toISOString(),
       }));
@@ -156,7 +149,7 @@ export async function resolveIncidentsOverview({
     active: sorted.length,
     incidents: sorted.slice(0, INCIDENTS_OVERVIEW_CAP).map((incident) => ({
       title: incident.title,
-      severity: SEVERITY_WORD[incident.severity] ?? "Unknown",
+      severity: incidentSeverityLabel({ severity: incident.severity }),
       status: STATUS_WORD[incident.status] ?? "Open",
       systems: incident.systemIds
         .filter((id) => allowed.has(id))

@@ -65,6 +65,7 @@ export {
 } from "./components/confirmActions.logic";
 export * from "./components/CancelButton";
 export * from "./components/SettingsSaveBar";
+export * from "./components/SaveChangesButton";
 export {
   CountPill,
   type CountPillProps,

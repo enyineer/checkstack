@@ -75,7 +75,7 @@ export const healthCheckProblem = defineProblemKind({
   id: "check-failing",
   label: "Health check failing",
   description:
-    "A health check is degraded or unhealthy on a system (and environment) after its failure thresholds were reached.",
+    "A health check is degraded or down on a system (and environment) because it failed too many times in a row.",
   icon: "HeartPulse",
   key: new Versioned({ version: 1, schema: HealthCheckProblemKeySchema }),
   evidence: new Versioned({ version: 1, schema: HealthCheckProblemEvidenceSchema }),

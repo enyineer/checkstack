@@ -64,7 +64,7 @@ export const oncallTourContribution = defineTourContribution({
               anchor: navAnchor(oncallRoutes.routes.schedules),
               route: oncallRoutes.routes.schedules,
               action: {
-                label: "New schedule",
+                label: "New on-call schedule",
                 gate: oncallContract.createSchedule,
                 href: resolveRoute(oncallRoutes.routes.scheduleCreate),
               },

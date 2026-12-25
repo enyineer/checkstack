@@ -13,6 +13,7 @@ const TEXT_KEYS = new Set([
   "ariaLabel",
   "cancelLabel",
   "caption",
+  "conditionLabel",
   "confirmLabel",
   "description",
   "emptyDescription",
@@ -39,6 +40,7 @@ const TEXT_KEYS = new Set([
   "submitLabel",
   "subtitle",
   "summary",
+  "symptom",
   "text",
   "title",
   "tooltip",
@@ -86,9 +88,15 @@ function literalsOf(node: ts.Node): ts.Node[] {
     return [...literalsOf(node.whenTrue), ...literalsOf(node.whenFalse)];
   }
   if (ts.isBinaryExpression(node)) {
-    return [...literalsOf(node.left), ...literalsOf(node.right)].filter(
-      () => node.operatorToken.kind !== ts.SyntaxKind.EqualsEqualsEqualsToken,
-    );
+    // `state !== "healthy"` compares with a value; it does not show it.
+    const { kind } = node.operatorToken;
+    if (
+      kind === ts.SyntaxKind.EqualsEqualsEqualsToken ||
+      kind === ts.SyntaxKind.ExclamationEqualsEqualsToken
+    ) {
+      return [];
+    }
+    return [...literalsOf(node.left), ...literalsOf(node.right)];
   }
   if (ts.isParenthesizedExpression(node) || ts.isJsxExpression(node)) {
     return node.expression ? literalsOf(node.expression) : [];
@@ -104,7 +112,19 @@ function textOf(node: ts.Node): string {
   return ts.isStringLiteralLike(node) ? node.text : "";
 }
 
-export function uiTextsIn({ file, source }: { file: string; source: string }): UiText[] {
+export function uiTextsIn({
+  file,
+  source,
+  everySentence = false,
+}: {
+  file: string;
+  source: string;
+  /**
+   * Read every string of two or more words too, whatever it is assigned to:
+   * a returned sentence, a value in a map of words, a notification body.
+   */
+  everySentence?: boolean;
+}): UiText[] {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   const found: UiText[] = [];
   const add = ({ node, text }: { node: ts.Node; text: string }) => {
@@ -122,6 +142,10 @@ export function uiTextsIn({ file, source }: { file: string; source: string }): U
   };
 
   const visit = (node: ts.Node, inMessages = false): void => {
+    if (everySentence && (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node))) {
+      const text = textOf(node).trim();
+      if (/^[^{}<>=]+$/.test(text) && /\s/.test(text)) add({ node, text });
+    }
     if (ts.isCallExpression(node)) {
       const name = node.expression.getText(tree);
       if (isToast(node)) {

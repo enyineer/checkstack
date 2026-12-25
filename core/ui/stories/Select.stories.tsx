@@ -102,3 +102,20 @@ export const WithDescriptions: Story = {
   ),
   play: pressToOpen({ name: "Role", role: "combobox" }),
 };
+
+/** `wrap`: a value that differs only at its end stays readable in a narrow column. */
+export const LongValueWraps: Story = {
+  render: () => (
+    <div className="w-40">
+      <Select defaultValue="ack">
+        <SelectTrigger wrap aria-label="What happens next">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="ack">Acknowledge - Acknowledged. Thank you.</SelectItem>
+          <SelectItem value="next">Escalate - Escalating to the next person.</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  ),
+};

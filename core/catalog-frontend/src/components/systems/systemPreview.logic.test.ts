@@ -12,7 +12,7 @@ describe("systemPreview.logic", () => {
   });
   test("every failing kind has a readable prefix", () => {
     expect(failingKindLabel({ kind: "slo" })).toBe("SLO");
-    expect(failingKindLabel({ kind: "stream" })).toBe("Logs and metrics");
+    expect(failingKindLabel({ kind: "stream" })).toBe("Logs, metrics and traces");
   });
   test("a failing item is named once, in the linked list", () => {
     const facts: BannerFact[] = [

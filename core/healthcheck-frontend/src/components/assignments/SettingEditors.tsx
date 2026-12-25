@@ -181,7 +181,7 @@ export function RecoveryEditor({
         />
       )}
       <p className="text-xs text-muted-foreground">
-        How long the check must stay healthy before its problem closes. Failing again in that time continues
+        How long the check must keep passing before its problem closes. Failing again in that time continues
         the same problem and notifies nobody.
       </p>
     </div>

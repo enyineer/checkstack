@@ -37,7 +37,7 @@ import {
 } from "@checkstack/healthcheck-http-common";
 import { secretEnvMappingSchema } from "@checkstack/secrets-common";
 import { httpTransportPlugin, type HttpTransportClient } from "./transport-client";
-import { runFlow } from "./flow-runner";
+import { FLOW_FAILURE_CLASS_LABELS, runFlow } from "./flow-runner";
 import { describeFlowField } from "./flow-labels";
 import { describeFlowResult } from "./flow-words";
 
@@ -162,7 +162,7 @@ const flowResultSchema = healthResultSchema({
   }).optional(),
   failureClass: healthResultString({
     "x-chart-type": "text",
-    "x-chart-label": "Failure class",
+    "x-chart-label": "Kind of failure",
     "x-anomaly-enabled": false,
   }).optional(),
   failureReason: healthResultString({
@@ -194,9 +194,10 @@ const baseContract = defineCollectorResult({
     totalMs: { label: "Flow duration", symptom: "took too long", kind: "duration", unit: "ms" },
     failedStep: { label: "Failed step", symptom: "failed at a step", kind: "string" },
     failureClass: {
-      label: "Failure class",
+      label: "Kind of failure",
       symptom: "failed in an unexpected way",
       kind: "string",
+      enumLabels: FLOW_FAILURE_CLASS_LABELS,
       description:
         "assertion, extract, transport, timeout or config: what stopped the flow.",
     },

@@ -197,7 +197,7 @@ const COMBOBOX_ANCHOR_ATTR: "data-combobox-anchor"
 
 ### CONFIRM_ACTIONS
 ```ts
-const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2858 sha1=de97b931f93c]
+const CONFIRM_ACTIONS: { readonly revoke: ActionWording; readonly remove: ActionWording; readonly replace: ActionWording; readonly disconnect: ActionWording; readonly uninstall: ActionWording; readonly cleanUp: ActionWording; readonly stopStoring: ActionWording; readonly signOut: ActionWording; readonly takeOffline: { readonly title: ({ name }: { name: string; }) => string; readonly button: () =>  ...[len=2998 sha1=34b5978c0e54]
 ```
 
 ### CancelButton
@@ -2115,6 +2115,16 @@ const STEP_SELECTED_CLASS: "border-primary ring-2 ring-primary/40"
 const STEP_VARIABLE_NAMESPACE: "steps"
 ```
 
+### SaveChangesButton
+```ts
+function SaveChangesButton({ dirty, pending, onSave, size, }: SaveChangesButtonProps): React.ReactElement
+```
+
+### SaveChangesButtonProps
+```ts
+interface SaveChangesButtonProps { dirty: boolean; pending?: boolean; onSave?: () => void; size?: "sm" | "md"; }
+```
+
 ### SchemaForm
 ```ts
 function SchemaForm<S extends z.ZodObject>({ form, value: givenValue, onValueChange, onSubmit, initialValue, onDiscard, serverErrors, keepExistingSecretFields, saveBar, idPrefix, pending, formId, card, requireChanges, className, optionsResolvers, ...shared }: SchemaFormProps<S>): React.ReactElement
@@ -2362,7 +2372,7 @@ const SelectSeparator: React.ForwardRefExoticComponent<PrimitiveBoxProps & React
 
 ### SelectTrigger
 ```ts
-const SelectTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & { controlSize?: ControlSize; } & React.RefAttributes<HTMLButtonElement>>
+const SelectTrigger: React.ForwardRefExoticComponent<PrimitiveButtonProps & { controlSize?: ControlSize; wrap?: boolean; } & React.RefAttributes<HTMLButtonElement>>
 ```
 
 ### SelectValue

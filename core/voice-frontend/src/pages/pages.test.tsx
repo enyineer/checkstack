@@ -187,9 +187,11 @@ describe("voice settings page", () => {
   const renderHome = ({
     rules,
     secretStored = false,
+    active = true,
   }: {
     rules: string[];
     secretStored?: boolean;
+    active?: boolean;
   }) =>
     renderPlugin({
       ui: <VoiceSettingsPage />,
@@ -203,7 +205,7 @@ describe("voice settings page", () => {
               {
                 id: "fake",
                 displayName: "Fake",
-                active: true,
+                active,
                 configured: true,
                 supportsTest: true,
                 usesPlatformSpeech: false,
@@ -258,6 +260,17 @@ describe("voice settings page", () => {
     await waitFor(() =>
       expect(stored.queryByPlaceholderText("••••••••")).not.toBeNull(),
     );
+  });
+
+  // Regression (fin/3): a new installation opened with the first provider of
+  // the list chosen, which in development was the fake one.
+  it("chooses no provider for the reader while none is active", async () => {
+    const view = await renderHome({ rules: [MANAGE, READ, OPERATE, PROVIDER], active: false });
+    expect(await view.findByText("No provider places calls yet. Choose one to set it up.")).toBeTruthy();
+    expect(view.getByRole("radio", { name: /Fake/ }).getAttribute("aria-checked")).toBe("false");
+    expect(view.queryByText("Password")).toBeNull();
+    fireEvent.click(view.getByRole("radio", { name: /Fake/ }));
+    await waitFor(() => expect(view.queryByText("Password")).not.toBeNull());
   });
 
   it("shows a reader the flows without New, Edit or Delete", async () => {

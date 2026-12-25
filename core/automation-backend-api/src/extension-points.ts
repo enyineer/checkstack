@@ -174,7 +174,7 @@ export const automationTemplateExtensionPoint =
 /**
  * Extension point for registering OUTCOMES: purpose-specific triggers (and,
  * for state outcomes, conditions) over a target of systems, e.g. "System
- * becomes unhealthy". A plugin may contribute outcomes over an entity kind it
+ * goes down". A plugin may contribute outcomes over an entity kind it
  * does not own. Outcomes whose `entityKind` is not registered are dropped
  * loudly in `afterPluginsReady`. Ids are qualified with the registering
  * plugin's id and are persisted (rename = alias, never delete).

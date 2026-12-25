@@ -143,7 +143,7 @@ export const CapabilityOutcomeSchema = z.object({
   conditionLabel: z
     .string()
     .optional()
-    .describe("Condition label, e.g. System is unhealthy (outcome_condition)."),
+    .describe("Condition label, e.g. System is down (outcome_condition)."),
   behaviors: z
     .array(z.string())
     .optional()

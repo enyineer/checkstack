@@ -5,7 +5,7 @@ import {
   makeOutcomeHarness,
   outcomeAutomation,
 } from "../dispatch/outcome-test-fixtures";
-import { buildMemberChange, explainOutcomeTrigger } from "./outcome-explain";
+import { buildMemberChanges, explainOutcomeTrigger } from "./outcome-explain";
 import { explainOutcomeFiring } from "./explain-run";
 
 type Harness = ReturnType<typeof makeOutcomeHarness>;
@@ -106,10 +106,10 @@ describe("explainOutcomeTrigger", () => {
   });
 });
 
-describe("buildMemberChange", () => {
+describe("buildMemberChanges", () => {
   const at = new Date("2026-01-01T10:00:00Z");
   it("reverts the fields of the latest change set into prev", () => {
-    const change = buildMemberChange({
+    const [change] = buildMemberChanges({
       kind: "health",
       instanceId: "s1",
       current: { systemId: "s1", status: "unhealthy" },
@@ -118,22 +118,40 @@ describe("buildMemberChange", () => {
         { field: "status", fromValue: "unknown", transitionedAt: new Date("2025-12-01T00:00:00Z") },
       ],
     });
-    expect(change.prev).toEqual({ systemId: "s1", status: "healthy" });
-    expect(change.next).toEqual({ systemId: "s1", status: "unhealthy" });
-    expect(change.changedFields).toEqual(["status"]);
-    expect(change.occurredAt).toBe(at.toISOString());
+    expect(change?.prev).toEqual({ systemId: "s1", status: "healthy" });
+    expect(change?.next).toEqual({ systemId: "s1", status: "unhealthy" });
+    expect(change?.changedFields).toEqual(["status"]);
+    expect(change?.occurredAt).toBe(at.toISOString());
+  });
+
+  it("walks back through every recorded change to the creation", () => {
+    const changes = buildMemberChanges({
+      kind: "incident",
+      instanceId: "i1",
+      current: { status: "resolved", severity: "major" },
+      transitions: [
+        { field: "status", fromValue: "fixing", transitionedAt: at },
+        { field: "status", fromValue: "investigating", transitionedAt: new Date("2025-12-01T00:00:00Z") },
+      ],
+    });
+    expect(changes.map((c) => [c.prev?.status, c.next?.status])).toEqual([
+      ["fixing", "resolved"],
+      ["investigating", "fixing"],
+      [undefined, "investigating"],
+    ]);
+    expect(changes.at(-1)?.prev).toBeNull();
   });
 
   it("without transitions the instance reads as just created", () => {
-    const change = buildMemberChange({
+    const [change] = buildMemberChanges({
       kind: "health",
       instanceId: "s1",
       current: { systemId: "s1", status: "healthy" },
       transitions: [],
       now: at,
     });
-    expect(change.prev).toBeNull();
-    expect(change.changedFields).toEqual(["systemId", "status"]);
+    expect(change?.prev).toBeNull();
+    expect(change?.changedFields).toEqual(["systemId", "status"]);
   });
 });
 

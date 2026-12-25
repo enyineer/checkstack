@@ -1,6 +1,7 @@
 import { requiredMessage } from "@checkstack/common";
 import {
   duplicateScopeCellIndexes,
+  type Dependency,
   type ImpactType,
 } from "@checkstack/dependency-common";
 
@@ -12,6 +13,38 @@ export interface ScopeCell {
   healthCheckId: string | null;
   environmentId: string | null;
   overrideImpactType: ImpactType;
+}
+
+/** What the form of an existing dependency edits. */
+export interface EdgeFields {
+  impactType: ImpactType;
+  transitive: boolean;
+  healthCheckRules: ScopeCell[];
+}
+
+/** The stored values of a dependency, as its form edits them. */
+export function storedEdgeFields({ dependency }: { dependency: Dependency }): EdgeFields {
+  return {
+    impactType: dependency.impactType,
+    transitive: dependency.transitive,
+    healthCheckRules:
+      dependency.healthCheckRules?.map(({ healthCheckId, environmentId, overrideImpactType }) => ({
+        healthCheckId,
+        environmentId,
+        overrideImpactType,
+      })) ?? [],
+  };
+}
+
+/** Whether the form differs from what is stored, so there is something to save. */
+export function edgeFormChanged({ dependency, form }: { dependency: Dependency; form: EdgeFields }): boolean {
+  const stored = storedEdgeFields({ dependency });
+  return (
+    form.impactType !== stored.impactType ||
+    form.transitive !== stored.transitive ||
+    JSON.stringify(form.healthCheckRules.map((r) => [r.healthCheckId, r.environmentId, r.overrideImpactType])) !==
+      JSON.stringify(stored.healthCheckRules.map((r) => [r.healthCheckId, r.environmentId, r.overrideImpactType]))
+  );
 }
 
 /** Sentinel option value for "any" in a scope row (Select items need a value). */

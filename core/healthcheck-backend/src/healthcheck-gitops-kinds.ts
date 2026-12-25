@@ -260,9 +260,9 @@ const systemHealthcheckExtensionSchema = z
         .int()
         .min(1)
         .optional()
-        .describe("Consecutive failures that make the system unhealthy (default 5 when only degradedThreshold is set). Omit both thresholds to follow the check's assignmentDefaults."),
+        .describe("Consecutive failures that take the system down (default 5 when only degradedThreshold is set). Omit both thresholds to follow the check's assignmentDefaults."),
       recoverySeconds: RecoverySecondsSchema.optional().describe(
-        "How long the check must stay healthy before its problem closes, in seconds (60 to 86400). null = Automatic (about two runs, between 2 and 30 minutes). Omit to follow the check's assignmentDefaults.",
+        "How long the check must keep passing before its problem closes, in seconds (60 to 86400). null = Automatic (about two runs, between 2 and 30 minutes). Omit to follow the check's assignmentDefaults.",
       ),
       satelliteIds: z
         .array(z.string())

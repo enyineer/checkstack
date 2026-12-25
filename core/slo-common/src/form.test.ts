@@ -51,10 +51,10 @@ describe("sloObjectiveForm", () => {
 
   test("summarizes the objective in one sentence (shared with the AI confirm card)", () => {
     expect(sloObjectiveSummary({ target: 99.9, windowDays: 30 })).toBe(
-      "99.9% of checks healthy over 30 days",
+      "Up 99.9% of the time over 30 days",
     );
     expect(sloObjectiveForm.summary?.(sloObjectiveForm.schema.parse({ systemId: "s", target: 99.5, windowDays: 7 }))).toBe(
-      "99.5% of checks healthy over 7 days",
+      "Up 99.5% of the time over 7 days",
     );
     expect(SLO_SUMMARY_TEMPLATE).toContain("{input.target}");
   });

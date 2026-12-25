@@ -29,6 +29,8 @@ function fakeDeps(since: Date | null = null): MaintenanceOutcomeDeps {
   return {
     listInProgressMaintenanceIdsForSystems: async (systemIds) =>
       systemIds.includes("sys-1") ? ["mnt-1"] : [],
+    latestMaintenanceIdForSystem: async ({ systemId, endedOnly }) =>
+      systemId === "sys-1" ? (endedOnly ? "mnt-ended" : "mnt-latest") : undefined,
     statusSince: async () => since,
   };
 }
@@ -43,7 +45,7 @@ describe("maintenance outcomes", () => {
 
   it("starts holds while in progress, ends holds once completed", () => {
     const starts = asState(createMaintenanceStartsOutcome(fakeDeps()));
-    const ends = asState(createMaintenanceEndsOutcome());
+    const ends = asState(createMaintenanceEndsOutcome(fakeDeps()));
     expect(starts.holds({ state: state(), params: undefined })).toBe(true);
     expect(starts.holds({ state: state({ status: "scheduled" }), params: undefined })).toBe(false);
     expect(ends.holds({ state: state({ status: "completed" }), params: undefined })).toBe(true);
@@ -55,6 +57,14 @@ describe("maintenance outcomes", () => {
     const outcome = asState(createMaintenanceStartsOutcome(fakeDeps()));
     expect(await outcome.instancesFor?.({ systemIds: ["sys-1"] })).toEqual(["mnt-1"]);
     expect(await outcome.instancesFor?.({ systemIds: ["sys-2"] })).toEqual([]);
+  });
+
+  it("a picked system is checked with a window, never with its own id", async () => {
+    const starts = createMaintenanceStartsOutcome(fakeDeps());
+    const ends = createMaintenanceEndsOutcome(fakeDeps());
+    expect(await starts.latestInstanceFor({ systemId: "sys-1" })).toBe("mnt-latest");
+    expect(await ends.latestInstanceFor({ systemId: "sys-1" })).toBe("mnt-ended");
+    expect(await ends.latestInstanceFor({ systemId: "sys-2" })).toBeUndefined();
   });
 
   it("heldSince uses the status transition, else the window start", async () => {

@@ -1,3 +1,4 @@
+import type { DescribedPath } from "./ResultTree";
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { childJsonPath, type ResultEnvelope, type ResultRuleOutcome, type ResultSection } from "@checkstack/common";
 import { Keyboard } from "lucide-react";
@@ -146,9 +147,13 @@ export function ResultViewer({
     [compareTo, result, xmlReady],
   );
   const assertableLabels = useMemo(() => {
-    const map = new Map<string, { label?: string; unit?: string }>();
+    const map = new Map<string, DescribedPath>();
     for (const field of result.assertable ?? []) {
-      map.set(`${field.sectionId ?? ""}|${childJsonPath({ parent: "$", key: field.field })}`, { label: field.label, unit: field.unit });
+      map.set(`${field.sectionId ?? ""}|${childJsonPath({ parent: "$", key: field.field })}`, {
+        label: field.label,
+        unit: field.unit,
+        ...(field.enumLabels ? { enumLabels: field.enumLabels } : {}),
+      });
     }
     return map;
   }, [result.assertable]);
@@ -386,7 +391,7 @@ function StandardSections({
   setActiveSection: (id: string) => void;
   highlightIndex: Map<string, Map<string, ResultHighlight>>;
   sectionRefs: Map<string, SectionViewHandle | null>;
-  describe: (sectionId: string, path: string) => { label?: string; unit?: string } | undefined;
+  describe: (sectionId: string, path: string) => DescribedPath | undefined;
 }) {
   if (result.sections.length === 0) return null;
   const entries = groupImageSections({ sections: result.sections });
@@ -461,7 +466,7 @@ function SectionView({
   raw: boolean;
   highlights?: ReadonlyMap<string, ResultHighlight>;
   handleRef: (handle: SectionViewHandle | null) => void;
-  describe: (path: string) => { label?: string; unit?: string } | undefined;
+  describe: (path: string) => DescribedPath | undefined;
 }) {
   switch (section.kind) {
     case "body": {

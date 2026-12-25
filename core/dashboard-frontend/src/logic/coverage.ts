@@ -75,7 +75,7 @@ export function allClearWording({
     badge: scope === "visible" ? "No problems found" : "All clear",
     sentence:
       scope === "visible"
-        ? `All ${systemsCount} ${systems} you can see are healthy.`
-        : `All ${systemsCount} ${systems} are healthy. Nothing needs your attention right now.`,
+        ? `All ${systemsCount} ${systems} you can see are up.`
+        : `All ${systemsCount} ${systems} are up. Nothing needs your attention right now.`,
   };
 }

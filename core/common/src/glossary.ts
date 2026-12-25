@@ -23,7 +23,7 @@ export interface GlossaryEntry {
 
 export const GLOSSARY = [
   // Things
-  { use: "Needs attention, Logs and metrics, or Possible anomalies", not: ["signal"] },
+  { use: "Needs attention, Logs, metrics and traces, or Possible anomalies", not: ["signal"] },
   { use: "Check item", not: ["collector"] },
   {
     use: "Check type, Sign-in method or Delivery channel",
@@ -58,6 +58,7 @@ export const GLOSSARY = [
   { use: "Run", not: ["execution"] },
   { use: "links", not: ["hotlink"] },
   // States
+  { use: "STATUS_WORD (Up, Down) or RESULT_VERDICT_WORD (Passed, Failed)", not: ["healthy", "unhealthy"] },
   { use: "RESULT_VERDICT_WORD.transportFailure (Could not complete)", not: ["transport failure"] },
   { use: "On and off, keeps failing, keeps coming back", not: ["flap", "flapped", "flapping"] },
   { use: "Being handled, Alex is handling it", not: ["acked", "acknowledgement", "acknowledgment"] },

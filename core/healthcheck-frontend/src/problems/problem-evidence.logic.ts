@@ -1,4 +1,4 @@
-import type { HealthCheckProblemEvidence } from "@checkstack/healthcheck-common";
+import { storedRuleText, type HealthCheckProblemEvidence } from "@checkstack/healthcheck-common";
 
 /** One collector row: the transport error first, then failed assertions. */
 export interface EvidenceCollectorRow {
@@ -20,7 +20,7 @@ export function evidenceCollectorRows({
     id: collector.id,
     collectorId: collector.collectorId,
     ok: collector.ok,
-    lines: [...(collector.error ? [collector.error] : []), ...collector.failedAssertions],
+    lines: [...(collector.error ? [collector.error] : []), ...collector.failedAssertions.map((text) => storedRuleText({ text }))],
   }));
   // Several entries of one collector (five metric checks) read alike, so they
   // are numbered in the order the run reported them: "Metric window #2".

@@ -191,6 +191,28 @@ describe("summarizeOnCall", () => {
     );
   });
 
+  // Regression (fin/7): "Alert Ada? If nobody answers, Ada, Bo and Cy are next."
+  test("the question says who is alerted again and who is new in the next step", () => {
+    const next = (first: string[], second: string[]) =>
+      alertQuestion({
+        plan: {
+          steps: [
+            { step: 1, afterMinutes: 0, names: first },
+            { step: 2, afterMinutes: 5, names: second },
+          ],
+          skipped: [],
+        },
+        systemName: "api",
+      })?.next;
+    expect(next(["Ada"], ["Ada", "Bo", "Cy"])).toBe(
+      "If nobody answers in 5 minutes, Ada is alerted again, together with Bo and Cy.",
+    );
+    expect(next(["Ada", "Bo"], ["Cy", "Bo", "Ada"])).toBe(
+      "If nobody answers in 5 minutes, Bo and Ada are alerted again, together with Cy.",
+    );
+    expect(next(["Ada"], ["Bo", "Cy"])).toBe("If nobody answers in 5 minutes, Bo and Cy are next.");
+  });
+
   test("the question names the person, the system and who is next (BC-5)", () => {
     expect(
       alertQuestion({

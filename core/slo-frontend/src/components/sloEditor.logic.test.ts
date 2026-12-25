@@ -173,7 +173,7 @@ describe("summaries", () => {
 
   test("sloTargetSummary states the promise and what it allows", () => {
     expect(sloTargetSummary({ value: { target: 99.9, windowDays: 30 } })).toBe(
-      "99.9% of checks healthy over 30 days, about 43 minutes of downtime allowed",
+      "Up 99.9% of the time over 30 days, about 43 minutes of downtime allowed",
     );
     expect(sloTargetSummary({ value: {} })).toBe("No target set");
   });

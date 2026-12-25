@@ -1,4 +1,4 @@
-import { resolveRoute, worstStatus, type StatusKind } from "@checkstack/common";
+import { resolveRoute, STATUS_WORD, worstStatus, type StatusKind } from "@checkstack/common";
 import type {
   SystemActivityItem,
   SystemFailingItem,
@@ -11,7 +11,6 @@ import {
 } from "@checkstack/healthcheck-common";
 import { describeConfigChange } from "../config-change-log";
 import type { ConfigChangeRow } from "../config-change-log";
-import { summarizeRunFailure } from "../run-failure-summary";
 import { HEALTHCHECK_HUB_SOURCE_ID } from "./source-id";
 
 type RunStatus = "healthy" | "degraded" | "unhealthy";
@@ -45,7 +44,8 @@ export interface LatestTransition {
 /** Newest non-healthy run per failing configuration. */
 export interface FailingRun {
   configurationId: string;
-  result: Record<string, unknown> | null;
+  /** Why it failed, in one line (`summarizeRunFailure`). */
+  reason: string | null;
   timestamp: Date;
 }
 
@@ -176,7 +176,7 @@ export function buildHealthcheckSituation({
         slices.length > 0
           ? { failing: failingSlices.length, total: slices.length, labels }
           : null,
-      lastResult: run ? summarizeRunFailure({ result: run.result }) : null,
+      lastResult: run?.reason ?? null,
       lastResultAt: run?.timestamp ?? null,
       href: checkHref({ systemId, configurationId: check.configurationId }),
     });
@@ -206,11 +206,10 @@ export function buildHealthcheckSituation({
   };
 }
 
-const STATUS_WORD: Record<RunStatus, string> = {
-  healthy: "healthy",
-  degraded: "degraded",
-  unhealthy: "down",
-};
+/** The state word the pages show ("Up", "Down"), inside a sentence. */
+function statusWord(status: RunStatus): string {
+  return STATUS_WORD[toKind(status)].toLowerCase();
+}
 
 export interface TransitionRow {
   id: string;
@@ -246,8 +245,8 @@ export function buildHealthcheckActivity({
     kind: "status",
     at: row.transitionedAt,
     title: row.fromStatus
-      ? `Health ${STATUS_WORD[row.fromStatus]} to ${STATUS_WORD[row.toStatus]} (${row.configurationName})`
-      : `Health ${STATUS_WORD[row.toStatus]} (${row.configurationName})`,
+      ? `${row.configurationName} went from ${statusWord(row.fromStatus)} to ${statusWord(row.toStatus)}`
+      : `${row.configurationName} is ${statusWord(row.toStatus)}`,
     status: toKind(row.toStatus),
     actor: null,
     href: checkHref({ systemId, configurationId: row.configurationId }),

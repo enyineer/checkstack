@@ -1,3 +1,4 @@
+import { ANNOUNCEMENT_SEVERITY_LABELS } from "@checkstack/announcement-common";
 import { requiredMessage } from "@checkstack/common";
 import type {
   Announcement,
@@ -215,16 +216,10 @@ export const VISIBILITY_CHOICES: ReadonlyArray<{
   },
 ];
 
-const SEVERITY_WORDS: Record<AnnouncementSeverity, string> = {
-  info: "Info",
-  warning: "Warning",
-  critical: "Critical",
-};
-
 /** "Warning: Planned upgrade" / "No title yet". */
 export function messageSummary({ draft }: { draft: AnnouncementDraft }): string {
   const title = draft.title.trim();
-  return title === "" ? "No title yet" : `${SEVERITY_WORDS[draft.severity]}: ${title}`;
+  return title === "" ? "No title yet" : `${ANNOUNCEMENT_SEVERITY_LABELS[draft.severity]}: ${title}`;
 }
 
 /** "Banner and Home, for everyone". */

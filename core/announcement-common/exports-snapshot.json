@@ -4,6 +4,7 @@
   "entryPoints": {
     ".": {
       "ANNOUNCEMENTS_WIDGET_ID": "const",
+      "ANNOUNCEMENT_SEVERITY_LABELS": "const",
       "ANNOUNCEMENT_UPDATED": "const",
       "Announcement": "type",
       "AnnouncementApi": "const",

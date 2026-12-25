@@ -2,7 +2,7 @@ import { describe, expect, it } from "bun:test";
 import { createMockLogger } from "@checkstack/test-utils-backend";
 import { createEntityKindRegistry } from "../kind-registry";
 import { createProviderTypeRegistry } from "../provider-types";
-import { createSyncWorker } from "./sync-worker";
+import { createSyncWorker, nameSyncSchedules } from "./sync-worker";
 import type { SyncLocks } from "./sync-locks";
 
 /**
@@ -107,5 +107,23 @@ describe("GitOps sync worker: one sync per provider at a time", () => {
     await locks.tryAcquireProvider({ providerId: "p1" });
     await run({ worker, providerId: "p2" });
     expect(state.lookups).toBe(1);
+  });
+});
+
+// Regression (fin/9): two "Sync from Git" schedules could not be told apart.
+describe("nameSyncSchedules", () => {
+  it("names the repository, and the path when two providers read the same one", () => {
+    const names = nameSyncSchedules({
+      providers: [
+        { id: "p1", target: "acme/platform", pathPattern: "systems/**" },
+        { id: "p2", target: "acme/platform", pathPattern: "checks/**" },
+        { id: "p3", target: "acme/shop", pathPattern: ".checkstack/**" },
+      ],
+    });
+    expect([...names]).toEqual([
+      ["gitops-sync-p1", "acme/platform (systems/**)"],
+      ["gitops-sync-p2", "acme/platform (checks/**)"],
+      ["gitops-sync-p3", "acme/shop"],
+    ]);
   });
 });

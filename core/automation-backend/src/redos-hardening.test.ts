@@ -57,8 +57,8 @@ describe("extractTemplateSpans", () => {
 describe("outcome summary predicate", () => {
   it("drops the leading 'System' from a label", () => {
     expect(
-      outcomeTriggerSentence({ label: "System becomes unhealthy", behavior: "each", targetText: "prod" }),
-    ).toBe("When any system in prod becomes unhealthy");
+      outcomeTriggerSentence({ label: "System goes down", behavior: "each", targetText: "prod" }),
+    ).toBe("When any system in prod goes down");
     expect(
       outcomeTriggerSentence({ label: "  system \n recovers ", behavior: "all", targetText: "prod" }),
     ).toBe("When every system in prod recover");

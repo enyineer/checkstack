@@ -24,7 +24,7 @@ export const metricstreamTourContribution = defineTourContribution({
       {
         id: "search",
         title: "Search metrics",
-        text: "Open Explore, Logs and metrics, and pick Metrics. The environment and the time you choose stay when you switch to another tab.",
+        text: "Open Explore > Logs, metrics and traces, and pick Metrics. The environment and the time you choose stay when you switch to another tab.",
         anchor: navAnchor(telemetryRoutes.routes.signals),
         route: telemetryRoutes.routes.signals,
       },

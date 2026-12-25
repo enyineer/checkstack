@@ -20,6 +20,7 @@ import {
   SettingsSection,
   QueryErrorState,
   useFormErrors,
+  SaveChangesButton,
   FormError,
 } from "@checkstack/ui";
 import { useSettingsSectionShown } from "@checkstack/frontend-api";
@@ -266,9 +267,7 @@ export const ProfilePage = () => {
                   )}
               </div>
               <div className="flex justify-end">
-                <Button type="submit" disabled={loading || !hasChanges}>
-                  {loading ? "Saving..." : "Save changes"}
-                </Button>
+                <SaveChangesButton dirty={hasChanges} pending={loading} />
               </div>
             </form>
             )}

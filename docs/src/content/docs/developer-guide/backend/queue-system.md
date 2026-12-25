@@ -199,6 +199,18 @@ await reconcileRecurringJobs({
 });
 ```
 
+Name the schedules, or Settings > Queue and cache shows one identical line per source. `nameSchedules` on the worker answers with what each schedule works on, and the list shows "Fetch metrics: Checkout API". It is called for the schedules on screen, so read the names in one query:
+
+```ts
+const pulls = env.registerWorker({
+  ...pullWorker,
+  payload: PullSchema,
+  nameSchedules: async () =>
+    new Map((await listSources()).map(({ id, name }) => [`pull:${id}`, name])),
+  handler,
+});
+```
+
 Scheduling an id again with the same interval updates its data and keeps the time of the next run. Never cancel a schedule when your instance shuts down: it belongs to the cluster.
 
 ## Guarantees

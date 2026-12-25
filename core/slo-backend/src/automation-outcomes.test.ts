@@ -30,6 +30,11 @@ const deps: SloOutcomeDeps = {
         .filter((id) => id !== "sys-none")
         .map((id) => [id, [`${id}-obj-a`, `${id}-obj-b`]]),
     ),
+  getBudgetEvaluations: async () =>
+    new Map([
+      ["sys-1-obj-a", { budgetRemainingPercent: 80 }],
+      ["sys-1-obj-b", { budgetRemainingPercent: 12 }],
+    ]),
 };
 
 describe("slo outcomes", () => {
@@ -59,6 +64,12 @@ describe("slo outcomes", () => {
     expect(
       await outcome.instancesFor?.({ systemIds: ["sys-1", "sys-none"] }),
     ).toEqual(["sys-1-obj-a", "sys-1-obj-b"]);
+  });
+
+  it("a picked system is checked with its SLO that has the least left", async () => {
+    const outcome = createErrorBudgetBelowOutcome(deps);
+    expect(await outcome.latestInstanceFor({ systemId: "sys-1" })).toBe("sys-1-obj-b");
+    expect(await outcome.latestInstanceFor({ systemId: "sys-none" })).toBeUndefined();
   });
 
   it("registers through the outcome extension point and survives validation", () => {

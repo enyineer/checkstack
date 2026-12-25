@@ -90,12 +90,14 @@ export default [checkstack.configs.recommended];
 | `bordered-surface` | a rounded, bordered, opaque, padded `div`-like box |
 | `unmarked-link` | a class string with `text-primary` and an underline, or `text-link` that is underlined only on hover |
 | `raw-enum-text` | `.replace("_", " ")` and `.replaceAll("_", " ")`: a stored value shown as text |
+| `raw-severity` | a stored severity shown as it is stored (`{incident.severity}`); use the label function of the plugin that owns it |
 | `break-all` | `break-all`; it splits words that would fit on the next line |
 | `disclosure-without-chevron` | a `triggerProps` button in a file that draws no chevron |
 | `local-back-link` | a component named `BackLink`, or a `Link` that wraps `ArrowLeft` |
 | `raw-action-icon` | `Trash`, `Trash2`, `Pencil`, `Edit` and their variants imported from `lucide-react` |
 | `small-text` | text below 12px: `text-[11px]`, `fontSize={10}` |
 | `raw-cancel` | a button whose only word is "Cancel" |
+| `raw-save-changes` | a hand-written "Save changes" button, or a `SaveChangesButton` whose `dirty` is a constant. The button of an edit dialog is off until something changed |
 | `save-words` | a save button with words of its own ("Save limit"), or `saveLabel` |
 | `raw-link-class` | `text-link` with an underline in a class string; use `linkClass` |
 | `raw-alert-icon` | an icon as the first child of `Alert` |

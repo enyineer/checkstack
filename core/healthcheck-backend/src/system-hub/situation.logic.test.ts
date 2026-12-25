@@ -96,7 +96,7 @@ describe("buildHealthcheckSituation", () => {
       failingRuns: [
         {
           configurationId: "cfg-1",
-          result: { error: "connect ECONNREFUSED" },
+          reason: "connection refused",
           timestamp: t(12),
         },
       ],
@@ -258,7 +258,7 @@ describe("buildHealthcheckActivity", () => {
         sourceId: "healthcheck",
         kind: "status",
         at: t(5),
-        title: "Health healthy to down (API)",
+        title: "API went from up to down",
         status: "down",
         actor: null,
         href: "/health-checks/cfg-1/systems/sys-1",

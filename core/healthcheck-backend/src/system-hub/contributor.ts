@@ -4,7 +4,8 @@ import {
   defineSystemHubChangeHook,
   type SystemHubContributor,
 } from "@checkstack/catalog-backend-api";
-import { healthCheckAccess } from "@checkstack/healthcheck-common";
+import { healthCheckAccess, type RunExplanation } from "@checkstack/healthcheck-common";
+import { summarizeRunFailure } from "../run-failure-summary";
 import * as schema from "../schema";
 import { listConfigChangesForSystem } from "../config-change-log";
 import { healthCheckHooks } from "@checkstack/healthcheck-backend-api";
@@ -31,11 +32,16 @@ import { HEALTHCHECK_HUB_SOURCE_ID } from "./source-id";
 export function createHealthcheckHubContributor({
   db,
   getSystemHealthOverview,
+  explainRuns,
 }: {
   db: SafeDatabase<typeof schema>;
   getSystemHealthOverview: (
     systemId: string,
   ) => Promise<{ checks: OverviewCheck[] }>;
+  /** Why each run failed, by its check's current settings (`withRunExplanations`). */
+  explainRuns: <TRun extends { configurationId: string; result: Record<string, unknown> }>(
+    runs: ReadonlyArray<TRun>,
+  ) => Promise<Array<TRun & { explanation: RunExplanation }>>;
 }): SystemHubContributor {
   return {
     id: HEALTHCHECK_HUB_SOURCE_ID,
@@ -81,6 +87,10 @@ export function createHealthcheckHubContributor({
               )
               .orderBy(runs.configurationId, desc(runs.timestamp));
 
+      const explained = await explainRuns(
+        failingRuns.map((run) => ({ ...run, result: run.result ?? {} })),
+      );
+
       return {
         accessible: true,
         value: buildHealthcheckSituation({
@@ -88,9 +98,10 @@ export function createHealthcheckHubContributor({
           environmentId,
           checks,
           transitions: latestTransitions,
-          failingRuns: failingRuns.map((run) => ({
-            ...run,
-            result: run.result ?? null,
+          failingRuns: explained.map(({ configurationId, timestamp, result, explanation }) => ({
+            configurationId,
+            timestamp,
+            reason: summarizeRunFailure({ result, explanation }),
           })),
         }),
       };

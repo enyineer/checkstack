@@ -8,7 +8,7 @@
  * so there is no template that only notifies about an incident.
  *
  * The auto-incident templates react to the health-check plugin's outcomes
- * ("System becomes unhealthy"). They name those ids as strings (this plugin
+ * ("System goes down"). They name those ids as strings (this plugin
  * does not depend on the health-check plugin); the automation backend
  * withholds them at boot on an instance without it, and
  * `scripts/automation-templates.test.ts` validates them against the real

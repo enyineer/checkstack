@@ -23,6 +23,11 @@ interface Exception {
 
 const EXCEPTIONS: readonly Exception[] = [
   {
+    file: "core/healthcheck-backend/src/ai/assignment-options-validation.ts",
+    words: ["unhealthy"],
+    reason: "An error for the AI model about a field that is called `unhealthy` in the API.",
+  },
+  {
     file: "core/backend-api/src/contract-validation.ts",
     words: ["access rule", "resource", "schema"],
     reason: "Errors for the author of a plugin at start; they name the parts of the plugin API.",

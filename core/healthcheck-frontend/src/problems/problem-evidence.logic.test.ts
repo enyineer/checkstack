@@ -41,7 +41,7 @@ describe("health-check problem evidence", () => {
         id: "b",
         collectorId: "x.http",
         ok: false,
-        lines: ["timeout", "statusCode equals 200, got 503"],
+        lines: ["timeout", "Status code 503, expected 200"],
       },
       { id: "a", collectorId: "x.tls", ok: true, lines: [] },
     ]);

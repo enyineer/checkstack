@@ -107,7 +107,7 @@ const SLO_STORY_OBJECTIVE_KIND: "objective"
 
 ### SLO_SUMMARY_TEMPLATE
 ```ts
-const SLO_SUMMARY_TEMPLATE: "{input.target}% of checks healthy over {input.windowDays} days"
+const SLO_SUMMARY_TEMPLATE: "Up {input.target}% of the time over {input.windowDays} days"
 ```
 
 ### SLO_TIER_LABEL

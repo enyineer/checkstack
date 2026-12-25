@@ -767,7 +767,7 @@ type WorkOutcome = void | "stale";
 
 ### WorkerDefinition
 ```ts
-interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<WorkOutcome>; }
+interface WorkerDefinition<T> extends WorkerSpec { payload: z.ZodType<T>; nameSchedules?: NameSchedules; handler: (args: { data: T; job: QueueJob<T>; }) => Promise<WorkOutcome>; }
 ```
 
 ### WorkerHandle

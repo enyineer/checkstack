@@ -227,6 +227,7 @@ describe("defineOutcome typing", () => {
       domain: "typing",
       label: "Typing open",
       targetDimensions: ["systems"],
+      latestInstanceFor: async ({ systemId }) => systemId,
       params: new Versioned({ version: 1, schema: paramsSchema }),
       anchor: ({ state }) => ({ systemIds: state.systemIds }),
       holds: ({ state, params }) => params.onlyOpen && state.status === "open",
@@ -244,6 +245,7 @@ describe("defineOutcome typing", () => {
       domain: "typing",
       label: "Typing wrong",
       targetDimensions: ["systems"],
+      latestInstanceFor: async ({ systemId }) => systemId,
       anchor: ({ state }) => ({ systemIds: state.systemIds }),
       // @ts-expect-error -- `severity` is not in the entity state
       holds: ({ state }) => state.severity === "critical",
@@ -259,6 +261,7 @@ describe("defineOutcome typing", () => {
       domain: "typing",
       label: "Typing event wrong",
       targetDimensions: ["systems"],
+      latestInstanceFor: async ({ systemId }) => systemId,
       anchor: ({ state }) => ({ systemIds: state.systemIds }),
       // @ts-expect-error -- `severity` is not in the entity state
       matches: ({ changed }) => changed.next?.severity === "critical",
@@ -274,6 +277,7 @@ describe("defineOutcome typing", () => {
       domain: "typing",
       label: "Typing parse",
       targetDimensions: ["systems"],
+      latestInstanceFor: async ({ systemId }) => systemId,
       anchor: ({ state }) => ({ systemIds: state.systemIds }),
       holds: ({ state }) => state.status === "open",
     });

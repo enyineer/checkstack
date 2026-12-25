@@ -54,7 +54,7 @@ On **Secrets**, the **Used by** column names the health checks, automations, int
 | Script packages | `/settings/script-packages` | npm packages scripts may import, and **Script safety**: what scripts may reach, see and use on the servers |
 | Storage | `/settings/storage` | Where Checkstack keeps files: the place for small and for large files (PostgreSQL, a local folder or S3-compatible storage), a connection test, usage per feature, moving files and clean-up. See [Choose where Checkstack stores files](/checkstack/user-guide/guides/configure-storage/) |
 | Search statistics | `/settings/findability` | Which searches find nothing and which pages are hard to reach. Off by default (see [Search statistics](/checkstack/user-guide/reference/findability-telemetry/)) |
-| Health check settings | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Stay quiet when a system improves but is not yet healthy**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
+| Health check settings | `/settings/health-checks` | Defaults every health check uses unless it sets its own: the notification default (**Stay quiet when a system improves but is not up yet**, saved as soon as you switch it), and the built-in status thresholds and run history retention, shown read-only |
 
 ## Installation
 

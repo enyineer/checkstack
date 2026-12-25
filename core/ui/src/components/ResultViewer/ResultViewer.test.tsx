@@ -99,7 +99,35 @@ describe("ResultViewer", () => {
     expect(items.filter((item) => item.tabIndex === 0)).toHaveLength(1);
   });
 
-  it("leads a labeled field with its label and keeps the key secondary", () => {
+  it("names an enum value and wraps a long text, with no stored key in sight", () => {
+    const long = `Log in: ${"no route to the host ".repeat(8)}`.trim();
+    const result: ResultEnvelope = {
+      verdict: "failed",
+      summary: "Could not connect",
+      sections: [
+        {
+          kind: "value" as const,
+          id: "metrics",
+          label: "Metrics",
+          value: { failureClass: "transport", failureReason: long },
+        },
+      ],
+      assertable: [
+        { field: "failureClass", label: "Kind of failure", symptom: "failed", kind: "string" as const, enumLabels: { transport: "Could not connect" }, sectionId: "metrics" },
+        { field: "failureReason", label: "Failure reason", symptom: "failed", kind: "string" as const, sectionId: "metrics" },
+      ],
+    };
+    const { getAllByRole } = render(<ResultViewer result={result} />);
+    const row = (path: string) => getAllByRole("treeitem").find((item) => item.dataset.path === path)!;
+    expect(row("$.failureClass").textContent).toBe("Kind of failure: Could not connect");
+    const reason = row("$.failureReason");
+    expect(reason.textContent).not.toContain("failureReason");
+    // `whitespace-pre` on the row cut every long value at the edge of the card.
+    expect(reason.className).not.toMatch(/whitespace-pre(?!-)/);
+    expect(reason.querySelector(".whitespace-pre-wrap")).not.toBeNull();
+  });
+
+  it("leads a labeled field with its label, without the stored key", () => {
     // Regression: rows read "statusCode (Status code)", camelCase first.
     const metrics: ResultEnvelope = {
       verdict: "passed",
@@ -111,7 +139,7 @@ describe("ResultViewer", () => {
     };
     const { getAllByRole } = render(<ResultViewer result={metrics} />);
     const row = getAllByRole("treeitem").find((item) => item.dataset.path === "$.statusCode")!;
-    expect(row.textContent).toMatch(/^Status code\s*\(statusCode\): 200$/);
+    expect(row.textContent).toBe("Status code: 200");
   });
 
   it("collapses and expands with the arrow keys", () => {

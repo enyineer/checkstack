@@ -15,7 +15,7 @@ The sidebar has six areas and **Settings** at the bottom. Settings has three gro
 | **Systems** | Systems, Dependency map, Groups, Environments |
 | **Monitors** | Health checks, SLOs, Anomalies |
 | **Incidents** | Incidents, Maintenance, Status pages |
-| **Explore** | Dashboards, Logs and metrics |
+| **Explore** | Dashboards; Logs, metrics and traces |
 | **Automations** | Automations, Assistant memory, Assistant skills |
 | **Settings > Personal** | Profile, Notification settings, Appearance, API tokens, Developer tools |
 | **Settings > Organization** | Teams and access, Sign-in, Announcements, Notification routing, Secrets, Integrations, GitOps, Telemetry, Wall links |
@@ -39,7 +39,7 @@ The old sidebar had the groups **Workspace**, **Reliability**, **Automation**, *
 | Reliability: Health checks, SLOs | **Monitors** |
 | Reliability: Incidents, Maintenances | **Incidents** |
 | Reliability: Satellites | **Settings > Platform > Satellites** |
-| Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Logs and metrics**. Stream setup: **Settings > Organization > Telemetry** |
+| Reliability: Log streams, Metric streams, Trace streams, Sources | Searching: **Explore > Logs, metrics and traces**. Stream setup: **Settings > Organization > Telemetry** |
 | Automation: Automations | **Automations** |
 | Settings: Auth settings, Teams | **Settings > Organization > Teams and access** and **Sign-in** |
 | Settings: Notification settings, Subscriptions | **Settings > Personal > Notification settings** (Subscriptions is now the **Following** section) |
@@ -106,7 +106,7 @@ Published status pages keep their public addresses (`/statuspage/view/<slug>` an
 /tracestream/<streamId>   ->  /signals/traces/streams/<streamId>
 ```
 
-**Logs and metrics** (`/signals`) is new: one page that searches logs, metrics and traces across every stream you can read. See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/). Dashboards keep their addresses (`/dashboards`, `/dashboards/<id>`, and the public `/dashboards/public/<id>`).
+**Logs, metrics and traces** (`/signals`) is new: one page that searches logs, metrics and traces across every stream you can read. See [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/). Dashboards keep their addresses (`/dashboards`, `/dashboards/<id>`, and the public `/dashboards/public/<id>`).
 
 ## Automations
 

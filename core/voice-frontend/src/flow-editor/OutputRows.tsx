@@ -41,14 +41,15 @@ export function OutputRows({
   }
   return (
     <ul
-      className={cn("space-y-2", className)}
+      // The room of the list decides, not the screen: the inspector is narrow too.
+      className={cn("@container space-y-3", className)}
       aria-label={`What happens after ${nodeLabelOf({ graph, id: node.id, locale, nodeTypes })}`}
     >
       {rows.map((row) => (
         <li
           key={row.port}
           data-testid={`output-${node.id}-${row.port}`}
-          className="grid grid-cols-[6.5rem_minmax(0,1fr)] items-center gap-x-2 gap-y-1"
+          className="grid grid-cols-[minmax(0,1fr)] items-center @[24rem]:grid-cols-[6.5rem_minmax(0,1fr)] gap-x-2 gap-y-1"
         >
           <span
             className={cn(
@@ -73,7 +74,7 @@ export function OutputRows({
             onChoose={(choice) => onChoose({ port: row.port, choice })}
           />
           {row.issue && (
-            <FormError className="col-span-2 text-xs">
+            <FormError className="@[24rem]:col-span-2 text-xs">
               {row.issue.message}
             </FormError>
           )}

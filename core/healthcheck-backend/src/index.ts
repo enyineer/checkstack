@@ -106,6 +106,7 @@ import {
   scrubSatelliteAndAnnounce,
 } from "./configuration-lifecycle";
 import { createHealthCheckRouter } from "./router";
+import { withRunExplanations } from "./run-explanation";
 import { HealthCheckService, createHealthCheckWriteService } from "./service";
 import {
   assignmentArtifactType,
@@ -419,7 +420,7 @@ export default createBackendPlugin({
         // a firehose of individual runs would melt the wake-index; the
         // aggregate is the entity.
         // Outcome triggers / conditions over the `health` entity ("System
-        // becomes unhealthy", "System is degraded", ...).
+        // goes down", "System is degraded", ...).
         registerHealthOutcomes({
           outcomes: env.getExtensionPoint(automationOutcomeExtensionPoint),
           deps: {
@@ -593,6 +594,15 @@ export default createBackendPlugin({
             db: database,
             getSystemHealthOverview: (systemId) =>
               service.getSystemHealthOverview(systemId),
+            explainRuns: async (runs) =>
+              withRunExplanations({
+                runs,
+                checksById: await service.getExplainedChecks({
+                  ids: runs.map((run) => run.configurationId),
+                }),
+                collectorRegistry,
+                strategyRegistry: healthCheckRegistry,
+              }),
           }),
         );
 

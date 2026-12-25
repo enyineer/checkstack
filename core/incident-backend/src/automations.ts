@@ -331,7 +331,7 @@ const incidentResolveConfigSchema = z.object({
   message: configString({
     "x-help": {
       summary: "The closing update readers see on the resolved incident.",
-      example: "Checks on {{ trigger.payload.systemName }} are healthy again.",
+      example: "Checks on {{ trigger.payload.systemName }} pass again.",
     },
   })
     .max(10_000)

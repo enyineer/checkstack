@@ -481,7 +481,16 @@ export function registerTelemetry({
   );
 
   // Register the pull + reconcile consumers and the recurring reconcile job.
-  registerPullWork({ registerJob, registerWorker, reconciler, runner });
+  registerPullWork({
+    registerJob,
+    registerWorker,
+    reconciler,
+    runner,
+    listNames: () =>
+      db
+        .select({ id: schema.telemetrySources.id, name: schema.telemetrySources.name })
+        .from(schema.telemetrySources),
+  });
 
   return {
     reconcileAll: () => reconciler.reconcileAll(),

@@ -20,6 +20,7 @@ import {
   DateTimePicker,
   FormError,
   Spinner,
+  SaveChangesButton,
   Panel,
 } from "@checkstack/ui";
 import { userFacingErrorText, requiredMessage, CHANGES_SAVED } from "@checkstack/common";
@@ -216,22 +217,30 @@ export const MaintenanceUpdateForm: React.FC<MaintenanceUpdateFormProps> = ({
         {onCancel && (
           <CancelButton size="sm" onClick={onCancel} />
         )}
-        <Button
-          size="sm"
-          onClick={handleSubmit}
-          disabled={pending}
-        >
-          {pending ? (
-            <>
-              <Spinner size="sm" className="mr-1" />
-              {isEditing ? "Saving..." : "Posting..."}
-            </>
-          ) : isEditing ? (
-            "Save changes"
-          ) : (
-            "Post update"
-          )}
-        </Button>
+        {editing ? (
+          <SaveChangesButton
+            size="sm"
+            dirty={
+              message !== editing.message ||
+              statusChange !== (editing.statusChange ?? "") ||
+              visibility !== editing.visibility ||
+              publishedAt?.getTime() !== new Date(editing.createdAt).getTime()
+            }
+            pending={pending}
+            onSave={handleSubmit}
+          />
+        ) : (
+          <Button size="sm" onClick={handleSubmit} disabled={pending}>
+            {pending ? (
+              <>
+                <Spinner size="sm" className="mr-1" />
+                Posting...
+              </>
+            ) : (
+              "Post update"
+            )}
+          </Button>
+        )}
       </div>
     </Panel>
   );

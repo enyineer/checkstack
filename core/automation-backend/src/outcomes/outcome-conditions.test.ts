@@ -62,6 +62,7 @@ function maintenanceOutcome(
     conditionLabel: "System is in maintenance",
     entityKind: entityKind("maint"),
     targetDimensions: ["systems", "groups", "environments", "teams"],
+    latestInstanceFor: async ({ systemId }) => systemId,
     params: new Versioned({
       version: 1,
       schema: z.object({

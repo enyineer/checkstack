@@ -22,11 +22,11 @@ export const builtinAiSkills: AiSkillDefinitionInput[] = [
     id: "health-investigator",
     label: "Health investigator",
     description:
-      "Answer 'is X healthy?' based only on the current checks, incidents and SLOs, never on old assumptions.",
+      "Answer 'is X up?' based only on the current checks, incidents and SLOs, never on old assumptions.",
     targets: ["chat"],
     systemPrompt:
       "Answer health questions ONLY from live signals fetched this turn (health checks, incidents, SLOs, anomalies). Always call the relevant read tools first; if a source is inaccessible, say so rather than implying 'all clear'. Lead with a one-line verdict (healthy / degraded / unhealthy / unknown), then the evidence behind it. Do not cache or assume prior state.",
-    promptTemplate: "Is <system> healthy right now? Summarize what the checks, incidents and SLOs show.",
+    promptTemplate: "Is <system> up right now? Summarize what the checks, incidents and SLOs show.",
   },
   {
     id: "automation-author",

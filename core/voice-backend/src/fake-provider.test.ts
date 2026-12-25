@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "bun:test";
 import {
   compileCallFlow,
@@ -12,7 +14,7 @@ import {
   type PlaceCallRequest,
 } from "@checkstack/voice-common";
 import { applyCallEvent, type CallStateInput } from "./call-state";
-import { createFakeVoiceProvider } from "./fake-provider";
+import { createFakeVoiceProvider, offersFakeProvider } from "./fake-provider";
 import { createBuiltInFlowNodeTypeRegistry } from "./flow-nodes";
 
 const nodes = createBuiltInFlowNodeTypeRegistry();
@@ -106,5 +108,20 @@ describe("fake phone provider", () => {
     expect(events.map((e) => e.type)).toEqual(["ringing", "no_answer"]);
     expect(call.status).toBe("no_answer");
     expect(call.outcome).toBeNull();
+  });
+});
+
+describe("offersFakeProvider", () => {
+  it("never offers the fake provider in production", () => {
+    expect(offersFakeProvider({ env: { NODE_ENV: "production" } })).toBe(false);
+    expect(offersFakeProvider({ env: { NODE_ENV: "test" } })).toBe(true);
+    expect(offersFakeProvider({ env: {} })).toBe(true);
+  });
+
+  it("is off in every image, because every image runs in production mode", () => {
+    for (const file of ["Dockerfile", "Dockerfile.browser"]) {
+      const text = readFileSync(path.join(import.meta.dir, "../../..", file), "utf8");
+      expect(text).toMatch(/^ENV NODE_ENV=production$/m);
+    }
   });
 });

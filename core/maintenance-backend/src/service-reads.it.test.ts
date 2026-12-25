@@ -465,5 +465,30 @@ describe.skipIf(!isIntegrationEnabled())(
         ).toEqual(["m-done"]);
       });
     });
+
+    // fin/2: what "Check an event" looks at when one system is picked.
+    describe("latestMaintenanceIdForSystem", () => {
+      const at = (hours: number) => new Date(Date.now() + hours * 3_600_000);
+
+      it("prefers what has started, then what is planned, and a canceled one last", async () => {
+        const insert = (id: string, status: string, from: number, to: number) =>
+          insertMaintenance({ id, status, systemIds: ["sys-a"], startAt: at(from), endAt: at(to) });
+        const latest = (endedOnly = false) =>
+          service.latestMaintenanceIdForSystem({ systemId: "sys-a", endedOnly });
+
+        expect(await latest()).toBeUndefined();
+        await insert("canceled", "cancelled", -1, 1);
+        expect(await latest()).toBe("canceled");
+        await insert("next-month", "scheduled", 700, 701);
+        await insert("tomorrow", "scheduled", 24, 25);
+        expect(await latest()).toBe("tomorrow");
+        await insert("last-week", "scheduled", -170, -169);
+        await insert("yesterday", "completed", -25, -24);
+        expect(await latest()).toBe("yesterday");
+        await insert("running", "scheduled", -1, 1);
+        expect(await latest()).toBe("running");
+        expect(await latest(true)).toBe("yesterday");
+      });
+    });
   },
 );

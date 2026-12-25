@@ -578,10 +578,15 @@ export class QueueManagerImpl implements QueueManager {
     };
     merged.sort((a, b) => sortKey(a) - sortKey(b));
 
-    const items = merged.slice(offset, offset + limit).map((job) => ({
-      ...job,
-      label: this.jobLabels.labelOf({ ...job, queue: job.name }),
-    }));
+    const page = merged.slice(offset, offset + limit);
+    const labels = await this.jobLabels.describe({
+      jobs: page.map((job) => ({ ...job, queue: job.name })),
+      onError: ({ label, error }) =>
+        this.logger.warn(
+          `The schedules of "${label}" could not be named: ${extractErrorMessage(error)}`,
+        ),
+    });
+    const items = page.map((job, index) => ({ ...job, label: labels[index]! }));
     const total = totalIsNull ? null : totalSum;
     const hasMore =
       total === null

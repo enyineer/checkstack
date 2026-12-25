@@ -255,8 +255,7 @@ const AdapterSetupForm: React.FC<{
     setFieldErrors({});
     if (movesStoredFiles({ schema: adapter.configSchema, initial, value, storedFiles })) {
       const confirmed = await confirm.confirmAction({
-        action: "update",
-        type: "settings",
+        action: "saveChanges",
         name: adapter.displayName,
         effect: `${countLabel({ count: storedFiles, singular: "file" })} ${storedFiles === 1 ? "is" : "are"} stored with the current settings, and Checkstack only finds ${storedFiles === 1 ? "it" : "them"} again if the new settings lead to the same files. If you change the place, copy the files there first.`,
       });

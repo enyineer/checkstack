@@ -23,7 +23,7 @@ The model never drafts an action config from memory. It first introspects the re
 
 ## Prefer an outcome over an event and a filter
 
-When the operator describes what happens to systems ("when any payments system becomes unhealthy"), the model uses an outcome rather than a raw event plus a filter expression:
+When the operator describes what happens to systems ("when any payments system goes down"), the model uses an outcome rather than a raw event plus a filter expression:
 
 - `automation.listCapabilities` lists outcomes with role `outcome_trigger` (the id goes in a trigger's `event`) and `outcome_condition` (the id goes in a condition's `outcome.id`). Each entry carries its domain, the target dimensions it accepts, the behaviors it supports, the condition label and a complete `example` with `REPLACE_WITH_` placeholders. `automation.getCapabilitySchema` returns the outcome's params schema with the same `outcome` and `example` fields. The UI and agents read the same catalog from `automation.listOutcomes` (it also lists condition-only outcomes, flagged `conditionOnly`).
 - `automation.searchTargetOptions` finds real system, group, environment and team ids (or names given ids with `ids`), and `automation.previewTarget` reports how many systems a target matches for the caller and how many are hidden.
@@ -43,7 +43,7 @@ The guidance tells the model to prefer `target: { subject: true }` ("this run's 
 The propose card describes each outcome as a sentence, for example:
 
 ```text
-When any system in group Payments (Production, 14 systems) becomes unhealthy for 5 min.
+When any system in group Payments (Production, 14 systems) goes down for 5 min.
 Only if none of this run's systems is in maintenance (if the run has no system, the outcome counts as not holding).
 ```
 

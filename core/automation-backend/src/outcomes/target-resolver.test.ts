@@ -151,14 +151,14 @@ describe("resolveTarget - dimension support", () => {
       target: { systems: ["s1"], teams: ["t_sre"] },
       providers: allProviders(),
       allowedDimensions: ["systems", "groups"],
-      outcomeLabel: "System becomes unhealthy",
+      outcomeLabel: "System goes down",
     });
     expect(result.systemIds).toEqual(["s1"]);
     expect(result.issues).toEqual([
       {
         path: ["target", "teams"],
         message:
-          '"System becomes unhealthy" cannot be targeted by teams. Use systems, groups instead.',
+          '"System goes down" cannot be targeted by teams. Use systems, groups instead.',
       },
     ]);
     expect(result.parts.find((p) => p.dimension === "teams")?.applied).toBe(
@@ -206,7 +206,7 @@ describe("resolveTarget - dimension support", () => {
     expect(result.issues).toEqual([
       {
         path: ["target", "groups", 1],
-        message: 'Unknown group "g_gone". It may have been deleted; pick it again.',
+        message: "A chosen group no longer exists. Choose another one.",
       },
     ]);
     expect(result.parts[0]?.unknownIds).toEqual(["g_gone"]);

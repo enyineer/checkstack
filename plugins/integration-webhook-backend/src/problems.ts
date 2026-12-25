@@ -39,7 +39,7 @@ export function buildWebhookProblemDispatch({
       (flapSummary ? ` They ${flapSummary}.` : "")
     : message === "flapping"
       ? `Webhook deliveries to **${endpoint}** started failing again shortly after recovering. ` +
-        "You will hear once they stayed healthy."
+        "You will hear once they keep working."
       : (problem.summary ?? `Webhook deliveries to **${endpoint}** keep failing.`);
   return {
     alertTypeId: webhookDeliveryAlertType.id,

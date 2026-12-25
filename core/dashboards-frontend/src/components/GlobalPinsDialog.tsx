@@ -13,6 +13,7 @@ import {
   DialogCancel,
   EmptyHint,
   IconButton,
+  SaveChangesButton,
   Panel,
 } from "@checkstack/ui";
 import { addPins, canAddPins, movePin, removePin } from "../lib/home-pins";
@@ -114,17 +115,16 @@ export const GlobalPinsDialog: React.FC<{
           </div>
           <DialogFooter>
             <DialogCancel onClick={() => close(false)}>Cancel</DialogCancel>
-            <Button
-              disabled={!dirty || pending}
-              onClick={() => {
+            <SaveChangesButton
+              dirty={dirty}
+              pending={pending}
+              onSave={() => {
                 void onSave(ids).then(
                   () => close(false),
                   () => {},
                 );
               }}
-            >
-              Save changes
-            </Button>
+            />
           </DialogFooter>
         </DialogContent>
       </Dialog>

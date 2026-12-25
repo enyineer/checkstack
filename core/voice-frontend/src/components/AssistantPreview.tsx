@@ -1,7 +1,12 @@
 import React from "react";
 import { Sparkles } from "lucide-react";
 import { usePluginClient } from "@checkstack/frontend-api";
-import { ProblemsApi, type ProblemSummary } from "@checkstack/problems-common";
+import {
+  ProblemsApi,
+  problemSeverityLabel,
+  problemStateLabel,
+  type ProblemSummary,
+} from "@checkstack/problems-common";
 import { VoiceApi } from "@checkstack/voice-common";
 import {
   Alert,
@@ -35,7 +40,7 @@ export function problemOption({
 }: {
   problem: Pick<ProblemSummary, "title" | "severity" | "state">;
 }): string {
-  return `${problem.title} (${problem.severity}, ${problem.state})`;
+  return `${problem.title} (${problemSeverityLabel({ severity: problem.severity })}, ${problemStateLabel({ state: problem.state }).toLowerCase()})`;
 }
 
 /** What the preview shows: the sample problem picker, the button and the composed text. */

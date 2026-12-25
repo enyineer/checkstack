@@ -2,7 +2,7 @@
  * Automation target providers: the catalog contributes all four target
  * dimensions (`systems`, `groups`, `environments`, `teams`) to
  * automation-backend's `automationTargetProviderExtensionPoint`, so outcome
- * triggers and conditions ("System becomes unhealthy" for group Payments) can
+ * triggers and conditions ("System goes down" for group Payments) can
  * resolve a target to systems. automation-backend imports no catalog package;
  * catalog (the more specific plugin) contributes.
  *

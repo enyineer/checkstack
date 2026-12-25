@@ -11,7 +11,7 @@ import {
   auditSeverityToKind,
   type AuditAdvisory,
 } from "@checkstack/script-packages-common";
-import { AUDIT_SEVERITY_WORD } from "../pages/status-display";
+import { AUDIT_SEVERITY_LABELS } from "@checkstack/script-packages-common";
 
 /**
  * Advisory URLs come from an external registry response; only render them as
@@ -66,7 +66,7 @@ export function AuditAdvisoriesTable({
         card: true,
         sortValue: (advisory) => -(SEVERITY_RANK[advisory.severity] ?? 0),
         filterValue: (advisory) => advisory.severity,
-        cell: (advisory) => <StatusBadge status={auditSeverityToKind({ severity: advisory.severity })} size="sm" label={AUDIT_SEVERITY_WORD[advisory.severity]} />,
+        cell: (advisory) => <StatusBadge status={auditSeverityToKind({ severity: advisory.severity })} size="sm" label={AUDIT_SEVERITY_LABELS[advisory.severity]} />,
       },
       {
         id: "vulnerableVersions",

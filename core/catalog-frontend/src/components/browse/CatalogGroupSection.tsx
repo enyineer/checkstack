@@ -32,7 +32,7 @@ const HealthRollupBadge: React.FC<{ rollup: GroupHealthRollup }> = ({
   if (!rollup.hasData) return null;
 
   if (rollup.allHealthy) {
-    return <StatusBadge status="up" label="All healthy" size="sm" />;
+    return <StatusBadge status="up" label="All up" size="sm" />;
   }
 
   if (rollup.unhealthy > 0) {

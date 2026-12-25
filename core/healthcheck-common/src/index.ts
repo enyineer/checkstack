@@ -148,11 +148,13 @@ export {
   type RunExplanationRule,
   RunExplanationRuleSchema,
   RunExplanationSchema,
+  REASON_NOT_SAVED,
   UNKNOWN_ITEM_LABEL,
   explainRun,
   itemErrorText,
   resultFieldName,
   storedCollectorEntries,
+  storedRuleText,
 } from "./run-explanation";
 export { transportCause } from "./transport-words";
 export {

@@ -11,7 +11,7 @@ Nothing opens an incident automatically. Auto-incidents are entirely yours to bu
 
 The health-check plugin provides the signals you build on:
 
-- **System becomes unhealthy** (`healthcheck.system_becomes_unhealthy`) - an outcome trigger: it fires when a system in its target stops being healthy. Turn on `includeDegraded` to count a degraded system too. Pick the systems with a target (a group, a team, single systems or environments).
+- **System goes down** (`healthcheck.system_becomes_unhealthy`) - an outcome trigger: it fires when a system in its target stops being healthy. Turn on `includeDegraded` to count a degraded system too. Pick the systems with a target (a group, a team, single systems or environments).
 - **System recovers** (`healthcheck.system_recovers`) - the system is healthy again.
 - `healthcheck.system_health_changed` - every aggregated-health transition (carries `previousStatus` / `newStatus`), for when you need the raw change.
 
@@ -25,7 +25,7 @@ Combine an outcome trigger with `for:` (it must hold for a while) or `window:` (
 
 ## Recipes
 
-### Sustained unhealthy
+### A system stays down
 
 Open an incident after a system has been down for a while, then resolve it once it recovers.
 
@@ -65,7 +65,7 @@ The trigger's `for:` dwell re-confirms the system is still down after the durati
 
 ### A system that keeps failing
 
-React to flapping: open an incident when a system stops being healthy too often. Flapping is the trigger `window:` rate gate over the "System becomes unhealthy" outcome - no dedicated flapping event.
+React to flapping: open an incident when a system stops being healthy too often. Flapping is the trigger `window:` rate gate over the "System goes down" outcome - no dedicated flapping event.
 
 ```yaml
 triggers:

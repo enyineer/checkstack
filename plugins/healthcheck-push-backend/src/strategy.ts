@@ -89,7 +89,7 @@ export class PushHealthCheckStrategy extends HealthCheckStrategyBase<
   transport = pushTransportPlugin;
   label = "Push (cron and job monitor)";
   description =
-    "Your job calls Checkstack when it runs. A missed call turns the check unhealthy.";
+    "Your job calls Checkstack when it runs. A missed call takes the check down.";
   category = StrategyCategory.INFRASTRUCTURE;
   connectionIsTheCheck = false;
   example = "the status a job reports";

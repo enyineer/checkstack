@@ -221,7 +221,7 @@ export function explainRun(args: ExplainRunArgs): RunExplanationDraft {
   };
 }
 
-/** `System becomes unhealthy` about Orders API -> "Started because Orders API becomes unhealthy". */
+/** `System goes down` about Orders API -> "Started because Orders API goes down". */
 function startedBecause({
   name,
   systems,

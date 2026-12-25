@@ -18,7 +18,7 @@ export function healthcheckUpgradeNotices({
       kind: "changed",
       label: "A check that keeps failing and recovering sends fewer messages",
       body:
-        "A failing check opens one problem, and the problem closes once the check stayed healthy for its recovery time. A check that goes up and down sends four messages in all instead of one per change. The number of good runs you required was converted into a recovery time.",
+        "A failing check opens one problem, and the problem closes once the check kept passing for its recovery time. A check that goes up and down sends four messages in all instead of one per change. The number of good runs you required was converted into a recovery time.",
       link: {
         label: "Health checks",
         href: resolveRoute(healthcheckRoutes.routes.config),

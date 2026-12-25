@@ -370,7 +370,7 @@ const HEALTHCHECK_INLINE_STARTERS: StarterTemplateChoice[] = [
 const HEALTHCHECK_SHELL_STARTER = `#!/bin/sh
 # Shell health checks run through \`sh -c\`, so pipes, redirects,
 # command substitution, conditionals, etc. all work. The exit code is
-# recorded as \`exitCode\`: by default the check is healthy only when it
+# recorded as \`exitCode\`: by default the check passes only when it
 # is 0 (change the rule to accept other codes). stdout/stderr are
 # captured and shown on the run.
 
@@ -387,7 +387,7 @@ echo "Load OK: $load"
 /** Minimal shell starter: the exit code of one command is the result. */
 const HEALTHCHECK_SHELL_EXIT_STARTER = `#!/bin/sh
 # The exit code of the script is recorded as \`exitCode\`. By default the
-# check is healthy only when it is 0; change the rule to accept others.
+# check passes only when it is 0; change the rule to accept others.
 # A script that cannot start or runs past its timeout fails the run.
 # Type \`$CHECKSTACK_\` for this run's check, system and environment.
 
@@ -399,7 +399,7 @@ test -d /tmp
 const HEALTHCHECK_SHELL_CURL_STARTER = `#!/bin/sh
 # Request a health endpoint. \`curl -f\` exits non-zero (22) on an HTTP
 # error status, which the default "exit code is 0" rule grades as
-# unhealthy. The base URL comes from the environment's \`baseUrl\` field
+# down. The base URL comes from the environment's \`baseUrl\` field
 # when the run has one.
 
 url="\${CHECKSTACK_ENV_BASE_URL:-https://example.com}/health"

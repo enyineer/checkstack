@@ -73,6 +73,8 @@ describe("buildAnnouncementsFrame", () => {
       "title",
     ]);
     expect(JSON.stringify(frame)).not.toContain("SECRET-AUTHOR-ID");
+    // The word, not the stored "info" (fin/12).
+    expect(frame.rows[0]?.severity).toBe("Info");
   });
 });
 

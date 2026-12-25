@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import type { RpcClient } from "@checkstack/backend-api";
-import { ProblemsApi, pluginMetadata } from "@checkstack/problems-common";
+import { ProblemsApi, pluginMetadata, problemSeverityLabel } from "@checkstack/problems-common";
 import {
   chunkIds,
   defineEmbedWidget,
@@ -131,13 +131,6 @@ export const PROBLEMS_SYSTEM_ID_CHUNK = 500;
 /** The most problems the overview lists. */
 export const PROBLEMS_OVERVIEW_CAP = 50;
 
-const SEVERITY_WORD: Readonly<Record<string, string>> = {
-  critical: "Critical",
-  error: "Error",
-  warning: "Warning",
-  info: "Info",
-};
-
 /** The most system names a problem lists (a problem belongs to one system today). */
 const PROBLEM_SYSTEMS_SHOWN = 5;
 
@@ -202,7 +195,7 @@ export async function resolveProblemsOverview({
       value: {
         title: problem.title,
         ...(problem.kindLabel ? { subtitle: problem.kindLabel } : {}),
-        badge: SEVERITY_WORD[problem.severity] ?? "Info",
+        badge: problemSeverityLabel({ severity: problem.severity }),
         tone: toneForSeverity(problem.severity),
         systems: name ? [name] : [],
         at: new Date(problem.openedAt).toISOString(),

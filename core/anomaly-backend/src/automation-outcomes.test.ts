@@ -50,6 +50,8 @@ const row = (overrides: Partial<Row> = {}): Row => ({
 const deps: AnomalyOutcomeDeps = {
   listActiveAnomalyIdsForSystems: async ({ systemIds, environmentIds }) =>
     systemIds.includes("sys-1") && !environmentIds ? ["an-1"] : [],
+  latestAnomalyIdForSystem: async ({ systemId }) =>
+    systemId === "sys-1" ? "an-last" : undefined,
 };
 
 describe("anomaly entity state", () => {

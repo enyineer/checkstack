@@ -206,7 +206,7 @@ function roundOne(value: number): string {
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
-/** "99.9% of checks healthy over 30 days, about 43 minutes of downtime allowed." */
+/** "Up 99.9% of the time over 30 days, about 43 minutes of downtime allowed." */
 export function sloTargetSummary({ value }: { value: Record<string, unknown> }): string {
   const target = typeof value.target === "number" ? value.target : undefined;
   const windowDays = typeof value.windowDays === "number" ? value.windowDays : undefined;

@@ -50,12 +50,18 @@ const SelectTrigger = React.forwardRef<
   PrimitiveButtonProps & {
     /** `sm`: the dense control height. Never set an `h-*` class on a trigger. */
     controlSize?: ControlSize;
+    /**
+     * Shows a long value in full on several lines instead of cutting it. For
+     * values that differ only at their end, or in a narrow column.
+     */
+    wrap?: boolean;
   }
->(({ className, children, controlSize, ...props }, ref) => (
+>(({ className, children, controlSize, wrap = false, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
       focusRing, controlHeightFor({ size: controlSize }), selectTriggerClass,
+      wrap && "h-auto min-h-8 [&>span]:line-clamp-none [&>span]:[overflow-wrap:anywhere]",
       className
     )}
     {...props}

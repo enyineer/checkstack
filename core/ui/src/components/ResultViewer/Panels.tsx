@@ -475,7 +475,7 @@ export function TimingPanel({ timings }: { timings: ResultTimings }) {
           offset += phase.ms;
           return (
             <li key={phase.id} className="flex items-center gap-2 text-xs">
-              <span className="w-36 shrink-0 text-muted-foreground">{phase.label}</span>
+              <span className="w-36 min-w-0 text-muted-foreground">{phase.label}</span>
               <div aria-hidden className="relative h-2 min-w-0 flex-1 rounded-sm bg-surface-inset">
                 <div
                   className={cn("absolute h-2 rounded-sm bg-status-info", phase.estimated && "opacity-60")}

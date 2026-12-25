@@ -44,9 +44,9 @@ export const SloWindowDaysSchema = field
 
 /** The plain-language line shown above Save and on the AI confirm card. */
 export const SLO_SUMMARY_TEMPLATE =
-  "{input.target}% of checks healthy over {input.windowDays} days";
+  "Up {input.target}% of the time over {input.windowDays} days";
 
-/** "99.9% of checks healthy over 30 days" for a (partial) objective. */
+/** "Up 99.9% of the time over 30 days" for a (partial) objective. */
 export function sloObjectiveSummary(value: {
   target?: number;
   windowDays?: number;

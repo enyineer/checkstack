@@ -27,7 +27,7 @@ const health = defineAlertType({
   about: [check],
   label: "Health status",
   things: "health checks",
-  description: "Turning unhealthy or healthy again.",
+  description: "Going down or up again.",
 });
 
 const title = (alertTypeId: string, name: string) => ({

@@ -55,6 +55,7 @@ import {
   SegmentedControl,
   useIsMobile,
   cn,
+  SaveChangesButton,
 } from "@checkstack/ui";
 import { Maximize2, RefreshCw, Network, Crosshair } from "lucide-react";
 import type { ImpactType } from "@checkstack/dependency-common";
@@ -101,7 +102,7 @@ import {
   resolveView,
   type DependencyView,
 } from "./dependencyMap.logic";
-import { cycleSystemIds } from "./dependencyEditor.logic";
+import { cycleSystemIds, edgeFormChanged, storedEdgeFields } from "./dependencyEditor.logic";
 import { DependencyList } from "./DependencyList";
 import { resolveUpstreamStatus } from "./upstreamStatus.logic";
 import { DependencyMapLegend } from "./DependencyMapLegend";
@@ -809,14 +810,7 @@ function DependencyMapContent() {
                 id: dep.id,
                 sourceSystemId: dep.sourceSystemId,
                 targetSystemId: dep.targetSystemId,
-                impactType: dep.impactType,
-                transitive: dep.transitive,
-                healthCheckRules:
-                  dep.healthCheckRules?.map((r) => ({
-                    healthCheckId: r.healthCheckId,
-                    environmentId: r.environmentId,
-                    overrideImpactType: r.overrideImpactType,
-                  })) ?? [],
+                ...storedEdgeFields({ dependency: dep }),
               });
             }
           }}
@@ -864,6 +858,9 @@ function DependencyMapContent() {
                 kind: "System",
                 entityId: selectedEdge.sourceSystemId,
               }).isLocked;
+              const storedEdge = depsData?.dependencies.find(
+                (d) => d.id === selectedEdge.id,
+              );
               return (
                 <Panel position="top-left">
                   <SurfacePanel
@@ -931,30 +928,25 @@ function DependencyMapContent() {
                         >
                           {edgeSourceLocked ? "Close" : "Cancel"}
                         </CancelButton>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() =>
-                            updateMutation.mutate({
-                              id: selectedEdge.id,
-                              systemId: selectedEdge.sourceSystemId,
-                              impactType: selectedEdge.impactType,
-                              transitive: selectedEdge.transitive,
-                              healthCheckRules:
-                                selectedEdge.healthCheckRules.length > 0
-                                  ? selectedEdge.healthCheckRules
-                                  : [],
-                            })
-                          }
-                          disabled={
-                            updateMutation.isPending || edgeSourceLocked
-                          }
-                          title={
-                            edgeSourceLocked ? GIT_MANAGED_REASON : undefined
-                          }
-                        >
-                          {updateMutation.isPending ? "Saving..." : "Save changes"}
-                        </Button>
+                        {!edgeSourceLocked && (
+                          <SaveChangesButton
+                            size="sm"
+                            dirty={
+                              storedEdge !== undefined &&
+                              edgeFormChanged({ dependency: storedEdge, form: selectedEdge })
+                            }
+                            pending={updateMutation.isPending}
+                            onSave={() =>
+                              updateMutation.mutate({
+                                id: selectedEdge.id,
+                                systemId: selectedEdge.sourceSystemId,
+                                impactType: selectedEdge.impactType,
+                                transitive: selectedEdge.transitive,
+                                healthCheckRules: selectedEdge.healthCheckRules,
+                              })
+                            }
+                          />
+                        )}
                       </div>
                     </div>
                   </SurfacePanel>

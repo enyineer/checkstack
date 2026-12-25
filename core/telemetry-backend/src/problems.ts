@@ -126,7 +126,7 @@ export function buildTelemetrySourceProblemDispatch({
       (flapSummary ? ` It ${flapSummary}.` : "")
     : message === "flapping"
       ? `Telemetry source **${name}** started failing again shortly after it recovered. ` +
-        "You will hear once it stayed healthy."
+        "You will hear once it keeps working."
       : (problem.summary ?? `Telemetry source **${name}** is failing.`);
   return {
     alertTypeId: telemetrySourceHealthAlertType.id,

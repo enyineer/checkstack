@@ -77,7 +77,7 @@ export const webexPostMessageConfigSchema = z.object({
     "x-editor-types": ["raw"],
     "x-help": {
       summary: "The message, in Webex markdown. {{ }} templates are allowed.",
-      example: "**{{ trigger.payload.systemName }}** is degraded: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks healthy.",
+      example: "**{{ trigger.payload.systemName }}** is degraded: {{ trigger.payload.healthyChecks }}/{{ trigger.payload.totalChecks }} checks pass.",
     },
   })
     .min(1)

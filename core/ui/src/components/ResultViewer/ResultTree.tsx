@@ -41,6 +41,14 @@ export interface ResultTreeHandle {
   focusPath: (path: string) => boolean;
 }
 
+/** What a value section knows about one of its fields. */
+export interface DescribedPath {
+  label?: string;
+  unit?: string;
+  /** Names of the field's values: `transport` -> "Could not connect". */
+  enumLabels?: Readonly<Record<string, string>>;
+}
+
 export interface ResultTreeProps {
   value: unknown;
   sectionId: string;
@@ -54,8 +62,8 @@ export interface ResultTreeProps {
   filterPaths?: ReadonlyArray<string>;
   /** Text needle for search marking. */
   needle?: string;
-  /** Labels / units of assertable fields (top-level keys of a value section). */
-  describePath?: (path: string) => { label?: string; unit?: string } | undefined;
+  /** Labels, units and value names of assertable fields (top-level keys of a value section). */
+  describePath?: (path: string) => DescribedPath | undefined;
   className?: string;
 }
 
@@ -337,7 +345,7 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
                   if (row.expandable) toggle(row.path);
                 }}
                 className={cn(
-                  "flex min-h-[22px] [@media(pointer:coarse)]:min-h-11 cursor-default items-center gap-1 whitespace-pre px-2 outline-none",
+                  "flex min-h-[22px] [@media(pointer:coarse)]:min-h-11 cursor-default items-start gap-1 px-2 py-0.5 [@media(pointer:coarse)]:py-3 outline-none",
                   index === safeFocus && "bg-hover",
                   "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                   isFilterMatch && "bg-status-info/15",
@@ -348,67 +356,65 @@ export const ResultTree = forwardRef<ResultTreeHandle, ResultTreeProps>(function
               >
                 {row.expandable ? (
                   row.expanded ? (
-                    <ChevronDown className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                    <ChevronDown className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
                   ) : (
-                    <ChevronRight className="size-3 shrink-0 text-muted-foreground" aria-hidden />
+                    <ChevronRight className="mt-0.5 size-3 shrink-0 text-muted-foreground" aria-hidden />
                   )
                 ) : (
                   <span className="inline-block size-3 shrink-0" aria-hidden />
                 )}
-                {row.key !== undefined && (
-                  <span className="text-foreground">
-                    {/* A labeled top-level field leads with its label
-                        ("Status code"); the raw key stays secondary. */}
-                    {described?.label && row.level === 1 ? (
-                      <>
+                {/* One text block, so a long value wraps under its name. */}
+                <div className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  {row.key !== undefined && (
+                    <span className="text-foreground">
+                      {/* A labeled top-level field shows its name ("Status
+                          code"); the stored key is in the Raw view. */}
+                      {described?.label && row.level === 1 ? (
                         <span className="font-sans">{described.label}</span>
-                        {/* A key of several parts is an address, not a name. */}
-                        {!String(row.key).includes(".") && (
-                          <span className="ml-1 text-muted-foreground">
-                            ({JSON.stringify(row.key).slice(1, -1)})
-                          </span>
-                        )}
-                      </>
-                    ) : typeof row.key === "number" ? (
-                      row.key
-                    ) : (
-                      JSON.stringify(row.key).slice(1, -1)
-                    )}
-                    <span className="text-muted-foreground">: </span>
-                  </span>
-                )}
-                {row.expandable ? (
-                  <span className="text-muted-foreground">
-                    {row.type === "array"
-                      ? `[${row.childCount}]`
-                      : `{${row.childCount} key${row.childCount === 1 ? "" : "s"}}`}
-                  </span>
-                ) : (
-                  <ValueText
-                    row={row}
-                    highlight={highlight}
-                    pickable={pickable}
-                    pick={pickable ? pickOf(row) : undefined}
-                    onPick={(picked) => onPick?.(picked)}
-                    unit={described?.unit}
-                    pickOpen={pickOpenPath === row.path}
-                    onPickOpenChange={(open) => {
-                      // The clicked value's row becomes the active row, so the
-                      // tree's focus and the popover agree on one row.
-                      if (open) setFocusIndex(index);
-                      setPickOpenPath(open ? row.path : undefined);
-                    }}
-                    onRestoreFocus={() => {
-                      hasFocus.current = true;
-                      rowRefs.current.get(index)?.focus();
-                    }}
-                  />
-                )}
-                {highlight && highlight.verdict !== "pass" && (
-                  <span className="ml-2 font-sans text-status-down-text">
-                    {highlight.verdict === "error" ? "rule error" : "failing"}
-                  </span>
-                )}
+                      ) : typeof row.key === "number" ? (
+                        row.key
+                      ) : (
+                        JSON.stringify(row.key).slice(1, -1)
+                      )}
+                      <span className="text-muted-foreground">: </span>
+                    </span>
+                  )}
+                  {row.expandable ? (
+                    <span className="text-muted-foreground">
+                      {row.type === "array"
+                        ? `[${row.childCount}]`
+                        : `{${row.childCount} key${row.childCount === 1 ? "" : "s"}}`}
+                    </span>
+                  ) : (
+                    <ValueText
+                      row={row}
+                      highlight={highlight}
+                      pickable={pickable}
+                      pick={pickable ? pickOf(row) : undefined}
+                      onPick={(picked) => onPick?.(picked)}
+                      unit={described?.unit}
+                      name={
+                        typeof row.value === "string" ? described?.enumLabels?.[row.value] : undefined
+                      }
+                      pickOpen={pickOpenPath === row.path}
+                      onPickOpenChange={(open) => {
+                        // The clicked value's row becomes the active row, so the
+                        // tree's focus and the popover agree on one row.
+                        if (open) setFocusIndex(index);
+                        setPickOpenPath(open ? row.path : undefined);
+                      }}
+                      onRestoreFocus={() => {
+                        hasFocus.current = true;
+                        rowRefs.current.get(index)?.focus();
+                      }}
+                    />
+                  )}
+                  {highlight && highlight.verdict !== "pass" && (
+                    <span className="ml-2 font-sans text-status-down-text">
+                      {highlight.verdict === "error" ? "rule error" : "failing"}
+                    </span>
+                  )}
+                </div>
               </div>
             );
           }}
@@ -425,6 +431,7 @@ function ValueText({
   pick,
   onPick,
   unit,
+  name,
   pickOpen,
   onPickOpenChange,
   onRestoreFocus,
@@ -435,12 +442,14 @@ function ValueText({
   pick?: ResultPick;
   onPick: (pick: ResultPick) => void;
   unit?: string;
+  /** The value in words, where the field names its values. */
+  name?: string;
   pickOpen: boolean;
   onPickOpenChange: (open: boolean) => void;
   onRestoreFocus: () => void;
 }) {
   const content =
-    typeof row.value === "string" ? <LongString text={row.value} /> : scalarText(row.value);
+    name ? <span className="font-sans">{name}</span> : typeof row.value === "string" ? <LongString text={row.value} /> : scalarText(row.value);
   const className = cn(
     TYPE_CLASS[row.type],
     highlight?.verdict === "fail" && "underline decoration-status-down decoration-2 underline-offset-2",

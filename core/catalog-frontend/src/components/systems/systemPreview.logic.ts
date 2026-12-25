@@ -6,7 +6,7 @@ const KIND_LABELS: Record<SystemFailingItem["kind"], string> = {
   slo: "SLO",
   anomaly: "Anomaly",
   dependency: "Dependency",
-  stream: "Logs and metrics",
+  stream: "Logs, metrics and traces",
 };
 
 /** The word that prefixes a failing item so its name is not read as a bare number. */

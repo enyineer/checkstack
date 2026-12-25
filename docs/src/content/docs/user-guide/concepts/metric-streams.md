@@ -5,7 +5,7 @@ description: Ingest metrics via OTLP, Prometheus scraping, or JSON, and assert o
 
 A metric stream receives numeric metrics from your applications and infrastructure and turns them into something you can monitor. Checkstack adds up every value per minute and per series and exposes the stream as a health-check type, so you can assert on a gauge's current value, a counter's rate, or the average across a set of labeled series with the same assertions, incidents, and status pages you already use. If you are shipping logs instead, see [Log streams](/checkstack/user-guide/concepts/log-streams/) - the two share the same design.
 
-To browse and chart metrics across several streams, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs and metrics**. A stream can belong to one environment (the **Environment** field in its settings); that page then shows it under that environment and under no environment filter, see [Log streams](/checkstack/user-guide/concepts/log-streams/#environment).
+To browse and chart metrics across several streams, use [Logs, metrics and traces](/checkstack/user-guide/concepts/signals-explorer/) under **Explore > Logs, metrics and traces**. A stream can belong to one environment (the **Environment** field in its settings); that page then shows it under that environment and under no environment filter, see [Log streams](/checkstack/user-guide/concepts/log-streams/#environment).
 
 ## Where metrics come from
 
@@ -52,4 +52,4 @@ A staleness field reports the seconds since the selection last received a sample
 
 Metric names your checks reference, including a ratio's denominator metric, are protected: they never vanish from the registry while a check points at them, even if the metric goes quiet.
 
-The number on the **Metrics** tab of **Explore > Logs and metrics** counts the metrics that reported in the selected time range, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs). A stream's **Overview** shows its **Values per minute** and says when it left out series over its cap.
+The number on the **Metrics** tab of **Explore > Logs, metrics and traces** counts the metrics that reported in the selected time range, see [Tabs](/checkstack/user-guide/concepts/signals-explorer/#tabs). A stream's **Overview** shows its **Values per minute** and says when it left out series over its cap.

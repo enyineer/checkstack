@@ -78,7 +78,7 @@ describe("healthCheckProblemEvidence", () => {
     expect(text).toContain("Login page");
     expect(text).toContain("232 ms");
     expect(text).toContain("Local");
-    expect(text).toContain("statusCode equals 200, got 503");
+    expect(text).toContain("Status code 503, expected 200");
     expect(text).not.toContain("healthcheck-http.request");
   });
 

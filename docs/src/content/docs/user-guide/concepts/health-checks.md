@@ -107,7 +107,7 @@ check, every system you added, changed or removed, and every plugin section
 | Section | What you set there |
 |---------|--------------------|
 | **What to check** | The type (pick a chip, or **More types** for the full list), then only the fields you must fill (for a website, the URL), the check items and the name (it follows the target until you type one). Every optional setting of the type and of each check item is under one **More options**, grouped by **Check settings** and check item. Collapsed, it names what you changed, and it opens by itself when a value differs from its default. **Add another check item** looks at one more thing. A type whose connection is the check (a port, a TLS certificate, a database) works without a check item; any other type asks for one before you can create it. A type's starting point can add check items and rules; **Undo** brings the previous draft back. The type is fixed once the check exists. |
-| **Rules** | When a run is healthy, per check item. See [Rules](#rules-when-is-a-run-healthy). |
+| **Rules** | When a run passes, per check item. See [Rules](#rules-when-does-a-run-pass). |
 | **Where it runs** | The systems the check runs on, the locations and environments **For all systems**, and how often it runs, with the runs a day that adds up to. Select a system to override a setting for it alone (**Use check default** or **Override**). |
 | **Alerting** | How many failed runs change the state, the recovery time and who is notified. Notifications follow the **Platform defaults** until you override them. |
 | **More** | How long run data is kept, who owns the check (the owning team on create; **Manage access** once it exists) and sections other plugins add. |
@@ -474,7 +474,7 @@ with "You are not allowed to use the secret" and the name of the secret; referen
 that were already saved keep working. Secret values resolved for a run are
 masked (`****`) in stored run results and error messages.
 
-## Rules: when is a run healthy
+## Rules: when does a run pass
 
 Each check item has its own rules, edited in the health check editor's **Rules** section. The top level reads **All of these must hold**: every rule and group there must pass. With no rules, a run is healthy as long as the check completes; **Use the recommended rules** adds the check item's default rules.
 

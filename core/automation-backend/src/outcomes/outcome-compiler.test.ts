@@ -27,6 +27,7 @@ const incidentOpened: EventOutcomeSpec = {
   label: "Incident opened",
   entityKind: entityKind("incident"),
   targetDimensions: ["systems", "groups"],
+  latestInstanceFor: async ({ systemId }) => systemId,
   matches: ({ changed }) => changed.prev === null,
   anchor: () => ({ systemIds: ["s1"] }),
 };
@@ -60,7 +61,7 @@ describe("compileOutcomes", () => {
       entityKind: entityKind("health"),
       shape: "state",
       targetDimensions: ["systems", "groups", "environments", "teams"],
-      conditionLabel: "System is unhealthy",
+      conditionLabel: "System is down",
       supportsAggregate: true,
       supportsHeldSince: expect.any(Boolean),
     });
