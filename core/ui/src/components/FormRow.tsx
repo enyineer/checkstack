@@ -1,6 +1,6 @@
 import { createRegisteredContext } from "../utils/registered-context";
 import * as React from "react";
-import { cn } from "../utils";
+import { cn, touchTarget } from "../utils";
 import { FieldHelp, type FieldHelpContent } from "./FieldHelp";
 import { FormError } from "./FormError";
 import { Label } from "./Label";
@@ -123,7 +123,14 @@ export const FormRow: React.FC<FormRowProps> = ({
       {more !== undefined && (
         <>
           {hint !== undefined && " "}
-          <FieldHelp help={more} subject={label} appearance="text" />
+          <FieldHelp
+            help={more}
+            subject={label}
+            appearance="text"
+            // Alone on its line it is no part of a sentence: it gets the full
+            // height, or the control right below would take half of the taps.
+            className={hint === undefined ? cn(touchTarget, "inline-flex items-center") : undefined}
+          />
         </>
       )}
     </p>

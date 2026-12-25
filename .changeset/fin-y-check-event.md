@@ -14,4 +14,6 @@
 
 Incident and maintenance triggers always answered that the system "has nothing that this trigger could check", because the system's id was used as the id of the incident. The check now looks at the newest incident, maintenance window, anomaly or SLO of the system, and its messages name the system instead of showing an id. The editor also says "maintenance window", "anomaly" and "SLO" where it said "system".
 
-BREAKING CHANGES: every automation outcome must declare `latestInstanceFor({ systemId, environmentId })`, which returns the entity id to check for a system, or `undefined` when there is none.
+BREAKING CHANGES:
+
+- Every automation outcome must declare `latestInstanceFor({ systemId, environmentId })`. Return the entity id to check for a system, or `undefined` when there is none.

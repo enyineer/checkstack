@@ -15,4 +15,6 @@ A failed run reads well everywhere.
 - `SaveChangesButton` is the save button of an edit dialog. It is off and reads "No changes" until something changed.
 - The note in the save bar of an editor is no longer cut on a phone.
 
-BREAKING CHANGES: the confirmation action `update` is replaced by `saveChanges`, whose button says "Save changes".
+BREAKING CHANGES:
+
+- The confirmation action `update` is gone. Use `saveChanges`, whose button says "Save changes".
